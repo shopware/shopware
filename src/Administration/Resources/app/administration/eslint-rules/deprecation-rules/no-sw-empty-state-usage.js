@@ -7,6 +7,9 @@
  * or default slot templates, dynamic bindings) are reported without a fix and stay `sw-empty-state` until they are migrated manually.
  */
 
+const { readAttribute, renameAttribute, slotOf, isBlankText, innerRange } = require('./upgrade-helpers/component-tags');
+const { TWIG_PATTERN } = require('./utils/template-expressions');
+
 const OLD_COMPONENT = 'sw-empty-state';
 const NEW_COMPONENT = 'mt-empty-state';
 
@@ -39,25 +42,14 @@ const REASONS = {
     dynamicBinding: 'dynamic bindings (v-bind="..." or :[...]) cannot be mapped to the new props',
     dynamicSlot: 'dynamic slot names cannot be mapped to the new slots',
     conditionalIconSlot: 'the "icon" slot template has directives like v-if, which cannot be mapped to the "icon" prop',
-    conditionalDefaultSlot: 'the default slot template has directives like v-if, which cannot be mapped to the "description" prop',
+    conditionalDefaultSlot:
+        'the default slot template has directives like v-if, which cannot be mapped to the "description" prop',
     quotes: 'the description expression mixes single and double quotes',
 };
 
-function normalizeName(name) {
-    return name.replace(/-/g, '').toLowerCase();
-}
-
 // vue-eslint-parser drops Twig tags from text nodes, so they are only visible in the source text
-function containsTwig(text) {
-    return /{%|%}|{#|#}/.test(text);
-}
-
-function getInnerSource(sourceCode, element) {
-    return sourceCode.text.slice(element.startTag.range[1], element.endTag?.range[0] ?? element.startTag.range[1]);
-}
-
-function isWhitespaceText(node) {
-    return node.type === 'VText' && node.value.trim() === '';
+function containsTwig(sourceCode, [start, end]) {
+    return TWIG_PATTERN.test(sourceCode.text.slice(start, end));
 }
 
 function encodeAttributeValue(text) {
@@ -130,30 +122,6 @@ function valueToExpression(value) {
     return value.kind === 'static' ? toJsString(value.text) : value.code;
 }
 
-function parseAttribute(attribute) {
-    if (!attribute.directive) {
-        return { kind: 'static', name: normalizeName(attribute.key.rawName ?? attribute.key.name) };
-    }
-
-    const directive = attribute.key.name.name;
-
-    if (directive === 'slot') {
-        return { kind: 'slot' };
-    }
-
-    if (directive !== 'bind') {
-        return { kind: 'other' };
-    }
-
-    const argument = attribute.key.argument;
-
-    if (!argument || argument.type !== 'VIdentifier') {
-        return { kind: 'dynamic' };
-    }
-
-    return { kind: 'bound', name: normalizeName(argument.rawName ?? argument.name) };
-}
-
 /**
  * Reads the value of a static or bound attribute as `{ kind: 'static', text }` or `{ kind: 'expr', code }`.
  */
@@ -175,54 +143,14 @@ function readAttributeValue(sourceCode, attribute) {
 function losesModuleFallback(sourceCode, attribute, fallback) {
     const expression = attribute.directive ? attribute.value?.expression : null;
 
-    return !!expression
-        && !isNeverNullish(expression)
-        && sourceCode.getText(expression).replace(/\s/g, '') !== fallback;
-}
-
-/**
- * Renames the prop of a static or bound attribute and keeps the rest of its source text.
- */
-function renameAttribute(sourceCode, attribute, newName) {
-    const keyNode = attribute.directive ? attribute.key.argument : attribute.key;
-    const text = sourceCode.getText(attribute);
-    const start = keyNode.range[0] - attribute.range[0];
-    const end = keyNode.range[1] - attribute.range[0];
-
-    return `${text.slice(0, start)}${newName}${text.slice(end)}`;
-}
-
-function getSlotName(element) {
-    if (element.type !== 'VElement' || element.name !== 'template') {
-        return null;
-    }
-
-    const slotDirective = element.startTag.attributes.find((attribute) => {
-        return attribute.directive && attribute.key.name.name === 'slot';
-    });
-
-    if (!slotDirective) {
-        return null;
-    }
-
-    const argument = slotDirective.key.argument;
-
-    if (!argument) {
-        return { name: 'default', argument: null };
-    }
-
-    if (argument.type !== 'VIdentifier') {
-        return { name: null, argument };
-    }
-
-    return { name: argument.rawName ?? argument.name, argument };
+    return !!expression && !isNeverNullish(expression) && sourceCode.getText(expression).replace(/\s/g, '') !== fallback;
 }
 
 /**
  * Whether a slot template has attributes besides its v-slot, e.g. v-if / v-else, which render it conditionally.
  */
 function hasSlotDirectives(template) {
-    return template.startTag.attributes.some((attribute) => parseAttribute(attribute).kind !== 'slot');
+    return template.startTag.attributes.some((attribute) => readAttribute(attribute).directive !== 'slot');
 }
 
 /**
@@ -230,7 +158,7 @@ function hasSlotDirectives(template) {
  * Returns null if the content contains markup which can't be expressed as plain text.
  */
 function contentToDescription(sourceCode, nodes) {
-    const meaningfulNodes = nodes.filter((node) => !isWhitespaceText(node));
+    const meaningfulNodes = nodes.filter((node) => !isBlankText(node));
 
     if (meaningfulNodes.length === 0) {
         return { kind: 'none' };
@@ -239,22 +167,21 @@ function contentToDescription(sourceCode, nodes) {
     // Twig blocks inside the content would get lost when it is moved into the prop
     const firstNode = meaningfulNodes[0];
     const lastNode = meaningfulNodes[meaningfulNodes.length - 1];
-    if (containsTwig(sourceCode.text.slice(firstNode.range[0], lastNode.range[1]))) {
+    if (containsTwig(sourceCode, [firstNode.range[0], lastNode.range[1]])) {
         return null;
     }
 
     if (
-        meaningfulNodes.length === 1
-        && firstNode.type === 'VElement'
-        && DESCRIPTION_WRAPPERS.includes(firstNode.name)
-        && firstNode.startTag.attributes.length === 0
+        meaningfulNodes.length === 1 &&
+        firstNode.type === 'VElement' &&
+        DESCRIPTION_WRAPPERS.includes(firstNode.name) &&
+        firstNode.startTag.attributes.length === 0
     ) {
         return contentToDescription(sourceCode, firstNode.children);
     }
 
     const parts = [];
 
-    // eslint-disable-next-line no-restricted-syntax
     for (const node of nodes) {
         if (node.type === 'VText') {
             // Mustaches are only parsed in .vue files, in .twig files they are part of the text
@@ -287,9 +214,11 @@ function contentToDescription(sourceCode, nodes) {
         return { kind: 'expr', code: filteredParts[0].code };
     }
 
-    const templateLiteral = filteredParts.map((part) => {
-        return part.text !== undefined ? toTemplateLiteralText(part.text) : `\${${part.code}}`;
-    }).join('');
+    const templateLiteral = filteredParts
+        .map((part) => {
+            return part.text !== undefined ? toTemplateLiteralText(part.text) : `\${${part.code}}`;
+        })
+        .join('');
 
     return { kind: 'expr', code: `\`${templateLiteral}\`` };
 }
@@ -299,9 +228,9 @@ function contentToDescription(sourceCode, nodes) {
  * Only a single mt-icon / sw-icon with a "name" can be converted.
  */
 function iconSlotToIcon(sourceCode, template) {
-    const meaningfulNodes = template.children.filter((node) => !isWhitespaceText(node));
+    const meaningfulNodes = template.children.filter((node) => !isBlankText(node));
 
-    if (meaningfulNodes.length !== 1 || containsTwig(getInnerSource(sourceCode, template))) {
+    if (meaningfulNodes.length !== 1 || containsTwig(sourceCode, innerRange(template))) {
         return null;
     }
 
@@ -311,9 +240,9 @@ function iconSlotToIcon(sourceCode, template) {
     }
 
     const nameAttribute = iconElement.startTag.attributes.find((attribute) => {
-        const parsed = parseAttribute(attribute);
+        const info = readAttribute(attribute);
 
-        return ['static', 'bound'].includes(parsed.kind) && parsed.name === 'name';
+        return ['static', 'bound'].includes(info.kind) && info.name === 'name';
     });
 
     if (!nameAttribute) {
@@ -345,14 +274,15 @@ function analyze(sourceCode, node) {
     };
 
     node.startTag.attributes.forEach((attribute) => {
-        const parsed = parseAttribute(attribute);
+        const parsed = readAttribute(attribute);
 
-        if (parsed.kind === 'dynamic') {
+        if (parsed.kind === 'dynamic' && parsed.directive === 'bind') {
             reasons.add(REASONS.dynamicBinding);
             return;
         }
 
-        if (parsed.kind === 'slot' || parsed.kind === 'other') {
+        // Other directives like v-if, @click or #actions stay as they are
+        if (parsed.kind === 'directive' || parsed.kind === 'dynamic') {
             result.keptAttributes.push(attribute);
             return;
         }
@@ -378,10 +308,10 @@ function analyze(sourceCode, node) {
     });
 
     node.children.forEach((child) => {
-        const slot = getSlotName(child);
+        const slot = slotOf(child);
 
         if (slot === null) {
-            if (!isWhitespaceText(child)) {
+            if (!isBlankText(child)) {
                 result.defaultNodes.push(child);
             }
             return;
@@ -413,13 +343,14 @@ function analyze(sourceCode, node) {
 
     const hasDefaultSlot = result.defaultTemplate !== null || result.defaultNodes.length > 0;
     if (hasDefaultSlot) {
-        const hasTwigInTemplate = result.defaultTemplate
-            && containsTwig(getInnerSource(sourceCode, result.defaultTemplate));
+        const hasTwigInTemplate = result.defaultTemplate && containsTwig(sourceCode, innerRange(result.defaultTemplate));
 
-        result.slotDescription = hasTwigInTemplate ? null : contentToDescription(
-            sourceCode,
-            result.defaultTemplate ? result.defaultTemplate.children : result.defaultNodes,
-        );
+        result.slotDescription = hasTwigInTemplate
+            ? null
+            : contentToDescription(
+                  sourceCode,
+                  result.defaultTemplate ? result.defaultTemplate.children : result.defaultNodes,
+              );
 
         if (!result.slotDescription) {
             reasons.add(REASONS.defaultSlot);
@@ -469,8 +400,8 @@ function buildNewAttributes(sourceCode, analysis) {
         renamedSubline = showDescription === true && description.kind !== 'none';
 
         if (
-            showDescription !== false
-            && losesModuleFallback(sourceCode, analysis.sublineAttribute, MODULE_DESCRIPTION_FALLBACK)
+            showDescription !== false &&
+            losesModuleFallback(sourceCode, analysis.sublineAttribute, MODULE_DESCRIPTION_FALLBACK)
         ) {
             lostFallbacks.push('"description" no longer falls back to the module description');
         }
@@ -560,6 +491,94 @@ function buildTodoComment(analysis, { description, lostFallbacks }) {
 }
 
 /**
+ * The fixes that replace `sw-empty-state` with `mt-empty-state`: the new start tag with the codemod comment above it,
+ * the removed slot templates and the renamed `actions` slots, and the end tag.
+ */
+function* migrateFix(fixer, sourceCode, node, analysis, attributes) {
+    const sourceText = sourceCode.text;
+    const { startTag, endTag } = node;
+    const tagNameEnd = startTag.range[0] + 1 + OLD_COMPONENT.length;
+    const originalAttributes = startTag.attributes;
+    const lastAttributeEnd =
+        originalAttributes.length > 0 ? originalAttributes[originalAttributes.length - 1].range[1] : tagNameEnd;
+
+    // Reuse the separator of the first attribute, so single and multi line tags keep their style
+    const separator = originalAttributes.length > 0 ? sourceText.slice(tagNameEnd, originalAttributes[0].range[0]) : ' ';
+    let closing = sourceText.slice(lastAttributeEnd, startTag.range[1]);
+
+    // Keep the original attribute order, replaced props are added at the end
+    const attributeTexts = originalAttributes
+        .map((attribute) => {
+            if (attribute === analysis.titleAttribute) {
+                return renameAttribute(sourceCode, attribute, 'headline');
+            }
+
+            if (attribute === analysis.sublineAttribute) {
+                return attributes.renamedSubline ? renameAttribute(sourceCode, attribute, 'description') : null;
+            }
+
+            if (attribute === analysis.iconAttribute) {
+                return analysis.icon ? null : sourceCode.getText(attribute);
+            }
+
+            return analysis.keptAttributes.includes(attribute) ? sourceCode.getText(attribute) : null;
+        })
+        .filter((text) => text !== null);
+
+    attributeTexts.push(...attributes.newAttributes);
+
+    // Children which are moved into props or dropped
+    const removedChildren = [
+        analysis.iconSlot,
+        analysis.defaultTemplate,
+        ...(analysis.slotDescription ? analysis.defaultNodes : []),
+    ].filter(Boolean);
+
+    const remainingChildren = endTag
+        ? node.children.filter((child) => {
+              return !removedChildren.includes(child) && !isBlankText(child);
+          })
+        : [];
+
+    const selfClosing = !!endTag && remainingChildren.length === 0 && !containsTwig(sourceCode, innerRange(node));
+    if (selfClosing) {
+        const trimmedClosing = closing.trimEnd();
+        closing = `${trimmedClosing.slice(0, -1)}${trimmedClosing.length === 1 ? ' />' : '/>'}`;
+    }
+
+    const indentation = ' '.repeat(node.loc.start.column);
+    const newStartTag = `<${NEW_COMPONENT}${attributeTexts.map((text) => `${separator}${text}`).join('')}${closing}`;
+
+    yield fixer.replaceText(startTag, `${buildTodoComment(analysis, attributes)}\n${indentation}${newStartTag}`);
+
+    if (!endTag) {
+        return;
+    }
+
+    if (selfClosing) {
+        yield fixer.removeRange([startTag.range[1], endTag.range[1]]);
+        return;
+    }
+
+    // Collect the child fixes in source order, the fixes of one report must not overlap
+    const childFixes = removedChildren.map((child) => {
+        return { range: getRemovalRange(sourceText, child), text: '' };
+    });
+
+    analysis.actionsSlotArguments.forEach((argument) => {
+        childFixes.push({ range: argument.range, text: 'button' });
+    });
+
+    childFixes.sort((a, b) => a.range[0] - b.range[0]);
+
+    for (const childFix of childFixes) {
+        yield fixer.replaceTextRange(childFix.range, childFix.text);
+    }
+
+    yield fixer.replaceText(endTag, `</${NEW_COMPONENT}>`);
+}
+
+/**
  * @type {import('eslint').Rule.RuleModule}
  */
 module.exports = {
@@ -604,96 +623,7 @@ module.exports = {
                 context.report({
                     node: node.startTag,
                     messageId: 'migrate',
-                    *fix(fixer) {
-                        const sourceText = sourceCode.text;
-                        const { startTag, endTag } = node;
-                        const tagNameEnd = startTag.range[0] + 1 + OLD_COMPONENT.length;
-                        const originalAttributes = startTag.attributes;
-                        const lastAttributeEnd = originalAttributes.length > 0
-                            ? originalAttributes[originalAttributes.length - 1].range[1]
-                            : tagNameEnd;
-
-                        // Reuse the separator of the first attribute, so single and multi line tags keep their style
-                        const separator = originalAttributes.length > 0
-                            ? sourceText.slice(tagNameEnd, originalAttributes[0].range[0])
-                            : ' ';
-                        let closing = sourceText.slice(lastAttributeEnd, startTag.range[1]);
-
-                        // Keep the original attribute order, replaced props are added at the end
-                        const attributeTexts = originalAttributes.map((attribute) => {
-                            if (attribute === analysis.titleAttribute) {
-                                return renameAttribute(sourceCode, attribute, 'headline');
-                            }
-
-                            if (attribute === analysis.sublineAttribute) {
-                                return attributes.renamedSubline
-                                    ? renameAttribute(sourceCode, attribute, 'description')
-                                    : null;
-                            }
-
-                            if (attribute === analysis.iconAttribute) {
-                                return analysis.icon ? null : sourceCode.getText(attribute);
-                            }
-
-                            return analysis.keptAttributes.includes(attribute) ? sourceCode.getText(attribute) : null;
-                        }).filter((text) => text !== null);
-
-                        attributeTexts.push(...attributes.newAttributes);
-
-                        // Children which are moved into props or dropped
-                        const removedChildren = [
-                            analysis.iconSlot,
-                            analysis.defaultTemplate,
-                            ...(analysis.slotDescription ? analysis.defaultNodes : []),
-                        ].filter(Boolean);
-
-                        const remainingChildren = endTag ? node.children.filter((child) => {
-                            return !removedChildren.includes(child) && !isWhitespaceText(child);
-                        }) : [];
-
-                        const selfClosing = !!endTag
-                            && remainingChildren.length === 0
-                            && !containsTwig(getInnerSource(sourceCode, node));
-                        if (selfClosing) {
-                            const trimmedClosing = closing.trimEnd();
-                            closing = `${trimmedClosing.slice(0, -1)}${trimmedClosing.length === 1 ? ' />' : '/>'}`;
-                        }
-
-                        const indentation = ' '.repeat(node.loc.start.column);
-                        const newStartTag = `<${NEW_COMPONENT}${attributeTexts.map((text) => `${separator}${text}`).join('')}${closing}`;
-
-                        yield fixer.replaceText(
-                            startTag,
-                            `${buildTodoComment(analysis, attributes)}\n${indentation}${newStartTag}`,
-                        );
-
-                        if (!endTag) {
-                            return;
-                        }
-
-                        if (selfClosing) {
-                            yield fixer.removeRange([startTag.range[1], endTag.range[1]]);
-                            return;
-                        }
-
-                        // Collect the child fixes in source order, the fixes of one report must not overlap
-                        const childFixes = removedChildren.map((child) => {
-                            return { range: getRemovalRange(sourceText, child), text: '' };
-                        });
-
-                        analysis.actionsSlotArguments.forEach((argument) => {
-                            childFixes.push({ range: argument.range, text: 'button' });
-                        });
-
-                        childFixes.sort((a, b) => a.range[0] - b.range[0]);
-
-                        // eslint-disable-next-line no-restricted-syntax
-                        for (const childFix of childFixes) {
-                            yield fixer.replaceTextRange(childFix.range, childFix.text);
-                        }
-
-                        yield fixer.replaceText(endTag, `</${NEW_COMPONENT}>`);
-                    },
+                    fix: (fixer) => migrateFix(fixer, sourceCode, node, analysis, attributes),
                 });
             },
         };

@@ -13,10 +13,10 @@
  *   in which ESLint lints the files.
  */
 
-const { reportTodo, isTwigFile } = require('./upgrade-helpers/todo-comment');
+const { reportTodo, templateAnchor, isTwigFile } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta } = require('./upgrade-helpers/codemod-rule');
 const { findOverrides } = require('./upgrade-helpers/override-target');
 const { walk } = require('./upgrade-helpers/component-tags');
-const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
 const {
     declaredMembers,
     propertyName,
@@ -24,7 +24,13 @@ const {
     destructuredThisMembers,
     templateMemberReferences,
 } = require('./upgrade-helpers/member-usage');
-const { importingScripts, templateTargets, overrideTemplateText, templateReads, appendMember } = require('./upgrade-helpers/override-templates');
+const {
+    importingScripts,
+    targetsFromImportingScripts,
+    overrideTemplateText,
+    templateReads,
+    appendMember,
+} = require('./upgrade-helpers/override-templates');
 const { twigInterpolations } = require('./upgrade-helpers/twig-interpolations');
 const FILTERS = require('./no-removed-filter-computeds.data');
 
@@ -38,13 +44,17 @@ const computedLines = (name, unit) => [
 ];
 
 const todoMessage = (component, name) => {
-    return `${component} no longer provides ${name}. Add \`${name}() { return Shopware.Filter.getByName('${FILTERS[name].filter}'); }\` `
-        + 'to the computed of your override.';
+    return (
+        `${component} no longer provides ${name}. Add \`${name}() { return Shopware.Filter.getByName('${FILTERS[name].filter}'); }\` ` +
+        'to the computed of your override.'
+    );
 };
 
 const fixMessage = (component, names) => {
-    return `${component} no longer provides ${names.join(' and ')} in 6.8. `
-        + `Define ${names.length > 1 ? 'them' : 'it'} in the computed of this override.`;
+    return (
+        `${component} no longer provides ${names.join(' and ')} in 6.8. ` +
+        `Define ${names.length > 1 ? 'them' : 'it'} in the computed of this override.`
+    );
 };
 
 function readsInScript(options, name) {
@@ -79,14 +89,9 @@ function readsInVueTemplate(ast, name) {
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Define the dateFilter and assetFilter computeds that 6.8 removes from core components in the overrides that read them',
-        },
-        schema: [],
-    },
+    meta: codemodMeta(
+        'Define the dateFilter and assetFilter computeds that 6.8 removes from core components in the overrides that read them',
+    ),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
@@ -106,7 +111,9 @@ module.exports = {
 
                 return templateReads(template, name) || readsInVueTemplate(sourceCode.ast, name);
             };
-            const missing = names.filter((name) => !declared.has(name) && (readsInScript(options, name) || readsInTemplate(name)));
+            const missing = names.filter(
+                (name) => !declared.has(name) && (readsInScript(options, name) || readsInTemplate(name)),
+            );
 
             if (missing.length === 0) {
                 return;
@@ -116,22 +123,28 @@ module.exports = {
 
             if (computed && computed.value.type !== 'ObjectExpression') {
                 missing.forEach((name) => {
-                    reportTodo(context, { id: ID, message: todoMessage(target, name), range: computed.range, scope: 'script' });
+                    reportTodo(context, {
+                        id: ID,
+                        message: todoMessage(target, name),
+                        range: computed.range,
+                        scope: 'script',
+                    });
                 });
 
                 return;
             }
 
             // The new members as lines; the last one gets its comma from `appendMember` unless `trailingComma` is set
-            const members = (unit, trailingComma = false) => missing.flatMap((name, index) => {
-                const lines = computedLines(name, unit);
+            const members = (unit, trailingComma = false) =>
+                missing.flatMap((name, index) => {
+                    const lines = computedLines(name, unit);
 
-                if (index < missing.length - 1 || trailingComma) {
-                    lines[lines.length - 1] = '},';
-                }
+                    if (index < missing.length - 1 || trailingComma) {
+                        lines[lines.length - 1] = '},';
+                    }
 
-                return index < missing.length - 1 ? [...lines, ''] : lines;
-            });
+                    return index < missing.length - 1 ? [...lines, ''] : lines;
+                });
             let fix;
 
             if (computed) {
@@ -166,7 +179,7 @@ module.exports = {
             return scriptVisitors;
         }
 
-        const targets = templateTargets(context);
+        const targets = targetsFromImportingScripts(context);
         const reported = new Set();
         const check = (references) => {
             for (const identifier of references) {

@@ -3,19 +3,13 @@
  */
 
 /**
- * What does a converted template look like to this codemod? The shared `@vue/compiler-dom` entry
- * point, the `<sw-block>` shape predicate and the identifier scan of the template's expressions, so
- * every pass inspecting the generated markup agrees on what a block is, on which names the markup
- * reads, and on what happens to markup Vue cannot parse.
- *
- * The parse entry point and the block predicate live in the runtime module
- * `src/core/factory/reconnect-cross-block-conditionals.ts`, because the template factory reconnects the same
- * `v-if` chains at runtime that this codemod reconnects at conversion time. They are re-exported here
- * so the passes keep one import for everything template-shaped.
+ * Shared helpers for reading a converted template: the parser, the `<sw-block>` predicate and the scans for
+ * the names the markup reads. The parser and the block predicate come from the runtime module
+ * `src/core/factory/reconnect-cross-block-conditionals.ts`, which repairs the same `v-if` chains at runtime.
  */
 
 import { ElementTypes, NodeTypes, isCoreComponent, parserOptions } from '@vue/compiler-dom';
-import type { ExpressionNode, RootNode, TemplateChildNode } from '@vue/compiler-dom';
+import type { DirectiveNode, ElementNode, ExpressionNode, RootNode, TemplateChildNode } from '@vue/compiler-dom';
 import { camelize, capitalize } from 'vue';
 import {
     elementChildren,
@@ -23,76 +17,74 @@ import {
     parseTemplate,
 } from '../../../src/core/factory/reconnect-cross-block-conditionals';
 
+type TemplateNode = RootNode | TemplateChildNode;
+
 const QUOTED_LITERAL = /'[^']*'|"[^"]*"|`[^`]*`/g;
-// Not preceded by a dot, so `entity.name` contributes `entity` but never `name`, and not by a word
-// character, so the tail of an identifier is never matched as one of its own.
+// Not preceded by a dot (`entity.name` yields `entity` only) or a word character (no identifier tails).
 const ROOT_IDENTIFIER = /(?<![.\w$])[A-Za-z_$][A-Za-z0-9_$]*/g;
 
-function collectExpressionIdentifiers(expression: ExpressionNode, names: Set<string>): void {
-    if (expression.type !== NodeTypes.SIMPLE_EXPRESSION || expression.isStatic) {
-        return;
-    }
+/** Calls `visit` for `node` and every node below it. */
+function walk(node: TemplateNode, visit: (node: TemplateNode) => void): void {
+    visit(node);
 
-    for (const match of expression.content.replace(QUOTED_LITERAL, '').matchAll(ROOT_IDENTIFIER)) {
-        names.add(match[0]);
+    if (node.type === NodeTypes.ROOT || node.type === NodeTypes.ELEMENT) {
+        node.children.forEach((child) => walk(child, visit));
     }
 }
 
-function collectNodeIdentifiers(node: RootNode | TemplateChildNode, names: Set<string>): void {
-    if (node.type === NodeTypes.INTERPOLATION) {
-        collectExpressionIdentifiers(node.content, names);
-        return;
+/** A slot directive addressing anything but the default slot (`#footer`, `v-slot:footer`, `#[dynamic]`). */
+function isNamedSlotDirective(prop: ElementNode['props'][number]): prop is DirectiveNode {
+    return (
+        prop.type === NodeTypes.DIRECTIVE &&
+        prop.name === 'slot' &&
+        Boolean(prop.arg) &&
+        !(prop.arg?.type === NodeTypes.SIMPLE_EXPRESSION && prop.arg.isStatic && prop.arg.content === 'default')
+    );
+}
+
+function expressionIdentifiers(expression: ExpressionNode | undefined): string[] {
+    if (expression?.type !== NodeTypes.SIMPLE_EXPRESSION || expression.isStatic) {
+        return [];
     }
 
-    if (node.type === NodeTypes.ELEMENT) {
-        for (const prop of node.props) {
-            if (prop.type !== NodeTypes.DIRECTIVE) {
-                continue;
-            }
-
-            if (prop.exp) {
-                collectExpressionIdentifiers(prop.exp, names);
-            }
-
-            if (prop.arg) {
-                collectExpressionIdentifiers(prop.arg, names);
-            }
-        }
-    }
-
-    if (node.type === NodeTypes.ROOT || node.type === NodeTypes.ELEMENT) {
-        for (const child of node.children) {
-            collectNodeIdentifiers(child, names);
-        }
-    }
+    return [...expression.content.replace(QUOTED_LITERAL, '').matchAll(ROOT_IDENTIFIER)].map((match) => match[0]);
 }
 
 /**
- * Every name a converted template could resolve against a setup binding: the roots of all
- * interpolation and directive expressions.
- *
- * Deliberately an over-approximation — keywords, locals a `v-for` introduces and property names of
- * bracket access all end up in the set. It only ever decides whether a binding has to exist, or
- * whether renaming one would be visible from the template, so a name too many costs an unused
- * binding or a refusal, while a name too few would emit a template reading an undefined name.
+ * Every name a converted template could resolve against a setup binding: the roots of all interpolation and
+ * directive expressions. An over-approximation on purpose (keywords, `v-for` locals): a name too many costs an
+ * unused binding, a name too few would emit a template reading an undefined name.
  */
 function collectTemplateIdentifiers(template: string): Set<string> {
     const names = new Set<string>();
     const root = parseTemplate(template);
+    const add = (expression: ExpressionNode | undefined): void => {
+        expressionIdentifiers(expression).forEach((name) => names.add(name));
+    };
 
-    if (root !== null) {
-        collectNodeIdentifiers(root, names);
+    if (root === null) {
+        return names;
     }
+
+    walk(root, (node) => {
+        if (node.type === NodeTypes.INTERPOLATION) {
+            add(node.content);
+        }
+
+        if (node.type === NodeTypes.ELEMENT) {
+            for (const prop of node.props) {
+                if (prop.type === NodeTypes.DIRECTIVE) {
+                    add(prop.exp);
+                    add(prop.arg);
+                }
+            }
+        }
+    });
 
     return names;
 }
 
-/**
- * A tag `resolveComponentType()` settles before it ever reaches the setup bindings: `<component>`
- * and `<Component>` resolve through their `is`, and the built-ins are matched by name. Vue's own
- * predicates are used rather than a copied list, so the set cannot drift from the compiler in this
- * repo.
- */
+/** `<component>` and Vue's built-ins are resolved before setup bindings are ever looked at. */
 function resolvesBeforeSetupBindings(tag: string): boolean {
     return (
         tag === 'component' ||
@@ -102,49 +94,42 @@ function resolvesBeforeSetupBindings(tag: string): boolean {
     );
 }
 
-function collectComponentTags(node: RootNode | TemplateChildNode, names: Set<string>): void {
-    if (node.type === NodeTypes.ELEMENT) {
-        // Vue only resolves a tag against setup bindings when it is not a plain HTML element, which
-        // the parser has already decided for us.
-        if (node.tagType === ElementTypes.COMPONENT && !resolvesBeforeSetupBindings(node.tag)) {
-            // `resolveSetupReference()` tries the tag as written, then camelized, then capitalized,
-            // and takes the first binding that matches — so all three names shadow the component.
+/**
+ * Every name a setup binding could shadow a rendered component tag with. A `<script setup>` template resolves
+ * a tag through `resolveSetupReference()`, which tries the tag as written, camelized and capitalized, and
+ * prefers a matching binding over the registered component (so `routerLink` takes over `<router-link>`).
+ * The generated `<sw-block>` tags count like any other.
+ */
+function collectTemplateComponentTags(template: string): Set<string> {
+    const names = new Set<string>();
+    const root = parseTemplate(template);
+
+    if (root === null) {
+        return names;
+    }
+
+    walk(root, (node) => {
+        if (
+            node.type === NodeTypes.ELEMENT &&
+            node.tagType === ElementTypes.COMPONENT &&
+            !resolvesBeforeSetupBindings(node.tag)
+        ) {
             const camelName = camelize(node.tag);
 
             names.add(node.tag);
             names.add(camelName);
             names.add(capitalize(camelName));
         }
-    }
-
-    if (node.type === NodeTypes.ROOT || node.type === NodeTypes.ELEMENT) {
-        for (const child of node.children) {
-            collectComponentTags(child, names);
-        }
-    }
-}
-
-/**
- * Every name a component tag the converted template renders could be shadowed by.
- *
- * A `<script setup>` template resolves a tag through `resolveSetupReference()`, which prefers a
- * setup binding named after the tag over the registered component. So a binding of that name makes
- * the tag render the binding's value — `<router-link>` next to a `routerLink` prop renders nothing
- * at all. A generated binding is renamed around the collision; a name the component itself chose
- * cannot be, so that case is refused.
- *
- * The tags `<sw-block>` and `<sw-block-parent>` the conversion emits are included like any other:
- * they resolve through the same lookup, so a component member named `swBlock` takes them over too.
- */
-function collectTemplateComponentTags(template: string): Set<string> {
-    const names = new Set<string>();
-    const root = parseTemplate(template);
-
-    if (root !== null) {
-        collectComponentTags(root, names);
-    }
+    });
 
     return names;
 }
 
-export { parseTemplate, isConvertedBlock, elementChildren, collectTemplateIdentifiers, collectTemplateComponentTags };
+export {
+    parseTemplate,
+    isConvertedBlock,
+    isNamedSlotDirective,
+    elementChildren,
+    collectTemplateIdentifiers,
+    collectTemplateComponentTags,
+};

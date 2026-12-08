@@ -69,21 +69,22 @@ function resolveLocalExtends(fromConfigPath: string, specifier: unknown): string
     return resolved;
 }
 
-/** Whether the config's local `extends` chain reaches the preset. The depth cap also terminates a cyclic chain. */
+/** The local files a config's `extends` points at; bare package specifiers are not followed. */
+function localParents(configPath: string, config: Record<string, unknown>): string[] {
+    const specifiers: unknown[] = Array.isArray(config.extends) ? config.extends : [config.extends];
+
+    return specifiers
+        .map((specifier) => resolveLocalExtends(configPath, specifier))
+        .filter((parentPath): parentPath is string => parentPath !== null);
+}
+
+/** Whether the config's local `extends` chain reaches the preset. The depth cap also ends a cyclic chain. */
 function reachesPreset(configPath: string, config: Record<string, unknown>, depth = 1): boolean {
     if (depth > MAX_EXTENDS_DEPTH) {
         return false;
     }
 
-    const specifiers = Array.isArray(config.extends) ? config.extends : [config.extends];
-
-    return specifiers.some((specifier) => {
-        const parentPath = resolveLocalExtends(configPath, specifier);
-
-        if (parentPath === null) {
-            return false;
-        }
-
+    return localParents(configPath, config).some((parentPath) => {
         if (isPresetPath(parentPath)) {
             return true;
         }
@@ -108,15 +109,7 @@ function chainDeclares(configPath: string, config: Record<string, unknown>, key:
         return false;
     }
 
-    const specifiers = Array.isArray(config.extends) ? config.extends : [config.extends];
-
-    return specifiers.some((specifier) => {
-        const parentPath = resolveLocalExtends(configPath, specifier);
-
-        if (parentPath === null) {
-            return false;
-        }
-
+    return localParents(configPath, config).some((parentPath) => {
         const parent = parseTsconfig(parentPath).config;
 
         return parent !== undefined && chainDeclares(parentPath, parent, key, depth + 1);

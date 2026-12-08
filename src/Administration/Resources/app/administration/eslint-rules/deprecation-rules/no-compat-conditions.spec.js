@@ -1,3 +1,7 @@
+/**
+ * @sw-package framework
+ */
+
 const { RuleTester } = require('eslint');
 const rule = require('./no-compat-conditions');
 
@@ -5,47 +9,36 @@ const ruleTester = new RuleTester({
     languageOptions: { ecmaVersion: 2021 },
 });
 
-ruleTester.run('no-compat-conditions', rule, {
-    valid: [
-        {
-            code: 'group.optionCount = optionCount.length;',
-            name: 'allows simple assignment without compat check',
-        },
-        {
-            code: 'if (someOtherCondition) { doSomething(); }',
-            name: 'allows if statements with non-compat conditions',
-        },
-    ],
-    invalid: [
-        {
-          code: `
+const errors = [{ message: 'Feature flag condition should be removed' }];
+
+const fixedCases = [
+    {
+        name: 'removes compat check and keeps else block for INSTANCE_SET',
+        code: `
             if (this.isCompatEnabled('INSTANCE_SET')) {
               this.$set(group, 'optionCount', optionCount.length);
             } else {
               group.optionCount = optionCount.length;
             }
           `,
-          output: `
+        output: `
             group.optionCount = optionCount.length;
           `,
-          errors: [{ message: 'Feature flag condition should be removed' }],
-          name: 'removes compat check and keeps else block for INSTANCE_SET',
-        },
-        {
-            name: 'removes entire if statement when no else block is present',
-            code: `
+    },
+    {
+        name: 'removes entire if statement when no else block is present',
+        code: `
 if (this.isCompatEnabled('SOME_OTHER_FLAG')) {
     doSomething();
 }
       `,
-            output: `
+        output: `
 
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles multi-line statements correctly',
-            code: `
+    },
+    {
+        name: 'handles multi-line statements correctly',
+        code: `
         if (this.isCompatEnabled('MULTI_LINE')) {
           doSomething();
           doSomethingElse();
@@ -54,15 +47,14 @@ if (this.isCompatEnabled('SOME_OTHER_FLAG')) {
           yetAnotherThing();
         }
       `,
-            output: `
+        output: `
         doAnotherThing();
 yetAnotherThing();
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles nested conditions and preserves non-compat code',
-            code: `
+    },
+    {
+        name: 'handles nested conditions and preserves non-compat code',
+        code: `
         if (someOtherCondition) {
           normalCode();
         }
@@ -76,17 +68,16 @@ yetAnotherThing();
           group.nested = false;
         }
       `,
-            output: `
+        output: `
         if (someOtherCondition) {
           normalCode();
         }
         group.nested = false;
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles Example 1 correctly',
-            code: `
+    },
+    {
+        name: 'handles Example 1 correctly',
+        code: `
         const obj = {
           sliderLength() {
               const children = Shopware.Utils.VueHelper.getCompatChildren();
@@ -105,7 +96,7 @@ yetAnotherThing();
           },
         };
       `,
-            output: `
+        output: `
         const obj = {
           sliderLength() {
               const children = Shopware.Utils.VueHelper.getCompatChildren();
@@ -119,11 +110,10 @@ return this.isVertical ? activeChildren.$el.offsetHeight : activeChildren.$el.of
           },
         };
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles Example 2 correctly',
-            code: `
+    },
+    {
+        name: 'handles Example 2 correctly',
+        code: `
         const obj = {
           toggleSelectedTreeItem(shouldOpen) {
               const vnode = this.findTreeItemVNodeById();
@@ -146,7 +136,7 @@ return this.isVertical ? activeChildren.$el.offsetHeight : activeChildren.$el.of
           },
         };
       `,
-            output: `
+        output: `
         const obj = {
           toggleSelectedTreeItem(shouldOpen) {
               const vnode = this.findTreeItemVNodeById();
@@ -164,73 +154,79 @@ return true;
           },
         };
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles compatUtils.isCompatEnabled correctly',
-            code: `
+    },
+    {
+        name: 'handles compatUtils.isCompatEnabled correctly',
+        code: `
         if (compatUtils.isCompatEnabled('GLOBAL_SET')) {
             Vue.set(state.locations, locationId, componentName);
         } else {
             state.locations[locationId] = componentName;
         }
       `,
-            output: `
+        output: `
         state.locations[locationId] = componentName;
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles multi-line ternary operator correctly',
-            code: `
+    },
+    {
+        name: 'handles multi-line ternary operator correctly',
+        code: `
         const children = this.isCompatEnabled('INSTANCE_CHILDREN')
                 ? this.$children
                 : Shopware.Utils.VueHelper.getCompatChildren();
       `,
-            output: `
+        output: `
         const children = Shopware.Utils.VueHelper.getCompatChildren();
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles single-line ternary operator correctly',
-            code: `const children = this.isCompatEnabled('INSTANCE_CHILDREN') ? this.$children : Shopware.Utils.VueHelper.getCompatChildren();`,
-            output: `const children = Shopware.Utils.VueHelper.getCompatChildren();`,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles compatUtils.isCompatEnabled in ternary operator',
-            code: `const value = compatUtils.isCompatEnabled('SOME_FEATURE') ? newValue : oldValue;`,
-            output: `const value = oldValue;`,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles negated isCompatEnabled condition correctly',
-            code: `
+    },
+    {
+        name: 'handles single-line ternary operator correctly',
+        code: "const children = this.isCompatEnabled('INSTANCE_CHILDREN') ? this.$children : Shopware.Utils.VueHelper.getCompatChildren();",
+        output: 'const children = Shopware.Utils.VueHelper.getCompatChildren();',
+    },
+    {
+        name: 'handles compatUtils.isCompatEnabled in ternary operator',
+        code: "const value = compatUtils.isCompatEnabled('SOME_FEATURE') ? newValue : oldValue;",
+        output: 'const value = oldValue;',
+    },
+    {
+        name: 'handles negated isCompatEnabled condition correctly',
+        code: `
         if (!this.isCompatEnabled('INSTANCE_EVENT_EMITTER')) {
             this.$root.$off('on-change-notification-center-visibility', this.changeVisibility);
         } else {
             Shopware.Utils.EventBus.$off('on-change-notification-center-visibility', this.changeVisibility);
         }
       `,
-            output: `
+        output: `
         this.$root.$off('on-change-notification-center-visibility', this.changeVisibility);
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
-        },
-        {
-            name: 'handles negated compatUtils.isCompatEnabled condition correctly',
-            code: `
+    },
+    {
+        name: 'handles negated compatUtils.isCompatEnabled condition correctly',
+        code: `
         if (!compatUtils.isCompatEnabled('SOME_FEATURE')) {
             oldMethod();
         } else {
             newMethod();
         }
       `,
-            output: `
+        output: `
         oldMethod();
       `,
-            errors: [{ message: 'Feature flag condition should be removed' }],
+    },
+];
+
+ruleTester.run('no-compat-conditions', rule, {
+    valid: [
+        {
+            name: 'allows simple assignment without compat check',
+            code: 'group.optionCount = optionCount.length;',
+        },
+        {
+            name: 'allows if statements with non-compat conditions',
+            code: 'if (someOtherCondition) { doSomething(); }',
         },
     ],
+    invalid: fixedCases.map((testCase) => ({ ...testCase, errors })),
 });

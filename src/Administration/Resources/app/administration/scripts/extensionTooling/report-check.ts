@@ -11,13 +11,11 @@
  */
 
 import colors from 'picocolors';
-import type { CheckExtensionsResult, ExtensionCheckResult, ToolRunResult } from './check-types';
-import { describeNextStep } from './report-guidance';
-import { renderSkippedTargetLines } from './report-summary';
 import { collectSkippedTargets } from './check-types';
-import type { SkippedTarget } from './check-types';
+import type { CheckExtensionsResult, ExtensionCheckResult, SkippedTarget, ToolRunResult } from './check-types';
+import { describeNextStep, describeToolGuidance } from './report-guidance';
 import { DEFAULT_TOOLING_COMMANDS, deriveExtensionState } from './shared';
-import type { OwnedConfig, ToolingCommands } from './shared';
+import type { ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
 
 interface RenderOptions {
     verbose?: boolean;
@@ -29,6 +27,77 @@ interface RenderOptions {
     fix?: boolean;
     /** Layout-aware command invocations for printed next steps (defaults to the composer scripts). */
     commands?: ToolingCommands;
+}
+
+export function renderCheckReport(result: CheckExtensionsResult, options: RenderOptions = {}): string {
+    const lines = [colors.bold(`Administration extension check — ${result.results.length} extension(s)`)];
+
+    // Cause before consequence: a fatal explains every blocked line below it.
+    for (const diagnostic of result.fatalDiagnostics) {
+        lines.push(colors.red(`\nError: ${diagnostic}`));
+    }
+
+    for (const extension of result.results) {
+        lines.push(...renderExtension(extension, options));
+    }
+
+    for (const warning of result.warnings) {
+        lines.push(colors.yellow(`\nWarning: ${warning}`));
+    }
+
+    if (result.baselineUpdates.length > 0) {
+        lines.push('', colors.bold('  Baseline updated'));
+
+        for (const update of result.baselineUpdates) {
+            lines.push(colors.dim(`    ${update}`));
+        }
+    }
+
+    lines.push(...renderSummary(result.results));
+
+    const { withFindings, extensionsSkipped, toolsSkipped, baselined, writableSkipped } = summarizeCheck(result.results);
+
+    if (writableSkipped > 0) {
+        const noun = `${writableSkipped} tool run${writableSkipped === 1 ? '' : 's'} on writable extension(s)`;
+
+        lines.push(
+            colors.yellow(
+                options.failOnSkipped
+                    ? `\n⚠ ${noun} were skipped and NOT checked — failing because --fail-on-skipped is set.`
+                    : `\n⚠ ${noun} were skipped and NOT checked. Pass --fail-on-skipped to fail CI on this.`,
+            ),
+        );
+    }
+
+    const { paint, glyph } = verdictStyle(result.exitCode === 0, writableSkipped);
+    const toolsSkippedNote = toolsSkipped > 0 ? ` (${toolsSkipped} tool${toolsSkipped === 1 ? '' : 's'} skipped)` : '';
+    const baselinedNote = baselined > 0 ? ` · ${baselined} baselined` : '';
+
+    lines.push(
+        '',
+        paint(
+            `${glyph} ${result.results.length} checked${toolsSkippedNote} · ${withFindings} with findings${baselinedNote} · ` +
+                `${extensionsSkipped} extension${extensionsSkipped === 1 ? '' : 's'} skipped · exit ${result.exitCode}`,
+        ),
+    );
+
+    // The natural "auto-fix what you can, baseline the rest" flow is two steps
+    // (--fix and --update-baseline are mutually exclusive). After a --fix run
+    // that still has findings, name the exact follow-up command.
+    if (options.fix && withFindings > 0) {
+        const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
+
+        lines.push(
+            '',
+            colors.dim(
+                '  --fix applied the auto-fixable findings (incl. Shopware sw-* → mt-* deprecation codemods). ' +
+                    'Accept the findings that remain as a baseline:',
+            ),
+            colors.dim(`    ${commands.check} -- --update-baseline`),
+        );
+    }
+
+    return lines.join('\n');
 }
 
 function seconds(run: ToolRunResult): string {
@@ -255,6 +324,62 @@ function renderToolRow(
     return { lines, unmanaged };
 }
 
+const MAX_SKIPPED_CONFIGS = 5;
+
+/**
+ * One `skipped:` block per distinct config so a partially covered multi-root
+ * project names exactly the configs that keep targets out of the check — also
+ * when the managed remainder failed, where the tool status alone says nothing
+ * about the skipped targets. Concise output caps the list; --verbose renders
+ * every config so no skipped target's remediation is hidden.
+ */
+function renderSkippedTargetLines(
+    project: ExtensionToolingProject,
+    tool: 'TypeScript' | 'ESLint',
+    entries: SkippedTarget[],
+    verbose: boolean,
+): string[] {
+    const groups = new Map<string, SkippedTarget[]>();
+
+    for (const entry of entries) {
+        const group = groups.get(entry.configPath) ?? [];
+
+        group.push(entry);
+        groups.set(entry.configPath, group);
+    }
+
+    const sorted = [...groups.entries()].sort(([left], [right]) => left.localeCompare(right));
+    const visible = verbose ? sorted : sorted.slice(0, MAX_SKIPPED_CONFIGS);
+    const lines: string[] = [];
+
+    for (const [configPath, group] of visible) {
+        const targetNote = group.length > 1 ? colors.dim(` (${group.length} targets)`) : '';
+
+        lines.push(`      ${colors.yellow(`skipped: ${configPath}`)}${targetNote}`);
+
+        const guidance = describeToolGuidance(project, tool, {
+            path: group[0].configPath,
+            composes: false,
+            detail: group[0].detail,
+        });
+
+        if (guidance) {
+            lines.push(colors.dim(`        why: ${guidance.why}`));
+            lines.push(...guidance.fix.map((line, index) => `        ${index === 0 ? 'fix: ' : '     '}${line}`));
+        }
+    }
+
+    if (sorted.length > visible.length) {
+        lines.push(
+            colors.dim(
+                `      … and ${sorted.length - visible.length} more skipped config(s) — run with --verbose to list them`,
+            ),
+        );
+    }
+
+    return lines;
+}
+
 /** The trailing note for an extension left partially unchecked — its remaining setup step, or why it can't have one. */
 function renderUnmanagedNote(result: ExtensionCheckResult, commands: ToolingCommands): string[] {
     const state = deriveExtensionState(result.project);
@@ -441,75 +566,4 @@ function verdictStyle(succeeded: boolean, writableSkipped: number): { paint: (te
     }
 
     return { paint: colors.green, glyph: '✔' };
-}
-
-export function renderCheckReport(result: CheckExtensionsResult, options: RenderOptions = {}): string {
-    const lines = [colors.bold(`Administration extension check — ${result.results.length} extension(s)`)];
-
-    // Cause before consequence: a fatal explains every blocked line below it.
-    for (const diagnostic of result.fatalDiagnostics) {
-        lines.push(colors.red(`\nError: ${diagnostic}`));
-    }
-
-    for (const extension of result.results) {
-        lines.push(...renderExtension(extension, options));
-    }
-
-    for (const warning of result.warnings) {
-        lines.push(colors.yellow(`\nWarning: ${warning}`));
-    }
-
-    if (result.baselineUpdates.length > 0) {
-        lines.push('', colors.bold('  Baseline updated'));
-
-        for (const update of result.baselineUpdates) {
-            lines.push(colors.dim(`    ${update}`));
-        }
-    }
-
-    lines.push(...renderSummary(result.results));
-
-    const { withFindings, extensionsSkipped, toolsSkipped, baselined, writableSkipped } = summarizeCheck(result.results);
-
-    if (writableSkipped > 0) {
-        const noun = `${writableSkipped} tool run${writableSkipped === 1 ? '' : 's'} on writable extension(s)`;
-
-        lines.push(
-            colors.yellow(
-                options.failOnSkipped
-                    ? `\n⚠ ${noun} were skipped and NOT checked — failing because --fail-on-skipped is set.`
-                    : `\n⚠ ${noun} were skipped and NOT checked. Pass --fail-on-skipped to fail CI on this.`,
-            ),
-        );
-    }
-
-    const { paint, glyph } = verdictStyle(result.exitCode === 0, writableSkipped);
-    const toolsSkippedNote = toolsSkipped > 0 ? ` (${toolsSkipped} tool${toolsSkipped === 1 ? '' : 's'} skipped)` : '';
-    const baselinedNote = baselined > 0 ? ` · ${baselined} baselined` : '';
-
-    lines.push(
-        '',
-        paint(
-            `${glyph} ${result.results.length} checked${toolsSkippedNote} · ${withFindings} with findings${baselinedNote} · ` +
-                `${extensionsSkipped} extension${extensionsSkipped === 1 ? '' : 's'} skipped · exit ${result.exitCode}`,
-        ),
-    );
-
-    // The natural "auto-fix what you can, baseline the rest" flow is two steps
-    // (--fix and --update-baseline are mutually exclusive). After a --fix run
-    // that still has findings, name the exact follow-up command.
-    if (options.fix && withFindings > 0) {
-        const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
-
-        lines.push(
-            '',
-            colors.dim(
-                '  --fix applied the auto-fixable findings (incl. Shopware sw-* → mt-* deprecation codemods). ' +
-                    'Accept the findings that remain as a baseline:',
-            ),
-            colors.dim(`    ${commands.check} -- --update-baseline`),
-        );
-    }
-
-    return lines.join('\n');
 }

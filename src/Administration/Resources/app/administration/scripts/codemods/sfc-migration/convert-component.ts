@@ -3,13 +3,13 @@
  */
 
 /**
- * The per-component conversion pipeline: twig template + Options API script in, validated native
- * setup SFC out. Pure apart from prettier — the fixture snapshots and the batch runner both go
- * through exactly this function, so what the tests pin is what the CLI writes.
+ * The per-component pipeline: twig template + Options API script in, validated setup SFC out.
+ * transform template → transform script → assemble → prettier → validate. The fixture snapshots and the CLI
+ * both go through this function, so what the tests pin is what the CLI writes.
  */
 
 import { collectTemplateComponentTags, collectTemplateIdentifiers } from './template-ast';
-import { transformScript } from './transform-script';
+import { transformScript, type ScriptResult } from './transform-script';
 import { transformTemplate } from './transform-template';
 import { formatSfc, validateSfc } from './validate';
 
@@ -33,6 +33,17 @@ type ConvertResult = {
     sfc: string | null;
 };
 
+/** The unformatted SFC: root Twig comments, the module prelude, `<template>` and `<script setup>`. */
+function assembleSfc(markup: string, sfcComments: string[], script: ScriptResult, lang: 'js' | 'ts'): string {
+    const langAttribute = lang === 'ts' ? ' lang="ts"' : '';
+    const commentBlock = sfcComments.length > 0 ? `${sfcComments.join('\n')}\n` : '';
+    const moduleBlock = script.moduleScript
+        ? `<script data-sfc-migration-module${langAttribute}>\n${script.moduleScript}\n</script>\n\n`
+        : '';
+
+    return `${commentBlock}${moduleBlock}<template>\n${markup.trim()}\n</template>\n\n<script setup${langAttribute}>\n${script.script}\n</script>\n`;
+}
+
 async function convertComponent(input: ConvertInput): Promise<ConvertResult> {
     const template = transformTemplate(input.twigSource);
 
@@ -40,8 +51,7 @@ async function convertComponent(input: ConvertInput): Promise<ConvertResult> {
         return { outcome: 'skipped', reasons: template.blockers, sfc: null };
     }
 
-    // The template runs first because the script transform needs to know which names the markup
-    // reads: a member only the template uses still has to end up as a binding.
+    // The template goes first: a member only the markup reads still has to become a binding.
     const script = transformScript(input.jsSource, input.componentName, {
         templateImportRange: input.templateImportRange,
         templateIdentifiers: collectTemplateIdentifiers(template.template),
@@ -53,13 +63,7 @@ async function convertComponent(input: ConvertInput): Promise<ConvertResult> {
         return { outcome: 'skipped', reasons: script.reasons, sfc: null };
     }
 
-    const langAttribute = input.lang === 'ts' ? ' lang="ts"' : '';
-    const commentBlock = template.sfcComments?.length ? `${template.sfcComments.join('\n')}\n` : '';
-    const moduleBlock = script.moduleScript
-        ? `<script data-sfc-migration-module${langAttribute}>\n${script.moduleScript}\n</script>\n\n`
-        : '';
-    const rawSfc = `${commentBlock}${moduleBlock}<template>\n${template.template.trim()}\n</template>\n\n<script setup${langAttribute}>\n${script.script}\n</script>\n`;
-
+    const rawSfc = assembleSfc(template.template, template.sfcComments ?? [], script, input.lang);
     let formatted: string;
 
     try {

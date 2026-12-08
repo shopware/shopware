@@ -1,15 +1,13 @@
 /**
  * @sw-package framework
  *
- * Shared generator context for the extension-tooling setup pipeline. Every
- * generation step receives the same mutable {@link GeneratorContext} and books
- * its writes through {@link record}, so the orchestrator can render one
- * portable, project-root-relative view of everything that was (or would be)
- * created, updated, skipped, or deleted.
+ * The state every setup step shares: one mutable {@link GeneratorContext} that
+ * collects the writes, warnings and instructions of a run, so setup.ts can hand
+ * one project-root-relative result to the report.
  */
 
 import path from 'path';
-import { relativePosix } from './shared';
+import { GENERATED_MARKER, relativePosix, writeManagedFile } from './shared';
 import type { ManagedFileState, ManifestFileState, SetupWarning, ToolingCommands, WriteResult } from './shared';
 
 export interface GeneratorContext {
@@ -20,7 +18,6 @@ export interface GeneratorContext {
     /** Layout-aware invocations used in generated-file comments and printed guidance. */
     commands: ToolingCommands;
     writes: WriteResult[];
-    staleFiles: string[];
     warnings: SetupWarning[];
     instructions: string[];
 }
@@ -39,14 +36,24 @@ export function warnTypeCheckOrLint(context: GeneratorContext, message: string, 
     });
 }
 
+/** Books a write result with a project-root-relative path, so every consumer renders portable paths. */
 export function record(context: GeneratorContext, result: WriteResult): ManagedFileState {
-    // Reported project-root-relative so every consumer renders portable paths.
     context.writes.push({
         ...result,
         file: path.isAbsolute(result.file) ? relativePosix(context.projectRoot, result.file) : result.file,
     });
 
     return result.state;
+}
+
+/** Writes a marker-owned file (nothing under --check) and books the result. */
+export function writeGenerated(context: GeneratorContext, filePath: string, content: string): ManagedFileState {
+    return record(context, writeManagedFile(filePath, content, context.dryRun));
+}
+
+/** A generated JSON config: the marker comment (plus an optional ` — note`) on line 1, then the pretty JSON. */
+export function generatedJson(value: unknown, note = ''): string {
+    return `// ${GENERATED_MARKER}${note === '' ? '' : ` — ${note}`}\n${JSON.stringify(value, null, 4)}\n`;
 }
 
 export function toManifestState(state: ManagedFileState): ManifestFileState {

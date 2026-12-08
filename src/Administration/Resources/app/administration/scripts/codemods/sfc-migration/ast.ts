@@ -3,12 +3,12 @@
  */
 
 /**
- * The shared transform context plus generic AST/text helpers. Nothing in here encodes conversion
- * policy — all extracted text is verbatim source (with rewrites applied via the MagicString),
- * and every helper is agnostic to which option it serves.
+ * The shared transform context plus the generic Babel helpers every script step uses.
+ * Nothing in here decides how an option converts; that lives in option-handlers.ts and resolve-mixins.ts.
  */
 
 import type { NodePath } from '@babel/core';
+import { parse } from '@babel/parser';
 import type * as t from '@babel/types';
 import { traverseFast } from '@babel/types';
 import type MagicString from 'magic-string';
@@ -16,6 +16,7 @@ import type { MemberKind, HelperName, ReportKind, TodoEntry } from './tables';
 
 type Ctx = {
     source: string;
+    /** The script being rewritten; `snip()` reads it back with every rewrite applied so far. */
     ms: MagicString;
     /** Every parsed node keyed to its @babel/traverse path, so the rewrite pass can ask for scope. */
     paths: Map<t.Node, NodePath>;
@@ -32,13 +33,11 @@ type Ctx = {
     inferredEmits: string[];
     /** Written through `report()`; a single `skip` entry refuses the component outright. */
     reports: (TodoEntry & { kind: ReportKind })[];
-    /**
-     * The component belongs to an extension, which cannot import Administration source, so a mixin whose
-     * composable `shopware:composables` does not publish refuses it.
-     */
+    /** Extensions cannot import Administration source, so only published composables may replace a mixin. */
     extensionTarget: boolean;
 };
 
+/** A component member function, whatever way it was authored (`foo() {}`, `foo: function () {}`, `foo: () => {}`). */
 type FnLike = {
     fnNode: t.ObjectMethod | t.FunctionExpression | t.ArrowFunctionExpression;
     params: t.Node[];
@@ -48,14 +47,38 @@ type FnLike = {
     leadingComments?: t.Comment[];
 };
 
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+type ObjectMember = t.ObjectMethod | t.ObjectProperty | t.SpreadElement;
 
-/** Extracted range text WITH all rewrites applied so far. */
+const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const OPTIONS_WRAPPERS = new Set(['wrapComponentConfig', 'defineComponent']);
+const TYPE_WRAPPERS = new Set([
+    'TSAsExpression',
+    'TSSatisfiesExpression',
+    'TSNonNullExpression',
+    'TypeCastExpression',
+    'ParenthesizedExpression',
+]);
+
+function errorText(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
+function parseModule(source: string): t.File {
+    return parse(source, { sourceType: 'module', plugins: ['typescript'] });
+}
+
+function findDefaultExport(ast: t.File): t.ExportDefaultDeclaration | undefined {
+    return ast.program.body.find(
+        (statement): statement is t.ExportDefaultDeclaration => statement.type === 'ExportDefaultDeclaration',
+    );
+}
+
+/** Source text of a node WITH all rewrites applied so far. */
 function snip(ctx: Ctx, node: t.Node): string {
     return ctx.ms.snip(node.start as number, node.end as number).toString();
 }
 
-/** Original, unrewritten source text of a node (used for TODO comments). */
+/** Original, unrewritten source text of a node (quoted in TODO comments). */
 function raw(ctx: Ctx, node: t.Node): string {
     return ctx.source.slice(node.start as number, node.end as number);
 }
@@ -71,10 +94,7 @@ function pushReport(ctx: Ctx, entry: TodoEntry & { kind: ReportKind }): void {
     }
 }
 
-/**
- * The single channel for "I could not convert this". A `skip` refuses the whole component, a `todo`
- * keeps the draft and leaves a comment quoting `node`'s original source.
- */
+/** "I could not convert this": a `skip` refuses the component, a `todo` leaves a comment quoting `node`. */
 function report(ctx: Ctx, kind: ReportKind, reason: string, node?: t.Node): void {
     pushReport(ctx, { kind, reason, code: node ? raw(ctx, node) : undefined });
 }
@@ -84,34 +104,23 @@ function reportFix(ctx: Ctx, reason: string, explanation: string, node?: t.Node)
     pushReport(ctx, { kind: 'todo', mode: 'FIX', reason, explanation, code: node ? raw(ctx, node) : undefined });
 }
 
-/**
- * A TODO about the emitted code as a whole rather than about one site in it: the conversion is
- * complete, what it means is what the checks ask the reader to confirm.
- */
+/** A TODO about the draft as a whole: it runs, the checks list what the reader has to confirm. */
 function reportReview(ctx: Ctx, reason: string, explanation: string, checks: string[]): void {
     pushReport(ctx, { kind: 'todo', mode: 'VERIFY', reason, explanation, checks });
 }
 
-/**
- * A VERIFY TODO about one declaration the caller emits itself. It is returned rather than only
- * recorded, because the section that writes that declaration is the one that renders the block.
- */
+/** A VERIFY TODO the caller renders itself, above the one declaration it is about. */
 function reportAtDeclaration(ctx: Ctx, reason: string, explanation: string): TodoEntry {
-    const entry: TodoEntry & { kind: ReportKind } = {
-        kind: 'todo',
-        mode: 'VERIFY',
-        reason,
-        explanation,
-        anchored: true,
-    };
+    const entry = { kind: 'todo' as const, mode: 'VERIFY' as const, reason, explanation, anchored: true };
 
     pushReport(ctx, entry);
 
     return entry;
 }
 
-function keyName(prop: t.ObjectMethod | t.ObjectProperty): string | null {
-    if (prop.computed) {
+/** The static key of an object member, or null for computed keys and spreads. */
+function keyName(prop: ObjectMember): string | null {
+    if (prop.type === 'SpreadElement' || prop.computed) {
         return null;
     }
 
@@ -119,18 +128,11 @@ function keyName(prop: t.ObjectMethod | t.ObjectProperty): string | null {
         return prop.key.name;
     }
 
-    if (prop.key.type === 'StringLiteral') {
-        return prop.key.value;
-    }
-
-    return null;
+    return prop.key.type === 'StringLiteral' ? prop.key.value : null;
 }
 
-/**
- * Normalizes an object member to its function, regardless of `foo() {}` / `foo: function () {}` /
- * `foo: () => {}` authoring style.
- */
-function asFunction(prop: t.ObjectMethod | t.ObjectProperty | t.SpreadElement): FnLike | null {
+/** The function an object member holds, or null when it holds anything else. */
+function asFunction(prop: ObjectMember): FnLike | null {
     if (prop.type === 'ObjectMethod' && prop.kind === 'method') {
         return {
             fnNode: prop,
@@ -163,80 +165,56 @@ function isThisMember(node: t.Node): node is t.MemberExpression {
     return node.type === 'MemberExpression' && node.object.type === 'ThisExpression';
 }
 
-/**
- * The setup binding a component member resolves to. Equal to the member name except where a
- * composable member had to be renamed around a name another declaration already claims.
- */
-function bindingName(ctx: Ctx, member: string): string {
-    return ctx.renamedBindings.get(member) ?? member;
-}
-
-/**
- * Every `this.<member>` name read inside `node`, ignoring what `this` binds at each site. Callers use
- * it to decide whether a member is referenced at all, where counting a reference that turns out to be
- * foreign only costs an unused binding — missing one would drop the member.
- */
-function collectThisMemberNames(node: t.Node, names: Set<string>): void {
-    traverseFast(node, (descendant) => {
-        if (!isThisMember(descendant)) {
-            return;
-        }
-
-        const name = memberName(descendant);
-
-        if (name) {
-            names.add(name);
-        }
-    });
-}
-
-/**
- * Every `this.<member>` name written to inside `node`, again ignoring what `this` binds at each site.
- * Compound assignments and `++`/`--` count: all of them need the target to be assignable.
- */
-function collectAssignedThisMemberNames(node: t.Node, names: Set<string>): void {
-    traverseFast(node, (descendant) => {
-        const target =
-            descendant.type === 'AssignmentExpression'
-                ? descendant.left
-                : descendant.type === 'UpdateExpression'
-                  ? descendant.argument
-                  : null;
-
-        if (!target || !isThisMember(target)) {
-            return;
-        }
-
-        const name = memberName(target);
-
-        if (name) {
-            names.add(name);
-        }
-    });
-}
-
+/** `x` for `.x` and `['x']`, null for any other property. */
 function memberName(node: t.MemberExpression): string | null {
     if (!node.computed && node.property.type === 'Identifier') {
         return node.property.name;
     }
 
-    if (node.computed && node.property.type === 'StringLiteral') {
-        return node.property.value;
+    return node.computed && node.property.type === 'StringLiteral' ? node.property.value : null;
+}
+
+/** The setup binding of a member: its own name unless a composable member had to be renamed. */
+function bindingName(ctx: Ctx, member: string): string {
+    return ctx.renamedBindings.get(member) ?? member;
+}
+
+function assignmentTarget(node: t.Node): t.Node | null {
+    if (node.type === 'AssignmentExpression') {
+        return node.left;
     }
 
-    return null;
+    return node.type === 'UpdateExpression' ? node.argument : null;
 }
 
 /**
- * Renders a collected function without changing its runtime form. In particular, arrows keep
- * concise bodies and lexical `arguments`, named function expressions keep their local name, and
- * generators/async functions retain their flags and TypeScript contracts.
+ * Every `this.<member>` name inside `node` (only the written ones with `assignedOnly`), whatever `this`
+ * binds at each site. Callers only ask whether a member is used: one name too many costs an unused binding.
+ */
+function thisMemberNames(node: t.Node, assignedOnly = false): string[] {
+    const names: string[] = [];
+
+    traverseFast(node, (descendant) => {
+        const target = assignedOnly ? assignmentTarget(descendant) : descendant;
+        const name = target && isThisMember(target) ? memberName(target) : null;
+
+        if (name) {
+            names.push(name);
+        }
+    });
+
+    return names;
+}
+
+/**
+ * Renders a collected function without changing its runtime form: arrows keep concise bodies and
+ * lexical `arguments`, named function expressions keep their name, async/generator flags and types stay.
  */
 function arrowText(ctx: Ctx, fn: FnLike): string {
-    const leadingComments = fn.leadingComments
+    const comments = fn.leadingComments
         ?.map((comment) => ctx.source.slice(comment.start as number, comment.end as number))
         .join('\n');
-    const commentPrefix = leadingComments ? `${leadingComments}\n` : '';
+    const commentPrefix = comments ? `${comments}\n` : '';
 
     if (fn.fnNode.type === 'FunctionExpression' || fn.fnNode.type === 'ArrowFunctionExpression') {
         return `${commentPrefix}${snip(ctx, fn.fnNode)}`;
@@ -245,10 +223,7 @@ function arrowText(ctx: Ctx, fn: FnLike): string {
     const typeParameters = fn.fnNode.typeParameters ? snip(ctx, fn.fnNode.typeParameters) : '';
     const params =
         fn.params.length > 0
-            ? snip(ctx, {
-                  start: fn.params[0].start,
-                  end: fn.params[fn.params.length - 1].end,
-              } as t.Node)
+            ? snip(ctx, { start: fn.params[0].start, end: fn.params[fn.params.length - 1].end } as t.Node)
             : '';
     const returnType = fn.fnNode.returnType ? snip(ctx, fn.fnNode.returnType) : '';
     const asyncPrefix = fn.async ? 'async ' : '';
@@ -257,21 +232,9 @@ function arrowText(ctx: Ctx, fn: FnLike): string {
     return `${commentPrefix}${asyncPrefix}function${generator}${typeParameters}(${params})${returnType} ${snip(ctx, fn.body)}`;
 }
 
-const OPTIONS_WRAPPERS = new Set(['wrapComponentConfig', 'defineComponent']);
-
 /** Strips the type-only and grouping wrappers an expression may be authored behind. */
 function unwrapExpression(node: t.Node): t.Node {
-    if (
-        node.type === 'TSAsExpression' ||
-        node.type === 'TSSatisfiesExpression' ||
-        node.type === 'TSNonNullExpression' ||
-        node.type === 'TypeCastExpression' ||
-        node.type === 'ParenthesizedExpression'
-    ) {
-        return unwrapExpression(node.expression);
-    }
-
-    return node;
+    return TYPE_WRAPPERS.has(node.type) ? unwrapExpression((node as t.TSAsExpression).expression) : node;
 }
 
 function calleeName(callee: t.Node): string | null {
@@ -286,7 +249,7 @@ function calleeName(callee: t.Node): string | null {
     return null;
 }
 
-/** Resolves the component options object from the default export's declaration. */
+/** The component options object of a default export: `{...}`, `defineComponent({...})` or `wrapComponentConfig({...})`. */
 function unwrapOptions(declaration: t.Node): t.ObjectExpression | null {
     const expression = unwrapExpression(declaration);
 
@@ -296,9 +259,8 @@ function unwrapOptions(declaration: t.Node): t.ObjectExpression | null {
 
     if (
         expression.type === 'CallExpression' &&
-        expression.arguments.length > 0 &&
-        OPTIONS_WRAPPERS.has(calleeName(expression.callee) ?? '') &&
-        expression.arguments[0].type === 'ObjectExpression'
+        expression.arguments[0]?.type === 'ObjectExpression' &&
+        OPTIONS_WRAPPERS.has(calleeName(expression.callee) ?? '')
     ) {
         return expression.arguments[0];
     }
@@ -309,7 +271,11 @@ function unwrapOptions(declaration: t.Node): t.ObjectExpression | null {
 export {
     type Ctx,
     type FnLike,
+    type ObjectMember,
     IDENTIFIER,
+    errorText,
+    parseModule,
+    findDefaultExport,
     snip,
     raw,
     overwrite,
@@ -320,10 +286,9 @@ export {
     keyName,
     asFunction,
     isThisMember,
-    bindingName,
-    collectThisMemberNames,
-    collectAssignedThisMemberNames,
     memberName,
+    bindingName,
+    thisMemberNames,
     arrowText,
     unwrapExpression,
     unwrapOptions,

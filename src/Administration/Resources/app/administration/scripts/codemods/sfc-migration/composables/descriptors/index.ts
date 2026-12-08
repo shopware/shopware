@@ -4,10 +4,8 @@
  */
 
 /**
- * The registration point of the conversion table: every descriptor the codemod knows, in one array.
- * Each descriptor lives in descriptors/<id>.ts, named after its own `id`, so supporting another mixin
- * is one new file plus one line here — a descriptor file nothing imports here converts nothing while
- * looking supported, which is what the drift guard in mixin-composables.spec.ts fails on.
+ * Every descriptor the codemod knows. Each lives in descriptors/<id>.ts, named after its `id`; a file not
+ * imported here converts nothing, which the drift guard in mixin-composables.spec.ts catches.
  */
 
 import { type ComposableDescriptor } from '../types';

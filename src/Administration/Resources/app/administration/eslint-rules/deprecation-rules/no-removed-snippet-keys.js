@@ -7,8 +7,8 @@
  * The data is in `no-removed-snippet-keys.data.js`.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
+const { createTodoReporter } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta } = require('./upgrade-helpers/codemod-rule');
 const { defineStringVisitors } = require('./upgrade-helpers/string-literals');
 const { locOf } = require('./upgrade-helpers/twig-interpolations');
 const { renamed: RENAMED, removed: REMOVED } = require('./no-removed-snippet-keys.data');
@@ -18,19 +18,12 @@ const REMOVED_KEYS = new Set(REMOVED);
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Replace Administration snippet keys that are gone in 6.8',
-        },
-        schema: [],
-    },
+    meta: codemodMeta('Replace Administration snippet keys that are gone in 6.8'),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
         const sourceCode = context.sourceCode;
-        const seen = new Set();
+        const todo = createTodoReporter(context, ID);
 
         return defineStringVisitors(context, (node, value, scope) => {
             // Only a template literal without expressions is exactly a key
@@ -39,13 +32,7 @@ module.exports = {
             }
 
             if (REMOVED_KEYS.has(value)) {
-                reportTodo(context, {
-                    id: ID,
-                    message: `Snippet key ${value} is removed without replacement.`,
-                    range: (scope === 'template' ? templateAnchor(node) : node).range,
-                    scope,
-                    seen,
-                });
+                todo(node, `Snippet key ${value} is removed without replacement.`, scope);
 
                 return;
             }

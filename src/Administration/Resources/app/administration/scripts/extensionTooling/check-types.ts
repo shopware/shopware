@@ -1,13 +1,12 @@
 /**
  * @sw-package framework
  *
- * Data model for the extension check runner — the result and option types
- * shared between the orchestrator, the pipeline primitives, and the tool
- * runners. Kept in a leaf module so those can depend on the shapes without
- * importing the orchestrator (and its CLI entrypoint) back.
+ * Data model of the extension check: options, per-tool and per-extension
+ * results, and the context every tool run shares. A leaf module, so the runners
+ * and the report can use the shapes without importing the orchestrator.
  */
 
-import type { AdministrationTarget, ExtensionToolingProject, OwnedConfig } from './shared';
+import type { AdministrationTarget, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
 import type { EslintFinding, TypeScriptFinding } from './baseline';
 
 /**
@@ -16,7 +15,7 @@ import type { EslintFinding, TypeScriptFinding } from './baseline';
  * root projection covers the root, and a composing config is bridged — both
  * are checked.
  */
-export function isUnmanagedConfig(config: OwnedConfig | null): boolean {
+export function isUnmanagedConfig(config: OwnedConfig | null): config is OwnedConfig {
     return config !== null && !config.composes;
 }
 
@@ -32,30 +31,22 @@ export interface SkippedTarget {
 }
 
 /**
- * Every skipped target of the project, independent of whether the managed
- * remainder passed or failed. Runtime and spec TypeScript programs share one
- * entry — both key on the same target config.
+ * Every skipped target of the project, whether the rest passed or failed. The
+ * runtime and spec TypeScript programs share one entry — both use the same config.
  */
 export function collectSkippedTargets(project: ExtensionToolingProject): SkippedTarget[] {
     const skipped: SkippedTarget[] = [];
 
     for (const target of project.targets) {
-        if (target.tsconfig !== null && !target.tsconfig.composes) {
-            skipped.push({
-                sourcePath: target.sourcePath,
-                configPath: target.tsconfig.path,
-                tool: 'TypeScript',
-                detail: target.tsconfig.detail,
-            });
-        }
+        const configs = [
+            ['TypeScript', target.tsconfig],
+            ['ESLint', target.eslintConfig],
+        ] as const;
 
-        if (target.eslintConfig !== null && !target.eslintConfig.composes) {
-            skipped.push({
-                sourcePath: target.sourcePath,
-                configPath: target.eslintConfig.path,
-                tool: 'ESLint',
-                detail: target.eslintConfig.detail,
-            });
+        for (const [tool, config] of configs) {
+            if (isUnmanagedConfig(config)) {
+                skipped.push({ sourcePath: target.sourcePath, configPath: config.path, tool, detail: config.detail });
+            }
         }
     }
 
@@ -148,3 +139,24 @@ export interface CheckExtensionsResult {
 }
 
 export type Limiter = <T>(job: () => Promise<T>) => Promise<T>;
+
+/** What every tool run of one check needs; built once by checkExtensions. */
+export interface CheckContext {
+    projectRoot: string;
+    administrationRoot: string;
+    vueTscPath: string;
+    eslintPath: string;
+    /** Arguments every ESLint call starts with (the v10 config-lookup flag on ESLint 9). */
+    eslintBaseArguments: string[];
+    entitySchemaAvailable: boolean;
+    options: CheckExtensionsOptions;
+    commands: ToolingCommands;
+    /** Bounds every child process of the run (--max-workers). */
+    limit: Limiter;
+}
+
+/** Targets that share one (canonical) config path, so that config runs once. */
+export interface TargetProgramGroup {
+    configPath: string;
+    targets: AdministrationTarget[];
+}

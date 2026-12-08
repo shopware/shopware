@@ -8,10 +8,21 @@
  */
 
 import path from 'path';
-import { upgradeExtensions } from '../upgrade';
 import type { ExtensionUpgrade } from '../upgrade';
-import { cleanupTempProject, writeFile } from '../test-helpers';
-import { PLUGIN, SOURCE, commitAll, createUpgradeProject, readSource } from './fixtures';
+import { cleanupTempProject } from '../test-helpers';
+import type { UpgradeFixtureProject } from './fixtures';
+import {
+    PLUGIN,
+    SOURCE,
+    codemodReport,
+    commitAll,
+    createUpgradeProject,
+    expectCodemodComment,
+    manualSpots,
+    readSource,
+    upgradeFirstExtension,
+    writeFiles,
+} from './fixtures';
 import { TEMPLATE_CODEMOD_FIXTURE as FIXTURE } from './codemods-6-8-templates.fixture';
 
 jest.setTimeout(120_000);
@@ -121,41 +132,27 @@ const CODEMOD_IDS = CASES.map(({ id }) => id);
 
 const lines = (...text: string[]) => `${text.join('\n')}\n`;
 
-function report(extension: ExtensionUpgrade, id: string) {
-    const found = extension.codemods.find((candidate) => candidate.codemod.id === id);
-
-    if (!found) {
-        throw new Error(`No report for ${id}`);
-    }
-
-    return found;
-}
-
-/** The spots the report lists as manual work, as `<file below src>:<line>`, sorted. */
-function manualSpots(extension: ExtensionUpgrade, id: string): string[] {
-    return report(extension, id)
-        .manual.map(({ file, line }) => `${file.replace('src/Resources/app/administration/src/', '')}:${line}`)
-        .sort();
-}
+/** The spots of a codemod as `<file below src>:<line>`. */
+const spotsOf = (extension: ExtensionUpgrade, id: string) =>
+    manualSpots(extension, id, 'src/Resources/app/administration/src/');
 
 describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
-    let projectRoot: string;
-    let administrationRoot: string;
+    let project: UpgradeFixtureProject;
     let dryRun: ExtensionUpgrade;
     let sourcesAfterDryRun: Record<string, string>;
     let written: ExtensionUpgrade;
 
-    const readFixture = () => Object.fromEntries(Object.keys(FIXTURE).map((file) => [file, readSource(projectRoot, file)]));
+    const read = (file: string) => readSource(project.projectRoot, file);
+    const readFixture = () => Object.fromEntries(Object.keys(FIXTURE).map((file) => [file, read(file)]));
 
     beforeAll(async () => {
-        ({ projectRoot, administrationRoot } = createUpgradeProject('sw-tooling-upgrade-templates-'));
+        project = createUpgradeProject('sw-tooling-upgrade-templates-');
+        writeFiles(project.projectRoot, SOURCE, FIXTURE);
+        commitAll(path.join(project.projectRoot, PLUGIN));
 
-        Object.entries(FIXTURE).forEach(([file, content]) => writeFile(path.join(projectRoot, SOURCE, file), content));
-        commitAll(path.join(projectRoot, PLUGIN));
-
-        [dryRun] = (await upgradeExtensions({ projectRoot, administrationRoot })).extensions;
+        dryRun = await upgradeFirstExtension(project);
         sourcesAfterDryRun = readFixture();
-        [written] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
+        written = await upgradeFirstExtension(project, { write: true });
 
         if (written.errors.length > 0) {
             throw new Error(`The upgrade failed: ${written.errors.join('; ')}`);
@@ -163,13 +160,16 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
     });
 
     afterAll(() => {
-        cleanupTempProject(projectRoot);
+        cleanupTempProject(project.projectRoot);
     });
 
     it('counts the changes of each codemod in a dry run without writing a file', () => {
         expect(
             Object.fromEntries(
-                CODEMOD_IDS.map((id) => [id, { changes: report(dryRun, id).changes, files: report(dryRun, id).files }]),
+                CODEMOD_IDS.map((id) => [
+                    id,
+                    { changes: codemodReport(dryRun, id).changes, files: codemodReport(dryRun, id).files },
+                ]),
             ),
         ).toEqual({
             'mt-components-6.8': { changes: 5, files: 2 },
@@ -188,26 +188,15 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
 
     it.each(CASES)('$id: $behaviour', ({ id, writes, manual }) => {
         Object.entries(writes).forEach(([file, snippets]) => {
-            const source = readSource(projectRoot, file);
-
-            snippets.forEach((snippet) => expect(source).toContain(snippet));
+            snippets.forEach((snippet) => expect(read(file)).toContain(snippet));
         });
 
-        expect(manualSpots(written, id)).toEqual(manual);
-
-        // Scripts report the marked line, templates the line of the codemod comment above it
-        manual.forEach((spot) => {
-            const [file, line] = spot.split(':');
-            const marked = readSource(projectRoot, file)
-                .split('\n')
-                .slice(Math.max(Number(line) - 2, 0), Number(line));
-
-            expect(marked.join('\n')).toContain(`TODO Codemod(6.8, ${id}): `);
-        });
+        expect(spotsOf(written, id)).toEqual(manual);
+        manual.forEach((spot) => expectCodemodComment(read, spot, id));
     });
 
     it('keeps the content slot of a converted sw-tabs without a codemod comment', () => {
-        const source = readSource(projectRoot, 'view/acme-bundle-seo/acme-bundle-seo.html.twig');
+        const source = read('view/acme-bundle-seo/acme-bundle-seo.html.twig');
 
         expect(source).toContain('<mt-tabs');
         expect(source).toContain('<template #content="{ active }">');
@@ -215,7 +204,7 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
     });
 
     it('writes at the right spot of a template with a byte order mark and keeps the mark', () => {
-        expect(readSource(projectRoot, 'component/acme-sync-badge/acme-sync-badge.html.twig')).toBe(
+        expect(read('component/acme-sync-badge/acme-sync-badge.html.twig')).toBe(
             lines(
                 '\uFEFF{% block acme_sync_badge %}',
                 '<!-- TODO Codemod: Converted from sw-loader - please check if everything works correctly -->',
@@ -227,17 +216,17 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
 
     // Runs last: it writes a second time into the project the other tests read.
     it('changes nothing on a second run and keeps listing the TODO spots as manual work', async () => {
-        commitAll(path.join(projectRoot, PLUGIN));
+        commitAll(path.join(project.projectRoot, PLUGIN));
         const before = readFixture();
 
-        const [second] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
+        const second = await upgradeFirstExtension(project, { write: true });
 
         expect(readFixture()).toEqual(before);
-        expect(Object.fromEntries(CODEMOD_IDS.map((id) => [id, report(second, id).changes]))).toEqual(
+        expect(Object.fromEntries(CODEMOD_IDS.map((id) => [id, codemodReport(second, id).changes]))).toEqual(
             Object.fromEntries(CODEMOD_IDS.map((id) => [id, 0])),
         );
-        expect(Object.fromEntries(CODEMOD_IDS.map((id) => [id, manualSpots(second, id)]))).toEqual(
-            Object.fromEntries(CODEMOD_IDS.map((id) => [id, manualSpots(written, id)])),
+        expect(Object.fromEntries(CODEMOD_IDS.map((id) => [id, spotsOf(second, id)]))).toEqual(
+            Object.fromEntries(CODEMOD_IDS.map((id) => [id, spotsOf(written, id)])),
         );
     });
 });

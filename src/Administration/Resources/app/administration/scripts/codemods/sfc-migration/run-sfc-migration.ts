@@ -3,28 +3,30 @@
  */
 
 /**
- * SFC migration codemod: converts Options API components (`index.js` + `*.html.twig`) into native
- * setup SFCs (`<component-name>.vue` with `swDefinePublic`). See README.md for the CLI contract and
- * the per-outcome write rules.
+ * SFC migration codemod CLI: converts Options API components (`index.js` + `*.html.twig`) into native setup
+ * SFCs (`<component-name>.vue` with `swDefinePublic`). See README.md for the CLI contract and the write rules.
  *
- * Only a plain `Component.register` reaches the explicit replacement path. An extend child renders
- * against bindings its parent declares and an override template patches another component's markup,
- * so neither survives being written as a self-contained base SFC — and a directory no registration
- * resolves to could be either, so it gets a draft only.
+ * Per component: scan (component-source-model.ts) → decide whether it is a candidate → convert
+ * (convert-component.ts) → write. Only a plain `Component.register` may replace its entry point: an extend
+ * child renders against its parent's bindings and an override patches another component's markup, so neither
+ * stands on its own as a base SFC; an unregistered directory could be either, so it gets a draft only.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
-import { parse } from '@babel/parser';
-import type * as t from '@babel/types';
+import { errorText, findDefaultExport, parseModule } from './ast';
 import { convertComponent, type ConvertResult, type Outcome } from './convert-component';
 import {
     collectComponentSourceIndex,
     isContained,
+    type ComponentSource,
+    type ComponentSourceIndex,
     type InlineOverride,
     type RegistrationKind,
+    type RegistrationReference,
     type SourceDiagnostic,
+    type TemplateBinding,
 } from './component-source-model';
 
 type ComponentReport = {
@@ -42,8 +44,7 @@ type MigrationResult = {
     diagnostics?: SourceDiagnostic[];
 };
 
-const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
+const KNOWN_FLAGS = ['--write', '--replace-originals'];
 const KEBAB_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
 const ADMIN_SRC = path.resolve(__dirname, '../../../src');
 const COMPONENT_CLASSES: ComponentReport['registration'][] = [
@@ -58,18 +59,14 @@ const SW_PACKAGE = /@sw-package\s+(\S+)/;
 const PUBLIC_ANNOTATION = /@public\b/;
 
 /**
- * The comments attached to the default export — the component's own docblock, which is where its
- * visibility annotation lives. Reading it from anywhere else in the file picks up the `@public` on
- * a prop's or method's JSDoc and would declare a `@private` component public.
+ * The component's own docblock, where its visibility annotation lives. Reading the whole file instead would
+ * pick up the `@public` of a prop's or method's JSDoc and declare a `@private` component public.
  */
 function exportDocblock(originalSource: string): string {
     try {
-        const ast = parse(originalSource, { sourceType: 'module', plugins: ['typescript'] });
-        const exportDefault = ast.program.body.find(
-            (statement): statement is t.ExportDefaultDeclaration => statement.type === 'ExportDefaultDeclaration',
-        );
-
-        return (exportDefault?.leadingComments ?? []).map((comment) => comment.value).join('\n');
+        return (findDefaultExport(parseModule(originalSource))?.leadingComments ?? [])
+            .map((comment) => comment.value)
+            .join('\n');
     } catch {
         return '';
     }
@@ -77,12 +74,9 @@ function exportDocblock(originalSource: string): string {
 
 function buildIndexShim(originalSource: string, componentName: string): string {
     const sourceDocblock = exportDocblock(originalSource);
-    // `@sw-package` sits either in that docblock or in a file-level one above the imports, so it
-    // falls back to the whole file. Visibility never does: absent from the component's own docblock
-    // means @private.
+    // `@sw-package` may also sit in a file-level docblock above the imports. Visibility may not: a component
+    // without its own `@public` is private, which private-feature-declarations requires on the re-export.
     const packageMatch = sourceDocblock.match(SW_PACKAGE) ?? originalSource.match(SW_PACKAGE);
-    // sw-deprecation-rules/private-feature-declarations requires a visibility annotation on the
-    // re-export; carry the original one over (components default to @private).
     const visibility = PUBLIC_ANNOTATION.test(sourceDocblock) ? '@public' : '@private';
     const docblock = [
         '/**',
@@ -94,11 +88,7 @@ function buildIndexShim(originalSource: string, componentName: string): string {
     return `${docblock}\nexport { default } from './${componentName}.vue';\n`;
 }
 
-/**
- * Tells apart the three things an existing `<name>.vue` can mean, none of which is "this component
- * finished migrating" — a completed migration leaves an index.js re-export the discovery pass does
- * not recognise as a component, so it is never rediscovered.
- */
+/** What an existing `<name>.vue` means. A finished migration never gets here: its index.js is only a re-export. */
 function describeExistingSfc(vuePath: string, name: string): string {
     const existing = fs.readFileSync(vuePath, 'utf8');
 
@@ -114,12 +104,8 @@ function describeExistingSfc(vuePath: string, name: string): string {
 }
 
 /**
- * Ordinary writes publish only the validated Vue draft. Replacing the legacy entry point is a
- * separate explicit phase; Twig is never deleted.
- *
- * `--write` runs against a clean working tree without untracked files (see `findDirtyPaths`), so
- * `git checkout . && git clean -f` undoes everything a partial run left behind — nothing here needs
- * its own transaction.
+ * Writes the validated draft, and with `--replace-originals` also replaces index.js with a re-export; Twig is
+ * never deleted. `--write` needs a clean working tree, so `git checkout . && git clean -f` undoes a partial run.
  */
 function writeComponent(input: {
     sfc: string;
@@ -146,10 +132,8 @@ function writeComponent(input: {
 }
 
 /**
- * Every write happens in a git working tree, so `git checkout` is the undo button — but only for a
- * tree that carried nothing else. Uncommitted work under the target would become indistinguishable
- * from what this run produced, so `--write` refuses it. Scoped to the target, and skipped entirely
- * outside a work tree, where there is nothing to protect.
+ * Uncommitted work under the target would be indistinguishable from what this run writes, so `--write` refuses
+ * it. Outside a git work tree there is nothing to protect.
  */
 function findDirtyPaths(targetDir: string): string[] {
     const status = spawnSync(
@@ -173,38 +157,142 @@ function findDirtyPaths(targetDir: string): string[] {
     return status.stdout.split('\n').filter((line) => line.trim() !== '');
 }
 
-async function runMigration(
-    targetDir: string,
-    options: { write?: boolean; replaceOriginals?: boolean; scanRoot?: string; adminSrc?: string } = {},
-): Promise<MigrationResult> {
+/**
+ * Why a component is skipped before conversion, most decisive first, or null for a conversion candidate.
+ * The registration kind outranks the file layout: whether the template stands on its own depends on it, and
+ * the validation gate cannot see it because the template compiler accepts the references it leaves undeclared.
+ */
+function skipReasons(
+    index: ComponentSourceIndex,
+    component: ComponentSource,
+    registrations: RegistrationReference[],
+    name: string,
+    dirName: string,
+): string[] | null {
+    const registration = registrations.length === 1 ? registrations[0] : undefined;
+    const templateDiagnostics = component.diagnostics.filter((diagnostic) => diagnostic.isTemplateBinding);
+
+    if (registration?.kind === 'extend') {
+        return [
+            registration.parent
+                ? `Component.extend child of '${registration.parent}' (inherits the parent template)`
+                : 'Component.extend child (inherits the parent template)',
+        ];
+    }
+
+    if (registration?.kind === 'override') {
+        return ["Component.override registration (patches another component's template)"];
+    }
+
+    if (registrations.length > 1) {
+        return [
+            'multiple registrations resolve to this directory — registration kind and replacement authority are ambiguous',
+        ];
+    }
+
+    if (templateDiagnostics.length > 0) {
+        return templateDiagnostics.map((diagnostic) => diagnostic.message);
+    }
+
+    if (!component.template) {
+        return ['no template import (render function or inherited template)'];
+    }
+
+    if (!KEBAB_NAME.test(name)) {
+        return ['component name is not multi-segment kebab-case'];
+    }
+
+    if (index.duplicateNames.has(name)) {
+        return ['component name registered more than once'];
+    }
+
+    // A name the directory does not carry needs a second source agreeing: the template filename.
+    if (name !== dirName && path.basename(component.template.twigPath, '.html.twig') !== name) {
+        return ['template filename does not match the registered component name'];
+    }
+
+    return null;
+}
+
+type MigrationOptions = { write?: boolean; replaceOriginals?: boolean; scanRoot?: string; adminSrc?: string };
+
+/** Converts (and with `write` writes) one candidate component; returns the outcome to report. */
+async function migrateComponent(
+    component: ComponentSource,
+    target: { indexFile: string; dir: string; name: string; registration: RegistrationReference | undefined },
+    options: { write: boolean; replaceOriginals: boolean; adminSrc: string },
+): Promise<{ outcome: Outcome; reasons: string[] }> {
+    const { indexFile, dir, name, registration } = target;
+    // skipReasons() refuses a component without a template import.
+    const template = component.template as TemplateBinding;
+    const vuePath = path.join(dir, `${name}.vue`);
+
+    if (fs.existsSync(vuePath)) {
+        return { outcome: 'already-migrated', reasons: [describeExistingSfc(vuePath, name)] };
+    }
+
+    let converted: ConvertResult;
+
+    try {
+        converted = await convertComponent({
+            jsSource: component.source,
+            twigSource: fs.readFileSync(template.twigPath, 'utf8'),
+            componentName: name,
+            vuePath,
+            lang: indexFile.endsWith('.ts') ? 'ts' : 'js',
+            templateImportRange: template.importRange,
+            // Per component: a target above `src/` holds Administration and extension components alike.
+            extensionTarget: !isContained(options.adminSrc, dir),
+        });
+    } catch (error) {
+        return { outcome: 'error', reasons: [errorText(error)] };
+    }
+
+    // Only a single plain registration may replace an entry point; an unregistered directory gets a draft only.
+    const outcome = converted.outcome === 'full' && registration === undefined ? 'partial' : converted.outcome;
+
+    if (outcome !== converted.outcome) {
+        converted.reasons.push('no registration resolves to this directory — draft only, index.js and twig kept');
+    }
+
+    if (!options.write || converted.sfc === null) {
+        return { outcome, reasons: converted.reasons };
+    }
+
+    const written = writeComponent({
+        sfc: converted.sfc,
+        full: outcome === 'full',
+        replaceOriginals: options.replaceOriginals && registration?.kind === 'register',
+        vuePath,
+        indexFile,
+        jsSource: component.source,
+        name,
+    });
+
+    return { outcome: written.ok ? outcome : 'error', reasons: [...converted.reasons, ...written.reasons] };
+}
+
+async function runMigration(targetDir: string, options: MigrationOptions = {}): Promise<MigrationResult> {
     const write = options.write ?? false;
     const replaceOriginals = options.replaceOriginals ?? false;
     const adminSrc = options.adminSrc ?? ADMIN_SRC;
     const scanRoot = options.scanRoot ?? (isContained(adminSrc, targetDir) ? adminSrc : targetDir);
     const index = collectComponentSourceIndex(scanRoot);
-    const indexFiles = [...index.files.keys()]
-        .filter(
-            (file) =>
-                isContained(targetDir, file) && (path.basename(file) === 'index.js' || path.basename(file) === 'index.ts'),
-        )
-        .sort();
+    const isEntryPoint = (file: string): boolean => ['index.js', 'index.ts'].includes(path.basename(file));
+    const indexFiles = [...index.files.keys()].filter((file) => isContained(targetDir, file) && isEntryPoint(file)).sort();
     const targetFiles = new Set(indexFiles);
+    // Scan errors outside the target have no report row of their own, but still count.
+    const outsideScanErrors = index.diagnostics.filter(
+        (diagnostic) => !targetFiles.has(diagnostic.file) && diagnostic.isScanError,
+    );
 
     const result: MigrationResult = {
         reports: [],
-        stats: {
-            full: 0,
-            partial: 0,
-            skipped: 0,
-            'already-migrated': 0,
-            error: index.diagnostics.filter((diagnostic) => !targetFiles.has(diagnostic.file) && diagnostic.isScanError)
-                .length,
-        },
+        stats: { full: 0, partial: 0, skipped: 0, 'already-migrated': 0, error: outsideScanErrors.length },
         inlineOverrides: index.inlineOverrides,
         diagnostics: index.diagnostics,
     };
-    // Counting here rather than at each call site makes "one report row is one stat" structural,
-    // which matters once an outcome can still change after the conversion (a failing write).
+    // One report row is one stat, counted here so an outcome a failing write changes cannot drift.
     const report = (name: string, dir: string, outcome: Outcome, reasons: string[] = []): void => {
         const registrations = index.registrationsByDir.get(dir) ?? [];
         const registration: ComponentReport['registration'] =
@@ -216,144 +304,40 @@ async function runMigration(
 
     for (const indexFile of indexFiles) {
         const dir = path.dirname(indexFile);
-        const dirName = path.basename(dir);
         const registrations = index.registrationsByDir.get(dir) ?? [];
         const registration = registrations.length === 1 ? registrations[0] : undefined;
-        const name = registration?.name ?? dirName;
+        const name = registration?.name ?? path.basename(dir);
         const scanDiagnostics = index.files.get(indexFile);
         const component = index.components.get(indexFile);
 
-        // Reads and stats can throw too (permissions, dangling symlinks). One unreadable component
-        // must not cost the report for every component processed after it.
+        // One unreadable component (permissions, dangling symlinks) must not cost the rest their report.
         try {
-            if (!scanDiagnostics) {
-                report(name, dir, 'error', ['source file not found']);
+            if (!scanDiagnostics || scanDiagnostics.length > 0) {
+                const messages = scanDiagnostics?.map((diagnostic) => diagnostic.message) ?? ['source file not found'];
+
+                report(name, dir, 'error', messages);
                 continue;
             }
 
-            if (scanDiagnostics.length > 0) {
-                report(
-                    name,
-                    dir,
-                    'error',
-                    scanDiagnostics.map((diagnostic) => diagnostic.message),
-                );
-                continue;
-            }
-
-            // Files without a default export are registries/barrels, not components.
+            // Files without a default export are registries or barrels, not components.
             if (!component) {
                 continue;
             }
 
-            // How a component is registered decides whether its template stands on its own, so this
-            // outranks every file-layout reason below. The template compiler accepts the undeclared
-            // references either kind leaves behind, so the validation gate cannot catch it either.
-            if (registration?.kind === 'extend') {
-                report(name, dir, 'skipped', [
-                    registration.parent
-                        ? `Component.extend child of '${registration.parent}' (inherits the parent template)`
-                        : 'Component.extend child (inherits the parent template)',
-                ]);
+            const skipped = skipReasons(index, component, registrations, name, path.basename(dir));
+
+            if (skipped !== null) {
+                report(name, dir, 'skipped', skipped);
                 continue;
             }
 
-            if (registration?.kind === 'override') {
-                report(name, dir, 'skipped', ["Component.override registration (patches another component's template)"]);
-                continue;
-            }
+            const migrated = await migrateComponent(
+                component,
+                { indexFile, dir, name, registration },
+                { write, replaceOriginals, adminSrc },
+            );
 
-            if (registrations.length > 1) {
-                report(name, dir, 'skipped', [
-                    'multiple registrations resolve to this directory — registration kind and replacement authority are ambiguous',
-                ]);
-                continue;
-            }
-
-            const templateDiagnostics = component.diagnostics.filter((diagnostic) => diagnostic.isTemplateBinding);
-
-            if (templateDiagnostics.length > 0) {
-                report(
-                    name,
-                    dir,
-                    'skipped',
-                    templateDiagnostics.map((diagnostic) => diagnostic.message),
-                );
-                continue;
-            }
-
-            if (!component.template) {
-                report(name, dir, 'skipped', ['no template import (render function or inherited template)']);
-                continue;
-            }
-
-            if (!KEBAB_NAME.test(name)) {
-                report(name, dir, 'skipped', ['component name is not multi-segment kebab-case']);
-                continue;
-            }
-
-            if (index.duplicateNames.has(name)) {
-                report(name, dir, 'skipped', ['component name registered more than once']);
-                continue;
-            }
-
-            // A name the directory does not carry is only trustworthy with a second source agreeing:
-            // the template filename, which by convention equals the registered name.
-            if (name !== dirName && path.basename(component.template.twigPath, '.html.twig') !== name) {
-                report(name, dir, 'skipped', ['template filename does not match the registered component name']);
-                continue;
-            }
-
-            const vuePath = path.join(dir, `${name}.vue`);
-
-            if (fs.existsSync(vuePath)) {
-                report(name, dir, 'already-migrated', [describeExistingSfc(vuePath, name)]);
-                continue;
-            }
-
-            let converted: ConvertResult;
-
-            try {
-                converted = await convertComponent({
-                    jsSource: component.source,
-                    twigSource: fs.readFileSync(component.template.twigPath, 'utf8'),
-                    componentName: name,
-                    vuePath,
-                    lang: indexFile.endsWith('.ts') ? 'ts' : 'js',
-                    templateImportRange: component.template.importRange,
-                    // Per component: a target above `src/` holds Administration and extension components alike.
-                    extensionTarget: !isContained(adminSrc, dir),
-                });
-            } catch (error) {
-                report(name, dir, 'error', [errorText(error)]);
-                continue;
-            }
-
-            // A directory with no registration is draft-only. Replacement is explicitly restricted
-            // to a single plain registration, so ambiguous and extension components cannot replace
-            // an entry point.
-            const outcome = converted.outcome === 'full' && registration === undefined ? 'partial' : converted.outcome;
-
-            if (outcome !== converted.outcome) {
-                converted.reasons.push('no registration resolves to this directory — draft only, index.js and twig kept');
-            }
-
-            if (!write || converted.sfc === null) {
-                report(name, dir, outcome, converted.reasons);
-                continue;
-            }
-
-            const written = writeComponent({
-                sfc: converted.sfc,
-                full: outcome === 'full',
-                replaceOriginals: replaceOriginals && registration?.kind === 'register',
-                vuePath,
-                indexFile,
-                jsSource: component.source,
-                name,
-            });
-
-            report(name, dir, written.ok ? outcome : 'error', [...converted.reasons, ...written.reasons]);
+            report(name, dir, migrated.outcome, migrated.reasons);
         } catch (error) {
             report(name, dir, 'error', [`unexpected failure: ${errorText(error)}`]);
         }
@@ -362,8 +346,36 @@ async function runMigration(
     return result;
 }
 
-function printReport(result: MigrationResult, targetDir: string, write: boolean, replaceOriginals: boolean): void {
+/** How often each reason refused or downgraded a component, most frequent first. */
+function printReasonHistogram(reports: ComponentReport[]): void {
     const histogram = new Map<string, number>();
+
+    for (const entry of reports.filter(({ outcome }) => outcome === 'partial' || outcome === 'skipped')) {
+        entry.reasons.forEach((reason) => histogram.set(reason, (histogram.get(reason) ?? 0) + 1));
+    }
+
+    if (histogram.size === 0) {
+        return;
+    }
+
+    console.log('\nReasons (by frequency):');
+
+    for (const [reason, count] of [...histogram.entries()].sort((a, b) => b[1] - a[1])) {
+        console.log(`  ${String(count).padStart(4)}  ${reason}`);
+    }
+}
+
+function modeText(write: boolean, replaceOriginals: boolean): string {
+    if (!write) {
+        return ' (dry run — nothing written)';
+    }
+
+    return replaceOriginals
+        ? ' (drafts written; eligible entry points replaced; Twig retained)'
+        : ' (validated Vue drafts written; legacy sources retained)';
+}
+
+function printReport(result: MigrationResult, targetDir: string, write: boolean, replaceOriginals: boolean): void {
     const classes = new Map<ComponentReport['registration'], number>();
 
     for (const entry of result.reports) {
@@ -373,38 +385,21 @@ function printReport(result: MigrationResult, targetDir: string, write: boolean,
             `${entry.outcome.padEnd(17)} ${entry.registration.padEnd(13)} ${entry.name.padEnd(45)} ` +
                 `${path.relative(targetDir, entry.dir) || '.'}${reasons}`,
         );
-
         classes.set(entry.registration, (classes.get(entry.registration) ?? 0) + 1);
-
-        if (entry.outcome === 'partial' || entry.outcome === 'skipped') {
-            for (const reason of entry.reasons) {
-                histogram.set(reason, (histogram.get(reason) ?? 0) + 1);
-            }
-        }
     }
 
-    if (histogram.size > 0) {
-        console.log('\nReasons (by frequency):');
-
-        for (const [reason, count] of [...histogram.entries()].sort((a, b) => b[1] - a[1])) {
-            console.log(`  ${String(count).padStart(4)}  ${reason}`);
-        }
-    }
+    printReasonHistogram(result.reports);
 
     const { stats } = result;
     const total = stats.full + stats.partial + stats.skipped + stats['already-migrated'] + stats.error;
     const split = COMPONENT_CLASSES.filter((componentClass) => classes.has(componentClass))
         .map((componentClass) => `${classes.get(componentClass)} ${componentClass}`)
         .join(' / ');
-    const mode = write
-        ? replaceOriginals
-            ? ' (drafts written; eligible entry points replaced; Twig retained)'
-            : ' (validated Vue drafts written; legacy sources retained)'
-        : ' (dry run — nothing written)';
 
     console.log(
         `\n${total} components${split ? ` (${split})` : ''}: ${stats.full} full, ${stats.partial} partial, ` +
-            `${stats.skipped} skipped, ${stats['already-migrated']} already migrated, ${stats.error} errors${mode}`,
+            `${stats.skipped} skipped, ${stats['already-migrated']} already migrated, ${stats.error} errors` +
+            modeText(write, replaceOriginals),
     );
 
     if ((result.diagnostics ?? []).length > 0) {
@@ -427,15 +422,10 @@ function main(): void {
     const write = occurrences('--write') === 1;
     const replaceOriginals = occurrences('--replace-originals') === 1;
     const positional = args.filter((arg) => !arg.startsWith('--'));
-    const unknownFlags = args.filter((arg) => arg.startsWith('--') && arg !== '--write' && arg !== '--replace-originals');
+    const flagsAreValid = args.every((arg) => !arg.startsWith('--') || KNOWN_FLAGS.includes(arg));
+    const flagsAreUnique = KNOWN_FLAGS.every((flag) => occurrences(flag) <= 1);
 
-    if (
-        positional.length !== 1 ||
-        unknownFlags.length > 0 ||
-        occurrences('--write') > 1 ||
-        occurrences('--replace-originals') > 1 ||
-        (replaceOriginals && !write)
-    ) {
+    if (positional.length !== 1 || !flagsAreValid || !flagsAreUnique || (replaceOriginals && !write)) {
         console.error(
             'Usage: npm run codemod:sfc-migration -- <path> [--write] [--replace-originals] (replacement requires both flags)',
         );

@@ -241,10 +241,6 @@ async function convertFixture(fixture: RuntimeFixture): Promise<ConvertResult> {
     });
 }
 
-function mountOriginal(fixture: RuntimeFixture, options: RuntimeMountOptions = {}): VueWrapper {
-    return mountComponent(compileOptionsComponent(fixture), options, false);
-}
-
 function mountComponent(component: Vue.Component, options: RuntimeMountOptions, useConvertedTemplate: boolean): VueWrapper {
     return mount(component, {
         global: globalMountOptions(options, useConvertedTemplate),
@@ -252,20 +248,27 @@ function mountComponent(component: Vue.Component, options: RuntimeMountOptions, 
     } as never) as VueWrapper;
 }
 
-function mountGenerated(fixture: RuntimeFixture, result: ConvertResult, options: RuntimeMountOptions = {}): VueWrapper {
+function generatedComponent(fixture: RuntimeFixture, result: ConvertResult, options: RuntimeMountOptions): Vue.Component {
     if (!result.sfc) {
         throw new Error(`Cannot mount ${fixture.name}: conversion produced no SFC`);
     }
 
-    const component = compileGeneratedComponent(
+    return compileGeneratedComponent(
         result.sfc,
         `${fixture.name}.vue`,
         options.useConvertedTemplate ? undefined : OBSERVER_TEMPLATE,
     );
-
-    return mountComponent(component, options, options.useConvertedTemplate ?? false);
 }
 
+function mountOriginal(fixture: RuntimeFixture, options: RuntimeMountOptions = {}): VueWrapper {
+    return mountComponent(compileOptionsComponent(fixture), options, false);
+}
+
+function mountGenerated(fixture: RuntimeFixture, result: ConvertResult, options: RuntimeMountOptions = {}): VueWrapper {
+    return mountComponent(generatedComponent(fixture, result, options), options, options.useConvertedTemplate ?? false);
+}
+
+/** Two instances of one compiled component, for tests that compare instances with each other. */
 function mountOriginalPair(fixture: RuntimeFixture, options: RuntimeMountOptions = {}): [VueWrapper, VueWrapper] {
     const component = compileOptionsComponent(fixture);
 
@@ -277,19 +280,12 @@ function mountGeneratedPair(
     result: ConvertResult,
     options: RuntimeMountOptions = {},
 ): [VueWrapper, VueWrapper] {
-    if (!result.sfc) {
-        throw new Error(`Cannot mount ${fixture.name}: conversion produced no SFC`);
-    }
-
-    const component = compileGeneratedComponent(
-        result.sfc,
-        `${fixture.name}.vue`,
-        options.useConvertedTemplate ? undefined : OBSERVER_TEMPLATE,
-    );
+    const component = generatedComponent(fixture, result, options);
+    const useConvertedTemplate = options.useConvertedTemplate ?? false;
 
     return [
-        mountComponent(component, options, options.useConvertedTemplate ?? false),
-        mountComponent(component, options, options.useConvertedTemplate ?? false),
+        mountComponent(component, options, useConvertedTemplate),
+        mountComponent(component, options, useConvertedTemplate),
     ];
 }
 

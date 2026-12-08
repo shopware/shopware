@@ -9,7 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { upgradeExtensions } from '../upgrade';
 import { cleanupTempProject, writePluginsConfig } from '../test-helpers';
-import { commitAll, createUpgradeProject, writePlugin } from './fixtures';
+import { bundle, codemodReport, commitAll, createUpgradeProject, writePlugin } from './fixtures';
 
 jest.setTimeout(120_000);
 
@@ -27,13 +27,7 @@ describe('scripts/extensionTooling/upgrade discovery', () => {
 
     it('upgrades static plugins like any other project extension', async () => {
         writePlugin(projectRoot, 'custom/static-plugins/AcmeStatic');
-        writePluginsConfig(projectRoot, [
-            {
-                technicalName: 'AcmeStatic',
-                basePath: 'custom/static-plugins/AcmeStatic/src',
-                administrationPath: 'Resources/app/administration/src',
-            },
-        ]);
+        writePluginsConfig(projectRoot, [bundle('AcmeStatic', 'custom/static-plugins/AcmeStatic/src')]);
 
         const result = await upgradeExtensions({ projectRoot, administrationRoot });
 
@@ -43,13 +37,7 @@ describe('scripts/extensionTooling/upgrade discovery', () => {
 
     it('leaves vendor extensions alone unless they are named via --only', async () => {
         writePlugin(projectRoot, 'vendor/acme/vendor-upgrade');
-        writePluginsConfig(projectRoot, [
-            {
-                technicalName: 'VendorUpgrade',
-                basePath: 'vendor/acme/vendor-upgrade/src',
-                administrationPath: 'Resources/app/administration/src',
-            },
-        ]);
+        writePluginsConfig(projectRoot, [bundle('VendorUpgrade', 'vendor/acme/vendor-upgrade/src')]);
         commitAll(path.join(projectRoot, 'vendor/acme/vendor-upgrade'));
         const vendorTemplate = path.join(
             projectRoot,
@@ -110,9 +98,7 @@ describe('scripts/extensionTooling/upgrade discovery', () => {
             const result = await upgradeExtensions({ projectRoot, administrationRoot, only: ['AcmeInactive'] });
 
             expect(result.exitCode).toBe(0);
-            expect(result.extensions[0].codemods.find((report) => report.codemod.id === 'mt-components')).toMatchObject({
-                changes: 1,
-            });
+            expect(codemodReport(result.extensions[0], 'mt-components')).toMatchObject({ changes: 1 });
         });
 
         it('still rejects names that are not a folder in custom/plugins', async () => {

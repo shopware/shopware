@@ -7,6 +7,7 @@
  * assert against — a zero-config plugin, a vendor extension shipping its own
  * non-composing configs, a two-bundle suite under one composer root, the
  * platform Administration bundle, and an entry that does not exist on disk.
+ * `captureConsole` and `withoutEnv` serve the CLI specs of both commands.
  *
  * Not a spec file: no `.spec.ts` suffix, so Jest does not execute it.
  */
@@ -88,4 +89,41 @@ export function writeDefaultFixtures(projectRoot: string): string {
         },
         { technicalName: 'MissingOnDisk', basePath: 'custom/plugins/MissingOnDisk', administrationPath: 'src' },
     ]);
+}
+
+/** Runs `fn` with `console[method]` silenced; `printed` is everything it printed there. */
+export async function captureConsole<T>(
+    method: 'log' | 'error',
+    fn: () => T | Promise<T>,
+): Promise<{ result: T; printed: string }> {
+    const spy = jest.spyOn(console, method).mockImplementation(() => {});
+
+    try {
+        const result = await fn();
+
+        return { result, printed: spy.mock.calls.join('\n') };
+    } finally {
+        spy.mockRestore();
+    }
+}
+
+/** Runs `fn` with the named environment variables unset, restoring them afterwards. */
+export async function withoutEnv<T>(names: string[], fn: () => T | Promise<T>): Promise<T> {
+    const previous = names.map((name) => [name, process.env[name]] as const);
+
+    for (const name of names) {
+        delete process.env[name];
+    }
+
+    try {
+        return await fn();
+    } finally {
+        for (const [name, value] of previous) {
+            if (value === undefined) {
+                delete process.env[name];
+            } else {
+                process.env[name] = value;
+            }
+        }
+    }
 }

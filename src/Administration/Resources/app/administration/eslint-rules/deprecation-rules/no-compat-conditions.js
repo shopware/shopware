@@ -1,3 +1,37 @@
+/**
+ * @sw-package framework
+ *
+ * Reports `if` statements and ternaries on `isCompatEnabled()` of the Vue 3 compat build and keeps only the
+ * branch that runs without compat mode.
+ */
+
+const MESSAGE = 'Feature flag condition should be removed';
+
+function isCompatEnabledCall(node) {
+    const call = node.type === 'UnaryExpression' && node.operator === '!' ? node.argument : node;
+
+    if (call.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') {
+        return false;
+    }
+
+    const { object, property } = call.callee;
+
+    return property.name === 'isCompatEnabled' && (object.type === 'ThisExpression' || object.name === 'compatUtils');
+}
+
+/**
+ * The text of a kept branch without its braces. Every line loses its indentation.
+ */
+function unwrapBlock(node, sourceCode) {
+    return sourceCode
+        .getText(node)
+        .replace(/^\s*{\s*([\s\S]*?)\s*}\s*$/, '$1')
+        .split('\n')
+        .map((line) => line.trim())
+        .join('\n');
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
     meta: {
         type: 'suggestion',
@@ -8,87 +42,51 @@ module.exports = {
         },
         schema: [
             {
-                enum: ['disableFix', 'enableFix'],
-            }
+                enum: [
+                    'disableFix',
+                    'enableFix',
+                ],
+            },
         ],
         fixable: 'code',
     },
     create(context) {
-        const sourceCode = context.getSourceCode();
+        const { sourceCode } = context;
 
-        function removeExtraBraces(text) {
-            return text.replace(/^\s*{\s*([\s\S]*?)\s*}\s*$/, '$1');
-        }
+        function report(node, fix) {
+            context.report({
+                node,
+                message: MESSAGE,
+                fix(fixer) {
+                    if (context.options.includes('disableFix')) {
+                        return undefined;
+                    }
 
-        function adjustIndentation(text, baseIndent) {
-            const lines = text.split('\n');
-            return lines.map((line, index) => {
-                if (index === 0) return line.trim();
-                return baseIndent + line.trim();
-            }).join('\n');
-        }
-
-        function isCompatEnabledCall(node) {
-            if (node.type === 'UnaryExpression' && node.operator === '!') {
-                node = node.argument;
-            }
-            return (
-                (
-                    node.type === 'CallExpression' &&
-                    (
-                        (
-                            node.callee.type === 'MemberExpression' &&
-                            node.callee.object.type === 'ThisExpression' &&
-                            node.callee.property.name === 'isCompatEnabled') ||
-                        (
-                            node.callee.type === 'MemberExpression' &&
-                            node.callee.object.name === 'compatUtils' &&
-                            node.callee.property.name === 'isCompatEnabled'
-                        )
-                    )
-                )
-            );
+                    return fix(fixer);
+                },
+            });
         }
 
         return {
             IfStatement(node) {
-                if (isCompatEnabledCall(node.test)) {
-                    context.report({
-                        node,
-                        message: 'Feature flag condition should be removed',
-                        fix(fixer) {
-                            if (context.options.includes('disableFix')) return;
-
-                            let replacementNode;
-                            if (node.test.type === 'UnaryExpression' && node.test.operator === '!') {
-                                replacementNode = node.consequent;
-                            } else {
-                                replacementNode = node.alternate;
-                            }
-
-                            if (replacementNode) {
-                                const replacementText = sourceCode.getText(replacementNode);
-                                const baseIndent = sourceCode.getText(node).match(/^\s*/)[0];
-                                const adjustedText = adjustIndentation(removeExtraBraces(replacementText), baseIndent);
-                                return fixer.replaceText(node, adjustedText);
-                            } else {
-                                return fixer.remove(node);
-                            }
-                        },
-                    });
+                if (!isCompatEnabledCall(node.test)) {
+                    return;
                 }
+
+                report(node, (fixer) => {
+                    // `if (!isCompatEnabled())` keeps its consequent, `if (isCompatEnabled())` its else branch
+                    const kept = node.test.type === 'UnaryExpression' ? node.consequent : node.alternate;
+
+                    return kept ? fixer.replaceText(node, unwrapBlock(kept, sourceCode)) : fixer.remove(node);
+                });
             },
             ConditionalExpression(node) {
-                if (isCompatEnabledCall(node.test)) {
-                    context.report({
-                        node,
-                        message: 'Feature flag condition should be removed',
-                        fix(fixer) {
-                            if (context.options.includes('disableFix')) return;
-                            return fixer.replaceText(node, sourceCode.getText(node.alternate));
-                        },
-                    });
+                if (!isCompatEnabledCall(node.test)) {
+                    return;
                 }
+
+                // Unlike an `if`, a negated ternary keeps its alternate too, which is the compat branch there
+                report(node, (fixer) => fixer.replaceText(node, sourceCode.getText(node.alternate)));
             },
         };
     },

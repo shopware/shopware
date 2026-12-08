@@ -1,3 +1,7 @@
+/**
+ * @sw-package framework
+ */
+
 const { RuleTester } = require('eslint');
 const rule = require('./no-empty-listeners');
 
@@ -9,47 +13,17 @@ const ruleTester = new RuleTester({
     },
 });
 
-ruleTester.run('no-empty-listeners', rule, {
-    valid: [
-        {
-            name: 'Object without listeners() method',
-            code: `
-        export default {
-          computed: {
-            someMethod() {
-              // Some code
-            }
-          }
-        }
-      `,
-        },
-        {
-            name: 'Object with non-empty listeners() method',
-            code: `
-        export default {
-          computed: {
-            listeners() {
-              return { click: () => {} };
-            }
-          }
-        }
-      `,
-        },
-        {
-            name: 'Object with listeners property that is not a method',
-            code: `
-        export default {
-          computed: {
-            listeners: { click: () => {} }
-          }
-        }
-      `,
-        },
-    ],
-    invalid: [
-        {
-            name: 'Object with empty listeners() method',
-            code: `
+const errors = [
+    {
+        message: 'Empty listeners() method should be removed for Vue 3 migration',
+        type: 'Property',
+    },
+];
+
+const invalidCases = [
+    {
+        name: 'Object with empty listeners() method',
+        code: `
         export default {
           computed: {
             listeners() {
@@ -58,21 +32,15 @@ ruleTester.run('no-empty-listeners', rule, {
           }
         }
       `,
-            output: `
+        output: `
         export default {
           computed: {}
         }
       `,
-            errors: [
-                {
-                    message: 'Empty listeners() method should be removed for Vue 3 migration',
-                    type: 'Property',
-                },
-            ],
-        },
-        {
-            name: 'Object with empty listeners() method',
-            code: `
+    },
+    {
+        name: 'Object with empty listeners() method',
+        code: `
         export default {
           computed: {
             onSave() {
@@ -84,7 +52,7 @@ ruleTester.run('no-empty-listeners', rule, {
           }
         }
       `,
-            output: `
+        output: `
         export default {
           computed: {
             onSave() {
@@ -93,16 +61,10 @@ ruleTester.run('no-empty-listeners', rule, {
           }
         }
       `,
-            errors: [
-                {
-                    message: 'Empty listeners() method should be removed for Vue 3 migration',
-                    type: 'Property',
-                },
-            ],
-        },
-        {
-            name: 'Object with empty listeners() method and Component.register',
-            code: `
+    },
+    {
+        name: 'Object with empty listeners() method and Component.register',
+        code: `
 import template from './sw-button.html.twig';
 
 const { Component } = Shopware;
@@ -166,7 +128,7 @@ Component.register('sw-button', {
     },
 });
       `,
-            output: `
+        output: `
 import template from './sw-button.html.twig';
 
 const { Component } = Shopware;
@@ -226,16 +188,10 @@ Component.register('sw-button', {
     },
 });
       `,
-            errors: [
-                {
-                    message: 'Empty listeners() method should be removed for Vue 3 migration',
-                    type: 'Property',
-                },
-            ],
-        },
-        {
-          name: 'Object with empty listeners() method and other methods',
-          code: `
+    },
+    {
+        name: 'Object with empty listeners() method and other methods',
+        code: `
             export default {
               computed: {
                 listeners() {
@@ -247,7 +203,7 @@ Component.register('sw-button', {
               }
             }
           `,
-          output: `
+        output: `
             export default {
               computed: {
                 otherMethod() {
@@ -256,37 +212,25 @@ Component.register('sw-button', {
               }
             }
           `,
-          errors: [
-            {
-              message: 'Empty listeners() method should be removed for Vue 3 migration',
-              type: 'Property',
-            },
-          ],
-        },
-        {
-            name: 'Object with empty listeners() method using arrow function',
-            code: `
+    },
+    {
+        name: 'Object with empty listeners() method using arrow function',
+        code: `
         export default {
           computed: {
             listeners: () => ({})
           }
         }
       `,
-            output: `
+        output: `
         export default {
           computed: {}
         }
       `,
-            errors: [
-                {
-                    message: 'Empty listeners() method should be removed for Vue 3 migration',
-                    type: 'Property',
-                },
-            ],
-        },
-        {
-            name: 'Object with empty listeners() method (fix disabled)',
-            code: `
+    },
+    {
+        name: 'Object with empty listeners() method (fix disabled)',
+        code: `
         export default {
           computed: {
             listeners() {
@@ -295,13 +239,46 @@ Component.register('sw-button', {
           }
         }
       `,
-            options: ['disableFix'],
-            errors: [
-                {
-                    message: 'Empty listeners() method should be removed for Vue 3 migration',
-                    type: 'Property',
-                },
-            ],
+        options: ['disableFix'],
+    },
+];
+
+ruleTester.run('no-empty-listeners', rule, {
+    valid: [
+        {
+            name: 'Object without listeners() method',
+            code: `
+        export default {
+          computed: {
+            someMethod() {
+              // Some code
+            }
+          }
+        }
+      `,
+        },
+        {
+            name: 'Object with non-empty listeners() method',
+            code: `
+        export default {
+          computed: {
+            listeners() {
+              return { click: () => {} };
+            }
+          }
+        }
+      `,
+        },
+        {
+            name: 'Object with listeners property that is not a method',
+            code: `
+        export default {
+          computed: {
+            listeners: { click: () => {} }
+          }
+        }
+      `,
         },
     ],
+    invalid: invalidCases.map((testCase) => ({ ...testCase, errors })),
 });

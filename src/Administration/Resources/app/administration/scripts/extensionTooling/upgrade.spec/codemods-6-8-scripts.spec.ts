@@ -7,10 +7,21 @@
  */
 
 import path from 'path';
-import { upgradeExtensions } from '../upgrade';
 import type { ExtensionUpgrade } from '../upgrade';
-import { cleanupTempProject, writeFile } from '../test-helpers';
-import { PLUGIN, SOURCE, commitAll, createUpgradeProject, readSource } from './fixtures';
+import { cleanupTempProject } from '../test-helpers';
+import type { UpgradeFixtureProject } from './fixtures';
+import {
+    PLUGIN,
+    SOURCE,
+    codemodReport,
+    commitAll,
+    createUpgradeProject,
+    manualSpots,
+    readSource,
+    templateOverride,
+    upgradeFirstExtension,
+    writeFiles,
+} from './fixtures';
 
 jest.setTimeout(120_000);
 
@@ -73,13 +84,7 @@ const FIXTURES: Record<string, string> = {
         '    </template>',
         '{% endblock %}',
     ),
-    'extension/sw-flow-list/index.ts': text(
-        "import template from './sw-flow-list.html.twig';",
-        '',
-        "Shopware.Component.override('sw-flow-list', {",
-        '    template,',
-        '});',
-    ),
+    'extension/sw-flow-list/index.ts': text(...templateOverride('sw-flow-list')),
     'extension/sw-flow-list/sw-flow-list.html.twig': text(
         '{% block sw_flow_list_empty_state %}',
         '    <img',
@@ -162,35 +167,17 @@ const SCRIPT_CODEMODS = [
     'snippet-keys',
 ];
 
-function report(extension: ExtensionUpgrade, id: string) {
-    const found = extension.codemods.find((candidate) => candidate.codemod.id === id);
-
-    if (!found) {
-        throw new Error(`No report for ${id}`);
-    }
-
-    return found;
-}
-
-/** The spots the report lists as manual work, as `<file below src>:<line>`, sorted. */
-function manualSpots(extension: ExtensionUpgrade, id: string): string[] {
-    return report(extension, id)
-        .manual.map(({ file, line }) => `${file.replace('src/Resources/app/administration/src/', '')}:${line}`)
-        .sort();
-}
-
 describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
-    let projectRoot: string;
-    let administrationRoot: string;
+    let project: UpgradeFixtureProject;
     let written: ExtensionUpgrade;
 
+    const read = (file: string) => readSource(project.projectRoot, file);
+
     beforeAll(async () => {
-        ({ projectRoot, administrationRoot } = createUpgradeProject('sw-tooling-upgrade-scripts-'));
-
-        Object.entries(FIXTURES).forEach(([file, content]) => writeFile(path.join(projectRoot, SOURCE, file), content));
-        commitAll(path.join(projectRoot, PLUGIN));
-
-        [written] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
+        project = createUpgradeProject('sw-tooling-upgrade-scripts-');
+        writeFiles(project.projectRoot, SOURCE, FIXTURES);
+        commitAll(path.join(project.projectRoot, PLUGIN));
+        written = await upgradeFirstExtension(project, { write: true });
 
         if (written.errors.length > 0) {
             throw new Error(`The upgrade failed: ${written.errors.join('; ')}`);
@@ -198,7 +185,7 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
     });
 
     afterAll(() => {
-        cleanupTempProject(projectRoot);
+        cleanupTempProject(project.projectRoot);
     });
 
     it('counts the changes of each codemod and lists the spots it marks as manual work', () => {
@@ -206,7 +193,10 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
             Object.fromEntries(
                 SCRIPT_CODEMODS.map((id) => [
                     id,
-                    { changes: report(written, id).changes, manual: manualSpots(written, id) },
+                    {
+                        changes: codemodReport(written, id).changes,
+                        manual: manualSpots(written, id, 'src/Resources/app/administration/src/'),
+                    },
                 ]),
             ),
         ).toEqual({
@@ -219,7 +209,7 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
     });
 
     it('module-snippets: removes the snippets property and its imports when the server loads the JSON files', () => {
-        const source = readSource(projectRoot, 'module/acme-example/index.js');
+        const source = read('module/acme-example/index.js');
 
         expect(source).not.toContain('snippets');
         expect(source).not.toContain('import');
@@ -227,7 +217,7 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
     });
 
     it('module-snippets: marks the snippets property when the server does not load the imported files', () => {
-        const source = readSource(projectRoot, 'module/acme-legacy/index.js');
+        const source = read('module/acme-legacy/index.js');
 
         expect(source).toContain('    // TODO Codemod(6.8, module-snippets): ');
         expect(source).toContain("import de from './snippet/de';");
@@ -235,24 +225,20 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
     });
 
     it('filter-computeds: adds the dateFilter computed to an override whose imported template reads it', () => {
-        expect(readSource(projectRoot, 'extension/sw-product-list/index.js')).toContain(
-            "return Shopware.Filter.getByName('date');",
-        );
-        expect(readSource(projectRoot, 'extension/sw-product-list/sw-product-list.html.twig')).toBe(
+        expect(read('extension/sw-product-list/index.js')).toContain("return Shopware.Filter.getByName('date');");
+        expect(read('extension/sw-product-list/sw-product-list.html.twig')).toBe(
             FIXTURES['extension/sw-product-list/sw-product-list.html.twig'],
         );
     });
 
     it('filter-computeds: adds the assetFilter computed to a TypeScript override whose imported template reads it', () => {
-        expect(readSource(projectRoot, 'extension/sw-flow-list/index.ts')).toContain(
-            "return Shopware.Filter.getByName('asset');",
-        );
+        expect(read('extension/sw-flow-list/index.ts')).toContain("return Shopware.Filter.getByName('asset');");
     });
 
     it('order-list-helpers: rewrites the removed helpers in script and template and marks the order.deliveries read', () => {
-        const template = readSource(projectRoot, 'extension/sw-order-list/sw-order-list.html.twig');
+        const template = read('extension/sw-order-list/sw-order-list.html.twig');
 
-        expect(readSource(projectRoot, 'extension/sw-order-list/index.js')).toContain(
+        expect(read('extension/sw-order-list/index.js')).toContain(
             "return order.primaryOrderDelivery?.stateMachineState?.technicalName === 'shipped';",
         );
         expect(template).toContain('<template v-if="item.primaryOrderDelivery?.shippingOrderAddress">');
@@ -262,31 +248,28 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
     });
 
     it('snippet-keys: replaces removed snippet keys with their successors', () => {
-        const template = readSource(projectRoot, 'component/acme-tax-display/acme-tax-display.html.twig');
+        const template = read('component/acme-tax-display/acme-tax-display.html.twig');
 
         expect(template).toContain("$t('sw-settings-customer-group.detail.taxDisplay.label')");
         expect(template).toContain("$t('global.sw-condition-generic.cartTaxDisplay.taxDisplay.options.gross')");
     });
 
     it('asset-paths: points a removed .jpg image to its .webp version', () => {
-        const template = readSource(
-            projectRoot,
-            'module/sw-cms/blocks/acme-teaser/preview/sw-cms-preview-acme-teaser.html.twig',
-        );
+        const template = read('module/sw-cms/blocks/acme-teaser/preview/sw-cms-preview-acme-teaser.html.twig');
 
         expect(template).toContain('/administration/administration/static/img/cms/preview_mountain_large.webp');
         expect(template).not.toContain('.jpg');
     });
 
     it('changes no file and reports no change on a second --write', async () => {
-        commitAll(path.join(projectRoot, PLUGIN));
+        commitAll(path.join(project.projectRoot, PLUGIN));
 
         const files = Object.keys(FIXTURES);
-        const before = files.map((file) => readSource(projectRoot, file));
-        const { extensions } = await upgradeExtensions({ projectRoot, administrationRoot, write: true });
+        const before = files.map(read);
+        const second = await upgradeFirstExtension(project, { write: true });
 
-        expect(files.map((file) => readSource(projectRoot, file))).toEqual(before);
-        expect(SCRIPT_CODEMODS.map((id) => [id, report(extensions[0], id).changes])).toEqual(
+        expect(files.map(read)).toEqual(before);
+        expect(SCRIPT_CODEMODS.map((id) => [id, codemodReport(second, id).changes])).toEqual(
             SCRIPT_CODEMODS.map((id) => [id, 0]),
         );
     });

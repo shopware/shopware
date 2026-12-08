@@ -3,16 +3,14 @@
  */
 
 /**
- * The Administration's twig layer only ever uses `{% block %}`, `{% parent %}` and `{# comments #}`
- * (verified over all 994 templates), so the conversion is a handful of text replacements; anything
- * else is reported as a blocker instead of being guessed at. The `:data` binding of `<sw-block>` is
- * owned by the Shopware setup transform and must never be authored here.
+ * Converts the twig template into Vue markup. The Administration's twig only ever uses `{% block %}`,
+ * `{% parent %}` and `{# comments #}` (checked over all 994 templates), so this is a handful of text
+ * replacements; any other twig is a blocker, never a guess.
  *
- * Turning transparent twig blocks into real elements breaks `v-if` chains that span a block
- * boundary, so root Twig comments leave the render tree through `move-root-comments.ts`, then
- * `normalize-cross-block-conditionals.ts` runs, and `assert-single-root.ts` reads the finished markup
- * last — the guards that normalization inserts are roots of their own, so the root tally is only
- * correct once they exist.
+ * Then the markup passes run in order: hoist named slots out of blocks, refuse slots a block would swallow,
+ * move root comments out of the template, reconnect `v-if` chains split by a block, and count the roots last,
+ * because the guards the reconnection inserts are roots of their own.
+ * The `:data` binding of `<sw-block>` belongs to the Shopware setup transform and is never written here.
  */
 
 import { assertBlockSlots } from './assert-block-slots';
@@ -33,10 +31,8 @@ type TemplateResult = {
 const ESLINT_BLOCK_DISABLE =
     /[^\S\n]*<!--\s*eslint-disable(?:-next-line)?\s+sw-deprecation-rules\/no-twigjs-blocks\s*-->\n?/g;
 const TWIG_COMMENT = /\{#([\s\S]*?)#\}/g;
-// `-->` and `--!>` both close an HTML comment, so a twig comment carrying either would end early
-// and spill its tail into rendered markup — output Vue parses without complaint, which puts it past
-// the validation gate. Separating the dashes from the `>` is the smallest edit that cannot form a
-// terminator; comments carry no behaviour, so altering one beats refusing the component over it.
+// `-->` and `--!>` both close an HTML comment, so a twig comment containing one would spill its tail into the
+// rendered markup, which Vue accepts. Splitting the dashes from the `>` is the smallest edit that prevents it.
 const HTML_COMMENT_END = /--!?>/g;
 const TWIG_BLOCK_START = /\{%-?\s*block\s+([\w-]+)\s*-?%\}/g;
 const TWIG_BLOCK_END = /\{%-?\s*endblock\s*-?%\}/g;
@@ -49,10 +45,8 @@ function commentText(body: string): string {
 }
 
 function transformTemplate(twig: string): TemplateResult {
-    // `{% parent %}` only means something in an override template. The codemod always writes
-    // `<name>.vue`, which the setup transform reads as a base component, where `<sw-block-parent />`
-    // renders nothing and the block name would be claimed from its real owner. `.match()` rather
-    // than `.test()`, because the regex is global and `.test()` carries `lastIndex` between calls.
+    // `{% parent %}` only means something in an override, and the codemod writes base components only.
+    // `.match()`, because `.test()` on a global regex carries `lastIndex` from one call to the next.
     if (twig.match(TWIG_PARENT)) {
         return { template: null, blockers: [TWIG_PARENT_BLOCKER] };
     }
@@ -69,22 +63,18 @@ function transformTemplate(twig: string): TemplateResult {
         return { template: null, blockers: [`unsupported twig syntax: ${leftoverTwig[0].trim()}`] };
     }
 
-    // Runs before the gate below, so a slot the conversion re-parented is repaired rather than refused.
     const hoisted = hoistBlockSlots(template);
 
     if (hoisted.blockers.length > 0) {
         return { template: null, blockers: hoisted.blockers };
     }
 
-    // Checked before the guard insertion below, so the blocker describes the authored shape.
     const slotBlockers = assertBlockSlots(hoisted.template);
 
     if (slotBlockers.length > 0) {
         return { template: null, blockers: slotBlockers };
     }
 
-    // A Twig comment rendered nothing. Preserve root comments as SFC comments outside `<template>`,
-    // otherwise Vue keeps them as rendered roots in development and changes `$el` into an anchor.
     const rooted = moveRootTwigCommentsOutOfTemplate(hoisted.template);
     const normalized = normalizeCrossBlockConditionals(rooted.template);
 
@@ -92,7 +82,6 @@ function transformTemplate(twig: string): TemplateResult {
         return normalized;
     }
 
-    // Last, so the guards the normalization inserts count towards the root tally like any other node.
     const warnings = assertSingleRoot(rooted.template, normalized.template);
 
     return {

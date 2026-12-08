@@ -48,6 +48,8 @@ function initializerOf(sourceCode, node) {
  * word that makes it a deprecation notice is rarely the whole first argument.
  */
 function staticText(sourceCode, node, seen = new Set()) {
+    const read = (child) => staticText(sourceCode, child, seen);
+
     if (!node) {
         return '';
     }
@@ -58,20 +60,18 @@ function staticText(sourceCode, node, seen = new Set()) {
         case 'TemplateLiteral':
             return [
                 ...node.quasis.map((quasi) => quasi.value.raw),
-                ...node.expressions.map((expression) => staticText(sourceCode, expression, seen)),
+                ...node.expressions.map(read),
             ].join(' ');
         case 'BinaryExpression':
-            return node.operator === '+'
-                ? `${staticText(sourceCode, node.left, seen)} ${staticText(sourceCode, node.right, seen)}`
-                : '';
+            return node.operator === '+' ? `${read(node.left)} ${read(node.right)}` : '';
         case 'ArrayExpression':
-            return node.elements.map((element) => staticText(sourceCode, element, seen)).join(' ');
+            return node.elements.map(read).join(' ');
         case 'SpreadElement':
-            return staticText(sourceCode, node.argument, seen);
+            return read(node.argument);
         case 'ConditionalExpression':
-            return `${staticText(sourceCode, node.consequent, seen)} ${staticText(sourceCode, node.alternate, seen)}`;
+            return `${read(node.consequent)} ${read(node.alternate)}`;
         case 'LogicalExpression':
-            return `${staticText(sourceCode, node.left, seen)} ${staticText(sourceCode, node.right, seen)}`;
+            return `${read(node.left)} ${read(node.right)}`;
         case 'Identifier':
             if (seen.has(node.name)) {
                 return '';
@@ -79,7 +79,7 @@ function staticText(sourceCode, node, seen = new Set()) {
 
             seen.add(node.name);
 
-            return staticText(sourceCode, initializerOf(sourceCode, node), seen);
+            return read(initializerOf(sourceCode, node));
         default:
             return '';
     }
@@ -123,7 +123,7 @@ module.exports = {
     },
 
     create(context) {
-        const sourceCode = context.sourceCode ?? context.getSourceCode();
+        const { sourceCode } = context;
 
         return {
             CallExpression(node) {
@@ -133,11 +133,9 @@ module.exports = {
 
                 const message = node.arguments.map((argument) => staticText(sourceCode, argument)).join(' ');
 
-                if (!DEPRECATION_TEXT.test(message)) {
-                    return;
+                if (DEPRECATION_TEXT.test(message)) {
+                    context.report({ node, messageId: 'manualNotice' });
                 }
-
-                context.report({ node, messageId: 'manualNotice' });
             },
         };
     },

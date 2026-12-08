@@ -30,17 +30,26 @@ export function createTempProject(prefix: string): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
+/** Where a Composer install puts the Administration inside the project. */
+function vendorAdministrationRoot(projectRoot: string): string {
+    return path.join(projectRoot, 'vendor/shopware/administration/Resources/app/administration');
+}
+
+/** Copies the real `extension-tooling/` files into a fake Administration. */
+export function copyExtensionTooling(administrationRoot: string): void {
+    fs.mkdirSync(path.join(administrationRoot, 'extension-tooling'), { recursive: true });
+
+    for (const toolingFile of fs.readdirSync(path.join(realAdministrationRoot, 'extension-tooling'))) {
+        fs.copyFileSync(
+            path.join(realAdministrationRoot, 'extension-tooling', toolingFile),
+            path.join(administrationRoot, 'extension-tooling', toolingFile),
+        );
+    }
+}
+
 /** Minimal fake Administration for generator-logic tests. */
 export function createSkeletonAdmin(projectRoot: string): string {
-    const administrationRoot = path.join(
-        projectRoot,
-        'vendor',
-        'shopware',
-        'administration',
-        'Resources',
-        'app',
-        'administration',
-    );
+    const administrationRoot = vendorAdministrationRoot(projectRoot);
 
     for (const fileName of [
         'admin-types.d.ts',
@@ -109,26 +118,11 @@ export function writeConvertedEntitySchema(targetPath: string): void {
  * scenarios are testable without touching the real Administration.
  */
 export function createVendorAdmin(projectRoot: string, options: { entitySchema: 'real' | 'none' }): string {
-    const administrationRoot = path.join(
-        projectRoot,
-        'vendor',
-        'shopware',
-        'administration',
-        'Resources',
-        'app',
-        'administration',
-    );
+    const administrationRoot = vendorAdministrationRoot(projectRoot);
     const sourceRoot = path.join(administrationRoot, 'src');
 
-    fs.mkdirSync(path.join(administrationRoot, 'extension-tooling'), { recursive: true });
+    copyExtensionTooling(administrationRoot);
     fs.mkdirSync(sourceRoot, { recursive: true });
-
-    for (const toolingFile of fs.readdirSync(path.join(realAdministrationRoot, 'extension-tooling'))) {
-        fs.copyFileSync(
-            path.join(realAdministrationRoot, 'extension-tooling', toolingFile),
-            path.join(administrationRoot, 'extension-tooling', toolingFile),
-        );
-    }
 
     // Copied (not symlinked) so their relative '../src/…' imports resolve
     // inside the fake admin, where the entity schema is controlled by tests.

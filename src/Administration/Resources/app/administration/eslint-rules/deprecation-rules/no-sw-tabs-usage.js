@@ -1,121 +1,103 @@
 /**
  * @sw-package framework
+ *
+ * Reports `sw-tabs` in templates, unless it is the legacy fallback of the `v6.8.0.0` feature flag:
+ * inside `v-if="!feature.isActive('v6.8.0.0')"` or inside the `v-else` of a `<template>` whose condition
+ * checks the flag.
  */
 
 const FEATURE_FLAG = 'v6.8.0.0';
 
-function getDirective(node, name) {
-    return node.startTag?.attributes.find((attribute) => {
+function getDirective(element, name) {
+    return element.startTag?.attributes.find((attribute) => {
         return attribute.directive === true && attribute.key?.name?.name === name;
     });
 }
 
+// `feature.isActive('v6.8.0.0')`
 function isFeatureActiveCall(expression) {
     if (expression?.type !== 'CallExpression') {
         return false;
     }
 
-    const callee = expression.callee;
+    const { callee } = expression;
+    const [argument] = expression.arguments;
 
-    return callee?.type === 'MemberExpression'
-        && callee.object?.type === 'Identifier'
-        && callee.object.name === 'feature'
-        && callee.property?.type === 'Identifier'
-        && callee.property.name === 'isActive'
-        && callee.computed === false
-        && expression.arguments.length === 1
-        && expression.arguments[0]?.type === 'Literal'
-        && expression.arguments[0].value === FEATURE_FLAG;
+    return (
+        callee?.type === 'MemberExpression' &&
+        callee.computed === false &&
+        callee.object?.type === 'Identifier' &&
+        callee.object.name === 'feature' &&
+        callee.property?.type === 'Identifier' &&
+        callee.property.name === 'isActive' &&
+        expression.arguments.length === 1 &&
+        argument?.type === 'Literal' &&
+        argument.value === FEATURE_FLAG
+    );
 }
 
-function isPositiveFeatureCondition(expression) {
-    if (isFeatureActiveCall(expression)) {
-        return true;
-    }
-
+// The flag check itself or a logical expression that contains it, like `hasTabs && feature.isActive(…)`
+function checksFeature(expression) {
     if (expression?.type === 'LogicalExpression') {
-        return isPositiveFeatureCondition(expression.left) || isPositiveFeatureCondition(expression.right);
+        return checksFeature(expression.left) || checksFeature(expression.right);
     }
 
-    return false;
+    return isFeatureActiveCall(expression);
 }
 
-function isNegativeFeatureCondition(expression) {
-    return expression?.type === 'UnaryExpression'
-        && expression.operator === '!'
-        && isFeatureActiveCall(expression.argument);
+function checksFeatureIsInactive(expression) {
+    return expression?.type === 'UnaryExpression' && expression.operator === '!' && isFeatureActiveCall(expression.argument);
 }
 
-function hasPositiveFeatureIf(node) {
-    const vIf = getDirective(node, 'if') ?? getDirective(node, 'else-if');
+// The element before `element`, skipping whitespace. `null` when text or an interpolation comes first.
+function previousSiblingElement(element) {
+    const siblings = element.parent?.children ?? [];
 
-    return isPositiveFeatureCondition(vIf?.value?.expression);
-}
+    for (let index = siblings.indexOf(element) - 1; index >= 0; index -= 1) {
+        const sibling = siblings[index];
 
-function hasNegativeFeatureIf(node) {
-    const vIf = getDirective(node, 'if');
-
-    return isNegativeFeatureCondition(vIf?.value?.expression);
-}
-
-function getPreviousNonEmptySiblingElement(node) {
-    const siblings = node.parent?.children;
-
-    if (!Array.isArray(siblings)) {
-        return null;
-    }
-
-    const index = siblings.indexOf(node);
-
-    for (let i = index - 1; i >= 0; i -= 1) {
-        const sibling = siblings[i];
-
-        if (sibling.type === 'VText' && sibling.value.trim() === '') {
-            continue;
+        if (sibling.type !== 'VText' || sibling.value.trim() !== '') {
+            return sibling.type === 'VElement' ? sibling : null;
         }
-
-        if (sibling.type === 'VElement') {
-            return sibling;
-        }
-
-        return null;
     }
 
     return null;
 }
 
-function isMatchingFeatureElse(node) {
-    if (!getDirective(node, 'else')) {
+function isFallbackOfFeatureTemplate(element) {
+    if (!getDirective(element, 'else')) {
         return false;
     }
 
-    const previousSibling = getPreviousNonEmptySiblingElement(node);
+    const previous = previousSiblingElement(element);
 
-    return previousSibling?.name === 'template' && hasPositiveFeatureIf(previousSibling);
+    if (previous?.name !== 'template') {
+        return false;
+    }
+
+    const condition = getDirective(previous, 'if') ?? getDirective(previous, 'else-if');
+
+    return checksFeature(condition?.value?.expression);
 }
 
-function isAllowedFallbackBranch(node) {
-    return node.type === 'VElement'
-        && (
-            hasNegativeFeatureIf(node)
-            || isMatchingFeatureElse(node)
-        );
+function isLegacyFallback(element) {
+    return (
+        element.type === 'VElement' &&
+        (checksFeatureIsInactive(getDirective(element, 'if')?.value?.expression) || isFallbackOfFeatureTemplate(element))
+    );
 }
 
-function isInsideAllowedFallbackBranch(node) {
-    let parent = node;
-
-    while (parent) {
-        if (isAllowedFallbackBranch(parent)) {
+function isInsideLegacyFallback(element) {
+    for (let current = element; current; current = current.parent) {
+        if (isLegacyFallback(current)) {
             return true;
         }
-
-        parent = parent.parent;
     }
 
     return false;
 }
 
+/** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
     meta: {
         type: 'problem',
@@ -130,23 +112,12 @@ module.exports = {
     },
 
     create(context) {
-        const templateVisitor = {
+        return context.sourceCode.parserServices.defineTemplateBodyVisitor({
             VElement(node) {
-                if (node.name !== 'sw-tabs') {
-                    return;
+                if (node.name === 'sw-tabs' && !isInsideLegacyFallback(node)) {
+                    context.report({ node, messageId: 'noSwTabsUsage' });
                 }
-
-                if (isInsideAllowedFallbackBranch(node)) {
-                    return;
-                }
-
-                context.report({
-                    node,
-                    messageId: 'noSwTabsUsage',
-                });
             },
-        };
-
-        return context.sourceCode.parserServices.defineTemplateBodyVisitor(templateVisitor);
+        });
     },
 };

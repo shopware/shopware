@@ -10,20 +10,23 @@
  *   `backgroundStyle('order_transaction'|'order_delivery'|'order')` in an override of `sw-order-general-info` and
  *   `stateSelectBackgroundStyle` in an override of `sw-order-details-state-card`.
  * - `background-style` is removed when `state-name` is already set.
- * - Any other `background-style` stays and gets a TODO.
+ * - Any other `background-style` stays and gets a codemod comment.
  */
 
 const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { elementName, attributeKey, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
+const { codemodMeta, templateAndScriptVisitors } = require('./upgrade-helpers/codemod-rule');
+const { elementName, findAttribute, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
 const { targetsOfTemplate } = require('./upgrade-helpers/twig-target');
 
 const ID = 'order-state-select-props';
 
 const MESSAGES = {
     roundedStyle: 'rounded-style of sw-order-state-select-v2 has no effect and is removed in 6.8.',
-    stateName: 'background-style of sw-order-state-select-v2 is removed in 6.8. Use state-name with the technical name of the state instead.',
-    backgroundStyle: 'background-style of sw-order-state-select-v2 has no effect and is removed in 6.8. Pass the technical name '
-        + 'of the current state as state-name instead, e.g. :state-name="order.stateMachineState.technicalName".',
+    stateName:
+        'background-style of sw-order-state-select-v2 is removed in 6.8. Use state-name with the technical name of the state instead.',
+    backgroundStyle:
+        'background-style of sw-order-state-select-v2 has no effect and is removed in 6.8. Pass the technical name ' +
+        'of the current state as state-name instead, e.g. :state-name="order.stateMachineState.technicalName".',
 };
 
 // `backgroundStyle(stateType)` of sw-order-general-info reads the state of these computed entities
@@ -37,30 +40,30 @@ const GENERAL_INFO_ENTITIES = {
  * The entity whose state a core helper call in `background-style` styles, or null.
  *
  * @param {object|null} expression
- * @param {() => string[]} targets
+ * @param {import('eslint').Rule.RuleContext} context
  * @returns {string|null}
  */
-function stateEntity(expression, targets) {
+function stateEntity(expression, context) {
     if (!expression) {
         return null;
     }
 
     if (
-        expression.type === 'CallExpression'
-        && expression.callee.type === 'Identifier'
-        && expression.callee.name === 'backgroundStyle'
-        && expression.arguments.length === 1
-        && expression.arguments[0].type === 'Literal'
-        && Object.hasOwn(GENERAL_INFO_ENTITIES, expression.arguments[0].value)
-        && targets().includes('sw-order-general-info')
+        expression.type === 'CallExpression' &&
+        expression.callee.type === 'Identifier' &&
+        expression.callee.name === 'backgroundStyle' &&
+        expression.arguments.length === 1 &&
+        expression.arguments[0].type === 'Literal' &&
+        Object.hasOwn(GENERAL_INFO_ENTITIES, expression.arguments[0].value) &&
+        targetsOfTemplate(context).includes('sw-order-general-info')
     ) {
         return GENERAL_INFO_ENTITIES[expression.arguments[0].value];
     }
 
     if (
-        expression.type === 'Identifier'
-        && expression.name === 'stateSelectBackgroundStyle'
-        && targets().includes('sw-order-details-state-card')
+        expression.type === 'Identifier' &&
+        expression.name === 'stateSelectBackgroundStyle' &&
+        targetsOfTemplate(context).includes('sw-order-details-state-card')
     ) {
         return 'entity';
     }
@@ -72,42 +75,21 @@ function stateEntity(expression, targets) {
  * @type {import('eslint').Rule.RuleModule}
  */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Remove rounded-style and background-style of sw-order-state-select-v2, which 6.8 removes',
-        },
-        schema: [],
-    },
+    meta: codemodMeta('Remove rounded-style and background-style of sw-order-state-select-v2, which 6.8 removes'),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
         const sourceCode = context.sourceCode;
 
-        if (!sourceCode.parserServices?.defineTemplateBodyVisitor) {
-            return {};
-        }
-
-        let templateTargets = null;
-        const targets = () => {
-            templateTargets ??= targetsOfTemplate(context);
-
-            return templateTargets;
-        };
-
-        return sourceCode.parserServices.defineTemplateBodyVisitor({
+        return templateAndScriptVisitors(context, {
             VElement(node) {
                 if (elementName(node) !== 'sw-order-state-select-v2') {
                     return;
                 }
 
-                const attributes = node.startTag.attributes;
-                const find = (name) => attributes.find((attribute) => attributeKey(attribute) === name);
-                const roundedStyle = find('roundedstyle');
-                const backgroundStyle = find('backgroundstyle');
-                const hasStateName = Boolean(find('statename'));
-
+                const roundedStyle = findAttribute(node, 'rounded-style');
+                const backgroundStyle = findAttribute(node, 'background-style');
+                const hasStateName = Boolean(findAttribute(node, 'state-name'));
                 const messages = [];
                 const edits = [];
 
@@ -117,18 +99,25 @@ module.exports = {
                 }
 
                 if (backgroundStyle) {
-                    const entity = backgroundStyle.directive ? stateEntity(backgroundStyle.value?.expression, targets) : null;
+                    const entity = backgroundStyle.directive
+                        ? stateEntity(backgroundStyle.value?.expression, context)
+                        : null;
 
                     if (hasStateName) {
                         messages.push(MESSAGES.stateName);
                         edits.push((fixer) => fixer.removeRange(attributeRemovalRange(sourceCode, backgroundStyle)));
                     } else if (entity) {
                         messages.push(MESSAGES.stateName);
-                        edits.push((fixer) => {
-                            return fixer.replaceText(backgroundStyle, `:state-name="${entity}.stateMachineState.technicalName"`);
-                        });
+                        edits.push((fixer) =>
+                            fixer.replaceText(backgroundStyle, `:state-name="${entity}.stateMachineState.technicalName"`),
+                        );
                     } else {
-                        reportTodo(context, { id: ID, message: MESSAGES.backgroundStyle, range: node.range, scope: 'template' });
+                        reportTodo(context, {
+                            id: ID,
+                            message: MESSAGES.backgroundStyle,
+                            range: node.range,
+                            scope: 'template',
+                        });
                     }
                 }
 

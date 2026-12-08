@@ -11,8 +11,8 @@
  * SCSS is not linted. The data is in `no-removed-image-assets.data.js`.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
+const { createTodoReporter } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta } = require('./upgrade-helpers/codemod-rule');
 const { defineStringVisitors } = require('./upgrade-helpers/string-literals');
 const { locOf } = require('./upgrade-helpers/twig-interpolations');
 const { webp: WEBP, replaced: REPLACED } = require('./no-removed-image-assets.data');
@@ -42,19 +42,12 @@ const replacedMessage = (image) => {
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Point the .png and .jpg images that 6.8 removes from the Administration to their .webp version',
-        },
-        schema: [],
-    },
+    meta: codemodMeta('Point the .png and .jpg images that 6.8 removes from the Administration to their .webp version'),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
         const sourceCode = context.sourceCode;
-        const seen = new Set();
+        const todo = createTodoReporter(context, ID);
 
         return defineStringVisitors(context, (node, value, scope) => {
             if (!value.includes('static/')) {
@@ -74,13 +67,8 @@ module.exports = {
                 const range = [node.range[0] + match.index, end];
 
                 if (REPLACED[image]) {
-                    reportTodo(context, {
-                        id: ID,
-                        message: replacedMessage(image),
-                        range: scope === 'template' ? templateAnchor(node).range : range,
-                        scope,
-                        seen,
-                    });
+                    // In templates the comment goes above the element, in scripts above the path itself
+                    todo(scope === 'template' ? node : { range }, replacedMessage(image), scope);
                 } else if (WEBP_PATHS.has(image)) {
                     context.report({
                         loc: locOf(sourceCode, { range }),

@@ -8,18 +8,16 @@
  */
 
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
-const { elementName } = require('./upgrade-helpers/component-tags');
+const { elementName, kebabCase } = require('./upgrade-helpers/component-tags');
 const { targetsOfTemplate } = require('./upgrade-helpers/twig-target');
 const data = require('./no-order-detail-loading-members.data');
-
-const toKebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 
 /**
  * The attribute as written in the data table: `is-editing` for `:is-editing`, `@loading-change` for listeners.
  */
 function attributeKey(attribute) {
     if (!attribute.directive) {
-        return toKebab(attribute.key.rawName ?? attribute.key.name);
+        return kebabCase(attribute.key.rawName ?? attribute.key.name);
     }
 
     const argument = attribute.key.argument;
@@ -28,7 +26,7 @@ function attributeKey(attribute) {
         return null;
     }
 
-    const name = toKebab(argument.rawName ?? argument.name);
+    const name = kebabCase(argument.rawName ?? argument.name);
 
     if (attribute.key.name.name === 'on') {
         return `@${name}`;

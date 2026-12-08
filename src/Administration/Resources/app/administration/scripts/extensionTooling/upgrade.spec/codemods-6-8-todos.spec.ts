@@ -9,10 +9,19 @@
 
 import fs from 'fs';
 import path from 'path';
-import { upgradeExtensions } from '../upgrade';
 import type { ExtensionUpgrade } from '../upgrade';
-import { cleanupTempProject, writeFile } from '../test-helpers';
-import { PLUGIN, commitAll, createUpgradeProject } from './fixtures';
+import { cleanupTempProject } from '../test-helpers';
+import type { UpgradeFixtureProject } from './fixtures';
+import {
+    PLUGIN,
+    codemodReport,
+    commitAll,
+    createUpgradeProject,
+    expectCodemodComment,
+    manualSpots,
+    upgradeFirstExtension,
+    writeFiles,
+} from './fixtures';
 import { TODO_CODEMOD_CASES as CASES } from './codemods-6-8-todos.fixture';
 
 jest.setTimeout(120_000);
@@ -21,41 +30,20 @@ const ADMINISTRATION = `${PLUGIN}/src/Resources/app/administration`;
 
 const FILES = CASES.flatMap((upgradeCase) => Object.keys(upgradeCase.files));
 
-function report(extension: ExtensionUpgrade, id: string) {
-    const found = extension.codemods.find((candidate) => candidate.codemod.id === id);
-
-    if (!found) {
-        throw new Error(`No report for ${id}`);
-    }
-
-    return found;
-}
-
-/** The spots the report lists as manual work, as `<file below the administration folder>:<line>`, sorted. */
-function manualSpots(extension: ExtensionUpgrade, id: string): string[] {
-    return report(extension, id)
-        .manual.map(({ file, line }) => `${file.replace('src/Resources/app/administration/', '')}:${line}`)
-        .sort();
-}
+/** The spots of a codemod as `<file below the administration folder>:<line>`. */
+const spotsOf = (extension: ExtensionUpgrade, id: string) => manualSpots(extension, id, 'src/Resources/app/administration/');
 
 describe('scripts/extensionTooling/upgrade 6.8 comment-only codemods', () => {
-    let projectRoot: string;
-    let administrationRoot: string;
+    let project: UpgradeFixtureProject;
     let firstRun: ExtensionUpgrade;
 
-    const read = (file: string) => fs.readFileSync(path.join(projectRoot, ADMINISTRATION, file), 'utf8');
+    const read = (file: string) => fs.readFileSync(path.join(project.projectRoot, ADMINISTRATION, file), 'utf8');
 
     beforeAll(async () => {
-        ({ projectRoot, administrationRoot } = createUpgradeProject('sw-tooling-upgrade-todos-'));
-
-        for (const { files } of CASES) {
-            for (const [file, lines] of Object.entries(files)) {
-                writeFile(path.join(projectRoot, ADMINISTRATION, file), lines);
-            }
-        }
-
-        commitAll(path.join(projectRoot, PLUGIN));
-        [firstRun] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
+        project = createUpgradeProject('sw-tooling-upgrade-todos-');
+        CASES.forEach(({ files }) => writeFiles(project.projectRoot, ADMINISTRATION, files));
+        commitAll(path.join(project.projectRoot, PLUGIN));
+        firstRun = await upgradeFirstExtension(project, { write: true });
 
         if (firstRun.errors.length > 0) {
             throw new Error(firstRun.errors.join('\n'));
@@ -63,34 +51,26 @@ describe('scripts/extensionTooling/upgrade 6.8 comment-only codemods', () => {
     });
 
     afterAll(() => {
-        cleanupTempProject(projectRoot);
+        cleanupTempProject(project.projectRoot);
     });
 
     it.each(CASES)('$id: $behaviour', ({ id, spots }) => {
-        expect(report(firstRun, id).changes).toBe(spots.length);
-        expect(manualSpots(firstRun, id)).toEqual(spots);
-
-        spots.forEach((spot) => {
-            const [file, line] = spot.split(':');
-            const marked = read(file)
-                .split('\n')
-                .slice(Math.max(Number(line) - 2, 0), Number(line));
-
-            expect(marked.join('\n')).toContain(`TODO Codemod(6.8, ${id}): `);
-        });
+        expect(codemodReport(firstRun, id).changes).toBe(spots.length);
+        expect(spotsOf(firstRun, id)).toEqual(spots);
+        spots.forEach((spot) => expectCodemodComment(read, spot, id));
     });
 
     it('a second run changes no file, reports no changes and keeps the spots as manual work', async () => {
-        commitAll(path.join(projectRoot, PLUGIN));
+        commitAll(path.join(project.projectRoot, PLUGIN));
 
         const before = FILES.map(read);
-        const [secondRun] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
+        const secondRun = await upgradeFirstExtension(project, { write: true });
 
         expect(FILES.map(read)).toEqual(before);
-        expect(Object.fromEntries(CASES.map(({ id }) => [id, report(secondRun, id).changes]))).toEqual(
+        expect(Object.fromEntries(CASES.map(({ id }) => [id, codemodReport(secondRun, id).changes]))).toEqual(
             Object.fromEntries(CASES.map(({ id }) => [id, 0])),
         );
-        expect(Object.fromEntries(CASES.map(({ id }) => [id, manualSpots(secondRun, id)]))).toEqual(
+        expect(Object.fromEntries(CASES.map(({ id }) => [id, spotsOf(secondRun, id)]))).toEqual(
             Object.fromEntries(CASES.map(({ id, spots }) => [id, spots])),
         );
     });

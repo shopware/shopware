@@ -11,40 +11,27 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { parse } from '@babel/parser';
 import type * as t from '@babel/types';
-import MagicString from 'magic-string';
-import { type Ctx, unwrapOptions } from './ast';
+import { type Ctx, findDefaultExport, parseModule, unwrapOptions } from './ast';
 import { COMPOSABLE_DESCRIPTORS, composableCallbacks } from './composables';
-import { classifyOptions, collectOwnMemberNames } from './option-handlers';
+import { classifyOptions } from './option-handlers';
+import { collectOwnMemberNames } from './resolve-mixins';
 import { convertFixture, fixtureNames, fixtureScript } from './spec-helpers';
+import { createCtx } from './transform-script';
 
 /** The options object of a fixture's default export, resolved the way transform-script does. */
 function fixtureOptions(name: string): t.ObjectExpression | null {
-    const body = parse(fixtureScript(name).source, { sourceType: 'module', plugins: ['typescript'] }).program.body;
-    const exportDefault = body.find(
-        (statement): statement is t.ExportDefaultDeclaration => statement.type === 'ExportDefaultDeclaration',
-    );
+    const exportDefault = findDefaultExport(parseModule(fixtureScript(name).source));
 
     return exportDefault ? unwrapOptions(exportDefault.declaration) : null;
 }
 
 function classificationCtx(source: string, componentName: string): Ctx {
-    return {
-        source,
-        ms: new MagicString(source),
-        paths: new Map(),
-        componentName,
-        bindings: new Map(),
-        renamedBindings: new Map(),
+    return createCtx(source, componentName, {
+        templateImportRange: { start: 0, end: 0 },
         templateIdentifiers: new Set(),
         templateComponentTags: new Set(),
-        templateRefs: new Set(),
-        helpers: new Set(),
-        inferredEmits: [],
-        reports: [],
-        extensionTarget: false,
-    };
+    });
 }
 
 const DESCRIPTOR_FILE_IDS = fs

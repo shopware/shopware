@@ -1,18 +1,15 @@
 /**
  * @sw-package framework
  *
- * Live mode resolution: asynchronous `tsc --showConfig` / `eslint --print-config`
- * runs against an extension's own config. This is the authority — it observes
- * what the tools actually resolve, including composition the static analysis in
- * `./probe-static` cannot see (a preset reached through node_modules, or a
- * factory composed indirectly via a second local file).
- *
- * Only the check command runs these; setup stays synchronous and renders the
- * static best guess. Nothing is cached between runs.
+ * Live verdicts for extension-owned configs: `tsc --showConfig` and
+ * `eslint --print-config` show what the tools really resolve, including
+ * composition the static guess in probe-static cannot see (a preset reached
+ * through node_modules, a factory composed via a second local file). Only the
+ * check runs these; setup stays synchronous and uses the static guess.
  */
 
 import path from 'path';
-import { runCommand } from './probe-command';
+import { runCommand } from './check-process';
 import { eslintConfigVerdict, tsconfigVerdict } from './probe-static';
 import type { AdministrationTarget, OwnedConfig } from './shared';
 
@@ -22,7 +19,7 @@ export const ESLINT_LOAD_FAILED_DETAIL =
     'version or plugin-resolution mismatch).';
 
 /** Shown when a config loads cleanly but the factory's runtime contract rule never applies. */
-export const ESLINT_NOT_COMPOSED_DETAIL = 'own ESLint config does not compose the Shopware preset — see setup guidance.';
+const ESLINT_NOT_COMPOSED_DETAIL = 'own ESLint config does not compose the Shopware preset — see setup guidance.';
 
 /**
  * Picks the actionable line from failed ESLint output. ESLint prefixes fatal

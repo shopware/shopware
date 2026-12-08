@@ -22,6 +22,19 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
     let output: string[];
     let terminalDescriptors: (PropertyDescriptor | undefined)[];
 
+    /** Runs the CLI against the fixture project; returns its exit code and the printed lines as one text. */
+    async function runCli(...args: string[]): Promise<{ exitCode: number; report: string }> {
+        const exitCode = await runUpgradeCli([
+            `--project-root=${projectRoot}`,
+            `--administration-root=${administrationRoot}`,
+            ...args,
+        ]);
+
+        return { exitCode, report: output.join('\n') };
+    }
+
+    const template = () => readSource(projectRoot, 'page/acme-list/acme-list.html.twig');
+
     beforeEach(() => {
         ({ projectRoot, administrationRoot } = createUpgradeProject('sw-tooling-upgrade-cli-'));
         output = [];
@@ -48,12 +61,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
     });
 
     it('prints the dry-run report with the command that applies it', async () => {
-        const exitCode = await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-            '--only=AcmeUpgrade',
-        ]);
-        const report = output.join('\n');
+        const { exitCode, report } = await runCli('--only=AcmeUpgrade');
 
         expect(exitCode).toBe(0);
         expect(report).toContain('Dry run, nothing was written.');
@@ -61,97 +69,62 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
     });
 
     it('says so when a non-interactive run upgrades every writable extension', async () => {
-        const exitCode = await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-        ]);
+        const { exitCode, report } = await runCli();
 
         expect(exitCode).toBe(0);
         expect(output[0]).toBe(
             'Not an interactive terminal and no selection given — upgrading all writable extensions. ' +
                 'Pass --only=<name[,name]> or --all to be explicit.',
         );
-        expect(output.join('\n')).toContain('AcmeUpgrade');
+        expect(report).toContain('AcmeUpgrade');
     });
 
     it('refuses to write without a selection outside an interactive terminal', async () => {
-        const exitCode = await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-            '--write',
-        ]);
+        const { exitCode, report } = await runCli('--write');
 
         expect(exitCode).toBe(2);
-        expect(output.join('\n')).toContain('--write needs --only=<name[,name]> or --all');
-        expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<sw-button');
+        expect(report).toContain('--write needs --only=<name[,name]> or --all');
+        expect(template()).toContain('<sw-button');
     });
 
     it.each(['--only=', '--only=,'])('refuses %s instead of selecting every extension', async (only) => {
-        const exitCode = await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-            only,
-            '--write',
-        ]);
+        const { exitCode, report } = await runCli(only, '--write');
 
         expect(exitCode).toBe(2);
-        expect(output.join('\n')).toMatch(/--only (requires a value|needs at least one extension name)/);
-        expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<sw-button');
+        expect(report).toMatch(/--only (requires a value|needs at least one extension name)/);
+        expect(template()).toContain('<sw-button');
     });
 
     it('writes every writable extension with --all and explains how to review and undo it', async () => {
-        const exitCode = await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-            '--all',
-            '--write',
-        ]);
-        const report = output.join('\n');
+        const { exitCode, report } = await runCli('--all', '--write');
 
         expect(exitCode).toBe(0);
-        expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<mt-button');
+        expect(template()).toContain('<mt-button');
         expect(report).toContain('Review them with: git diff\n');
         expect(report).toContain('In each extension folder, undo them with: git checkout . && git clean -f');
     });
 
     it('points to git status when the SFC migration wrote new drafts', async () => {
-        await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-            '--only=AcmeUpgrade',
-            '--with=sfc-migration',
-            '--write',
-        ]);
+        const { report } = await runCli('--only=AcmeUpgrade', '--with=sfc-migration', '--write');
 
-        expect(output.join('\n')).toContain('Review them with: git diff, and git status for the new .vue drafts');
+        expect(report).toContain('Review them with: git diff, and git status for the new .vue drafts');
     });
 
     it('does not suggest git clean after the git check was skipped', async () => {
         fs.rmSync(path.join(projectRoot, PLUGIN, '.git'), { recursive: true, force: true });
 
-        const exitCode = await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-            '--only=AcmeUpgrade',
-            '--write',
-            '--skip-git-check',
-        ]);
+        const { exitCode, report } = await runCli('--only=AcmeUpgrade', '--write', '--skip-git-check');
 
         expect(exitCode).toBe(0);
-        expect(output.join('\n')).toContain('Wrote ');
-        expect(output.join('\n')).not.toContain('git clean');
+        expect(report).toContain('Wrote ');
+        expect(report).not.toContain('git clean');
     });
 
     it('exits with a usage error for an unknown target', async () => {
-        const exitCode = await runUpgradeCli([
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-            '--only=AcmeUpgrade',
-            '--target=7.0',
-        ]);
+        const { exitCode, report } = await runCli('--only=AcmeUpgrade', '--target=7.0');
 
         expect(exitCode).toBe(2);
-        expect(output.join('\n')).toContain('ships codemods up to 6.8');
+        expect(report).toContain('ships codemods up to 6.8');
     });
 
     it('lists the codemods per target', async () => {

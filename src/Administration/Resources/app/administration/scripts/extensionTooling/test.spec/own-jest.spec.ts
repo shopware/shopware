@@ -43,7 +43,7 @@ describe('scripts/extensionTooling/test own Jest', () => {
     }
 
     it('runs a config without the harness on the Jest the extension installs above it', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.js'), 'module.exports = {};');
+        fixture.writeJestConfig(zeroConfigAdmin, 'jest.config.js');
         writeOwnJest('custom/plugins/ZeroConfig');
 
         const result = await fixture.run({ only: 'ZeroConfig' });
@@ -74,7 +74,7 @@ describe('scripts/extensionTooling/test own Jest', () => {
     ])(
         "runs a config built on %s on the Administration's Jest, even when the extension installs its own",
         async (_source, config) => {
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), config);
+            fixture.writeJestConfig(zeroConfigAdmin, 'jest.config.mjs', config);
             writeOwnJest(zeroConfigAdmin);
 
             const result = await fixture.run({ only: 'ZeroConfig' });
@@ -85,7 +85,7 @@ describe('scripts/extensionTooling/test own Jest', () => {
     );
 
     it("runs a config without the harness and without a Jest of its own on the Administration's Jest", async () => {
-        writeFile(path.join(fixture.projectRoot, suiteConfig), 'module.exports = {};');
+        fixture.writeJestConfig('custom/plugins/Suite', 'jest.config.js');
 
         const result = await fixture.run({ only: 'Suite' });
 
@@ -99,9 +99,9 @@ describe('scripts/extensionTooling/test own Jest', () => {
     ])(
         'leaves out a config whose declared Jest is not installed, %s a lockfile, and says how to install it',
         async (_lockfile, withLockfile, installCommand) => {
-            writeFile(path.join(fixture.projectRoot, suiteConfig), 'module.exports = {};');
+            fixture.writeJestConfig('custom/plugins/Suite', 'jest.config.js');
             declareJest('custom/plugins/Suite', withLockfile);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), harnessConfig);
+            fixture.writeJestConfig(zeroConfigAdmin, 'jest.config.mjs', harnessConfig);
 
             const result = await fixture.run();
 
@@ -123,7 +123,7 @@ describe('scripts/extensionTooling/test own Jest', () => {
     );
 
     it('fails when an extension named via --only cannot run its config yet', async () => {
-        writeFile(path.join(fixture.projectRoot, suiteConfig), 'module.exports = {};');
+        fixture.writeJestConfig('custom/plugins/Suite', 'jest.config.js');
         declareJest('custom/plugins/Suite', true);
 
         const result = await fixture.run({ only: 'Suite' });
@@ -142,8 +142,8 @@ describe('scripts/extensionTooling/test own Jest', () => {
     ])(
         'lets a named vendor extension whose config cannot run fail the run only with strictVendor: %s',
         async (strictVendor, failsRun) => {
-            writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.js'), 'module.exports = {};');
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), harnessConfig);
+            fixture.writeJestConfig(vendorAdmin, 'jest.config.js');
+            fixture.writeJestConfig(zeroConfigAdmin, 'jest.config.mjs', harnessConfig);
             declareJest(vendorAdmin, true);
 
             const result = await fixture.run({ only: 'custom-admin,ZeroConfig', strictVendor });
@@ -154,7 +154,7 @@ describe('scripts/extensionTooling/test own Jest', () => {
     );
 
     it('fails when no Jest config of the run can run yet, although none was named', async () => {
-        writeFile(path.join(fixture.projectRoot, suiteConfig), 'module.exports = {};');
+        fixture.writeJestConfig('custom/plugins/Suite', 'jest.config.js');
         declareJest('custom/plugins/Suite', true);
 
         const result = await fixture.run();

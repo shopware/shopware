@@ -15,7 +15,9 @@
 
 const path = require('path');
 const { walk, readComponentCall } = require('./component-tags');
+const { physicalFilename } = require('./todo-comment');
 
+// Core component names; an extension's own components use its own prefix
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const cache = new WeakMap();
 const ownCache = new WeakMap();
@@ -54,8 +56,7 @@ function exportDefaultOptions(ast) {
  * The folder name of the linted file when it is a core component name.
  */
 function folderTarget(context) {
-    const filename = context.physicalFilename ?? context.filename ?? '';
-    const folder = path.basename(path.dirname(filename));
+    const folder = path.basename(path.dirname(physicalFilename(context)));
 
     return CORE_COMPONENT_NAME.test(folder) ? folder : null;
 }
@@ -152,6 +153,7 @@ function fileTargets(context) {
 }
 
 module.exports = {
+    CORE_COMPONENT_NAME,
     unwrapOptions,
     findOverrides,
     findOwnComponents,

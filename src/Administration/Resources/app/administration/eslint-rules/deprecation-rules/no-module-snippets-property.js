@@ -14,7 +14,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
+const { reportTodo, physicalFilename } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta } = require('./upgrade-helpers/codemod-rule');
 const { unwrapOptions } = require('./upgrade-helpers/override-target');
 const { propertyName } = require('./upgrade-helpers/member-usage');
 const { shopwareAliases, memberPath } = require('./upgrade-helpers/global-calls');
@@ -22,14 +23,24 @@ const { shopwareAliases, memberPath } = require('./upgrade-helpers/global-calls'
 const ID = 'module-snippets';
 const SOURCE_ROOT = `${path.sep}Resources${path.sep}app${path.sep}administration${path.sep}src${path.sep}`;
 // The order in which Vite resolves an import without extension
-const EXTENSIONS = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
+const EXTENSIONS = [
+    '.mjs',
+    '.js',
+    '.mts',
+    '.ts',
+    '.jsx',
+    '.tsx',
+    '.json',
+];
 
 const MESSAGES = {
-    removed: 'Shopware.Module.register() no longer accepts snippets in 6.8 and throws with the v6.8.0.0 feature flag. '
-        + 'The server loads these snippet files already, so the property is removed.',
-    todo: 'Shopware.Module.register() no longer accepts snippets in 6.8 and throws with the v6.8.0.0 feature flag. '
-        + 'Move the snippets to JSON files below the administration src folder, named after the language (de.json) '
-        + 'or the locale (de-DE.json), then remove this property.',
+    removed:
+        'Shopware.Module.register() no longer accepts snippets in 6.8 and throws with the v6.8.0.0 feature flag. ' +
+        'The server loads these snippet files already, so the property is removed.',
+    todo:
+        'Shopware.Module.register() no longer accepts snippets in 6.8 and throws with the v6.8.0.0 feature flag. ' +
+        'Move the snippets to JSON files below the administration src folder, named after the language (de.json) ' +
+        'or the locale (de-DE.json), then remove this property.',
 };
 
 function isFile(file) {
@@ -70,10 +81,12 @@ function isServerLoaded(file, key, filename) {
     const relative = path.relative(root, file);
     const name = path.basename(file, '.json');
 
-    return !relative.startsWith('..')
-        && !path.isAbsolute(relative)
-        && !relative.split(path.sep).some((segment) => segment === 'node_modules' || segment.startsWith('.'))
-        && (name === key || name === key.split('-')[0]);
+    return (
+        !relative.startsWith('..') &&
+        !path.isAbsolute(relative) &&
+        !relative.split(path.sep).some((segment) => segment === 'node_modules' || segment.startsWith('.')) &&
+        (name === key || name === key.split('-')[0])
+    );
 }
 
 /** The range of a node and the line it stands on, when nothing else is on that line. */
@@ -81,7 +94,10 @@ function lineRange(text, range) {
     const lineStart = text.lastIndexOf('\n', range[0] - 1) + 1;
     const lineEnd = text.indexOf('\n', range[1]);
 
-    if (text.slice(lineStart, range[0]).trim() !== '' || text.slice(range[1], lineEnd === -1 ? text.length : lineEnd).trim() !== '') {
+    if (
+        text.slice(lineStart, range[0]).trim() !== '' ||
+        text.slice(range[1], lineEnd === -1 ? text.length : lineEnd).trim() !== ''
+    ) {
         return null;
     }
 
@@ -90,19 +106,14 @@ function lineRange(text, range) {
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Remove the snippets property of Shopware.Module.register(), which throws with the v6.8.0.0 feature flag',
-        },
-        schema: [],
-    },
+    meta: codemodMeta(
+        'Remove the snippets property of Shopware.Module.register(), which throws with the v6.8.0.0 feature flag',
+    ),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
         const sourceCode = context.sourceCode;
-        const filename = context.physicalFilename ?? context.filename ?? '';
+        const filename = physicalFilename(context);
         let aliases = new Map();
 
         /** The import declarations to remove with the property, or null when the snippets would go missing. */
@@ -121,8 +132,12 @@ module.exports = {
                 }
 
                 const declaration = sourceCode.ast.body.find(
-                    (statement) => statement.type === 'ImportDeclaration'
-                        && statement.specifiers.some((specifier) => specifier.type === 'ImportDefaultSpecifier' && specifier.local.name === entry.value.name),
+                    (statement) =>
+                        statement.type === 'ImportDeclaration' &&
+                        statement.specifiers.some(
+                            (specifier) =>
+                                specifier.type === 'ImportDefaultSpecifier' && specifier.local.name === entry.value.name,
+                        ),
                 );
 
                 if (!declaration || !isServerLoaded(resolveImport(filename, declaration.source.value), key, filename)) {
@@ -207,7 +222,9 @@ module.exports = {
                 }
 
                 const options = unwrapOptions(node.arguments[1] ?? null);
-                const property = options?.properties.find((candidate) => candidate.type === 'Property' && propertyName(candidate) === 'snippets');
+                const property = options?.properties.find(
+                    (candidate) => candidate.type === 'Property' && propertyName(candidate) === 'snippets',
+                );
 
                 if (!property) {
                     return;

@@ -8,7 +8,7 @@ const { createJiti } = require('jiti');
 const { parseMarkers } = createJiti(__filename)('./utils/api-markers.ts');
 
 // Temporary: "Will be private" becomes `@bc-change BecomesPrivate`, which needs no guard.
-const WILL_BE_PRIVATE_PATTERN =/@deprecated\s+tag:\S+\s*-\s*will be @?private/i;
+const WILL_BE_PRIVATE_PATTERN = /@deprecated\s+tag:\S+\s*-\s*will be @?private/i;
 const GUARD_NAME = 'triggerDeprecationOrThrow';
 const GUARD_SNIPPET = `Shopware.Feature.${GUARD_NAME}('{{flag}}', '…')`;
 const OPTION_SNIPPET = "deprecated: { version: '{{version}}', comment: '…' }";

@@ -6,15 +6,17 @@ import fs from 'fs';
 import path from 'path';
 import {
     countEslintFindings,
-    countTypeCheckableFiles,
     countTypeScriptFindings,
     joinProgramOutputs,
+    listTypeCheckableFiles,
     parseEslintFindings,
     parseTypeScriptFindings,
+    relativizeToolOutput,
 } from '../check-parsing';
-import { createLimiter, runPool } from '../check-pipeline';
-import { appendFixHint, buildEslintArguments, computeExitCode, recordProjectBaseline } from '../check-run';
-import { relativizeToolOutput } from '../shared';
+import { recordProjectBaseline } from '../baseline';
+import { computeExitCode } from '../check';
+import { createLimiter, runPool } from '../check-process';
+import { appendFixHint, buildEslintArguments } from '../check-run';
 import { buildVueTscArguments } from '../check-typescript-program';
 import { cleanupTempProject, createTempProject, writeFile } from '../test-helpers';
 import { extension, project, run } from '../report.spec/helpers';
@@ -199,14 +201,14 @@ describe('scripts/extensionTooling/check units', () => {
         // TypeScript on its own terms — they must not count as covered source.
         writeFile(path.join(projectRoot, 'plugin/src/type/types.d.ts'), ['export {};']);
 
-        expect(countTypeCheckableFiles(projectRoot, ['plugin/src'])).toBe(0);
+        expect(listTypeCheckableFiles(projectRoot, ['plugin/src'])).toHaveLength(0);
 
         writeFile(path.join(projectRoot, 'plugin/src/component.vue'), ['<template><div /></template>']);
         writeFile(path.join(projectRoot, 'plugin/src/typed.ts'), ['export {};']);
 
         // Still 2: the .d.ts is excluded even though it ends in ".ts".
-        expect(countTypeCheckableFiles(projectRoot, ['plugin/src'])).toBe(2);
-        expect(countTypeCheckableFiles(projectRoot, ['does/not/exist'])).toBe(0);
+        expect(listTypeCheckableFiles(projectRoot, ['plugin/src'])).toHaveLength(2);
+        expect(listTypeCheckableFiles(projectRoot, ['does/not/exist'])).toHaveLength(0);
     });
 
     it('parses TypeScript findings into structured entries without line numbers', () => {

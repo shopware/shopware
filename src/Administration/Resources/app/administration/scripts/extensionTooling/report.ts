@@ -23,6 +23,8 @@ import { DEFAULT_TOOLING_COMMANDS, SHIM_DIR_NAME, deriveExtensionState, firstDri
 import type { DerivedExtensionState, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
 import { describeConfigFix } from './report-guidance';
 
+export { renderCheckReport } from './report-check';
+
 interface SetupRenderOptions {
     checkOnly?: boolean;
     /**
@@ -48,8 +50,6 @@ type StateMap = Map<string, DerivedExtensionState>;
  * whose file count scales with the number of extensions are summarized instead
  * of listed by path.
  */
-export { renderCheckReport } from './report-check';
-
 export type FileClass = 'bridge' | 'committable' | 'vendor-config' | 'root-projection' | 'host';
 
 const OWNERSHIP: Record<FileClass, { list: boolean; note: string }> = {

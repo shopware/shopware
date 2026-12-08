@@ -3,13 +3,10 @@
  */
 
 /**
- * A Twig comment rendered no node, so keeping one at the Vue template root would turn a component
- * with one root into a development-only fragment. Root Twig comments are moved outside `<template>`
- * as SFC comments instead: the note stays in the generated source without entering the render tree.
- *
- * The marker preserves provenance while the other template passes run. An authored HTML comment is
- * left exactly where it was, because it already rendered as a comment before the migration. Markers
- * on nested Twig comments are only removed; those comments cannot change the component's root shape.
+ * A Twig comment rendered no node, but at the template root an HTML comment is a (development-only) root of
+ * its own. So root Twig comments move outside `<template>`, where they stay in the source without rendering.
+ * The marker tells them apart from authored HTML comments, which stay where they are; nested Twig comments
+ * only lose the marker.
  */
 
 import { NodeTypes } from '@vue/compiler-dom';

@@ -6,15 +6,8 @@ import fs from 'fs';
 import path from 'path';
 import { BASELINE_FILE_NAME, writeBaselineFile } from '../baseline';
 import { checkExtensions } from '../check';
-import {
-    cleanupTempProject,
-    createSkeletonAdmin,
-    createTempProject,
-    realAdministrationRoot,
-    syntheticEntitySchema,
-    writeFile,
-    writePluginsConfig,
-} from '../test-helpers';
+import { cleanupTempProject, realAdministrationRoot, writeFile, writePluginsConfig } from '../test-helpers';
+import { createSetupProject } from '../setup.spec/fixtures';
 
 function linkRealToolchain(administrationRoot: string): void {
     fs.rmSync(path.join(administrationRoot, 'node_modules'), { recursive: true, force: true });
@@ -42,9 +35,7 @@ describe('scripts/extensionTooling/check checkExtensions', () => {
     let administrationRoot: string;
 
     beforeEach(() => {
-        projectRoot = createTempProject('sw-tooling-check-');
-        administrationRoot = createSkeletonAdmin(projectRoot);
-        writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
+        ({ projectRoot, administrationRoot } = createSetupProject('sw-tooling-check-'));
     });
 
     afterEach(() => {

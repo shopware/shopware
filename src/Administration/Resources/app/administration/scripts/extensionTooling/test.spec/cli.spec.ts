@@ -27,21 +27,17 @@ describe('scripts/extensionTooling/test CLI', () => {
     it('rejects an unknown tooling option without running anything', async () => {
         jest.spyOn(console, 'error').mockImplementation(() => {});
 
-        await expect(
-            runTestCli([
-                '--onyl=ZeroConfig',
-                '--project-root',
-                fixture.projectRoot,
-                '--administration-root',
-                fixture.administrationRoot,
-            ]),
-        ).resolves.toBe(2);
+        await expect(fixture.runCli(['--onyl=ZeroConfig'])).resolves.toBe(2);
     });
 
     describe('runTestCli', () => {
-        it('prints help with exit 0', async () => {
-            const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
+        let consoleLog: jest.SpyInstance;
 
+        beforeEach(() => {
+            consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
+        });
+
+        it('prints help with exit 0', async () => {
             await expect(runTestCli(['--help'])).resolves.toBe(0);
             expect(consoleLog.mock.calls.join('\n')).toContain('admin:test-extensions');
         });
@@ -63,18 +59,12 @@ describe('scripts/extensionTooling/test CLI', () => {
         });
 
         it('forwards the Jest options after the second -- to the Administration Jest', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
-            const configPath = path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs');
-            writeFile(configPath, 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
 
             await expect(
-                runTestCli([
+                fixture.runCli([
                     '--only=ZeroConfig',
-                    '--project-root',
-                    fixture.projectRoot,
-                    '--administration-root',
-                    fixture.administrationRoot,
                     '--',
                     'main.spec',
                     '--ci',
@@ -84,7 +74,7 @@ describe('scripts/extensionTooling/test CLI', () => {
             expect(stubJestRuns()).toEqual([
                 [
                     '--config',
-                    configPath,
+                    path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'),
                     'main.spec',
                     '--ci',
                     expect.stringMatching(/^--testResultsProcessor=.+jest-results-processor\.js$/),
@@ -96,27 +86,28 @@ describe('scripts/extensionTooling/test CLI', () => {
             [['--testResultsProcessor=./own-processor.js']],
             [['--test-results-processor', './own-processor.js']],
         ])('leaves the results processor to a caller who passes %j', async (jestOptions) => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
 
-            await expect(runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(0);
+            await expect(fixture.runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(0);
 
             expect(stubJestRuns()[0].slice(2)).toEqual(jestOptions);
         });
 
         it('leaves the results processor to a Jest config that sets its own', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
-            const configPath = path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs');
-            writeFile(configPath, "export default { testResultsProcessor: 'jest-sonar-reporter' };");
+            fixture.writeJestConfig(
+                zeroConfigAdmin,
+                'jest.config.mjs',
+                "export default { testResultsProcessor: 'jest-sonar-reporter' };",
+            );
 
-            await expect(runCli(['--only=ZeroConfig', '--', '--ci'])).resolves.toBe(0);
+            await expect(fixture.runCli(['--only=ZeroConfig', '--', '--ci'])).resolves.toBe(0);
 
             expect(stubJestRuns()).toEqual([
                 [
                     '--config',
-                    configPath,
+                    path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'),
                     '--ci',
                 ],
             ]);
@@ -126,28 +117,25 @@ describe('scripts/extensionTooling/test CLI', () => {
             [['--json']],
             [['--json', '--outputFile=results.json']],
         ])('still counts the specs when the caller asks for %j', async (jestOptions) => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             writeStubJestBin(fixture.administrationRoot, 0);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
 
-            await expect(runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(1);
+            await expect(fixture.runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(1);
         });
 
         it('fails when the Jest results count no spec', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             writeStubJestBin(fixture.administrationRoot, 0);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
 
-            await expect(runCli(['--only=ZeroConfig'])).resolves.toBe(1);
+            await expect(fixture.runCli(['--only=ZeroConfig'])).resolves.toBe(1);
         });
 
         it("spawns the extension's own Jest for a config without the harness and labels the run", async () => {
-            const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
             const administrationJestRuns = writeStubJestBin(fixture.administrationRoot, 1);
             const ownJestRuns = writeStubJestBin(path.join(fixture.projectRoot, 'custom/plugins/ZeroConfig'), 1);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.js'), 'module.exports = {};');
+            fixture.writeJestConfig(zeroConfigAdmin, 'jest.config.js');
 
-            await expect(runCli(['--only=ZeroConfig'])).resolves.toBe(0);
+            await expect(fixture.runCli(['--only=ZeroConfig'])).resolves.toBe(0);
 
             expect(stubConfigPaths(fixture.projectRoot, ownJestRuns())).toEqual([`${zeroConfigAdmin}/jest.config.js`]);
             expect(administrationJestRuns()).toEqual([]);
@@ -157,22 +145,20 @@ describe('scripts/extensionTooling/test CLI', () => {
         });
 
         it('prints a line naming the extension and config before each Jest run', async () => {
-            const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
             writeStubJestBin(fixture.administrationRoot, 1);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
 
-            await expect(runCli(['--only=ZeroConfig'])).resolves.toBe(0);
+            await expect(fixture.runCli(['--only=ZeroConfig'])).resolves.toBe(0);
 
             expect(consoleLog.mock.calls.join('\n')).toContain(`▶ ZeroConfig · ${zeroConfigAdmin}/jest.config.mjs`);
         });
 
         it('tests vendor extensions with --all', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot, 1);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
-            writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
+            fixture.writeJestConfig(vendorAdmin);
 
-            await expect(runCli(['--all'])).resolves.toBe(0);
+            await expect(fixture.runCli(['--all'])).resolves.toBe(0);
             expect(stubConfigPaths(fixture.projectRoot, stubJestRuns()).sort()).toEqual([
                 `${zeroConfigAdmin}/jest.config.mjs`,
                 `${vendorAdmin}/jest.config.mjs`,
@@ -180,20 +166,18 @@ describe('scripts/extensionTooling/test CLI', () => {
         });
 
         it('fails on a failing vendor Jest run only with --strict-vendor', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             writeFailingJestBin({ reportsResults: true });
-            writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(vendorAdmin);
 
-            await expect(runCli(['--all'])).resolves.toBe(0);
-            await expect(runCli(['--all', '--strict-vendor'])).resolves.toBe(1);
+            await expect(fixture.runCli(['--all'])).resolves.toBe(0);
+            await expect(fixture.runCli(['--all', '--strict-vendor'])).resolves.toBe(1);
         });
 
         it('fails when the only Jest run is a vendor one that fails before reporting a result', async () => {
-            const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
             writeFailingJestBin({ reportsResults: false });
-            writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(vendorAdmin);
 
-            await expect(runCli(['--all'])).resolves.toBe(1);
+            await expect(fixture.runCli(['--all'])).resolves.toBe(1);
             expect(consoleLog.mock.calls.join('\n')).toContain(
                 'Nothing was tested: no Jest config ran a spec, see the non-fatal vendor runs above.',
             );
@@ -216,23 +200,8 @@ describe('scripts/extensionTooling/test CLI', () => {
         }
     });
 
-    /** Runs the CLI against the fixture; `args` are the tooling options and, after a `--`, the Jest options. */
-    function runCli(args: string[]) {
-        const separator = args.indexOf('--');
-        const toolingArgs = separator === -1 ? args : args.slice(0, separator);
-        const jestArgs = separator === -1 ? [] : args.slice(separator);
-
-        return runTestCli([
-            ...toolingArgs,
-            '--project-root',
-            fixture.projectRoot,
-            '--administration-root',
-            fixture.administrationRoot,
-            ...jestArgs,
-        ]);
-    }
-
     describe('interactive picker', () => {
+        let consoleLog: jest.SpyInstance;
         const ttyDescriptors = {
             stdin: Object.getOwnPropertyDescriptor(process.stdin, 'isTTY'),
             stdout: Object.getOwnPropertyDescriptor(process.stdout, 'isTTY'),
@@ -244,9 +213,9 @@ describe('scripts/extensionTooling/test CLI', () => {
             Object.defineProperty(process.stdout, 'isTTY', { value: true, configurable: true });
         }
 
-        function runInteractive(toolingArgs: string[] = []) {
-            return runCli(toolingArgs);
-        }
+        beforeEach(() => {
+            consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
+        });
 
         afterEach(() => {
             for (const [stream, descriptor] of [
@@ -262,15 +231,14 @@ describe('scripts/extensionTooling/test CLI', () => {
         });
 
         it('lists only extensions with a Jest config and runs every listed one, vendor included, when all are chosen', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             withInteractiveTerminal();
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
-            writeFile(path.join(fixture.projectRoot, 'custom/plugins/ZeroConfig/jest.config.js'), 'module.exports = {};');
-            writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
+            fixture.writeJestConfig('custom/plugins/ZeroConfig', 'jest.config.js');
+            fixture.writeJestConfig(vendorAdmin);
             mockedPromptSelection.mockResolvedValue('all');
 
-            await expect(runInteractive()).resolves.toBe(0);
+            await expect(fixture.runCli([])).resolves.toBe(0);
 
             expect(mockedPromptSelection).toHaveBeenCalledTimes(1);
             const [listed, title, describeProject] = mockedPromptSelection.mock.calls[0];
@@ -291,16 +259,15 @@ describe('scripts/extensionTooling/test CLI', () => {
         });
 
         it('marks a listed extension whose own Jest is not installed yet', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             withInteractiveTerminal();
-            writeFile(path.join(fixture.projectRoot, 'custom/plugins/Suite/jest.config.js'), 'module.exports = {};');
+            fixture.writeJestConfig('custom/plugins/Suite', 'jest.config.js');
             writeFile(
                 path.join(fixture.projectRoot, 'custom/plugins/Suite/package.json'),
                 JSON.stringify({ devDependencies: { jest: '^29.7.0' } }),
             );
             mockedPromptSelection.mockResolvedValue('cancel');
 
-            await expect(runInteractive()).resolves.toBe(0);
+            await expect(fixture.runCli([])).resolves.toBe(0);
 
             const [listed, , describeProject] = mockedPromptSelection.mock.calls[0];
             const suite = listed.find((project) => project.name === 'Suite');
@@ -308,12 +275,11 @@ describe('scripts/extensionTooling/test CLI', () => {
         });
 
         it('tests every extension and says so without a selection in a non-interactive terminal', async () => {
-            const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
             Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot, 1);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
 
-            await expect(runInteractive()).resolves.toBe(0);
+            await expect(fixture.runCli([])).resolves.toBe(0);
 
             expect(mockedPromptSelection).not.toHaveBeenCalled();
             expect(stubConfigPaths(fixture.projectRoot, stubJestRuns())).toEqual([`${zeroConfigAdmin}/jest.config.mjs`]);
@@ -323,35 +289,32 @@ describe('scripts/extensionTooling/test CLI', () => {
         });
 
         it('runs nothing and exits 0 when the picker is cancelled', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             withInteractiveTerminal();
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
             mockedPromptSelection.mockResolvedValue('cancel');
 
-            await expect(runInteractive()).resolves.toBe(0);
+            await expect(fixture.runCli([])).resolves.toBe(0);
 
             expect(stubConfigPaths(fixture.projectRoot, stubJestRuns())).toEqual([]);
         });
 
         it('runs only the extensions the picker returns', async () => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
             withInteractiveTerminal();
             const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
-            writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+            fixture.writeJestConfig(zeroConfigAdmin);
+            fixture.writeJestConfig(vendorAdmin);
             mockedPromptSelection.mockResolvedValue({ names: ['ZeroConfig'] });
 
-            await expect(runInteractive()).resolves.toBe(0);
+            await expect(fixture.runCli([])).resolves.toBe(0);
 
             expect(stubConfigPaths(fixture.projectRoot, stubJestRuns())).toEqual([`${zeroConfigAdmin}/jest.config.mjs`]);
         });
 
         it('exits 0 with a message and no picker when no extension has a Jest config', async () => {
-            const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
             withInteractiveTerminal();
 
-            await expect(runInteractive()).resolves.toBe(0);
+            await expect(fixture.runCli([])).resolves.toBe(0);
 
             expect(consoleLog.mock.calls.join('\n')).toContain('No Administration extension has a Jest config');
             expect(mockedPromptSelection).not.toHaveBeenCalled();

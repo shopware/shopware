@@ -7,6 +7,7 @@
 
 const { templateOwner } = require('./twig-target');
 const { isTwigFile } = require('./todo-comment');
+const { locOf } = require('./twig-interpolations');
 
 const SHARED_NAME_MESSAGE = 'Block name is used by several core components. Check which one you override.';
 
@@ -146,13 +147,7 @@ function forEachBlockOverride(context, entriesByName, onOverride, { reportShared
 
         if (entry === 'unknown') {
             if (reportSharedName(block.name)) {
-                context.report({
-                    loc: {
-                        start: context.sourceCode.getLocFromIndex(block.range[0]),
-                        end: context.sourceCode.getLocFromIndex(block.range[1]),
-                    },
-                    message: SHARED_NAME_MESSAGE,
-                });
+                context.report({ loc: locOf(context.sourceCode, block), message: SHARED_NAME_MESSAGE });
             }
 
             continue;

@@ -8,25 +8,15 @@
 import fs from 'fs';
 import path from 'path';
 import { runSetupCli } from '../setup';
-import {
-    cleanupTempProject,
-    createSkeletonAdmin,
-    createTempProject,
-    syntheticEntitySchema,
-    writeFile,
-    writePluginsConfig,
-    writeZeroConfigPlugin,
-} from '../test-helpers';
+import { cleanupTempProject, writePluginsConfig, writeZeroConfigPlugin } from '../test-helpers';
+import { captureConsole, createSetupProject, withoutEnv } from './fixtures';
 
 describe('scripts/extensionTooling/setup runSetupCli', () => {
     let projectRoot: string;
     let administrationRoot: string;
 
     beforeEach(() => {
-        projectRoot = createTempProject('sw-tooling-setup-cli-');
-        administrationRoot = createSkeletonAdmin(projectRoot);
-        fs.mkdirSync(path.join(administrationRoot, 'src'), { recursive: true });
-        writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
+        ({ projectRoot, administrationRoot } = createSetupProject('sw-tooling-setup-cli-'));
         writeZeroConfigPlugin({ projectRoot, pluginPath: 'custom/plugins/ZeroConfig' });
         writePluginsConfig(projectRoot, [
             {
@@ -45,75 +35,47 @@ describe('scripts/extensionTooling/setup runSetupCli', () => {
         return (fs.readdirSync(root, { recursive: true }) as string[]).sort();
     }
 
-    it('rejects a mistyped flag with exit 2 and writes nothing', () => {
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-        const treeBefore = listTree(projectRoot);
-
-        const exitCode = runSetupCli([
-            '--chekc',
+    function runInProject(...flags: string[]): number {
+        return runSetupCli([
+            ...flags,
             `--project-root=${projectRoot}`,
             `--administration-root=${administrationRoot}`,
         ]);
+    }
 
-        expect(exitCode).toBe(2);
+    it.each([
+        ['a mistyped flag', '--chekc', 'Unknown option --chekc. See --help'],
+        ['a malformed --root-config value', '--root-config=just-a-dir', '--root-config expects <Extension>:<dir>'],
+    ])('rejects %s with exit 2 and writes nothing', async (_case, flag, message) => {
+        const treeBefore = listTree(projectRoot);
+        const { result, printed } = await captureConsole('error', () => runInProject(flag));
+
+        expect(result).toBe(2);
         expect(listTree(projectRoot)).toEqual(treeBefore);
-        expect(errorSpy.mock.calls.join('\n')).toContain('Unknown option --chekc. See --help');
-        errorSpy.mockRestore();
+        expect(printed).toContain(message);
     });
 
-    it('prints help with exit 0 before resolving PROJECT_ROOT and writes nothing', () => {
-        const previousProjectRoot = process.env.PROJECT_ROOT;
-        delete process.env.PROJECT_ROOT;
-
-        const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    it('prints help with exit 0 before resolving PROJECT_ROOT and writes nothing', async () => {
         const treeBefore = listTree(projectRoot);
+        const { result, printed } = await withoutEnv(['PROJECT_ROOT'], () =>
+            captureConsole('log', () => runSetupCli(['--help'])),
+        );
 
-        const exitCode = runSetupCli(['--help']);
-
-        expect(exitCode).toBe(0);
+        expect(result).toBe(0);
         expect(listTree(projectRoot)).toEqual(treeBefore);
-        expect(logSpy.mock.calls.join('\n')).toContain('composer admin:setup-extension-tooling -- [options]');
+        expect(printed).toContain('composer admin:setup-extension-tooling -- [options]');
         // --help is the flag reference, so it must carry the caveat that the flags
         // it documents are not a stable contract.
-        expect(logSpy.mock.calls.join('\n')).toContain('EXPERIMENTAL');
-        logSpy.mockRestore();
-
-        if (previousProjectRoot !== undefined) {
-            process.env.PROJECT_ROOT = previousProjectRoot;
-        }
+        expect(printed).toContain('EXPERIMENTAL');
     });
 
-    it('rejects a malformed --root-config value as a usage error and writes nothing', () => {
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-        const treeBefore = listTree(projectRoot);
+    it('treats a missing PROJECT_ROOT as a usage error with exit 2', async () => {
+        const { result, printed } = await withoutEnv(['PROJECT_ROOT'], () =>
+            captureConsole('error', () => runSetupCli(['--check'])),
+        );
 
-        const exitCode = runSetupCli([
-            '--root-config=just-a-dir',
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-        ]);
-
-        expect(exitCode).toBe(2);
-        expect(listTree(projectRoot)).toEqual(treeBefore);
-        expect(errorSpy.mock.calls.join('\n')).toContain('--root-config expects <Extension>:<dir>');
-        errorSpy.mockRestore();
-    });
-
-    it('treats a missing PROJECT_ROOT as a usage error with exit 2', () => {
-        const previousProjectRoot = process.env.PROJECT_ROOT;
-        delete process.env.PROJECT_ROOT;
-
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-        const exitCode = runSetupCli(['--check']);
-
-        expect(exitCode).toBe(2);
-        expect(errorSpy.mock.calls.join('\n')).toContain('PROJECT_ROOT or --project-root is required.');
-        errorSpy.mockRestore();
-
-        if (previousProjectRoot !== undefined) {
-            process.env.PROJECT_ROOT = previousProjectRoot;
-        }
+        expect(result).toBe(2);
+        expect(printed).toContain('PROJECT_ROOT or --project-root is required.');
     });
 
     describe('--if-enabled feature-flag gate', () => {
@@ -127,81 +89,50 @@ describe('scripts/extensionTooling/setup runSetupCli', () => {
             }
         });
 
-        it('skips with exit 0 and writes nothing when the flag is unset', () => {
+        it('skips with exit 0 and writes nothing when the flag is unset', async () => {
             delete process.env.ADMIN_EXTENSION_TOOLING;
-
-            const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
             const treeBefore = listTree(projectRoot);
+            const { result, printed } = await captureConsole('log', () => runInProject('--if-enabled'));
 
-            const exitCode = runSetupCli([
-                '--if-enabled',
-                `--project-root=${projectRoot}`,
-                `--administration-root=${administrationRoot}`,
-            ]);
-
-            expect(exitCode).toBe(0);
+            expect(result).toBe(0);
             expect(listTree(projectRoot)).toEqual(treeBefore);
-            expect(logSpy.mock.calls.join('\n')).toContain('ADMIN_EXTENSION_TOOLING');
-            logSpy.mockRestore();
+            expect(printed).toContain('ADMIN_EXTENSION_TOOLING');
         });
 
-        it.each(['', '0', 'false'])('treats ADMIN_EXTENSION_TOOLING=%j as disabled, mirroring Feature::isTrue', (value) => {
+        it.each(['', '0', 'false'])(
+            'treats ADMIN_EXTENSION_TOOLING=%j as disabled, mirroring Feature::isTrue',
+            async (value) => {
+                process.env.ADMIN_EXTENSION_TOOLING = value;
+                const treeBefore = listTree(projectRoot);
+                const { result } = await captureConsole('log', () => runInProject('--if-enabled'));
+
+                expect(result).toBe(0);
+                expect(listTree(projectRoot)).toEqual(treeBefore);
+            },
+        );
+
+        it.each(['1', 'true'])('runs the full setup when ADMIN_EXTENSION_TOOLING=%j', async (value) => {
             process.env.ADMIN_EXTENSION_TOOLING = value;
+            const { result } = await captureConsole('log', () => runInProject('--if-enabled'));
 
-            const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-            const treeBefore = listTree(projectRoot);
-
-            const exitCode = runSetupCli([
-                '--if-enabled',
-                `--project-root=${projectRoot}`,
-                `--administration-root=${administrationRoot}`,
-            ]);
-
-            expect(exitCode).toBe(0);
-            expect(listTree(projectRoot)).toEqual(treeBefore);
-            logSpy.mockRestore();
-        });
-
-        it.each(['1', 'true'])('runs the full setup when ADMIN_EXTENSION_TOOLING=%j', (value) => {
-            process.env.ADMIN_EXTENSION_TOOLING = value;
-
-            const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-
-            const exitCode = runSetupCli([
-                '--if-enabled',
-                `--project-root=${projectRoot}`,
-                `--administration-root=${administrationRoot}`,
-            ]);
-
-            expect(exitCode).toBe(0);
+            expect(result).toBe(0);
             expect(fs.existsSync(path.join(projectRoot, 'var/admin-extension-tooling/manifest.json'))).toBe(true);
-            logSpy.mockRestore();
         });
 
-        it('skips before root resolution: no PROJECT_ROOT plus a disabled flag is not an error', () => {
-            delete process.env.ADMIN_EXTENSION_TOOLING;
-            const previousProjectRoot = process.env.PROJECT_ROOT;
-            delete process.env.PROJECT_ROOT;
-
-            const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-
+        it('skips before root resolution: no PROJECT_ROOT plus a disabled flag is not an error', async () => {
             // The exit-2 "PROJECT_ROOT required" path must never fire for a
             // disabled flag — composer setup must stay green without any env.
-            expect(runSetupCli(['--if-enabled'])).toBe(0);
-            logSpy.mockRestore();
+            const { result } = await withoutEnv(['ADMIN_EXTENSION_TOOLING', 'PROJECT_ROOT'], () =>
+                captureConsole('log', () => runSetupCli(['--if-enabled'])),
+            );
 
-            if (previousProjectRoot !== undefined) {
-                process.env.PROJECT_ROOT = previousProjectRoot;
-            }
+            expect(result).toBe(0);
         });
 
-        it('documents the flag in --help', () => {
-            const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        it('documents the flag in --help', async () => {
+            const { printed } = await captureConsole('log', () => runSetupCli(['--help']));
 
-            runSetupCli(['--help']);
-
-            expect(logSpy.mock.calls.join('\n')).toContain('--if-enabled');
-            logSpy.mockRestore();
+            expect(printed).toContain('--if-enabled');
         });
     });
 });

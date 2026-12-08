@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { builtinModules } = require('module');
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
-const { TODO_PREFIX } = require('./upgrade-helpers/todo-comment');
+const { TODO_PREFIX, physicalFilename } = require('./upgrade-helpers/todo-comment');
 const data = require('./no-vite-8-pitfalls.data');
 
 const ADMINISTRATION_ROOT = path.resolve(__dirname, '..', '..');
@@ -90,7 +90,10 @@ function hasEsmTarget(exports) {
     }
 
     if (exports && typeof exports === 'object') {
-        return Object.keys(exports).some((key) => key === 'import' || key === 'module') || Object.values(exports).some(hasEsmTarget);
+        return (
+            Object.keys(exports).some((key) => key === 'import' || key === 'module') ||
+            Object.values(exports).some(hasEsmTarget)
+        );
     }
 
     return false;
@@ -122,7 +125,13 @@ function importsCommonJs(specifier, directory) {
 
     const { name, subpath } = splitSpecifier(specifier);
 
-    if (!name || builtinModules.includes(name) || name.startsWith('@types/') || /\.m[jt]s$/.test(subpath) || data.assetSubpath.test(subpath)) {
+    if (
+        !name ||
+        builtinModules.includes(name) ||
+        name.startsWith('@types/') ||
+        /\.m[jt]s$/.test(subpath) ||
+        data.assetSubpath.test(subpath)
+    ) {
         return false;
     }
 
@@ -134,7 +143,7 @@ function importsCommonJs(specifier, directory) {
 module.exports = createTodoRule({
     ...data,
     visitors: (context, api) => {
-        const filename = context.physicalFilename ?? context.filename ?? '';
+        const filename = physicalFilename(context);
 
         return {
             Program(program) {

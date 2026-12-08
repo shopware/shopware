@@ -13,27 +13,20 @@
  * manifest is versioned and every generated file is either tool-owned or
  * marker-owned.
  *
- * Orchestrator and CLI entrypoint for the Administration extension tooling
- * ("Connected Toolchain"). The generation steps live in sibling modules:
- * discovery (setup-discovery), the config generators (setup-configs), the
- * bridge cluster (setup-bridge), and the .gitignore block (setup-gitignore);
- * all share the write-accounting context in setup-context. The previously
- * public discovery API is re-exported here so `./setup` stays the single
- * import for consumers.
+ * Orchestrator and CLI entrypoint of `admin:setup-extension-tooling`. The flow:
+ * discover the extensions (var/plugins.json) → write a bridge and scaffold
+ * configs per extension (setup-extension-files) → re-discover → write the
+ * project-root files (setup-project-files) → write the manifest. Every step
+ * books its writes in one shared context (setup-context).
  *
- * Pipeline: discover extensions (var/plugins.json) → automatic per-extension
- * bridges + scaffolded configs → re-discover → root tsconfig/eslint
- * projections covering whatever no extension config governs → IDE bootstraps →
- * manifest.
- *
- * Marker-owned files (root configs, IDE bootstraps, bridges) a human wrote are
- * never overwritten; collisions are reported with integration instructions
- * instead. The manifest under var/ is tool-owned and rewritten on every run.
+ * Marker-owned files a human wrote are never overwritten; collisions are
+ * reported with integration instructions instead. The manifest under var/ is
+ * tool-owned and rewritten on every run.
  */
 
 import fs from 'fs';
 import path from 'path';
-import { CliUsageError, parseCli, renderHelp } from './cli';
+import { parseCommandLine, resolveRoots, usageError } from './cli';
 import type { CommandSpec } from './cli';
 import { renderSetupReport } from './report';
 import {
@@ -45,15 +38,20 @@ import {
     resolveToolingCommands,
     writeStateFile,
 } from './shared';
-import type { ExtensionToolingManifest, SetupWarning, WriteResult } from './shared';
+import type { ExtensionToolingManifest, ExtensionToolingProject, SetupWarning, WriteResult } from './shared';
 import { record, toManifestState, warn, warnTypeCheckOrLint } from './setup-context';
 import type { GeneratorContext } from './setup-context';
 import { discoverProjects } from './setup-discovery';
-import { createIdeBootstraps, createRootEslintConfig, createRootTsconfig, ensureEntitySchema } from './setup-configs';
-import { createBridges } from './setup-bridge';
-import { ensureGitignoreBlock } from './setup-gitignore';
+import { createBridges } from './setup-extension-files';
+import {
+    createIdeBootstraps,
+    createRootEslintConfig,
+    createRootTsconfig,
+    ensureEntitySchema,
+    ensureGitignoreBlock,
+} from './setup-project-files';
 
-// Barrel: discovery moved to setup-discovery but stays importable from ./setup.
+// Discovery lives in setup-discovery but stays importable from ./setup.
 export { discoverProjects };
 
 export interface SetupExtensionToolingOptions {
@@ -114,7 +112,6 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
         dryRun: options.checkOnly === true,
         commands: resolveToolingCommands(projectRoot, administrationRoot),
         writes: [],
-        staleFiles: [],
         warnings: [],
         instructions: [],
     };
@@ -124,32 +121,12 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
     const previousManifest = readPreviousManifest(projectRoot);
 
     let discovered = discoverProjects(projectRoot, administrationRoot, bundleDumpPath);
-    const rootConfigDirs: Record<string, string> = {};
-
-    if (options.rootConfig) {
-        const known = discovered.some((project) => project.name === options.rootConfig?.extension);
-
-        if (known) {
-            rootConfigDirs[options.rootConfig.extension] = options.rootConfig.dir;
-        } else {
-            warn(
-                context,
-                `--root-config names the unknown extension ${options.rootConfig.extension}. ` +
-                    `Discovered extensions: ${
-                        discovered
-                            .map((project) => project.name)
-                            .sort()
-                            .join(', ') || '(none)'
-                    }.`,
-            );
-        }
-    }
 
     // Bridge before the root projection, then re-discover so every freshly
     // bridged extension is already recognized as bridged within this same run.
     // (A --check dry-run cannot see unwritten bridges, so it reports the
     // projection a real run would not need — the exit code is 1 either way.)
-    createBridges(context, discovered, rootConfigDirs);
+    createBridges(context, discovered, rootConfigDirs(context, discovered, options.rootConfig));
     discovered = discoverProjects(projectRoot, administrationRoot, bundleDumpPath);
 
     const rootTsconfigState = createRootTsconfig(context, discovered);
@@ -191,19 +168,43 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
 
     record(context, writeStateFile(manifestPath, `${JSON.stringify(manifest, null, 4)}\n`, context.dryRun));
 
-    const changed =
-        context.staleFiles.length > 0 ||
-        context.writes.some((write) => write.state === 'created' || write.state === 'updated');
-
     return {
         manifest,
         manifestPath,
         writes: context.writes,
-        staleFiles: context.staleFiles,
+        // Setup never deletes files today; the field keeps the report's "would delete" wording reachable.
+        staleFiles: [],
         warnings: context.warnings,
         instructions: context.instructions,
-        changed,
+        changed: context.writes.some((write) => write.state === 'created' || write.state === 'updated'),
     };
+}
+
+/** The `--root-config` choice as `{ [extension]: dir }`; an unknown extension name only warns. */
+function rootConfigDirs(
+    context: GeneratorContext,
+    discovered: ExtensionToolingProject[],
+    rootConfig: SetupExtensionToolingOptions['rootConfig'],
+): Record<string, string> {
+    if (!rootConfig) {
+        return {};
+    }
+
+    if (discovered.some((project) => project.name === rootConfig.extension)) {
+        return { [rootConfig.extension]: rootConfig.dir };
+    }
+
+    const names = discovered
+        .map((project) => project.name)
+        .sort()
+        .join(', ');
+
+    warn(
+        context,
+        `--root-config names the unknown extension ${rootConfig.extension}. Discovered extensions: ${names || '(none)'}.`,
+    );
+
+    return {};
 }
 
 const SETUP_COMMAND: CommandSpec = {
@@ -260,24 +261,10 @@ function isFeatureFlagEnabled(value: string | undefined): boolean {
 
 /** Runs the setup command; returns the process exit code (0 ok, 1 drift/error, 2 usage error). */
 export function runSetupCli(argv: string[]): number {
-    let parsed;
+    const parsed = parseCommandLine(argv, SETUP_COMMAND);
 
-    try {
-        parsed = parseCli(argv, SETUP_COMMAND);
-    } catch (error) {
-        if (error instanceof CliUsageError) {
-            console.error(`${error.message}\n\n${renderHelp(SETUP_COMMAND)}`);
-
-            return 2;
-        }
-
-        throw error;
-    }
-
-    if (parsed.help) {
-        console.log(renderHelp(SETUP_COMMAND));
-
-        return 0;
+    if (typeof parsed === 'number') {
+        return parsed;
     }
 
     // Before any root resolution, so a disabled flag can never fail on a
@@ -291,61 +278,62 @@ export function runSetupCli(argv: string[]): number {
         return 0;
     }
 
-    const administrationRoot = path.resolve(parsed.values['--administration-root'] ?? path.resolve(__dirname, '../..'));
-    const projectRoot = parsed.values['--project-root'] ?? process.env.PROJECT_ROOT;
+    const roots = resolveRoots(parsed, SETUP_COMMAND);
 
-    if (!projectRoot) {
-        console.error(`PROJECT_ROOT or --project-root is required.\n\n${renderHelp(SETUP_COMMAND)}`);
-
-        return 2;
+    if (typeof roots === 'number') {
+        return roots;
     }
 
-    const checkFlag = parsed.flags.has('--check');
-    const rootConfigValue = parsed.values['--root-config'];
-    let rootConfig: { extension: string; dir: string } | undefined;
+    const rootConfig = parseRootConfig(parsed.values['--root-config']);
 
-    if (rootConfigValue !== undefined) {
-        const separatorIndex = rootConfigValue.indexOf(':');
-
-        if (separatorIndex <= 0 || separatorIndex === rootConfigValue.length - 1) {
-            console.error(
-                `--root-config expects <Extension>:<dir>, got "${rootConfigValue}".\n\n${renderHelp(SETUP_COMMAND)}`,
-            );
-
-            return 2;
-        }
-
-        rootConfig = {
-            extension: rootConfigValue.slice(0, separatorIndex),
-            dir: rootConfigValue.slice(separatorIndex + 1),
-        };
+    if (rootConfig === 'invalid') {
+        return usageError(
+            SETUP_COMMAND,
+            `--root-config expects <Extension>:<dir>, got "${parsed.values['--root-config']}".`,
+        );
     }
+
+    const checkOnly = parsed.flags.has('--check');
 
     try {
         const result = setupExtensionTooling({
-            projectRoot,
-            administrationRoot,
+            ...roots,
             rootConfig,
-            checkOnly: checkFlag,
+            checkOnly,
             noGitignore: parsed.flags.has('--no-gitignore'),
         });
 
         console.log(
             renderSetupReport(result, {
-                checkOnly: checkFlag,
+                checkOnly,
                 // The plain run is where flags are discovered — and where a flag
                 // swallowed by composer (missing "--") would have landed.
-                showFlagHint: !checkFlag,
-                commands: resolveToolingCommands(path.resolve(projectRoot), administrationRoot),
+                showFlagHint: !checkOnly,
+                commands: resolveToolingCommands(roots.projectRoot, roots.administrationRoot),
             }),
         );
 
-        return checkFlag && result.changed ? 1 : 0;
+        return checkOnly && result.changed ? 1 : 0;
     } catch (error) {
         console.error(error instanceof Error ? error.message : error);
 
         return 1;
     }
+}
+
+/** Splits `--root-config=<Extension>:<dir>`; both parts must be non-empty. */
+function parseRootConfig(value: string | undefined): { extension: string; dir: string } | undefined | 'invalid' {
+    if (value === undefined) {
+        return undefined;
+    }
+
+    const separatorIndex = value.indexOf(':');
+
+    if (separatorIndex <= 0 || separatorIndex === value.length - 1) {
+        return 'invalid';
+    }
+
+    return { extension: value.slice(0, separatorIndex), dir: value.slice(separatorIndex + 1) };
 }
 
 if (require.main === module) {

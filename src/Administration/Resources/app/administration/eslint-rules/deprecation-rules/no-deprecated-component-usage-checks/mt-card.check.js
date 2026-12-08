@@ -1,272 +1,62 @@
-/** @param {RuleContext} context
- *  @param {VElement} node
+/**
+ * @sw-package framework
+ *
+ * Checks `mt-card` for the removed "ai-badge" prop, which becomes a badge in the "title" slot,
+ * and the removed "content-padding" prop.
  */
-const handleMtCard = (context, node) => {
-    const mtComponentName = 'mt-card';
 
-    // Refactor the old usage of mt-card to mt-card after the migration to the new component
-    if (node.name !== mtComponentName) {
-        return;
+const { createReporter, findAttribute, findBoundAttribute, spellings } = require('./helper');
+
+const AI_BADGE_MESSAGE = 'The "ai-badge" prop is deprecated. Please use the AI badge directly in the slot.';
+const CONTENT_PADDING_MESSAGE = 'The "content-padding" prop was removed.';
+
+/**
+ * Removes the "ai-badge" attribute and adds `badge` to a new "title" slot after the start tag.
+ */
+function moveAiBadgeToTitleSlot(node, aiBadgeAttribute, badge) {
+    const indent = ' '.repeat(node.startTag.loc.start.column + 4);
+
+    return (fixer) => [
+        fixer.remove(aiBadgeAttribute),
+        fixer.insertTextAfter(node.startTag, `\n${indent}<slot name="title">${badge}</slot>\n${indent}`),
+    ];
+}
+
+/**
+ * @param {RuleContext} context
+ * @param {VElement} node
+ */
+function handleMtCard(context, node) {
+    const report = createReporter(context, 'mt-card');
+
+    // All reports of mt-card are on the element itself, so their order decides which fix wins
+    const aiBadge = findAttribute(node, ...spellings('aiBadge'));
+    if (aiBadge) {
+        report(node, AI_BADGE_MESSAGE, moveAiBadgeToTitleSlot(node, aiBadge, '<sw-ai-copilot-badge />'));
     }
 
-    const attributes = node.startTag.attributes;
+    const boundAiBadge = findBoundAttribute(node, ...spellings('aiBadge'));
+    if (boundAiBadge) {
+        report(node, AI_BADGE_MESSAGE, (fixer) => {
+            // Without quotes, the expression fits into the v-if of the badge
+            const condition = context
+                .getSourceCode()
+                .getText(boundAiBadge.value)
+                .replace(/^['"]|['"]$/g, '');
 
-    // ai-badge attribute
-    const aiBadgeAttribute = attributes.find((attr) => {
-        return attr?.key?.name === 'aiBadge' ||
-            attr?.key?.name === 'ai-badge' ||
-            attr?.key?.name === 'aibadge'
-    });
-
-    const aiBadgeAttributeExpression = attributes.find((attr) => {
-        return attr?.key?.name?.name === 'bind' &&
-            (
-                attr?.key?.argument?.name === 'aiBadge' ||
-                attr?.key?.argument?.name === 'ai-badge' ||
-                attr?.key?.argument?.name === 'aibadge'
-            )
-    });
-
-    // content-padding attribute
-    const contentPaddingAttribute = attributes.find((attr) => {
-        return attr?.key?.name === 'contentPadding' ||
-            attr?.key?.name === 'content-padding' ||
-            attr?.key?.name === 'contentpadding'
-    });
-
-    const contentPaddingAttributeExpression = attributes.find((attr) => {
-        return attr?.key?.name?.name === 'bind' &&
-            (
-                attr?.key?.argument?.name === 'contentPadding' ||
-                attr?.key?.argument?.name === 'content-padding' ||
-                attr?.key?.argument?.name === 'contentpadding'
-            )
-    });
-
-    // When the ai-badge attribute is used, it should be removed and the AI badge should be used directly in the slot
-    if (aiBadgeAttribute) {
-        context.report({
-            node,
-            loc: node.loc,
-            message: `[${mtComponentName}] The "ai-badge" prop is deprecated. Please use the AI badge directly in the slot.`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                // Remove the ai-badge attribute
-                yield fixer.remove(aiBadgeAttribute);
-                // Save indent of the node start tag for the new slot
-                const indent = node.startTag.loc.start.column + 4;
-                // Add the AI badge in the "title" slot
-                yield fixer.insertTextAfter(
-                    node.startTag,
-                    `\n${' '.repeat(indent)}<slot name="title"><sw-ai-copilot-badge /></slot>\n${' '.repeat(indent)}`
-                );
-            }
+            return moveAiBadgeToTitleSlot(node, boundAiBadge, `<sw-ai-copilot-badge v-if="${condition}" />`)(fixer);
         });
     }
 
-    // When the ai-badge attribute is used with bind, it should be removed and the AI badge should be used directly in the slot
-    if (aiBadgeAttributeExpression) {
-        context.report({
-            node,
-            loc: node.loc,
-            message: `[${mtComponentName}] The "ai-badge" prop is deprecated. Please use the AI badge directly in the slot.`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                // Remove the ai-badge attribute
-                yield fixer.remove(aiBadgeAttributeExpression);
-                // Save indent of the node start tag for the new slot
-                const indent = node.startTag.loc.start.column + 4;
-                // Save the expression of the ai-badge attribute
-                const sourceCode = context.getSourceCode();
-                const aiBadgeAttributeExpressionTextRaw = sourceCode.getText(aiBadgeAttributeExpression.value);
-                // Remove the quotes at the beginning and end of the expression when they are present
-                const aiBadgeAttributeExpressionText = aiBadgeAttributeExpressionTextRaw.replace(/^['"]|['"]$/g, '');
-                // Add the AI badge in the "title" slot
-                yield fixer.insertTextAfter(
-                    node.startTag,
-                    `\n${' '.repeat(indent)}<slot name="title"><sw-ai-copilot-badge v-if="${aiBadgeAttributeExpressionText}" /></slot>\n${' '.repeat(indent)}`
-                );
-            }
-        });
+    const contentPadding = findAttribute(node, ...spellings('contentPadding'));
+    if (contentPadding) {
+        report(node, CONTENT_PADDING_MESSAGE, (fixer) => fixer.remove(contentPadding));
     }
 
-    // When the content-padding attribute is used, it should be removed
-    if (contentPaddingAttribute) {
-        context.report({
-            node,
-            loc: node.loc,
-            message: `[${mtComponentName}] The "content-padding" prop was removed.`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                // Remove the content-padding attribute
-                yield fixer.remove(contentPaddingAttribute);
-            }
-        });
-    }
-
-    // When the content-padding attribute is used with bind, it should be removed
-    if (contentPaddingAttributeExpression) {
-        context.report({
-            node,
-            loc: node.loc,
-            message: `[${mtComponentName}] The "content-padding" prop was removed.`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                // Remove the content-padding attribute
-                yield fixer.remove(contentPaddingAttributeExpression);
-            }
-        });
+    const boundContentPadding = findBoundAttribute(node, ...spellings('contentPadding'));
+    if (boundContentPadding) {
+        report(node, CONTENT_PADDING_MESSAGE, (fixer) => fixer.remove(boundContentPadding));
     }
 }
 
-const mtCardValidTests = [
-    {
-        name: '"sw-card" usage is allowed',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <sw-card>Hello World</sw-card>
-            </template>`
-    }
-]
-
-const mtCardInvalidTests = [
-    {
-        name: '"mt-card" wrong "ai-badge" attribute usage',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-card ai-badge>Hello World</mt-card>
-            </template>`,
-        output: `
-            <template>
-                <mt-card >
-                    <slot name="title"><sw-ai-copilot-badge /></slot>
-                    Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "ai-badge" prop is deprecated. Please use the AI badge directly in the slot.',
-            }
-        ]
-    },
-    {
-        name: '"mt-card" wrong "ai-badge" attribute usage [disable fix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-card ai-badge>Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "ai-badge" prop is deprecated. Please use the AI badge directly in the slot.',
-            }
-        ]
-    },
-    {
-        name: '"mt-card" wrong "ai-badge" attribute usage [with bind]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-card :ai-badge="1 == 1">Hello World</mt-card>
-            </template>`,
-        output: `
-            <template>
-                <mt-card >
-                    <slot name="title"><sw-ai-copilot-badge v-if="1 == 1" /></slot>
-                    Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "ai-badge" prop is deprecated. Please use the AI badge directly in the slot.',
-            }
-        ]
-    },
-    {
-        name: '"mt-card" wrong "ai-badge" attribute usage [with bind, disable fix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-card :ai-badge="1 == 1">Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "ai-badge" prop is deprecated. Please use the AI badge directly in the slot.',
-            }
-        ]
-    },
-    {
-        name: '"mt-card" wrong "content-padding" attribute usage',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-card content-padding>Hello World</mt-card>
-            </template>`,
-        output: `
-            <template>
-                <mt-card >Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "content-padding" prop was removed.',
-            }
-        ]
-    },
-    {
-        name: '"mt-card" wrong "content-padding" attribute usage [disable fix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-card content-padding>Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "content-padding" prop was removed.',
-            }
-        ]
-    },
-    {
-        name: '"mt-card" wrong "content-padding" attribute usage [with bind]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-card :content-padding="1 == 1">Hello World</mt-card>
-            </template>`,
-        output: `
-            <template>
-                <mt-card >Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "content-padding" prop was removed.',
-            }
-        ]
-    },
-    {
-        name: '"mt-card" wrong "content-padding" attribute usage [with bind, disable fix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-card :content-padding="1 == 1">Hello World</mt-card>
-            </template>`,
-        errors: [
-            {
-                message: '[mt-card] The "content-padding" prop was removed.',
-            }
-        ]
-    }
-];
-
-module.exports = {
-    handleMtCard,
-    mtCardValidTests,
-    mtCardInvalidTests
-};
+module.exports = { handleMtCard };

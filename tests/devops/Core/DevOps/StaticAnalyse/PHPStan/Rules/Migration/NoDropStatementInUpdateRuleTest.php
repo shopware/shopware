@@ -20,9 +20,9 @@ class NoDropStatementInUpdateRuleTest extends RuleTestCase
     public function testRule(): void
     {
         $this->analyse([
-            __DIR__ . '/../data/NoDropStatementInUpdateRule/Migration1720610754FooBar.php',
-            __DIR__ . '/../data/NoDropStatementInUpdateRule/Migration1720610755Foo.php',
-            __DIR__ . '/../data/NoDropStatementInUpdateRule/Migration1720610756Bar.php',
+            __DIR__ . '/../data/NoDropStatementInUpdateRule/V6_5/Migration1720610754FooBar.php',
+            __DIR__ . '/../data/NoDropStatementInUpdateRule/V6_7/Migration1720610755Foo.php',
+            __DIR__ . '/../data/NoDropStatementInUpdateRule/V6_10/Migration1720610756Bar.php',
         ], [
             // Helper method calls
             ['Usage of method "dropColumnIfExists" is disallowed in the "update" method of a migration to avoid blue green compatibility breaks.', 19],

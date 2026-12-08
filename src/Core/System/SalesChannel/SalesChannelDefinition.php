@@ -94,6 +94,10 @@ class SalesChannelDefinition extends EntityDefinition
     public function getDefaults(): array
     {
         return [
+            'navigationCategoryDepth' => 2,
+            'active' => true,
+            'hreflangActive' => false,
+            'maintenance' => false,
             'taxCalculationType' => self::CALCULATION_TYPE_HORIZONTAL,
             'homeEnabled' => true,
         ];
@@ -106,7 +110,7 @@ class SalesChannelDefinition extends EntityDefinition
 
     protected function defineFields(): FieldCollection
     {
-        $fields = new FieldCollection([
+        return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey(), new Required())->setDescription('Unique identity of sales channel.'),
             (new FkField('type_id', 'typeId', SalesChannelTypeDefinition::class))->addFlags(new Required())->setDescription('Unique identity of type.'),
             (new FkField('language_id', 'languageId', LanguageDefinition::class))->addFlags(new ApiAware(), new Required())->setDescription('Unique identity of language used.'),
@@ -129,8 +133,8 @@ class SalesChannelDefinition extends EntityDefinition
             (new MeasurementUnitsField('measurement_units', 'measurementUnits'))->addFlags(new ApiAware(), new Since('6.7.1.0')),
             (new TimeZoneField('business_time_zone', 'businessTimeZone'))->addFlags(new ApiAware(), new Since('6.7.13.0'))->setDescription('Business timezone used for sales-channel-specific rendering.'),
             (new TranslatedField('name'))->addFlags(new ApiAware()),
-            (new StringField('short_name', 'shortName'))->addFlags(new ApiAware())->setDescription('A short name for sales channel.'),
-            (new StringField('tax_calculation_type', 'taxCalculationType'))->addFlags(new ApiAware())->setDescription('Tax calculation types are `horizontal` and `vertical`.'),
+            (new StringField('short_name', 'shortName', 45))->addFlags(new ApiAware())->setDescription('A short name for sales channel.'),
+            (new StringField('tax_calculation_type', 'taxCalculationType', 50))->addFlags(new ApiAware())->setDescription('Tax calculation types are `horizontal` and `vertical`.'),
             (new StringField('access_key', 'accessKey'))->addFlags(new Required())->setDescription('Access key to store api.'),
             (new JsonField('configuration', 'configuration'))->addFlags(new ApiAware())->setDescription('Internal field.'),
             (new BoolField('active', 'active'))->addFlags(new ApiAware())->setDescription('When boolean value is `true`, the sales channel is enabled.'),
@@ -193,7 +197,5 @@ class SalesChannelDefinition extends EntityDefinition
             new OneToManyAssociationField('boundCustomers', CustomerDefinition::class, 'bound_sales_channel_id', 'id'),
             (new OneToManyAssociationField('wishlists', CustomerWishlistDefinition::class, 'sales_channel_id'))->addFlags(new CascadeDelete()),
         ]);
-
-        return $fields;
     }
 }

@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -121,42 +122,53 @@ class ZugferdDocumentTest extends TestCase
     #[DataProvider('dataProviderDifferentType')]
     public function testDifferentTaxCalculationType(string $calculationType, bool $isGross, array $expected): void
     {
-        $position = 0;
+        $taxStatus = $isGross ? CartPrice::TAX_STATE_GROSS : CartPrice::TAX_STATE_NET;
+        $itemRounding = new CashRoundingConfig(2, .01, false);
+
         $order = new OrderEntity();
         $order->setTaxCalculationType($calculationType);
-        $order->setItemRounding(new CashRoundingConfig(2, .01, false));
+        $order->setItemRounding($itemRounding);
         $order->setTotalRounding(new CashRoundingConfig(2, .01, false));
-        $order->setTaxStatus($isGross ? CartPrice::TAX_STATE_GROSS : CartPrice::TAX_STATE_NET);
+        $order->setTaxStatus($taxStatus);
 
         $document = new ZugferdDocumentMock(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), $isGross);
 
         $lineItemGross = [1.87, 4.5, 2.42, 4.74, 1.93, 2.6, 4.21, 10.7];
-        $document
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[0], 19.0, $isGross, ++$position), '')
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[1], 19.0, $isGross, ++$position), '')
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[2], 19.0, $isGross, ++$position), '')
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[3], 19.0, $isGross, ++$position), '')
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[4], 19.0, $isGross, ++$position), '')
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[5], 19.0, $isGross, ++$position), '')
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[6], 19.0, $isGross, ++$position), '')
-            ->withProductLineItem($this->createOrderLineItem($lineItemGross[7], 7.0, $isGross, $position + 1), '');
+        $lineItems = [
+            $this->createOrderLineItem($lineItemGross[0], 19.0, $isGross, 1),
+            $this->createOrderLineItem($lineItemGross[1], 19.0, $isGross, 2),
+            $this->createOrderLineItem($lineItemGross[2], 19.0, $isGross, 3),
+            $this->createOrderLineItem($lineItemGross[3], 19.0, $isGross, 4),
+            $this->createOrderLineItem($lineItemGross[4], 19.0, $isGross, 5),
+            $this->createOrderLineItem($lineItemGross[5], 19.0, $isGross, 6),
+            $this->createOrderLineItem($lineItemGross[6], 19.0, $isGross, 7),
+            $this->createOrderLineItem($lineItemGross[7], 7.0, $isGross, 8),
+        ];
+        foreach ($lineItems as $lineItem) {
+            $document->withProductLineItem($lineItem, '');
+        }
 
         $discountGross = [-1.4, -1.34, 5.2, 2.4, -0.7, -0.2];
-        $document
-            ->withDiscountItem($this->createOrderLineItem($discountGross[0], 19.0, $isGross))
-            ->withDiscountItem($this->createOrderLineItem($discountGross[1], 19.0, $isGross))
-            ->withDiscountItem($this->createOrderLineItem($discountGross[2], 19.0, $isGross))
-            ->withDiscountItem($this->createOrderLineItem($discountGross[3], 19.0, $isGross))
-            ->withDiscountItem($this->createOrderLineItem($discountGross[4], 19.0, $isGross))
-            ->withDiscountItem($this->createOrderLineItem($discountGross[5], 7.0, $isGross));
+        $discounts = [
+            $this->createOrderLineItem($discountGross[0], 19.0, $isGross),
+            $this->createOrderLineItem($discountGross[1], 19.0, $isGross),
+            $this->createOrderLineItem($discountGross[2], 19.0, $isGross),
+            $this->createOrderLineItem($discountGross[3], 19.0, $isGross),
+            $this->createOrderLineItem($discountGross[4], 19.0, $isGross),
+            $this->createOrderLineItem($discountGross[5], 7.0, $isGross),
+        ];
+        foreach ($discounts as $discount) {
+            $document->withDiscountItem($discount);
+        }
 
         $deliveryGross = [20.33, 15.44, 10.28, 5.0];
-        $document->withDelivery(new OrderDeliveryCollection([
+        $deliveries = new OrderDeliveryCollection([
             $this->createOrderDeliveryItem($deliveryGross[0], 19.0, $isGross),
             $this->createOrderDeliveryItem($deliveryGross[1], 19.0, $isGross),
             $this->createOrderDeliveryItem($deliveryGross[2], 19.0, $isGross),
             $this->createOrderDeliveryItem($deliveryGross[3], 7.0, $isGross),
-        ]));
+        ]);
+        $document->withDelivery($deliveries);
 
         $document->withInvoiceReference('1001', new \DateTimeImmutable('2024-01-01'));
 
@@ -169,21 +181,36 @@ class ZugferdDocumentTest extends TestCase
             )
             ->withDocumentSupplyChainEvent(new \DateTime('2024-01-02'));
 
-        if ($isGross) {
-            $order->setAmountTotal(round(array_sum($lineItemGross) + array_sum($discountGross) + array_sum($deliveryGross), 2));
-            $order->setAmountNet((float) $expected[3]);
-        } else {
-            $order->setAmountTotal((float) $expected[5]);
-            $order->setAmountNet(round(array_sum($lineItemGross) + array_sum($discountGross) + array_sum($deliveryGross), 2));
-        }
-
-        $document->withPaidAmount((float) $expected[6]);
-
         $calculator = new AmountCalculator(
             new CashRounding(),
             new PercentageTaxRuleBuilder(),
             new TaxCalculator()
         );
+
+        $prices = new PriceCollection(array_filter([
+            ...array_map(static fn (OrderLineItemEntity $item) => $item->getPrice(), [...$lineItems, ...$discounts]),
+            ...array_values($deliveries->map(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts())),
+        ]));
+        $taxes = $calculator->calculateTaxes($prices, $calculationType, $taxStatus, $itemRounding);
+        $positionTotal = round(array_sum($lineItemGross) + array_sum($discountGross) + array_sum($deliveryGross), 2);
+
+        if ($isGross) {
+            $order->setAmountTotal($positionTotal);
+            $order->setAmountNet(round($positionTotal - $taxes->getAmount(), 2));
+        } else {
+            $order->setAmountTotal(round($positionTotal + $taxes->getAmount(), 2));
+            $order->setAmountNet($positionTotal);
+        }
+
+        $document->withPaidAmount((float) $expected[6]);
+        $document->withTaxes(new CartPrice(
+            $order->getAmountNet(),
+            $order->getAmountTotal(),
+            $order->getAmountTotal(),
+            $taxes,
+            new TaxRuleCollection(),
+            $taxStatus,
+        ));
 
         $this->validateDocument($document->getDomContent($order, $calculator), $expected);
     }
@@ -202,7 +229,7 @@ class ZugferdDocumentTest extends TestCase
             'Gross vertical' => [
                 SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
                 true,
-                ['28.71', '49.75', '3.08', '75.38', '12.60', '87.98', '45.26', '42.72'],
+                ['28.70', '49.79', '3.09', '75.40', '12.58', '87.98', '45.26', '42.72'],
             ],
             'Net horizontal' => [
                 SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
@@ -212,8 +239,122 @@ class ZugferdDocumentTest extends TestCase
             'Net vertical' => [
                 SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
                 false,
-                ['32.97', '58.65', '3.64', '87.98', '14.87', '102.85', '45.26', '57.59'],
+                ['32.97', '58.65', '3.64', '87.98', '14.86', '102.84', '45.26', '57.58'],
             ],
+        ];
+    }
+
+    /**
+     * @param list<float> $lineItemGross
+     * @param list<array{string, string, string, string}> $expectedAllowanceCharges
+     * @param array{string, string, string, string, string, string} $expectedSummation
+     * @param list<float> $unmappedGross
+     */
+    #[DataProvider('roundingDifferenceProvider')]
+    public function testRoundingDifferenceOfAVerticalTaxCalculationIsBookedAsAllowanceOrCharge(
+        string $calculationType,
+        array $lineItemGross,
+        array $expectedAllowanceCharges,
+        array $expectedSummation,
+        array $unmappedGross = [],
+    ): void {
+        $itemRounding = new CashRoundingConfig(2, .01, false);
+        $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
+        $document = $this->createDocument(isGross: true);
+
+        if (array_sum($lineItemGross) < 0.0) {
+            $document->allowNegativeProductLineItems();
+        }
+
+        $prices = new PriceCollection();
+        foreach ([...$lineItemGross, ...$unmappedGross] as $index => $gross) {
+            $lineItem = $this->createOrderLineItem($gross, 7.0, true, $index + 1);
+            if ($index < \count($lineItemGross)) {
+                $document->withProductLineItem($lineItem, '');
+            }
+            $price = $lineItem->getPrice();
+            static::assertNotNull($price);
+            $prices->add($price);
+        }
+
+        $taxes = $calculator->calculateTaxes($prices, $calculationType, CartPrice::TAX_STATE_GROSS, $itemRounding);
+        $total = $prices->getTotalPriceAmount();
+        $net = round($total - $taxes->getAmount(), 2);
+        $document->withTaxes(new CartPrice($net, $total, $total, $taxes, new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
+
+        $order = new OrderEntity();
+        $order->setTaxCalculationType($calculationType);
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setItemRounding($itemRounding);
+        $order->setTotalRounding($itemRounding);
+        $order->setAmountTotal($total);
+        $order->setAmountNet($net);
+
+        $dom = $document->getDomContent($order, $calculator);
+
+        $allowanceCharges = [];
+        foreach ($dom->getElementsByTagName('SpecifiedTradeAllowanceCharge') as $allowanceCharge) {
+            $allowanceCharges[] = [
+                self::nodeValue($allowanceCharge, 'Indicator'),
+                self::nodeValue($allowanceCharge, 'ActualAmount'),
+                self::nodeValue($allowanceCharge, 'Reason'),
+                self::nodeValue($allowanceCharge, 'RateApplicablePercent'),
+            ];
+        }
+        static::assertSame($expectedAllowanceCharges, $allowanceCharges);
+
+        $settlement = $dom->getElementsByTagName('ApplicableHeaderTradeSettlement')->item(0);
+        static::assertInstanceOf(\DOMElement::class, $settlement);
+        $taxBreakdown = $settlement->getElementsByTagName('ApplicableTradeTax')->item(0);
+        static::assertSame($expectedSummation[3], self::nodeValue($taxBreakdown, 'BasisAmount'));
+
+        $summation = $settlement->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+        static::assertSame($expectedSummation, [
+            self::nodeValue($summation, 'LineTotalAmount'),
+            self::nodeValue($summation, 'ChargeTotalAmount'),
+            self::nodeValue($summation, 'AllowanceTotalAmount'),
+            self::nodeValue($summation, 'TaxBasisTotalAmount'),
+            self::nodeValue($summation, 'RoundingAmount'),
+            self::nodeValue($summation, 'GrandTotalAmount'),
+        ]);
+    }
+
+    public static function roundingDifferenceProvider(): \Generator
+    {
+        yield 'vertical net above the sum of the lines adds a charge' => [
+            SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            [27.60, 56.20],
+            [['true', '0.01', 'Rounding difference', '7.00']],
+            ['78.31', '0.01', '0.00', '78.32', '0.00', '83.80'],
+        ];
+
+        yield 'vertical net below the sum of the lines adds an allowance' => [
+            SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            [10.00, 20.04],
+            [['false', '0.01', 'Rounding difference', '7.00']],
+            ['28.08', '0.00', '0.01', '28.07', '0.00', '30.04'],
+        ];
+
+        yield 'cancellation of a vertical order adds an allowance for the inverted cent' => [
+            SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            [-27.60, -56.20],
+            [['false', '0.01', 'Rounding difference', '7.00']],
+            ['-78.31', '0.00', '0.01', '-78.32', '0.00', '-83.80'],
+        ];
+
+        yield 'a gap rounding cannot explain stays in the rounding amount' => [
+            SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            [27.60, 56.20],
+            [],
+            ['78.31', '0.00', '0.00', '125.05', '46.74', '133.80'],
+            [50.00],
+        ];
+
+        yield 'horizontal calculation has no rounding difference' => [
+            SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            [27.60, 56.20],
+            [],
+            ['78.31', '0.00', '0.00', '78.31', '0.00', '83.80'],
         ];
     }
 

@@ -398,4 +398,76 @@ describe('src/app/asyncComponent/media/sw-media-preview-v2', () => {
         expect(reloadSpy).toHaveBeenCalled();
         expect(HTMLMediaElement.prototype.load).toHaveBeenCalled();
     });
+
+    describe('video captions', () => {
+        const getVideoCaptionFile = jest.fn();
+        const videoWithCaptions = {
+            mimeType: 'video/mp4',
+            url: 'video-url',
+            metaData: {
+                video: {
+                    captions: [
+                        { mediaId: 'de-file', language: 'de', label: null, default: true },
+                        { mediaId: 'en-file', language: 'en', label: 'English (US)', default: false },
+                    ],
+                },
+            },
+        };
+
+        beforeAll(() => {
+            Shopware.Service().register('mediaService', () => ({ getVideoCaptionFile }));
+        });
+
+        beforeEach(() => {
+            getVideoCaptionFile.mockReset();
+            getVideoCaptionFile.mockResolvedValue('WEBVTT');
+            Shopware.Store.get('session').currentLocale = 'en-GB';
+            window.URL.createObjectURL = jest.fn((blob) => `blob:${blob.type}`);
+            window.URL.revokeObjectURL = jest.fn();
+        });
+
+        /** @characterization */
+        it('offers the captions of a video in the player with controls', async () => {
+            const wrapper = await createWrapper({ props: { source: videoWithCaptions, showControls: true } });
+            await flushPromises();
+
+            const tracks = wrapper.findAll('track');
+
+            expect(getVideoCaptionFile.mock.calls).toEqual([['de-file'], ['en-file']]);
+            expect(tracks.map((track) => track.attributes('srclang'))).toEqual(['de', 'en']);
+            expect(tracks.map((track) => track.attributes('label'))).toEqual(['German', 'English (US)']);
+            expect(tracks.map((track) => track.attributes('src'))).toEqual(['blob:text/vtt', 'blob:text/vtt']);
+            expect(tracks[0].attributes('default')).toBeDefined();
+            expect(tracks[1].attributes('default')).toBeUndefined();
+        });
+
+        /** @characterization */
+        it('does not load captions for previews without controls', async () => {
+            const wrapper = await createWrapper({ props: { source: videoWithCaptions } });
+            await flushPromises();
+
+            expect(getVideoCaptionFile).not.toHaveBeenCalled();
+            expect(wrapper.find('track').exists()).toBe(false);
+        });
+
+        /** @characterization */
+        it('leaves out captions that cannot be loaded', async () => {
+            getVideoCaptionFile.mockRejectedValueOnce(new Error('failed'));
+
+            const wrapper = await createWrapper({ props: { source: videoWithCaptions, showControls: true } });
+            await flushPromises();
+
+            expect(wrapper.findAll('track').map((track) => track.attributes('srclang'))).toEqual(['en']);
+        });
+
+        /** @characterization */
+        it('releases the caption files when the preview is removed', async () => {
+            const wrapper = await createWrapper({ props: { source: videoWithCaptions, showControls: true } });
+            await flushPromises();
+
+            wrapper.unmount();
+
+            expect(window.URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+        });
+    });
 });

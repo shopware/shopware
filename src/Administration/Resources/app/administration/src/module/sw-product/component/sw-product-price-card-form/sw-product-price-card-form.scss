@@ -1,4 +1,11 @@
 .sw-product-price-card-form {
+    container-type: inline-size;
+
+    &__tax-row {
+        display: grid;
+        grid-template-columns: 1fr var(--scale-size-56) 1fr;
+    }
+
     &__tax-rate.sw-inherit-wrapper {
         justify-content: flex-start;
     }
@@ -27,5 +34,32 @@
         text-decoration: underline;
         text-decoration-skip-ink: none;
         text-underline-position: from-font;
+    }
+
+    @container (max-width: 500px) {
+        &__tax-row {
+            grid-template-columns: 1fr;
+        }
+
+        .sw-inherit-wrapper .sw-price-field .price-field-grid {
+            grid-template-columns: 1fr var(--scale-size-56);
+            grid-template-areas:
+                "gross lock"
+                "net lock";
+            align-items: center;
+
+            .sw-price-field__gross {
+                grid-area: gross;
+            }
+
+            .sw-price-field__net {
+                grid-area: net;
+            }
+
+            .sw-price-field__lock {
+                grid-area: lock;
+                margin-bottom: 0;
+            }
+        }
     }
 }

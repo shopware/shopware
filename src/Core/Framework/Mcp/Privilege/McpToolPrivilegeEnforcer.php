@@ -239,16 +239,13 @@ class McpToolPrivilegeEnforcer
     }
 
     /**
+     * @param string $entity a registered entity, see privilegesOf()
      * @param list<string> $ids valid hex ids
      *
      * @return array<string, true> the given ids that exist in the version, as keys
      */
     private function existingIds(string $entity, array $ids, string $versionId): array
     {
-        if (!$this->registry->has($entity)) {
-            return [];
-        }
-
         $definition = $this->registry->getByEntityName($entity);
 
         if ($definition->getPrimaryKeys()->get('id') === null) {

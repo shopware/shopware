@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Runs inside the throwaway repository that setup() in scripts/run.sh creates and teardown() deletes.
 # SC2154: status, output and stderr are set by the bats run helper.
 # shellcheck disable=SC2154
 

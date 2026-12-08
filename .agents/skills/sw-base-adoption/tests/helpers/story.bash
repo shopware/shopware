@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Runs inside the throwaway repository that setup() in scripts/run.sh creates and teardown() deletes.
 # SC2016: the single-quoted file contents are PHP source whose $ must stay literal.
 # shellcheck disable=SC2016
 # Needs put, commit_all, call_site and migrated_call_site. Paths mirror the shipped data tables.

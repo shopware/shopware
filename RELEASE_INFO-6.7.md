@@ -360,6 +360,7 @@ An invalid or expired token fails the request with `401` and the error code `CHE
 The cart `hash` covers the test session, so an order posted with the hash of a cart loaded in the other mode fails with `409` and `CHECKOUT__CART_HASH_MISMATCH`.
 Store API requests that take their context from the Storefront session (`sw-context-source: session`) share the Storefront's test session.
 The Store API schema declares the `sw-test-session` header on every operation.
+`POST /api/_proxy-order/{salesChannelId}` creates a test order with `"testOrder": true`, which also needs `order:create:test`.
 
 ### Caption files can be linked to videos
 
@@ -556,6 +557,8 @@ The generator no longer calls them, because its sync requests queue the indexing
 
 ### Test orders in the order module
 
+The `saveOrder` action of the `swOrder` store sends the new `testOrder` flag next to `sendOrderConfirmationMail`.
+Extensions that replace `saveOrder` have to pass both on, otherwise a test order is created as a live order.
 The document modals no longer reserve a number from the number range for test orders, the backend derives a `TEST-` number instead.
 
 ### Selects open from the keyboard instead of on focus

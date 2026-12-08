@@ -19,10 +19,10 @@ Break (6)
     The path of the route sw.example.detail is now /sw/example/detail/:exampleId and no longer has the parameter id, so plugin code that opens the route with it passes a value that the route ignores.
     Fix: keep the parameter id in the path of the route.
     At: src/module/sw-example/index.js:18
-  route_param_missing  module:sw-example/route:sw.example.detail.base  current, major
-    The path of the route sw.example.detail.base is now /sw/example/detail/:exampleId/base and no longer has the parameter id, so plugin code that opens the route with it passes a value that the route ignores.
-    Fix: keep the parameter id in the path of the route.
-    At: src/module/sw-example/index.js:27
+  route_param_required  module:sw-example/route:sw.example.detail  current, major
+    The path of the route sw.example.detail is now /sw/example/detail/:exampleId and requires the parameter exampleId, so plugin code that opens the route without it fails with "Missing required param".
+    Fix: make the parameter exampleId optional with a ? after it.
+    At: src/module/sw-example/index.js:18
 
 Addition (1)
   route_added  module:sw-example/route:sw.example.detail.reviews  current, major

@@ -511,21 +511,14 @@ export function rendersAtIdentifier(host: string): boolean {
 /**
  * @private
  *
- * The parameters in the path of a route, `id` for `/sw/order/detail/:id?`.
+ * The parameters in the path of a route, `id` for `/sw/order/detail/:id?`. A parameter with the modifier `?` or
+ * `*`, also after a pattern as in `:id(\\d+)?`, is optional.
  */
-export function routeParameters(path: string): string[] {
-    return [...path.matchAll(/:([A-Za-z_]\w*)/g)].map(([, name]) => name);
-}
-
-/**
- * @private
- *
- * The parameters that the path of a route had and no longer has.
- */
-export function lostRouteParameters(was: string, now: string): string[] {
-    const kept = new Set(routeParameters(now));
-
-    return routeParameters(was).filter((parameter) => !kept.has(parameter));
+export function routeParameters(path: string): { name: string; isRequired: boolean }[] {
+    return [...path.matchAll(/:([A-Za-z_]\w*)(?:\([^)]*\))?([?*+]?)/g)].map(([, name, modifier]) => ({
+        name,
+        isRequired: modifier !== '?' && modifier !== '*',
+    }));
 }
 
 /** @private */

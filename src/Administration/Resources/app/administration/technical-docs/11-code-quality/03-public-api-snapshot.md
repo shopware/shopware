@@ -462,7 +462,7 @@ navigation
   An entry without an id is left out, because a plugin cannot name it.
 - An unreadable part is a line under `notes`, and the rest of the module is still listed: `unresolved routes ...`, `unresolved navigation ...`, or `unresolved module ...` for an option of the header that is no plain string.
   A spread is noted too, and so is an option that an object takes over from a variable of the same name, because only what the manifest writes itself is read.
-  The Administration has no note about routes today.
+  The Administration has no such note today.
 
 A module is private when the comment directly above its registration has an `@private` tag, and its report says so with the line `visibility-source registration`.
 Its routes and navigation entries stay public API, because plugin code names them without the module.
@@ -470,9 +470,12 @@ Their lines in the report of a private module are marked `[public]`, as those of
 A single route or navigation entry is private when the comment directly above it says so, and so are the routes below a private route, because a child renders inside its parent.
 15 of the 71 core modules are private, among them `sw-dashboard`, `sw-flow` and `sw-extension`, and plugins open their routes all the same.
 
-`read/admin-modules/runtime-routes.spec/` registers every module of the checkout with the real module factory and compares the routes of the registry with the snapshot, in both directions.
+`read/admin-modules/runtime-routes.spec/` registers every module of the checkout with the real module factory and compares the routes and navigation ids of the registry with the snapshot, in both directions.
 `current.spec.ts` registers the modules with the major flags off and `major.spec.ts` with them on, whatever flags the Jest run has, because a manifest decides its routes while its file loads.
-Both fail for a note about routes, so a route that the generator cannot read never goes missing unnoticed.
+Both fail for an `unresolved` note of a module, so a route or a navigation id that the generator cannot read never goes missing unnoticed.
+To fix such a failure, write the route or the navigation entry as an object literal in the manifest, without a spread, an imported object or a function that changes it.
+A value that changes in the next major version is written as `Shopware.Feature.isActive('<major flag>') ? <new> : <old>`.
+A path cannot be decided that way on its own, so a check of the major flag decides between two sets of routes or children instead.
 A route that a major flag decides is therefore written as a conditional expression in the manifest, not added by a function.
 
 ### The Shopware object
@@ -588,8 +591,7 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - What a function does to a route besides returning it is not read, and `runtime-routes.spec/` fails for its note.
 - A changed `privilege`, `parentPath`, `redirect` or `alias` of a route shows in the report and is no finding.
   The same holds for the `path`, the `parent` and the `privilege` of a navigation entry.
-- A new required parameter in the path of a route is `route_path_changed` and no break.
-- `@bc-change` has no kind that announces `route_parent_changed` or `route_param_missing`.
+- `@bc-change` has no kind that announces `route_parent_changed`, `route_param_missing` or `route_param_required`.
 - The members of a core `Component.override` are missing.
 - The keys of `data()` have no types.
 - A decorator or a middleware that core adds to a service changes its members at runtime and is not read.
@@ -857,7 +859,8 @@ Plugin code names a route and a navigation id without the module, so the break c
 | `route_added` | Addition | A new route | Nothing, plugins can rely on it from now on |
 | `route_parent_changed` | Break | A top-level route became a child, or a child a top-level route | A `routeMiddleware` only gets top-level routes, and a child renders inside its parent |
 | `route_param_missing` | Break | The path of a route lost a parameter, also by a rename | The value plugin code passes for it is ignored |
-| `route_path_changed` | Info | The path changed and kept its parameters | Links and bookmarks with the old path no longer open the route |
+| `route_param_required` | Break | The path of a route requires a parameter that is new, or that lost its `?` or `*` | `$router.push({ name })` without it fails with "Missing required param" |
+| `route_path_changed` | Info | The path changed, and no parameter got lost or newly required | Links and bookmarks with the old path no longer open the route |
 | `route_component_changed` | Info | The route renders another component | Overrides of the old component no longer apply to the page |
 | `navigation_missing` | Break | No module has a public navigation entry with that id any more | Its own entries with that `parent` lose their place in the main menu |
 | `navigation_added` | Addition | A new navigation id | Nothing, plugins can rely on it from now on |
@@ -870,7 +873,10 @@ Plugin code names a route and a navigation id without the module, so the break c
 - A module that is gone reports `module_missing` and every route and navigation entry it took with it.
   A `@deprecated` marker on the module announces all of them.
 - A route that is gone takes the routes below it along, and a `@deprecated` marker on it announces theirs too.
-- A child whose parent loses a parameter loses it too, so both report `route_param_missing`.
+- The path of a child builds on the path of its parent, so a change to the path is reported once, on the route that makes it.
+  A route below it reports only what it changes beyond that, such as a parameter of its own.
+- The name of a child builds on the name of its parent too, so a route that moves between the top level and a child usually gets another name and reports `route_missing` and `route_added`.
+  `route_parent_changed` only sees a route that keeps its name on the way, for example a child `base` of `detail` that becomes the top-level route `'detail.base'`.
 - A removed route or navigation entry points to the registration of the module.
 - The id of a module is `module:<id>`, and a route or a navigation entry stands below it, as in `module:sw-order/route:sw.order.detail` and `module:sw-order/navigation:sw-order`.
 

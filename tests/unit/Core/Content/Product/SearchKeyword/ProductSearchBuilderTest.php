@@ -11,8 +11,10 @@ use Shopware\Core\Content\Product\SearchKeyword\ScoredMatchesMarker;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchPattern;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTerm;
@@ -103,6 +105,13 @@ class ProductSearchBuilderTest extends TestCase
 
         $marker = $criteria->getFilters()[0]->getExtension(ScoredMatchesMarker::EXTENSION_NAME);
         static::assertCount(2, $criteria->getQueries());
+        static::assertEquals(
+            new OrFilter([
+                new ContainsFilter('product.searchKeywords.keyword', 'saphir'),
+                new EqualsFilter('product.searchKeywords.keyword', 'saphir'),
+            ]),
+            $criteria->getQueries()[1]->getQuery(),
+        );
         foreach ($criteria->getQueries() as $query) {
             static::assertSame($marker, $query->getExtension(ScoredMatchesMarker::EXTENSION_NAME));
         }

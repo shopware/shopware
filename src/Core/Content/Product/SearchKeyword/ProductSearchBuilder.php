@@ -10,6 +10,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchPattern;
@@ -72,7 +73,10 @@ class ProductSearchBuilder implements ProductSearchBuilderInterface
             );
         }
         $queries[] = new ScoreQuery(
-            new ContainsFilter('product.searchKeywords.keyword', $pattern->getOriginal()->getTerm()),
+            new OrFilter([
+                new ContainsFilter('product.searchKeywords.keyword', $pattern->getOriginal()->getTerm()),
+                new EqualsFilter('product.searchKeywords.keyword', $pattern->getOriginal()->getTerm()),
+            ]),
             $pattern->getOriginal()->getScore(),
             'product.searchKeywords.ranking'
         );

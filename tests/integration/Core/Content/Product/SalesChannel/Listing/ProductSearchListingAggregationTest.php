@@ -51,7 +51,7 @@ class ProductSearchListingAggregationTest extends TestCase
         $this->ids = new IdsCollection();
 
         $products = [];
-        foreach (['ranked', 'mixed', 'zero-ranked', 'negative-ranked', 'unmatched'] as $key) {
+        foreach (['ranked', 'mixed', 'zero-ranked', 'negative-ranked', 'collation-matched', 'unmatched'] as $key) {
             $products[] = (new ProductBuilder($this->ids, $key))
                 ->price(10)
                 ->visibility()
@@ -66,6 +66,7 @@ class ProductSearchListingAggregationTest extends TestCase
         $this->insertKeyword('mixed', 'zorbexes', 300);
         $this->insertKeyword('zero-ranked', 'zorbex', 0);
         $this->insertKeyword('negative-ranked', 'zorbex', -100);
+        $this->insertKeyword('collation-matched', 'zorbeß', 500);
         $this->insertKeyword('unmatched', 'other', 500);
     }
 
@@ -93,6 +94,27 @@ class ProductSearchListingAggregationTest extends TestCase
             $this->bucketKeys($optimized, 'properties'),
         );
         static::assertSame($this->bucketKeys($unoptimized, 'properties'), $this->bucketKeys($optimized, 'properties'));
+    }
+
+    public function testKeywordSearchFindsKeywordsThatEqualTheSearchTermOnlyByCollation(): void
+    {
+        $optimized = $this->search(trunkKeywordFilter: false, searchTerm: 'zorbess');
+        $unoptimized = $this->search(trunkKeywordFilter: true, searchTerm: 'zorbess');
+
+        static::assertTrue($this->hasMarkedKeywordFilter($optimized));
+
+        static::assertEqualsCanonicalizing(
+            array_values($this->ids->getList(['ranked', 'mixed', 'collation-matched'])),
+            array_values($optimized->getEntities()->getIds()),
+        );
+        static::assertSame(array_values($unoptimized->getEntities()->getIds()), array_values($optimized->getEntities()->getIds()));
+        static::assertEquals($this->scores($unoptimized), $this->scores($optimized));
+
+        static::assertEqualsCanonicalizing(
+            array_values($this->ids->getList(['ranked-manufacturer', 'mixed-manufacturer', 'collation-matched-manufacturer'])),
+            $this->bucketKeys($optimized, 'manufacturer'),
+        );
+        static::assertSame($this->bucketKeys($unoptimized, 'manufacturer'), $this->bucketKeys($optimized, 'manufacturer'));
     }
 
     public function testKeywordSearchEvaluatesTheScoreOnlyForTheIds(): void
@@ -132,9 +154,9 @@ class ProductSearchListingAggregationTest extends TestCase
     /**
      * @return EntitySearchResult<ProductCollection>
      */
-    private function search(bool $trunkKeywordFilter): EntitySearchResult
+    private function search(bool $trunkKeywordFilter, string $searchTerm = 'zorbex'): EntitySearchResult
     {
-        $pattern = new SearchPattern(new SearchTerm('zorbex'));
+        $pattern = new SearchPattern(new SearchTerm($searchTerm));
         $pattern->addTerm(new SearchTerm('zorbex', 1.2));
         $pattern->addTerm(new SearchTerm('zorbexes', 0.8));
 
@@ -149,7 +171,7 @@ class ProductSearchListingAggregationTest extends TestCase
         $criteria->addAggregation(new TermsAggregation('properties', 'product.properties.id'));
 
         (new ProductSearchBuilder($interpreter, new NullLogger(), 100))
-            ->build(new Request(['search' => 'zorbex']), $criteria, $context);
+            ->build(new Request(['search' => $searchTerm]), $criteria, $context);
 
         if ($trunkKeywordFilter) {
             $criteria->resetFilters();

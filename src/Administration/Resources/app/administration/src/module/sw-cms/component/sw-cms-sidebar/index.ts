@@ -588,7 +588,7 @@ export default Shopware.Component.wrapComponentConfig({
                     if ([slotDefaultData?.media?.source, slotDefaultData?.sliderItems?.source].includes('default')) {
                         element.config = {
                             ...(element.config as object),
-                            ...slotDefaultData,
+                            ...cloneDeep(slotDefaultData),
                         };
                     }
                 } else {

@@ -22,8 +22,8 @@ g() {
 }
 
 #######################################
-# git grep with every config that shapes its output pinned, so the parsed format is fixed, and with
-# gitattributes read from the searched tree, so attribute pathspecs follow that tree.
+# git grep with every config that shapes its output pinned, so the parsed format is fixed. The caller
+# passes the gitattributes source as the first argument, separately from the tree the search reads.
 # Arguments:
 #   the tree-ish to read gitattributes from, then git grep arguments
 # Returns:
@@ -37,6 +37,7 @@ g_grep() {
 }
 
 #######################################
+# Loads the exclude pathspecs every search over a tree uses.
 # Globals:
 #   SEARCH_EXCLUDES (written): exclude pathspecs for files marked linguist-generated and for the
 #   glob patterns of search-excludes.txt
@@ -51,6 +52,7 @@ load_search_excludes() {
 }
 
 #######################################
+# Parses the command line into the ref and output globals.
 # Globals:
 #   HEAD_REF BASE_REF MERGE_REF SINCE_REF OUT_DIR (written)
 # Arguments:
@@ -84,6 +86,9 @@ parse_args() {
     [[ -n $BASE_REF ]] || usage_die "missing required argument --base"
 }
 
+#######################################
+# Exits when bash or git is older than the script requires, or jq is missing.
+#######################################
 check_tools() {
     if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); then
         die "bash 4.4 or newer required, found $BASH_VERSION"
@@ -101,6 +106,13 @@ check_tools() {
     fi
 }
 
+#######################################
+# Resolves the ref $1 to a commit id and exits when it names no commit.
+# Arguments:
+#   a ref
+# Outputs:
+#   the commit id
+#######################################
 resolve_commit() {
     local sha
     [[ $1 != -* ]] || die "unknown ref $1"
@@ -109,6 +121,7 @@ resolve_commit() {
 }
 
 #######################################
+# Reports whether $1 is an ancestor of or equal to $2.
 # Returns:
 #   0 when $1 is an ancestor of or equal to $2, 1 when not; any other git failure exits.
 #######################################
@@ -119,6 +132,13 @@ is_ancestor() {
     return "$rc"
 }
 
+#######################################
+# Prints the merge base of $1 and $2 and exits when the two share none.
+# Arguments:
+#   two commits
+# Outputs:
+#   the merge base commit
+#######################################
 merge_base() {
     local rc=0 sha
     sha=$(g merge-base "$1" "$2") || rc=$?
@@ -128,6 +148,7 @@ merge_base() {
 }
 
 #######################################
+# Finds the newest branch merge whose second parent the base already contains.
 # Arguments:
 #   head, base
 # Outputs:
@@ -219,6 +240,7 @@ resolve_scope() {
 }
 
 #######################################
+# Records whether merging the range end into the head conflicts, and the conflicting paths.
 # Globals:
 #   TRIAL_MERGE (written)
 # Outputs:
@@ -237,6 +259,7 @@ trial_merge() {
 }
 
 #######################################
+# Classifies the range commits into items, before tokens and generated outputs.
 # Outputs:
 #   $WORK/items (id class commit path detail rank commits), $WORK/tokens (id token sites),
 #   $WORK/generated (id path), $WORK/commit-files (commit path)
@@ -372,6 +395,7 @@ grep_owned() {
 }
 
 #######################################
+# Counts the files at a tree that contain each token as a whole word.
 # Arguments:
 #   tree, output file
 # Outputs:
@@ -394,6 +418,7 @@ count_token_files() {
 }
 
 #######################################
+# Keeps the before tokens the base declined and finds their uses in the owned files.
 # Outputs:
 #   $WORK/candidates (id token path line text),
 #   $WORK/controls (id token base_before_hits base_after_hits owned_hits owned_symbol_hits)
@@ -437,6 +462,13 @@ candidates() {
     ' "$WORK/before-hits" "$WORK/after-hits" "$WORK/owned-rows" "$WORK/tokens" >"$WORK/controls"
 }
 
+#######################################
+# Writes base-adoption-input.json from the work files and the resolved scope.
+# Globals:
+#   MODE HEAD_SHA BASE_SHA MERGE_SHA RANGE_FROM RANGE_TO COMMIT_COUNT TRIAL_MERGE OUT_DIR (read)
+# Outputs:
+#   $OUT_DIR/base-adoption-input.json
+#######################################
 assemble() {
     MODE=$MODE HEAD_SHA=$HEAD_SHA BASE_SHA=$BASE_SHA MERGE_SHA=$MERGE_SHA RANGE_FROM=$RANGE_FROM \
         RANGE_TO=$RANGE_TO COMMIT_COUNT=$COMMIT_COUNT TRIAL_MERGE=$TRIAL_MERGE \
@@ -453,6 +485,13 @@ assemble() {
         || die "cannot assemble $OUT_DIR/base-adoption-input.json"
 }
 
+#######################################
+# Parses the arguments, resolves the scope and runs the audit stages in order.
+# Arguments:
+#   the command line
+# Outputs:
+#   the path of the written base-adoption-input.json
+#######################################
 main() {
     parse_args "$@"
     check_tools

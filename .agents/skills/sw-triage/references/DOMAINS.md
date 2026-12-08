@@ -2,7 +2,9 @@
 
 Suggested labels MUST come from this list — every entry below exists as a real label on `shopware/shopware`. **Use 1–2 labels.** When picking, prefer the primary surface area where the user observes the bug.
 
-> **Maintainer note:** the CI validator `.github/bin/js/validate-sw-triage-output.ts` hardcodes this label set (`VALID_LABELS` / `COMPONENT_LABELS`), and `.github/bin/js/report-phpunit-nightly-failures.ts` hardcodes the package-key → label mapping (`PACKAGE_LABELS`). When you add or remove a label or package key here, mirror the change there or valid triages will fail validation.
+> **Maintainer note:** the machine-readable rules live in `.github/domains.json`: the label set, the package-key → label mapping, the path rules and the component rules.
+> The triage validators, the nightly failure report and the pull request labeler (`.github/workflows/01-pr-domain-labeler.yml`) read that file.
+> Change a label or package key there first; `domain-label.test.ts` fails when the package table below no longer matches it.
 
 ## Primary signal: read the package marker on the affected file
 
@@ -104,6 +106,10 @@ Includes `App/`, `Webhook/`, `Api/`, `Demodata/`, `Sso/`, `Notification/`, `Mcp/
 
 ### `src/Storefront/`, `src/Administration/` — predominantly framework, with feature carve-outs
 
+**Storefront resources** (`src/Storefront/Resources/**`: Twig, SCSS, JS plugins) belong to `domain/discovery`, even where the file is marked `framework`.
+The customer account pages (`views/storefront/page/account/**`, `views/storefront/component/account/**`) belong to `domain/checkout`.
+A Storefront resource marked with another domain keeps that domain, and Storefront PHP outside `Resources/` follows its marker.
+
 The technical layer (Twig infra, Bootstrap, SCSS, Webpack, JS plugins, theme compilation, core admin components, services, helpers, build tooling) is `framework`. Feature subdirectories follow the feature's domain — **always grep the `@sw-package` JSDoc tag (JS/TS) or `#[Package(...)]` attribute (PHP) on the touched file before deciding**, the marker is more reliable than this list.
 
 Top feature-module carve-outs (verified against current `@sw-package` markers — Admin only; settings modules omitted, grep them individually):
@@ -136,6 +142,7 @@ When the primary label is `domain/framework`, **always add a `component/*` label
 If multiple layers are touched, pick the one where the user observes the bug (usually `storefront` or `administration` over `core`).
 
 For other domain labels (`domain/inventory`, `domain/checkout`, `domain/discovery`, `domain/crm-after-sales`), a second label is optional and only added if a clear second affected area exists.
+The pull request labeler also adds topical components there (for example `component/documents` or `component/media`), following `componentRules` in `.github/domains.json`.
 
 ## Labels with no code-side `#[Package(...)]` equivalent
 
@@ -173,7 +180,7 @@ These labels exist on `shopware/shopware` but have no `#[Package(...)]` counterp
 
 **Conflict resolution rules:**
 
-1. If the touched file carries a `#[Package(...)]` or `@sw-package` marker → that wins, full stop.
+1. If the touched file carries a `#[Package(...)]` or `@sw-package` marker → that wins, except for `framework` markers on Storefront resources (see above).
 2. If multiple touched files carry different markers → label both (max 2).
 3. If no file marker is available (Twig, SCSS, YAML, MD, frontend without `@sw-package`) → use the path table above.
 4. If still ambiguous → pick the **deeper layer** (DAL / framework over UI).

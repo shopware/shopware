@@ -1,0 +1,363 @@
+/**
+ * Suggest `domain/*`, `service/*` and `component/*` labels for a pull request from the files it changes.
+ *
+ * The rules live in `.github/domains.json`; `.agents/skills/sw-triage/references/DOMAINS.md` explains them.
+ * Each changed file votes for one domain label:
+ *
+ * 1. Files matching `ignore` (changelog, Markdown, JSON) do not vote.
+ * 2. The package marker of the file wins: `#[Package('<key>')]` in PHP, `@sw-package <key>` in JS/TS.
+ *    An Administration module file without a marker uses the marker of its module's `index.{ts,js}`.
+ * 3. A file without a usable marker, or with a marker listed in the rule's `overridesPackages`, takes the
+ *    label of the first matching `pathRules` entry. This is how Storefront resources, which are marked
+ *    `framework`, end up in `domain/discovery`.
+ *
+ * Production files weigh 3, test files 1; a path rule can lower that, so a CI file changed next to
+ * product code does not pull in `domain/dx-tools`. Every label with at least half the weight of the top one
+ * is suggested; when several domains are involved, each of them gets the pull request and can hand it on.
+ *
+ * The scope of a conventional pull request title (`fix(checkout): …`) adds the domain it names, listed in
+ * `scopes`, when at least one changed file voted for it, or when no file voted at all. Layer scopes such as
+ * `core` or `administration` are not listed: they say nothing about the domain.
+ *
+ * Each suggested label gets at most one component: `domain/framework` always its layer component
+ * (core, administration, storefront). Every other label gets the topical component from `componentRules`
+ * that covers at least half of the label's weight, else the layer component under the same condition.
+ *
+ * The labeler is append-only: it never touches a pull request that already carries a domain label.
+ */
+
+import { readFileSync } from 'node:fs';
+
+import { isDomainLabel } from './needs-triage.ts';
+
+export type PathRule = { paths: string[]; label: string; overridesPackages?: string[]; weight?: number };
+export type ComponentRule = { paths: string[]; component: string };
+
+export type DomainConfig = {
+    labels: string[];
+    packages: Record<string, string | null>;
+    ignore: string[];
+    pathRules: PathRule[];
+    componentRules: ComponentRule[];
+    layerComponents: ComponentRule[];
+    scopes: Record<string, string>;
+};
+
+export const DOMAIN_CONFIG_URL = new URL('../../domains.json', import.meta.url);
+export const FRAMEWORK_LABEL = 'domain/framework';
+
+const PRODUCTION_WEIGHT = 3;
+const TEST_WEIGHT = 1;
+const ADMIN_MODULE = /^(src\/Administration\/Resources\/app\/administration\/src\/module\/[^/]+)\//;
+const PACKAGE_MARKER = /#\[Package\('([^']+)'\)\]|@sw-package\s+([\w@:-]+)/;
+
+export function loadDomainConfig(url: URL = DOMAIN_CONFIG_URL): DomainConfig {
+    return JSON.parse(readFileSync(url, 'utf8')) as DomainConfig;
+}
+
+/** Supports `**` (any number of directories), `*` (within one path segment) and `{a,b}`. */
+export function globToRegExp(glob: string): RegExp {
+    let pattern = '';
+    for (let i = 0; i < glob.length; i++) {
+        const char = glob[i];
+        if (glob.startsWith('**/', i)) {
+            pattern += '(?:.*/)?';
+            i += 2;
+        } else if (glob.startsWith('**', i)) {
+            pattern += '.*';
+            i += 1;
+        } else if (char === '*') {
+            pattern += '[^/]*';
+        } else if (char === '{') {
+            const end = glob.indexOf('}', i);
+            pattern += `(?:${glob
+                .slice(i + 1, end)
+                .split(',')
+                .map(escapeRegExp)
+                .join('|')})`;
+            i = end;
+        } else {
+            pattern += escapeRegExp(char);
+        }
+    }
+
+    return new RegExp(`^${pattern}$`);
+}
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const globCache = new Map<string, RegExp>();
+
+export function matchesAny(path: string, globs: string[]): boolean {
+    return globs.some((glob) => {
+        let regExp = globCache.get(glob);
+        if (!regExp) {
+            regExp = globToRegExp(glob);
+            globCache.set(glob, regExp);
+        }
+
+        return regExp.test(path);
+    });
+}
+
+export function readPackageKey(content: string): string | null {
+    const match = PACKAGE_MARKER.exec(content);
+
+    return match ? (match[1] ?? match[2]) : null;
+}
+
+/** The files to read, in order, until one carries a package marker. */
+export function markerSources(path: string): string[] {
+    const sources = /\.(php|js|ts)$/.test(path) ? [path] : [];
+    const module = ADMIN_MODULE.exec(path);
+    if (module) {
+        sources.push(`${module[1]}/index.ts`, `${module[1]}/index.js`);
+    }
+
+    return sources.filter((source, index) => sources.indexOf(source) === index);
+}
+
+export function isTestFile(path: string): boolean {
+    return path.startsWith('tests/') || path.includes('.spec.') || path.includes('/test/');
+}
+
+export type ChangedFile = { path: string; packageKey: string | null };
+
+export type Vote = { path: string; label: string; weight: number };
+
+export function voteOf({ path, packageKey }: ChangedFile, config: DomainConfig): Vote | null {
+    if (matchesAny(path, config.ignore)) {
+        return null;
+    }
+
+    const weight = isTestFile(path) ? TEST_WEIGHT : PRODUCTION_WEIGHT;
+    const rule = config.pathRules.find((candidate) => matchesAny(path, candidate.paths));
+    const packageLabel = packageKey === null ? null : (config.packages[packageKey] ?? null);
+
+    if (packageLabel !== null && !rule?.overridesPackages?.includes(packageKey as string)) {
+        return { path, label: packageLabel, weight };
+    }
+
+    return rule ? { path, label: rule.label, weight: Math.min(weight, rule.weight ?? weight) } : null;
+}
+
+export type Prediction =
+    | { verdict: 'label'; labels: string[]; votes: Record<string, number> }
+    | { verdict: 'unsure'; reason: string; votes: Record<string, number> };
+
+function topComponent(votes: Vote[], rules: ComponentRule[]): [string, number] | null {
+    const weights = new Map<string, number>();
+    for (const vote of votes) {
+        const component = rules.find((rule) => matchesAny(vote.path, rule.paths))?.component;
+        if (component) {
+            weights.set(component, (weights.get(component) ?? 0) + vote.weight);
+        }
+    }
+
+    return [...weights.entries()].sort((left, right) => right[1] - left[1])[0] ?? null;
+}
+
+export function componentOf(label: string, votes: Vote[], config: DomainConfig): string | null {
+    const own = votes.filter((vote) => vote.label === label);
+    const total = own.reduce((sum, vote) => sum + vote.weight, 0);
+    const layer = topComponent(own, config.layerComponents);
+
+    if (label === FRAMEWORK_LABEL) {
+        return layer?.[0] ?? null;
+    }
+
+    const topic = topComponent(own, config.componentRules);
+    for (const candidate of [topic, layer]) {
+        if (candidate && candidate[1] * 2 >= total) {
+            return candidate[0];
+        }
+    }
+
+    return null;
+}
+
+/** The domain named by the scope of a conventional pull request title, such as `fix(checkout): …`. */
+export function scopeLabel(title: string, config: DomainConfig): string | null {
+    const scope = /^\w+\(([^)]+)\)!?:/.exec(title)?.[1];
+    if (!scope) {
+        return null;
+    }
+
+    for (const part of scope.split(',')) {
+        const label = config.scopes[part.trim().toLowerCase()];
+        if (label) {
+            return label;
+        }
+    }
+
+    return null;
+}
+
+export function predictLabels(files: ChangedFile[], config: DomainConfig, title = ''): Prediction {
+    const votes = files.map((file) => voteOf(file, config)).filter((vote): vote is Vote => vote !== null);
+    const totals: Record<string, number> = {};
+    for (const vote of votes) {
+        totals[vote.label] = (totals[vote.label] ?? 0) + vote.weight;
+    }
+
+    const fromTitle = scopeLabel(title, config);
+    const ranked = Object.entries(totals).sort((left, right) => right[1] - left[1]);
+    if (ranked.length === 0) {
+        return fromTitle
+            ? { verdict: 'label', labels: [fromTitle], votes: totals }
+            : { verdict: 'unsure', reason: 'no changed file maps to a domain', votes: totals };
+    }
+
+    const [[, topWeight]] = ranked;
+    const domains = ranked.filter(([, weight]) => weight * 2 >= topWeight).map(([label]) => label);
+    // The title is written by the author, so it can lift a domain the files voted for, never invent one.
+    if (fromTitle && totals[fromTitle] && !domains.includes(fromTitle)) {
+        domains.push(fromTitle);
+    }
+
+    const components = domains.map((label) => componentOf(label, votes, config)).filter((c): c is string => c !== null);
+
+    return {
+        verdict: 'label',
+        labels: [...domains, ...components.filter((c, i) => components.indexOf(c) === i)],
+        votes: totals,
+    };
+}
+
+type RepoOptions = { owner: string; repo: string };
+
+type PullRequestFile = { filename: string; status: string };
+
+type PullRequest = {
+    number: number;
+    title: string;
+    draft?: boolean;
+    head: { sha: string };
+    base: { sha: string };
+};
+
+type DomainLabelContext = {
+    repo: RepoOptions;
+    payload: { pull_request?: PullRequest };
+};
+
+type GitHubClient = {
+    paginate<T>(method: unknown, options: Record<string, unknown>): Promise<T[]>;
+    rest: {
+        pulls: { listFiles: unknown };
+        repos: {
+            getContent(options: RepoOptions & { path: string; ref: string; mediaType: { format: 'raw' } }): Promise<{
+                data: unknown;
+            }>;
+        };
+        issues: {
+            listLabelsOnIssue(options: RepoOptions & { issue_number: number }): Promise<{ data: { name: string }[] }>;
+            addLabels(options: RepoOptions & { issue_number: number; labels: string[] }): Promise<unknown>;
+        };
+    };
+};
+
+type Core = {
+    info(message: string): void;
+    summary: { addRaw(text: string, addEOL?: boolean): Core['summary']; write(): Promise<unknown> };
+};
+
+type Toolkit = { github: GitHubClient; core: Core; context: DomainLabelContext; apply: boolean; config?: DomainConfig };
+
+/** Each read is one API call; files beyond the budget vote by path rules only. */
+export const MAX_CONTENT_REQUESTS = 150;
+
+function isNotFound(error: unknown): boolean {
+    return typeof error === 'object' && error !== null && 'status' in error && error.status === 404;
+}
+
+export type LabelRun = { action: 'skip'; reason: string } | { action: 'dry-run' | 'apply'; prediction: Prediction };
+
+export async function labelPullRequestDomain({ github, core, context, apply, config }: Toolkit): Promise<LabelRun> {
+    const pullRequest = context.payload.pull_request;
+    if (!pullRequest) {
+        throw new Error('The event carries no pull request.');
+    }
+
+    const domainConfig = config ?? loadDomainConfig();
+    const repo = { owner: context.repo.owner, repo: context.repo.repo };
+    const issue = { ...repo, issue_number: pullRequest.number };
+
+    const { data: currentLabels } = await github.rest.issues.listLabelsOnIssue(issue);
+    const existing = currentLabels.map((label) => label.name).filter(isDomainLabel);
+    if (existing.length > 0) {
+        core.info(`#${pullRequest.number}: skipped, already labelled ${existing.join(', ')}`);
+
+        return { action: 'skip', reason: `already labelled ${existing.join(', ')}` };
+    }
+
+    const changed = await github.paginate<PullRequestFile>(github.rest.pulls.listFiles, {
+        ...repo,
+        pull_number: pullRequest.number,
+        per_page: 100,
+    });
+
+    const contents = new Map<string, Promise<string | null>>();
+    let requests = 0;
+    const read = (path: string, ref: string): Promise<string | null> => {
+        const key = `${ref}:${path}`;
+        let content = contents.get(key);
+        if (!content) {
+            if (requests >= MAX_CONTENT_REQUESTS) {
+                return Promise.resolve(null);
+            }
+            requests++;
+            content = github.rest.repos
+                .getContent({ ...repo, path, ref, mediaType: { format: 'raw' } })
+                .then(({ data }) => (typeof data === 'string' ? data : null))
+                .catch((error: unknown) => {
+                    if (isNotFound(error)) {
+                        return null;
+                    }
+                    throw error;
+                });
+            contents.set(key, content);
+        }
+
+        return content;
+    };
+
+    const files: ChangedFile[] = [];
+    for (const file of changed) {
+        if (matchesAny(file.filename, domainConfig.ignore)) {
+            continue;
+        }
+
+        // A deleted file is still owned by someone; read its marker before the deletion.
+        const ref = file.status === 'removed' ? pullRequest.base.sha : pullRequest.head.sha;
+        let packageKey: string | null = null;
+        for (const source of markerSources(file.filename)) {
+            const content = await read(source, ref);
+            packageKey = content === null ? null : readPackageKey(content);
+            if (packageKey !== null) {
+                break;
+            }
+        }
+        files.push({ path: file.filename, packageKey });
+    }
+
+    const prediction = predictLabels(files, domainConfig, pullRequest.title);
+    const outcome =
+        prediction.verdict === 'label'
+            ? `suggests ${prediction.labels.join(', ')}`
+            : `suggests nothing, ${prediction.reason}`;
+    const message = `#${pullRequest.number}: ${apply ? '' : '[dry run] '}${outcome} (votes ${JSON.stringify(prediction.votes)})`;
+    core.info(message);
+    if (requests >= MAX_CONTENT_REQUESTS) {
+        core.info(`Read the markers of the first ${MAX_CONTENT_REQUESTS} files only.`);
+    }
+    await core.summary.addRaw(message, true).write();
+
+    if (apply && prediction.verdict === 'label') {
+        await github.rest.issues.addLabels({ ...issue, labels: prediction.labels });
+    }
+
+    return { action: apply ? 'apply' : 'dry-run', prediction };
+}

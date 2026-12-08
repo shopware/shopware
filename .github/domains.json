@@ -1,0 +1,362 @@
+{
+    "$comment": "Single source for domain, service and component labels. Read by .github/bin/js/domain-label.ts (pull request labeler), validate-sw-triage-output.ts and report-phpunit-nightly-failures.ts; .agents/skills/sw-triage/references/DOMAINS.md explains it for humans and agents. Public facts only: label names, package keys, paths.",
+    "labels": [
+        "domain/framework",
+        "domain/inventory",
+        "domain/discovery",
+        "domain/checkout",
+        "domain/crm-after-sales",
+        "domain/b2b",
+        "domain/dx-tools",
+        "domain/quality-ops",
+        "domain/service-enablement",
+        "domain/ux",
+        "domain/customer-support",
+        "domain/product-ops",
+        "service/data-intelligence",
+        "service/business-capabilities",
+        "service/data-&-ai-enablement",
+        "service/shopping-experience",
+        "service/databus-nexus"
+    ],
+    "packages": {
+        "framework": "domain/framework",
+        "fundamentals@framework": "domain/framework",
+        "framework:fundamentals": "domain/framework",
+        "inventory": "domain/inventory",
+        "discovery": "domain/discovery",
+        "fundamentals@discovery": "domain/discovery",
+        "checkout": "domain/checkout",
+        "after-sales": "domain/crm-after-sales",
+        "fundamentals@after-sales": "domain/crm-after-sales",
+        "data-services": "service/data-intelligence",
+        "innovation": null,
+        "buyers-experience": null
+    },
+    "ignore": [
+        "changelog/**",
+        "**/*.md",
+        "**/*.json",
+        "**/*.snap"
+    ],
+    "pathRules": [
+        {
+            "paths": [
+                "tests/acceptance/**"
+            ],
+            "label": "domain/quality-ops"
+        },
+        {
+            "paths": [
+                ".github/**",
+                "bin/**"
+            ],
+            "label": "domain/dx-tools",
+            "weight": 1
+        },
+        {
+            "paths": [
+                "src/Storefront/Resources/views/storefront/page/account/**",
+                "src/Storefront/Resources/views/storefront/component/account/**"
+            ],
+            "label": "domain/checkout",
+            "overridesPackages": [
+                "framework"
+            ]
+        },
+        {
+            "paths": [
+                "src/Storefront/Resources/**"
+            ],
+            "label": "domain/discovery",
+            "overridesPackages": [
+                "framework"
+            ]
+        }
+    ],
+    "componentRules": [
+        {
+            "component": "component/canvas",
+            "paths": [
+                "src/**/ContentSystem/**",
+                "src/Storefront/Resources/views/components/**"
+            ]
+        },
+        {
+            "component": "component/shopping-experiences",
+            "paths": [
+                "src/Core/Content/Cms/**",
+                "src/Administration/Resources/app/administration/src/module/sw-cms/**",
+                "src/Storefront/Resources/views/storefront/block/**",
+                "src/Storefront/Resources/views/storefront/element/**",
+                "src/Storefront/Resources/views/storefront/section/**"
+            ]
+        },
+        {
+            "component": "component/documents",
+            "paths": [
+                "src/Core/Checkout/Document/**",
+                "src/Core/Checkout/DocumentV2/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-document/**",
+                "src/Administration/Resources/app/administration/src/module/sw-order/component/*document*/**"
+            ]
+        },
+        {
+            "component": "component/media",
+            "paths": [
+                "src/Core/Content/Media/**",
+                "src/Administration/Resources/app/administration/src/module/sw-media/**"
+            ]
+        },
+        {
+            "component": "component/import-export",
+            "paths": [
+                "src/Core/Content/ImportExport/**",
+                "src/Administration/Resources/app/administration/src/module/sw-import-export/**"
+            ]
+        },
+        {
+            "component": "component/rulebuilder",
+            "paths": [
+                "src/Core/Content/Rule/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-rule/**"
+            ]
+        },
+        {
+            "component": "component/flowbuilder",
+            "paths": [
+                "src/Core/Content/Flow/**",
+                "src/Administration/Resources/app/administration/src/module/sw-flow/**"
+            ]
+        },
+        {
+            "component": "component/email-templates",
+            "paths": [
+                "src/Core/Content/MailTemplate/**",
+                "src/Administration/Resources/app/administration/src/module/sw-mail-template/**"
+            ]
+        },
+        {
+            "component": "component/newsletter-recipients",
+            "paths": [
+                "src/Core/Content/Newsletter/**",
+                "src/Administration/Resources/app/administration/src/module/sw-newsletter-recipient/**"
+            ]
+        },
+        {
+            "component": "component/product-reviews",
+            "paths": [
+                "src/Core/Content/Product/Aggregate/ProductReview/**",
+                "src/Administration/Resources/app/administration/src/module/sw-review/**"
+            ]
+        },
+        {
+            "component": "component/inventory-manufacturers",
+            "paths": [
+                "src/Core/Content/Product/Aggregate/ProductManufacturer/**",
+                "src/Administration/Resources/app/administration/src/module/sw-manufacturer/**"
+            ]
+        },
+        {
+            "component": "component/search",
+            "paths": [
+                "src/Core/Content/Product/SearchKeyword/**",
+                "src/Elasticsearch/Product/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-search/**"
+            ]
+        },
+        {
+            "component": "component/inventory-products",
+            "paths": [
+                "src/Core/Content/Product/**",
+                "src/Administration/Resources/app/administration/src/module/sw-product/**"
+            ]
+        },
+        {
+            "component": "component/inventory-properties",
+            "paths": [
+                "src/Core/Content/Property/**",
+                "src/Administration/Resources/app/administration/src/module/sw-property/**"
+            ]
+        },
+        {
+            "component": "component/inventory-dynamic-products",
+            "paths": [
+                "src/Core/Content/ProductStream/**",
+                "src/Administration/Resources/app/administration/src/module/sw-product-stream/**"
+            ]
+        },
+        {
+            "component": "component/categories",
+            "paths": [
+                "src/Core/Content/Category/**",
+                "src/Administration/Resources/app/administration/src/module/sw-category/**"
+            ]
+        },
+        {
+            "component": "component/seo",
+            "paths": [
+                "src/Core/Content/Seo/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-seo/**"
+            ]
+        },
+        {
+            "component": "component/sitemap",
+            "paths": [
+                "src/Core/Content/Sitemap/**"
+            ]
+        },
+        {
+            "component": "component/sales-channels",
+            "paths": [
+                "src/Core/System/SalesChannel/**",
+                "src/Administration/Resources/app/administration/src/module/sw-sales-channel/**"
+            ]
+        },
+        {
+            "component": "component/promotions",
+            "paths": [
+                "src/Core/Checkout/Promotion/**",
+                "src/Administration/Resources/app/administration/src/module/sw-promotion-v2/**"
+            ]
+        },
+        {
+            "component": "component/orders",
+            "paths": [
+                "src/Core/Checkout/Order/**",
+                "src/Administration/Resources/app/administration/src/module/sw-order/**"
+            ]
+        },
+        {
+            "component": "component/customers",
+            "paths": [
+                "src/Core/Checkout/Customer/**",
+                "src/Administration/Resources/app/administration/src/module/sw-customer/**"
+            ]
+        },
+        {
+            "component": "component/cart",
+            "paths": [
+                "src/Core/Checkout/Cart/**"
+            ]
+        },
+        {
+            "component": "component/payments",
+            "paths": [
+                "src/Core/Checkout/Payment/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-payment/**"
+            ]
+        },
+        {
+            "component": "component/shipping",
+            "paths": [
+                "src/Core/Checkout/Shipping/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-shipping/**"
+            ]
+        },
+        {
+            "component": "component/tax",
+            "paths": [
+                "src/Core/System/Tax/**",
+                "src/Core/System/TaxProvider/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-tax/**"
+            ]
+        },
+        {
+            "component": "component/state-machine",
+            "paths": [
+                "src/Core/System/StateMachine/**"
+            ]
+        },
+        {
+            "component": "component/extension-store",
+            "paths": [
+                "src/Core/Framework/Store/**",
+                "src/Administration/Resources/app/administration/src/module/sw-extension/**"
+            ]
+        },
+        {
+            "component": "component/dashboard",
+            "paths": [
+                "src/Administration/Resources/app/administration/src/module/sw-dashboard/**"
+            ]
+        },
+        {
+            "component": "component/first-run-wizard",
+            "paths": [
+                "src/Administration/Resources/app/administration/src/module/sw-first-run-wizard/**"
+            ]
+        },
+        {
+            "component": "component/settings-countries",
+            "paths": [
+                "src/Core/System/Country/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-country/**"
+            ]
+        },
+        {
+            "component": "component/languages",
+            "paths": [
+                "src/Core/System/Language/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-language/**"
+            ]
+        },
+        {
+            "component": "component/snippets",
+            "paths": [
+                "src/Core/System/Snippet/**",
+                "src/Administration/Resources/app/administration/src/module/sw-settings-snippet/**"
+            ]
+        }
+    ],
+    "layerComponents": [
+        {
+            "component": "component/administration",
+            "paths": [
+                "src/Administration/**",
+                "tests/*/Administration/**"
+            ]
+        },
+        {
+            "component": "component/storefront",
+            "paths": [
+                "src/Storefront/**",
+                "tests/*/Storefront/**"
+            ]
+        },
+        {
+            "component": "component/core",
+            "paths": [
+                "src/**",
+                "tests/*/Core/**",
+                "tests/*/Elasticsearch/**"
+            ]
+        }
+    ],
+    "scopes": {
+        "framework": "domain/framework",
+        "dal": "domain/framework",
+        "store-api": "domain/framework",
+        "admin-api": "domain/framework",
+        "checkout": "domain/checkout",
+        "cart": "domain/checkout",
+        "promotion": "domain/checkout",
+        "inventory": "domain/inventory",
+        "product": "domain/inventory",
+        "seo": "domain/inventory",
+        "discovery": "domain/discovery",
+        "cms": "domain/discovery",
+        "media": "domain/discovery",
+        "experience-studio": "domain/discovery",
+        "content-system": "domain/discovery",
+        "after-sales": "domain/crm-after-sales",
+        "flow": "domain/crm-after-sales",
+        "flow-builder": "domain/crm-after-sales",
+        "import-export": "domain/crm-after-sales",
+        "document": "domain/crm-after-sales",
+        "documents": "domain/crm-after-sales",
+        "b2b": "domain/b2b",
+        "acceptance": "domain/quality-ops",
+        "canvas": "domain/discovery"
+    }
+}

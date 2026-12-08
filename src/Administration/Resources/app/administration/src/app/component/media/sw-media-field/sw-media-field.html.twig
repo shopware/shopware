@@ -57,7 +57,10 @@
                 constrain-to-viewport
                 @close="showPicker = false"
             >
-                <div @click.stop>
+                <div
+                    class="sw-media-field__picker-content"
+                    @click.stop
+                >
                     {% block sw_media_field_action_bar %}
                     <div class="sw-media-field__actions_bar">
                         {% block sw_media_field_action_bar_button_toggle %}

@@ -64,6 +64,21 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
     background-color: var(--color-elevation-surface-raised);
     border: 1px solid $sw-media-field-border-color-picker;
     border-radius: $sw-media-field-border-radius-picker;
+    box-sizing: border-box;
+    max-height: var(--mt-floating-ui-available-height, none);
+
+    // WHY: The surface and its arrow sit on the floating container,
+    // so the inner wrapper scrolls and the arrow stays unclipped.
+    // `[data-show]` outranks the `display: block` of `mt-floating-ui`.
+    &[data-show] {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .sw-media-field__picker-content {
+        min-height: 0;
+        overflow-y: auto;
+    }
 
     .sw-simple-search-field {
         margin-bottom: 8px;

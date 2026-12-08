@@ -11,6 +11,7 @@ component sw-seo-url  public  js
   template src/module/sw-settings-seo/component/sw-seo-url/sw-seo-url.html.twig
 
 inject
+  acl
   repositoryFactory
 
 props
@@ -33,11 +34,13 @@ data
 
 computed
   allowInput: any
+  canReadSalesChannelDomains: any
   currentSalesChannel: any
   currentSalesChannelIsHeadless: any
   currentSeoUrl: any
   defaultSeoUrl: any
   hasAdditionalSeoSlot: any
+  headlessExternalStorefrontMissing: any
   headlessExternalStorefrontUrl: any
   isUnsupportedSalesChannel: any
   salesChannelRepository: any
@@ -48,6 +51,7 @@ computed
 
 methods
   clearDefaultSeoUrls(): any
+  createSalesChannelCriteria(limit: any): any
   createdComponent(): any
   initSalesChannelCollection(): any
   initSeoUrlCollection(): any

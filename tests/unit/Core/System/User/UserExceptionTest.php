@@ -56,6 +56,6 @@ class UserExceptionTest extends TestCase
 
         static::assertSame(Response::HTTP_FORBIDDEN, $exception->getStatusCode());
         static::assertSame(UserException::USER_CHANGE_NOT_ALLOWED, $exception->getErrorCode());
-        static::assertSame('A user and its access keys can only be changed or deleted by that user or an admin.', $exception->getMessage());
+        static::assertSame('Only the user itself or an admin may change its password, email or access keys, or delete the user or its access keys. Only an admin may change an admin user\'s username or active state.', $exception->getMessage());
     }
 }

@@ -47,25 +47,18 @@ class Uuid
     }
 
     /**
-     * @throws InvalidUuidException
      * @throws InvalidUuidLengthException
      *
      * @return non-empty-string
      */
     public static function fromBytesToHex(string $bytes): string
     {
-        if (mb_strlen($bytes, '8bit') !== 16) {
-            throw UuidException::invalidUuidLength(mb_strlen($bytes, '8bit'), bin2hex($bytes));
-        }
-        $uuid = bin2hex($bytes);
-
-        if (!self::isValid($uuid)) {
-            throw UuidException::invalidUuid($uuid);
+        $length = \strlen($bytes);
+        if ($length !== 16) {
+            throw UuidException::invalidUuidLength($length, bin2hex($bytes));
         }
 
-        \assert($uuid !== '');
-
-        return $uuid;
+        return bin2hex($bytes);
     }
 
     /**

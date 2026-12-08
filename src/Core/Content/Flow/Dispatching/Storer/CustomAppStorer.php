@@ -29,6 +29,7 @@ class CustomAppStorer extends FlowStorer
         }
 
         foreach ($customAppData as $key => $data) {
+            // mail is handled in MailStorer
             if ($key !== MailAware::MAIL_STRUCT) {
                 $stored[ScalarValuesAware::STORE_VALUES][$key] = $data;
             }

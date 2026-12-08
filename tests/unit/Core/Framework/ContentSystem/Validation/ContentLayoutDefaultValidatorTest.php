@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Validation;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryContentLayout\CategoryContentLayoutDefinition;
@@ -42,14 +43,13 @@ class ContentLayoutDefaultValidatorTest extends TestCase
         $this->ids = new IdsCollection();
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('accepts a default product layout whose root source is product')]
     public function testAcceptsDefaultLayoutWithMatchingRootSource(): void
     {
         $this->createValidator(rootSource: 'product')->validateDefaultChange(
             new BeforeSystemConfigChangedEvent(ProductContentLayoutDefinition::CONFIG_KEY_DEFAULT_CONTENT_LAYOUT, $this->ids->get('layout'), null)
         );
-
-        $this->expectNotToPerformAssertions();
     }
 
     #[TestDox('rejects a default category layout whose root source is product')]
@@ -125,14 +125,13 @@ class ContentLayoutDefaultValidatorTest extends TestCase
         );
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('allows deleting a layout that is not configured as a default')]
     public function testAllowsDeletingANonDefaultLayout(): void
     {
         $this->createValidator(configuredDefaults: [$this->ids->get('other-layout')])->validateDeletion(
             $this->deleteEvent($this->ids->get('layout'))
         );
-
-        $this->expectNotToPerformAssertions();
     }
 
     /**

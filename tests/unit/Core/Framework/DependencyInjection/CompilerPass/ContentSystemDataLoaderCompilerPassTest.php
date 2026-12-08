@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection\CompilerPass;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\ContentSystem\DataLoader\NavigationDataLoader;
@@ -35,6 +36,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(ContentSystemDataLoaderCompilerPass::class)]
 class ContentSystemDataLoaderCompilerPassTest extends TestCase
 {
+    #[DoesNotPerformAssertions]
     #[TestDox('accepts tagged loaders whose @extends annotation resolves')]
     public function testProcessAcceptsValidLoaders(): void
     {
@@ -44,12 +46,11 @@ class ContentSystemDataLoaderCompilerPassTest extends TestCase
         $container->setDefinition(NavigationLoaderConfigSerializer::class, $this->taggedSerializer(NavigationLoaderConfigSerializer::class));
         $container->setDefinition(GenericStubLoaderConfigSerializer::class, $this->taggedSerializer(GenericStubLoaderConfigSerializer::class));
 
-        $this->expectNotToPerformAssertions();
-
         $pass = new ContentSystemDataLoaderCompilerPass();
         $pass->process($container);
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('accepts a loader whose multi-key specification is fully valid')]
     public function testProcessAcceptsFullyValidSpecification(): void
     {
@@ -57,11 +58,10 @@ class ContentSystemDataLoaderCompilerPassTest extends TestCase
         $container->setDefinition(ValidSpecificationLoader::class, $this->taggedLoader(ValidSpecificationLoader::class));
         $container->setDefinition(ValidSpecificationLoaderConfigSerializer::class, $this->taggedSerializer(ValidSpecificationLoaderConfigSerializer::class));
 
-        $this->expectNotToPerformAssertions();
-
         (new ContentSystemDataLoaderCompilerPass())->process($container);
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('skips tagged service when its class is null')]
     public function testProcessSkipsLoaderWithNullClass(): void
     {
@@ -69,8 +69,6 @@ class ContentSystemDataLoaderCompilerPassTest extends TestCase
         $definition = new Definition();
         $definition->addTag('content_system.data_loader');
         $container->setDefinition('app.null_class_loader', $definition);
-
-        $this->expectNotToPerformAssertions();
 
         $pass = new ContentSystemDataLoaderCompilerPass();
         $pass->process($container);
@@ -134,6 +132,7 @@ class ContentSystemDataLoaderCompilerPassTest extends TestCase
         (new ContentSystemDataLoaderCompilerPass())->process($container);
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('accepts a config serializer whose source no loader declares')]
     public function testProcessAcceptsConfigSerializerWithoutMatchingLoader(): void
     {
@@ -142,11 +141,10 @@ class ContentSystemDataLoaderCompilerPassTest extends TestCase
         $container->setDefinition(GenericStubLoaderConfigSerializer::class, $this->taggedSerializer(GenericStubLoaderConfigSerializer::class));
         $container->setDefinition(OrphanSourceConfigSerializer::class, $this->taggedSerializer(OrphanSourceConfigSerializer::class));
 
-        $this->expectNotToPerformAssertions();
-
         (new ContentSystemDataLoaderCompilerPass())->process($container);
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('skips tagged config serializers that cannot be introspected')]
     public function testProcessSkipsUnintrospectableConfigSerializers(): void
     {
@@ -163,11 +161,10 @@ class ContentSystemDataLoaderCompilerPassTest extends TestCase
         // fixtures in this test never exercise.
         $container->setDefinition('app.non_serializer_config_serializer', $this->taggedSerializer(\stdClass::class));
 
-        $this->expectNotToPerformAssertions();
-
         (new ContentSystemDataLoaderCompilerPass())->process($container);
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('skips a tagged loader whose definition is abstract')]
     public function testProcessSkipsAbstractLoaderDefinition(): void
     {
@@ -178,8 +175,6 @@ class ContentSystemDataLoaderCompilerPassTest extends TestCase
         $abstract = $this->taggedLoader(GenericStubLoader::class);
         $abstract->setAbstract(true);
         $container->setDefinition('app.abstract_loader_definition', $abstract);
-
-        $this->expectNotToPerformAssertions();
 
         (new ContentSystemDataLoaderCompilerPass())->process($container);
     }

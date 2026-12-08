@@ -204,6 +204,33 @@ class CriteriaTest extends TestCase
         static::assertSame(2, $nestedNested->getNestingLevel());
     }
 
+    /**
+     * @see https://github.com/shopware/shopware/issues/2236
+     */
+    public function testHasAssociationSupportsNestedPaths(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories.media.thumbnails');
+
+        static::assertTrue($criteria->hasAssociation('categories'));
+        static::assertTrue($criteria->hasAssociation('categories.media'));
+        static::assertTrue($criteria->hasAssociation('categories.media.thumbnails'));
+        static::assertTrue($criteria->hasAssociation('categories.extensions.media'));
+        static::assertFalse($criteria->hasAssociation('media'));
+        static::assertFalse($criteria->hasAssociation('categories.thumbnails'));
+        static::assertFalse($criteria->hasAssociation('categories.media.thumbnails.foo'));
+        static::assertFalse($criteria->hasAssociation('extensions'));
+    }
+
+    public function testHasAssociationDoesNotAddMissingAssociations(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories');
+
+        static::assertFalse($criteria->hasAssociation('categories.media'));
+        static::assertSame([], $criteria->getAssociation('categories')->getAssociations());
+    }
+
     public function testNextPagesLimitIncludesNavigationWindowAndSentinel(): void
     {
         $criteria = (new Criteria())->setLimit(2);

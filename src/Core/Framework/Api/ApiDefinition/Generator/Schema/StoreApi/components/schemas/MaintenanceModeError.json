@@ -1,0 +1,48 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": [],
+    "components": {
+        "schemas": {
+            "MaintenanceModeError": {
+                "type": "object",
+                "description": "Returned by every Store API route that is not allowed in maintenance mode while the maintenance mode of the sales channel is active.",
+                "required": ["errors"],
+                "properties": {
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "allOf": [
+                                { "$ref": "#/components/schemas/error" },
+                                {
+                                    "type": "object",
+                                    "required": ["status", "code", "meta"],
+                                    "properties": {
+                                        "status": { "const": "503" },
+                                        "code": { "const": "FRAMEWORK__API_SALES_CHANNEL_MAINTENANCE_MODE" },
+                                        "meta": {
+                                            "type": "object",
+                                            "required": ["parameters"],
+                                            "properties": {
+                                                "parameters": {
+                                                    "type": "object",
+                                                    "required": ["passwordProtected"],
+                                                    "properties": {
+                                                        "passwordProtected": {
+                                                            "type": "boolean",
+                                                            "description": "Whether a maintenance password is set. If `true`, clients can pass the maintenance mode by sending the password to `POST /store-api/maintenance/password`."
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

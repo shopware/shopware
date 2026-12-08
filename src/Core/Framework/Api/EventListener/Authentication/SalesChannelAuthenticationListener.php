@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Util\UtilException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\SalesChannelRequest;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
@@ -83,9 +84,9 @@ class SalesChannelAuthenticationListener implements EventSubscriberInterface
 
         $salesChannelData = $this->getSalesChannelData($accessKey);
 
-        $this->handleMaintenanceMode($request, $salesChannelData);
-
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID, $salesChannelData['id']);
+
+        $this->handleMaintenanceMode($request, $salesChannelData);
     }
 
     protected function getScopeRegistry(): RouteScopeRegistry
@@ -104,7 +105,9 @@ class SalesChannelAuthenticationListener implements EventSubscriberInterface
             'sales_channel.id AS id',
             'sales_channel.maintenance AS maintenance',
             // @deprecated tag:v6.8.0 - remove the COALESCE fallback to the deprecated `maintenance_ip_whitelist` column
-            'COALESCE(sales_channel.maintenance_ip_allowlist, sales_channel.maintenance_ip_whitelist) AS maintenanceIpAllowlist'
+            'COALESCE(sales_channel.maintenance_ip_allowlist, sales_channel.maintenance_ip_whitelist) AS maintenanceIpAllowlist',
+            'sales_channel.maintenance_password AS maintenancePassword',
+            'sales_channel.maintenance_password_generation AS maintenancePasswordGeneration'
         )
             ->from('sales_channel')
             ->where('sales_channel.access_key = :accessKey')
@@ -140,6 +143,14 @@ class SalesChannelAuthenticationListener implements EventSubscriberInterface
             return;
         }
 
+        $passwordHash = (string) ($salesChannelData['maintenancePassword'] ?? '');
+
+        // the maintenance password grant and the HTTP cache decide on the same attributes as in the Storefront
+        $request->attributes->set(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE, true);
+        $request->attributes->set(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_IP_ALLOWLIST, $salesChannelData['maintenanceIpAllowlist'] ?? null);
+        $request->attributes->set(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_PASSWORD, $passwordHash);
+        $request->attributes->set(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_PASSWORD_GENERATION, (string) ($salesChannelData['maintenancePasswordGeneration'] ?? ''));
+
         if ($request->attributes->getBoolean(PlatformRequest::ATTRIBUTE_IS_ALLOWED_IN_MAINTENANCE)) {
             return;
         }
@@ -155,6 +166,6 @@ class SalesChannelAuthenticationListener implements EventSubscriberInterface
             return;
         }
 
-        throw ApiException::salesChannelInMaintenanceMode();
+        throw ApiException::salesChannelInMaintenanceMode($passwordHash !== '');
     }
 }

@@ -520,6 +520,11 @@ class AppMcpCapabilityExecutorTest extends TestCase
             'App capability "sync-orders" failed with HTTP status 422. Unprocessable Entity',
         ];
 
+        yield 'an error without a detail or title adds no message' => [
+            new Response(500, [], '{"errors":[{"status":"500","detail":""}]}'),
+            'App capability "sync-orders" failed with HTTP status 500.',
+        ];
+
         yield 'a body that is not JSON is not passed on' => [
             new Response(502, [], '<html><body>Bad Gateway</body></html>'),
             'App capability "sync-orders" failed with HTTP status 502.',

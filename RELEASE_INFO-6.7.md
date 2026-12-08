@@ -520,6 +520,11 @@ The warning about it is only logged in development builds.
 Overrides of these tabs that read the prop get its default `false`.
 The prop is removed in 6.8 without replacement.
 
+### Vite 8 follows the 6.8 major flag
+
+Enabling `V6_8_0_0=1` also activates the Vite 8 toolchain for Administration and extension builds.
+Set `ADMIN_VITE_8=0` explicitly to keep using Vite 6 while testing other 6.8 changes.
+
 ### `createdComponent()` and `updateCriteria()` of the customer list stay
 
 The methods `createdComponent()` and `updateCriteria()` of `sw-customer-list` are no longer deprecated and stay in 6.8.

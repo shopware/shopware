@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
     type ChangedFile,
+    createRestClient,
     type DomainConfig,
     MAX_CONTENT_REQUESTS,
     globToRegExp,
@@ -97,6 +98,8 @@ test('tests and tooling weigh less than product code', () => {
     assert.equal(voteOf({ path: 'tests/unit/Core/ATest.php', packageKey: 'framework' }, config)?.weight, 1);
     assert.equal(voteOf({ path: `${ADMIN}/module/sw-product/a.spec.js`, packageKey: 'inventory' }, config)?.weight, 1);
     assert.equal(voteOf({ path: '.github/workflows/php.yml', packageKey: null }, config)?.weight, 1);
+    // Tooling and acceptance tests may quote markers as strings; the path decides.
+    assert.equal(voteOf({ path: '.github/bin/js/a.test.ts', packageKey: 'after-sales' }, config)?.label, 'domain/dx-tools');
     assert.equal(voteOf({ path: 'src/Core/Content/Test/Product/A.php', packageKey: 'inventory' }, config)?.weight, 1);
     assert.equal(voteOf({ path: `${STOREFRONT}/app/storefront/build/a.test.ts`, packageKey: null }, config)?.weight, 1);
     assert.equal(
@@ -395,4 +398,43 @@ test('the pull request title reaches the prediction', async () => {
     assert.deepEqual(result.action === 'dry-run' && result.prediction.verdict === 'label' && result.prediction.labels, [
         'domain/checkout',
     ]);
+});
+
+test('a dry run predicts for a labelled pull request too and names its labels', async () => {
+    const { calls, summary, run } = toolkit({ labels: ['domain/checkout'], files: [product], contents: productContent });
+
+    const result = await run();
+    assert.equal(result.action, 'dry-run');
+    assert.ok(!calls.some((call) => call.method === 'addLabels'));
+    assert.match(summary.join(''), /labelled domain\/checkout/);
+});
+
+test('the dry-run client pages through the files, reads raw content and never adds labels', async () => {
+    const requested: { url: string; accept: string }[] = [];
+    const file = (index: number) => ({ filename: `src/A${index}.php`, status: 'modified' });
+    const client = createRestClient('token', async (url, { headers }) => {
+        requested.push({ url, accept: headers.Accept });
+        if (url.includes('/contents/')) {
+            return url.includes('Missing')
+                ? { ok: false, status: 404, json: async () => ({}), text: async () => '' }
+                : { ok: true, status: 200, json: async () => ({}), text: async () => "#[Package('checkout')]" };
+        }
+        const page = Number(new URL(url).searchParams.get('page'));
+        const files = page === 1 ? Array.from({ length: 100 }, (_, i) => file(i)) : [file(100)];
+
+        return { ok: true, status: 200, json: async () => files, text: async () => '' };
+    });
+
+    const files = await client.paginate(client.rest.pulls.listFiles, { owner: 'o', repo: 'r', pull_number: 1 });
+    assert.equal(files.length, 101);
+
+    const { data } = await client.rest.repos.getContent({ owner: 'o', repo: 'r', path: 'src/A b.php', ref: 'sha' });
+    assert.equal(data, "#[Package('checkout')]");
+    assert.equal(requested.at(-1)?.url, 'https://api.github.com/repos/o/r/contents/src/A%20b.php?ref=sha');
+    assert.equal(requested.at(-1)?.accept, 'application/vnd.github.raw');
+
+    await assert.rejects(client.rest.repos.getContent({ owner: 'o', repo: 'r', path: 'Missing.php', ref: 'sha' }), {
+        status: 404,
+    });
+    assert.throws(() => client.rest.issues.addLabels());
 });

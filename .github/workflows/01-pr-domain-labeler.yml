@@ -10,6 +10,9 @@ name: Label pull request domain
 # Dry run until the repository variable PR_DOMAIN_LABELER_APPLY is `true`: the suggestion only goes
 # to the job summary. When applying, the label lands within seconds, well inside the five minutes
 # 01-needs-triage-labeler.yml waits before it decides on `needs-triage`.
+#
+# Dry run for any pull request: run this workflow by hand with its number, or locally
+# `node .github/bin/js/domain-label-dry-run.ts <number>`.
 
 on:
   pull_request_target:
@@ -17,13 +20,19 @@ on:
       - opened
       - reopened
       - ready_for_review
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: Number of the pull request to dry-run; a manual run never adds labels
+        required: true
+        type: number
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pull-request }}
 
 jobs:
   label:
@@ -43,10 +52,16 @@ jobs:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           APPLY: ${{ vars.PR_DOMAIN_LABELER_APPLY }}
+          PULL_REQUEST: ${{ inputs.pull-request }}
         with:
           # Retries cover dropped connections and 5xx only; a missing file (404) is handled by the script.
           retries: 3
           retry-exempt-status-codes: 400,401,403,404,422
           script: |
             const { labelPullRequestDomain } = await import('${{ github.workspace }}/.github/bin/js/domain-label.ts')
-            await labelPullRequestDomain({ github, core, context, apply: process.env.APPLY === 'true' })
+            let { pull_request } = context.payload
+            if (!pull_request) {
+              ;({ data: pull_request } = await github.rest.pulls.get({ ...context.repo, pull_number: Number(process.env.PULL_REQUEST) }))
+            }
+            const apply = context.eventName === 'pull_request_target' && process.env.APPLY === 'true'
+            await labelPullRequestDomain({ github, core, context: { repo: context.repo, payload: { pull_request } }, apply })

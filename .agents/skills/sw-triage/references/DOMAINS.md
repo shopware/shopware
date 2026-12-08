@@ -6,6 +6,7 @@ This limit is for issue triage. The pull request labeler suggests every domain t
 > **Maintainer note:** the machine-readable rules live in `.github/domains.json`: the label set, the package-key → label mapping, the path rules and the component rules.
 > The triage validators, the nightly failure report and the pull request labeler (`.github/workflows/01-pr-domain-labeler.yml`) read that file.
 > Change a label or package key there first; `domain-label.test.ts` fails when the package table below no longer matches it.
+> To see what the labeler suggests for a pull request, run `node .github/bin/js/domain-label-dry-run.ts <number>`, or run the workflow by hand with the number.
 
 ## Primary signal: read the package marker on the affected file
 

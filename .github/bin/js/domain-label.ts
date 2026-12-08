@@ -7,7 +7,7 @@
  * 1. Files matching `ignore` (changelog, Markdown, JSON) do not vote.
  * 2. The package marker of the file wins: `#[Package('<key>')]` in PHP, `@sw-package <key>` in JS/TS.
  *    An Administration module file without a marker uses the marker of its module's `index.{ts,js}`.
- * 3. A file without a usable marker, or with a marker listed in the rule's `overridesPackages`, takes the
+ * 3. A file without a usable marker, or with a marker listed in the rule's `overridesPackages` (`*` for any), takes the
  *    label of the first matching `pathRules` entry. This is how Storefront resources, which are marked
  *    `framework`, end up in `domain/discovery`.
  *
@@ -142,7 +142,8 @@ export function voteOf({ path, packageKey }: ChangedFile, config: DomainConfig):
     const rule = config.pathRules.find((candidate) => matchesAny(path, candidate.paths));
     const packageLabel = packageKey === null ? null : (config.packages[packageKey] ?? null);
 
-    if (packageLabel !== null && !rule?.overridesPackages?.includes(packageKey as string)) {
+    const overridden = rule?.overridesPackages?.some((key) => key === '*' || key === packageKey) ?? false;
+    if (packageLabel !== null && !overridden) {
         return { path, label: packageLabel, weight };
     }
 
@@ -293,7 +294,8 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
 
     const { data: currentLabels } = await github.rest.issues.listLabelsOnIssue(issue);
     const existing = currentLabels.map((label) => label.name).filter(isDomainLabel);
-    if (existing.length > 0) {
+    // A dry run still predicts, so the suggestion can be compared with the labels a human set.
+    if (apply && existing.length > 0) {
         core.info(`#${pullRequest.number}: skipped, already labelled ${existing.join(', ')}`);
 
         return { action: 'skip', reason: `already labelled ${existing.join(', ')}` };
@@ -356,7 +358,8 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
         prediction.verdict === 'label'
             ? `suggests ${prediction.labels.join(', ')}`
             : `suggests nothing, ${prediction.reason}`;
-    const message = `#${pullRequest.number}: ${apply ? '' : '[dry run] '}${outcome} (votes ${JSON.stringify(prediction.votes)})`;
+    const labelled = existing.length > 0 ? `, labelled ${existing.join(', ')}` : '';
+    const message = `#${pullRequest.number}: ${apply ? '' : '[dry run] '}${outcome} (votes ${JSON.stringify(prediction.votes)}${labelled})`;
     core.info(message);
     if (refused) {
         core.info(`Stopped reading markers after ${MAX_CONTENT_REQUESTS} requests; later files voted by path only.`);
@@ -368,4 +371,74 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
     }
 
     return { action: apply ? 'apply' : 'dry-run', prediction };
+}
+
+type FetchLike = (
+    url: string,
+    init: { headers: Record<string, string> },
+) => Promise<{
+    ok: boolean;
+    status: number;
+    json(): Promise<unknown>;
+    text(): Promise<string>;
+}>;
+
+/**
+ * The few REST calls the labeler needs, over plain fetch, for a dry run outside GitHub Actions.
+ * It refuses to add labels.
+ */
+export function createRestClient(token: string, fetchImpl: FetchLike = fetch as unknown as FetchLike) {
+    const request = async (path: string, accept = 'application/vnd.github+json') => {
+        const response = await fetchImpl(`https://api.github.com${path}`, {
+            headers: { Accept: accept, Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
+        });
+        if (!response.ok) {
+            throw Object.assign(new Error(`GitHub API ${path} answered ${response.status}`), { status: response.status });
+        }
+
+        return response;
+    };
+    const listFiles = Symbol('listFiles');
+
+    return {
+        async getPullRequest({ owner, repo, pull_number }: RepoOptions & { pull_number: number }) {
+            return (await (await request(`/repos/${owner}/${repo}/pulls/${pull_number}`)).json()) as PullRequest;
+        },
+        async paginate<T>(_method: unknown, options: Record<string, unknown>): Promise<T[]> {
+            const { owner, repo, pull_number } = options as RepoOptions & { pull_number: number };
+            const items: T[] = [];
+            for (let page = 1; ; page++) {
+                const path = `/repos/${owner}/${repo}/pulls/${pull_number}/files?per_page=100&page=${page}`;
+                const batch = (await (await request(path)).json()) as T[];
+                items.push(...batch);
+                if (batch.length < 100) {
+                    return items;
+                }
+            }
+        },
+        rest: {
+            pulls: { listFiles },
+            repos: {
+                async getContent({ owner, repo, path, ref }: RepoOptions & { path: string; ref: string }) {
+                    const encoded = path.split('/').map(encodeURIComponent).join('/');
+                    const response = await request(
+                        `/repos/${owner}/${repo}/contents/${encoded}?ref=${ref}`,
+                        'application/vnd.github.raw',
+                    );
+
+                    return { data: await response.text() };
+                },
+            },
+            issues: {
+                async listLabelsOnIssue({ owner, repo, issue_number }: RepoOptions & { issue_number: number }) {
+                    const path = `/repos/${owner}/${repo}/issues/${issue_number}/labels?per_page=100`;
+
+                    return { data: (await (await request(path)).json()) as { name: string }[] };
+                },
+                addLabels(): Promise<unknown> {
+                    throw new Error('The dry-run client never adds labels.');
+                },
+            },
+        },
+    };
 }

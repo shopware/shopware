@@ -44,7 +44,10 @@
             "paths": [
                 "tests/acceptance/**"
             ],
-            "label": "domain/quality-ops"
+            "label": "domain/quality-ops",
+            "overridesPackages": [
+                "*"
+            ]
         },
         {
             "paths": [
@@ -52,7 +55,10 @@
                 "bin/**"
             ],
             "label": "domain/dx-tools",
-            "weight": 1
+            "weight": 1,
+            "overridesPackages": [
+                "*"
+            ]
         },
         {
             "paths": [

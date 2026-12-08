@@ -67,10 +67,8 @@ final class McpResourceUriMatcher
 
     public static function matchesTemplate(string $uri, string $template): bool
     {
-        $parts = preg_split('/\{[^{}]+\}/', $template);
-        if ($parts === false) {
-            return false;
-        }
+        // The pattern is a valid constant, so preg_split() does not fail. The fallback only satisfies its return type.
+        $parts = preg_split('/\{[^{}]+\}/', $template) ?: [$template];
 
         $pattern = implode('[^/]+', array_map(static fn (string $part): string => preg_quote($part, '#'), $parts));
 

@@ -42,6 +42,7 @@ The DAL keeps checking the ACL of every repository operation on top.
 An instance gets these optional conditions:
 
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
+  An argument that is missing, `null`, `false`, an empty string or an empty array is not set, so a boolean flag needs the privilege only while it is `true`.
 - `exceptDryRun` drops the privilege while the `dryRun` argument is `true` or missing.
 - `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record that does not exist yet and `update` for one that does.
   A record without an `id`, with an `id` that is no UUID, or with an `id` that matches no row needs `create`, as the DAL writes it as a new record.

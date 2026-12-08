@@ -99,7 +99,8 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'empty array' => [['productId' => []], ['media:create']];
         yield 'set' => [['productId' => 'abc'], ['media:create', 'product:update']];
         yield 'zero is set' => [['productId' => '0'], ['media:create', 'product:update']];
-        yield 'false is set' => [['productId' => false], ['media:create', 'product:update']];
+        yield 'false' => [['productId' => false], ['media:create']];
+        yield 'true is set' => [['productId' => true], ['media:create', 'product:update']];
     }
 
     /**
@@ -233,6 +234,44 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $enforcer = $this->enforcerWithoutIdLookup();
 
         static::assertSame([], $enforcer->missingPrivileges($this->context(['product:create', 'product:update']), 'tool', ['entity' => 'product', 'payload' => '{"id":"' . self::EXISTING_A . '"}']));
+    }
+
+    public function testARecordOfAnEntityWithoutAnIdPrimaryKeyCountsAsExisting(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchFirstColumn');
+
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'product_tag';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new IdField('product_id', 'productId'))->addFlags(new PrimaryKey(), new Required()),
+                    (new IdField('tag_id', 'tagId'))->addFlags(new PrimaryKey(), new Required()),
+                ]);
+            }
+        };
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($definition);
+
+        $enforcer = new McpToolPrivilegeEnforcer(
+            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]],
+            ['tool'],
+            static::createStub(AppMcpPrivilegeProvider::class),
+            $registry,
+            $connection,
+        );
+
+        $missing = $enforcer->missingPrivileges($this->context(['product_tag:create']), 'tool', ['entity' => 'product_tag', 'payload' => '{"id":"' . self::NEW_A . '"}']);
+
+        static::assertSame(['product_tag:update'], $missing);
     }
 
     /**

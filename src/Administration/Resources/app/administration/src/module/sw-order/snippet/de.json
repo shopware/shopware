@@ -31,6 +31,7 @@
       "titleSidebarItemFilterCampaignCode": "Kampagnen-Code",
       "textDeleteConfirm": "Möchten Sie diese Bestellung ({orderNumber}) wirklich löschen?",
       "labelManualOrder": "Erstellt von Admin",
+      "labelTestOrder": "Test",
       "tooltipCustomerComment": "Zusätzliche Informationen: {comment}",
       "tooltipInternalComment": "Interner Kommentar: {comment}"
     },
@@ -47,7 +48,10 @@
       "messageSaveError": "Beim Speichern ist ein Fehler aufgetreten",
       "messageShippingNotAvailable": "Lieferung in das Zielland nicht möglich.",
       "labelManualOrder": "Erstellt von Admin",
+      "labelTestOrder": "Test",
+      "stampTestOrder": "TESTBESTELLUNG",
       "textUnsavedOrderWarning": "Es gibt ungespeicherte Änderungen. Bitte speichere die Bestellung, bevor Du diese Seite verlässt.",
+      "textTestOrderInfo": "Dies ist eine Testbestellung. Sie lässt Lagerbestand, Rabattaktionen und Kundenstatistiken unverändert, und ihre Dokumente erhalten TEST-Nummern. Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen.",
       "messageEmptyLineItems": "Bestellung konnte nicht gespeichert werden. Es gibt keine Positionen."
     },
     "create": {
@@ -553,6 +557,12 @@
         "placeholder": "Dokumentstatus auswählen ...",
         "textHasCriteria": "Verfügt über mind. ein Dokument",
         "textNoCriteria": "Keine Dokumente zugewiesen"
+      },
+      "testOrderFilter": {
+        "label": "Bestellart",
+        "optionRealOrders": "Echte Bestellungen",
+        "optionTestOrders": "Testbestellungen",
+        "placeholder": "Bestellart auswählen ..."
       },
       "orderDateFilter": {
         "label": "Bestelldatum",

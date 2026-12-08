@@ -22,6 +22,15 @@
                 {{ $t('sw-order.detail.labelManualOrder') }}
             </mt-badge>
             {% endblock %}
+
+            {% block sw_order_detail_header_label_test_order %}
+            <mt-badge
+                v-if="order.isTest"
+                class="sw-order-detail__test-order-label"
+            >
+                {{ $t('sw-order.detail.labelTestOrder') }}
+            </mt-badge>
+            {% endblock %}
         </div>
         {% endblock %}
 
@@ -106,151 +115,175 @@
         {% endblock %}
 
         <sw-card-view>
-            <mt-banner
-                v-if="isOrderEditing"
-                class="sw-order-detail__alert"
-                variant="attention"
-            >
-                {{ $t('sw-order.detail.textUnsavedOrderWarning') }}
-            </mt-banner>
+            <div class="sw-order-detail__content">
+                {% block sw_order_detail_content_test_order_stamp %}
+                <div
+                    v-if="order?.isTest"
+                    class="sw-order-detail__test-order-stamp"
+                    aria-hidden="true"
+                >
+                    <span class="sw-order-detail__test-order-stamp-text">
+                        {{ $t('sw-order.detail.stampTestOrder') }}
+                    </span>
+                </div>
+                {% endblock %}
 
-            <mt-banner
-                v-if="missingProductLineItems.length > 0"
-                class="sw-order-detail__alert"
-                variant="attention"
-            >
-                <span>{{ $t('sw-order.detailBase.textMissingProductLineItems') }}</span>
+                {% block sw_order_detail_content_test_order_alert %}
+                <mt-banner
+                    v-if="order?.isTest"
+                    class="sw-order-detail__alert sw-order-detail__test-order-alert"
+                    variant="attention"
+                >
+                    {{ $t('sw-order.detail.textTestOrderInfo') }}
+                </mt-banner>
+                {% endblock %}
 
-                <ul class="sw_order_detail_base__missing_products_alert-list">
-                    <li
-                        v-for="lineItem in missingProductLineItems"
-                        :key="lineItem.id"
+                <mt-banner
+                    v-if="isOrderEditing"
+                    class="sw-order-detail__alert"
+                    variant="attention"
+                >
+                    {{ $t('sw-order.detail.textUnsavedOrderWarning') }}
+                </mt-banner>
+
+                <mt-banner
+                    v-if="missingProductLineItems.length > 0"
+                    class="sw-order-detail__alert"
+                    variant="attention"
+                >
+                    <span>{{ $t('sw-order.detailBase.textMissingProductLineItems') }}</span>
+
+                    <ul class="sw_order_detail_base__missing_products_alert-list">
+                        <li
+                            v-for="lineItem in missingProductLineItems"
+                            :key="lineItem.id"
+                        >
+                            {{ lineItem.label }}
+                        </li>
+                    </ul>
+
+                    <span>{{ $t('sw-order.detailBase.textMissingProductLineItemsDescription') }}</span>
+                </mt-banner>
+
+                <mt-banner
+                    v-if="convertedProductLineItems.length > 0"
+                    class="sw-order-detail__alert"
+                    variant="info"
+                >
+                    <span>{{ $t('sw-order.detailBase.textConvertedProductLineItems') }}</span>
+
+                    <ul class="sw_order_detail_base__converted_products_alert-list">
+                        <li
+                            v-for="lineItem in convertedProductLineItems"
+                            :key="lineItem.id"
+                        >
+                            {{ lineItem.label }}
+                        </li>
+                    </ul>
+
+                    <span>{{ $t('sw-order.detailBase.textConvertedProductLineItemsDescription') }}</span>
+                </mt-banner>
+
+                {% block sw_order_detail_content_tabs %}
+                <template v-if="feature.isActive('v6.8.0.0')">
+                    {% block sw_order_detail_content_mt_tabs %}
+                    <mt-tabs
+                        v-if="showTabs"
+                        class="sw-order-detail__tabs"
+                        :class="{ 'has-warning': showWarningTabStyle }"
+                        position-identifier="sw-order-detail"
+                        :default-item="$route.name"
+                        :items="orderDetailTabs"
+                        :small="true"
+                    />
+                    {% endblock %}
+                </template>
+
+                <sw-silence-deprecations
+                    v-else
+                    flag="V6_9_0_0"
+                >
+                    <sw-tabs
+                        v-if="showTabs"
+                        class="sw-order-detail__tabs"
+                        :class="{ 'has-warning': showWarningTabStyle }"
+                        position-identifier="sw-order-detail"
                     >
-                        {{ lineItem.label }}
-                    </li>
-                </ul>
+                        {% block sw_order_detail_content_tabs_general %}
+                        <sw-tabs-item
+                            class="sw-order-detail__tabs-tab-general"
+                            :route="{ name: 'sw.order.detail.general', params: { id: $route.params.id } }"
+                            :title="$t('sw-order.detail.tabGeneral')"
+                        >
+                            {{ $t('sw-order.detail.tabGeneral') }}
+                        </sw-tabs-item>
+                        {% endblock %}
 
-                <span>{{ $t('sw-order.detailBase.textMissingProductLineItemsDescription') }}</span>
-            </mt-banner>
+                        {% block sw_order_detail_content_tabs_details %}
+                        <sw-tabs-item
+                            class="sw-order-detail__tabs-tab-details"
+                            :route="{ name: 'sw.order.detail.details', params: { id: $route.params.id } }"
+                            :title="$t('sw-order.detail.tabDetails')"
+                        >
+                            {{ $t('sw-order.detail.tabDetails') }}
+                        </sw-tabs-item>
+                        {% endblock %}
 
-            <mt-banner
-                v-if="convertedProductLineItems.length > 0"
-                class="sw-order-detail__alert"
-                variant="info"
-            >
-                <span>{{ $t('sw-order.detailBase.textConvertedProductLineItems') }}</span>
+                        {% block sw_order_detail_content_tabs_documents %}
+                        <sw-tabs-item
+                            class="sw-order-detail__tabs-tab-documents"
+                            :class="{ 'has-warning': isOrderEditing }"
+                            :route="{ name: 'sw.order.detail.documents', params: { id: $route.params.id } }"
+                            :title="$t('sw-order.detail.tabDocuments')"
+                        >
+                            <span>{{ $t('sw-order.detail.tabDocuments') }}</span>
 
-                <ul class="sw_order_detail_base__converted_products_alert-list">
-                    <li
-                        v-for="lineItem in convertedProductLineItems"
-                        :key="lineItem.id"
-                    >
-                        {{ lineItem.label }}
-                    </li>
-                </ul>
+                            <mt-icon
+                                v-if="isOrderEditing"
+                                v-tooltip="{ message: $t('sw-order.documentTab.tooltipSaveBeforeCreateDocument') }"
+                                class="sw-order-detail__tab-warning-badge"
+                                name="solid-exclamation-circle"
+                                size="var(--scale-size-14)"
+                            />
+                        </sw-tabs-item>
+                        {% endblock %}
 
-                <span>{{ $t('sw-order.detailBase.textConvertedProductLineItemsDescription') }}</span>
-            </mt-banner>
+                        {% block sw_order_detail_content_tabs_extension %}{% endblock %}
+                    </sw-tabs>
+                </sw-silence-deprecations>
+                {% endblock %}
 
-            {% block sw_order_detail_content_tabs %}
-            <template v-if="feature.isActive('v6.8.0.0')">
-                {% block sw_order_detail_content_mt_tabs %}
-                <mt-tabs
-                    v-if="showTabs"
-                    class="sw-order-detail__tabs"
-                    :class="{ 'has-warning': showWarningTabStyle }"
-                    position-identifier="sw-order-detail"
-                    :default-item="$route.name"
-                    :items="orderDetailTabs"
-                    :small="true"
+                <sw-extension-component-section
+                    position-identifier="sw-order-detail__before-content"
+                />
+
+                {% block sw_order_detail_content_view %}
+                <template v-if="loading.order">
+                    <sw-skeleton />
+                    <sw-skeleton />
+                </template>
+
+                {# v-show is used here as underlying components influence the loading state and v-if would destroy this behaviour #}
+                {# @deprecated tag:v6.8.0 - remove `is-editing`, `@created-by-id-change`, `@loading-change`, `@editing-change` #}
+                <router-view
+                    v-if="order"
+                    v-show="!loading.order"
+                    ref="baseComponent"
+                    :order-id="orderId"
+                    :is-editing="isEditing"
+                    :is-loading="loading.order"
+                    @created-by-id-change="updateCreatedById"
+                    @loading-change="onUpdateLoading"
+                    @editing-change="onUpdateEditing"
+                    @save-and-recalculate="onSaveAndRecalculate"
+                    @recalculate-and-reload="onRecalculateAndReload"
+                    @reload-entity-data="reloadEntityData"
+                    @save-and-reload="saveAndReload"
+                    @save-edits="onSaveEdits"
+                    @error="onError"
                 />
                 {% endblock %}
-            </template>
-
-            <sw-silence-deprecations
-                v-else
-                flag="V6_9_0_0"
-            >
-                <sw-tabs
-                    v-if="showTabs"
-                    class="sw-order-detail__tabs"
-                    :class="{ 'has-warning': showWarningTabStyle }"
-                    position-identifier="sw-order-detail"
-                >
-                    {% block sw_order_detail_content_tabs_general %}
-                    <sw-tabs-item
-                        class="sw-order-detail__tabs-tab-general"
-                        :route="{ name: 'sw.order.detail.general', params: { id: $route.params.id } }"
-                        :title="$t('sw-order.detail.tabGeneral')"
-                    >
-                        {{ $t('sw-order.detail.tabGeneral') }}
-                    </sw-tabs-item>
-                    {% endblock %}
-
-                    {% block sw_order_detail_content_tabs_details %}
-                    <sw-tabs-item
-                        class="sw-order-detail__tabs-tab-details"
-                        :route="{ name: 'sw.order.detail.details', params: { id: $route.params.id } }"
-                        :title="$t('sw-order.detail.tabDetails')"
-                    >
-                        {{ $t('sw-order.detail.tabDetails') }}
-                    </sw-tabs-item>
-                    {% endblock %}
-
-                    {% block sw_order_detail_content_tabs_documents %}
-                    <sw-tabs-item
-                        class="sw-order-detail__tabs-tab-documents"
-                        :class="{ 'has-warning': isOrderEditing }"
-                        :route="{ name: 'sw.order.detail.documents', params: { id: $route.params.id } }"
-                        :title="$t('sw-order.detail.tabDocuments')"
-                    >
-                        <span>{{ $t('sw-order.detail.tabDocuments') }}</span>
-
-                        <mt-icon
-                            v-if="isOrderEditing"
-                            v-tooltip="{ message: $t('sw-order.documentTab.tooltipSaveBeforeCreateDocument') }"
-                            class="sw-order-detail__tab-warning-badge"
-                            name="solid-exclamation-circle"
-                            size="var(--scale-size-14)"
-                        />
-                    </sw-tabs-item>
-                    {% endblock %}
-
-                    {% block sw_order_detail_content_tabs_extension %}{% endblock %}
-                </sw-tabs>
-            </sw-silence-deprecations>
-            {% endblock %}
-
-            <sw-extension-component-section
-                position-identifier="sw-order-detail__before-content"
-            />
-
-            {% block sw_order_detail_content_view %}
-            <template v-if="loading.order">
-                <sw-skeleton />
-                <sw-skeleton />
-            </template>
-
-            {# v-show is used here as underlying components influence the loading state and v-if would destroy this behaviour #}
-            {# @deprecated tag:v6.8.0 - remove `is-editing`, `@created-by-id-change`, `@loading-change`, `@editing-change` #}
-            <router-view
-                v-if="order"
-                v-show="!loading.order"
-                ref="baseComponent"
-                :order-id="orderId"
-                :is-editing="isEditing"
-                :is-loading="loading.order"
-                @created-by-id-change="updateCreatedById"
-                @loading-change="onUpdateLoading"
-                @editing-change="onUpdateEditing"
-                @save-and-recalculate="onSaveAndRecalculate"
-                @recalculate-and-reload="onRecalculateAndReload"
-                @reload-entity-data="reloadEntityData"
-                @save-and-reload="saveAndReload"
-                @save-edits="onSaveEdits"
-                @error="onError"
-            />
-            {% endblock %}
+            </div>
         </sw-card-view>
     </template>
     {% endblock %}

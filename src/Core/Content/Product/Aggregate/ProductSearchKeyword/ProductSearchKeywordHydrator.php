@@ -6,7 +6,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -14,7 +13,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * @codeCoverageIgnore
  */
-#[Package('inventory')]
 class ProductSearchKeywordHydrator extends EntityHydrator
 {
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
@@ -30,6 +28,9 @@ class ProductSearchKeywordHydrator extends EntityHydrator
         }
         if (isset($row[$root . '.productId'])) {
             $entity->productId = Uuid::fromBytesToHex($row[$root . '.productId']);
+        }
+        if (isset($row[$root . '.productVersionId'])) {
+            $entity->productVersionId = Uuid::fromBytesToHex($row[$root . '.productVersionId']);
         }
         if (isset($row[$root . '.keyword'])) {
             $entity->keyword = $row[$root . '.keyword'];

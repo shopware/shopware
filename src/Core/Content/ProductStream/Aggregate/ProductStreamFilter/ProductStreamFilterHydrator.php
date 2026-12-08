@@ -6,7 +6,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -14,7 +13,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * @codeCoverageIgnore
  */
-#[Package('inventory')]
 class ProductStreamFilterHydrator extends EntityHydrator
 {
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
@@ -46,9 +44,6 @@ class ProductStreamFilterHydrator extends EntityHydrator
         if (isset($row[$root . '.position'])) {
             $entity->position = (int) $row[$root . '.position'];
         }
-        if (\array_key_exists($root . '.customFields', $row)) {
-            $entity->customFields = $definition->decode('customFields', self::value($row, $root, 'customFields'));
-        }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
         }
@@ -57,8 +52,7 @@ class ProductStreamFilterHydrator extends EntityHydrator
         }
         $entity->productStream = $this->manyToOne($row, $root, $definition->getField('productStream'), $context);
 
-        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
 
         return $entity;
     }

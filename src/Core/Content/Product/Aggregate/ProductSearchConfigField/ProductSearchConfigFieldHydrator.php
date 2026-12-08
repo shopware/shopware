@@ -6,7 +6,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -14,7 +13,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * @codeCoverageIgnore
  */
-#[Package('inventory')]
 class ProductSearchConfigFieldHydrator extends EntityHydrator
 {
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
@@ -36,6 +34,9 @@ class ProductSearchConfigFieldHydrator extends EntityHydrator
         }
         if (isset($row[$root . '.searchable'])) {
             $entity->searchable = (bool) $row[$root . '.searchable'];
+        }
+        if (isset($row[$root . '.useExactSubfield'])) {
+            $entity->useExactSubfield = (bool) $row[$root . '.useExactSubfield'];
         }
         if (isset($row[$root . '.ranking'])) {
             $entity->ranking = (int) $row[$root . '.ranking'];

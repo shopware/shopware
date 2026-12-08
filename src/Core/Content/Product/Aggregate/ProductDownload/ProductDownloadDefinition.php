@@ -51,6 +51,11 @@ class ProductDownloadDefinition extends EntityDefinition
         return ProductDefinition::class;
     }
 
+    public function getHydratorClass(): string
+    {
+        return ProductDownloadHydrator::class;
+    }
+
     protected function defineFields(): FieldCollection
     {
         return new FieldCollection([

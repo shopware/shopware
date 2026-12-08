@@ -58,6 +58,11 @@ class ProductDocumentDefinition extends EntityDefinition
         return ProductDefinition::class;
     }
 
+    public function getHydratorClass(): string
+    {
+        return ProductDocumentHydrator::class;
+    }
+
     protected function defineFields(): FieldCollection
     {
         return new FieldCollection([

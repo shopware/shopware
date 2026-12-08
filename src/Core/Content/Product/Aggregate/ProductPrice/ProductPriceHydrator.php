@@ -6,7 +6,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -14,7 +13,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * @codeCoverageIgnore
  */
-#[Package('inventory')]
 class ProductPriceHydrator extends EntityHydrator
 {
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
@@ -27,6 +25,9 @@ class ProductPriceHydrator extends EntityHydrator
         }
         if (isset($row[$root . '.productId'])) {
             $entity->productId = Uuid::fromBytesToHex($row[$root . '.productId']);
+        }
+        if (isset($row[$root . '.productVersionId'])) {
+            $entity->productVersionId = Uuid::fromBytesToHex($row[$root . '.productVersionId']);
         }
         if (isset($row[$root . '.ruleId'])) {
             $entity->ruleId = Uuid::fromBytesToHex($row[$root . '.ruleId']);

@@ -6,8 +6,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Feature;
-use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -15,14 +13,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * @codeCoverageIgnore
  */
-#[Package('inventory')]
 class ProductHydrator extends EntityHydrator
 {
-    /**
-     * @param array<string, string> $row
-     *
-     * @throws \Exception
-     */
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
     {
         if (isset($row[$root . '.id'])) {
@@ -34,8 +26,14 @@ class ProductHydrator extends EntityHydrator
         if (isset($row[$root . '.parentId'])) {
             $entity->parentId = Uuid::fromBytesToHex($row[$root . '.parentId']);
         }
+        if (isset($row[$root . '.parentVersionId'])) {
+            $entity->parentVersionId = Uuid::fromBytesToHex($row[$root . '.parentVersionId']);
+        }
         if (isset($row[$root . '.manufacturerId'])) {
             $entity->manufacturerId = Uuid::fromBytesToHex($row[$root . '.manufacturerId']);
+        }
+        if (isset($row[$root . '.productManufacturerVersionId'])) {
+            $entity->productManufacturerVersionId = Uuid::fromBytesToHex($row[$root . '.productManufacturerVersionId']);
         }
         if (isset($row[$root . '.unitId'])) {
             $entity->unitId = Uuid::fromBytesToHex($row[$root . '.unitId']);
@@ -46,6 +44,9 @@ class ProductHydrator extends EntityHydrator
         if (isset($row[$root . '.coverId'])) {
             $entity->coverId = Uuid::fromBytesToHex($row[$root . '.coverId']);
         }
+        if (isset($row[$root . '.productMediaVersionId'])) {
+            $entity->productMediaVersionId = Uuid::fromBytesToHex($row[$root . '.productMediaVersionId']);
+        }
         if (isset($row[$root . '.deliveryTimeId'])) {
             $entity->deliveryTimeId = Uuid::fromBytesToHex($row[$root . '.deliveryTimeId']);
         }
@@ -55,8 +56,14 @@ class ProductHydrator extends EntityHydrator
         if (isset($row[$root . '.canonicalProductId'])) {
             $entity->canonicalProductId = Uuid::fromBytesToHex($row[$root . '.canonicalProductId']);
         }
+        if (isset($row[$root . '.canonicalProductVersionId'])) {
+            $entity->canonicalProductVersionId = Uuid::fromBytesToHex($row[$root . '.canonicalProductVersionId']);
+        }
         if (isset($row[$root . '.cmsPageId'])) {
             $entity->cmsPageId = Uuid::fromBytesToHex($row[$root . '.cmsPageId']);
+        }
+        if (isset($row[$root . '.cmsPageVersionId'])) {
+            $entity->cmsPageVersionId = Uuid::fromBytesToHex($row[$root . '.cmsPageVersionId']);
         }
         if (isset($row[$root . '.openGraphMediaId'])) {
             $entity->openGraphMediaId = Uuid::fromBytesToHex($row[$root . '.openGraphMediaId']);
@@ -70,9 +77,6 @@ class ProductHydrator extends EntityHydrator
         if (isset($row[$root . '.productNumber'])) {
             $entity->productNumber = $row[$root . '.productNumber'];
         }
-        if (isset($row[$root . '.stock'])) {
-            $entity->stock = (int) $row[$root . '.stock'];
-        }
         if (isset($row[$root . '.restockTime'])) {
             $entity->restockTime = (int) $row[$root . '.restockTime'];
         }
@@ -82,25 +86,22 @@ class ProductHydrator extends EntityHydrator
         if (isset($row[$root . '.active'])) {
             $entity->active = (bool) $row[$root . '.active'];
         }
-        if (isset($row[$root . '.availableStock'])) {
-            $entity->availableStock = (int) $row[$root . '.availableStock'];
-        }
         if (isset($row[$root . '.available'])) {
             $entity->available = (bool) $row[$root . '.available'];
-        }
-        if (isset($row[$root . '.type'])) {
-            $entity->type = $row[$root . '.type'];
         }
         if (isset($row[$root . '.isCloseout'])) {
             $entity->isCloseout = (bool) $row[$root . '.isCloseout'];
         }
+        if (isset($row[$root . '.availableStock'])) {
+            $entity->availableStock = (int) $row[$root . '.availableStock'];
+        }
+        if (isset($row[$root . '.stock'])) {
+            $entity->stock = (int) $row[$root . '.stock'];
+        }
         if (isset($row[$root . '.displayGroup'])) {
             $entity->displayGroup = $row[$root . '.displayGroup'];
         }
-        if (!Feature::isActive('v6.8.0.0') && isset($row[$root . '.states'])) {
-            $entity->states = $definition->decode('states', self::value($row, $root, 'states'));
-        }
-        if (isset($row[$root . '.variantListingConfig'])) {
+        if (\array_key_exists($root . '.variantListingConfig', $row)) {
             $entity->variantListingConfig = $definition->decode('variantListingConfig', self::value($row, $root, 'variantListingConfig'));
         }
         if (\array_key_exists($root . '.variantRestrictions', $row)) {
@@ -190,8 +191,11 @@ class ProductHydrator extends EntityHydrator
         if (isset($row[$root . '.sales'])) {
             $entity->sales = (int) $row[$root . '.sales'];
         }
-        if (\array_key_exists($root . '.cheapestPrice', $row)) {
-            $entity->cheapestPrice = $definition->decode('cheapestPrice', self::value($row, $root, 'cheapestPrice'));
+        if (isset($row[$root . '.type'])) {
+            $entity->type = $row[$root . '.type'];
+        }
+        if (\array_key_exists($root . '.states', $row)) {
+            $entity->states = $definition->decode('states', self::value($row, $root, 'states'));
         }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
@@ -204,11 +208,11 @@ class ProductHydrator extends EntityHydrator
         $entity->manufacturer = $this->manyToOne($row, $root, $definition->getField('manufacturer'), $context);
         $entity->unit = $this->manyToOne($row, $root, $definition->getField('unit'), $context);
         $entity->cover = $this->manyToOne($row, $root, $definition->getField('cover'), $context);
+        $entity->openGraphMedia = $this->manyToOne($row, $root, $definition->getField('openGraphMedia'), $context);
+        $entity->guaranteeTermsMedia = $this->manyToOne($row, $root, $definition->getField('guaranteeTermsMedia'), $context);
         $entity->featureSet = $this->manyToOne($row, $root, $definition->getField('featureSet'), $context);
         $entity->cmsPage = $this->manyToOne($row, $root, $definition->getField('cmsPage'), $context);
         $entity->canonicalProduct = $this->manyToOne($row, $root, $definition->getField('canonicalProduct'), $context);
-        $entity->openGraphMedia = $this->manyToOne($row, $root, $definition->getField('openGraphMedia'), $context);
-        $entity->guaranteeTermsMedia = $this->manyToOne($row, $root, $definition->getField('guaranteeTermsMedia'), $context);
 
         $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
         $this->manyToMany($row, $root, $entity, $definition->getField('options'));

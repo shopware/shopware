@@ -6,7 +6,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -14,7 +13,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * @codeCoverageIgnore
  */
-#[Package('inventory')]
 class ProductStreamHydrator extends EntityHydrator
 {
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
@@ -28,10 +26,10 @@ class ProductStreamHydrator extends EntityHydrator
         if (isset($row[$root . '.invalid'])) {
             $entity->invalid = (bool) $row[$root . '.invalid'];
         }
-        if (\array_key_exists($root . '.internal', $row)) {
+        if (isset($row[$root . '.internal'])) {
             $entity->internal = (bool) $row[$root . '.internal'];
         }
-        if (\array_key_exists($root . '.displayAsGroup', $row)) {
+        if (isset($row[$root . '.displayAsGroup'])) {
             $entity->displayAsGroup = (bool) $row[$root . '.displayAsGroup'];
         }
         if (isset($row[$root . '.createdAt'])) {
@@ -42,6 +40,7 @@ class ProductStreamHydrator extends EntityHydrator
         }
 
         $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
+        $this->manyToMany($row, $root, $entity, $definition->getField('products'));
 
         return $entity;
     }

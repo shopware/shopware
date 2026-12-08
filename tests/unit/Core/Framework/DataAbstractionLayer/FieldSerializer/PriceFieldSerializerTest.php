@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\Constraint\Uuid as UuidConstraint;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
@@ -344,6 +345,39 @@ class PriceFieldSerializerTest extends TestCase
         $this->encode([
             Defaults::CURRENCY => 'foo',
         ]);
+    }
+
+    public function testSerializeRejectsInvalidCurrencyUuid(): void
+    {
+        $prices = [
+            [
+                'net' => 5,
+                'gross' => 5,
+                'currencyId' => '0',
+                'linked' => true,
+            ],
+            [
+                'net' => 5,
+                'gross' => 5,
+                'currencyId' => Defaults::CURRENCY,
+                'linked' => true,
+            ],
+        ];
+
+        try {
+            $this->encode($prices);
+        } catch (WriteConstraintViolationException $exception) {
+            $violations = $exception->getViolations();
+            static::assertCount(1, $violations);
+
+            $violation = $violations->get(0);
+            static::assertInstanceOf(UuidConstraint::class, $violation->getConstraint());
+            static::assertSame('/test/0/currencyId', $exception->getPath() . $violation->getPropertyPath());
+
+            return;
+        }
+
+        static::fail('Expected a UUID constraint violation for the price currency ID.');
     }
 
     #[DataProvider('nonArrayValueProvider')]

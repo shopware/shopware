@@ -158,7 +158,7 @@ class EventHookDispatcherTest extends TestCase
     }
 
     /**
-     * @param array<string, string|array{0: string, 1?: int}|list<array{0: string, 1?: int}>> $subscribedEvents
+     * @param array<string, string|array{0: string, 1: int}|list<array{0: string, 1?: int}>> $subscribedEvents
      * @param list<string> $expectedCalls
      */
     #[DataProvider('subscribedEventsProvider')]
@@ -224,7 +224,7 @@ class EventHookDispatcherTest extends TestCase
 class EventHookDispatcherTestSubscriber implements EventSubscriberInterface
 {
     /**
-     * @var array<string, string|array{0: string, 1?: int}|list<array{0: string, 1?: int}>>
+     * @var array<string, string|array{0: string, 1: int}|list<array{0: string, 1?: int}>>
      */
     public static array $subscribedEvents = [];
 

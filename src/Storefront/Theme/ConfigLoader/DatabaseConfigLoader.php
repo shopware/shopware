@@ -133,10 +133,7 @@ class DatabaseConfigLoader extends AbstractConfigLoader
                 continue;
             }
 
-            $parentThemes[$parentTheme->getId()] = $parentTheme;
-            if ($parentTheme->getParentThemeId()) {
-                $parentThemes = $this->getParentThemeIds($themes, $mainTheme, $parentThemes);
-            }
+            $parentThemes = $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);
         }
 
         if ($mainTheme->getParentThemeId() === null) {
@@ -154,10 +151,29 @@ class DatabaseConfigLoader extends AbstractConfigLoader
             return $parentThemes;
         }
 
+        return $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);
+    }
+
+    /**
+     * The themes are merged in list order, so every theme has to come after its own ancestors to override them.
+     *
+     * @param array<string, ThemeEntity> $parentThemes
+     *
+     * @return array<string, ThemeEntity>
+     */
+    private function addParentThemeAfterItsAncestors(ThemeCollection $themes, ThemeEntity $parentTheme, array $parentThemes): array
+    {
+        // Listed before its ancestors are collected, so a cycle in the parent chain ends here.
         $parentThemes[$parentTheme->getId()] = $parentTheme;
-        if ($parentTheme->getParentThemeId()) {
-            $parentThemes = $this->getParentThemeIds($themes, $mainTheme, $parentThemes);
+
+        if ($parentTheme->getParentThemeId() === null) {
+            return $parentThemes;
         }
+
+        $parentThemes = $this->getParentThemeIds($themes, $parentTheme, $parentThemes);
+
+        unset($parentThemes[$parentTheme->getId()]);
+        $parentThemes[$parentTheme->getId()] = $parentTheme;
 
         return $parentThemes;
     }

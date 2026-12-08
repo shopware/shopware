@@ -229,6 +229,96 @@ class ThemeMergedConfigBuilderTest extends TestCase
         static::assertSame('#002', $configurations[$themes->getKeys()[2]]['fields']['sw-color-brand-primary']['value']);
     }
 
+    public function testGetPlainThemeConfigurationMergesTheWholeParentChainAncestorsFirst(): void
+    {
+        $base = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => StorefrontPluginRegistry::BASE_THEME_NAME,
+            'baseConfig' => ['fields' => ['sw-color-brand-primary' => ['type' => 'color', 'value' => '#000000']]],
+        ]);
+        $grandparent = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'GrandparentTheme',
+            'baseConfig' => [
+                'configInheritance' => ['@Storefront'],
+                'fields' => [
+                    'grandparent-color' => ['type' => 'color', 'value' => '#ff0000'],
+                    'overridden-color' => ['type' => 'color', 'value' => '#ff0000'],
+                ],
+            ],
+        ]);
+        // A theme.json without "config" stores no base config, so the chain is only known by parent_theme_id.
+        $parent = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'ParentTheme',
+            'parentThemeId' => $grandparent->getId(),
+            'configValues' => ['overridden-color' => ['value' => '#0000ff']],
+        ]);
+        $child = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'ChildTheme',
+            'parentThemeId' => $parent->getId(),
+        ]);
+
+        $this->mockThemeRepositorySearch(new ThemeCollection([$base, $grandparent, $parent, $child]));
+        $this->storefrontPluginRegistryMock->method('getConfigurations')->willReturn(new StorefrontPluginConfigurationCollection());
+
+        $configuration = $this->mergedConfigBuilder->getPlainThemeConfiguration($child->getId(), $this->context);
+
+        static::assertArrayHasKey('grandparent-color', $configuration['fields']);
+        static::assertSame('#ff0000', $configuration['fields']['grandparent-color']['value']);
+        // The nearer parent overrides its own ancestor.
+        static::assertSame('#0000ff', $configuration['fields']['overridden-color']['value']);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 Will be removed together with legacy theme labels
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testGetThemeConfigurationFieldStructureTranslatesFieldsOfTheWholeParentChain(): void
+    {
+        $base = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => StorefrontPluginRegistry::BASE_THEME_NAME,
+            'labels' => ['fields.shared-color' => 'Storefront label'],
+            'baseConfig' => ['fields' => ['shared-color' => ['type' => 'color', 'value' => '#000000']]],
+        ]);
+        $grandparent = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'GrandparentTheme',
+            'labels' => [
+                'fields.grandparent-color' => 'Grandparent label',
+                'fields.shared-color' => 'Grandparent shared label',
+            ],
+            'baseConfig' => [
+                'configInheritance' => ['@Storefront'],
+                'fields' => ['grandparent-color' => ['type' => 'color', 'value' => '#ff0000']],
+            ],
+        ]);
+        $parent = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'ParentTheme',
+            'parentThemeId' => $grandparent->getId(),
+            'labels' => ['fields.shared-color' => 'Parent shared label'],
+        ]);
+        $child = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'ChildTheme',
+            'parentThemeId' => $parent->getId(),
+        ]);
+
+        // The child comes first, as the lookup of the theme itself takes the first search result.
+        $this->mockThemeRepositorySearch(new ThemeCollection([$child, $base, $grandparent, $parent]));
+        $this->storefrontPluginRegistryMock->method('getConfigurations')->willReturn(new StorefrontPluginConfigurationCollection());
+
+        $config = $this->mergedConfigBuilder->getThemeConfigurationFieldStructure($child->getId(), $this->context, true);
+        $fields = $config['tabs']['default']['blocks']['default']['sections']['default']['fields'];
+
+        static::assertSame('Grandparent label', $fields['grandparent-color']['label']);
+        // Unchanged legacy precedence: the label of the farthest ancestor wins.
+        static::assertSame('Storefront label', $fields['shared-color']['label']);
+    }
+
     /**
      * @deprecated tag:v6.8.0 Will be removed, use testGetThemeConfigurationFieldStructure instead
      *

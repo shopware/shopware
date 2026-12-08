@@ -99,4 +99,57 @@ class DatabaseConfigLoaderTest extends TestCase
         static::assertArrayHasKey('bar', $config->getThemeConfig());
         static::assertSame('foo', $config->getThemeConfig()['bar']['value']);
     }
+
+    public function testItMergesTheWholeParentChainAncestorsFirstWhenNoThemeStoresConfigInheritance(): void
+    {
+        $context = Context::createDefaultContext();
+
+        $baseTheme = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => StorefrontPluginRegistry::BASE_THEME_NAME,
+            'baseConfig' => ['fields' => ['sw-color-brand-primary' => ['type' => 'color', 'value' => '#000000']]],
+        ]);
+        $grandparentTheme = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'GrandparentTheme',
+            'baseConfig' => [
+                'configInheritance' => ['@Storefront'],
+                'fields' => [
+                    'grandparent-color' => ['type' => 'color', 'value' => '#ff0000'],
+                    'overridden-color' => ['type' => 'color', 'value' => '#ff0000'],
+                ],
+            ],
+        ]);
+        // A theme.json without "config" stores no base config, so the chain is only known by parent_theme_id.
+        $parentTheme = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'ParentTheme',
+            'parentThemeId' => $grandparentTheme->getId(),
+            'configValues' => ['overridden-color' => ['value' => '#0000ff']],
+        ]);
+        $childTheme = (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => 'ChildTheme',
+            'parentThemeId' => $parentTheme->getId(),
+        ]);
+
+        $this->themeRepository->searches = [
+            new ThemeCollection([$childTheme]),
+            new ThemeCollection([$baseTheme, $grandparentTheme, $parentTheme, $childTheme]),
+        ];
+
+        $this->storefrontPluginRegistry
+            ->expects($this->atLeastOnce())
+            ->method('getConfigurations')
+            ->willReturn(new StorefrontPluginConfigurationCollection([new StorefrontPluginConfiguration('ChildTheme')]));
+
+        $themeConfig = $this->databaseConfigLoader->load($childTheme->getId(), $context)->getThemeConfig();
+
+        static::assertNotNull($themeConfig);
+        static::assertArrayHasKey('grandparent-color', $themeConfig['fields']);
+        static::assertSame('#ff0000', $themeConfig['fields']['grandparent-color']['value']);
+        // The nearer parent overrides its own ancestor.
+        static::assertSame('#0000ff', $themeConfig['fields']['overridden-color']['value']);
+        static::assertSame('#000000', $themeConfig['fields']['sw-color-brand-primary']['value']);
+    }
 }

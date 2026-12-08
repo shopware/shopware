@@ -53,6 +53,7 @@ Before an image is uploaded, the Administration reads its markings and sends the
 - IPTC XMP with `ExifReader`.
 
 Only these two standards are read.
+All manifests of the C2PA manifest store count, including those of the image's ingredients.
 If both an AI-generated and an AI-modified marking occur, the image is AI-generated.
 A failing detection never stops an upload; the image then has no AI origin.
 

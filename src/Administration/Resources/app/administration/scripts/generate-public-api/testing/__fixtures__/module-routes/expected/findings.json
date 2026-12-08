@@ -59,15 +59,15 @@
     },
     {
         "group": "Break",
-        "rule": "route_param_missing",
-        "explanation": "The path of the route sw.example.detail.base is now /sw/example/detail/:exampleId/base and no longer has the parameter id, so plugin code that opens the route with it passes a value that the route ignores.",
-        "fix": "keep the parameter id in the path of the route.",
-        "element": "module:sw-example/route:sw.example.detail.base",
+        "rule": "route_param_required",
+        "explanation": "The path of the route sw.example.detail is now /sw/example/detail/:exampleId and requires the parameter exampleId, so plugin code that opens the route without it fails with \"Missing required param\".",
+        "fix": "make the parameter exampleId optional with a ? after it.",
+        "element": "module:sw-example/route:sw.example.detail",
         "states": [
             "current",
             "major"
         ],
-        "at": "src/module/sw-example/index.js:27"
+        "at": "src/module/sw-example/index.js:18"
     },
     {
         "group": "Addition",

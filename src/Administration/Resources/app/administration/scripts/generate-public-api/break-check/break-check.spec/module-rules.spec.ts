@@ -8,41 +8,14 @@ import { buildModel } from '../../read/build-model';
 import type { SourceTree } from '../../source/source-tree';
 import { MAJOR, OPTIONS } from '../../testing/example-components';
 import { moduleFile, modulesTree, moduleTree, routesTree } from '../../testing/example-modules';
-import { classifyChanges, explainChanges } from '../break-check';
-import type { Finding } from '../finding';
+import { explainChanges } from '../break-check';
+import { check, DETAIL, DETAIL_TREE, detailRoute, INDEX, summary } from './modules';
 
 const NO_MODULE = modulesTree({});
 
 const MAJOR_FLAG = `Shopware.${MAJOR.replace('feature', 'Feature')}`;
 
-const INDEX = "index: { component: 'sw-example-list', path: 'index' }";
-
-const DETAIL = "detail: { component: 'sw-example-detail', path: 'detail/:id' }";
-
 const DEPRECATED = '/** @deprecated tag:v6.7.0 - Will be removed. */';
-
-/** A route with a child that has a child of its own. */
-const DETAIL_TREE = [
-    "detail: { component: 'sw-example-detail', path: 'detail/:id', children: {",
-    "    base: { component: 'sw-example-base', path: 'base', children: {",
-    "        deep: { component: 'sw-example-deep', path: 'deep' },",
-    '    } },',
-    '} }',
-].join('\n');
-
-function check(before: SourceTree, after: SourceTree): Finding[] {
-    return classifyChanges(buildModel(before, OPTIONS), buildModel(after, OPTIONS));
-}
-
-/** One line per finding: its group, its rule, its element and its flag states. */
-function summary(findings: Finding[]): string[] {
-    return findings.map(({ group, rule, element, states }) => `${group}  ${rule}  ${element}  ${states.join(', ')}`);
-}
-
-/** The example module with one route, written as its options besides the key. */
-function detailRoute(options: string): SourceTree {
-    return routesTree(INDEX, `detail: { ${options} }`);
-}
 
 function navigation(...entries: string[]): SourceTree {
     return moduleTree(`routes: { ${INDEX} }, navigation: [${entries.join(', ')}]`);
@@ -193,6 +166,18 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             ]);
         });
 
+        it('reports a route that moves to another module and is private there as a break, because plugins lose it', () => {
+            const after = modulesTree({
+                'sw-example': `routes: { ${INDEX} }`,
+                'sw-example-detail': `routePrefixName: 'sw.example', routePrefixPath: 'sw/example', routes: {\n/** @private */\n${DETAIL} }`,
+            });
+
+            expect(summary(check(routesTree(INDEX, DETAIL), after))).toEqual([
+                'Break  route_missing  module:sw-example/route:sw.example.detail  current, major',
+                'Addition  module_added  module:sw-example-detail  current, major',
+            ]);
+        });
+
         it('reports a removed private route of a public module as private', () => {
             const before = routesTree(INDEX, `/** @private */\n${DETAIL}`);
 
@@ -278,59 +263,6 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
                         'The route sw.example.index is now a top-level route and no longer a child of sw.example, ' +
                         'so it no longer renders inside the page of sw.example.',
                     fix: 'keep the route sw.example.index below sw.example.',
-                },
-            ]);
-        });
-
-        it.each([
-            ['removed', 'detail', 'the parameter id'],
-            ['renamed', 'detail/:exampleId', 'the parameter id'],
-        ])('reports a path parameter that is %s as a break', (_change, path, lost) => {
-            const before = detailRoute("component: 'sw-example-detail', path: 'detail/:id'");
-            const after = detailRoute(`component: 'sw-example-detail', path: '${path}'`);
-
-            expect(check(before, after)).toEqual([
-                {
-                    group: 'Break',
-                    rule: 'route_param_missing',
-                    element: 'module:sw-example/route:sw.example.detail',
-                    states: ['current', 'major'],
-                    explanation:
-                        `The path of the route sw.example.detail is now /sw/example/${path} and no longer has ${lost}, ` +
-                        'so plugin code that opens the route with it passes a value that the route ignores.',
-                    fix: `keep ${lost} in the path of the route.`,
-                    at: `${moduleFile('sw-example')}:5`,
-                },
-            ]);
-        });
-
-        it('reports the children of a route that loses a parameter, because their paths lose it too', () => {
-            const child = "children: { base: { component: 'sw-example-base', path: 'base' } }";
-            const before = detailRoute(`component: 'sw-example-detail', path: 'detail/:id', ${child}`);
-            const after = detailRoute(`component: 'sw-example-detail', path: 'detail', ${child}`);
-
-            expect(summary(check(before, after))).toEqual([
-                'Break  route_param_missing  module:sw-example/route:sw.example.detail  current, major',
-                'Break  route_param_missing  module:sw-example/route:sw.example.detail.base  current, major',
-            ]);
-        });
-
-        it.each([
-            ['a static part that changes', 'show/:id'],
-            ['a new parameter', 'detail/:id/:tab'],
-            ['a parameter that becomes optional', 'detail/:id?'],
-        ])('mentions %s in the path as an info, because the route still takes what plugin code passes', (_change, path) => {
-            const before = detailRoute("component: 'sw-example-detail', path: 'detail/:id'");
-            const after = detailRoute(`component: 'sw-example-detail', path: '${path}'`);
-
-            expect(check(before, after)).toMatchObject([
-                {
-                    group: 'Info',
-                    rule: 'route_path_changed',
-                    element: 'module:sw-example/route:sw.example.detail',
-                    explanation:
-                        `The path of the route sw.example.detail changed from /sw/example/detail/:id to /sw/example/${path}, ` +
-                        'so links and bookmarks with the old path no longer open it.',
                 },
             ]);
         });

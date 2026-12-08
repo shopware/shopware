@@ -278,6 +278,19 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
             expect(checkComponents(before, { 'sw-example-panel': offering })).toEqual([]);
         });
 
+        it('reports nothing when another component takes over a data set below an @private comment, which extensions still reach', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': offeringNothing };
+            const after = {
+                'sw-example-card': offeringNothing,
+                'sw-example-panel': {
+                    template: offering.template,
+                    ...publishing('/** @private */', publish('sw-example__item')),
+                },
+            };
+
+            expect(checkComponents(before, after)).toEqual([]);
+        });
+
         /**
          * An extension's content left the page of a component that dropped a position identifier, as long as
          * another component still offered it.

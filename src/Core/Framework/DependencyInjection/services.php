@@ -16,7 +16,10 @@ use Shopware\Core\Framework\Adapter\Cache\Http\CacheStateValidator;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheStore;
 use Shopware\Core\Framework\Adapter\Cache\Http\HttpCacheKeyGenerator;
 use Shopware\Core\Framework\Adapter\Cache\RedisConnectionFactory;
+use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyCache;
+use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyServiceFactory;
 use Shopware\Core\Framework\Adapter\Command\S3FilesystemVisibilityCommand;
+use Shopware\Core\Framework\Adapter\Database\MySQLFactory;
 use Shopware\Core\Framework\Adapter\Database\ReplicaConnectionResetter;
 use Shopware\Core\Framework\Adapter\Kernel\EnvIntOrNullProcessor;
 use Shopware\Core\Framework\Adapter\Kernel\HttpCacheKernel;
@@ -42,7 +45,9 @@ use Shopware\Core\Framework\Adapter\Twig\Filter\CurrencyFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\EmailIdnTwigFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\LeadingSpacesFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\ReplaceRecursiveFilter;
+use Shopware\Core\Framework\Adapter\Twig\HierarchyAwareLoader;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\SecurityExtension;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
@@ -114,6 +119,7 @@ use Shopware\Core\Framework\Routing\Validation\RouteBlocklistService;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Store\InAppPurchase;
 use Shopware\Core\Framework\Struct\Serializer\StructNormalizer;
+use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Util\Backtrace\BacktraceCollector;
 use Shopware\Core\Framework\Util\HtmlPurifierConfigProvider;
@@ -157,6 +163,7 @@ use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Runtime\Runner\Symfony\HttpKernelRunner;
 use Symfony\Component\Runtime\Runner\Symfony\ResponseRunner;
@@ -167,6 +174,8 @@ use Twig\Extra\String\StringExtension;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_locator;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
@@ -191,6 +200,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         'storefront' => '',
         'installer' => '',
     ]);
+
+    $parameters->set('shopware.security.private_media_csp', 'script-src \'none\'; object-src \'none\'; frame-src \'none\'; base-uri \'none\'; form-action \'none\'');
 
     $parameters->set('shopware_http_cache_enabled_default', 1);
     $parameters->set('shopware.http.cache.enabled', env('SHOPWARE_HTTP_CACHE_ENABLED')->default('shopware_http_cache_enabled_default'));
@@ -290,16 +301,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('shopware.migration_source');
 
+    $services->set('doctrine.dbal.migration_connection', Connection::class)
+        ->public()
+        ->factory([MySQLFactory::class, 'createMigrationConnection'])
+        ->args([service(Connection::class)]);
+
     $services->set(MigrationRuntime::class)
         ->args([
-            service(Connection::class),
+            service('doctrine.dbal.migration_connection'),
             service('logger'),
         ]);
 
     $services->set(MigrationCollectionLoader::class)
         ->public()
         ->args([
-            service(Connection::class),
+            service('doctrine.dbal.migration_connection'),
             service(MigrationRuntime::class),
             service('logger'),
             tagged_iterator('shopware.migration_source'),
@@ -307,7 +323,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(MigrationInfo::class)
         ->args([
-            service(Connection::class),
+            service('doctrine.dbal.migration_connection'),
         ]);
 
     $services->set(CreateMigrationCommand::class)
@@ -410,6 +426,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(DomainResolver::class)
         ->args([
+            service(LabelMappingRegistry::class),
             service(EntityGroupResolver::class),
         ]);
 
@@ -489,6 +506,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service('shopware.filesystem.translation'),
             service('filesystem'),
+            service('shopware.filesystem.private'),
         ]);
 
     $services->set(SnippetController::class)
@@ -523,6 +541,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(TranslationLoader::class),
             service('shopware.filesystem.translation'),
             service(StorefrontSnippetStorage::class),
+            service('shopware.filesystem.private'),
         ]);
 
     $services->set(AppSnippetFileLoader::class)
@@ -575,8 +594,24 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('twig'),
             service('twig.loader'),
             param('twig.cache'),
+            service(CurrentNamespaceHierarchy::class),
+            service(TemplateScopeDetector::class),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(CurrentNamespaceHierarchy::class)
+        ->args([
             service(NamespaceHierarchyBuilder::class),
             service(TemplateScopeDetector::class),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(HierarchyAwareLoader::class)
+        ->decorate('twig.loader')
+        ->args([
+            service(HierarchyAwareLoader::class . '.inner'),
+            service(CurrentNamespaceHierarchy::class),
+            service_closure('twig'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 
@@ -965,8 +1000,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.http_cache.reverse_proxy.enabled'),
         ]);
 
-    $services->set(CacheStore::class)
+    $services->set(CacheStore::class, StoreInterface::class)
         ->public()
+        ->factory([ReverseProxyServiceFactory::class, 'createStore'])
+        ->args([
+            param('shopware.http_cache.reverse_proxy.enabled'),
+            service_locator([
+                ReverseProxyServiceFactory::DEFAULT_STORE => service('shopware.http_cache.store.default'),
+                ReverseProxyServiceFactory::REVERSE_PROXY_STORE => service(ReverseProxyCache::class),
+            ]),
+        ]);
+
+    $services->set('shopware.http_cache.store.default', CacheStore::class)
         ->args([
             service('cache.http'),
             service(CacheStateValidator::class)->nullOnInvalid(),

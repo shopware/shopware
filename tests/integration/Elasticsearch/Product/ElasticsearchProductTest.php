@@ -192,8 +192,8 @@ class ElasticsearchProductTest extends TestCase
             ->getContainer()
             ->get(Connection::class);
 
+        $connection->executeStatement('DROP TABLE IF EXISTS `extended_product`');
         $connection->executeStatement('
-            DROP TABLE IF EXISTS `extended_product`;
             CREATE TABLE `extended_product` (
                 `id` BINARY(16) NOT NULL,
                 `name` VARCHAR(255) NULL,
@@ -1769,8 +1769,6 @@ class ElasticsearchProductTest extends TestCase
 
     public function testNegativXorQuery(): void
     {
-        $data = self::$indexedIds;
-
         try {
             $searcher = $this->createEntitySearcher();
 
@@ -2148,6 +2146,30 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    public function testPriceSortingInCurrencyWithoutIndexedPrice(): void
+    {
+        $ids = self::$indexedIds;
+
+        try {
+            $expected = array_values($ids->getList(['v.4.1', 'p.1', 'v.4.2', 'v.2.2', 'v.2.1', 'p.5', 'v.6.1']));
+
+            $context = new Context(new SystemSource(), [], Uuid::randomHex(), [Defaults::LANGUAGE_SYSTEM]);
+
+            $criteria = new Criteria($expected);
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $criteria->addSorting(new FieldSorting('product.price', FieldSorting::ASCENDING));
+            $criteria->addSorting(new FieldSorting('product.autoIncrement', FieldSorting::ASCENDING));
+
+            $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $context);
+
+            static::assertEqualsCanonicalizing($expected, array_values($result->getIds()));
+        } catch (\Exception $e) {
+            $this->tearDown();
+
+            throw $e;
+        }
+    }
+
     public function testCheapestPriceAggregation(): void
     {
         $ids = self::$indexedIds;
@@ -2504,8 +2526,6 @@ class ElasticsearchProductTest extends TestCase
 
     public function testCustomFieldsGetMapped(): void
     {
-        $ids = self::$indexedIds;
-
         $mapping = $this->definition->getMapping($this->context);
 
         $languages = $this->languageRepository->searchIds(new Criteria(), $this->context)->getIds();
@@ -2731,8 +2751,6 @@ class ElasticsearchProductTest extends TestCase
 
     public function testFetchFloatedCustomFieldIds(): void
     {
-        $ids = self::$indexedIds;
-
         $context = $this->context;
 
         try {
@@ -2815,7 +2833,7 @@ class ElasticsearchProductTest extends TestCase
         static::assertTrue($result->has('manufacturer'));
         static::assertInstanceOf(EntityResult::class, $result->get('manufacturer'));
         $agg = $result->get('manufacturer');
-        static::assertNotEmpty($agg->getEntities());
+        static::assertNotCount(0, $agg->getEntities());
 
         $criteria = new Criteria();
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
@@ -2828,7 +2846,7 @@ class ElasticsearchProductTest extends TestCase
         static::assertInstanceOf(EntityResult::class, $result->get('manufacturer'));
 
         $agg = $result->get('manufacturer');
-        static::assertEmpty($agg->getEntities());
+        static::assertCount(0, $agg->getEntities());
     }
 
     public function testVariantListingConfigShouldIndexMainProductWhenDisplayParentIsTrue(): void

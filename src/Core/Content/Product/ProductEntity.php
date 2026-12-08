@@ -11,6 +11,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsCollection;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductFeatureSet\ProductFeatureSetEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerEntity;
@@ -69,6 +70,12 @@ class ProductEntity extends Entity implements \Stringable
     protected ?int $guaranteeMonths = null;
 
     protected ?bool $guaranteeConfirmed = null;
+
+    protected ?string $guaranteeTermsMediaId = null;
+
+    protected ?MediaEntity $guaranteeTermsMedia = null;
+
+    protected ?string $guaranteeTermsUrl = null;
 
     protected ?string $ean = null;
 
@@ -262,6 +269,8 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?ProductDownloadCollection $downloads = null;
 
+    protected ?ProductDocumentCollection $documents = null;
+
     protected ?string $openGraphMediaId = null;
 
     protected ?MediaEntity $openGraphMedia = null;
@@ -386,6 +395,36 @@ class ProductEntity extends Entity implements \Stringable
     public function setGuaranteeConfirmed(bool $guaranteeConfirmed): void
     {
         $this->guaranteeConfirmed = $guaranteeConfirmed;
+    }
+
+    public function getGuaranteeTermsMediaId(): ?string
+    {
+        return $this->guaranteeTermsMediaId;
+    }
+
+    public function setGuaranteeTermsMediaId(?string $guaranteeTermsMediaId): void
+    {
+        $this->guaranteeTermsMediaId = $guaranteeTermsMediaId;
+    }
+
+    public function getGuaranteeTermsMedia(): ?MediaEntity
+    {
+        return $this->guaranteeTermsMedia;
+    }
+
+    public function setGuaranteeTermsMedia(?MediaEntity $guaranteeTermsMedia): void
+    {
+        $this->guaranteeTermsMedia = $guaranteeTermsMedia;
+    }
+
+    public function getGuaranteeTermsUrl(): ?string
+    {
+        return $this->guaranteeTermsUrl;
+    }
+
+    public function setGuaranteeTermsUrl(?string $guaranteeTermsUrl): void
+    {
+        $this->guaranteeTermsUrl = $guaranteeTermsUrl;
     }
 
     public function getEan(): ?string
@@ -1290,6 +1329,16 @@ class ProductEntity extends Entity implements \Stringable
     public function setDownloads(ProductDownloadCollection $downloads): void
     {
         $this->downloads = $downloads;
+    }
+
+    public function getDocuments(): ?ProductDocumentCollection
+    {
+        return $this->documents;
+    }
+
+    public function setDocuments(ProductDocumentCollection $documents): void
+    {
+        $this->documents = $documents;
     }
 
     /**

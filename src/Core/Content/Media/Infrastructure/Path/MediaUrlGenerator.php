@@ -34,7 +34,7 @@ class MediaUrlGenerator extends AbstractMediaUrlGenerator
             }
 
             if ($value->updatedAt !== null) {
-                $url .= '?ts=' . $value->updatedAt->getTimestamp();
+                $url .= (str_contains($url, '?') ? '&' : '?') . 'ts=' . $value->updatedAt->getTimestamp();
             }
 
             $urls[$key] = $url;
@@ -45,7 +45,7 @@ class MediaUrlGenerator extends AbstractMediaUrlGenerator
 
     private function encodeFilePath(string $filePath): string
     {
-        if (!Feature::isActive('v6.8.0.0')) {
+        if (!Feature::isActive('MEDIA_URL_PATH_ENCODING')) {
             return $filePath;
         }
 

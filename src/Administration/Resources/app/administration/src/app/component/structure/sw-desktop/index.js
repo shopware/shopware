@@ -12,7 +12,12 @@ const { hasOwnProperty } = Shopware.Utils.object;
 export default {
     template,
 
-    inject: ['shopIdChangeService', 'userActivityApiService', 'snackbarService'],
+    inject: [
+        'shopIdChangeService',
+        'userActivityApiService',
+        'snackbarService',
+        'acl',
+    ],
 
     shortcuts: {
         CT: 'onCycleTheme',
@@ -44,6 +49,10 @@ export default {
 
         showUsageDataConsentModalDataProvider() {
             return !this.isShopIdCheckPending && this.shopIdCheck === null;
+        },
+
+        showWrongAppUrlModal() {
+            return !this.isShopIdCheckPending && this.shopIdCheck === null && this.acl.isAdmin();
         },
     },
 

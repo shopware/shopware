@@ -5,128 +5,154 @@
 
     {% block layout_header_navigation %}
         <div class="row align-items-center header-row">
-            {% block layout_header_logo %}
-                <div class="col-12 col-lg-auto header-logo-col pb-sm-2 my-3 m-lg-0">
-                    {% sw_include '@Storefront/storefront/layout/header/logo.html.twig' %}
-                </div>
-            {% endblock %}
+            {% set logoColumnCls = 'col-12 col-lg-auto pb-sm-2 my-3 m-lg-0' %}
+            {% set searchColumnCls = 'col-12 col-sm order-2 order-sm-1' %}
+            {% set actionsColumnCls = 'col-12 col-sm-auto order-1 order-sm-2' %}
 
-            {% block layout_header_search %}
-                <div class="col-12 order-2 col-sm order-sm-1 header-search-col">
-                    <div class="row">
-                        <div class="col-sm-auto d-none d-sm-block d-lg-none">
-                            {% block layout_header_navigation_toggle_tablet %}
-                                <div class="nav-main-toggle">
-                                    {% block layout_header_navigation_toggle_tablet_button %}
-                                        <button
-                                            class="btn nav-main-toggle-btn header-actions-btn"
-                                            type="button"
-                                            data-off-canvas-menu="true"
-                                            aria-label="{{ 'general.menuLink'|trans|striptags }}"
-                                        >
-                                            {% block layout_header_navigation_toggle_tablet_button_icon %}
-                                                {% sw_icon 'stack' %}
+            {% block layout_header_row %}
+                {% block layout_header_logo %}
+                    <div class="header-logo-col {{ logoColumnCls }}">
+                        {% sw_include '@Storefront/storefront/layout/header/logo.html.twig' %}
+                    </div>
+                {% endblock %}
+
+                {% block layout_header_search %}
+                    <div class="header-search-col {{ searchColumnCls }}">
+                        <div class="row">
+                            {% block layout_header_search_row %}
+                                <div class="col-sm-auto d-none d-sm-block d-lg-none">
+                                    {% block layout_header_navigation_toggle_tablet %}
+                                        <div class="nav-main-toggle">
+                                            {% block layout_header_navigation_toggle_tablet_button %}
+                                                <button
+                                                    class="btn nav-main-toggle-btn header-actions-btn"
+                                                    type="button"
+                                                    data-off-canvas-menu="true"
+                                                    aria-label="{{ 'general.menuLink'|trans|striptags }}"
+                                                >
+                                                    {% block layout_header_navigation_toggle_tablet_button_icon %}
+                                                        {% sw_icon 'stack' %}
+                                                    {% endblock %}
+                                                </button>
                                             {% endblock %}
-                                        </button>
+                                        </div>
+                                    {% endblock %}
+                                </div>
+                                <div class="col">
+                                    {% block layout_header_search_include %}
+                                        {% sw_include '@Storefront/storefront/layout/header/search.html.twig' %}
                                     {% endblock %}
                                 </div>
                             {% endblock %}
                         </div>
-                        <div class="col">
-                            {% sw_include '@Storefront/storefront/layout/header/search.html.twig' %}
-                        </div>
                     </div>
-                </div>
-            {% endblock %}
+                {% endblock %}
 
-            {% block layout_header_actions %}
-                <div class="col-12 order-1 col-sm-auto order-sm-2 header-actions-col">
-                    <div class="row g-0">
-                        {% block layout_header_navigation_toggle %}
-                            <div class="col d-sm-none">
-                                <div class="menu-button">
-                                    {% block layout_header_navigation_toggle_button %}
-                                        <button
-                                            class="btn nav-main-toggle-btn header-actions-btn"
-                                            type="button"
-                                            data-off-canvas-menu="true"
-                                            aria-label="{{ 'general.menuLink'|trans|striptags }}"
-                                        >
-                                            {% block layout_header_navigation_toggle_button_icon %}
-                                                {% sw_icon 'stack' %}
+                {% block layout_header_actions %}
+                    <div class="header-actions-col {{ actionsColumnCls }}">
+                        <div class="row g-0">
+                            {% block layout_header_action_columns %}
+                                {% block layout_header_navigation_toggle %}
+                                    <div class="col d-sm-none">
+                                        <div class="menu-button">
+                                            {% block layout_header_navigation_toggle_button %}
+                                                <button
+                                                    class="btn nav-main-toggle-btn header-actions-btn"
+                                                    type="button"
+                                                    data-off-canvas-menu="true"
+                                                    aria-label="{{ 'general.menuLink'|trans|striptags }}"
+                                                >
+                                                    {% block layout_header_navigation_toggle_button_icon %}
+                                                        {% sw_icon 'stack' %}
+                                                    {% endblock %}
+                                                </button>
                                             {% endblock %}
-                                        </button>
-                                    {% endblock %}
-                                </div>
-                            </div>
-                        {% endblock %}
-
-                        {% block layout_header_search_toggle %}
-                            <div class="col-auto d-sm-none">
-                                <div class="search-toggle">
-                                    <button class="btn header-actions-btn search-toggle-btn js-search-toggle-btn collapsed"
-                                            type="button"
-                                            data-bs-toggle="collapse"
-                                            data-bs-target="#searchCollapse"
-                                            aria-expanded="false"
-                                            aria-controls="searchCollapse"
-                                            aria-label="{{ 'header.searchButton'|trans|striptags }}">
-                                        {% sw_icon 'search' %}
-                                    </button>
-                                </div>
-                            </div>
-                        {% endblock %}
-
-                        {% if config('core.cart.wishlistEnabled') %}
-                            {% block layout_header_actions_wishlist %}
-                                <div class="col-auto">
-                                    <div class="header-wishlist">
-                                        <a class="btn header-wishlist-btn header-actions-btn"
-                                           href="{{ path('frontend.wishlist.page') }}"
-                                           title="{{ 'header.wishlist'|trans|striptags }}"
-                                           aria-labelledby="wishlist-basket-live-area"
-                                        >
-                                            {% sw_include '@Storefront/storefront/layout/header/actions/wishlist-widget.html.twig' %}
-                                        </a>
+                                        </div>
                                     </div>
-                                </div>
+                                {% endblock %}
+
+                                {% block layout_header_search_toggle %}
+                                    <div class="col-auto d-sm-none">
+                                        <div class="search-toggle">
+                                            {% block layout_header_search_toggle_button %}
+                                                <button class="btn header-actions-btn search-toggle-btn js-search-toggle-btn collapsed"
+                                                        type="button"
+                                                        data-bs-toggle="collapse"
+                                                        data-bs-target="#searchCollapse"
+                                                        aria-expanded="false"
+                                                        aria-controls="searchCollapse"
+                                                        aria-label="{{ 'header.searchButton'|trans|striptags }}">
+                                                    {% block layout_header_search_toggle_button_icon %}
+                                                        {% sw_icon 'search' %}
+                                                    {% endblock %}
+                                                </button>
+                                            {% endblock %}
+                                        </div>
+                                    </div>
+                                {% endblock %}
+
+                                {% if config('core.cart.wishlistEnabled') %}
+                                    {% block layout_header_actions_wishlist %}
+                                        <div class="col-auto">
+                                            <div class="header-wishlist">
+                                                {% block layout_header_actions_wishlist_button %}
+                                                    <a class="btn header-wishlist-btn header-actions-btn"
+                                                        href="{{ path('frontend.wishlist.page') }}"
+                                                        title="{{ 'header.wishlist'|trans|striptags }}"
+                                                        aria-labelledby="wishlist-basket-live-area"
+                                                    >
+                                                        {% block layout_header_actions_wishlist_include %}
+                                                            {% sw_include '@Storefront/storefront/layout/header/actions/wishlist-widget.html.twig' %}
+                                                        {% endblock %}
+                                                    </a>
+                                                {% endblock %}
+                                            </div>
+                                        </div>
+                                    {% endblock %}
+                                {% endif %}
+
+                                {% block layout_header_actions_account %}
+                                    <div class="col-auto">
+                                        <div class="account-menu">
+                                            {% block layout_header_actions_account_include %}
+                                                {% sw_include '@Storefront/storefront/layout/header/actions/account-widget.html.twig' %}
+                                            {% endblock %}
+                                        </div>
+                                    </div>
+                                {% endblock %}
+
+                                {% set offcanvasCartOptions = {
+                                    autoFocus: true
+                                } %}
+
+                                {% block layout_header_actions_cart %}
+                                    <div class="col-auto">
+                                        <div
+                                            class="header-cart"
+                                            data-off-canvas-cart="true"
+                                            data-off-canvas-cart-options="{{ offcanvasCartOptions|json_encode }}"
+                                        >
+                                            {% block layout_header_actions_cart_button %}
+                                                <a
+                                                    class="btn header-cart-btn header-actions-btn"
+                                                    href="{{ path('frontend.checkout.cart.page') }}"
+                                                    data-cart-widget="true"
+                                                    title="{{ 'checkout.cartTitle'|trans|striptags }}"
+                                                    aria-labelledby="cart-widget-aria-label"
+                                                    aria-haspopup="dialog"
+                                                >
+                                                    {% block layout_header_actions_cart_button_icon %}
+                                                        {% sw_include '@Storefront/storefront/layout/header/actions/cart-widget.html.twig' %}
+                                                    {% endblock %}
+                                                </a>
+                                            {% endblock %}
+                                        </div>
+                                    </div>
+                                {% endblock %}
                             {% endblock %}
-                        {% endif %}
-
-                        {% block layout_header_actions_account %}
-                            <div class="col-auto">
-                                <div class="account-menu">
-                                    {% sw_include '@Storefront/storefront/layout/header/actions/account-widget.html.twig' %}
-                                </div>
-                            </div>
-                        {% endblock %}
-
-                        {% set offcanvasCartOptions = {
-                            autoFocus: true
-                        } %}
-
-                        {% block layout_header_actions_cart %}
-                            <div class="col-auto">
-                                <div
-                                    class="header-cart"
-                                    data-off-canvas-cart="true"
-                                    data-off-canvas-cart-options="{{ offcanvasCartOptions|json_encode }}"
-                                >
-                                    <a
-                                        class="btn header-cart-btn header-actions-btn"
-                                        href="{{ path('frontend.checkout.cart.page') }}"
-                                        data-cart-widget="true"
-                                        title="{{ 'checkout.cartTitle'|trans|striptags }}"
-                                        aria-labelledby="cart-widget-aria-label"
-                                        aria-haspopup="dialog"
-                                    >
-                                        {% sw_include '@Storefront/storefront/layout/header/actions/cart-widget.html.twig' %}
-                                    </a>
-                                </div>
-                            </div>
-                        {% endblock %}
+                        </div>
                     </div>
-                </div>
+                {% endblock %}
             {% endblock %}
         </div>
     {% endblock %}

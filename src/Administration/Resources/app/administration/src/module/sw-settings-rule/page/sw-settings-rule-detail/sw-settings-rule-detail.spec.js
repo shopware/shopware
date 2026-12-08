@@ -464,6 +464,11 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
         expect(conditionRepositoryMock.search).toHaveBeenCalledTimes(0);
     });
 
+    /**
+     * Accumulated id filters made the duplicated rule load forever.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16541
+     */
     it('should search only by the current rule id when the route id changes', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -576,7 +581,7 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
             }),
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent({ name: 'mt-tabs' }).props('items')).toEqual([
             {
@@ -712,7 +717,6 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
         const wrapper = await createWrapper();
         await wrapper.setData(conditionTreeMock);
         await flushPromises();
-        await wrapper.vm.$nextTick();
 
         const conditions = {
             ...conditionTreeMock,

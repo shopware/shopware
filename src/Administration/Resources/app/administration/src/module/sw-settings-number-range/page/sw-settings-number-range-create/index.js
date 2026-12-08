@@ -32,7 +32,7 @@ export default {
         productNumberRangeCriteria() {
             const criteria = new Criteria(1, 1);
 
-            criteria.addAssociation('type');
+            criteria.setTotalCountMode(0);
             criteria.addFilter(
                 Criteria.multi('and', [
                     Criteria.equals('type.global', true),
@@ -102,9 +102,13 @@ export default {
             this.$super('onSave');
         },
 
+        checkPatternCollision() {
+            return Promise.resolve();
+        },
+
         async getProductNumberRanges() {
-            this.numberRangeRepository.search(this.productNumberRangeCriteria).then((items) => {
-                this.hasProductNumberRange = !!items.total;
+            this.numberRangeRepository.searchIds(this.productNumberRangeCriteria).then((items) => {
+                this.hasProductNumberRange = items.data.length > 0;
             });
         },
 
@@ -112,7 +116,15 @@ export default {
             this.isShowProductWarning = numberRange && numberRange.technicalName === 'product';
             this.numberRange.global = this.isShowProductWarning;
 
-            this.loadSalesChannels();
+            // @deprecated tag:v6.8.0 - Will be removed, `loadSalesChannels()` is replaced by `buildSelectedSalesChannelsCollection()`
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.loadSalesChannels();
+                });
+                return;
+            }
+
+            this.buildSelectedSalesChannelsCollection();
         },
     },
 };

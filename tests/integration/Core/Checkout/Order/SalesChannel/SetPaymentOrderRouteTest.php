@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Order\SalesChannel;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -14,6 +15,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStat
 use Shopware\Core\Checkout\Order\Event\OrderPaymentMethodChangedCriteriaEvent;
 use Shopware\Core\Checkout\Order\Event\OrderPaymentMethodChangedEvent;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
+use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -87,7 +89,7 @@ class SetPaymentOrderRouteTest extends TestCase
         $response = $this->browser->getResponse();
 
         $contextToken = $response->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN) ?? '';
-        static::assertNotEmpty($contextToken);
+        static::assertNotSame('', $contextToken);
 
         $this->browser->setServerParameter('HTTP_SW_CONTEXT_TOKEN', $contextToken);
 
@@ -381,6 +383,114 @@ class SetPaymentOrderRouteTest extends TestCase
 
         // The order must not have gained a transaction for the disallowed method.
         static::assertCount(1, $this->getTransactions($orderId));
+    }
+
+    /**
+     * @param array<string, mixed> $promotionRules
+     */
+    #[DataProvider('paymentBoundPromotionProvider')]
+    public function testSetPaymentMethodWithPaymentBoundPromotionOtherPaymentMethod(array $promotionRules): void
+    {
+        $orderId = $this->ids->get('order-1');
+        $this->addPaymentBoundPromotion($orderId, $promotionRules);
+
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/order/payment',
+                [
+                    'orderId' => $orderId,
+                    'paymentMethodId' => $this->getAvailablePaymentMethodId(1),
+                ]
+            );
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $this->browser->getResponse()->getStatusCode());
+        static::assertCount(1, $this->getTransactions($orderId));
+    }
+
+    public function testSetPaymentMethodWithPaymentBoundPromotionSamePaymentMethod(): void
+    {
+        $this->addPaymentBoundPromotion($this->ids->get('order-1'), ['cartRules' => [self::paymentMethodRule(self::paymentMethodCondition())]]);
+
+        $this->sendValidRequest($this->ids->get('order-1'), $this->getAvailablePaymentMethodId());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function paymentBoundPromotionProvider(): iterable
+    {
+        yield 'condition in containers of a cart rule' => [['cartRules' => [self::paymentMethodRule(self::paymentMethodCondition())]]];
+        yield 'condition at the root of a cart rule' => [['cartRules' => [self::paymentMethodRule([['type' => 'paymentMethod', 'value' => ['operator' => '=', 'paymentMethodIds' => [Uuid::randomHex()]]]])]]];
+        yield 'condition in an advanced discount rule' => [['discounts' => [[
+            'scope' => PromotionDiscountEntity::SCOPE_CART,
+            'type' => PromotionDiscountEntity::TYPE_PERCENTAGE,
+            'value' => 10.0,
+            'considerAdvancedRules' => true,
+            'discountRules' => [self::paymentMethodRule(self::paymentMethodCondition())],
+        ]]]];
+        yield 'condition in a set group rule' => [['useSetGroups' => true, 'setgroups' => [[
+            'packagerKey' => 'COUNT',
+            'sorterKey' => 'PRICE_ASC',
+            'value' => 1.0,
+            'setGroupRules' => [self::paymentMethodRule(self::paymentMethodCondition())],
+        ]]]];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $conditions
+     *
+     * @return array<string, mixed>
+     */
+    private static function paymentMethodRule(array $conditions): array
+    {
+        return [
+            'name' => 'Payment method rule',
+            'priority' => 1,
+            'conditions' => $conditions,
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function paymentMethodCondition(): array
+    {
+        return [[
+            'type' => 'orContainer',
+            'children' => [[
+                'type' => 'andContainer',
+                'children' => [[
+                    'type' => 'paymentMethod',
+                    'value' => ['operator' => '=', 'paymentMethodIds' => [Uuid::randomHex()]],
+                ]],
+            ]],
+        ]];
+    }
+
+    /**
+     * @param array<string, mixed> $promotionRules
+     */
+    private function addPaymentBoundPromotion(string $orderId, array $promotionRules): void
+    {
+        static::getContainer()->get('promotion.repository')->create([[
+            'id' => $this->ids->get('voucherA'),
+            'name' => 'Prepayment discount',
+            'active' => true,
+            'useCodes' => false,
+            ...$promotionRules,
+        ]], Context::createDefaultContext());
+
+        static::getContainer()->get('order_line_item.repository')->create([[
+            'orderId' => $orderId,
+            'identifier' => 'payment-bound-promotion',
+            'type' => LineItem::PROMOTION_LINE_ITEM_TYPE,
+            'quantity' => 1,
+            'label' => 'Prepayment discount',
+            'payload' => ['promotionId' => $this->ids->get('voucherA')],
+            'price' => new CalculatedPrice(-1, -1, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            'priceDefinition' => new QuantityPriceDefinition(-1, new TaxRuleCollection()),
+        ]], Context::createDefaultContext());
     }
 
     private function createOrder(string $customerId): string

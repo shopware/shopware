@@ -3,6 +3,7 @@
 namespace Shopware\Storefront\Controller;
 
 use Shopware\Core\Checkout\Cart\Address\Error\AddressErrorInterface;
+use Shopware\Core\Checkout\Cart\Address\Error\VatIdMissingError;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Error\ErrorRoute;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
@@ -137,10 +138,16 @@ abstract class StorefrontController extends AbstractController
             return $this->redirectToRoute('frontend.home.page', $params);
         }
 
-        if (RequestParamHelper::get($request, 'forwardTo')) {
+        $forwardTo = RequestParamHelper::get($request, 'forwardTo');
+
+        if ($forwardTo) {
             $params = $this->decodeParam($request, 'forwardParameters');
 
-            return $this->forwardToRoute(RequestParamHelper::get($request, 'forwardTo'), [], $params);
+            if (\is_string($forwardTo)) {
+                return $this->forwardToRoute($forwardTo, [], $params);
+            }
+
+            return $this->forwardToRoute('frontend.home.page', [], $params);
         }
 
         return new Response();
@@ -202,11 +209,7 @@ abstract class StorefrontController extends AbstractController
             }
         }
 
-        if ($params === null || \is_numeric($params)) {
-            $params = [];
-        }
-
-        return $params;
+        return \is_array($params) ? $params : [];
     }
 
     protected function addCartErrors(Cart $cart, ?\Closure $filter = null): void
@@ -256,6 +259,12 @@ abstract class StorefrontController extends AbstractController
                     $parameters['%url%'] = $this->generateUrl('frontend.account.address.edit.page', [
                         'addressId' => $error->getAddressId(),
                         'redirectTo' => $request?->attributes->get('_route'),
+                    ]);
+                }
+
+                if ($error instanceof VatIdMissingError) {
+                    $parameters['%url%'] = $this->generateUrl('frontend.account.profile.page', [
+                        'redirectTo' => 'frontend.checkout.confirm.page',
                     ]);
                 }
 

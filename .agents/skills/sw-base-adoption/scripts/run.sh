@@ -751,6 +751,24 @@ teardown() {
     [ "$(q '.items[] | select(.class == "gate") | .detail')" = phpstan ]
 }
 
+@test "a release note and an upgrade note are release-note items and a changelog is none" {
+    put README.md 'readme'
+    commit_all init
+    git branch feature
+    put RELEASE_INFO-6.7.md 'entry'
+    put UPGRADE-6.7.md 'upgrade'
+    put CHANGELOG.md 'changelog'
+    commit_all 'base: release notes'
+    git checkout -q feature
+    put docs/notes.txt 'branch notes'
+    commit_all 'branch: notes'
+
+    run_json --base trunk --head feature
+    [ "$(q '[.items[] | select(.class == "release-note") | .path] | join(",")')" = RELEASE_INFO-6.7.md,UPGRADE-6.7.md ]
+    [ "$(q '[.items[] | select(.class == "release-note")] | length')" = 2 ]
+    [ "$(q '[.items[] | select(.path == "CHANGELOG.md")] | length')" = 0 ]
+}
+
 @test "harvest writes no item for an unclassified path" {
     build_story
 

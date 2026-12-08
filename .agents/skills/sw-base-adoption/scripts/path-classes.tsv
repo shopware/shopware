@@ -16,6 +16,7 @@ gate	*	^(.*/)?tsconfig[^/]*\.json$	TypeScript configuration
 bc-convention	*	^src/Core/Framework/Deprecation/	deprecation and BC attributes
 bc-convention	*	^\.bc-exclude\.php$	BC checker exclusions
 none	*	^\.agents/skills/[^/]+/(tests|scripts)/	skill tests and scripts are no guideline
+release-note	*	^(RELEASE_INFO|UPGRADE)-[^/]*\.md$	release and upgrade notes
 guideline	*	^adr/	architecture decision records
 guideline	*	^coding-guidelines/	coding guidelines
 guideline	*	^(.*/)?AGENTS\.md$	agent instructions

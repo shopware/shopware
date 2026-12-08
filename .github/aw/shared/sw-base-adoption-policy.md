@@ -16,7 +16,7 @@ Never drop a candidate because no observable defect follows from it.
 
 - The move happened inside the audited range.
   A rule that held with the same meaning at the range start, or a commit that only moves, reformats or rewords a rule, is no move.
-- A pattern is a rule for authors, an enforced lint or analysis rule, or a migration that the base applied to its own code or declared as the required form.
+- A pattern is a rule for authors, an enforced lint or analysis rule, a migration that the base applied to its own code or declared as the required form, or a behaviour change or deprecation that the base declares in its release or upgrade notes.
   A tool that the base only ships is no pattern.
 - Branch code counts as new code for a base rule about new code, also when the branch code is older than the rule.
 - A decision that the branch documents for itself does not exempt it from a base rule.

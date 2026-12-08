@@ -106,6 +106,10 @@ Name a stale lock file or install state.
 
 **guideline**: read the item's diff in every commit of `commits`, extract each new rule for authors, and check the owned files in that domain against it.
 
+**release-note**: read the lines the range adds to the file, once.
+For each added entry, search the owned files, including tests and docs, for uses of what it names.
+An owned use that relies on the earlier behaviour is a finding.
+
 **reusable-surface** (`detail` is the new symbol, `rank` the number of files the base migrated to it):
 For each candidate, read the migrated call sites in `commit` and the candidate line, and decide whether the candidate still has the earlier form.
 An item with `rank` 0 or no `candidates` gets one report line, no investigation.

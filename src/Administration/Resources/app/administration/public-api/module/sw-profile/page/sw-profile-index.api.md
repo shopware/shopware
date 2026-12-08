@@ -21,6 +21,7 @@ inject
   repositoryFactory
   searchPreferencesService
   searchRankingService
+  ssoSettingsService  [deprecated tag:v6.8.0]
   userService
   userVerificationService
   validationApiService
@@ -79,7 +80,7 @@ methods
   onCloseConfirmPasswordModal(): any
   onDropMedia(mediaItem: any): any
   onMediaSelectionChange(arg0: any): any
-  onSave(): Promise<any>
+  onSave(): any
   onUnlinkAvatar(): any
   onVerifyPasswordFinished(context: any): any
   openMediaModal(): any
@@ -92,6 +93,7 @@ methods
   saveUserTheme(): Promise<any>
   setMediaItem(arg0: any): any
   updateCurrentUser(): Promise<any>
+  verifyAndSaveUser(): Promise<any>
 
 blocks
   sw_profile_index

@@ -16,6 +16,7 @@ mixins
 inject
   acl
   repositoryFactory
+  ssoSettingsService  [deprecated tag:v6.8.0]
   userVerificationService
 
 emits
@@ -42,7 +43,7 @@ methods
   getList(): Promise<any>
   onCloseConfirmPasswordModal(): any
   onCloseDeleteModal(): any
-  onConfirmDelete(): Promise<any>
+  onConfirmDelete(): any
   onDelete(role: any): any
   onSearch(searchTerm: any): any
 

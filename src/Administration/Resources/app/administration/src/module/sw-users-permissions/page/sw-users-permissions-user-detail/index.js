@@ -462,10 +462,7 @@ export default {
         onSave() {
             this.confirmPasswordModal = true;
 
-            return this.userVerificationService
-                .verify()
-                .then((context) => this.saveUser(context))
-                .catch(() => this.onCloseConfirmPasswordModal());
+            this.userVerificationService.verify().then(this.saveUser).catch(this.onCloseConfirmPasswordModal);
         },
 
         async saveUser(context) {

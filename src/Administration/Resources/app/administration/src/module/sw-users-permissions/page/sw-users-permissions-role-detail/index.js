@@ -18,6 +18,8 @@ export default {
         'loginService',
         'acl',
         'appAclService',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
+        'ssoSettingsService',
         'userVerificationService',
     ],
 

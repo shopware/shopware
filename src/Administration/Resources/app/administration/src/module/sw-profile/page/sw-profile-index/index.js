@@ -24,6 +24,8 @@ export default {
         'acl',
         'searchPreferencesService',
         'searchRankingService',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
+        'ssoSettingsService',
         'userVerificationService',
         'validationApiService',
         'feature',
@@ -263,13 +265,17 @@ export default {
             this.user = await this.getUserData();
         },
 
-        async onSave() {
+        onSave() {
             if (this.$route.name === 'sw.profile.index.searchPreferences') {
                 Promise.all([this.saveMinSearchTermLength(), this.saveUserSearchPreferences()]);
 
                 return;
             }
 
+            this.verifyAndSaveUser();
+        },
+
+        async verifyAndSaveUser() {
             const isValid = await this.validationApiService.validateEmailAddress(this.user.email);
 
             if (!isValid) {

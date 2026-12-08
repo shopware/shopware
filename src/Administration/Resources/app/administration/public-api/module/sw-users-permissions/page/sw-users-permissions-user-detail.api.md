@@ -104,7 +104,7 @@ methods
   onMcpAllowlistUpdate(allowlist: any): any
   onMediaSelectionChange(arg0: any): any
   onOpenMedia(): any
-  onSave(): Promise<any>
+  onSave(): any
   onSaveIntegration(): any
   onSearch(value: any): any
   onShowDetailModal(id: any): any

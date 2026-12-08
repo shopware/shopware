@@ -14,6 +14,8 @@ export default {
     inject: [
         'repositoryFactory',
         'acl',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
+        'ssoSettingsService',
         'userVerificationService',
     ],
 
@@ -126,7 +128,7 @@ export default {
             this.onCloseDeleteModal();
             this.isConfirmingPasswordModalOpen = true;
 
-            return this.userVerificationService
+            this.userVerificationService
                 .verify()
                 .then((context) => this.deleteRole(context))
                 .catch(() => this.onCloseConfirmPasswordModal());

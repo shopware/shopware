@@ -20,6 +20,7 @@ inject
   loginService
   privileges
   repositoryFactory
+  ssoSettingsService  [deprecated tag:v6.8.0]
   userService
   userVerificationService
 

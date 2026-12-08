@@ -2291,15 +2291,8 @@ export default Shopware.Component.wrapComponentConfig({
                     {
                         elementId,
                     },
-                    (response) => {
-                        if (!this.selectedElementId) {
-                            return null;
-                        }
-
-                        const selectedLocation = findElementLocation(response.layout, this.selectedElementId);
-
-                        return selectedLocation ? this.selectedElementId : null;
-                    },
+                    // `clearInvalidFrameSelections` already dropped a selection the delete removed.
+                    () => this.selectedElementId,
                 ),
             );
         },

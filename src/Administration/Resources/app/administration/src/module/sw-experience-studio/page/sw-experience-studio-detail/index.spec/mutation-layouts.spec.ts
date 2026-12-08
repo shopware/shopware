@@ -388,6 +388,20 @@ describe('structural mutations keep their originating layout', () => {
             expect(editor.pendingElementOperations).toEqual([]);
         });
 
+        it('keeps the selection when a duplicate reports no affected element', async () => {
+            const { editor, layouts } = createEditor(jest.fn());
+            editor.draftMutationService = () =>
+                ({
+                    duplicateElement: jest
+                        .fn()
+                        .mockResolvedValue({ ...response(layouts[0].layout, 'a'), affectedElementIds: [] }),
+                }) as never;
+
+            await methods.onDuplicateElement.call(editor, 'a');
+
+            expect(editor.selectedElementId).toBe('a');
+        });
+
         it('lists nothing as pending for an operation that is not allowed', async () => {
             const { editor } = createEditor(jest.fn());
             editor.allowSave = false;

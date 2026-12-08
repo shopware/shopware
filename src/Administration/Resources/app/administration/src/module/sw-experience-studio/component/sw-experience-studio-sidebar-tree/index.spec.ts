@@ -47,6 +47,16 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    it('accepts a root drop without an external validator', () => {
+        expect(
+            methods.validateMoveDrop.call(
+                { allowEdit: true },
+                { elementId: 'element-id' },
+                { newParentElementId: null, newSlotName: null, newIndex: null },
+            ),
+        ).toBe(true);
+    });
+
     it('emits the add-element trigger as the picker anchor', () => {
         const $emit = jest.fn();
         const trigger = document.createElement('button');

@@ -71,6 +71,12 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail slot add 
         expect(types).toEqual([textType]);
     });
 
+    it('offers no type for a slot that reached its element limit', () => {
+        const parent = parentWith({ single: [{ id: 'a', component: 'Sw:Content:Text' }] });
+
+        expect(methods.getStructurallyAvailableTypesForSlot.call(createVm(), parent, 'single')).toEqual([]);
+    });
+
     it('rejects inserting into a full slot unless the element moves within it', () => {
         const vm = createVm();
         const parent = parentWith({ single: [{ id: 'a', component: 'Sw:Content:Text' }] });

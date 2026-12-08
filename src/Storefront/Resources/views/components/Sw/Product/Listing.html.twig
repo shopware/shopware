@@ -15,10 +15,6 @@
 {% set currentSorting = listing.sorting %}
 {% set availableSortings = listing.availableSortings %}
 
-{% set listingCVA = cva({
-    base: 'sw-product-listing',
-}) %}
-
 {# elementId prunes the content render to this element only; path() folds it into the base-path-safe URL. #}
 {% set listingOptions = {
     contentUrl: path('frontend.content.layout', {
@@ -28,7 +24,7 @@
 } %}
 
 {% set attributeDefaults = {
-    class: listingCVA.apply({}),
+    class: 'sw-product-listing',
     'data-component': 'Sw:Product:Listing',
     'data-component-options': listingOptions|json_encode,
 } %}

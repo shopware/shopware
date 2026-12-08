@@ -8,12 +8,8 @@
     thumbnailNavigationPosition = 'left',
 %}
 
-{% set galleryLightboxCVA = cva({
-    base: 'sw-media-gallery-lightbox',
-}) %}
-
 {% set attributeDefaults = {
-    class: galleryLightboxCVA.apply({}),
+    class: 'sw-media-gallery-lightbox',
     id: 'sw-media-gallery-modal',
     size: 'full',
     fullscreen: true,

@@ -33,9 +33,7 @@ Never drop a candidate because no observable defect follows from it.
 ## Finding classes
 
 - `required-for-green`: a gate, a generator check or a test enforces the new form after the merge.
-  It belongs into the merge.
 - `adoption`: nothing enforces the new form, or an exemption entry keeps the enforcing gate green.
-  It becomes its own change or issue, never part of the merge commit.
 
 ## Evidence
 

@@ -1,11 +1,7 @@
 import PageLoadingIndicatorUtil from 'src/utility/loading-indicator/page-loading-indicator.util';
 
 /**
- * Switches to the variant matching the selected options.
- *
- * `VariantSelection:PreChange` runs once the variant is known and before the page navigates to it.
- * Interceptors can change the `url`, finish work through `tasks`, or take over with `cancel`.
- * `VariantSelection:Change` reports the switch right before navigating.
+ * Switches to the variant matching the selected options, once the server resolved its URL.
  */
 export default class VariantSelection extends ShopwareComponent {
     static options = {
@@ -91,9 +87,7 @@ export default class VariantSelection extends ShopwareComponent {
                 return;
             }
 
-            if (data.tasks.length > 0) {
-                await Promise.all(data.tasks);
-            }
+            await Promise.all(data.tasks);
 
             Shopware.emit('VariantSelection:Change', { productId, switched, options, url: data.url });
 

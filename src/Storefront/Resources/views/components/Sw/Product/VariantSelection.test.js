@@ -65,8 +65,7 @@ describe('views/components/Sw/Product/VariantSelection', () => {
         document.body.innerHTML = '';
         window.focusHandler = undefined;
         window.fetch = undefined;
-        createLoadingIndicator.mockRestore();
-        removeLoadingIndicator.mockRestore();
+        vi.restoreAllMocks();
     });
 
     test('serializes checked and selected controls while ignoring disabled controls', () => {
@@ -118,6 +117,7 @@ describe('views/components/Sw/Product/VariantSelection', () => {
     });
 
     test('leaves the navigation to an interceptor that cancels it', async () => {
+        const error = vi.spyOn(console, 'error');
         interceptPreChange((data) => ({ ...data, cancel: true }));
 
         selectBlue();
@@ -125,6 +125,7 @@ describe('views/components/Sw/Product/VariantSelection', () => {
         await vi.waitFor(() => expect(removeLoadingIndicator).toHaveBeenCalled());
         expect(redirectToVariant).not.toHaveBeenCalled();
         expect(Shopware.emit).not.toHaveBeenCalledWith('VariantSelection:Change', expect.anything());
+        expect(error).not.toHaveBeenCalled();
     });
 
     test('waits for the tasks of the interceptors before navigating', async () => {
@@ -141,10 +142,27 @@ describe('views/components/Sw/Product/VariantSelection', () => {
         await vi.waitFor(() => expect(finishTask).toBeTypeOf('function'));
 
         expect(redirectToVariant).not.toHaveBeenCalled();
+        expect(Shopware.emit).not.toHaveBeenCalledWith('VariantSelection:Change', expect.anything());
 
         finishTask();
 
         await vi.waitFor(() => expect(redirectToVariant).toHaveBeenCalledWith('/detail/variant'));
+    });
+
+    test('removes the loading indicator without navigating when a task of the interceptors fails', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        interceptPreChange((data) => {
+            data.tasks.push(Promise.reject(new Error('plan unavailable')));
+
+            return data;
+        });
+
+        selectBlue();
+
+        await vi.waitFor(() => expect(removeLoadingIndicator).toHaveBeenCalled());
+        expect(error).toHaveBeenCalled();
+        expect(redirectToVariant).not.toHaveBeenCalled();
+        expect(Shopware.emit).not.toHaveBeenCalledWith('VariantSelection:Change', expect.anything());
     });
 
     test('removes the loading indicator when the switch fails', async () => {

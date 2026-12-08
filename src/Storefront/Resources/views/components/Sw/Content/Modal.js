@@ -93,10 +93,6 @@ export default class Modal extends ShopwareComponent {
     }
 
     destroy() {
-        if (!this.onShow) {
-            return;
-        }
-
         this.el.removeEventListener('show.bs.modal', this.onShow);
         this.el.removeEventListener('shown.bs.modal', this.onShown);
     }

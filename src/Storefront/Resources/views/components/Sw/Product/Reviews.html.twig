@@ -20,7 +20,7 @@
 
 {% set elementId = attributes.all()['data-element-id'] ?? null %}
 
-{# The review filters and the review form of the same product, and the own pagination, reach the list through events. #}
+{# The review filters and review form of the same product, and the list's own pagination, reach the list through events. #}
 {% set reviewsOptions = {
     contentUrl: reviews ? path('frontend.content.layout', {
         path: 'product/' ~ (reviews.parentId ?: reviews.productId),

@@ -99,9 +99,18 @@ describe('Sw:Product:BuyButton', () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();
         Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => ({ ...payload, cancel: true }));
+        // A listener that throws submits nothing either, so the test also has to see that nothing was thrown.
+        const errors = [];
+        const onError = (event) => {
+            errors.push(event.error);
+            event.preventDefault();
+        };
+        window.addEventListener('error', onError);
 
         submit();
 
+        window.removeEventListener('error', onError);
+        expect(errors).toEqual([]);
         expect(Shopware.emit).not.toHaveBeenCalledWith('BuyButton:Submit', expect.anything());
         expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
         component.destroy();

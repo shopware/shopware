@@ -22,7 +22,6 @@
 {% set elementId = attributes.all()['data-element-id'] ?? null %}
 
 {# elementId prunes the content render to this element only; path() folds it into the base-path-safe URL. #}
-{# The controls of the listing carry its elementId, so the listing only reacts to its own controls. #}
 {% set listingOptions = {
     contentUrl: path('frontend.content.layout', {
         path: 'category/' ~ shopware.navigation.id,

@@ -33,16 +33,12 @@ export default class BuyButton extends ShopwareComponent {
         this.onFormSubmit = this.onFormSubmit.bind(this);
         this.el.addEventListener('submit', this.onFormSubmit);
 
-        this.onDisable = this.onDisable.bind(this);
-        this.onEnable = this.onEnable.bind(this);
+        this.onDisable = this.handleDisabledChange.bind(this, true);
+        this.onEnable = this.handleDisabledChange.bind(this, false);
         Shopware.on('BuyButton:Disable', this.onDisable);
         Shopware.on('BuyButton:Enable', this.onEnable);
     }
 
-    /**
-     * `BuyButton:PreSubmit` interceptors can change the request, stop it with `cancel`,
-     * or push promises onto `tasks` to finish work before the product is added.
-     */
     onFormSubmit(event) {
         event.preventDefault();
 
@@ -93,17 +89,11 @@ export default class BuyButton extends ShopwareComponent {
     }
 
     /**
-     * Hides the buy action of a product and ignores its submits, for example while another element offers a different one.
+     * Hides the buy action of a product and ignores its submits while it is disabled, for example while another element offers a different one.
      */
-    onDisable({ productId } = {}) {
+    handleDisabledChange(disabled, { productId } = {}) {
         if (productId && productId === this.options.productId) {
-            this.setDisabled(true);
-        }
-    }
-
-    onEnable({ productId } = {}) {
-        if (productId && productId === this.options.productId) {
-            this.setDisabled(false);
+            this.setDisabled(disabled);
         }
     }
 

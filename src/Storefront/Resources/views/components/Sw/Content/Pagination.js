@@ -1,9 +1,3 @@
-/**
- * Reports the selected page with `Pagination:Change`.
- *
- * The events carry the id of the element that renders the pagination, for example a product listing
- * or the reviews of a product, so each of them reacts only to its own pagination.
- */
 export default class Pagination extends ShopwareComponent {
 
     static options = {

@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import emitCancelableInterception from '../src/component-system/cancelable-interception';
 
 export class ShopwareComponent {
     static options: Record<string, unknown> = {};
@@ -32,20 +33,10 @@ export const Shopware = {
     on: vi.fn(),
     off: vi.fn(),
     emitInterception,
-    // Mirrors shopware.ts on top of the `emitInterception` mock, so tests intercept through that one mock.
-    emitCancelableInterception: vi.fn().mockImplementation((eventName: string, payload: Record<string, unknown>) => {
-        const data = emitInterception(eventName, { ...payload, cancel: false, tasks: [] }) as Record<string, unknown>;
-
-        if (data.cancel) {
-            return null;
-        }
-
-        if (!Array.isArray(data.tasks)) {
-            data.tasks = [];
-        }
-
-        return data;
-    }),
+    // The real implementation on top of the `emitInterception` mock, so tests intercept through that one mock.
+    emitCancelableInterception: vi.fn().mockImplementation((eventName: string, payload: Record<string, unknown>) => (
+        emitCancelableInterception(emitInterception, eventName, payload)
+    )),
     intercept: vi.fn(),
     removeInterceptor: vi.fn(),
     emitQueued: vi.fn(),

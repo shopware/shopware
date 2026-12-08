@@ -12,7 +12,7 @@
 
 ## Naming alignment with Storefront Twig components
 
-Element types and Storefront Twig UX components both prefix a name by its origin. Element types use `Sw` for core and bundles, the plugin bundle name for plugins and the app name for apps. A plugin or app Twig component is prefixed with the bundle name of the plugin or app. The two systems build the name-to-file relationship in opposite directions.
+Element types and Storefront Twig UX components both prefix a name by its origin. Element types use `Sw` for core, the bundle name for bundles, the plugin bundle name for plugins and the app name for apps. A Twig component of a bundle, plugin or app is prefixed with its bundle name, so an element type of an extension and the component that renders it share the same name. The two systems build the name-to-file relationship in opposite directions.
 
 - Element types: `Loader/ElementTypeNameResolver` derives the name from the YAML file's path.
 - Storefront Twig UX components, authored under each bundle's `Resources/views/components/<Prefix>/` directory: the name is supplied by the component reference. Symfony UX's `ComponentTemplateFinder` resolves that supplied name to a template path under the configured `anonymous_template_directory` (`components/`, set in `twig_component.yaml`). Resolution runs name to path, never path to name. `TwigComponentBundlePass` does not supply that directory and does not read the `<Prefix>` subdirectory itself. It populates per-bundle component defaults (`template_directory`, `name_prefix`) instead. The `<Prefix>` folder is therefore an authoring convention: the directory layout under it has to match the names used in templates, since UX resolution looks the name up rather than deriving one from where a template sits.

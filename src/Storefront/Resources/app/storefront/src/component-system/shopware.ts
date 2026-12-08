@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
 import type ShopwareComponent from './component';
+import emitCancelableInterception, { type CancelableInterceptionData } from './cancelable-interception';
 
 declare global {
     interface Window {
@@ -16,11 +17,6 @@ type ComponentRegistryEntry = {
 type InterceptionRegistryEntry = {
     callback: (data: Record<string, unknown>) => Record<string, unknown>;
     priority?: number;
-}
-
-type CancelableInterceptionData = Record<string, unknown> & {
-    cancel: boolean;
-    tasks: Promise<unknown>[];
 }
 
 /**
@@ -327,20 +323,10 @@ class Shopware extends EventEmitter {
      *
      * @param eventName - The name of the event.
      * @param data - The event data passed via the event, without `cancel` and `tasks`.
-     * @returns The intercepted data with `tasks` as an array, or `null` when an interceptor cancelled it.
+     * @returns The intercepted data, or `null` when an interceptor cancelled it.
      */
     public emitCancelableInterception(eventName: string, data: Record<string, unknown>): CancelableInterceptionData | null {
-        const result = this.emitInterception(eventName, { ...data, cancel: false, tasks: [] });
-
-        if (result.cancel) {
-            return null;
-        }
-
-        if (!Array.isArray(result.tasks)) {
-            result.tasks = [];
-        }
-
-        return result as CancelableInterceptionData;
+        return emitCancelableInterception(this.emitInterception.bind(this), eventName, data);
     }
 
     /**

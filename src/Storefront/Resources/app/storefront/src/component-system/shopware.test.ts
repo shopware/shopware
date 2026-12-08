@@ -271,12 +271,6 @@ describe('Shopware runtime component lifecycle', () => {
         expect(Shopware.emitCancelableInterception('runtime:interceptor', { productId: 'product' })).toBeNull();
     });
 
-    it('turns tasks that an interceptor dropped into an empty list', () => {
-        Shopware.intercept('runtime:interceptor', (payload) => ({ ...payload, tasks: undefined }));
-
-        expect(Shopware.emitCancelableInterception('runtime:interceptor', { productId: 'product' })?.tasks).toEqual([]);
-    });
-
     it('keeps the tasks of an interceptor that forgets to return the data', () => {
         const task = Promise.resolve();
         const forgetful = ((payload: { tasks: Promise<unknown>[] }) => {

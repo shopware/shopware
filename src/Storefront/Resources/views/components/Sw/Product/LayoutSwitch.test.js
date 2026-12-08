@@ -115,6 +115,7 @@ describe('Sw:Product:LayoutSwitch', () => {
         const expectedParams = { layout: 'legacy', order: 'name-asc', p: '2', listingLayout: layout };
         expect(pushState).toHaveBeenCalledOnce();
         expect(lastPushedParams(pushState)).toEqual(expectedParams);
+        await vi.waitFor(() => expect(fetchListing).toHaveBeenCalledOnce());
         const [url] = fetchListing.mock.calls[0];
         expect(Object.fromEntries(url.searchParams)).toEqual({ elementId: 'listing', ...expectedParams });
 

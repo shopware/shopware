@@ -319,7 +319,7 @@ export default class OffCanvasCartPlugin extends Plugin {
     }
 
     /**
-     * Tells the components of the page, such as the cart widget, that the cart changed.
+     * Tells the page that the cart changed.
      *
      * @private
      */

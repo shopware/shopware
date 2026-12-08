@@ -83,9 +83,11 @@ class ShippedPresetsConformanceTest extends TestCase
         static::assertInstanceOf(AbstractContentSystemElementTypeRegistry::class, $types);
 
         $undeclared = [];
+        $checked = [];
 
         foreach ($registry->all() as $presetId => $preset) {
             foreach ($this->slotPlacements($preset->payload) as [$component, $slot]) {
+                $checked[] = \sprintf('%s: %s.%s', $presetId, $component, $slot);
                 $declaredSlots = array_map(
                     static fn (SlotSpecification $declaredSlot): string => $declaredSlot->name(),
                     $types->get($component)->slots(),
@@ -97,6 +99,9 @@ class ShippedPresetsConformanceTest extends TestCase
             }
         }
 
+        // The buy box fills the `content` slot of its outer and of its nested grid container. Without them, a change of
+        // the payload shape that hides every placement would leave nothing to check.
+        static::assertCount(2, array_keys($checked, 'Sw:BuyBox: Sw:Grid:Container.content', true));
         static::assertSame([], $undeclared, 'Every registered preset must place its elements into declared slots.');
     }
 

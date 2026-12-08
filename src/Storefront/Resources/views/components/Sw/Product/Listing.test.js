@@ -99,12 +99,35 @@ describe('Sw:Product:Listing', () => {
     });
 
     it('leaves the loading to an interceptor that cancels it', async () => {
+        const error = vi.spyOn(console, 'error');
         const listing = createListing();
         interceptPreLoad((data) => ({ ...data, cancel: true }));
 
         await listing.fetchListing();
 
         expect(fetchMock).not.toHaveBeenCalled();
+        expect(listing.el.classList.contains('is--loading')).toBe(false);
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    it('drops the loading state of an older load when an interceptor cancels the newer one', async () => {
+        const listing = createListing();
+        let respond;
+        fetchMock.mockReturnValueOnce(new Promise((resolve) => {
+            respond = resolve;
+        }));
+
+        const olderLoad = listing.fetchListing();
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+
+        listing.activeParams.p = '2';
+        interceptPreLoad((data) => ({ ...data, cancel: true }));
+        await listing.fetchListing();
+
+        respond({ text: async () => freshListing });
+        await olderLoad;
+
+        expect(listing.el.isConnected).toBe(true);
         expect(listing.el.classList.contains('is--loading')).toBe(false);
     });
 
@@ -143,6 +166,34 @@ describe('Sw:Product:Listing', () => {
             el: fresh,
             params: { order: 'name-asc' },
         });
+    });
+
+    it('drops its loading state without loading when a task of the interceptors fails', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const listing = createListing();
+        interceptPreLoad((data) => {
+            data.tasks.push(Promise.reject(new Error('campaign unavailable')));
+
+            return data;
+        });
+
+        await listing.fetchListing();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(error).toHaveBeenCalled();
+        expect(listing.el.classList.contains('is--loading')).toBe(false);
+        expect(Shopware.emit).not.toHaveBeenCalledWith('Listing:Loaded', expect.anything());
+    });
+
+    it('keeps its content and drops its loading state when the response holds no listing', async () => {
+        fetchMock.mockResolvedValueOnce({ text: async () => '<div data-element-id="other"></div>' });
+        const listing = createListing();
+
+        await listing.fetchListing();
+
+        expect(listing.el.isConnected).toBe(true);
+        expect(listing.el.classList.contains('is--loading')).toBe(false);
+        expect(Shopware.emit).not.toHaveBeenCalledWith('Listing:Loaded', expect.anything());
     });
 
     it('drops its loading state when the request fails', async () => {

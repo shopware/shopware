@@ -6,6 +6,8 @@ import BooleanFilter from './BooleanFilter';
 import MultiSelectFilter from './MultiSelectFilter';
 import RangeFilter from './RangeFilter';
 import RatingFilter from './RatingFilter';
+// Imported after the components, so they still extend the test double; only its `debounce()` is used.
+import ShopwareComponent from 'src/component-system/component';
 
 const filters = {
     BooleanFilter: {
@@ -60,6 +62,8 @@ function createFilter(name) {
 
     // The `ShopwareComponent` test double does not call `init()` from its constructor.
     const component = new Component(el);
+    // The test double's `debounce()` calls at once; the real one keeps the delay of the range filter.
+    component.debounce = ShopwareComponent.prototype.debounce;
     component.init();
 
     return { component, el };
@@ -72,10 +76,12 @@ function filterChanges() {
 describe('Sw:Filter:Type', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.useFakeTimers();
         window.location.search = '';
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         document.body.replaceChildren();
     });
 
@@ -84,16 +90,32 @@ describe('Sw:Filter:Type', () => {
         const registered = Shopware.on.mock.calls.filter(([eventName]) => eventName.startsWith('Filter:Remove:'));
 
         filters[name].change(el);
+        vi.runAllTimers();
         expect(filterChanges()).toHaveLength(1);
 
         component.destroy();
         filters[name].change(el);
+        vi.runAllTimers();
 
         expect(filterChanges()).toHaveLength(1);
         expect(registered.length).toBeGreaterThan(0);
         registered.forEach(([eventName, callback]) => {
             expect(Shopware.off).toHaveBeenCalledWith(eventName, callback);
         });
+    });
+
+    it('reports a range once the customer stopped typing', () => {
+        const { component, el } = createFilter('RangeFilter');
+
+        filters.RangeFilter.change(el);
+        vi.advanceTimersByTime(399);
+
+        expect(filterChanges()).toHaveLength(0);
+
+        vi.advanceTimersByTime(1);
+
+        expect(filterChanges()).toHaveLength(1);
+        component.destroy();
     });
 
     it('reports a search in the options of a multi-select filter together with the filter', () => {

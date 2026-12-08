@@ -280,7 +280,7 @@ Messages between components go over this event system. `window.Shopware` is an `
 
 In addition to the normal asynchronous events, there is a separate event type which expects a return value that gets further processed within the component. These events make it even easier to extend a components logic and offers a bunch of different use cases, like manipulating request data before it gets send.
 
-For example the BuyButton component offers an event `BuyButton:PreSubmit` which is interceptable, as it is called via `emitInterception()`. It is triggered when a user clicks the buy button of a product.
+For example the BuyButton component offers an event `BuyButton:PreSubmit` which is interceptable, as it is called via `emitCancelableInterception()`. It is triggered when a user clicks the buy button of a product.
 
 ```javascript
 // BuyButton.js
@@ -402,18 +402,19 @@ The events of the core components follow these conventions, and the events of yo
 
 - **Payloads are objects.**
   Pass one object instead of several arguments, so fields can be added without breaking listeners.
-- **Every payload names its source.**
+- **Payloads name their source where listeners must tell producers apart.**
   Elements of a product carry its `productId`.
   Controls that an element renders itself, such as the pagination of a product listing, carry the `elementId` of that element.
   A form carries its `form` element.
   Listeners compare the source and ignore events of other products and elements.
+  Page-wide events, such as the filter events and `Cart:Change`, name no source.
 - **State that other elements depend on is reported on initialization.**
   Report it with `emitQueued()`, so the components initialized in the same run receive it, too.
 - **Interceptions before a request or a navigation offer `cancel` and `tasks`.**
   Set `cancel` to `true` to stop the request, for example to replace it with your own.
   Push promises onto `tasks` to finish asynchronous work first; a rejected task stops the request.
-  Emit them with `emitCancelableInterception()`, which adds both, returns `null` when an interceptor cancels, and always hands back `tasks` as an array.
-  Interceptions that only change a value, such as `Pagination:PreChange`, offer neither.
+  Emit them with `emitCancelableInterception()`, which adds both and returns `null` when an interceptor cancels.
+  Interceptions that only change a value, such as `Pagination:PreChange` and `Form:BeforeRequest`, offer neither.
 
 ### Events of the Product Elements
 
@@ -423,7 +424,7 @@ Every payload carries the `productId`, so an element only reacts to the product 
 | Event | Kind | Payload | Description |
 |-------|------|---------|-------------|
 | `BuyButton:PreSubmit` | interception | `{ productId, form, requestUrl, formData, cancel, tasks }` | Emitted before the product is added to the cart. |
-| `BuyButton:Submit` | emitted | `{ productId, form, requestUrl, formData }` | Emitted when the product is added to the cart. |
+| `BuyButton:Submit` | emitted | `{ productId, form, requestUrl, formData }` | Emitted when the buy button sends the product to the cart. |
 | `BuyButton:Disable` | listened to | `{ productId }` | Hides the buy button of the product and ignores its submits. |
 | `BuyButton:Enable` | listened to | `{ productId }` | Shows the buy button of the product again. |
 | `QuantitySelector:Change` | emitted | `{ productId, quantity }` | Emitted when the quantity of the product changes, and queued once on initialization. |
@@ -453,7 +454,7 @@ Filter events are page-wide, because the filter panel is a separate element and 
 | `Pagination:Change` | emitted | `{ elementId, scope, page }` | Emitted when a page is selected. |
 | `FilterSorting:Change` | emitted | `{ elementId, sorting }` | Emitted when the sorting of the listing changes. |
 | `LayoutSwitch:Change` | emitted | `{ elementId, paramName, layout }` | Emitted when the layout of the listing changes. |
-| `Filter:Init` | emitted | `{ paramName, value, label }` | Queued on initialization by every filter that is active from the URL. |
+| `Filter:Init` | emitted | `{ paramName, value, label }` | Queued on initialization by every filter that is active from the URL; multi-select filters add `option`, range filters add `unit`. |
 | `Filter:Change` | emitted | `{ paramName, value, label }` | Emitted when a filter changes; multi-select filters add `option`, `activeOptions` and `removedOptions`, range filters add `unit`. |
 | `Filter:Remove` | emitted | `{ paramName, option }` | Emitted when an active filter is removed, also as `Filter:Remove:{paramName}`. |
 | `Filter:ResetAll` | emitted | `{}` | Emitted when all active filters are removed. |

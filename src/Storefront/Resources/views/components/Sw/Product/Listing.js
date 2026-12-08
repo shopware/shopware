@@ -1,9 +1,6 @@
 /**
  * Reloads the listing when its filters, sorting, layout or page change.
- *
- * The sorting, the layout switch and the pagination are rendered by the listing and carry its element id,
- * so a listing only reacts to its own controls. Filters are page-wide: the filter panel is a separate element,
- * and every listing of the page shows the same product listing.
+ * Filter events are page-wide; sorting, layout switch and pagination affect only the listing that renders them.
  */
 export default class ProductListing extends ShopwareComponent {
 
@@ -165,9 +162,6 @@ export default class ProductListing extends ShopwareComponent {
 
     /**
      * Requests the listing right away and replaces it.
-     *
-     * `Listing:PreLoad` interceptors can add request parameters, finish work through `tasks`,
-     * or take over with `cancel`. The parameters they add are not written to the browser history.
      */
     async fetchListing() {
         const elementId = this.options.elementId;
@@ -178,15 +172,15 @@ export default class ProductListing extends ShopwareComponent {
         });
 
         if (!data) {
+            // An older load still in flight returns at its stale-state check and leaves the loading state to this one.
+            this.el.classList.remove('is--loading');
             return;
         }
 
         this.el.classList.add('is--loading');
 
         try {
-            if (data.tasks.length > 0) {
-                await Promise.all(data.tasks);
-            }
+            await Promise.all(data.tasks);
 
             // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
             const url = new URL(this.options.contentUrl, window.location.origin);

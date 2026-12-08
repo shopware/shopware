@@ -23,6 +23,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFu
 
                             return privileges.includes(identifier);
                         },
+                        isAdmin: () => !!Shopware.Store.get('session').currentUser?.admin,
                     },
                     userService: {},
                     loginService: {},
@@ -85,6 +86,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFu
                     },
                     'sw-user-sso-invitation-modal': true,
                     'sw-verify-user-modal': true,
+                    'sw-modal': { template: '<div><slot /><slot name="modal-footer" /></div>' },
                     'sw-container': true,
                     'sw-simple-search-field': true,
                     'sw-avatar': true,
@@ -106,7 +108,13 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
     let wrapper;
 
     beforeEach(async () => {
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: true });
         wrapper = await createWrapper();
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        Shopware.Store.get('session').removeCurrentUser();
     });
 
     it('should retain the deprecated password verification members', () => {
@@ -321,6 +329,57 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(contextMenuDelete.attributes().disabled).toBeUndefined();
     });
 
+    it.each([
+        [false, false, true],
+        [false, true, true],
+        [true, true, true],
+        [true, false, false],
+    ])('enforces admin=%s and self=%s with delete disabled=%s', async (admin, self, disabled) => {
+        const deleteUser = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteUser);
+        await flushPromises();
+        const user = { id: '019bff8c86e773e79ec5538c7b1edabc', firstName: 'Max', lastName: 'Mustermann' };
+        Shopware.Store.get('session').setCurrentUser({ id: self ? user.id : 'current-user', admin });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-user-list__user-delete-action').attributes('disabled')).toBe(
+            disabled ? 'true' : undefined,
+        );
+        const deleteAction = wrapper.findComponent('.sw-settings-user-list__user-delete-action');
+        deleteAction.vm.$emit('click');
+        await flushPromises();
+        expect(wrapper.find('.sw-settings-user-list__delete-modal').exists()).toBe(!disabled);
+
+        await wrapper.setData({ itemToDelete: user, isConfirmingPasswordModalOpen: true });
+        const verification = wrapper.findComponent('sw-verify-user-modal-stub');
+        verification.vm.$emit('verified', Shopware.Context.api);
+        await flushPromises();
+        expect(deleteUser).toHaveBeenCalledTimes(disabled ? 0 : 1);
+    });
+
+    /** @characterization */
+    it('rejects a delete confirmation after administrator permissions are revoked', async () => {
+        const deleteUser = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteUser);
+        await flushPromises();
+        const deleteAction = wrapper.findComponent('.sw-settings-user-list__user-delete-action');
+        deleteAction.vm.$emit('click');
+        await flushPromises();
+
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: false });
+        await flushPromises();
+        const confirmation = wrapper
+            .findComponent('.sw-settings-user-list__delete-modal')
+            .findAllComponents({ name: 'mt-button' })
+            .find((button) => button.text() === 'global.default.delete');
+        confirmation.vm.$emit('click');
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-user-list__delete-modal').exists()).toBe(true);
+        expect(wrapper.findComponent('sw-verify-user-modal-stub').exists()).toBe(false);
+        expect(deleteUser).not.toHaveBeenCalled();
+    });
+
     it('should add avatar media as association', async () => {
         wrapper = await createWrapper(['users_and_permissions.editor']);
         await flushPromises();
@@ -353,7 +412,7 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         const deleteFunction = jest.fn().mockResolvedValue(undefined);
         wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteFunction);
         const user = { id: 'different-user', firstName: 'Max', lastName: 'Mustermann' };
-        Shopware.Store.get('session').setCurrentUser({ id: 'current-user' });
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: true });
 
         wrapper.vm.onDelete(user);
         wrapper.vm.onConfirmDelete(user);
@@ -367,7 +426,7 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         const deleteFunction = jest.fn().mockResolvedValue(undefined);
         wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: true }, deleteFunction);
         const user = { id: 'different-user', firstName: 'Max', lastName: 'Mustermann' };
-        Shopware.Store.get('session').setCurrentUser({ id: 'current-user' });
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: true });
 
         wrapper.vm.onDelete(user);
         wrapper.vm.onConfirmDelete(user);

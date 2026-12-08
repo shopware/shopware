@@ -622,13 +622,42 @@ teardown() {
     [ "$(q '.conflicts | join(",")')" = phpstan.neon.dist ]
 }
 
-@test "harvest writes one item per class and none for an unclassified path" {
+@test "trial merge is clean for a pending range and skipped outside pending" {
+    build_story
+
+    run_json --base trunk --head feature
+    [ "$(q .scope.trial_merge)" = clean ]
+
+    git merge -q --no-edit trunk
+    local merge
+    merge=$(git rev-parse HEAD)
+    run_json --base trunk --merge "$merge"
+    [ "$(q .scope.trial_merge)" = skipped ]
+}
+
+@test "harvest writes one item per class" {
     build_story
 
     run_json --base trunk --head feature
     [ "$(q '[.items[].class] | unique | join(",")')" = "bc-convention,dependency,gate,generated-artifact,guideline,migration-tooling,reusable-surface" ]
-    [ "$(q '[.items[] | select(.path == "README.md")] | length')" = 0 ]
     [ "$(q '.items[] | select(.class == "gate") | .detail')" = phpstan ]
+}
+
+@test "harvest writes no item for an unclassified path" {
+    build_story
+
+    run_json --base trunk --head feature
+    [ "$(q '[.items[] | select(.path == "README.md")] | length')" = 0 ]
+}
+
+@test "the gate plan holds the command and extensions of the gate item's gate" {
+    build_story
+
+    run_json --base trunk --head feature
+    [ "$(q '.gate_plan | length')" = 1 ]
+    [ "$(q '.gate_plan[0].gate_id')" = phpstan ]
+    [ "$(q '.gate_plan[0].command')" = "composer phpstan" ]
+    [ "$(q '.gate_plan[0].extensions | join(",")')" = php ]
 }
 
 @test "a path two base commits changed yields one item listing both commits, newest first" {
@@ -674,7 +703,31 @@ teardown() {
     [ "$(q '[.items[].before_tokens[] | select(.token == "StillUsed")] | length')" = 0 ]
 }
 
-@test "a migration tool is one item for its directory, and fixtures and skill tests yield no item" {
+@test "a codemod directory is one migration-tooling item" {
+    put README.md 'readme'
+    commit_all init
+    git branch feature
+    local tool=src/Administration/Resources/app/administration/scripts/codemods/new-rule
+    put "$tool/index.ts" 'export default 1;'
+    put "$tool/lib/transform.ts" 'export const transform = 1;'
+    put "$tool/__fixtures__/input.ts" 'export const input = 1;'
+    put .agents/skills/some-skill/SKILL.md 'rule'
+    put .agents/skills/some-skill/tests/case/AGENTS.md 'fixture'
+    put .agents/skills/some-skill/scripts/run.sh 'true'
+    commit_all 'base: codemod and skill'
+    local base_commit
+    base_commit=$(git rev-parse trunk)
+    git checkout -q feature
+    put docs/notes.txt 'branch notes'
+    commit_all 'branch: notes'
+
+    run_json --base trunk --head feature
+    [ "$(q '[.items[] | select(.class == "migration-tooling") | .path] | join(",")')" = "$tool" ]
+    [ "$(q '[.items[] | select(.class == "migration-tooling") | .commits | length] | join(",")')" = 1 ]
+    [ "$(q '.items[] | select(.class == "migration-tooling") | .commit')" = "$base_commit" ]
+}
+
+@test "fixtures and skill tests yield no item" {
     put README.md 'readme'
     commit_all init
     git branch feature
@@ -691,8 +744,9 @@ teardown() {
     commit_all 'branch: notes'
 
     run_json --base trunk --head feature
-    [ "$(q '[.items[] | "\(.class) \(.path)"] | sort | join(",")')" = "guideline .agents/skills/some-skill/SKILL.md,migration-tooling $tool" ]
-    [ "$(q '[.items[] | select(.class == "migration-tooling") | .commits | length] | join(",")')" = 1 ]
+    [ "$(q '.items | length')" = 2 ]
+    [ "$(q '[.items[] | select(.path | test("__fixtures__|some-skill/(tests|scripts)/"))] | length')" = 0 ]
+    [ "$(q '[.items[] | select(.class == "guideline") | .path] | join(",")')" = ".agents/skills/some-skill/SKILL.md" ]
 }
 
 @test "a token whose base file count dropped over the range stays a before token" {
@@ -702,20 +756,34 @@ teardown() {
     [ "$(q '.items[].before_tokens[] | select(.token == "OldThing") | "\(.base_before_hits) \(.base_after_hits)"')" = "3 1" ]
 }
 
-@test "candidates skip an owned lock file and an owned file marked linguist-generated" {
+@test "candidates skip an owned lock file" {
     build_story
 
     run_json --base trunk --head feature
-    [ "$(q '[.items[].candidates[] | select(.path | endswith(".lock") or endswith(".api.md"))] | length')" = 0 ]
+    [ "$(q '[.items[].candidates[] | select(.path | endswith(".lock"))] | length')" = 0 ]
 }
 
-@test "harvest ranks a new helper by its migrated call sites and keeps only removed-only, non-stop tokens" {
+@test "candidates skip an owned file marked linguist-generated" {
     build_story
 
     run_json --base trunk --head feature
-    local item='.items[] | select(.class == "reusable-surface")'
+    [ "$(q '[.items[].candidates[] | select(.path | endswith(".api.md"))] | length')" = 0 ]
+}
+
+@test "a new helper is ranked by its migrated call sites" {
+    build_story
+
+    run_json --base trunk --head feature
+    local item='.items[] | select(.class == "reusable-surface" and .detail == "NewHelper")'
     [ "$(q "$item | .detail")" = NewHelper ]
     [ "$(q "$item | .rank")" = 2 ]
+}
+
+@test "before tokens keep only removed-only, non-stop tokens" {
+    build_story
+
+    run_json --base trunk --head feature
+    local item='.items[] | select(.class == "reusable-surface" and .detail == "NewHelper")'
     [ "$(q "[$item | .before_tokens[].token] | index(\"OldThing\") != null")" = true ]
     [ "$(q "[$item | .before_tokens[].token] | index(\"public\") == null")" = true ]
     [ "$(q "[$item | .before_tokens[].token] | index(\"value\") == null")" = true ]
@@ -756,11 +824,18 @@ teardown() {
     [ "$(q '.items[].candidates[] | select(.token == "OldThing") | "\(.path):\(.line)"')" = src/Core/Bar/BranchUser.php:6 ]
 }
 
-@test "candidates skip a longer identifier and a file the base commit migrated itself" {
+@test "candidates skip a longer identifier" {
     build_story
 
     run_json --base trunk --head feature
-    [ "$(q '[.items[].candidates[] | select(.path == "src/Core/Bar/Thingy.php" or .path == "src/Core/Foo/CallA.php")] | length')" = 0 ]
+    [ "$(q '[.items[].candidates[] | select(.path == "src/Core/Bar/Thingy.php")] | length')" = 0 ]
+}
+
+@test "candidates skip a file the base commit migrated itself" {
+    build_story
+
+    run_json --base trunk --head feature
+    [ "$(q '[.items[].candidates[] | select(.path == "src/Core/Foo/CallA.php")] | length')" = 0 ]
     [ "$(q '.items[].before_tokens[] | select(.token == "OldThing") | .owned_hits')" = 1 ]
 }
 
@@ -823,6 +898,24 @@ teardown() {
     [[ $stderr == *"not an ancestor of base"* ]]
 }
 
+@test "an item keeps at most ten before tokens" {
+    local token content='' migrated=''
+    for token in One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve; do
+        content+="Legacy$token::run();"$'\n'
+        migrated+="NewHelper::create();"$'\n'
+    done
+    put src/Core/Foo/LegacyUser.php "$content"
+    commit_all init
+    git branch feature
+    put src/Core/Foo/NewHelper.php '<?php class NewHelper {}'
+    put src/Core/Foo/LegacyUser.php "$migrated"
+    commit_all 'base: add NewHelper and migrate the legacy calls'
+
+    run_json --base trunk --head feature
+    local item='.items[] | select(.class == "reusable-surface" and .detail == "NewHelper")'
+    [ "$(q "$item | .before_tokens | length")" = 10 ]
+}
+
 @test "a GitHub action file and a .github/bin script are gate items" {
     put .github/actions/setup/action.yml 'name: setup'
     put .github/bin/generate.bash '#!/usr/bin/env bash'
@@ -854,4 +947,28 @@ echo generated'
     run_json --base trunk --head feature
     [ "$(q '.items[] | select(.path == ".github/bin/js/package.json") | .class')" = dependency ]
     [ "$(q '.items[] | select(.path == ".github/bin/js/package.json") | .detail')" = 'left-pad ^1.0.0 -> ^2.0.0' ]
+}
+
+@test "--help exits successfully and prints the usage" {
+    run "$RUN_SH" --help
+    [ "$status" -eq 0 ]
+    [[ $output == usage:* ]]
+}
+
+@test "an unknown option exits with a usage error" {
+    run --separate-stderr "$RUN_SH" --bogus
+    [ "$status" -eq 2 ]
+    [[ $stderr == *"unknown argument --bogus"* ]]
+}
+
+@test "an option without a value exits with a usage error" {
+    run --separate-stderr "$RUN_SH" --base
+    [ "$status" -eq 2 ]
+    [[ $stderr == *"missing value for --base"* ]]
+}
+
+@test "a missing --base exits with a usage error" {
+    run --separate-stderr "$RUN_SH"
+    [ "$status" -eq 2 ]
+    [[ $stderr == *"missing required argument --base"* ]]
 }

@@ -20,6 +20,16 @@
     },
 }) %}
 
+{% set contentCVA = cva({
+    base: 'sw-filter-item__content',
+    variants: {
+        displayType: {
+            inline: 'sw-filter-item__dropdown dropdown-menu',
+            vertical: 'sw-filter-item__collapse collapse',
+        },
+    },
+}) %}
+
 {% set attributeDefaults = {
     class: itemCVA.apply({ displayType }),
     'data-component': 'Sw:Filter:Item',
@@ -27,7 +37,7 @@
 
 {% set contentAttributes = {
     id: filterItemId,
-    class: displayType == 'inline' ? 'sw-filter-item__dropdown dropdown-menu' : 'sw-filter-item__collapse collapse',
+    class: contentCVA.apply({ displayType }),
 } %}
 
 {% set buttonAttributes = {

@@ -143,6 +143,8 @@ Both produce `<twig:Namespace:ComponentName />`.
 
 `attributes` contains everything the caller passed, such as `class`, `id` and `data-*`.
 Render it on the root element only.
+Exception: caller attributes may be deliberately forwarded to an inner element with `attributes.only(...)` or `attributes.without(...)`.
+This fits wrapper components that render different inner elements, where different attributes make sense.
 Every other element reads `attributes.nested('name')`, which callers target with the `name:` prefix.
 Do not use `attributes.render('class')`: it does not remove the class, so every call returns the caller's class again.
 
@@ -170,8 +172,10 @@ Callers then target inner elements explicitly:
 
 Using `attributes` more than once is fine for alternative roots in separate `{% if %}` / `{% else %}` branches, because only one of them renders.
 
-On a child component tag, spread the attributes with `...`. Keys matching the child's props become props.
-A `<twig:…>` tag compiles to a component call that needs key/value pairs, not a rendered attribute string. Without `...` the template fails with a Twig syntax error.
+On a child component tag, spread the attributes with `...`.
+Keys matching the child's props become props.
+A `<twig:…>` tag compiles to a component call that needs key/value pairs, not a rendered attribute string.
+Without `...` the template fails with a Twig syntax error.
 
 ```twig
 <div {{ attributes.nested('content').defaults({ class: 'sw-filter-item__content' }) }}></div>
@@ -507,7 +511,8 @@ When converting a `storefront/component/*.html.twig` or JS plugin:
 - [ ] Files in `views/components/Namespace/` with consistent names
 - [ ] `{% props %}` at top; `slots = []` included on slottable components
 - [ ] Root element uses `attributes.defaults(attributeDefaults)` — no hardcoded HTML attributes
-- [ ] `attributes` rendered on the root only. Child elements use `attributes.nested('name')`, never `attributes.render('class')`
+- [ ] `attributes` rendered on the root only. 
+- [ ] Child elements use `attributes.nested('name')`, never `attributes.render('class')`
 - [ ] CVA with `base` used only for prop-dependent classes; no CVA without `variants`
 - [ ] Blocks only for meaningful logical sections
 - [ ] Slots use verbose `<twig:Slot name="..."></twig:Slot>` syntax

@@ -456,6 +456,8 @@ The APIs of a component are "Props", "Blocks", "Attributes" and "Slots". Slots a
   Static classes go directly into `attributeDefaults`.
 * Only the root element uses `attributes`.
   Child elements use `attributes.nested('name')`, so caller attributes do not bleed into them.
+  Exception: caller attributes may be deliberately forwarded to an inner element with `attributes.only(...)` or `attributes.without(...)`.
+  This fits wrapper components that render different inner elements, where different attributes make sense.
 * On a child component tag, spread the attributes with `...`.
   A `<twig:…>` tag compiles to a component call that needs key/value pairs, not a rendered attribute string; without `...` the template fails with a Twig syntax error.
 

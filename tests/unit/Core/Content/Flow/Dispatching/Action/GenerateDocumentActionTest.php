@@ -13,7 +13,6 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeDefinition;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
-use Shopware\Core\Checkout\Document\Renderer\DeliveryNoteRenderer;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
@@ -277,7 +276,7 @@ class GenerateDocumentActionTest extends TestCase
             ->with(
                 static::callback(static fn (DocumentGenerationRequest $request): bool => $request->documentType === $documentType
                     && $request->orderDeliveryId === $expectedDeliveryId
-                    && ($request->deliveryDate !== null) === ($documentType === DeliveryNoteRenderer::TYPE)),
+                    && ($request->deliveryDate !== null) === ($documentType === DocumentType::DELIVERY_NOTE->value)),
                 $flow->getContext(),
             );
 
@@ -299,35 +298,35 @@ class GenerateDocumentActionTest extends TestCase
         $shippingDiscount = self::createOrderDelivery(-4.99);
 
         yield 'delivery note in the flow of one of two shipments' => [
-            DeliveryNoteRenderer::TYPE,
+            DocumentType::DELIVERY_NOTE->value,
             [$firstShipment, $secondShipment, $shippingDiscount],
             $secondShipment,
             $secondShipment->getId(),
         ];
 
         yield 'delivery note of an order with one shipment' => [
-            DeliveryNoteRenderer::TYPE,
+            DocumentType::DELIVERY_NOTE->value,
             [$firstShipment, $shippingDiscount],
             $firstShipment,
             null,
         ];
 
         yield 'delivery note in the flow of a shipping discount' => [
-            DeliveryNoteRenderer::TYPE,
+            DocumentType::DELIVERY_NOTE->value,
             [$firstShipment, $secondShipment, $shippingDiscount],
             $shippingDiscount,
             null,
         ];
 
         yield 'delivery note in the flow of a delivery of another order' => [
-            DeliveryNoteRenderer::TYPE,
+            DocumentType::DELIVERY_NOTE->value,
             [$firstShipment, $secondShipment],
             self::createOrderDelivery(4.99),
             null,
         ];
 
         yield 'delivery note in a flow without a delivery' => [
-            DeliveryNoteRenderer::TYPE,
+            DocumentType::DELIVERY_NOTE->value,
             [$firstShipment, $secondShipment],
             null,
             null,

@@ -4,10 +4,10 @@ namespace Shopware\Core\Content\Flow\Dispatching\Action;
 
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
-use Shopware\Core\Checkout\Document\Renderer\DeliveryNoteRenderer;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
+use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerator as DocumentV2Generator;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
@@ -143,7 +143,7 @@ class GenerateDocumentAction extends FlowAction implements DelayableAction
             $orderId,
             $documentType,
             $fileFormats,
-            deliveryDate: $documentType === DeliveryNoteRenderer::TYPE ? Clock::get()->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT) : null,
+            deliveryDate: $documentType === DocumentType::DELIVERY_NOTE->value ? Clock::get()->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT) : null,
             orderDeliveryId: $this->getFlowShipmentId($flow, $documentType),
         );
 
@@ -156,7 +156,7 @@ class GenerateDocumentAction extends FlowAction implements DelayableAction
 
     private function getFlowShipmentId(StorableFlow $flow, string $documentType): ?string
     {
-        if ($documentType !== DeliveryNoteRenderer::TYPE) {
+        if ($documentType !== DocumentType::DELIVERY_NOTE->value) {
             return null;
         }
 

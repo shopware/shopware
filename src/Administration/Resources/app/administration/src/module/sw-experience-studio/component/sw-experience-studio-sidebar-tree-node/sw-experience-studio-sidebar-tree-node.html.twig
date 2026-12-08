@@ -124,6 +124,7 @@
                     <span
                         v-bind="tooltipTriggerAttributes(tooltip)"
                         class="sw-experience-studio-sidebar-tree-node__child-count"
+                        :class="{ 'is--in-add-column': !elementRowAddSlot }"
                         :aria-label="$t('sw-experience-studio.detail.sidebarTree.childElementCount', { count: collapsedChildCount }, collapsedChildCount)"
                     >
                         {{ collapsedChildCount }}

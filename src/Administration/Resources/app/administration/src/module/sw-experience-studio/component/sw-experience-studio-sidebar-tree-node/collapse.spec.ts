@@ -130,6 +130,24 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.get(CHILD_COUNT).attributes('aria-label')).toBe('1 element');
         });
 
+        it.each([
+            ['without an add button', element('root', 'Sw:Five', { a: texts('one') }), true],
+            [
+                'next to an add button',
+                element('root', 'Sw:Box', { content: texts('one', 'two', 'three', 'four', 'five') }),
+                false,
+            ],
+        ])('places the count in the add button column only %s', async (_label, rootElement, inAddColumn) => {
+            wrapper = mountNode(rootElement);
+
+            if (isExpanded(wrapper)) {
+                await wrapper.get(TOGGLE).trigger('click');
+            }
+
+            expect(wrapper.find(ADD_ON_ELEMENT_ROW).exists()).toBe(!inAddColumn);
+            expect(wrapper.get(CHILD_COUNT).classes('is--in-add-column')).toBe(inAddColumn);
+        });
+
         it('shows the count on any collapsed element and hides it while expanded', async () => {
             wrapper = mountNode(element('root', 'Sw:Box', { content: texts('one', 'two') }));
 

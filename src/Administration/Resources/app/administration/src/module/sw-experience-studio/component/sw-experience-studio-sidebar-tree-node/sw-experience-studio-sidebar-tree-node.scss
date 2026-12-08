@@ -130,6 +130,13 @@
         line-height: var(--font-line-height-2xs);
         color: var(--color-text-secondary-default);
         white-space: nowrap;
+
+        // Without an add button the count ends the row, so it takes the add button's column to align with the
+        // plus icons of the sibling rows.
+        &.is--in-add-column {
+            min-width: var(--scale-size-24);
+            text-align: center;
+        }
     }
 
     // Duplicate and delete. Hidden visually and from the pointer, but kept in the focus order: Tab moves into a
@@ -166,6 +173,23 @@
         overflow: visible;
         clip-path: none;
         pointer-events: auto;
+    }
+
+    // Revealed actions follow the count as closely as their icons follow each other: the count leaves the add
+    // button's column, and the actions take back the row gap beyond one icon inset.
+    &__element:hover &__child-count.is--in-add-column,
+    &__element:focus-visible &__child-count.is--in-add-column,
+    &__element.is--active &__child-count.is--in-add-column {
+        min-width: 0;
+    }
+
+    &__element:has(:focus-visible) &__child-count.is--in-add-column {
+        min-width: 0;
+    }
+
+    // 14px is the action icon size.
+    &__label:has(.sw-experience-studio-sidebar-tree-node__child-count) ~ &__actions {
+        margin-left: calc((var(--scale-size-24) - 14px) / 2 - var(--scale-size-8));
     }
 
     // Revealed actions sit flush, so the add button after them takes back the row gap to keep the spacing even.

@@ -99,7 +99,8 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'empty array' => [['productId' => []], ['media:create']];
         yield 'set' => [['productId' => 'abc'], ['media:create', 'product:update']];
         yield 'zero is set' => [['productId' => '0'], ['media:create', 'product:update']];
-        yield 'false is set' => [['productId' => false], ['media:create', 'product:update']];
+        yield 'false' => [['productId' => false], ['media:create']];
+        yield 'true is set' => [['productId' => true], ['media:create', 'product:update']];
     }
 
     /**

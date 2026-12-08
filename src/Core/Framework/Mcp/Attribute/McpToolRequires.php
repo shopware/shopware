@@ -48,7 +48,7 @@ final class McpToolRequires
 {
     /**
      * @param list<string> $operations
-     * @param string|null $whenArgument the privilege is needed only when the call sets this argument, that is, it is neither missing, null, an empty string nor an empty array
+     * @param string|null $whenArgument the privilege is needed only when the call sets this argument, that is, it is neither missing, null, false, an empty string nor an empty array
      * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument is true or missing; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string

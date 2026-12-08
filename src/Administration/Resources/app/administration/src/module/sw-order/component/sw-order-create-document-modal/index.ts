@@ -335,8 +335,9 @@ export default Component.wrapComponentConfig({
             }
 
             return (
-                this.order.documents.find((document) => document.documentNumber === this.referencedDocumentNumber)?.id ??
-                null
+                this.documentV2Service
+                    .filterDocumentsByTypes(this.order.documents, INVOICE_DOCUMENT_TYPES)
+                    .find((document) => document.documentNumber === this.referencedDocumentNumber)?.id ?? null
             );
         },
     },

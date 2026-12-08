@@ -591,6 +591,7 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         expect(productMediaRepository.search.mock.calls[0][0].filters).toContainEqual(
             expect.objectContaining({ field: 'productId', value: '72bfaf5d90214ce592715a9649d8760a' }),
         );
+        expect(productMediaRepository.search.mock.calls[0][0].hasAssociation('media')).toBe(true);
     });
 
     it('should omit empty search terms created by leading whitespace', async () => {

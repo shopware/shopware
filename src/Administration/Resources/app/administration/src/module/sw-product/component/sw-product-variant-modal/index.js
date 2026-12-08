@@ -331,6 +331,7 @@ export default {
         fetchProductMedias() {
             const criteria = new Criteria();
             criteria.addFilter(Criteria.equals('productId', this.productEntity.id));
+            criteria.addAssociation('media');
 
             return this.productMediaRepository.search(criteria).then((response) => {
                 this.productEntity.media = response;

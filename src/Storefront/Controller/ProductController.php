@@ -281,7 +281,7 @@ class ProductController extends StorefrontController
     private function getDisplayedVariantUrl(SalesChannelProductEntity $product, Request $request, SalesChannelContext $context): ?string
     {
         $parentId = $product->getParentId();
-        if ($parentId === null || $parentId !== $request->attributes->get('productId')) {
+        if ($parentId === null || $parentId !== $request->attributes->getString('productId')) {
             return null;
         }
 

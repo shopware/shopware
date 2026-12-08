@@ -52,18 +52,22 @@ class AppAclTokenController
             throw AppException::missingUserInContextSource($source::class);
         }
 
+        $app = $this->findApp($appName, $context);
+
         $integrationId = $source->getIntegrationId();
-        if ($integrationId === null && !$source->isAllowed('app.all') && !$source->isAllowed('app.' . $appName)) {
-            throw ApiException::missingPrivileges(['app.' . $appName]); // @phpstan-ignore shopware.domainException (Same exception as route ACL listener)
+        if ($integrationId === null) {
+            if (!$source->isAllowed('app.all') && !$source->isAllowed('app.' . $appName)) {
+                throw ApiException::missingPrivileges(['app.' . $appName]); // @phpstan-ignore shopware.domainException (Same exception as route ACL listener)
+            }
+        } else {
+            // The context resolver has already checked that the acting user may use the integration's app
+            if ($integrationId !== $app?->getIntegrationId()) {
+                throw AppException::missingIntegration();
+            }
         }
 
-        $app = $this->findApp($appName, $context);
         if ($app === null || !$app->isActive()) {
             throw AppException::appNotFoundByName($appName);
-        }
-
-        if ($integrationId !== null && $integrationId !== $app->getIntegrationId()) {
-            throw AppException::missingIntegration();
         }
 
         $appSecret = $app->getAppSecret();

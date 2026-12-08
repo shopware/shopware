@@ -104,6 +104,17 @@ class AppAclTokenControllerTest extends TestCase
         $controller->generate('SwagExample', new Context($source));
     }
 
+    public function testRejectsIntegrationAskingForAnUnknownApp(): void
+    {
+        $controller = $this->createController();
+        $source = new AdminApiSource(self::USER_ID, self::APP_INTEGRATION_ID);
+        $source->setPermissions(self::APP_PRIVILEGES);
+
+        $this->expectExceptionObject(AppException::missingIntegration());
+
+        $controller->generate('UnknownApp', new Context($source));
+    }
+
     public function testRejectsAppWithoutSecret(): void
     {
         $app = $this->createApp();

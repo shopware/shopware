@@ -117,8 +117,13 @@ keys
   sw-users-permissions.users.general.labelUserList
   sw-users-permissions.users.general.mainMenuItemGeneral
   sw-users-permissions.users.general.placeholderSearchBar
+  sw-users-permissions.users.user-detail.accessKeyOwnershipHelpText
+  sw-users-permissions.users.user-detail.accessKeySaveUserHelpText
   sw-users-permissions.users.user-detail.addAccessKey
+  sw-users-permissions.users.user-detail.adminActiveHelpText
+  sw-users-permissions.users.user-detail.adminUsernameHelpText
   sw-users-permissions.users.user-detail.contextMenuEdit
+  sw-users-permissions.users.user-detail.credentialsOwnershipHelpText
   sw-users-permissions.users.user-detail.disabledRoleSelectWarning
   sw-users-permissions.users.user-detail.errorEmailUsed
   sw-users-permissions.users.user-detail.errorUsernameUsed

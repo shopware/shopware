@@ -88,6 +88,7 @@ methods
   refreshItem(mediaId: any): Promise<any>
   refreshList(): Promise<any>
   removeNewFolder(): any
+  showCreatedItem(mediaId: any): Promise<any>
 
 blocks
   sw_media_library

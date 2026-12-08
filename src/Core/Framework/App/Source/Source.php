@@ -13,11 +13,11 @@ use Shopware\Core\Framework\Util\Filesystem;
 #[Package('framework')]
 interface Source
 {
-    public static function name(): string;
+    public static function getName(): string;
 
     public function supports(AppEntity|Manifest $app): bool;
 
-    public function filesystem(AppEntity|Manifest $app): Filesystem;
+    public function getFilesystem(AppEntity|Manifest $app): Filesystem;
 
     /**
      * @param array<Filesystem> $filesystems

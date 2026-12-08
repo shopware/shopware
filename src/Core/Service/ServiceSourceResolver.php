@@ -43,7 +43,7 @@ class ServiceSourceResolver implements Source
     ) {
     }
 
-    public static function name(): string
+    public static function getName(): string
     {
         return 'service';
     }
@@ -56,12 +56,12 @@ class ServiceSourceResolver implements Source
     public function supports(Manifest|AppEntity $app): bool
     {
         return match (true) {
-            $app instanceof AppEntity => $app->getSourceType() === $this->name(),
+            $app instanceof AppEntity => $app->getSourceType() === $this->getName(),
             $app instanceof Manifest => preg_match('#^https?://#', $app->getPath()) && $app->getMetadata()->isSelfManaged(),
         };
     }
 
-    public function filesystem(Manifest|AppEntity $app): Filesystem
+    public function getFilesystem(Manifest|AppEntity $app): Filesystem
     {
         $temporaryDirectory = $this->temporaryDirectoryFactory->path();
 
@@ -107,7 +107,7 @@ class ServiceSourceResolver implements Source
         }
 
         try {
-            $extracted = $this->appExtractor->extract($localZipLocation, $staging, $serviceName);
+            $extracted = $this->appExtractor->extract($localZipLocation, $staging, $serviceName)->getPath();
 
             $this->replace($extracted, $destination);
         } catch (PluginException|AppArchiveValidationFailure $e) {

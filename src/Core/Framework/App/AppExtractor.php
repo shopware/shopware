@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\App;
 
 use Shopware\Core\Framework\App\Exception\AppArchiveValidationFailure;
+use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\PluginException;
 use Shopware\Core\Framework\Plugin\Util\ZipUtils;
@@ -27,20 +28,26 @@ class AppExtractor
      * @throws PluginException
      * @throws AppArchiveValidationFailure
      *
-     * @return string The path to the app
+     * @return Manifest The manifest of the extracted app, its path points to the extracted app directory
      *
      **/
-    public function extract(string $zipLocation, string $destinationDirectory, ?string $appName = null): string
+    public function extract(string $zipLocation, string $destinationDirectory, ?string $appName = null): Manifest
     {
         $this->filesystem->mkdir($destinationDirectory);
 
         $archive = ZipUtils::openZip($zipLocation);
 
-        $this->appArchiveValidator->validate($archive, $appName);
-        $appName = $this->getAppName($archive);
-        $archive->extractTo($destinationDirectory);
+        try {
+            $this->appArchiveValidator->validate($archive, $appName);
+            $appName = $this->getAppName($archive);
+            if (!$archive->extractTo($destinationDirectory)) {
+                throw AppException::invalidArgument('Could not extract app archive');
+            }
+        } finally {
+            $archive->close();
+        }
 
-        return Path::join($destinationDirectory, $appName);
+        return Manifest::createFromXmlFile(Path::join($destinationDirectory, $appName, 'manifest.xml'));
     }
 
     private function getAppName(\ZipArchive $archive): string

@@ -49,12 +49,12 @@ digraph base_adoption {
 ### Resolve head and base
 
 - Head: the checked-out branch unless the user names another.
-- Base: the user's value, else the base branch of the head's open pull request (`gh pr view --json baseRefName`), else the repository default branch.
+- Base: the user's value, else the base branch of the head's open pull request (`gh pr view '<head>' --json baseRefName`), else the repository default branch.
 - Read each ref name before a command uses it.
-  When a name contains a character other than letters, digits, `.`, `_`, `/` and `-`, stop and report the name.
+  When a name starts with `-` or contains a character other than letters, digits, `.`, `_`, `/` and `-`, stop and report the name.
 - Single-quote every ref in every command of this skill and of `references/MERGE.md`.
 - Run `git fetch origin '<head>' '<base>'`.
-- When the head is the branch of a pull request whose author (`gh pr view --json author`) is not the user (`gh api user`), ask the user once whether you may run code from the head.
+- When the head is the branch of a pull request whose author (`gh pr view '<head>' --json author`) is not the user (`gh api user`), ask the user once whether you may run code from the head.
   Gates, generators, tests and dependency installs run code from the head.
   Without approval, run none of them, and give each **gate** and **generated-artifact** item the verdict `cannot_determine` with the reason "head code not approved to run".
 

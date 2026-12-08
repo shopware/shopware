@@ -294,6 +294,7 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
 
         foreach ($options as $value) {
             if ($hasNecessaryInterface && \is_array($value)) {
+                /** @var TElement&AssignArrayInterface $value */
                 $value = (clone $baseObject)->assignRecursive($value);
             }
 

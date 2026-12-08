@@ -44,6 +44,21 @@ class SalesChannelValidatorTest extends TestCase
     private const CURRENCY_UPDATE_VALIDATION_MESSAGE = 'Cannot update default currency id because the given id is not in the currency list of sales channel with id "%s"';
     private const CURRENCY_DELETE_VALIDATION_MESSAGE = 'Cannot delete default currency id from currency list of the sales channel with id "%s".';
 
+    public function testCreateSalesChannelRequiresSystemLanguageName(): void
+    {
+        $data = $this->getSalesChannelData(Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
+        unset($data['name']);
+
+        $this->expectExceptionObject(new WriteConstraintViolationException(
+            new ConstraintViolationList([
+                new ConstraintViolation('This value should not be blank.', 'This value should not be blank.', [], null, '/name', null),
+            ]),
+            '/0/translations/' . Defaults::LANGUAGE_SYSTEM
+        ));
+
+        $this->createSalesChannelAndRethrowConstraintViolation($data);
+    }
+
     /**
      * @param list<array{0: string, 1: string, 2?: list<string>}> $inserts
      * @param list<string> $invalids

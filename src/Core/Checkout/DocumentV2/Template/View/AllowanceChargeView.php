@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\FloatComparator;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 
 /**
  * Precomputed view of a single allowance-or-charge entry.
@@ -44,16 +45,79 @@ final readonly class AllowanceChargeView
     }
 
     /**
+     * @param list<LineItemView> $lineItems
+     *
      * @return list<self>
      */
-    public static function listFromOrder(OrderEntity $order): array
+    public static function listFromOrder(OrderEntity $order, array $lineItems): array
     {
         $isGross = NetAmount::isOrderGross($order);
 
-        return [
+        $views = [
             ...self::fromDeliveryCosts($order, $isGross),
             ...self::fromPromotionLineItems($order, $isGross),
         ];
+
+        return [
+            ...$views,
+            ...self::fromRoundingDifferences($order, $isGross, $lineItems, $views),
+        ];
+    }
+
+    /**
+     * @param list<LineItemView> $lineItems
+     * @param list<self> $allowanceCharges
+     *
+     * @return list<self>
+     */
+    private static function fromRoundingDifferences(OrderEntity $order, bool $isGross, array $lineItems, array $allowanceCharges): array
+    {
+        if ($order->getTaxCalculationType() !== SalesChannelDefinition::CALCULATION_TYPE_VERTICAL) {
+            return [];
+        }
+
+        $maxRoundingErrorPerEntry = 0.5 / 10 ** ($order->getItemRounding()?->getDecimals() ?? 2);
+        $views = [];
+
+        foreach ($order->getPrice()->getCalculatedTaxes() as $tax) {
+            $taxRate = $tax->getTaxRate();
+            $documentNet = 0.0;
+            $entryCount = 0;
+
+            foreach ($lineItems as $lineItem) {
+                if (FloatComparator::equals($lineItem->taxRate, $taxRate)) {
+                    $documentNet += $lineItem->lineTotal;
+                    ++$entryCount;
+                }
+            }
+
+            foreach ($allowanceCharges as $allowanceCharge) {
+                if (FloatComparator::equals($allowanceCharge->taxRate, $taxRate)) {
+                    $documentNet += $allowanceCharge->isCharge ? $allowanceCharge->actualAmount : -$allowanceCharge->actualAmount;
+                    ++$entryCount;
+                }
+            }
+
+            $difference = round(NetAmount::fromTax($tax, null, $isGross) - $documentNet, 2);
+            $maxRoundingDifference = $maxRoundingErrorPerEntry * ($entryCount + 1);
+
+            if (FloatComparator::equals($difference, 0.0) || FloatComparator::greaterThan(abs($difference), $maxRoundingDifference)) {
+                continue;
+            }
+
+            $views[] = new self(
+                isCharge: $difference > 0.0,
+                actualAmount: abs($difference),
+                basisAmount: null,
+                calculationPercent: null,
+                reasonCode: null,
+                reason: 'Rounding difference',
+                taxCategory: TaxCategory::fromRate($taxRate),
+                taxRate: $taxRate,
+            );
+        }
+
+        return $views;
     }
 
     /**

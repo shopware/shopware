@@ -11,6 +11,7 @@ component sw-sales-channel-modal-grid  public  js
   template src/module/sw-sales-channel/component/sw-sales-channel-modal-grid/sw-sales-channel-modal-grid.html.twig
 
 inject
+  feature
   repositoryFactory
 
 props
@@ -32,6 +33,7 @@ computed
 
 methods
   createdComponent(): any
+  deprecatedIsAgenticCommerceSalesChannelType(salesChannelTypeId: any): any  [deprecated tag:v6.8.0] [private]
   getTooltip(item: any): any
   isAgenticCommerceSalesChannelType(salesChannelTypeId: any): any  [deprecated tag:v6.8.0]
   isDisabled(item: any): any

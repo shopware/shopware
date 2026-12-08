@@ -584,6 +584,7 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
+
 ### SFC migration converts components registered with their options
 
 `--with=sfc-migration` of `administration:upgrade-extensions` and `codemod:sfc-migration` now also convert components whose `index.js` registers them with their options, `Component.register('swag-foo', { … })`.

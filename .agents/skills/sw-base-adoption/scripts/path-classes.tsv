@@ -1,4 +1,5 @@
 class	status_filter	regex	note
+none	*	(^|/)(__fixtures__|_fixtures|__snapshots__)/	fixtures and snapshots define no pattern
 gate	*	^(.*/)?phpstan[^/]*\.neon[^/]*$	PHPStan configuration and baselines
 gate	*	^(.*/)?\.php-cs-fixer[^/]*\.php$	PHP-CS-Fixer configuration
 gate	*	^(.*/)?rector\.php$	Rector configuration
@@ -14,7 +15,6 @@ gate	*	^(.*/)?\.prettierrc[^/]*$	Prettier configuration
 gate	*	^(.*/)?tsconfig[^/]*\.json$	TypeScript configuration
 bc-convention	*	^src/Core/Framework/Deprecation/	deprecation and BC attributes
 bc-convention	*	^\.bc-exclude\.php$	BC checker exclusions
-none	*	(^|/)(__fixtures__|_fixtures|__snapshots__)/	fixtures and snapshots define no pattern
 none	*	^\.agents/skills/[^/]+/(tests|scripts)/	skill tests and scripts are no guideline
 guideline	*	^adr/	architecture decision records
 guideline	*	^coding-guidelines/	coding guidelines

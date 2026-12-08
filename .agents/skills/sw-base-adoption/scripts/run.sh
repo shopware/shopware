@@ -857,6 +857,26 @@ teardown() {
     [ "$(q '[.items[] | select(.class == "guideline") | .path] | join(",")')" = ".agents/skills/some-skill/SKILL.md" ]
 }
 
+@test "a change under a fixtures or snapshots directory yields no item" {
+    put README.md 'readme'
+    commit_all init
+    git branch feature
+    put phpunit.xml.dist 'config'
+    put tests/unit/x/_fixtures/phpunit.xml.dist 'config'
+    put tests/unit/x/__snapshots__/tsconfig.json 'config'
+    commit_all 'base: gate and fixture config'
+    git checkout -q feature
+    put docs/notes.txt 'branch notes'
+    commit_all 'branch: notes'
+
+    run_json --base trunk --head feature
+    [ "$(q '.scope.commit_count > 0')" = true ]
+    [ "$(q '[.items[] | select(.class == "gate" and .path == "phpunit.xml.dist")] | length')" = 1 ]
+    [ "$(q '.items[] | select(.path == "phpunit.xml.dist") | .detail')" = phpunit ]
+    [ "$(q '[.items[] | select(.path | test("_fixtures|__snapshots__"))] | length')" = 0 ]
+    [ "$(q '[.items[] | select(.path == "tests/unit/x/_fixtures/phpunit.xml.dist")] | length')" = 0 ]
+}
+
 @test "a token whose base file count dropped over the range stays a before token" {
     build_story
 

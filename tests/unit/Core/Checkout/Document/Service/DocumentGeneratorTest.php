@@ -640,17 +640,26 @@ class DocumentGeneratorTest extends TestCase
             new EntitySearchResult('document', 1, new DocumentCollection([$document]), null, new Criteria([$documentId]), $context),
         ]);
 
-        $tempFile = null;
-        $mediaService = static::createStub(MediaService::class);
-        $mediaService->method('fetchFile')->willReturnCallback(static function (Request $request, ?string $path) use (&$tempFile): MediaFile {
-            $tempFile = $path;
-            (new Filesystem())->dumpFile((string) $path, 'hello');
+        $tempFile = '/tmp/uploaded-document';
+        $tempFileRemoved = false;
+        $filesystem = $this->createMock(Filesystem::class);
+        $filesystem->method('tempnam')->willReturn($tempFile);
+        $filesystem->expects($this->once())
+            ->method('remove')
+            ->with($tempFile)
+            ->willReturnCallback(static function () use (&$tempFileRemoved): void {
+                $tempFileRemoved = true;
+            });
 
-            return new MediaFile((string) $path, 'application/pdf', 'pdf', 5);
-        });
+        $mediaService = static::createStub(MediaService::class);
+        $mediaService->method('fetchFile')->willReturnCallback(
+            static fn (Request $request, ?string $path): MediaFile => new MediaFile((string) $path, 'application/pdf', 'pdf', 5)
+        );
+        $savedFile = null;
         $tempFileExistedOnSave = false;
-        $mediaService->method('saveMediaFile')->willReturnCallback(static function (MediaFile $mediaFile) use ($saveFails, &$tempFileExistedOnSave): string {
-            $tempFileExistedOnSave = is_file($mediaFile->getFileName());
+        $mediaService->method('saveMediaFile')->willReturnCallback(static function (MediaFile $mediaFile) use ($saveFails, &$savedFile, &$tempFileExistedOnSave, &$tempFileRemoved): string {
+            $savedFile = $mediaFile->getFileName();
+            $tempFileExistedOnSave = !$tempFileRemoved;
 
             if ($saveFails) {
                 throw new \LogicException('save failed');
@@ -668,6 +677,7 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            $filesystem,
         );
 
         $exception = null;
@@ -678,9 +688,9 @@ class DocumentGeneratorTest extends TestCase
         }
 
         static::assertSame($saveFails ? 'save failed' : null, $exception?->getMessage());
+        static::assertSame($tempFile, $savedFile);
         static::assertTrue($tempFileExistedOnSave);
-        static::assertIsString($tempFile);
-        static::assertFileDoesNotExist($tempFile);
+        static::assertTrue($tempFileRemoved);
     }
 
     /**

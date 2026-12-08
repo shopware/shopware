@@ -1,13 +1,11 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Unit\Core\Content\ImportExport\Processing\Writer;
+namespace Shopware\Tests\Integration\Core\Content\ImportExport\Processing\Writer;
 
 use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\ImportExport\Processing\Writer\AbstractFileWriter;
 use Shopware\Core\Content\ImportExport\Processing\Writer\CsvFileWriter;
 use Shopware\Core\Content\ImportExport\Struct\Config as ExportConfig;
 use Shopware\Core\Framework\Log\Package;
@@ -17,7 +15,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * @internal
  */
 #[Package('fundamentals@after-sales')]
-#[CoversClass(AbstractFileWriter::class)]
 class AbstractFileWriterTest extends TestCase
 {
     public function testTempFileIsRemovedWhenWriterIsDestroyedWithoutFinish(): void

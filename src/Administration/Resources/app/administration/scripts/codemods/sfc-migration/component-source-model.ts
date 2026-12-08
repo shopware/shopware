@@ -14,7 +14,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { parse, type ParserPlugin } from '@babel/parser';
-import { traverseFast } from '@babel/types';
+import { traverseFast, VISITOR_KEYS } from '@babel/types';
 import type * as t from '@babel/types';
 import { globSync } from 'glob';
 import { keyName, unwrapExpression, unwrapOptions } from './ast';
@@ -132,6 +132,22 @@ const TYPE_DECLARATIONS = new Set([
     'TSEnumDeclaration',
     'TSDeclareFunction',
     'TSModuleDeclaration',
+]);
+/**
+ * Calls a declaration may make at plugin boot, Shopware lookups and pure built-ins: they register
+ * nothing, so delaying them changes nothing. `new` counts as a call of its constructor.
+ */
+const INERT_CALLS = new Set([
+    'Component.getComponentHelper',
+    'Component.getComponentRegistry',
+    'Application.getContainer',
+    'Service',
+    'Mixin.getByName',
+    'Filter.getByName',
+    'Store.get',
+    'Object.freeze',
+    'Set',
+    'Map',
 ]);
 
 function isContained(root: string, candidate: string): boolean {
@@ -395,10 +411,84 @@ function inlineOptionsAsDefaultExport(source: string, statement: { range: Source
     ].join('');
 }
 
+/** `a.b.c` for a callee written as a plain member chain, without a leading `Shopware.`. */
+function calleePath(callee: t.Node): string | null {
+    if (callee.type === 'Identifier') {
+        return callee.name;
+    }
+
+    if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') {
+        return null;
+    }
+
+    const object = calleePath(callee.object);
+
+    if (object === null) {
+        return null;
+    }
+
+    return object === 'Shopware' ? callee.property.name : `${object}.${callee.property.name}`;
+}
+
+/**
+ * Whether evaluating a declaration runs code: a call or `new` not in {@link INERT_CALLS}, an
+ * assignment, and the like. Function bodies and instance members only run once called, so they are
+ * not searched.
+ */
+function runsCode(node: t.Node): boolean {
+    switch (node.type) {
+        case 'FunctionDeclaration':
+        case 'FunctionExpression':
+        case 'ArrowFunctionExpression':
+        case 'ObjectMethod':
+        case 'ClassMethod':
+        case 'ClassPrivateMethod':
+            return false;
+        case 'ClassProperty':
+        case 'ClassPrivateProperty':
+        case 'ClassAccessorProperty':
+            if (!node.static) {
+                return false;
+            }
+            break;
+        case 'CallExpression':
+        case 'OptionalCallExpression':
+        case 'NewExpression': {
+            const callee = calleePath(node.callee);
+
+            if (callee === null || !INERT_CALLS.has(callee)) {
+                return true;
+            }
+            break;
+        }
+        case 'TaggedTemplateExpression':
+        case 'ImportExpression':
+        case 'AssignmentExpression':
+        case 'UpdateExpression':
+        case 'AwaitExpression':
+        case 'YieldExpression':
+            return true;
+        default:
+            break;
+    }
+
+    return (VISITOR_KEYS[node.type] ?? []).some((key) => {
+        const child: unknown = Reflect.get(node, key);
+        const children = Array.isArray(child) ? child : [child];
+
+        return children.some((entry) => isNode(entry) && runsCode(entry));
+    });
+}
+
+function isNode(value: unknown): value is t.Node {
+    return typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
+}
+
 /**
  * What in a file runs at plugin boot besides its inline registration. A lazy registration moves the
  * whole module into the `.vue`, which only loads when the component is first used: imports with
- * bindings, stylesheets, and declarations are fine to delay, everything else is named.
+ * bindings, stylesheets, and declarations that call nothing but {@link INERT_CALLS} are fine to delay,
+ * everything else is named. An import with bindings is taken to register nothing when it loads.
  */
 function bootCode(ast: t.File, file: string, registrationStatement: SourceRange): string | null {
     const fileName = path.basename(file);
@@ -427,12 +517,14 @@ function bootCode(ast: t.File, file: string, registrationStatement: SourceRange)
         }
 
         if (
-            statement.type !== 'VariableDeclaration' &&
-            statement.type !== 'FunctionDeclaration' &&
-            statement.type !== 'ClassDeclaration' &&
-            statement.type !== 'EmptyStatement' &&
-            !TYPE_DECLARATIONS.has(statement.type)
+            statement.type === 'FunctionDeclaration' ||
+            statement.type === 'EmptyStatement' ||
+            TYPE_DECLARATIONS.has(statement.type)
         ) {
+            continue;
+        }
+
+        if ((statement.type !== 'VariableDeclaration' && statement.type !== 'ClassDeclaration') || runsCode(statement)) {
             return `${fileName} runs code besides the registration at plugin boot`;
         }
     }

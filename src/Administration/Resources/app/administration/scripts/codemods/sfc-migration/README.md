@@ -91,7 +91,8 @@ cannot convert them.
 
 An inline `Component.register('name', { … })` or `Component.extend('name', 'parent', { … })` at the top level of an `index.js` or `index.ts` registers that directory, and its options are converted like a default export.
 With `--replace-originals`, a `full` one becomes `Shopware.Component.register('name', () => import('./name.vue'))`, and the rest of the file moves into the SFC's module script, where it runs when the component is first loaded.
-A file with exports, side-effect imports other than stylesheets, or statements other than imports and declarations gets a draft only (`partial`), because that code may have to run at plugin boot.
+A file with exports, side-effect imports other than stylesheets, declarations that call anything but Shopware lookups such as `getComponentHelper()` or pure built-ins such as `new Set()`, or statements other than imports and declarations gets a draft only (`partial`), because that code may have to run at plugin boot.
+An import with bindings moves into the SFC as well; the codemod assumes the imported module registers nothing when it loads.
 Inline `register` and `extend` calls that own no directory are listed by name, with the reason.
 
 ## Component names

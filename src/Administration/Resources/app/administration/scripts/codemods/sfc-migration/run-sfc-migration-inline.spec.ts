@@ -234,6 +234,21 @@ describe('scripts/codemods/sfc-migration/run-sfc-migration inline registrations'
         expect(fs.readFileSync(indexPath(), 'utf8')).toBe(index);
     });
 
+    /** @characterization */
+    it('keeps the entry point of a file that registers a store in a declaration', async () => {
+        writeInlineComponent(["const store = Shopware.Store.register({ id: 'swagDirect', state: () => ({}) });"]);
+        const index = fs.readFileSync(indexPath(), 'utf8');
+
+        const result = await runMigration(tmpDir, { write: true, replaceOriginals: true });
+
+        expect(reportOf(result)).toMatchObject({
+            outcome: 'partial',
+            registration: 'register',
+            reasons: ['index.js runs code besides the registration at plugin boot — draft only, index.js and twig kept'],
+        });
+        expect(fs.readFileSync(indexPath(), 'utf8')).toBe(index);
+    });
+
     /**
      * @regression
      * @see https://github.com/shopware/shopware/issues/23907

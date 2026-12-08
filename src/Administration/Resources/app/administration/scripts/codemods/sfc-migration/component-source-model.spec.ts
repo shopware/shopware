@@ -265,18 +265,22 @@ describe('scripts/codemods/sfc-migration/component-source-model', () => {
             );
         });
 
+        const RUNS_CODE = 'index.ts runs code besides the registration at plugin boot';
+
         /** @characterization */
         it.each([
             ['a stylesheet import', "import './sw-boot.scss';", null],
             ['an import with bindings', "import { helper } from './helper';", null],
             ['declarations', 'const { Mixin } = Shopware;\nfunction helper() {}\nclass Helper {}', null],
+            ['a Shopware lookup', 'const { mapState } = Shopware.Component.getComponentHelper();', null],
+            ['a built-in', "const STATUSES = Object.freeze(new Set(['open']));", null],
+            ['functions that call', 'const f = (a = g()) => g(a);\nclass H { a = g(); run() { g(); } }', null],
             ['a type declaration', 'type Options = Record<string, unknown>;', null],
+            ['a store registration', "const store = Shopware.Store.register({ id: 'swagBoot' });", RUNS_CODE],
+            ['a constructor call', 'const handler = new Handler();', RUNS_CODE],
+            ['a static initialiser', "class R { static s = Shopware.Store.register({ id: 'swagBoot' }); }", RUNS_CODE],
             ['a side-effect import', "import './store';", "index.ts imports './store' for its side effects at plugin boot"],
-            [
-                'another statement',
-                "Shopware.Locale.extend('en-GB', {});",
-                'index.ts runs code besides the registration at plugin boot',
-            ],
+            ['another statement', "Shopware.Locale.extend('en-GB', {});", RUNS_CODE],
             ['a named export', 'export const options = {};', 'index.ts has exports other modules may import'],
         ])('names what has to keep running at plugin boot, given %s', (_label, statement, expected) => {
             const indexFile = writeFile('sw-boot/index.ts', `${statement}\n\nComponent.register('sw-boot', {});\n`);

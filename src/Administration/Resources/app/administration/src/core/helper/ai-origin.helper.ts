@@ -29,7 +29,6 @@ function assetUrl(url: string): string {
 
 /**
  * Starts the C2PA SDK: it downloads its WebAssembly binary with the Administration's assets, compiles it and starts a worker.
- * The Administration starts it in the background after the login, so it is ready for the first upload.
  * A failed start is tried again with the next upload.
  *
  * @private

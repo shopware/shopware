@@ -25,6 +25,7 @@ use Shopware\Tests\Unit\Core\Test\PHPUnit\TelemetryInfoFactory;
  */
 #[Package('framework')]
 #[CoversClass(TestPreparationStartedSubscriber::class)]
+#[CoversClass(SavedConfig::class)]
 class TestPreparationStartedSubscriberTest extends TestCase
 {
     /**
@@ -81,6 +82,30 @@ class TestPreparationStartedSubscriberTest extends TestCase
             static::assertSame('1', $_SERVER['RESTORED_MARKER']);
             static::assertArrayHasKey('RESTORED_FLAG', Feature::getRegisteredFeatures());
             static::assertNull($savedConfig->savedFeatureConfig);
+        } finally {
+            $_SERVER = $originalServerVars;
+            Feature::resetRegisteredFeatures();
+            Feature::registerFeatures($originalFeatures);
+        }
+    }
+
+    #[TestDoxAttribute('The flags of a previous test that was never finished are restored before a unit test is snapshotted')]
+    public function testUnfinishedPreviousTestIsRestoredBeforeUnitTestSnapshot(): void
+    {
+        $originalFeatures = Feature::getRegisteredFeatures();
+        $originalServerVars = $_SERVER;
+
+        $savedConfig = new SavedConfig();
+        $savedConfig->savedFeatureConfig = ['RESTORED_FLAG' => ['default' => true]];
+        $savedConfig->savedServerVars = [...$_SERVER, 'RESTORED_MARKER' => '1'];
+        $subscriber = new TestPreparationStartedSubscriber($savedConfig);
+
+        try {
+            $subscriber->notify($this->preparationStartedFor(self::class, __FUNCTION__));
+
+            static::assertNotNull($savedConfig->savedFeatureConfig);
+            static::assertArrayHasKey('RESTORED_FLAG', $savedConfig->savedFeatureConfig);
+            static::assertSame('1', $savedConfig->savedServerVars['RESTORED_MARKER']);
         } finally {
             $_SERVER = $originalServerVars;
             Feature::resetRegisteredFeatures();

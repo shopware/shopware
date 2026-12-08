@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
@@ -153,6 +154,25 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         static::assertTrue($properties['readOnlyField']['readOnly']);
         static::assertArrayHasKey('runtimeField', $properties);
         static::assertSame('Runtime field, cannot be used as part of the criteria.', $properties['runtimeField']['description']);
+    }
+
+    public function testEnumProviderValuesBecomeTheEnumOfTheProperty(): void
+    {
+        $enumProvider = static::createStub(FieldEnumProviderInterface::class);
+        $enumProvider->method('isSupported')->willReturnCallback(
+            static fn (string $entity, string $fieldName): bool => $entity === SimpleDefinition::ENTITY_NAME && $fieldName === 'stringField'
+        );
+        $enumProvider->method('getChoices')->willReturn(['first', 'second']);
+
+        $schema = (new OpenApiDefinitionSchemaBuilder([$enumProvider]))->getSchemaByDefinition(
+            $this->definitionRegistry->get(SimpleDefinition::class),
+            '/simple',
+            false
+        );
+        $properties = json_decode($schema['Simple']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+
+        static::assertSame(['first', 'second'], $properties['stringField']['enum']);
+        static::assertArrayNotHasKey('enum', $properties['intField']);
     }
 
     public function testComputedAndRuntimeJsonFieldsAreReadOnly(): void

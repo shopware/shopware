@@ -145,7 +145,8 @@ class ErrorResponseFactoryTest extends TestCase
 
     public function testConvertExceptionToErrorCoversUnitEnum(): void
     {
-        $exception = new EnumMetaShopwareHttpException(['paramOne' => 1, 'paramTwo' => 2]);
+        // nested, as the exception message only takes scalar parameters
+        $exception = new SimpleShopwareHttpException(['paramOne' => 1, 'paramTwo' => 2, 'nested' => ['enumValue' => TestEnum::FOO]]);
 
         $errorResponseFactory = new ErrorResponseFactory();
         // A non-backed enum has no JSON representation, so serializing the response only works
@@ -153,7 +154,7 @@ class ErrorResponseFactoryTest extends TestCase
         $response = $errorResponseFactory->getResponseFromException($exception, true);
         $responseBody = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
-        static::assertSame(TestEnum::class, $responseBody['errors'][0]['meta']['enumValue']);
+        static::assertSame(TestEnum::class, $responseBody['errors'][0]['meta']['parameters']['nested']['enumValue']);
     }
 
     public function testItOverridesWithStatusCodeFromHttpException(): void
@@ -389,25 +390,6 @@ class SimpleShopwareHttpException extends ShopwareHttpException
     public function getStatusCode(): int
     {
         return Response::HTTP_I_AM_A_TEAPOT;
-    }
-}
-
-/**
- * Exposes a \UnitEnum in the error meta data, so that the enum conversion of the
- * ErrorResponseFactory can be observed through the public error API.
- *
- * @internal
- */
-class EnumMetaShopwareHttpException extends SimpleShopwareHttpException
-{
-    public function getErrors(bool $withTrace = false): \Generator
-    {
-        foreach (parent::getErrors($withTrace) as $error) {
-            $error['meta']['enumValue'] = TestEnum::FOO;
-
-            /** @phpstan-ignore generator.valueType (Adding the undocumented meta value for testing purpose) */
-            yield $error;
-        }
     }
 }
 

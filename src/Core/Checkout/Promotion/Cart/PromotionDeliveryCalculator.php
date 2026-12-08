@@ -99,7 +99,7 @@ class PromotionDeliveryCalculator
                 // hide the notEligibleErrors on automatic discounts
                 if (!$this->isAutomaticDiscount($discountItem)) {
                     $name = $discountItem->getLabel() ?? $discountItem->getId();
-                    if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction') && !$this->isPersonaRuleMatching($discountItem, $toCalculate, $context)) {
+                    if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction') && $this->isPersonaRuleFailing($discountItem, $toCalculate, $context)) {
                         $toCalculate->addErrors(new PromotionNotEligibleError($name, 'not-logged-in'));
                     } else {
                         $ruleIds = \is_array($discountItem->getPayloadValue('conditionRuleIds'))
@@ -248,16 +248,20 @@ class PromotionDeliveryCalculator
         return new LineItemCollection([$fixedPricesDiscountLineItems->first()]);
     }
 
-    private function isPersonaRuleMatching(LineItem $lineItem, Cart $cart, SalesChannelContext $context): bool
+    private function isPersonaRuleFailing(LineItem $lineItem, Cart $cart, SalesChannelContext $context): bool
     {
         $requirement = $lineItem->getRequirement();
         if (!$requirement instanceof AndRule) {
-            return false;
+            return true;
         }
 
-        $personaRule = $requirement->getRules()[0] ?? null;
+        foreach ($requirement->getRules() as $rule) {
+            if ($rule instanceof PromotionPersonaRule) {
+                return !$rule->match(new CartRuleScope($cart, $context));
+            }
+        }
 
-        return $personaRule !== null && $personaRule->match(new CartRuleScope($cart, $context));
+        return false;
     }
 
     /**

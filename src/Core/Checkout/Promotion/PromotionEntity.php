@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Promotion\Aggregate\PromotionIndividualCode\Promotion
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionSalesChannel\PromotionSalesChannelCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionSetGroup\PromotionSetGroupCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionTranslation\PromotionTranslationCollection;
+use Shopware\Core\Checkout\Promotion\Cart\PromotionPersonaRule;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
@@ -506,7 +507,7 @@ class PromotionEntity extends Entity
             // if so, create customer rules for it and add that also as
             // a separate OR condition to our main persona rule
             if ($this->getPersonaCustomers() !== null) {
-                $personaCustomerOR = new OrRule();
+                $personaCustomerOR = new PromotionPersonaRule();
 
                 foreach ($this->getPersonaCustomers()->getElements() as $customer) {
                     // build our new rule for this
@@ -524,7 +525,7 @@ class PromotionEntity extends Entity
             // we use persona rules.
             // check if we have persona rules and add them
             // to our persona OR as a separate OR rule with all configured rules
-            $personaRuleOR = new OrRule();
+            $personaRuleOR = new PromotionPersonaRule();
             foreach ($this->getPersonaRules()->getElements() as $ruleEntity) {
                 $payload = $ruleEntity->getPayload();
                 if ($payload instanceof Rule) {

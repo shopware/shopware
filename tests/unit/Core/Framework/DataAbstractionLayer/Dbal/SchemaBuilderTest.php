@@ -378,8 +378,8 @@ class SchemaBuilderTest extends TestCase
 
         $table = (new SchemaBuilder())->buildSchemaOfDefinition($definition);
 
-        static::assertSame(Type::getType(Types::JSON), $table->getColumn('plugin_price')->getType());
-        static::assertSame(Type::getType(Types::TEXT), $table->getColumn('plugin_text')->getType());
+        static::assertSame(Types::JSON, $table->getColumn('plugin_price')->getTypeName());
+        static::assertSame(Types::TEXT, $table->getColumn('plugin_text')->getTypeName());
     }
 
     public function testDefinitionMissingReferenceVersionField(): void

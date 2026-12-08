@@ -821,6 +821,10 @@ class ApiController extends AbstractController
             $id = $payload['id'];
         }
 
+        $criteria = new Criteria([$id]);
+        // Criteria construction would fail, if $id would be null
+        \assert($id !== null);
+
         $payload = [
             'id' => $parent['value'],
             $manyToManyAssociation->getPropertyName() => [
@@ -832,7 +836,6 @@ class ApiController extends AbstractController
         $repository->update([$payload], $context);
 
         $repository = $this->definitionRegistry->getRepository($reference->getEntityName());
-        $criteria = new Criteria([$id]);
 
         $entities = $repository->search($criteria, $context);
         $entity = $entities->getEntities()->first();

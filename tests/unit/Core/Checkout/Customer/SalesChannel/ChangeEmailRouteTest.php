@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Customer\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
@@ -21,6 +22,7 @@ use Shopware\Core\System\SalesChannel\SuccessResponse;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -33,6 +35,48 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[CoversClass(ChangeEmailRoute::class)]
 class ChangeEmailRouteTest extends TestCase
 {
+    /**
+     * @param list<Constraint> $constraints
+     * @param array<string, string> $confirmationData
+     */
+    #[DataProviderExternal(FieldEqualityValidationCases::class, 'provideCases')]
+    public function testChecksConfirmationAgainstValidationDefinition(array $constraints, array $confirmationData, ?string $expectedMessage): void
+    {
+        $field = 'email';
+        $dispatcher = FieldEqualityValidationCases::createValidationDispatcher('framework.validation.customer.email.update', $field, $constraints);
+        $customerRepository = StaticEntityRepository::of(CustomerCollection::class);
+        $route = new ChangeEmailRoute(
+            $customerRepository,
+            $dispatcher,
+            static::createStub(DataValidator::class),
+            StaticEntityRepository::of(CustomerRecoveryCollection::class, [[]]),
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+        $customer = new CustomerEntity();
+        $customer->setId('customer-id');
+
+        $data = [
+            $field => FieldEqualityValidationCases::VALUE,
+            'password' => 'password',
+            ...$confirmationData,
+        ];
+
+        try {
+            $route->change(new RequestDataBag($data), Generator::generateSalesChannelContext(), $customer);
+        } catch (ConstraintViolationException $exception) {
+            $violations = $exception->getViolations();
+            static::assertCount(1, $violations);
+            $violation = $violations->get(0);
+            static::assertSame($field, $violation->getPropertyPath());
+            static::assertSame($expectedMessage, $violation->getMessage());
+
+            return;
+        }
+
+        static::assertNull($expectedMessage);
+        static::assertCount(1, $customerRepository->updates);
+    }
+
     public function testGetDecoratedThrowsDecorationPatternException(): void
     {
         $route = new ChangeEmailRoute(

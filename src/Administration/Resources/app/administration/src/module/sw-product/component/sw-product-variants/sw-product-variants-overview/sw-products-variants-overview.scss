@@ -105,6 +105,7 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
             }
 
             .sw-tree__content {
+                min-height: 0;
                 max-height: none;
                 overflow: hidden;
             }

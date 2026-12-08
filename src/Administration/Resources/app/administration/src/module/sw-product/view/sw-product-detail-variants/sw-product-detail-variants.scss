@@ -7,6 +7,11 @@
         min-height: calc(var(--scale-size-224) + var(--scale-size-26));
     }
 
+    // Lets the filter menu extend beyond the card
+    &__generated-variants.mt-card {
+        overflow: visible;
+    }
+
     .sw-product-detail-variants__generated-variants .mt-card__content {
         padding: 0;
         height: 100%;

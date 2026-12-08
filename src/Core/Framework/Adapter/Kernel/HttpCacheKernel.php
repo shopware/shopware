@@ -39,7 +39,12 @@ class HttpCacheKernel extends HttpCache
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly bool $externalReverseProxyEnabled,
     ) {
-        parent::__construct($kernel, $this->store, $surrogate, $options);
+        parent::__construct($kernel, new WeakReferenceStore($this->store), $surrogate, $options);
+    }
+
+    public function getStore(): StoreInterface
+    {
+        return $this->store;
     }
 
     public function handle(Request $request, int $type = HttpKernelInterface::MAIN_REQUEST, bool $catch = true): Response

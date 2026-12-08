@@ -158,6 +158,7 @@ describe('documentV2ApiService', () => {
             '1000',
             '2021-02-22T04:34:56.441Z',
             '',
+            null,
             {
                 'sw-language-id': 'language-id',
             },
@@ -172,6 +173,40 @@ describe('documentV2ApiService', () => {
             documentNumber: '1000',
             documentDate: '2021-02-22T04:34:56.441Z',
             documentComment: '',
+        });
+    });
+
+    /**
+     * Credit note and cancellation previews rendered against the latest invoice of the order,
+     * because the referenced invoice was not sent.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23894
+     */
+    it('previews a document against the referenced invoice', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+
+        clientMock.onPost('/_action/order/document-v2/preview').reply(200, {
+            content: '<html></html>',
+        });
+
+        await documentV2ApiService.previewDocument(
+            '4a4a687257644d52bf481b4c20e59213',
+            'storno',
+            'html',
+            '1000',
+            '2021-02-22T04:34:56.441Z',
+            '',
+            'referenced-invoice-id',
+        );
+
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({
+            orderId: '4a4a687257644d52bf481b4c20e59213',
+            documentType: 'storno',
+            format: 'html',
+            documentNumber: '1000',
+            documentDate: '2021-02-22T04:34:56.441Z',
+            documentComment: '',
+            referencedDocumentId: 'referenced-invoice-id',
         });
     });
 

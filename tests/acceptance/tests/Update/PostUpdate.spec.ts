@@ -57,7 +57,12 @@ test(
             const orderId = await placeStoreApiOrder(context);
             const order = (await readUpdateEntities(AdminApiContext, orderId)).order as OrderSnapshot;
 
-            expect(withoutIdentity(order)).toEqual(withoutIdentity(snapshot.entities.order as OrderSnapshot));
+            // amountNet is left out: with PROPORTIONAL_CART_TAXES (part of the 6.8 major flag) the percentage
+            // promotion scales the product taxes instead of recalculating them, which can move the net by a cent
+            expect({ ...withoutIdentity(order), amountNet: undefined }).toEqual({
+                ...withoutIdentity(snapshot.entities.order as OrderSnapshot),
+                amountNet: undefined,
+            });
         });
 
         // the order lowers the stock of the variant: restore it, so the comparison above can run again

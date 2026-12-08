@@ -46,9 +46,15 @@ abstract class Container extends Rule implements ContainerInterface
             // Serialized keys are "\0Class\0name" for private and "\0*\0name" for protected properties
             $parts = explode("\0", (string) $key);
             $name = array_pop($parts);
-            $scope = isset($parts[1]) && $parts[1] !== '*' ? $parts[1] : static::class;
+            if (isset($parts[1]) && $parts[1] !== '*') {
+                /** @var class-string $scope */
+                $scope = $parts[1];
+            } else {
+                $scope = property_exists($this, $name) ? (new \ReflectionProperty($this, $name))->class : static::class;
+            }
 
             \Closure::bind(function () use ($name, $value): void {
+                // @phpstan-ignore property.dynamicName (the property name comes from the serialized key)
                 $this->$name = $value;
             }, $this, $scope)();
         }

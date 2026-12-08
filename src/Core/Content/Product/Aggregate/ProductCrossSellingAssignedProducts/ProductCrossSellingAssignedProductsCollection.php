@@ -26,7 +26,7 @@ class ProductCrossSellingAssignedProductsCollection extends EntityCollection
 
     public function sortByPosition(): void
     {
-        $this->sort(static fn (ProductCrossSellingAssignedProductsEntity $a, ProductCrossSellingAssignedProductsEntity $b) => $a->getPosition() <=> $b->getPosition());
+        $this->sortBy(static fn (ProductCrossSellingAssignedProductsEntity $entity): int => $entity->getPosition());
     }
 
     protected function getExpectedClass(): string

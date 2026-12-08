@@ -24,6 +24,26 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
+
+`dal:migration:create` has three new options:
+
+- `--plugin` (`-p`) takes a plugin name, or a unique prefix of it, instead of `--bundle` and `--namespace`, like `database:create-migration`.
+- `--auto-translation` also creates migrations for the translation definitions of the given entities.
+- `--auto-mapping` also creates migrations for the mapping definitions of their many-to-many associations.
+
+The additional migrations get later timestamps, so they run after the tables they reference.
+Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
+
+```bash
+bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
+```
+
+### Extension field classes in migration generation
+
+`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
+Such fields now use the column type of their closest registered parent, so the command generates the migration.
+
 ### Check a criteria for any filter type by field
 
 `Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.
@@ -1259,18 +1279,6 @@ Custom rules that load the customer by its id find no customer.
 Shops with such rules see them apply earlier in the checkout once their frontend sends an address.
 Contexts without an address behave as before.
 The prospective customer is removed when the visitor logs in or registers.
-The additional migrations get later timestamps, so they run after the tables they reference.
-Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
-
-```bash
-bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
-```
-
-### Extension field classes in migration generation
-
-`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
-Such fields now use the column type of their closest registered parent, so the command generates the migration.
-
 ### Manifest validation runs on every app install and update
 
 Manifest validation now also runs when an app is installed or updated from the store, the Administration or as a service, not only through the CLI.
@@ -1464,29 +1472,6 @@ For extensions that already build positions holding part of a line item, this ch
 The update changes the default tax rules of Czechia, Estonia, Finland, Lithuania, Romania and Slovakia to the current VAT rates, and adds a 5% rule for "Reduced rate 2" in Slovakia and Slovenia.
 Only rules of the default tax groups that still have their original rate and were never edited are changed.
 Shops that adjusted these rules themselves keep their rules, and should compare them with the current rates.
-
-### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
-
-`dal:migration:create` has three new options:
-
-- `--plugin` (`-p`) takes a plugin name, or a unique prefix of it, instead of `--bundle` and `--namespace`, like `database:create-migration`.
-- `--auto-translation` also creates migrations for the translation definitions of the given entities.
-- `--auto-mapping` also creates migrations for the mapping definitions of their many-to-many associations.
-
-The additional migrations get later timestamps, so they run after the tables they reference.
-
-```bash
-bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
-```
-
-### Extension field classes in migration generation
-
-`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
-Such fields now use the column type of their closest registered parent, so the command generates the migration.
-
-### Deprecated `PluginZipImportCommand::$cacheClearer`
-
-The property is unused and will be removed in 6.8.
 
 ## API
 

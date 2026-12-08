@@ -483,9 +483,11 @@ class ProductListingLoaderTest extends TestCase
         $criteria = self::createKeywordSearchCriteria();
         $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.manufacturer.name', 'saphir'), 100));
 
+        $queries = $criteria->getQueries();
+
         [$searchCriteria, $aggregationCriteria] = $this->loadWithoutProducts($criteria);
 
-        static::assertCount(3, $searchCriteria->getQueries());
+        static::assertEquals($queries, $searchCriteria->getQueries());
         static::assertSame([], $aggregationCriteria->getQueries());
         static::assertEquals($searchCriteria->getFilters(), $aggregationCriteria->getFilters());
     }
@@ -569,7 +571,7 @@ class ProductListingLoaderTest extends TestCase
                 return $this->createIdSearchResult($criteria, []);
             },
             static function (Criteria $criteria) use (&$aggregationCriteria): AggregationResultCollection {
-                $aggregationCriteria = $criteria;
+                $aggregationCriteria = clone $criteria;
 
                 return new AggregationResultCollection();
             },

@@ -46,14 +46,14 @@ class ProductDownloadDefinition extends EntityDefinition
         return '6.4.19.0';
     }
 
-    protected function getParentDefinitionClass(): ?string
-    {
-        return ProductDefinition::class;
-    }
-
     public function getHydratorClass(): string
     {
         return ProductDownloadHydrator::class;
+    }
+
+    protected function getParentDefinitionClass(): ?string
+    {
+        return ProductDefinition::class;
     }
 
     protected function defineFields(): FieldCollection

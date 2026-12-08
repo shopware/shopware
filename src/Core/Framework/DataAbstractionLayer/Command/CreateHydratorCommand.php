@@ -86,6 +86,7 @@ class CreateHydratorCommand extends Command
 
         $whitelist = $input->getArgument('whitelist');
         if ($whitelist === []) {
+            $whitelist = ['media'];
             $startsWith = ['product', 'category', 'property'];
 
             foreach ($entities as $definition) {

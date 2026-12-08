@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\DependencyInjection;
 
 use Shopware\Core\Content\Category\CategoryHydrator;
+use Shopware\Core\Content\Media\MediaHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsHydrator;
@@ -33,6 +34,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services = $containerConfigurator->services();
 
     $services->set(CategoryHydrator::class)
+        ->public()
+        ->args([
+            service('service_container'),
+        ]);
+
+    $services->set(MediaHydrator::class)
         ->public()
         ->args([
             service('service_container'),

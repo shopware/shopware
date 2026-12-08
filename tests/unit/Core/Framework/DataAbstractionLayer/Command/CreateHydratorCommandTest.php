@@ -5,6 +5,10 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Command;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderDefinition;
+use Shopware\Core\Content\Media\Aggregate\MediaTranslation\MediaTranslationDefinition;
+use Shopware\Core\Content\Media\MediaDefinition;
+use Shopware\Core\Content\Media\MediaHydrator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
@@ -34,9 +38,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterfa
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -262,6 +269,28 @@ EOF;
         static::assertStringContainsString('.name', $hydrator);
         static::assertStringContainsString('.projected', $hydrator);
         static::assertStringContainsString('#[Package(\'framework\')]', $hydrator);
+    }
+
+    public function testDefaultGenerationRegistersMediaHydrator(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [MediaDefinition::class, MediaTranslationDefinition::class, MediaFolderDefinition::class, UserDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+        $this->filesystem->copy(__DIR__ . '/../../../../../../src/Core/Content/Media/MediaDefinition.php', $this->rootDir . '/src/Core/Content/Media/MediaDefinition.php');
+        $tester = new CommandTester(new CreateHydratorCommand($registry, $this->filesystem, $this->rootDir));
+
+        $tester->execute([]);
+
+        $tester->assertCommandIsSuccessful();
+        static::assertFileExists($this->rootDir . '/src/Core/Content/Media/MediaHydrator.php');
+        $container = new ContainerBuilder();
+        $loader = new PhpFileLoader($container, new FileLocator($this->rootDir . '/src/Core/Framework/DependencyInjection'));
+        $loader->load('hydrator.php');
+        $container->compile();
+
+        static::assertInstanceOf(MediaHydrator::class, $container->get($registry->get(MediaDefinition::class)->getHydratorClass()));
     }
 
     private function createCustomFieldRegistry(?SinglePassHydratorTestDefinition $definition = null): StaticDefinitionInstanceRegistry

@@ -53,14 +53,14 @@ class ProductDocumentDefinition extends EntityDefinition
         return '6.7.17.0';
     }
 
-    protected function getParentDefinitionClass(): ?string
-    {
-        return ProductDefinition::class;
-    }
-
     public function getHydratorClass(): string
     {
         return ProductDocumentHydrator::class;
+    }
+
+    protected function getParentDefinitionClass(): ?string
+    {
+        return ProductDefinition::class;
     }
 
     protected function defineFields(): FieldCollection

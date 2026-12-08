@@ -73,9 +73,16 @@ export default class PseudoModalUtil {
      * @param {function} callback
      */
     updateContent(content, callback) {
+        // Replacing the content can remove the focused element, which would drop the focus out of the modal.
+        const isModalFocused = this._modal.contains(document.activeElement);
+
         this._content = content;
         this._setModalContent(content);
         this.updatePosition();
+
+        if (isModalFocused) {
+            window.focusHandler.setInitialFocus(this._modal);
+        }
 
         if (typeof callback === 'function') {
             callback.bind(this)();
@@ -117,6 +124,14 @@ export default class PseudoModalUtil {
 
         this._modal.addEventListener('hidden.bs.modal', this._modalWrapper.remove);
         this._modal.addEventListener('shown.bs.modal', cb);
+
+        /**
+         * Bootstrap only focuses the modal element itself.
+         * An open offcanvas focus-trap also pulls the focus back out before the modal's focus-trap is active.
+         */
+        this._modal.addEventListener('shown.bs.modal', () => {
+            window.focusHandler.setInitialFocus(this._modal);
+        });
 
         // Keep the Bootstrap focus-trap working when the modal is the last element before `</body>`.
         // @todo: Remove when upstream issue https://github.com/twbs/bootstrap/issues/42503 is resolved.
@@ -173,6 +188,10 @@ export default class PseudoModalUtil {
             this._modalWrapper = document.createElement('div');
             this._modalWrapper.classList.add(PSEUDO_MODAL_CLASS);
         }
+
+        // An open offcanvas makes the rest of the page inert, including a wrapper left over from an earlier modal.
+        this._modalWrapper.inert = false;
+        this._modalWrapper.removeAttribute('aria-hidden');
     }
 
     /**

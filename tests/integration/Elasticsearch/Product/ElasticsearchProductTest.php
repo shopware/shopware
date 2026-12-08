@@ -192,8 +192,8 @@ class ElasticsearchProductTest extends TestCase
             ->getContainer()
             ->get(Connection::class);
 
+        $connection->executeStatement('DROP TABLE IF EXISTS `extended_product`');
         $connection->executeStatement('
-            DROP TABLE IF EXISTS `extended_product`;
             CREATE TABLE `extended_product` (
                 `id` BINARY(16) NOT NULL,
                 `name` VARCHAR(255) NULL,
@@ -1769,8 +1769,6 @@ class ElasticsearchProductTest extends TestCase
 
     public function testNegativXorQuery(): void
     {
-        $data = self::$indexedIds;
-
         try {
             $searcher = $this->createEntitySearcher();
 
@@ -2148,6 +2146,30 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    public function testPriceSortingInCurrencyWithoutIndexedPrice(): void
+    {
+        $ids = self::$indexedIds;
+
+        try {
+            $expected = array_values($ids->getList(['v.4.1', 'p.1', 'v.4.2', 'v.2.2', 'v.2.1', 'p.5', 'v.6.1']));
+
+            $context = new Context(new SystemSource(), [], Uuid::randomHex(), [Defaults::LANGUAGE_SYSTEM]);
+
+            $criteria = new Criteria($expected);
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $criteria->addSorting(new FieldSorting('product.price', FieldSorting::ASCENDING));
+            $criteria->addSorting(new FieldSorting('product.autoIncrement', FieldSorting::ASCENDING));
+
+            $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $context);
+
+            static::assertEqualsCanonicalizing($expected, array_values($result->getIds()));
+        } catch (\Exception $e) {
+            $this->tearDown();
+
+            throw $e;
+        }
+    }
+
     public function testCheapestPriceAggregation(): void
     {
         $ids = self::$indexedIds;
@@ -2504,8 +2526,6 @@ class ElasticsearchProductTest extends TestCase
 
     public function testCustomFieldsGetMapped(): void
     {
-        $ids = self::$indexedIds;
-
         $mapping = $this->definition->getMapping($this->context);
 
         $languages = $this->languageRepository->searchIds(new Criteria(), $this->context)->getIds();
@@ -2647,29 +2667,29 @@ class ElasticsearchProductTest extends TestCase
         $searcher = $this->createEntitySearcher();
 
         try {
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addSorting(new FieldSorting('customFields.test_date', FieldSorting::DESCENDING));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
 
             static::assertSame($ids->get('product-1'), $result[0]);
             static::assertSame($ids->get('product-2'), $result[1]);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new EqualsFilter('customFields.test_date', '2000-01-01 00:00:00.000'));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new RangeFilter('customFields.test_date', ['gte' => '2000-01-01 00:00:00.000']));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new EqualsFilter('customFields.test_date', '2000-01-01'));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new EqualsFilter('customFields.test_date', '2000/01/01'));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
@@ -2731,8 +2751,6 @@ class ElasticsearchProductTest extends TestCase
 
     public function testFetchFloatedCustomFieldIds(): void
     {
-        $ids = self::$indexedIds;
-
         $context = $this->context;
 
         try {
@@ -2815,7 +2833,7 @@ class ElasticsearchProductTest extends TestCase
         static::assertTrue($result->has('manufacturer'));
         static::assertInstanceOf(EntityResult::class, $result->get('manufacturer'));
         $agg = $result->get('manufacturer');
-        static::assertNotEmpty($agg->getEntities());
+        static::assertNotCount(0, $agg->getEntities());
 
         $criteria = new Criteria();
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
@@ -2828,7 +2846,7 @@ class ElasticsearchProductTest extends TestCase
         static::assertInstanceOf(EntityResult::class, $result->get('manufacturer'));
 
         $agg = $result->get('manufacturer');
-        static::assertEmpty($agg->getEntities());
+        static::assertCount(0, $agg->getEntities());
     }
 
     public function testVariantListingConfigShouldIndexMainProductWhenDisplayParentIsTrue(): void
@@ -2902,42 +2920,42 @@ class ElasticsearchProductTest extends TestCase
 
     public function testFilterCoreDateFields(): void
     {
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->setLimit(1);
         $criteria->addSorting(new FieldSorting('createdAt', FieldSorting::ASCENDING));
         $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->setLimit(1);
         $criteria->addSorting(new FieldSorting('releaseDate', FieldSorting::ASCENDING));
         $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('releaseDate', '2019-01-01 10:11:00.000'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(4, $result->getIds());
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('createdAt', '2019-01-01 10:11:00.000'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(1, $result->getIds());
 
         // Test with non-zero ms
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('createdAt', '2019-01-01 10:11:00.123'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(1, $result->getIds());
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('releaseDate', '2019/01/01 10:11:00'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(4, $result->getIds());
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('createdAt', '2019/01/01 10:11:00'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
@@ -3177,19 +3195,12 @@ class ElasticsearchProductTest extends TestCase
         $connection = static::getContainer()->get(Connection::class);
         $connection->executeStatement('UPDATE `product_search_config` SET `excluded_terms` = "[]"');
     }
-}
 
-/**
- * @internal
- *
- * @phpstan-ignore class.extendsFinalByPhpDoc
- */
-class EsAwareCriteria extends Criteria
-{
-    public function __construct(?array $ids = null)
+    private function createEsAwareCriteria(): Criteria
     {
-        parent::__construct($ids);
+        $criteria = new Criteria();
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
 
-        $this->addState(self::STATE_ELASTICSEARCH_AWARE);
+        return $criteria;
     }
 }

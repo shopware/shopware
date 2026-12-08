@@ -100,7 +100,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
 
         await wrapper.vm.$router.push(routes[1]);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const extensionCards = wrapper.findAll('.sw-self-maintained-extension-card');
 
@@ -120,7 +120,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
             },
         ]);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const extensionCards = wrapper.findAll('.sw-self-maintained-extension-card');
 
@@ -143,31 +143,43 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
         });
     });
 
-    it('should persist the selected sorting option in the route', async () => {
-        const wrapper = await createWrapper();
+    /**
+     * The extension listing sorting was not kept in the URL and reset on reload.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18625
+     */
+    describe('sorting in the route', () => {
+        /** @regression */
+        it('should persist the selected sorting option in the route', async () => {
+            const wrapper = await createWrapper();
 
-        await selectMtSelectOptionByText(
-            wrapper,
-            'sw-extension.my-extensions.listing.controls.filterOptions.name-asc',
-            '.mt-select__selection',
-        );
+            await selectMtSelectOptionByText(
+                wrapper,
+                'sw-extension.my-extensions.listing.controls.filterOptions.name-asc',
+                '.mt-select__selection',
+            );
 
-        expect(wrapper.vm.$route.query.sorting).toBe('name-asc');
-    });
+            expect(wrapper.vm.$route.query.sorting).toBe('name-asc');
+        });
 
-    it('should apply the sorting option from the route after loading', async () => {
-        const wrapper = await createWrapper({ query: { sorting: 'name-asc' } });
-        const extensions = ['Zeta', 'Alpha'].map((name) => ({
-            name,
-            label: name,
-            updatedAt: null,
-        }));
+        /** @regression */
+        it('should apply the sorting option from the route after loading', async () => {
+            const wrapper = await createWrapper({ query: { sorting: 'name-asc' } });
+            const extensions = ['Zeta', 'Alpha'].map((name) => ({
+                name,
+                label: name,
+                updatedAt: null,
+            }));
 
-        Shopware.Store.get('shopwareExtensions').setMyExtensions(extensions);
+            Shopware.Store.get('shopwareExtensions').setMyExtensions(extensions);
 
-        await wrapper.vm.$nextTick();
+            await flushPromises();
 
-        expect(wrapper.findAll('.sw-self-maintained-extension-card').map((card) => card.text())).toEqual(['Alpha', 'Zeta']);
+            expect(wrapper.findAll('.sw-self-maintained-extension-card').map((card) => card.text())).toEqual([
+                'Alpha',
+                'Zeta',
+            ]);
+        });
     });
 
     it('should update the route with the new values from pagination', async () => {
@@ -186,7 +198,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
 
         Shopware.Store.get('shopwareExtensions').setMyExtensions(extensions);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // check if only shows first 25 extensions
         let extensionCards = wrapper.findAllComponents('.sw-self-maintained-extension-card');
@@ -225,7 +237,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
 
         Shopware.Store.get('shopwareExtensions').setMyExtensions(extensions);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // check if only shows first 25 extensions
         let extensionCards = wrapper.findAllComponents('.sw-self-maintained-extension-card');
@@ -277,7 +289,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
 
         Shopware.Store.get('shopwareExtensions').setMyExtensions([...activeExtensions, ...inactiveExtensions]);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const allExtensions = wrapper.findAll('.sw-self-maintained-extension-card');
         expect(allExtensions).toHaveLength(25);
@@ -305,7 +317,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
 
         Shopware.Store.get('shopwareExtensions').setMyExtensions(extensions);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await selectMtSelectOptionByText(
             wrapper,
@@ -371,7 +383,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
 
         Shopware.Store.get('shopwareExtensions').setMyExtensions(extensions);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // not setting the sorting option via the dropdown because the default sorting is by their updatedAt value
 
@@ -397,7 +409,7 @@ describe('src/module/sw-extension/page/sw-extension-my-extensions-listing', () =
 
         Shopware.Store.get('context').app.config.settings.appUrlReachable = false;
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const alert = wrapper.find('.sw-extension-my-extensions-listing__app-url-warning');
         expect(alert.isVisible()).toBe(true);

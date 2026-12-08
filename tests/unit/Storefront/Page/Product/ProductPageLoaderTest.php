@@ -25,6 +25,7 @@ use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRouteResponse
 use Shopware\Core\Content\Product\SalesChannel\Review\ProductReviewResult;
 use Shopware\Core\Content\Product\SalesChannel\Review\RatingMatrix;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
@@ -59,7 +60,7 @@ class ProductPageLoaderTest extends TestCase
         $salesChannelContext = $this->getSalesChannelContext();
         $reviews = $this->getCmsSlotConfig();
 
-        $productPageLoader = $this->getProductPageLoaderWithProduct($productId, $reviews, $request, $salesChannelContext);
+        $productPageLoader = $this->getProductPageLoaderWithProduct($productId, $reviews);
 
         $page = $productPageLoader->load($request, $salesChannelContext);
 
@@ -87,8 +88,6 @@ class ProductPageLoaderTest extends TestCase
         $page = $this->getProductPageLoaderWithProduct(
             $productId,
             $this->getCmsSlotConfig(),
-            $request,
-            $context,
             seoCategory: $category,
             breadcrumbBuilder: $breadcrumbBuilder,
         )->load($request, $context);
@@ -131,8 +130,6 @@ class ProductPageLoaderTest extends TestCase
         $productPageLoader = $this->getProductPageLoaderWithProduct(
             $productId,
             $this->getCmsSlotConfig(),
-            $request,
-            $salesChannelContext,
             $reviewRepositoryMock
         );
 
@@ -167,8 +164,6 @@ class ProductPageLoaderTest extends TestCase
         $productPageLoader = $this->getProductPageLoaderWithProduct(
             $productId,
             $this->getCmsSlotConfig(),
-            $request,
-            $salesChannelContext,
             $reviewRepositoryMock,
             $systemConfigMock,
         );
@@ -204,8 +199,6 @@ class ProductPageLoaderTest extends TestCase
         $productPageLoader = $this->getProductPageLoaderWithProduct(
             $productId,
             $this->getCmsSlotConfig(),
-            $request,
-            $salesChannelContext,
             $reviewRepositoryMock
         );
 
@@ -228,8 +221,6 @@ class ProductPageLoaderTest extends TestCase
     private function getProductPageLoaderWithProduct(
         string $productId,
         array $reviews,
-        Request $request,
-        SalesChannelContext $salesChannelContext,
         ?EntityRepository $reviewRepository = null,
         ?SystemConfigService $systemConfigService = null,
         ?CategoryEntity $seoCategory = null,
@@ -290,6 +281,7 @@ class ProductPageLoaderTest extends TestCase
             $productDetailRouteMock,
             $reviewRepository,
             $systemConfigService,
+            static::createStub(SeoUrlPlaceholderHandlerInterface::class),
             $breadcrumbBuilder ?? static::createStub(CategoryBreadcrumbBuilder::class)
         );
     }

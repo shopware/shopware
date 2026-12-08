@@ -72,7 +72,8 @@
                 "isEmptyOrSpaces",
                 "isUrl",
                 "isValidIp",
-                "isValidCidr"
+                "isValidCidr",
+                "avatarName"
             ],
             "types": [
                 "isObject",
@@ -109,15 +110,9 @@
             "moveItem": [],
             "VueHelper": [],
             "EventBus": [],
-            "genericRuleCondition": [
-                "getPlaceholderSnippet"
-            ],
-            "unitConversion": [
-                "convert"
-            ],
-            "extension": [
-                "getExtensionNameByOrigin"
-            ],
+            "genericRuleCondition": [],
+            "unitConversion": [],
+            "extension": [],
             "mapInheritanceSlotPropsToMeteorProps": []
         }
     },
@@ -238,6 +233,7 @@
             "menuItem": [],
             "notification": [],
             "tabs": [],
+            "whatsNew": [],
             "session": [],
             "swCategoryDetail": [],
             "swSeoUrl": [],

@@ -67,10 +67,8 @@ export default {
             return this.repositoryFactory.create('document_type');
         },
 
-        /**
-         * @deprecated tag:v6.9.0 - drop this filter when document_type is removed.
-         */
         documentTypeCriteria() {
+            // @deprecated tag:v6.9.0 - drop this filter when document_type is removed.
             return new Criteria(1, 25).addFilter(Criteria.not('AND', [Criteria.equals('technicalName', 'app_provided')]));
         },
 
@@ -693,7 +691,7 @@ export default {
                 settingsLink: routeData.href,
             };
 
-            return this.$t(snippet, 0, data);
+            return this.$t(snippet, data);
         },
     },
 };

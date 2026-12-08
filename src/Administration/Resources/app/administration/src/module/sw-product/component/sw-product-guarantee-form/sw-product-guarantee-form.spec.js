@@ -131,6 +131,42 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
                         template: '<div class="mt-banner"><slot></slot></div>',
                         props: ['variant', 'closable'],
                     },
+                    'sw-media-field': {
+                        template: `
+                            <div class="sw-media-field">
+                                <span class="sw-media-field__value">{{ value }}</span>
+                                <button
+                                    class="sw-media-field__select"
+                                    :disabled="disabled"
+                                    @click="$emit('update:value', 'selected-media-id')"
+                                ></button>
+                            </div>`,
+                        props: [
+                            'value',
+                            'disabled',
+                            'fileAccept',
+                            'defaultFolder',
+                        ],
+                    },
+                    'mt-url-field': {
+                        template: `
+                            <div class="mt-url-field">
+                                <input
+                                    :value="modelValue"
+                                    :disabled="disabled"
+                                    @input="$emit('update:model-value', $event.target.value)"
+                                />
+                                <span
+                                    v-if="error"
+                                    class="mt-url-field__error"
+                                >{{ error.code }}</span>
+                            </div>`,
+                        props: [
+                            'modelValue',
+                            'disabled',
+                            'error',
+                        ],
+                    },
                 },
                 provide: {
                     acl,
@@ -166,6 +202,11 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
         expect(store.product.guaranteeConfirmed).toBe(true);
     });
 
+    /**
+     * A variant inheriting the guarantee confirmation showed it as not inherited and off.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20363
+     */
     it('should show the confirmation a variant inherits from its parent product', async () => {
         store.product.guaranteeConfirmed = null;
         store.parentProduct = { id: 'parentId', guaranteeConfirmed: true };
@@ -175,6 +216,11 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
         expect(wrapper.find('.mt-switch').classes()).not.toContain('mt-switch--disabled');
     });
 
+    /**
+     * The duration stepper offered values below 30 months that the server rejects.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20105
+     */
     it('should only offer valid guarantee durations in the stepper', async () => {
         const monthsField = wrapper.findComponent('.mt-number-field');
 
@@ -188,6 +234,11 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
             await wrapper.find(`[data-testid="mt-number-field-${direction}-button"]`).trigger('click');
         }
 
+        /**
+         * The stepper offered durations like 6, 12 and 18 months that the server rejects.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20105
+         */
         it.each([
             [44, 48],
             [38, 42],
@@ -202,6 +253,11 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
             expect(store.product.guaranteeMonths).toBe(expected);
         });
 
+        /**
+         * The stepper offered durations like 6, 12 and 18 months that the server rejects.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20105
+         */
         it.each([
             [44, 42],
             [38, 36],
@@ -228,6 +284,11 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
             expect(wrapper.find('.mt-number-field__error').exists()).toBe(false);
         });
 
+        /**
+         * The stepper could leave the allowed 30 to 600 month range.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20105
+         */
         it.each([
             ['increase', 600],
             ['decrease', 30],
@@ -240,6 +301,11 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
             expect(store.product.guaranteeMonths).toBe(guaranteeMonths);
         });
 
+        /**
+         * Invalid durations were only rejected by a failed save, with no inline error.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20105
+         */
         it('should not correct a typed duration', async () => {
             await wrapper.find('.mt-number-field input').setValue(44);
 
@@ -341,6 +407,11 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
         expect(wrapper.find('.mt-number-field__error').text()).toBe('INVALID_GARAN_GUARANTEE_MONTHS');
     });
 
+    /**
+     * A duration error from a failed save stayed visible after the value was corrected.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20105
+     */
     it('should drop the duration error of the last save once the value is valid again', async () => {
         store.product.guaranteeMonths = 25;
 
@@ -381,6 +452,61 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
 
         expect(monthsField.element.disabled).toBe(true);
         expect(confirmedField.element.disabled).toBe(true);
+    });
+
+    describe('guarantee terms', () => {
+        it('should store the selected terms document and URL', async () => {
+            expect(wrapper.findComponent('.sw-media-field').props('fileAccept')).toBe('application/pdf');
+
+            await wrapper.find('.sw-media-field__select').trigger('click');
+            await wrapper.find('.mt-url-field input').setValue('https://example.com/guarantee-terms');
+
+            expect(store.product.guaranteeTermsMediaId).toBe('selected-media-id');
+            expect(store.product.guaranteeTermsUrl).toBe('https://example.com/guarantee-terms');
+        });
+
+        it('should store an emptied terms URL as null', async () => {
+            const urlField = wrapper.find('.mt-url-field input');
+
+            await urlField.setValue('https://example.com/guarantee-terms');
+            await urlField.setValue('');
+
+            expect(store.product.guaranteeTermsUrl).toBeNull();
+        });
+
+        it('should lock the terms a variant inherits from its parent product', async () => {
+            store.product.guaranteeTermsMediaId = null;
+            store.product.guaranteeTermsUrl = null;
+            store.parentProduct = {
+                id: 'parentId',
+                guaranteeTermsMediaId: 'parent-media-id',
+                guaranteeTermsUrl: 'https://example.com/parent-guarantee-terms',
+            };
+            await flushPromises();
+
+            expect(wrapper.find('.sw-media-field__select').element.disabled).toBe(true);
+            expect(wrapper.find('.mt-url-field input').element.disabled).toBe(true);
+        });
+
+        it('should show the error of an invalid terms URL', async () => {
+            Shopware.Store.get('error').addApiError({
+                expression: 'product.productId.guaranteeTermsUrl',
+                error: {
+                    code: 'INVALID_GARAN_GUARANTEE_TERMS_URL',
+                    detail: 'The GARAN guarantee terms URL must be empty or an http(s) URL.',
+                },
+            });
+            await flushPromises();
+
+            expect(wrapper.find('.mt-url-field__error').text()).toBe('INVALID_GARAN_GUARANTEE_TERMS_URL');
+        });
+
+        it('should disable the terms fields when allowEdit is false', async () => {
+            wrapper = await createWrapper({ allowEdit: false }, ['product.editor']);
+
+            expect(wrapper.find('.sw-media-field__select').element.disabled).toBe(true);
+            expect(wrapper.find('.mt-url-field input').element.disabled).toBe(true);
+        });
     });
 
     describe('unmet label requirements notice', () => {

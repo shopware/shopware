@@ -260,6 +260,11 @@ describe('module/sw-settings-language/page/sw-settings-language-detail', () => {
         expect(wrapper.find('.sw-field__hint').text()).toContain('textIsoCodeIsInUse');
     });
 
+    /**
+     * Saving changes to a just-created language failed because it was not reloaded after create.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/9426
+     */
     it('should load language data again after create new language', async () => {
         const wrapper = await createWrapper(['language.editor'], null, false);
         await flushPromises();
@@ -281,7 +286,7 @@ describe('module/sw-settings-language/page/sw-settings-language-detail', () => {
         expect(wrapper.find('.sw-settings-language-detail__created-banner').exists()).toBe(false);
 
         wrapper.vm.justCreated = true;
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('.sw-settings-language-detail__created-banner').exists()).toBe(true);
     });

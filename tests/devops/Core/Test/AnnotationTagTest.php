@@ -40,6 +40,9 @@ class AnnotationTagTest extends TestCase
         'deprecation.plugin.js',
         // some eslint rules check for @deprecated and therefore produce false positives
         'administration/eslint-rules',
+        'storefront/eslint-rules',
+        // the public API break check parses and generates @deprecated markers
+        'administration/scripts/generate-public-api',
         // checks for deprecations too and annotation fails
         'DataAbstractionLayer/DefinitionValidator.php',
         // Test/AnnotationTagTest.php
@@ -103,7 +106,7 @@ class AnnotationTagTest extends TestCase
             }
         }
 
-        static::assertEmpty($invalidFiles, print_r($invalidFiles, true));
+        static::assertCount(0, $invalidFiles, print_r($invalidFiles, true));
     }
 
     public function testSourceFilesForWrongBCChangeAttributeVersions(): void
@@ -133,7 +136,7 @@ class AnnotationTagTest extends TestCase
             }
         }
 
-        static::assertEmpty($invalidFiles, print_r($invalidFiles, true));
+        static::assertCount(0, $invalidFiles, print_r($invalidFiles, true));
     }
 
     public function testSourceFilesForWrongSilentUntilMarkers(): void
@@ -165,7 +168,7 @@ class AnnotationTagTest extends TestCase
             }
         }
 
-        static::assertEmpty($invalidFiles, print_r($invalidFiles, true));
+        static::assertCount(0, $invalidFiles, print_r($invalidFiles, true));
     }
 
     public function testConfigFilesForWrongDeprecatedTags(): void
@@ -196,7 +199,7 @@ class AnnotationTagTest extends TestCase
             }
         }
 
-        static::assertEmpty($invalidFiles, print_r($invalidFiles, true));
+        static::assertCount(0, $invalidFiles, print_r($invalidFiles, true));
     }
 
     private function getPathForClass(string $className): string

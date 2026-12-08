@@ -24,6 +24,7 @@ use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\Ab
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Field\AbstractFieldSerializer;
 use Shopware\Core\Content\ImportExport\Processing\Reader\AbstractReaderFactory;
 use Shopware\Core\Content\ImportExport\Processing\Writer\AbstractWriterFactory;
+use Shopware\Core\Content\Media\Cms\CmsElementMediaIdsProviderInterface;
 use Shopware\Core\Content\Media\Core\Application\AbstractMediaPathStrategy;
 use Shopware\Core\Content\Media\File\AbstractFileContentValidator;
 use Shopware\Core\Content\Media\Metadata\MetadataLoader\MetadataLoaderInterface;
@@ -36,6 +37,7 @@ use Shopware\Core\Content\ProductExport\Provider\AbstractAgenticCommerceProductE
 use Shopware\Core\Content\ProductExport\Validator\ValidatorInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteInterface;
+use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteLoaderInterface;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\MailFlowDataProviderInterface;
 use Shopware\Core\Content\Sitemap\ConfigHandler\ConfigHandlerInterface;
 use Shopware\Core\Content\Sitemap\Provider\AbstractUrlProvider;
@@ -91,6 +93,7 @@ return [
             'shopware.cart.validator' => CartValidatorInterface::class,
             'shopware.checkout.gateway.command' => AbstractCheckoutGatewayCommandHandler::class,
             'shopware.cms.data_resolver' => CmsElementResolverInterface::class,
+            'shopware.cms.element_media_ids_provider' => CmsElementMediaIdsProviderInterface::class,
             'shopware.cms.product_slider.processor' => AbstractProductSliderProcessor::class,
             'shopware.dal.exception_handler' => ExceptionHandlerInterface::class,
             'shopware.demodata_generator' => DemodataGeneratorInterface::class,
@@ -129,6 +132,7 @@ return [
             'shopware.sales_channel.type_capabilities' => AbstractSalesChannelTypeCapabilities::class,
             'shopware.scheduled.task' => ScheduledTask::class,
             'shopware.seo_url.route' => SeoUrlRouteInterface::class,
+            'shopware.seo_url.route_loader' => SeoUrlRouteLoaderInterface::class,
             'shopware.sitemap.config_handler' => ConfigHandlerInterface::class,
             'shopware.sitemap_url_provider' => AbstractUrlProvider::class,
             'shopware.snippet.filter' => SnippetFilterInterface::class,

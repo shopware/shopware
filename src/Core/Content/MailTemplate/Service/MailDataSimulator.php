@@ -476,8 +476,8 @@ class MailDataSimulator
             case $field instanceof BlobField:
                 return $propertyName;
 
-            case $field instanceof BoolField:
             case $field instanceof LockedField:
+            case $field instanceof BoolField:
                 return false;
 
             case $field instanceof ParentAssociationField:

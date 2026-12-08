@@ -198,7 +198,7 @@ final class CartOrderConversionStub
                         'salesChannels' => null,
                         'availabilityRule' => null,
                         'availabilityRuleId' => null,
-                        'prices' => [],
+                        'prices' => null,
                         'mediaId' => null,
                         'taxId' => null,
                         'media' => null,

@@ -9,6 +9,8 @@ use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 
@@ -32,9 +34,9 @@ class OrderTransactionEntity extends Entity
     protected CalculatedPrice $amount;
 
     /**
-     * @var array<string, scalar|array<array-key, mixed>|null>
+     * @var array<string, scalar|array<array-key, mixed>|null>|null
      */
-    protected array $payload = [];
+    protected ?array $payload = null;
 
     protected ?PaymentMethodEntity $paymentMethod = null;
 
@@ -49,9 +51,9 @@ class OrderTransactionEntity extends Entity
     protected ?OrderEntity $primaryOrder = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
-    protected array $validationData = [];
+    protected ?array $validationData = null;
 
     public function getOrderId(): string
     {
@@ -156,14 +158,17 @@ class OrderTransactionEntity extends Entity
     /**
      * @return array<string, mixed>
      */
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?array')]
     public function getValidationData(): array
     {
-        return $this->validationData;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->validationData ?? [];
     }
 
     /**
      * @param array<string, mixed> $validationData
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'validationData', newType: '?array')]
     public function setValidationData(array $validationData): void
     {
         $this->validationData = $validationData;
@@ -182,14 +187,17 @@ class OrderTransactionEntity extends Entity
     /**
      * @return array<string, scalar|array<array-key, mixed>|null>
      */
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?array')]
     public function getPayload(): array
     {
-        return $this->payload;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->payload ?? [];
     }
 
     /**
      * @param array<string, scalar|array<array-key, mixed>|null> $payload
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'payload', newType: '?array')]
     public function setPayload(array $payload): void
     {
         $this->payload = $payload;

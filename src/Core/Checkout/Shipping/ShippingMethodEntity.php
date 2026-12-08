@@ -13,6 +13,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Contract\RuleIdAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
@@ -36,9 +38,9 @@ class ShippingMethodEntity extends Entity implements IdAware, RuleIdAware
 
     protected ?string $name = null;
 
-    protected ?bool $active = null;
+    protected ?bool $active = self::ACTIVE_DEFAULT;
 
-    protected ?int $position = null;
+    protected ?int $position = self::POSITION_DEFAULT;
 
     protected ?string $description = null;
 
@@ -70,7 +72,7 @@ class ShippingMethodEntity extends Entity implements IdAware, RuleIdAware
 
     protected ?TagCollection $tags = null;
 
-    protected string $taxType;
+    protected ?string $taxType = self::TAX_TYPE_AUTO;
 
     protected string $technicalName;
 
@@ -263,11 +265,14 @@ class ShippingMethodEntity extends Entity implements IdAware, RuleIdAware
         $this->tags = $tags;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getTaxType(): string
     {
-        return $this->taxType;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->taxType ?? self::TAX_TYPE_AUTO;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'taxType', newType: '?string')]
     public function setTaxType(string $taxType): void
     {
         $this->taxType = $taxType;

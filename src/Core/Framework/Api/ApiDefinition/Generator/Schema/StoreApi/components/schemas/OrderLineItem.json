@@ -107,12 +107,12 @@
                     },
                     "unitPrice": {
                         "description": "Price of product per item (where, quantity=1).",
-                        "type": "number",
+                        "type": ["number", "null"],
                         "format": "float"
                     },
                     "totalPrice": {
                         "description": "Cost of product based on quantity.",
-                        "type": "number",
+                        "type": ["number", "null"],
                         "format": "float"
                     },
                     "description": {

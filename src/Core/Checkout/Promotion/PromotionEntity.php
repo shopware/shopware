@@ -15,6 +15,8 @@ use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
@@ -31,7 +33,7 @@ class PromotionEntity extends Entity
 
     protected ?string $name = null;
 
-    protected bool $active;
+    protected bool $active = false;
 
     protected ?\DateTimeInterface $validFrom = null;
 
@@ -41,9 +43,9 @@ class PromotionEntity extends Entity
 
     protected ?int $maxRedemptionsPerCustomer = null;
 
-    protected int $priority;
+    protected int $priority = 1;
 
-    protected bool $exclusive;
+    protected bool $exclusive = false;
 
     protected bool $useCodes = false;
 
@@ -57,7 +59,7 @@ class PromotionEntity extends Entity
 
     protected bool $preventCombination = false;
 
-    protected bool $useIndividualCodes;
+    protected bool $useIndividualCodes = false;
 
     protected ?string $individualCodePattern = null;
 
@@ -83,7 +85,7 @@ class PromotionEntity extends Entity
 
     protected ?PromotionTranslationCollection $translations = null;
 
-    protected int $orderCount;
+    protected int $orderCount = 0;
 
     /**
      * @deprecated tag:v6.8.0 - Will be removed
@@ -93,9 +95,9 @@ class PromotionEntity extends Entity
     protected ?array $ordersPerCustomerCount = null;
 
     /**
-     * @var string[]
+     * @var list<string>|null
      */
-    protected array $exclusionIds = [];
+    protected ?array $exclusionIds = null;
 
     public function getName(): ?string
     {
@@ -470,16 +472,19 @@ class PromotionEntity extends Entity
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?array')]
     public function getExclusionIds(): array
     {
-        return $this->exclusionIds;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->exclusionIds ?? [];
     }
 
     /**
-     * @param array<string> $exclusionIds
+     * @param list<string> $exclusionIds
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'exclusionIds', newType: '?array')]
     public function setExclusionIds(array $exclusionIds): void
     {
         $this->exclusionIds = $exclusionIds;

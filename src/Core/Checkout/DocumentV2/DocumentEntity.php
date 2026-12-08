@@ -25,15 +25,9 @@ class DocumentEntity extends Entity
     use EntityCustomFieldsTrait;
     use EntityIdTrait;
 
-    /**
-     * @deprecated tag:v6.8.0 - Type will change to ?string.
-     */
-    protected string $orderId;
+    protected ?string $orderId = null;
 
-    /**
-     * @deprecated tag:v6.8.0 - Type will change to ?string.
-     */
-    protected string $orderVersionId;
+    protected ?string $orderVersionId = null;
 
     protected string $documentTypeId;
 
@@ -44,13 +38,13 @@ class DocumentEntity extends Entity
     protected ?OrderEntity $order = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
-    protected array $config;
+    protected ?array $config = null;
 
-    protected bool $sent;
+    protected bool $sent = false;
 
-    protected bool $static;
+    protected bool $static = false;
 
     protected string $deepLinkCode;
 
@@ -112,14 +106,17 @@ class DocumentEntity extends Entity
     /**
      * @return array<string, mixed>
      */
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?array')]
     public function getConfig(): array
     {
-        return $this->config;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->config ?? [];
     }
 
     /**
      * @param array<string, mixed> $config
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'config', newType: '?array')]
     public function setConfig(array $config): void
     {
         $this->config = $config;

@@ -293,7 +293,14 @@ Sales channel writes now return a field-level validation error when `shortName` 
 
 ### Store API can return explicit `null` values
 
-Store API responses can now include `null` for `addressFormat`, `customerTax`, and `companyTax` on countries and `hreflangActive` on sales channels.
+Store API responses can now include `null` for these fields.
+
+- `addressFormat`, `customerTax`, and `companyTax` on countries
+- `hreflangActive` on sales channels
+- `unitPrice` and `totalPrice` on order line items
+- `payload` on order transactions
+- `taxType` on shipping methods
+
 Clients that check for missing keys should also handle explicit `null` values.
 
 ### Required boolean fields reject `null`

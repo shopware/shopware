@@ -280,5 +280,40 @@ return [
             ['default', 'NULL', 'true', ['active']],
             ['property', 'bool', null, ['admin']],
         ]),
+        $entityExclusions('Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity', [
+            ['default', 'NULL', 'true', ['displayGross']],
+            ['default', 'NULL', 'false', ['registrationActive']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\DocumentV2\DocumentEntity', [
+            ['default', 'NULL', 'false', ['sent', 'static']],
+            ['property', 'array', null, ['config']],
+            ['property', 'string', null, ['orderId', 'orderVersionId']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity', [
+            ['default', 'NULL', 'true', ['good', 'removable', 'stackable']],
+            ['default', 'NULL', '1', ['position']],
+            ['default', var_export([], true), 'NULL', ['states']],
+            ['property', 'array', null, ['states']],
+            ['property', 'float', null, ['unitPrice', 'totalPrice']],
+            ['property', 'string', null, ['parentVersionId', 'productVersionId']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity', [
+            ['default', var_export([], true), 'NULL', ['payload', 'validationData']],
+            ['property', 'array', null, ['payload', 'validationData']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Promotion\PromotionEntity', [
+            ['default', 'NULL', 'false', ['active', 'exclusive', 'useIndividualCodes']],
+            ['default', 'NULL', '1', ['priority']],
+            ['default', 'NULL', '0', ['orderCount']],
+            ['default', var_export([], true), 'NULL', ['exclusionIds']],
+            ['property', 'array', null, ['exclusionIds']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Shipping\ShippingMethodEntity', [
+            ['default', 'NULL', 'false', ['active']],
+            ['default', 'NULL', '1', ['position']],
+            ['default', 'NULL', '\'auto\'', ['taxType']],
+            ['property', 'string', null, ['taxType']],
+            ['property', 'Shopware\Core\Checkout\Shipping\Aggregate\ShippingMethodPrice\ShippingMethodPriceCollection', null, ['prices']],
+        ]),
     ],
 ];

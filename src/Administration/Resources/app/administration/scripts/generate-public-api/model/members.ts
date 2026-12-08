@@ -117,13 +117,15 @@ interface AlwaysPublic {
  * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier,
  * and for a position that a host renders from it the path to the element that renders it, as
  * `mt-card>sw-extension-component-section`. `positionKind` says what an app can add there.
+ * `position.identifier` is the identifier that the component gives the first element on the path, `null` for a
+ * host that the component renders without one.
  * `position.hostDeprecations` are the `@deprecated` markers of the blocks around that element in the templates of
  * the hosts on the path, empty for a position the component renders itself.
  */
 interface TemplateDetails {
     slot: TemplatePlace & { scope: string[] };
     ref: TemplatePlace & { target: string; list: boolean };
-    position: TemplatePlace & AlwaysPublic & { host: string; hostDeprecations: Marker[] };
+    position: TemplatePlace & AlwaysPublic & { host: string; identifier: string | null; hostDeprecations: Marker[] };
 }
 
 /**
@@ -538,18 +540,39 @@ export function hostPath(...hosts: string[]): string {
     return hosts.join(HOST_STEP);
 }
 
-function lastHost(host: string): string {
+/** @private */
+export function lastHost(host: string): string {
     return host.split(HOST_STEP).at(-1) ?? host;
 }
 
 /**
  * @private
  *
- * The host whose template renders the element at the end of the path, `undefined` for an element that the
- * component renders itself.
+ * The path to the host whose template renders the element at the end of the path, `undefined` for an element
+ * that the component renders itself.
  */
-export function renderingHost(host: string): string | undefined {
-    return host.split(HOST_STEP).at(-2);
+export function renderingHostPath(host: string): string | undefined {
+    const steps = host.split(HOST_STEP);
+
+    return steps.length < 2 ? undefined : hostPath(...steps.slice(0, -1));
+}
+
+/**
+ * @private
+ *
+ * The path goes on from the last element of `prefix`.
+ */
+export function goesOnFromHostPath(host: string, prefix: string): boolean {
+    return host.startsWith(`${prefix}${HOST_STEP}`);
+}
+
+/**
+ * @private
+ *
+ * The path ends at the last element of `prefix`, or goes on from there.
+ */
+export function startsWithHostPath(host: string, prefix: string): boolean {
+    return host === prefix || goesOnFromHostPath(host, prefix);
 }
 
 /** @private */

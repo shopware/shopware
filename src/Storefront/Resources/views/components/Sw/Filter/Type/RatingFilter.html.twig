@@ -13,13 +13,13 @@
     displayName: displayName,
 } %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: 'sw-rating-filter sw-filter',
     'data-component': 'Sw:Filter:Type:RatingFilter',
     'data-component-options': options|json_encode,
 } %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     <ul class="sw-rating-filter__list p-0 m-0">
         {% for star in maxStars..1 %}
             <li class="sw-rating-filter__list-item">

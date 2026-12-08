@@ -8,12 +8,21 @@
     hidden = false,
 %}
 
-{% set defaultAttributes = {
-    class: 'sw-boolean-filter sw-filter' ~ (hidden ? ' is--hidden' : ''),
+{% set booleanFilterCVA = cva({
+    base: 'sw-boolean-filter sw-filter',
+    variants: {
+        hidden: {
+            true: 'is--hidden',
+        },
+    },
+}) %}
+
+{% set attributeDefaults = {
+    class: booleanFilterCVA.apply({ hidden }),
     'data-component': 'Sw:Filter:Type:BooleanFilter',
 } %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     <input
         type="checkbox"
         class="sw-boolean-filter__input form-check-input"

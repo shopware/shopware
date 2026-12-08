@@ -450,40 +450,45 @@ The APIs of a component are "Props", "Blocks", "Attributes" and "Slots". Slots a
 
 ### Attributes and CVA (Class Variance Authority)
 
-* A component should make attributes extendable using the attributes feature of Symfony UX.
 * Attributes must not be hardcoded in the HTML elements.
-* Use nested attributes for child-elements.
-* A component should also use CVA to make the CSS-classes configurable.
-* The CVA must bring the `base` variant by default.
-* A prop should be available to allow extending the CVA variants.
-* A prop should be available to allow changing of the base classes of the component.
+* The root element renders `attributes.defaults(attributeDefaults)`, which merges passed classes with the defaults.
+* Use CVA only for classes that depend on a prop.
+  Static classes go directly into `attributeDefaults`.
+* Only the root element uses `attributes`.
+  Child elements use `attributes.nested('name')`, so caller attributes do not bleed into them.
+  Exception: caller attributes may be deliberately forwarded to an inner element with `attributes.only(...)` or `attributes.without(...)`.
+  This fits wrapper components that render different inner elements, where different attributes make sense.
+* On a child component tag, spread the attributes with `...`.
+  A `<twig:…>` tag compiles to a component call that needs key/value pairs, not a rendered attribute string; without `...` the template fails with a Twig syntax error.
 
 ✅ Do:
+
 ```twig
-{% props
-    defaultBaseClasses = 'sw-product-card card',
-    defaultVariants = {},
-%}
-{% set rootVariants = defaultVariants|merge({
-    base: defaultBaseClasses,
+{% set cardCVA = cva({
+    base: 'sw-product-card card',
+    variants: {
+        layout: { horizontal: 'is--layout-horizontal' },
+    },
 }) %}
-{% set rootCVA = cva(rootVariants) %}
+
 {% set attributeDefaults = {
-    class: rootCVA.apply({}),
+    class: cardCVA.apply({ layout }),
     role: 'article',
 } %}
+
 <div {{ attributes.defaults(attributeDefaults) }}>
-    ...
+    <div {{ attributes.nested('body').defaults({ class: 'sw-product-card__body' }) }}></div>
+    <twig:Sw:Button {{ ...attributes.nested('button').defaults({ variant: 'primary' }) }} />
 </div>
 ```
 
-`attributes.defaults()` automatically merges passed classes with the defaults, so the
-class does not need to be rendered separately when using CVA.
+Callers target child elements with the prefix: `<twig:Sw:Product:Card class="my-card" body:class="my-body" />`.
 
-❌ Don't
+❌ Don't:
+
 ```twig
 <div class="sw-product-card card" role="article">
-    ...
+    <div class="{{ attributes.render('class') }}"></div>
 </div>
 ```
 

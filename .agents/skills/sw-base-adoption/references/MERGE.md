@@ -1,23 +1,25 @@
 # Merging the Base
 
+This procedure applies only to a long-lived shared feature branch that several pull requests target.
+On a regular pull request branch, do not follow it: merge the base directly on that branch, without a merge branch, a CI-only pull request or a fast-forward push.
+
 Follow these steps in order.
 Pushing, opening or closing a pull request and deleting a remote branch each need the user's request.
 
 ## Merge
 
 1. Pick a merge branch name and check with `git ls-remote --heads origin '<name>'` that it is unused.
-2. Create the merge branch from `'origin/<head>'`, never merge directly on the shared branch.
-3. Run `git merge --no-ff 'origin/<base>'` with the subject `Merge branch '<base>' into <head>` and no body.
+2. Create the merge branch at `'<scope.head>'`, never merge directly on the shared branch.
+3. Run `git merge --no-ff '<scope.base>'` with the subject `Merge branch '<base>' into <head>` and no body.
 4. In a conflicted hunk, keep the branch's side where the base's change reverses a decision documented on the branch, and list what was dropped.
 
 ## After the merge
 
 - When a `dependency` item exists, update the local dependencies: `/composer.lock` is ignored by `.gitignore`, so the local install state goes stale.
-- Run the generator of every `generated-artifact` item.
-- Run the gates of every `gate` item.
+- Run the gate of every `gate` item, the generator gates included.
 - Run every owned test file, unit, integration, `*.spec.*` and `*.test.*`, in directory-scoped runs.
 - A missing or failing tool is no reason to skip a run while its command can be run directly.
-- In the report, list every gate, generator and test run that did not complete.
+- In the report, list every gate and test run that did not complete.
 - Then audit the merged tree.
 - Fix the `required-for-green` findings and whatever else the merged tree needs to pass, and name the fixes in the report.
 - Pipeline and Landing run after the report, when the user asks for them.

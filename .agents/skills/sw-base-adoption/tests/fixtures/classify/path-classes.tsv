@@ -1,6 +1,0 @@
-class	status_filter	regex	note
-gate	*	^ci/	ci configuration
-none	*	^ignored/	ignored paths
-migration-tooling	*	(^|/)codemods/	codemods
-dependency	*	(^|/)composer\.json$	Composer requirements
-reusable-surface	A	^src/	new source files

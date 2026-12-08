@@ -1,4 +1,0 @@
-HEAD:src/User.php	3	return OldThing::make();
-HEAD:src/Longer.php	1	return OldThingy::run();
-HEAD:src/Migrated.php	5	return OldThing::make();
-HEAD:src/Uses.php	2	NewHelper::create();	OldThing::make();

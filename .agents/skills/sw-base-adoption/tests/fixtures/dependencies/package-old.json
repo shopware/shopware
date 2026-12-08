@@ -1,9 +1,0 @@
-{
-    "dependencies": {
-        "left-pad": "^1.0.0",
-        "vue": "^3.4.0"
-    },
-    "devDependencies": {
-        "jest": "^29.0.0"
-    }
-}

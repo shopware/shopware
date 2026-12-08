@@ -192,9 +192,7 @@ export default class Form extends ShopwareComponent {
 
     async submitForm(tasks, submitter) {
         try {
-            if (tasks.length > 0) {
-                await Promise.all(tasks);
-            }
+            await Promise.all(tasks);
 
             if (!this.options.ajax) {
                 // Bypasses the submit event, so the pipeline cannot re-enter itself.

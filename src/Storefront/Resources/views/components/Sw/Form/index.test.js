@@ -46,6 +46,11 @@ function submit(el) {
     return el.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
 }
 
+/** Lets a submission that started run up to its request, so a test can tell that none was sent. */
+function settle() {
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
+
 /** A `pageshow` carrying `persisted`, which is what a back/forward cache restore looks like. */
 function restoreEvent() {
     const event = new Event('pageshow');
@@ -202,6 +207,19 @@ describe('Sw:Form', () => {
         expect(window.fetch.mock.calls[0][1].body.get('second')).toBe('b');
     });
 
+    it('reports an error instead of sending when an interceptor replaces the tasks instead of pushing onto them', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { el } = createForm(field('title'), { ajax: true });
+        Shopware.emitInterception.mockImplementation((event, payload) => (
+            event === 'Form:PreSubmit' ? { ...payload, tasks: Promise.resolve() } : payload
+        ));
+
+        submit(el);
+
+        await vi.waitFor(() => expect(Shopware.emit).toHaveBeenCalledWith('Form:Error', expect.objectContaining({ form: el })));
+        expect(window.fetch).not.toHaveBeenCalled();
+    });
+
     it('lets an interceptor change the request right before it is sent', async () => {
         const { el } = createForm(field('title'), { ajax: true });
 
@@ -320,25 +338,26 @@ describe('Sw:Form', () => {
         expect(container.querySelector('.element-loader-backdrop')).not.toBeNull();
     });
 
-    it('submits when a field changes', () => {
+    it('submits when a field changes', async () => {
         const { el } = createForm(field('sort'), { ajax: true, submitOnChange: true });
 
         el.querySelector('input').dispatchEvent(new Event('change', { bubbles: true }));
 
-        expect(window.fetch).toHaveBeenCalled();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalled());
     });
 
-    it('submits on change only for the configured fields', () => {
+    it('submits on change only for the configured fields', async () => {
         const { el } = createForm(`${field('sort')}${field('language')}`, {
             ajax: true,
             submitOnChange: ['[name="language"]'],
         });
 
         el.querySelector('[name="sort"]').dispatchEvent(new Event('change', { bubbles: true }));
+        await settle();
         expect(window.fetch).not.toHaveBeenCalled();
 
         el.querySelector('[name="language"]').dispatchEvent(new Event('change', { bubbles: true }));
-        expect(window.fetch).toHaveBeenCalled();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalled());
     });
 
     it('maps the violations of an error response onto the fields that answer for them', async () => {
@@ -424,7 +443,7 @@ describe('Sw:Form', () => {
 
         window.fetch.mockClear();
         submit(el);
-        expect(window.fetch).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
     });
 
     it('collapses changes made during a request into one follow-up with the latest values', async () => {
@@ -436,13 +455,14 @@ describe('Sw:Form', () => {
 
         control.value = 'first';
         control.dispatchEvent(new Event('change', { bubbles: true }));
-        expect(window.fetch).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
         expect(window.fetch.mock.calls[0][1].body.get('sort')).toBe('first');
 
         ['a', 'b', 'latest'].forEach((value) => {
             control.value = value;
             control.dispatchEvent(new Event('change', { bubbles: true }));
         });
+        await settle();
         expect(window.fetch).toHaveBeenCalledOnce();
 
         pending[0](htmlResponse('<html></html>'));
@@ -465,6 +485,7 @@ describe('Sw:Form', () => {
         submit(el);
         submit(el);
 
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
         pending[0](htmlResponse('<html></html>'));
         await new Promise(resolve => setTimeout(resolve, 10));
 
@@ -544,7 +565,7 @@ describe('Sw:Form', () => {
 
     // `PreSubmit` used to carry `action`/`method`, which a native submission silently ignored
     // because the browser submits from the form's own attributes. Only the request stage has them.
-    it('keeps the request target out of the pre-submit payload', () => {
+    it('keeps the request target out of the pre-submit payload', async () => {
         const { el } = createForm(field('title'), { ajax: true });
         const payloads = {};
 
@@ -556,6 +577,7 @@ describe('Sw:Form', () => {
 
         submit(el);
 
+        await vi.waitFor(() => expect(payloads['Form:BeforeRequest']).toBeDefined());
         expect(payloads['Form:PreSubmit']).toEqual({ form: el, tasks: [], cancel: false });
         expect(payloads['Form:BeforeRequest']).toEqual(expect.objectContaining({
             action: '/some-path',
@@ -626,7 +648,7 @@ describe('Sw:Form', () => {
 
         // The native form still submits while the other one waits for its response.
         expect(submit(login.el)).toBe(true);
-        expect(window.fetch).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
 
         pending[0](htmlResponse('<html></html>'));
 
@@ -646,6 +668,8 @@ describe('Sw:Form', () => {
         points.dispatchEvent(new Event('change', { bubbles: true }));
 
         // A change in one form submits only that form, and only once while it is in flight.
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
+        await settle();
         expect(window.fetch).toHaveBeenCalledOnce();
         expect(window.fetch.mock.calls[0][1].body.has('points')).toBe(true);
         expect(plain.el.querySelector('button').hasAttribute('aria-disabled')).toBe(false);

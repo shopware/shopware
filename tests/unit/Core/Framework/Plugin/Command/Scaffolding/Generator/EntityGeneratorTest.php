@@ -238,7 +238,6 @@ PHP;
             );
 
         static::assertCount(3, $stubs);
-        static::assertCount(3, $stubs);
         static::assertTrue($stubs->has('src/Core/Content/Test/TestEntity.php'));
         static::assertFalse($stubs->has('src/Migration/Migration' . $timestamp . 'CreateTestTable.php'));
     }

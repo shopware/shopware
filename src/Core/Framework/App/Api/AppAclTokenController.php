@@ -57,7 +57,10 @@ class AppAclTokenController
             throw ApiException::missingPrivileges(['app.' . $appName]); // @phpstan-ignore shopware.domainException (Same exception as route ACL listener)
         }
 
-        $app = $this->loadActiveApp($appName, $context);
+        $app = $this->findApp($appName, $context);
+        if ($app === null || !$app->isActive()) {
+            throw AppException::appNotFoundByName($appName);
+        }
 
         if ($integrationId !== null && $integrationId !== $app->getIntegrationId()) {
             throw AppException::missingIntegration();
@@ -94,17 +97,12 @@ class AppAclTokenController
         ]);
     }
 
-    private function loadActiveApp(string $appName, Context $context): AppEntity
+    private function findApp(string $appName, Context $context): ?AppEntity
     {
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('name', $appName));
         $criteria->addAssociation('aclRole');
 
-        $app = $this->appRepository->search($criteria, $context)->getEntities()->first();
-        if ($app === null || !$app->isActive()) {
-            throw AppException::appNotFoundByName($appName);
-        }
-
-        return $app;
+        return $this->appRepository->search($criteria, $context)->getEntities()->first();
     }
 }

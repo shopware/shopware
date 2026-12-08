@@ -22,6 +22,7 @@ final readonly class DocumentConfig
         public ?string $filenameSuffix = null,
         public array $filenameInfixes = [],
         public ?MediaEntity $logo = null,
+        public bool $displayInCustomerAccount = false,
     ) {
     }
 

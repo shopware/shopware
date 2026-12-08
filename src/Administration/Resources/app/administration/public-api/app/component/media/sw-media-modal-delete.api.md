@@ -10,9 +10,50 @@ component sw-media-modal-delete  public  js
   source src/app/component/media/sw-media-modal-delete/index.js
   template src/app/component/media/sw-media-modal-delete/sw-media-modal-delete.html.twig
 
+mixins
+  notification
+
+inject
+  repositoryFactory
+
+props
+  itemsToDelete: any[]
+
+emits
+  media-delete-modal-close(...args: any[])
+  media-delete-modal-items-delete(...args: any[])
+
+data
+  folders: any
+  linkedCaptionVideo: any
+  mediaItems: any
+  notificationId: any
+
+computed
+  captionFileWarning: any
+  mediaFolderRepository: any
+  mediaIds: any
+  mediaInUsages: any
+  mediaNameFilter: any
+  mediaQuickInfo: any
+  mediaRepository: any
+  snippets: any
+
+methods
+  _checkInUsage(mediaItem: any): any
+  _deleteSelection(item: any): Promise<any>
+  closeDeleteModal(originalDomEvent: any): any
+  createdComponent(): any
+  deleteSelection(): Promise<any>
+  getEntityRepository(entityName: any): any
+  loadLinkedCaptionVideo(): Promise<any>
+  updateSuccessNotification(successAmount: any, failureAmount: any, totalAmount: any): Promise<any>
+
 blocks
   sw_media_modal_delete
     sw_media_modal_body
+      sw_media_modal_delete_caption_file_warning
+      sw_media_modal_delete_usage_extension  [after v-if]
     sw_media_modal_footer
       sw_media_modal_delete_cancel_button
       sw_media_modal_delete_confirm_button

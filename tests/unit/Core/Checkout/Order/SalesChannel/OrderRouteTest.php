@@ -7,12 +7,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\CartException;
+use Shopware\Core\Checkout\Cart\Rule\PaymentMethodRule;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
+use Shopware\Core\Checkout\Customer\Rule\CustomerGroupRule;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\Event\OrderCriteriaEvent;
 use Shopware\Core\Checkout\Order\Exception\GuestNotAuthenticatedException;
 use Shopware\Core\Checkout\Order\Exception\WrongGuestCredentialsException;
@@ -21,8 +25,14 @@ use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderPromotionPaymentChecker;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderRoute;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderRouteResponse;
+use Shopware\Core\Checkout\Promotion\PromotionCollection;
+use Shopware\Core\Checkout\Promotion\PromotionDefinition;
+use Shopware\Core\Checkout\Promotion\PromotionEntity;
+use Shopware\Core\Content\Rule\RuleCollection;
+use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -37,10 +47,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SuffixFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\Rule\Container\AndRule;
+use Shopware\Core\Framework\Rule\Container\OrRule;
+use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -59,7 +73,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -111,7 +125,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             $eventDispatcher,
             static::createStub(AccountService::class),
@@ -158,7 +172,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             new EventDispatcher(),
             static::createStub(AccountService::class),
@@ -201,9 +215,9 @@ class OrderRouteTest extends TestCase
      */
     #[DataProvider('legacyCustomerDataProvider')]
     #[DisabledFeatures(['v6.8.0.0'])]
-    public function testValidateGuestCustomerWithoutGuestAuthenticator(?bool $isGuest, mixed $mail, mixed $postalCode, ?string $exception, bool $login = false, bool $credentialsInQuery = false): void
+    public function testValidateGuestCustomerWithoutGuestAuthenticator(?bool $isGuest, mixed $mail, mixed $postalCode, ?string $exception, bool $login = false, bool $credentialsInQuery = false, string $storedEmail = 'test@example.com'): void
     {
-        $this->assertGuestOrderAccess($isGuest, $mail, $postalCode, $exception, $login, $credentialsInQuery);
+        $this->assertGuestOrderAccess($isGuest, $mail, $postalCode, $exception, $login, $credentialsInQuery, $storedEmail);
     }
 
     /**
@@ -226,7 +240,7 @@ class OrderRouteTest extends TestCase
     /**
      * @deprecated tag:v6.8.0 - remove together with OrderRoute::checkGuestAuth()
      *
-     * @return iterable<string, array{?bool, mixed, mixed, ?class-string<\Throwable>, 4?: bool, 5?: bool}>
+     * @return iterable<string, array{?bool, mixed, mixed, ?class-string<\Throwable>, 4?: bool, 5?: bool, 6?: string}>
      */
     public static function legacyCustomerDataProvider(): iterable
     {
@@ -246,6 +260,8 @@ class OrderRouteTest extends TestCase
         yield 'int postal code' => [true, 'test@example.com', 345, WrongGuestCredentialsException::class];
         yield 'array postal code in query' => [true, 'test@example.com', ['AA-345'], WrongGuestCredentialsException::class, false, true];
         yield 'bool e-mail' => [true, true, 'AA-345', WrongGuestCredentialsException::class];
+        yield 'Unicode domain matches stored ASCII domain' => [true, 'test@exämple.com', 'AA-345', null, false, false, 'test@xn--exmple-cua.com'];
+        yield 'ASCII domain matches stored Unicode domain' => [true, 'test@xn--exmple-cua.com', 'AA-345', null, false, false, 'test@exämple.com'];
     }
 
     #[DataProvider('deeplinkFilterProvider')]
@@ -255,7 +271,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -323,7 +339,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -379,7 +395,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -392,9 +408,91 @@ class OrderRouteTest extends TestCase
     }
 
     /**
+     * @param list<'cartRules'|'orderRules'|'personaRules'|'customerGroup'|null> $paymentRuleFields
+     */
+    #[DataProvider('paymentChangeablePromotionProvider')]
+    public function testPaymentChangeableWithPromotions(array $paymentRuleFields, bool $expectedChangeable): void
+    {
+        $customer = new CustomerEntity();
+        $customer->setId(Uuid::randomHex());
+
+        $lineItems = new OrderLineItemCollection();
+        $promotions = new PromotionCollection();
+        foreach ($paymentRuleFields as $paymentRuleField) {
+            $promotion = new PromotionEntity();
+            $promotion->setId(Uuid::randomHex());
+            $promotion->setCartRules(new RuleCollection());
+
+            if ($paymentRuleField !== null) {
+                $rule = new RuleEntity();
+                $rule->setId(Uuid::randomHex());
+                $rule->setPayload(new AndRule([new OrRule([new AndRule([
+                    $paymentRuleField === 'customerGroup' ? new CustomerGroupRule(Rule::OPERATOR_EQ, [Uuid::randomHex()]) : new PaymentMethodRule(),
+                ])])]));
+                $promotion->assign([($paymentRuleField === 'customerGroup' ? 'cartRules' : $paymentRuleField) => new RuleCollection([$rule])]);
+            }
+
+            $promotions->add($promotion);
+
+            $lineItem = new OrderLineItemEntity();
+            $lineItem->setId(Uuid::randomHex());
+            $lineItem->setPayload(['promotionId' => $promotion->getId()]);
+            $lineItems->add($lineItem);
+        }
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setLineItems($lineItems);
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context
+            ->method('getCustomer')
+            ->willReturn($customer);
+
+        $route = new OrderRoute(
+            new StaticEntityRepository([new OrderCollection([$order])], new OrderDefinition()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([
+                static function (Criteria $criteria) use ($promotions): PromotionCollection {
+                    static::assertTrue($criteria->hasAssociation('cartRules'));
+                    static::assertTrue($criteria->hasAssociation('orderRules'));
+                    static::assertTrue($criteria->hasAssociation('personaRules'));
+
+                    return $promotions;
+                },
+            ], new PromotionDefinition())),
+            static::createStub(RateLimiter::class),
+            new EventDispatcher(),
+            static::createStub(AccountService::class),
+            new GuestAuthenticator(),
+            new NativeClock(),
+            new ExtensionDispatcher(new EventDispatcher())
+        );
+
+        $response = $route->load(new Request(['checkPromotion' => true]), $context, new Criteria());
+
+        static::assertSame([$order->getId() => $expectedChangeable], $response->getPaymentsChangeable());
+    }
+
+    /**
+     * @return iterable<string, array{list<'cartRules'|'orderRules'|'personaRules'|'customerGroup'|null>, bool}>
+     */
+    public static function paymentChangeablePromotionProvider(): iterable
+    {
+        yield 'no promotion' => [[], true];
+        yield 'only plain promotion' => [[null], true];
+        yield 'only payment bound promotion' => [['cartRules'], false];
+        yield 'payment bound promotion first' => [['cartRules', null], false];
+        yield 'plain promotion first' => [[null, 'cartRules'], false];
+        yield 'plain promotion with customer group rule' => [['customerGroup'], true];
+        yield 'customer group rule promotion first' => [['customerGroup', 'cartRules'], false];
+        yield 'payment rule in order rules' => [[null, 'orderRules'], false];
+        yield 'payment rule in persona rules' => [[null, 'personaRules'], false];
+    }
+
+    /**
      * @param ?class-string<\Throwable> $exception
      */
-    private function assertGuestOrderAccess(?bool $isGuest, mixed $mail, mixed $postalCode, ?string $exception, bool $login, bool $credentialsInQuery): void
+    private function assertGuestOrderAccess(?bool $isGuest, mixed $mail, mixed $postalCode, ?string $exception, bool $login, bool $credentialsInQuery, string $storedEmail = 'test@example.com'): void
     {
         if ($exception !== null) {
             $this->expectException($exception);
@@ -402,7 +500,7 @@ class OrderRouteTest extends TestCase
 
         $orderCustomer = new OrderCustomerEntity();
         $orderCustomer->setId(Uuid::randomHex());
-        $orderCustomer->setEmail('test@example.com');
+        $orderCustomer->setEmail($storedEmail);
         $orderCustomer->setCustomerId(Uuid::randomHex());
 
         if ($isGuest !== null) {
@@ -466,7 +564,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             $rateLimiter,
             $eventDispatcher,
             $accountService,

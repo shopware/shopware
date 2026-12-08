@@ -10,12 +10,73 @@ component sw-product-seo-form  public  js
   source src/module/sw-product/component/sw-product-seo-form/index.js
   template src/module/sw-product/component/sw-product-seo-form/sw-product-seo-form.html.twig
 
+mixins
+  placeholder
+
+inject
+  feature
+  repositoryFactory
+
+props
+  allowEdit?: boolean  default=true
+
+data
+  canonicalProductSwitchEnabled: any
+  openGraphMediaItem: any
+  openGraphMediaUploadTag: any
+  searchTerm: any  [deprecated tag:v6.8.0]
+  selectValue: any
+  shouldKeepSelectValue: any
+  showOgMediaModal: any
+  switchStateHasBeenSet: any
+  variants: any  [deprecated tag:v6.8.0]
+
+computed
+  canonicalVariantCriteria: any
+  currentOpenGraphMediaId: any
+  hasParent: any
+  hasVariants: any
+  isCanonicalUrlSelectLoading: any  [deprecated tag:v6.8.0]
+  isLoading: any
+  mediaRepository: any
+  parentProduct: any
+  product: any
+  productKeywordsError: any
+  productMetaDescriptionError: any
+  productMetaTitleError: any
+  productOgDescriptionError: any
+  productOgTitleError: any
+  productRepository: any
+  recommendedMetaDescriptionLength: any
+  recommendedMetaTitleLength: any
+  variantCriteria: any  [deprecated tag:v6.8.0]
+  variantsWithResetOption: any  [deprecated tag:v6.8.0]
+
+methods
+  fetchVariants(): Promise<any>  [deprecated tag:v6.8.0]
+  getItemName(item: any): any
+  getLoadedOpenGraphMedia(mediaId: any): any
+  getRecommendedLengthClass(value: any, max: any): any
+  getRecommendedLengthHint(value: any, max: any): any
+  onCanonicalVariantSearchTermChange(searchTerm: any): any  [private]
+  onCanonicalVariantSelectCollapsed(): any  [private]
+  onCloseOgMediaModal(): any
+  onOgMediaSelectionChange(selection: any, updateCurrentValue: any): any
+  onOgMediaUploadFinish(arg0: any, updateCurrentValue: any): any
+  onOpenOgMediaModal(): any
+  onRemoveOgMedia(updateCurrentValue: any): any
+  onSearch(searchTerm: any): any  [deprecated tag:v6.8.0]
+  removeOptionNameQueries(): any  [private]
+
 blocks
   sw_product_seo_form
     sw_product_seo_form_canonical_url
-      sw_product_seo_form_canonical_url_select
-        sw_product_seo_form_canonical_url_select_result  [scope: item]
-        sw_product_seo_form_canonical_url_select_selection  [scope: item]
+      sw_product_seo_form_canonical_url_entity_select  [from v6.8.0]
+        sw_product_seo_form_canonical_url_entity_select_result  [scope: item] [from v6.8.0]
+        sw_product_seo_form_canonical_url_entity_select_selection  [scope: item] [from v6.8.0]
+      sw_product_seo_form_canonical_url_select  [until v6.8.0] [deprecated tag:v6.8.0]
+        sw_product_seo_form_canonical_url_select_result  [scope: item] [until v6.8.0] [deprecated tag:v6.8.0]
+        sw_product_seo_form_canonical_url_select_selection  [scope: item] [until v6.8.0] [deprecated tag:v6.8.0]
       sw_product_seo_form_canonical_url_switch
     sw_product_seo_form_keywords
     sw_product_seo_form_meta_description
@@ -26,4 +87,8 @@ blocks
       sw_product_seo_form_og_description
       sw_product_seo_form_og_image
       sw_product_seo_form_og_title
+
+refs
+  canonicalProductSelect  -> sw-entity-single-select  block=sw_product_seo_form_canonical_url_entity_select  [from v6.8.0]
+  canonicalProductSelect  -> sw-single-select  block=sw_product_seo_form_canonical_url_select  [until v6.8.0]
 ```

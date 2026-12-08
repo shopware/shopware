@@ -34,7 +34,7 @@ class WebhookEventMessage
          */
         public readonly ?string $partitionKey = null,
         /**
-         * The app's name. Lets delivery look up the signing secret from deleted_apps after an app is
+         * The app's name. Lets delivery look up the signing secret from app_recovery after an app is
          * uninstalled (for example the app.deleted webhook). Null for non-app webhooks, and for
          * messages that were already queued before this field was added.
          */

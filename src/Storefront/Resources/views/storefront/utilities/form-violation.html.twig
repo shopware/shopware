@@ -1,20 +1,27 @@
 {# @sw-package framework #}
 
-{% for violation in formViolations.getViolations(violationPath) %}
-    {% if violation.messageTemplate starts with 'VIOLATION::' %}
-        {% set snippetName = "error.#{violation.messageTemplate}" %}
-    {% else %}
-        {% set snippetName = "error.#{violation.code}" %}
-    {% endif %}
-
-    {% set fieldName = violationLabel ? violationLabel : violation.propertyPath|split('/')|last|trim('/', 'left')|capitalize %}
-    <div class="invalid-feedback">
-        {% if violation.parameters %}
-            {% set violationParams = {'%field%': fieldName}|merge(violation.parameters) %}
+{% block utilities_form_violation %}
+    {% for violation in formViolations.getViolations(violationPath) %}
+        {% if violation.messageTemplate starts with 'VIOLATION::' %}
+            {% set snippetName = "error.#{violation.messageTemplate}" %}
         {% else %}
-            {% set violationParams = {'%field%': fieldName} %}
+            {% set snippetName = "error.#{violation.code}" %}
         {% endif %}
 
-        {{ snippetName|trans(violationParams)|sw_sanitize }}
-    </div>
-{% endfor %}
+        {% set fieldName = violationLabel ? violationLabel : violation.propertyPath|split('/')|last|trim('/', 'left')|capitalize %}
+
+        {% block utilities_form_violation_container %}
+            <div class="invalid-feedback">
+                {% if violation.parameters %}
+                    {% set violationParams = {'%field%': fieldName}|merge(violation.parameters) %}
+                {% else %}
+                    {% set violationParams = {'%field%': fieldName} %}
+                {% endif %}
+
+                {% block utilities_form_violation_message %}
+                    {{ snippetName|trans(violationParams)|sw_sanitize }}
+                {% endblock %}
+            </div>
+        {% endblock %}
+    {% endfor %}
+{% endblock %}

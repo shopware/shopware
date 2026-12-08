@@ -89,7 +89,7 @@ describe('module/sw-cms/elements/product-name/config', () => {
         Shopware.Store.get('cmsPage').resetCmsPageState();
         Shopware.Store.get('cmsPage').setCurrentMappingEntity('product');
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
     });
 

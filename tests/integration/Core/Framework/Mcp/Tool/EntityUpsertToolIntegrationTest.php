@@ -124,6 +124,29 @@ class EntityUpsertToolIntegrationTest extends TestCase
         static::assertSame('renamed', $this->taxName($existingId));
     }
 
+    public function testModeCreateFailsForAnExistingLinkOfAMappingEntityWithoutId(): void
+    {
+        $categoryId = Uuid::randomHex();
+        $tagId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category']], $context);
+        static::getContainer()->get('tag.repository')->create([['id' => $tagId, 'name' => 'MCP tag']], $context);
+
+        $payload = json_encode(['categoryId' => $categoryId, 'tagId' => $tagId], \JSON_THROW_ON_ERROR);
+
+        $created = ($this->tool)('category_tag', $payload, false, 'create');
+        static::assertFalse($created->isError());
+
+        $repeated = ($this->tool)('category_tag', $payload, false, 'create');
+        static::assertTrue($repeated->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $repeated->error->code);
+        static::assertSame([[
+            'recordIndex' => 0,
+            'primaryKey' => ['categoryId' => $categoryId, 'tagId' => $tagId],
+            'problem' => 'already exists, mode "create" would overwrite it',
+        ]], $repeated->error->details['records']);
+    }
+
     /**
      * @param array<mixed> $data
      *

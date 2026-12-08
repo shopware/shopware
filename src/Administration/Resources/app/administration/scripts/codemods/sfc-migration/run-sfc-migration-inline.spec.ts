@@ -135,6 +135,88 @@ describe('scripts/codemods/sfc-migration/run-sfc-migration inline registrations'
         expect((await runMigration(tmpDir)).reports).toEqual([]);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23907
+     */
+    it('converts an inline registration to the same SFC as the lazily registered component', async () => {
+        const prelude = [
+            `import template from './${NAME}.html.twig';`,
+            `import './${NAME}.scss';`,
+            '',
+            'function clamp(value) {',
+            '    return Math.max(0, value);',
+            '}',
+            '',
+        ];
+        const options = [
+            '    template,',
+            '',
+            '    props: {',
+            '        label: { type: String, required: true },',
+            '    },',
+            '',
+            '    data() {',
+            '        return { count: 0 };',
+            '    },',
+            '',
+            '    computed: {',
+            '        title() {',
+            '            return `${this.label} (${this.count})`;',
+            '        },',
+            '    },',
+            '',
+            '    watch: {',
+            '        label() {',
+            '            this.count = 0;',
+            '        },',
+            '    },',
+            '',
+            '    created() {',
+            '        this.count = clamp(this.count);',
+            '    },',
+            '',
+            '    methods: {',
+            '        increment() {',
+            '            this.count += 1;',
+            '        },',
+            '    },',
+        ];
+        const migrate = async (root: string, index: string[], main?: string) => {
+            writeFile(root, `component/${NAME}/index.js`, [...prelude, ...index, ''].join('\n'));
+            writeFile(
+                root,
+                `component/${NAME}/${NAME}.html.twig`,
+                '{% block swag_direct %}\n    <button @click="increment">{{ title }}</button>\n{% endblock %}\n',
+            );
+            if (main !== undefined) {
+                writeFile(root, 'main.js', main);
+            }
+
+            const result = await runMigration(root, { write: true });
+
+            return {
+                report: reportOf(result),
+                sfc: fs.readFileSync(path.join(root, 'component', NAME, `${NAME}.vue`), 'utf8'),
+            };
+        };
+
+        const lazy = await migrate(
+            path.join(tmpDir, 'lazy'),
+            ['export default {', ...options, '};'],
+            `Shopware.Component.register('${NAME}', () => import('./component/${NAME}'));\n`,
+        );
+        const inline = await migrate(path.join(tmpDir, 'inline'), [
+            `Shopware.Component.register('${NAME}', {`,
+            ...options,
+            '});',
+        ]);
+
+        expect(lazy.report).toMatchObject({ outcome: 'full', registration: 'register', reasons: [] });
+        expect(inline.report).toMatchObject({ outcome: 'full', registration: 'register', reasons: [] });
+        expect(inline.sfc).toBe(lazy.sfc);
+    });
+
     /** @characterization */
     it('keeps the entry point of a file that runs more than the registration at plugin boot', async () => {
         writeInlineComponent(["import './store';"]);

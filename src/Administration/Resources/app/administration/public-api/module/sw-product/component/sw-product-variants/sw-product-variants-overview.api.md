@@ -136,14 +136,15 @@ blocks
     sw_product_variants_overview_option_list_toolbar
       sw_product_variants_overview_option_list_toolbar_container
         sw_product_variants_overview_option_list_toolbar_buttons
-        sw_product_variants_overview_option_list_toolbar_container_filter_list
-          sw_product_variants_overview_option_list_toolbar_container_filter_context_menu
-            sw_product_variants_overview_option_list_toolbar_container_filter_buttons
-              sw_product_variants_overview_option_list_toolbar_container_button_filter_reset
-              sw_product_variants_overview_option_list_toolbar_container_button_update_list
-            sw_product_variants_overview_option_list_toolbar_container_filter_tree
-          sw_product_variants_overview_option_list_toolbar_container_filter_list_button
-        sw_product_variants_overview_option_list_toolbar_container_search_field
+        sw_product_variants_overview_option_list_toolbar_search
+          sw_product_variants_overview_option_list_toolbar_container_filter_list
+            sw_product_variants_overview_option_list_toolbar_container_filter_context_menu
+              sw_product_variants_overview_option_list_toolbar_container_filter_buttons
+                sw_product_variants_overview_option_list_toolbar_container_button_filter_reset
+                sw_product_variants_overview_option_list_toolbar_container_button_update_list
+              sw_product_variants_overview_option_list_toolbar_container_filter_tree
+            sw_product_variants_overview_option_list_toolbar_container_filter_list_button
+          sw_product_variants_overview_option_list_toolbar_container_search_field
 
 crossings
   v-if  sw_product_variants_overview_data_grid_column_price_inline_edit -> sw_product_variants_overview_data_grid_column_price_preview

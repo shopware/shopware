@@ -145,14 +145,15 @@ blocks
           sw_product_variant_modal_bulk_edit_modal_column_stock  [scope: selection]
       sw_product_variant_modal_toolbar
         sw_product_variant_modal_toolbar_container
-          sw_product_variant_modal_body_label_search
-          sw_product_variant_modal_option_list_toolbar_container_filter_list
-            sw_product_variant_modal_option_list_toolbar_container_filter_context_menu
-              sw_product_variant_modal_option_list_toolbar_container_filter_buttons
-                sw_product_variant_modal_option_list_toolbar_container_button_filter_reset
-                sw_product_variant_modal_option_list_toolbar_container_button_update_list
-              sw_product_variant_modal_option_list_toolbar_container_filter_tree
-            sw_product_variant_modal_option_list_toolbar_container_filter_list_button
+          sw_product_variant_modal_toolbar_search
+            sw_product_variant_modal_body_label_search
+            sw_product_variant_modal_option_list_toolbar_container_filter_list
+              sw_product_variant_modal_option_list_toolbar_container_filter_context_menu
+                sw_product_variant_modal_option_list_toolbar_container_filter_buttons
+                  sw_product_variant_modal_option_list_toolbar_container_button_filter_reset
+                  sw_product_variant_modal_option_list_toolbar_container_button_update_list
+                sw_product_variant_modal_option_list_toolbar_container_filter_tree
+              sw_product_variant_modal_option_list_toolbar_container_filter_list_button
     sw_product_variant_modal_footer  [after v-if]
       sw_product_variant_modal_footer_close_button
       sw_product_variant_modal_footer_visit_main_product

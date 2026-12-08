@@ -9,6 +9,17 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
         border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
         padding: var(--scale-size-26);
 
+        .sw-product-variants-overview__toolbar-search {
+            display: flex;
+            align-items: center;
+            gap: var(--scale-size-10);
+
+            .sw-simple-search-field {
+                flex: 1;
+                max-width: 360px;
+            }
+        }
+
         .mt-button {
             height: var(--scale-size-32);
             line-height: var(--scale-size-16);

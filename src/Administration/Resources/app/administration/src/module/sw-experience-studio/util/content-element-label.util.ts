@@ -222,7 +222,7 @@ function htmlToText(html: string): string {
         }
 
         const textBlock = parent.closest(TEXT_SEPARATING_ELEMENTS);
-        append((textBlock === previousTextBlock ? '' : ' ') + (node.textContent ?? ''));
+        append((textBlock === previousTextBlock ? '' : ' ') + (node as Text).data);
         previousTextBlock = textBlock;
     }
 

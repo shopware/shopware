@@ -327,7 +327,6 @@ const missingTests = [
     'src/module/sw-experience-studio/store/experience-studio-element-type.store.ts',
     'src/module/sw-experience-studio/store/experience-studio-style-option.store.ts',
     'src/module/sw-experience-studio/types/editor-history.types.ts',
-    'src/module/sw-experience-studio/util/content-element-label.util.ts',
     'src/module/sw-experience-studio/util/sales-channel-criteria.util.ts',
     'src/module/sw-extension/index.js',
     'src/module/sw-extension/mixin/sw-extension-error.mixin.js',

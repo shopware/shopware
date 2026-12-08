@@ -57,6 +57,8 @@ digraph base_adoption {
 - When the head is the branch of a pull request whose author (`gh pr view '<head>' --json author`) is not the user (`gh api user`), ask the user once whether you may run code from the head.
   Gates, generators, tests and dependency installs run code from the head.
   Without approval, run none of them, and give each **gate** and **generated-artifact** item the verdict `cannot_determine` with the reason "head code not approved to run".
+  Without approval, also take `run.sh` from the base: extract `.agents/skills/sw-base-adoption/scripts` of `'origin/<base>'` with `git archive` into a temporary directory and run `run.sh` from there.
+  When the base has no such directory, stop and tell the user.
 
 ### Stale checkout
 

@@ -822,3 +822,36 @@ teardown() {
     [[ $stderr == *"$merge"* ]]
     [[ $stderr == *"not an ancestor of base"* ]]
 }
+
+@test "a GitHub action file and a .github/bin script are gate items" {
+    put .github/actions/setup/action.yml 'name: setup'
+    put .github/bin/generate.bash '#!/usr/bin/env bash'
+    put .github/bin/js/package.json '{"dependencies": {"left-pad": "^1.0.0"}}'
+    commit_all init
+    git branch feature
+    put .github/actions/setup/action.yml 'name: setup v2'
+    put .github/bin/generate.bash '#!/usr/bin/env bash
+echo generated'
+    put .github/bin/js/package.json '{"dependencies": {"left-pad": "^2.0.0"}}'
+    commit_all 'base: touch GitHub automation'
+    git checkout -q feature
+
+    run_json --base trunk --head feature
+    [ "$(q '.items[] | select(.path == ".github/actions/setup/action.yml") | .class')" = gate ]
+    [ "$(q '.items[] | select(.path == ".github/actions/setup/action.yml") | .detail')" = unmapped ]
+    [ "$(q '.items[] | select(.path == ".github/bin/generate.bash") | .class')" = gate ]
+    [ "$(q '.items[] | select(.path == ".github/bin/generate.bash") | .detail')" = unmapped ]
+}
+
+@test "a package.json under .github/bin stays a dependency item" {
+    put .github/bin/js/package.json '{"dependencies": {"left-pad": "^1.0.0"}}'
+    commit_all init
+    git branch feature
+    put .github/bin/js/package.json '{"dependencies": {"left-pad": "^2.0.0"}}'
+    commit_all 'base: bump left-pad'
+    git checkout -q feature
+
+    run_json --base trunk --head feature
+    [ "$(q '.items[] | select(.path == ".github/bin/js/package.json") | .class')" = dependency ]
+    [ "$(q '.items[] | select(.path == ".github/bin/js/package.json") | .detail')" = 'left-pad ^1.0.0 -> ^2.0.0' ]
+}

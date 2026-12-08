@@ -24,6 +24,8 @@ guideline	*	^(.*/)?technical-docs/	technical documentation
 migration-tooling	*	^(.*/)?codemods/	codemods
 dependency	*	^(.*/)?composer\.json$	Composer requirements
 dependency	*	^(.*/)?package\.json$	npm dependencies
+gate	*	^\.github/actions/	GitHub actions
+gate	*	^\.github/bin/	GitHub automation scripts
 none	*	/scripts/	tooling scripts are no reusable surface
 reusable-surface	A	^src/Core/Test/Stub/	test stubs
 reusable-surface	A	^tests/(.*/)?Stub[^/]*/	test stubs

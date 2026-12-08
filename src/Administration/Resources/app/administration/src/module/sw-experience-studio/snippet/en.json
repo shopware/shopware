@@ -1223,6 +1223,8 @@
       "messageSaveError": "The content layout could not be saved.",
       "messageSaveErrorDetail": "The content layout could not be saved: {detail}",
       "messageReloadError": "The content layout was saved but could not be reloaded.",
+      "messageSaveConflict": "This layout was changed elsewhere. Discard your changes to load the current version, then apply them again.",
+      "messageLoadCurrentError": "The current version of the content layout could not be loaded.",
       "messageDiagnoseError": "The layout could not be checked. Diagnostic results are unavailable."
     },
     "presets": {

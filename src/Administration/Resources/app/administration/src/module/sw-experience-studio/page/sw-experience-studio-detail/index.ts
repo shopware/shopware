@@ -136,6 +136,7 @@ type ExperienceStudioOpenLayout = {
     isNew: boolean;
     isSaving: boolean;
     saveError: string | null;
+    hasConflict: boolean;
 };
 
 type ExperienceStudioPreviewFrame = {
@@ -303,6 +304,7 @@ export default Shopware.Component.wrapComponentConfig({
     inject: [
         'repositoryFactory',
         'acl',
+        'contentSystemLayoutWriteService',
     ],
 
     mixins: [
@@ -380,7 +382,10 @@ export default Shopware.Component.wrapComponentConfig({
             return Shopware.Store.get('experienceStudioWorkspace' as never) as ExperienceStudioWorkspaceStore;
         },
         layoutRepository(): ContentLayoutRepository {
-            return createContentLayoutRepository(this.repositoryFactory.create('content_layout'));
+            return createContentLayoutRepository(
+                this.repositoryFactory.create('content_layout'),
+                this.contentSystemLayoutWriteService,
+            );
         },
 
         salesChannelRepository(): Repository<'sales_channel'> {
@@ -446,7 +451,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         changedLayouts(): Array<{ id: string; name: string }> {
             return this.openLayouts
-                .filter((openLayout) => this.isLayoutDirty(openLayout))
+                .filter((openLayout) => this.isLayoutDiscardable(openLayout))
                 .map((openLayout) => ({ id: openLayout.id, name: openLayout.layout.name ?? '' }));
         },
 
@@ -1338,6 +1343,7 @@ export default Shopware.Component.wrapComponentConfig({
                 isNew,
                 isSaving: false,
                 saveError: null,
+                hasConflict: false,
             };
         },
 
@@ -1418,6 +1424,10 @@ export default Shopware.Component.wrapComponentConfig({
 
         isLayoutDirty(openLayout: ExperienceStudioOpenLayout): boolean {
             return openLayout.isNew || this.serializeLayoutState(openLayout.layout) !== openLayout.savedState;
+        },
+
+        isLayoutDiscardable(openLayout: ExperienceStudioOpenLayout): boolean {
+            return openLayout.hasConflict || this.isLayoutDirty(openLayout);
         },
 
         syncActiveLayoutState(): void {
@@ -2989,7 +2999,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
         },
 
-        onDiscardLayout(layoutId: string): void {
+        async onDiscardLayout(layoutId: string): Promise<void> {
             const openLayout = this.openLayouts.find((item) => item.id === layoutId);
             if (
                 !openLayout ||
@@ -2999,7 +3009,7 @@ export default Shopware.Component.wrapComponentConfig({
                 this.isWorkspaceTransitioning ||
                 this.pendingMutationCount > 0 ||
                 this.openLayouts.some((item) => item.isSaving) ||
-                !this.isLayoutDirty(openLayout)
+                !this.isLayoutDiscardable(openLayout)
             ) {
                 return;
             }
@@ -3014,11 +3024,17 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            const savedLayout = JSON.parse(openLayout.savedState) as Pick<
-                ContentLayoutEntity,
-                'name' | 'rootSource' | 'layout'
-            >;
-            Object.assign(openLayout.layout, savedLayout);
+            if (openLayout.hasConflict) {
+                if (!(await this.loadCurrentLayout(openLayout))) {
+                    return;
+                }
+            } else {
+                const savedLayout = JSON.parse(openLayout.savedState) as Pick<
+                    ContentLayoutEntity,
+                    'name' | 'rootSource' | 'layout'
+                >;
+                Object.assign(openLayout.layout, savedLayout);
+            }
             this.frames
                 .filter((frame) => frame.layoutId === layoutId)
                 .forEach((frame) => {
@@ -3087,16 +3103,13 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 openLayout.layout.layout = cloneDeep(openLayout.layout.layout);
                 const savedState = this.serializeLayoutState(openLayout.layout);
-                const savedDraft = cloneDeep(openLayout.layout.getDraft());
-                await this.layoutRepository.save(openLayout.layout, Shopware.Context.api);
+                await this.layoutRepository.save(openLayout.layout);
                 openLayout.savedState = savedState;
                 openLayout.isNew = false;
+                openLayout.hasConflict = false;
                 if (this.activeLayoutId === layoutId) {
                     this.showDiagnostics = false;
                 }
-                // The write succeeded even if reloading fails; subsequent edits must use PATCH.
-                openLayout.layout._isNew = false;
-                Object.assign(openLayout.layout.getOrigin(), savedDraft);
                 await this.reloadSavedLayout(openLayout, savedState);
                 if (this.workspaceStore?.activeWorkspace) {
                     void this.scheduleWorkspaceSetup();
@@ -3104,6 +3117,13 @@ export default Shopware.Component.wrapComponentConfig({
 
                 return true;
             } catch (error) {
+                if (this.isLayoutVersionConflict(error)) {
+                    openLayout.hasConflict = true;
+                    openLayout.saveError = this.$t('sw-experience-studio.detail.messageSaveConflict');
+
+                    return false;
+                }
+
                 const detail = this.extractApiErrorDetail(error);
                 openLayout.saveError = detail ?? this.$t('sw-experience-studio.detail.messageSaveError');
                 await this.diagnoseLayout(openLayout.layout, { showDiagnostics: true });
@@ -3112,6 +3132,45 @@ export default Shopware.Component.wrapComponentConfig({
             } finally {
                 openLayout.isSaving = false;
             }
+        },
+
+        async loadCurrentLayout(openLayout: ExperienceStudioOpenLayout): Promise<boolean> {
+            openLayout.isSaving = true;
+
+            try {
+                const current = await this.layoutRepository.get(
+                    openLayout.id,
+                    Shopware.Context.api,
+                    this.layoutLoadCriteria,
+                );
+                if (!current) {
+                    throw new Error('The conflicting content layout was not returned by the repository.');
+                }
+
+                openLayout.layout = current;
+                openLayout.savedState = this.serializeLayoutState(current);
+                openLayout.hasConflict = false;
+
+                return true;
+            } catch {
+                this.createNotificationError({
+                    message: this.$t('sw-experience-studio.detail.messageLoadCurrentError'),
+                });
+
+                return false;
+            } finally {
+                openLayout.isSaving = false;
+            }
+        },
+
+        isLayoutVersionConflict(error: unknown): boolean {
+            const responseErrors = (error as { response?: { data?: { errors?: Array<{ code?: unknown }> } } }).response?.data
+                ?.errors;
+
+            return (
+                Array.isArray(responseErrors) &&
+                responseErrors.some((item) => item.code === 'CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT')
+            );
         },
 
         async reloadSavedLayout(openLayout: ExperienceStudioOpenLayout, savedState: string): Promise<void> {
@@ -3138,6 +3197,8 @@ export default Shopware.Component.wrapComponentConfig({
                         Object.assign(reloaded, { [key]: current[key] });
                     }
                 }
+                // A write between the save and this reload must conflict on the next save, not be overwritten by it.
+                reloaded.liveRevisionId = openLayout.layout.liveRevisionId;
                 openLayout.layout = reloaded;
                 if (this.activeLayoutId === openLayout.id) {
                     this.layout = reloaded;

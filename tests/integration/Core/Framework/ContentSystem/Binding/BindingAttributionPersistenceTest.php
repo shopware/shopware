@@ -5,13 +5,13 @@ namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Binding;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Api\Controller\SyncController;
 use Shopware\Core\Framework\ContentSystem\Binding\AttributionReconciler;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -24,7 +24,7 @@ use Shopware\Core\Test\Stub\Framework\IdsCollection;
 
 /**
  * The attribution round-trip at the content_layout write boundary: absent, populated, and stale
- * `attributedSpecifications` across a direct DAL write, the Sync API, and a nested slot element.
+ * `attributedSpecifications` across a direct DAL write, the layout write route, and a nested slot element.
  * {@see AttributionReconciler} drops a stale entry once the wiring is edited away from the specification.
  *
  * @internal
@@ -122,8 +122,8 @@ class BindingAttributionPersistenceTest extends TestCase
         static::assertSame('somethingElse', $requirement->config->property);
     }
 
-    #[TestDox('drops attribution at the write seam once the wiring is edited away from the specification, through the Sync API')]
-    public function testReconciliationDropsAttributionAfterSyncApiWiringEdit(): void
+    #[TestDox('drops attribution at the write seam once the wiring is edited away from the specification, through the layout write route')]
+    public function testReconciliationDropsAttributionAfterWriteRouteWiringEdit(): void
     {
         $context = Context::createDefaultContext();
         $layoutId = $this->ids->get('layout');
@@ -131,22 +131,17 @@ class BindingAttributionPersistenceTest extends TestCase
 
         $this->repository()->create([[
             'id' => $layoutId,
-            'name' => 'reconcile-sync-' . $layoutId,
+            'name' => 'reconcile-write-route-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
             'layout' => [$this->boundImageElement($elementId)],
         ]], $context);
 
-        $this->getBrowser()->request('POST', '/api/_action/sync', [], [], [], json_encode([
-            [
-                'action' => SyncController::ACTION_UPSERT,
-                'entity' => 'content_layout',
-                'payload' => [[
-                    'id' => $layoutId,
-                    'layout' => [$this->boundImageElement($elementId, 'somethingElse')],
-                ]],
-            ],
-        ], \JSON_THROW_ON_ERROR));
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/write', ['rows' => [[
+            'id' => $layoutId,
+            'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId),
+            'layout' => [$this->boundImageElement($elementId, 'somethingElse')],
+        ]]]);
 
         $response = $this->getBrowser()->getResponse();
         static::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
@@ -185,6 +180,27 @@ class BindingAttributionPersistenceTest extends TestCase
         static::assertInstanceOf(EntityLoaderConfig::class, $requirement->config);
         static::assertSame('media', $requirement->config->entity);
         static::assertSame('mediaId', $requirement->config->property);
+    }
+
+    #[TestDox('drops an attribution whose key names no data requirement of the element, keeping the matching attribution')]
+    public function testReconciliationDropsAttributionWithoutADataRequirement(): void
+    {
+        $layoutId = $this->ids->get('layout');
+        $element = $this->boundImageElement($this->ids->get('element'));
+        $element['attributedSpecifications']['gallery'] = self::CORE_MEDIA_BINDING_ID;
+
+        $this->repository()->create([[
+            'id' => $layoutId,
+            'name' => 'reconcile-unrequired-' . $layoutId,
+            'version' => '1.0.0',
+            'rootSource' => 'none',
+            'layout' => [$element],
+        ]], Context::createDefaultContext());
+
+        static::assertSame(
+            ['media' => self::CORE_MEDIA_BINDING_ID],
+            $this->reload($layoutId)->getLayout()[0]->attributedSpecifications
+        );
     }
 
     #[TestDox('rejects a write whose element carries a malformed domain-loader dataRequirements config with a clean write-constraint violation, not an uncaught exception')]

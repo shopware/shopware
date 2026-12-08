@@ -53,6 +53,10 @@ describe('Experience Studio sidebar resizing', () => {
                     provide: {
                         acl: { can: () => true },
                         repositoryFactory: { create: jest.fn() },
+                        contentSystemLayoutWriteService: {
+                            write: jest.fn(),
+                            liveRevisionIds: jest.fn().mockResolvedValue({}),
+                        },
                     },
                     mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'layout-1' } } },
                     stubs: {

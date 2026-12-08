@@ -4,140 +4,147 @@ namespace Shopware\Core\Framework\ContentSystem\Mutation;
 
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
-use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
-use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
+use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\Lock\LockFactory;
 
 /**
- * Applies one structural mutation to a stored content_layout and commits it; the persisted counterpart
- * to {@see MutationPipeline}.
+ * Applies one structural mutation to a stored content_layout, either to its live tree or to the head of one of
+ * its drafts; the persisted counterpart to {@see MutationPipeline}, which both targets run, consumer mirroring
+ * included. Each answers the tree the write boundary stored and diagnoses that tree, so a type default the boundary
+ * seeded is in the response.
  *
  * @internal
  *
  * @final
  */
 #[Package('framework')]
-class PersistedLayoutMutator
+readonly class PersistedLayoutMutator
 {
     /**
      * @param EntityRepository<ContentLayoutCollection> $contentLayoutRepository
      */
     public function __construct(
-        private readonly LockFactory $lockFactory,
-        private readonly EntityRepository $contentLayoutRepository,
-        private readonly RootSourceRegistry $rootSourceRegistry,
-        private readonly LayoutDiagnostics $diagnostics,
-        private readonly DefaultMappingSeeder $defaultMappingSeeder,
+        private EntityRepository $contentLayoutRepository,
+        private RootSourceRegistry $rootSourceRegistry,
+        private LayoutDiagnostics $diagnostics,
+        private MutationPipeline $pipeline,
+        private LayoutRevisionService $revisions,
     ) {
     }
 
-    public function mutate(string $layoutId, ?string $expectedVersion, LayoutMutation $mutation, Context $context): MutationResult
+    /**
+     * Writes the mutated live tree as the new live revision through the full write gate. `$expectedHeadRevisionId`
+     * is the live revision the caller last saw.
+     */
+    public function mutate(string $layoutId, string $expectedHeadRevisionId, LayoutMutation $mutation, Context $context): LiveMutationResult
     {
-        // A declared write privilege lets the write run in system scope, where the DAL checks no privilege, so it is
-        // checked before anything else: a caller lacking it gets the 403 ahead of any read, 404, 409 or 400.
+        $writePrivilege = $this->checkWritePrivilege($mutation, $context);
+
+        $run = null;
+        $edited = $this->revisions->edit(
+            $layoutId,
+            $expectedHeadRevisionId,
+            function (array $live) use ($layoutId, $mutation, $context, &$run): StoredTree {
+                $run = $this->run($layoutId, $mutation, $live, $context);
+
+                return $run['result']->layout;
+            },
+            $writePrivilege !== null,
+            $context,
+        );
+
+        \assert($run !== null);
+
+        return new LiveMutationResult($this->stored($run, $edited['layout']), $edited['revisionId']);
+    }
+
+    /**
+     * Applies the mutation to the head of a draft and appends the result as one revision; the live layout is not
+     * written. The result is admitted for well-formedness only, so only publishing enforces resolvability.
+     */
+    public function mutateDraft(string $layoutId, string $draftId, string $expectedHeadRevisionId, LayoutMutation $mutation, Context $context): DraftMutationResult
+    {
+        $this->checkWritePrivilege($mutation, $context);
+
+        $run = null;
+        $appended = $this->revisions->appendRevision(
+            $layoutId,
+            $draftId,
+            $expectedHeadRevisionId,
+            function (array $head) use ($layoutId, $mutation, $context, &$run): StoredTree {
+                $run = $this->run($layoutId, $mutation, $head, $context);
+
+                return $run['result']->layout;
+            },
+            $context,
+        );
+
+        \assert($run !== null);
+
+        return new DraftMutationResult($this->stored($run, $appended['layout']), $appended['draft']);
+    }
+
+    /**
+     * A declared write privilege lets the write run in system scope, where the DAL checks no privilege, so it is
+     * checked before anything else: a caller lacking it gets the 403 ahead of any read, 404, 409 or 400.
+     */
+    private function checkWritePrivilege(LayoutMutation $mutation, Context $context): ?string
+    {
         $writePrivilege = $mutation->writePrivilege();
 
         if ($writePrivilege !== null && !$context->isAllowed($writePrivilege)) {
             throw ContentSystemException::missingPrivileges([$writePrivilege]);
         }
 
-        // Serialize concurrent writers for this layout id so the load → versionMatches → update span is atomic:
-        // a second writer blocks here, then re-reads the now-bumped updatedAt and fails versionMatches with a 409
-        // instead of silently clobbering the first edit (the lost-update window the optimistic token alone leaves open).
-        $lock = $this->lockFactory->createLock('content-layout-mutate-' . $layoutId, 5.0);
-        $lock->acquire(true);
-
-        try {
-            $layout = $this->contentLayoutRepository->search(new Criteria([$layoutId]), $context)->getEntities()->first();
-
-            if (!$layout instanceof ContentLayoutEntity) {
-                throw ContentSystemException::contentLayoutNotFound($layoutId);
-            }
-
-            if (!$this->versionMatches($expectedVersion, $layout->getUpdatedAt())) {
-                throw ContentSystemException::layoutVersionConflict($layoutId);
-            }
-
-            // The entity holds the storage model the operations speak, so the loaded tree goes in as it is and the
-            // mutated one is handed to the write path the same way: the layout field's serializer takes stored
-            // elements directly.
-            $mutated = $mutation->apply(new StoredTree($layout->getLayout(), $layout->getRootSource()));
-            $mutated = $this->defaultMappingSeeder->seed($mutated, $mutation->freshlyScaffolded());
-
-            $this->commit($layoutId, $mutated, $writePrivilege !== null, $context);
-
-            $analysis = $this->diagnose($mutated, $context);
-
-            return MutationResult::fromAnalyzedMutation($mutated, $analysis, $mutation);
-        } finally {
-            $lock->release();
-        }
+        return $writePrivilege;
     }
 
     /**
-     * Scopes the write alone: {@see Context::scope()} switches the scope of the very context it is called on, so a
-     * context scoped by the caller would also carry the layout load and the post-commit diagnosis.
-     */
-    private function commit(string $layoutId, StoredTree $mutated, bool $systemScope, Context $context): void
-    {
-        $data = [[
-            'id' => $layoutId,
-            'layout' => $mutated->roots,
-        ]];
-
-        if (!$systemScope) {
-            $this->contentLayoutRepository->update($data, $context);
-
-            return;
-        }
-
-        $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): EntityWrittenContainerEvent => $this->contentLayoutRepository->update($data, $scoped));
-    }
-
-    private function versionMatches(?string $expectedVersion, ?\DateTimeInterface $updatedAt): bool
-    {
-        if ($expectedVersion === null) {
-            return $updatedAt === null;
-        }
-
-        if ($updatedAt === null) {
-            return false;
-        }
-
-        try {
-            $expected = new \DateTimeImmutable($expectedVersion);
-        } catch (\Exception) {
-            throw ContentSystemException::invalidVersionToken($expectedVersion);
-        }
-
-        // Compare at the storage precision: content_layout.updated_at is DATETIME(3) (millisecond) and the Admin
-        // API serializes updatedAt at millisecond precision too, so comparing seconds + milliseconds (not
-        // microseconds) keeps the token robust to sub-millisecond noise from either side. getTimestamp() is
-        // timezone-independent, so the comparison holds across timezone representations of the same instant.
-        return $expected->getTimestamp() === $updatedAt->getTimestamp()
-            && $expected->format('v') === $updatedAt->format('v');
-    }
-
-    /**
-     * Re-resolves the mutated tree against its root source, initialized from the locked layout and preserved by
-     * every transform. A bound source supplies a list ([] for none), enabling binding-scope checks.
+     * @param list<StoredElement> $tree
      *
-     * A de-registered source is rejected by ContentLayoutWriteValidator during update(), before commit;
-     * this later lookup therefore resolves the same admitted root source carried by the mutated tree.
+     * @return array{result: MutationResult, rootSource: ?string, rootContext: list<ProvidedContext>|null}
      */
-    private function diagnose(StoredTree $tree, Context $context): LayoutAnalysis
+    private function run(string $layoutId, LayoutMutation $mutation, array $tree, Context $context): array
     {
-        $rootContext = $this->rootSourceRegistry->resolveGated($tree->rootSource, $context);
+        $rootSource = $this->load($layoutId, $context)->getRootSource();
+        $rootContext = $this->rootSourceRegistry->resolveGated($rootSource, $context);
 
-        return $this->diagnostics->analyze($tree->roots, $rootContext, $tree->rootSource);
+        return [
+            'result' => $this->pipeline->run($mutation, new StoredTree($tree, $rootSource), $rootContext),
+            'rootSource' => $rootSource,
+            'rootContext' => $rootContext,
+        ];
+    }
+
+    /**
+     * @param array{result: MutationResult, rootSource: ?string, rootContext: list<ProvidedContext>|null} $run
+     * @param list<StoredElement> $stored
+     */
+    private function stored(array $run, array $stored): MutationResult
+    {
+        return $run['result']->withStoredLayout(
+            new StoredTree($stored, $run['rootSource']),
+            $this->diagnostics->analyze($stored, $run['rootContext'], $run['rootSource']),
+        );
+    }
+
+    private function load(string $layoutId, Context $context): ContentLayoutEntity
+    {
+        $layout = $this->contentLayoutRepository->search(new Criteria([$layoutId]), $context)->getEntities()->first();
+
+        if (!$layout instanceof ContentLayoutEntity) {
+            throw ContentSystemException::contentLayoutNotFound($layoutId);
+        }
+
+        return $layout;
     }
 }

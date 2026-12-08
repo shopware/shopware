@@ -14,12 +14,11 @@ use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystem
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
-use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
-use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\ContentSystemLayoutProvisioner;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\AbstractContentSystemLayoutPresetRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\ContentSystemLayoutPresetSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
@@ -37,9 +36,9 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 class ContentSystemLayoutProvisionerTest extends TestCase
 {
     /**
-     * @var StaticEntityRepository<ContentLayoutCollection>
+     * @var list<list<array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}>>
      */
-    private StaticEntityRepository $layoutRepository;
+    private array $writes = [];
 
     /**
      * @var StaticEntityRepository<ProductContentLayoutCollection>
@@ -48,7 +47,6 @@ class ContentSystemLayoutProvisionerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->layoutRepository = StaticEntityRepository::of(ContentLayoutCollection::class);
         $this->assignmentRepository = StaticEntityRepository::of(ProductContentLayoutCollection::class);
     }
 
@@ -57,28 +55,26 @@ class ContentSystemLayoutProvisionerTest extends TestCase
     {
         $layoutId = $this->provisioner()->provisionFromPreset('Product page', 'Sw:ProductDetailPage', 'product', Context::createDefaultContext());
 
-        static::assertCount(1, $this->layoutRepository->upserts);
-        $layout = $this->layoutRepository->upserts[0][0];
+        static::assertCount(1, $this->writes);
+        $layout = $this->writes[0][0];
         static::assertSame($layoutId, $layout['id']);
-        static::assertSame('Product page', $layout['name']);
-        static::assertSame('1.0.0', $layout['version']);
-        static::assertSame('product', $layout['rootSource']);
-        static::assertSame(['el-1'], array_column($layout['layout'], 'id'));
+        static::assertNull($layout['expectedHeadRevisionId']);
+        static::assertSame(['name' => 'Product page', 'version' => '1.0.0', 'rootSource' => 'product'], $layout['fields']);
+        static::assertSame(['el-1'], array_map(static fn (StoredElement $element): string => $element->id, $layout['layout']->roots));
         static::assertSame([], $this->assignmentRepository->creates);
     }
 
-    #[TestDox('replaces the elements of an existing layout, writing the given name, version and its root source')]
+    #[TestDox('replaces the live revision of an existing layout, writing the given name, version and its root source')]
     public function testReplacesExistingLayout(): void
     {
-        $layoutId = $this->provisioner()->provisionFromPreset('Renamed', 'Sw:ProductDetailPage', 'product', Context::createDefaultContext(), 'existing-layout', version: '2.0.0');
+        $layoutId = $this->provisioner('live-revision')->provisionFromPreset('Renamed', 'Sw:ProductDetailPage', 'product', Context::createDefaultContext(), 'existing-layout', version: '2.0.0');
 
         static::assertSame('existing-layout', $layoutId);
-        $layout = $this->layoutRepository->upserts[0][0];
+        $layout = $this->writes[0][0];
         static::assertSame('existing-layout', $layout['id']);
-        static::assertSame('Renamed', $layout['name']);
-        static::assertSame('2.0.0', $layout['version']);
-        static::assertSame('product', $layout['rootSource']);
-        static::assertSame(['el-1'], array_column($layout['layout'], 'id'));
+        static::assertSame('live-revision', $layout['expectedHeadRevisionId']);
+        static::assertSame(['name' => 'Renamed', 'version' => '2.0.0', 'rootSource' => 'product'], $layout['fields']);
+        static::assertSame(['el-1'], array_map(static fn (StoredElement $element): string => $element->id, $layout['layout']->roots));
     }
 
     #[TestDox('assigns the layout to the entity for all sales channels through the assignment definition of the root source')]
@@ -103,11 +99,22 @@ class ContentSystemLayoutProvisionerTest extends TestCase
             static::assertSame(ContentSystemException::UNKNOWN_ENTITY_TYPE, $exception->getErrorCode());
         }
 
-        static::assertSame([], $this->layoutRepository->upserts);
+        static::assertSame([], $this->writes);
     }
 
-    private function provisioner(): ContentSystemLayoutProvisioner
+    private function provisioner(?string $liveRevisionId = null): ContentSystemLayoutProvisioner
     {
+        $revisions = static::createStub(LayoutRevisionService::class);
+        $revisions->method('liveRevisionId')->willReturnCallback(static fn (string $layoutId): string => $liveRevisionId ?? throw ContentSystemException::contentLayoutNotFound($layoutId));
+        $revisions->method('write')->willReturnCallback(
+            function (array $rows): array {
+                /** @var list<array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}> $rows */
+                $this->writes[] = $rows;
+
+                return array_fill_keys(array_column($rows, 'id'), 'written');
+            }
+        );
+
         $presets = static::createStub(AbstractContentSystemLayoutPresetRegistry::class);
         $presets->method('get')->willReturn(new ContentSystemLayoutPresetSpecification('Sw:ProductDetailPage', 'Product detail page', null, null, []));
 
@@ -136,8 +143,7 @@ class ContentSystemLayoutProvisionerTest extends TestCase
             static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), static::createStub(AbstractContentSystemElementTypeRegistry::class)),
             static::createStub(RootSourceRegistry::class),
-            new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class)),
-            $this->layoutRepository,
+            $revisions,
             $definitions,
         );
     }

@@ -100,6 +100,12 @@ Reindexing or updating media shared by many products uses bounded batches to red
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
+### Covering index for media ID scans
+
+The migration adds a secondary index on `media(id)` for DAL indexing jobs.
+Allow time and disk space for the online index build on large catalogs.
+For non-versioned entities iterated by a single UUID `id`, extensions can pass the name of an ID-only secondary index to `new PrimaryKey(iterationIndex: 'idx_example_id')`.
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
@@ -519,6 +525,11 @@ The warning about it is only logged in development builds.
 `sw-order-detail` no longer passes the deprecated `isSaveSuccessful` prop to the routed tabs, such as `sw-order-detail-general` and `sw-order-detail-details`.
 Overrides of these tabs that read the prop get its default `false`.
 The prop is removed in 6.8 without replacement.
+
+### Vite 8 follows the 6.8 major flag
+
+Enabling `V6_8_0_0=1` also activates the Vite 8 toolchain for Administration and extension builds.
+Set `ADMIN_VITE_8=0` explicitly to keep using Vite 6 while testing other 6.8 changes.
 
 ### `createdComponent()` and `updateCriteria()` of the customer list stay
 

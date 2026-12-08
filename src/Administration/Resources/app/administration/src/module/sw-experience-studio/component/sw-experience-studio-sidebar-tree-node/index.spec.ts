@@ -359,9 +359,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 },
                 stubs: {
                     'mt-icon': true,
-                    'mt-badge': {
-                        template: '<span><slot /></span>',
-                    },
                 },
             },
         });
@@ -371,11 +368,15 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(headers).toHaveLength(2);
             expect(headers[0].find('.sw-experience-studio-sidebar-tree-node__slot-repeat').exists()).toBe(false);
 
-            const badge = headers[1].get('.sw-experience-studio-sidebar-tree-node__slot-repeat');
-            expect(badge.text()).toBe('sw-experience-studio.detail.sidebarTree.repeatedSlot');
-            expect(badge.attributes('title')).toBe(
+            const repeatHint = headers[1].get('.sw-experience-studio-sidebar-tree-node__slot-repeat');
+            expect(repeatHint.get('svg').attributes('aria-hidden')).toBe('true');
+            expect(repeatHint.get('span[aria-hidden="true"]').text()).toBe(
+                'sw-experience-studio.detail.sidebarTree.repeatedSlot',
+            );
+            expect(repeatHint.get('.visually-hidden').text()).toBe(
                 'sw-experience-studio.detail.sidebarTree.repeatedSlotHint {"over":"Produktliste"}',
             );
+            expect(repeatHint.attributes('aria-describedby')).toBeDefined();
         } finally {
             wrapper.unmount();
             getStore.mockRestore();

@@ -1214,7 +1214,7 @@
         "configureElement": "Configure element",
         "duplicateElement": "Duplicate element",
         "deleteElement": "Delete element",
-        "repeatedSlot": "per item",
+        "repeatedSlot": "Per item",
         "repeatedSlotHint": "Rendered once for each item of \"{over}\""
       },
       "preview": {

@@ -274,15 +274,28 @@
                         {{ slot.title }}
                     </span>
 
-                    <mt-badge
+                    <mt-tooltip
                         v-if="slot.repeatedOver"
-                        class="sw-experience-studio-sidebar-tree-node__slot-repeat"
-                        variant="info"
-                        size="s"
-                        :title="$t('sw-experience-studio.detail.sidebarTree.repeatedSlotHint', { over: slot.repeatedOver })"
+                        :content="$t('sw-experience-studio.detail.sidebarTree.repeatedSlotHint', { over: slot.repeatedOver })"
                     >
-                        {{ $t('sw-experience-studio.detail.sidebarTree.repeatedSlot') }}
-                    </mt-badge>
+                        <template #default="tooltip">
+                            <span
+                                v-bind="tooltipTriggerAttributes(tooltip)"
+                                class="sw-experience-studio-sidebar-tree-node__slot-repeat"
+                            >
+                                <!-- Meteor has no thin opposed-arrows icon matching the design -->
+                                <svg
+                                    class="sw-experience-studio-sidebar-tree-node__slot-repeat-icon"
+                                    viewBox="0 0 14 14"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M3 5.5h8l-2-2M11 8.5H3l2 2" />
+                                </svg>
+                                <span aria-hidden="true">{{ $t('sw-experience-studio.detail.sidebarTree.repeatedSlot') }}</span>
+                                <span class="visually-hidden">{{ $t('sw-experience-studio.detail.sidebarTree.repeatedSlotHint', { over: slot.repeatedOver }) }}</span>
+                            </span>
+                        </template>
+                    </mt-tooltip>
 
                     <mt-icon
                         class="sw-experience-studio-sidebar-tree-node__drop-blocked-icon"

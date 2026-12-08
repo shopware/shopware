@@ -37,6 +37,7 @@ data
   defaultArPlacement: any
   defaultArReady: any
   fileNameError: any
+  isLinkedCaptionFile: any
   isLoading: any
   isSaveSuccessful: any
   showCoverSelectionModal: any
@@ -44,6 +45,7 @@ data
   showModelEditorModal: any
 
 computed
+  canLinkToVideo: any
   canManageVideoCover: any
   createdAt: any
   deleterTooltip: any
@@ -52,6 +54,7 @@ computed
   fileName: any
   fileNameClasses: any
   fileSize: any
+  isCaptionFile: any
   isMediaObject: any
   isPlayable: any
   isSpatial: any
@@ -70,6 +73,7 @@ methods
   fetchSpatialItemConfig(): any
   handleErrorMessage(error: any): any
   loadCustomFieldSets(): Promise<any>
+  onCaptionLinkChange(isLinked: any): any
   onChangeFileName(value: any): Promise<any>
   onRemoveFileNameError(): any
   onSave(): Promise<any>
@@ -87,6 +91,8 @@ methods
 blocks
   sw_media_quickinfo
     sw_media_quickinfo_broken_file
+    sw_media_quickinfo_caption_link  [after v-if]
+    sw_media_quickinfo_captions  [after v-if]
     sw_media_quickinfo_cover_modal  [after v-if]
     sw_media_quickinfo_custom_field_sets  [after v-if]
     sw_media_quickinfo_metadata  [after v-if]

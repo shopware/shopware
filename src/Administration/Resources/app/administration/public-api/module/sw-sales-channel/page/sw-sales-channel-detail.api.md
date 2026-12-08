@@ -45,6 +45,10 @@ computed
   allowSaving: any
   customFieldRepository: any  [deprecated tag:v6.8.0]
   defaultAgenticCommerceExportConfig: any  [deprecated tag:v6.8.0]
+  deprecatedDefaultAgenticCommerceExportConfig: any  [deprecated tag:v6.8.0] [private]
+  deprecatedHasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0] [private]
+  deprecatedIsAgenticCommerce: any  [deprecated tag:v6.8.0] [private]
+  deprecatedShowAgenticCommerceDeprecationBanner: any  [deprecated tag:v6.8.0] [private]
   hasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0]
   identifier: any
   isAgenticCommerce: any  [deprecated tag:v6.8.0]
@@ -68,6 +72,7 @@ methods
   clearRequiredSalesChannelFieldErrors(): any
   clearResolvedRequiredSalesChannelFieldErrors(): any
   createdComponent(): any
+  deprecatedOnClickInstallAgenticCommercePlugin(): any  [deprecated tag:v6.8.0] [private]
   detectCurrentTemplate(): any
   generateAccessUrl(): any
   getLoadSalesChannelCriteria(): any

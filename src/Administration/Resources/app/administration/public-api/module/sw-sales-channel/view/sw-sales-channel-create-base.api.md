@@ -80,9 +80,9 @@ blocks
       sw_sales_channel_detail_base_general_input_shipping_methods  [inherited] [after v-if]
 
 position-ids
-  sw-sales-channel-detail-base-agentic-commerce-export-config-provider  card  host=mt-card  block=sw_sales_channel_detail_base
-  sw-sales-channel-detail-base-agentic-commerce-export-config-provider__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base
-  sw-sales-channel-detail-base-agentic-commerce-export-config-provider__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base
+  sw-sales-channel-detail-base-agentic-commerce-export-config-provider  card  host=mt-card  block=sw_sales_channel_detail_base  [until v6.8.0]
+  sw-sales-channel-detail-base-agentic-commerce-export-config-provider__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base  [until v6.8.0]
+  sw-sales-channel-detail-base-agentic-commerce-export-config-provider__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base  [until v6.8.0]
   sw-sales-channel-detail-base-custom-field-sets  card  host=mt-card  block=sw_sales_channel_detail_custom_field_sets
   sw-sales-channel-detail-base-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_custom_field_sets
   sw-sales-channel-detail-base-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_custom_field_sets

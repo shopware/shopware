@@ -1305,7 +1305,8 @@
                                             },
                                             {
                                                 "required": [
-                                                    "accountType"
+                                                    "accountType",
+                                                    "billingAddress"
                                                 ],
                                                 "properties": {
                                                     "accountType": {
@@ -1316,7 +1317,61 @@
                                                         ]
                                                     },
                                                     "billingAddress": {
-                                                        "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
+                                                        "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Before Shopware 6.8, this is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/CustomerAddressBody"
+                                                            },
+                                                            {
+                                                                "required": [
+                                                                    "company"
+                                                                ],
+                                                                "properties": {
+                                                                    "company": {
+                                                                        "type": "string"
+                                                                    }
+                                                                }
+                                                            }
+                                                        ]
+                                                    },
+                                                    "company": {
+                                                        "description": "Not read during registration. The company of the customer is taken from `billingAddress`, falling back to `shippingAddress`.",
+                                                        "type": "string"
+                                                    },
+                                                    "vatIds": {
+                                                        "description": "VAT IDs of the customer's company. Only valid when `accountType` is `business`, and only required when the country of the sent address has `vatIdRequired` enabled.",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "required": [
+                                                    "accountType",
+                                                    "shippingAddress"
+                                                ],
+                                                "not": {
+                                                    "required": [
+                                                        "billingAddress"
+                                                    ],
+                                                    "properties": {
+                                                        "billingAddress": {
+                                                            "$ref": "#/components/schemas/CustomerAddressBody"
+                                                        }
+                                                    }
+                                                },
+                                                "properties": {
+                                                    "accountType": {
+                                                        "description": "Type of the customer account. Can be `private` or `business`.",
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "business"
+                                                        ]
+                                                    },
+                                                    "shippingAddress": {
+                                                        "description": "Without a `billingAddress`, the shipping address of a business account is its billing address too and has to carry the `company`, which becomes the company of the customer. Before Shopware 6.8, this is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
                                                         "allOf": [
                                                             {
                                                                 "$ref": "#/components/schemas/CustomerAddressBody"

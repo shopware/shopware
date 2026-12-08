@@ -6814,7 +6814,7 @@
   },
   "src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/index.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
+      "count": 1
     },
     "no-restricted-syntax": {
       "count": 1

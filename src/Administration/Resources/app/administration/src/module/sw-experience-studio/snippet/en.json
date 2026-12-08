@@ -1112,8 +1112,11 @@
         "title": "Structure",
         "emptyState": "No elements in this layout yet.",
         "addElement": "Add element",
+        "addElementToSlot": "Add element to {slot}",
         "addElementNoTypeAvailable": "No registered element type is available for insertion.",
+        "addElementSlotFull": "This slot holds {count} element at most. | This slot holds {count} elements at most.",
         "addElementNotAllowed": "This element cannot be inserted into the selected slot.",
+        "childElementCount": "1 element | {count} elements",
         "configureElement": "Configure element",
         "duplicateElement": "Duplicate element",
         "deleteElement": "Delete element"

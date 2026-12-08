@@ -64,13 +64,20 @@ describe('sidebar tree content languages', () => {
         (Shopware.Store.get('experienceStudioElementType' as never) as ExperienceStudioElementTypeStore).$reset();
     });
 
-    it('updates root and nested titles while keeping one label and an Administration type tooltip per node', async () => {
+    it('updates root and nested titles while keeping one label and an Administration type tooltip on each icon', async () => {
         const adminLanguage = Shopware.Context.api.languageId;
         view = await createWrapper();
         const labels = () =>
             view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text());
         const tooltips = () =>
-            view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__label').map((node) => node.attributes('title'));
+            view.wrapper
+                .findAll('.sw-experience-studio-sidebar-tree-node__type-icon-box')
+                .map(
+                    (icon) =>
+                        document
+                            .getElementById(icon.attributes('aria-describedby') ?? '')
+                            ?.querySelector('.mt-tooltip__content')?.textContent,
+                );
 
         expect(labels()).toEqual(['Details', 'Overview']);
         expect(tooltips()).toEqual(['Registerkarte', 'Registerkarte']);
@@ -86,11 +93,21 @@ describe('sidebar tree content languages', () => {
         expect(Shopware.Context.api.languageId).toBe(adminLanguage);
     });
 
+    it('shows the system-language title for a language without an entry, as the storefront serves it', async () => {
+        view = await createWrapper(german, { [english]: 'Details' });
+
+        expect(view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text())).toEqual([
+            'Details',
+            'Übersicht',
+        ]);
+        expect(JSON.stringify(view.layout)).toBe(view.draft);
+        expect(view.wrapper.emitted()).toEqual({});
+    });
+
     it.each([
-        { [english]: 'Details' },
         { [english]: 'Details', [german]: '' },
         { [english]: 'Details', [german]: '   ' },
-    ])('uses the Administration type label when the selected title is missing or blank: %j', async (title) => {
+    ])('uses the Administration type label when the selected title is blank: %j', async (title) => {
         view = await createWrapper(german, title);
 
         expect(view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text())).toEqual([

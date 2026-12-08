@@ -15,8 +15,12 @@ inject
   acl  [private]
 
 props
+  getSlotAddBlocker?: SlotAddBlockerResolver  [private]
+  isMoveWithoutEffect?: (payload: MoveElementPayload) => boolean  [private]
   languageId?: string  default=factory  [private]
   layout?: ContentLayoutEntity | null  default=null  [private]
+  mappingCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
+  pendingElementOperations?: PendingElementOperation[]  default=factory  [private]
   selectedElementId?: string  default=null  [private]
   showBackButton?: boolean  default=false  [private]
   validateMoveTarget?: ((payload: MoveElementPayload) => boolean) | null  default=null  [private]
@@ -32,17 +36,19 @@ emits
 computed
   allowEdit: boolean  [private]
   hasElements: boolean  [private]
+  isOverDropTargetWithoutEffect: boolean  [private]
   layoutElements: ContentElementNode[]  [private]
   panelTitle: string  [private]
 
 methods
+  hasDividerBefore(index: number): boolean  [private]
   onAddElement(payload: AddElementPayload): void  [private]
   onAddRootElement(event: MouseEvent): void  [private]
   onDeleteElement(elementId: string): void  [private]
   onDuplicateElement(elementId: string): void  [private]
   onMoveElement(payload: MoveElementPayload): void  [private]
-  onRootDrop(dragData: { elementId: string } | null, dropData: Omit<MoveElementPayload, 'elementId'> | null): void  [private]
   onSelectElement(elementId: string): void  [private]
+  pendingMoveCount(index: number | null): number  [private]
   rootDropConfig(): any  [private]
   validateMoveDrop(dragData: { elementId: string } | null, dropData: Omit<MoveElementPayload, 'elementId'> | null): boolean  [private]
 
@@ -50,5 +56,6 @@ blocks
   sw_experience_studio_sidebar_tree  [private]
     sw_experience_studio_sidebar_tree_content  [private]
       sw_experience_studio_sidebar_tree_nodes  [private]
+      sw_experience_studio_sidebar_tree_root_drop_zone  [private]
     sw_experience_studio_sidebar_tree_header  [private]
 ```

@@ -1112,8 +1112,11 @@
         "title": "Struktur",
         "emptyState": "Dieses Layout enthält noch keine Elemente.",
         "addElement": "Element hinzufügen",
+        "addElementToSlot": "Element zu {slot} hinzufügen",
         "addElementNoTypeAvailable": "Es ist kein registrierter Elementtyp zum Einfügen verfügbar.",
+        "addElementSlotFull": "In diesen Slot passt höchstens {count} Element. | In diesen Slot passen höchstens {count} Elemente.",
         "addElementNotAllowed": "Dieses Element kann nicht in den ausgewählten Slot eingefügt werden.",
+        "childElementCount": "1 Element | {count} Elemente",
         "configureElement": "Element konfigurieren",
         "duplicateElement": "Element duplizieren",
         "deleteElement": "Element löschen"

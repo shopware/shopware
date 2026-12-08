@@ -1,10 +1,15 @@
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router';
 import type { LayoutTreeItem } from '../../component/sw-experience-studio-layout-tree';
+import type { SlotAddBlocker } from '../../component/sw-experience-studio-sidebar-tree-node';
+import type { PendingElementOperation } from '../../util/pending-element-operation.util';
 import type { ContentWorkspace, WorkspaceConfiguration } from '../../types/workspace.types';
 import type { ExperienceStudioWorkspaceStore } from '../../store/experience-studio-workspace.store';
 import { createWorkspaceConfiguration, copyWorkspaceConfiguration } from '../../util/workspace-configuration.util';
 import type Repository from 'src/core/data/repository.data';
-import type { ContentSystemElementTypeSpecification } from 'src/core/service/api/content-system-element-type.api.service';
+import type {
+    ContentSystemElementTypeSlot,
+    ContentSystemElementTypeSpecification,
+} from 'src/core/service/api/content-system-element-type.api.service';
 import type {
     ContentLayoutDiagnosePayload,
     ContentLayoutDiagnoseResponse,
@@ -184,6 +189,13 @@ type ContentSystemEntityTypeService = {
     getEntityTypes: () => Promise<string[]>;
 };
 
+function hasReachedMaxElements(
+    slot: ContentSystemElementTypeSlot,
+    elementCount: number,
+): slot is ContentSystemElementTypeSlot & { maxElements: number } {
+    return slot.maxElements !== null && elementCount >= slot.maxElements;
+}
+
 const DEFAULT_ELEMENT_SETTINGS_WIDTH = 320;
 const MIN_ELEMENT_SETTINGS_WIDTH = 320;
 const MAX_ELEMENT_SETTINGS_WIDTH = 800;
@@ -233,6 +245,8 @@ type ExperienceStudioDetailState = {
     pickerLeft: number;
     mutationQueue: Promise<void>;
     pendingMutationCount: number;
+    /** Duplicates, deletes and moves waiting for their server round trip, shown as placeholders in the structure tree. */
+    pendingElementOperations: PendingElementOperation[];
     diagnostics: ContentSystemViolation[];
     showDiagnostics: boolean;
     diagnoseRequestSequence: number;
@@ -311,6 +325,7 @@ export default Shopware.Component.wrapComponentConfig({
             pickerLeft: 0,
             mutationQueue: Promise.resolve(),
             pendingMutationCount: 0,
+            pendingElementOperations: [],
             diagnostics: [],
             showDiagnostics: false,
             diagnoseRequestSequence: 0,
@@ -2180,12 +2195,14 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            await this.executeStructuralDraftMutation(
-                'duplicate',
-                {
-                    elementId,
-                },
-                (response) => response.affectedElementIds[0] ?? this.selectedElementId,
+            await this.whileElementOperationPending({ elementId, operation: 'duplicate' }, () =>
+                this.executeStructuralDraftMutation(
+                    'duplicate',
+                    {
+                        elementId,
+                    },
+                    (response) => response.affectedElementIds[0] ?? this.selectedElementId,
+                ),
             );
         },
 
@@ -2194,21 +2211,34 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            await this.executeStructuralDraftMutation(
-                'remove',
-                {
-                    elementId,
-                },
-                (response) => {
-                    if (!this.selectedElementId) {
-                        return null;
-                    }
+            await this.whileElementOperationPending({ elementId, operation: 'delete' }, () =>
+                this.executeStructuralDraftMutation(
+                    'remove',
+                    {
+                        elementId,
+                    },
+                    (response) => {
+                        if (!this.selectedElementId) {
+                            return null;
+                        }
 
-                    const selectedLocation = findElementLocation(response.layout, this.selectedElementId);
+                        const selectedLocation = findElementLocation(response.layout, this.selectedElementId);
 
-                    return selectedLocation ? this.selectedElementId : null;
-                },
+                        return selectedLocation ? this.selectedElementId : null;
+                    },
+                ),
             );
+        },
+
+        /** Lists the operation as pending until `run` settles, whether it applied or failed. */
+        async whileElementOperationPending(pending: PendingElementOperation, run: () => Promise<void>): Promise<void> {
+            this.pendingElementOperations.push(pending);
+
+            try {
+                await run();
+            } finally {
+                this.pendingElementOperations.splice(this.pendingElementOperations.indexOf(pending), 1);
+            }
         },
 
         async onMoveElement(payload: MoveElementPayload): Promise<void> {
@@ -2219,15 +2249,27 @@ export default Shopware.Component.wrapComponentConfig({
             const layoutElements = this.layout.layout;
             const normalizedMoveIndex = this.normalizeMoveIndex(layoutElements, payload);
 
-            await this.executeStructuralDraftMutation(
-                'move',
+            await this.whileElementOperationPending(
                 {
                     elementId: payload.elementId,
-                    newParentId: payload.newParentElementId,
-                    newSlot: payload.newSlotName,
-                    index: normalizedMoveIndex,
+                    operation: 'move',
+                    target: {
+                        parentElementId: payload.newParentElementId,
+                        slotName: payload.newSlotName,
+                        index: payload.newIndex,
+                    },
                 },
-                () => payload.elementId,
+                () =>
+                    this.executeStructuralDraftMutation(
+                        'move',
+                        {
+                            elementId: payload.elementId,
+                            newParentId: payload.newParentElementId,
+                            newSlot: payload.newSlotName,
+                            index: normalizedMoveIndex,
+                        },
+                        () => payload.elementId,
+                    ),
             );
         },
 
@@ -2253,6 +2295,28 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             return payload.newIndex;
+        },
+
+        /** Whether the move would put the element back where it already is. */
+        isMoveWithoutEffect(payload: MoveElementPayload): boolean {
+            const layoutElements = this.layout?.layout ?? [];
+            const sourceLocation = findElementLocation(layoutElements, payload.elementId);
+            const targetElements = this.resolveMoveTargetElements(
+                layoutElements,
+                payload.newParentElementId,
+                payload.newSlotName,
+            );
+
+            if (!sourceLocation || sourceLocation.elements !== targetElements) {
+                return false;
+            }
+
+            if (payload.newIndex === null) {
+                return sourceLocation.index === targetElements.length - 1;
+            }
+
+            // Inserting before the element itself or before its next sibling keeps its position.
+            return payload.newIndex === sourceLocation.index || payload.newIndex === sourceLocation.index + 1;
         },
 
         resolveMoveTargetElements(
@@ -2653,14 +2717,12 @@ export default Shopware.Component.wrapComponentConfig({
 
         // Slot eligibility without the root source filter: a preset is judged on its own root sources, not its root type's.
         getStructurallyAvailableTypesForPayload(payload: AddElementPayload | null): ContentSystemElementTypeSpecification[] {
-            const allTypes = this.elementTypeStore.allTypes;
-
             if (!payload) {
                 return [];
             }
 
             if (payload.parentElementId === null) {
-                return allTypes;
+                return this.elementTypeStore.allTypes;
             }
 
             if (!payload.slotName || !this.layout) {
@@ -2674,16 +2736,22 @@ export default Shopware.Component.wrapComponentConfig({
                 return [];
             }
 
+            return this.getStructurallyAvailableTypesForSlot(parentElement, payload.slotName);
+        },
+
+        getStructurallyAvailableTypesForSlot(
+            parentElement: ContentElementNode,
+            slotName: string,
+        ): ContentSystemElementTypeSpecification[] {
+            const allTypes = this.elementTypeStore.allTypes;
             const parentType = this.elementTypeStore.getByName(parentElement.component);
-            const slotDefinition = parentType?.slots.find((slot) => slot.name === payload.slotName);
+            const slotDefinition = parentType?.slots.find((slot) => slot.name === slotName);
 
             if (!slotDefinition) {
                 return allTypes;
             }
 
-            const existingElements = parentElement.slots?.[payload.slotName] ?? [];
-
-            if (slotDefinition.maxElements !== null && existingElements.length >= slotDefinition.maxElements) {
+            if (hasReachedMaxElements(slotDefinition, parentElement.slots?.[slotName]?.length ?? 0)) {
                 return [];
             }
 
@@ -2694,6 +2762,28 @@ export default Shopware.Component.wrapComponentConfig({
             return slotDefinition.allowList
                 .map((typeName) => this.elementTypeStore.getByName(typeName))
                 .filter((type): type is ContentSystemElementTypeSpecification => type !== null);
+        },
+
+        /** Lets the sidebar tree explain a disabled add button with the rules the element picker applies. */
+        getSlotAddBlocker(parentElement: ContentElementNode, slotName: string): SlotAddBlocker | null {
+            // Without loaded types every slot would look as if no type fits.
+            if (this.elementTypeStore.allTypes.length === 0) {
+                return null;
+            }
+
+            const slotDefinition = this.elementTypeStore
+                .getByName(parentElement.component)
+                ?.slots.find((slot) => slot.name === slotName);
+
+            if (slotDefinition && hasReachedMaxElements(slotDefinition, parentElement.slots?.[slotName]?.length ?? 0)) {
+                return { reason: 'slot-full', maxElements: slotDefinition.maxElements };
+            }
+
+            if (this.getStructurallyAvailableTypesForSlot(parentElement, slotName).length === 0) {
+                return { reason: 'no-type-available' };
+            }
+
+            return null;
         },
 
         canInsertIntoSlot(
@@ -2714,7 +2804,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return ignoreElementId === null || element.id !== ignoreElementId;
             });
 
-            if (slotDefinition.maxElements !== null && existingElements.length >= slotDefinition.maxElements) {
+            if (hasReachedMaxElements(slotDefinition, existingElements.length)) {
                 return false;
             }
 

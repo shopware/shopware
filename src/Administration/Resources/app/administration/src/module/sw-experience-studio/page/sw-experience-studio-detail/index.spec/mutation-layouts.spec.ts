@@ -63,6 +63,7 @@ function createEditor(duplicateElement: jest.Mock) {
         elementSettingsWidth: 320,
         isLoading: false,
         pendingMutationCount: 0,
+        pendingElementOperations: [] as Array<{ elementId: string; operation: string }>,
         mutationQueue: Promise.resolve(),
         diagnostics: [] as ContentSystemViolation[],
         showDiagnostics: false,
@@ -79,6 +80,7 @@ function createEditor(duplicateElement: jest.Mock) {
         createDraftMutationPayload: methods.createDraftMutationPayload,
         requestDraftMutation: methods.requestDraftMutation,
         executeStructuralDraftMutation: methods.executeStructuralDraftMutation,
+        whileElementOperationPending: methods.whileElementOperationPending,
         syncActiveLayoutState: methods.syncActiveLayoutState,
         activateLayout: methods.activateLayout,
         activateFrame: methods.activateFrame,
@@ -277,5 +279,123 @@ describe('structural mutations keep their originating layout', () => {
         expect(editorStore.canUndoLayout('layout-b')).toBe(false);
         expect(editor.notifyMutationError).toHaveBeenCalledTimes(1);
         expect(editor.isLoading).toBe(false);
+    });
+
+    describe('pending duplicates and deletes', () => {
+        it('lists a move with its target as pending and keeps the moved element selected', async () => {
+            const pending = deferred<ContentLayoutDraftMutationResponse>();
+            const { editor, layouts } = createEditor(jest.fn());
+            editor.draftMutationService = () => ({ moveElement: jest.fn().mockReturnValue(pending.promise) }) as never;
+            Object.assign(editor, { normalizeMoveIndex: () => null });
+            const mutation = methods.onMoveElement.call(editor, {
+                elementId: 'a',
+                newParentElementId: null,
+                newSlotName: null,
+                newIndex: null,
+            });
+            await flushPromises();
+
+            expect(editor.pendingElementOperations).toEqual([
+                {
+                    elementId: 'a',
+                    operation: 'move',
+                    target: { parentElementId: null, slotName: null, index: null },
+                },
+            ]);
+
+            pending.resolve(response(layouts[0].layout, 'a'));
+            await mutation;
+
+            expect(editor.pendingElementOperations).toEqual([]);
+            expect(editor.selectedElementId).toBe('a');
+        });
+
+        it('lists a duplicate as pending until its response is applied', async () => {
+            const pending = deferred<ContentLayoutDraftMutationResponse>();
+            const { editor, layouts } = createEditor(jest.fn().mockReturnValue(pending.promise));
+            const mutation = methods.onDuplicateElement.call(editor, 'a');
+            await flushPromises();
+
+            expect(editor.pendingElementOperations).toEqual([{ elementId: 'a', operation: 'duplicate' }]);
+
+            pending.resolve(response([...layouts[0].layout, { id: 'a-copy', component: 'Sw:Content:Text' }], 'a-copy'));
+            await mutation;
+
+            expect(editor.pendingElementOperations).toEqual([]);
+        });
+
+        it('lists a delete as pending and clears it when the request fails', async () => {
+            const pending = deferred<ContentLayoutDraftMutationResponse>();
+            const { editor, layouts } = createEditor(jest.fn());
+            const removeElement = jest.fn().mockReturnValue(pending.promise);
+            editor.draftMutationService = () => ({ removeElement }) as never;
+            const original = Shopware.Utils.object.cloneDeep(layouts);
+            const mutation = methods.onDeleteElement.call(editor, 'a');
+            await flushPromises();
+
+            expect(removeElement).toHaveBeenCalledTimes(1);
+            expect(editor.pendingElementOperations).toEqual([{ elementId: 'a', operation: 'delete' }]);
+
+            pending.reject(new Error('Request failed'));
+            await mutation;
+
+            expect(editor.pendingElementOperations).toEqual([]);
+            expect(layouts).toEqual(original);
+            expect(editor.notifyMutationError).toHaveBeenCalledTimes(1);
+        });
+
+        it('clears only its own entry while a queued operation on the same element still waits', async () => {
+            const first = deferred<ContentLayoutDraftMutationResponse>();
+            const duplicateElement = jest
+                .fn()
+                .mockReturnValueOnce(first.promise)
+                .mockImplementation((payload: ContentLayoutDraftDuplicatePayload) =>
+                    Promise.resolve(response(payload.layout, 'copy-2')),
+                );
+            const { editor, layouts } = createEditor(duplicateElement);
+            const firstMutation = methods.onDuplicateElement.call(editor, 'a');
+            const secondMutation = methods.onDuplicateElement.call(editor, 'a');
+            await flushPromises();
+
+            expect(editor.pendingElementOperations).toHaveLength(2);
+
+            first.resolve(response([...layouts[0].layout, { id: 'copy-1', component: 'Sw:Content:Text' }], 'copy-1'));
+            await firstMutation;
+
+            expect(editor.pendingElementOperations).toEqual([{ elementId: 'a', operation: 'duplicate' }]);
+
+            await secondMutation;
+
+            expect(editor.pendingElementOperations).toEqual([]);
+        });
+
+        it.each([
+            ['keeps a selection the delete leaves in the layout', 'kept', 'kept'],
+            ['clears a selection the delete removes', 'a', null],
+            ['keeps an empty selection empty', null, null],
+        ])('%s once the delete is applied', async (_label, selectedElementId, expectedSelection) => {
+            const { editor, layouts } = createEditor(jest.fn());
+            const kept = { id: 'kept', component: 'Sw:Content:Text' };
+            layouts[0].layout = [...layouts[0].layout, kept];
+            editor.selectedElementId = selectedElementId;
+            editor.draftMutationService = () =>
+                ({ removeElement: jest.fn().mockResolvedValue(response([kept], 'a')) }) as never;
+
+            await methods.onDeleteElement.call(editor, 'a');
+
+            expect(layouts[0].layout).toEqual([kept]);
+            expect(editor.selectedElementId).toBe(expectedSelection);
+            expect(editor.pendingElementOperations).toEqual([]);
+        });
+
+        it('lists nothing as pending for an operation that is not allowed', async () => {
+            const { editor } = createEditor(jest.fn());
+            editor.allowSave = false;
+
+            await methods.onDuplicateElement.call(editor, 'a');
+            await methods.onDeleteElement.call(editor, 'a');
+
+            expect(editor.pendingElementOperations).toEqual([]);
+        });
     });
 });

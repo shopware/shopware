@@ -5,6 +5,7 @@ import {
     findPropertyMapping,
     getCandidatesForProperty,
     getInlineMappingCandidates,
+    getInlineMappingLabel,
     getMappingCandidateTranslation,
     groupCandidates,
     isInlineMappableProperty,
@@ -23,6 +24,38 @@ describe('getMappingCandidateTranslation', () => {
         expect(getMappingCandidateTranslation({ 'de-DE': '', 'en-GB': 'Material' }, 'de-DE', 'en-GB')).toBe('Material');
         expect(getMappingCandidateTranslation({ 'it-IT': 'Materiale' }, 'fr-FR', 'en-GB')).toBe('Materiale');
         expect(getMappingCandidateTranslation(undefined, 'de-DE', 'en-GB')).toBe('');
+    });
+});
+
+describe('getInlineMappingLabel', () => {
+    const exists = (key: string) => key === 'mapping.productName';
+    const translate = (key: string) => (key === 'mapping.productName' ? 'Product name' : key);
+
+    function catalogueEntry(overrides: Partial<ContentSystemMappingCandidate>): ContentSystemMappingCandidate {
+        return { path: 'product.name', label: 'mapping.productName', ...overrides } as ContentSystemMappingCandidate;
+    }
+
+    it('names a path by the label snippet of its catalogue entry', () => {
+        expect(getInlineMappingLabel([catalogueEntry({})], 'product.name', exists, translate)).toBe('Product name');
+    });
+
+    it('prefers a translation configured on the catalogue entry', () => {
+        expect(
+            getInlineMappingLabel(
+                [catalogueEntry({ labelTranslations: { 'xx-XX': 'Werkstoff' } })],
+                'product.name',
+                exists,
+                translate,
+            ),
+        ).toBe('Werkstoff');
+    });
+
+    it.each([
+        ['the catalogue does not describe the path', [catalogueEntry({ path: 'category.name' })]],
+        ['the label snippet is missing', [catalogueEntry({ label: 'mapping.missing' })]],
+        ['the catalogue is empty', []],
+    ])('falls back to the path when %s', (_label, catalogue) => {
+        expect(getInlineMappingLabel(catalogue, 'product.name', exists, translate)).toBe('product.name');
     });
 });
 

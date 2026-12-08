@@ -53,6 +53,7 @@ data
   openLayouts: any  [private]
   pendingAddElementPayload: any  [private]
   pendingCloseLayoutId: any  [private]
+  pendingElementOperations: any  [private]
   pendingLinkedLayoutId: any  [private]
   pendingMutationCount: any  [private]
   pendingWorkspaceAction: any  [private]
@@ -154,8 +155,11 @@ methods
   getLayoutFrameId(layoutId: string): string  [private]
   getLayoutRootSource(layout: Entity<'content_layout'> | null): string | null  [private]
   getLayoutTypeIcon(entityType: string): string  [private]
+  getSlotAddBlocker(parentElement: ContentElementNode, slotName: string): SlotAddBlocker | null  [private]
   getStructurallyAvailableTypesForPayload(payload: AddElementPayload | null): ContentSystemElementTypeSpecification[]  [private]
+  getStructurallyAvailableTypesForSlot(parentElement: ContentElementNode, slotName: string): ContentSystemElementTypeSpecification[]  [private]
   isLayoutDirty(openLayout: ExperienceStudioOpenLayout): boolean  [private]
+  isMoveWithoutEffect(payload: MoveElementPayload): boolean  [private]
   isOfferedOnRootSource(rootSources: string[] | null): boolean  [private]
   isPresetAllowedForPayload(preset: ContentSystemLayoutPreset, payload: AddElementPayload, allowedComponents: Set<string>): boolean  [private]
   isTranslatableProperty(component: string, propertyKey: string): boolean  [private]
@@ -246,6 +250,7 @@ methods
   stopElementSettingsResize(): void  [private]
   syncActiveLayoutState(): void  [private]
   validateMoveTarget(payload: MoveElementPayload): boolean  [private]
+  whileElementOperationPending(pending: PendingElementOperation, run: () => Promise<void>): Promise<void>  [private]
   writeElementPropertyValue(element: ContentElementNode, propertyKey: string, value: unknown): void  [private]
 
 blocks

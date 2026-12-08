@@ -222,6 +222,8 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             allowSave: true,
             executeStructuralDraftMutation,
             normalizeMoveIndex,
+            pendingElementOperations: [],
+            whileElementOperationPending: methods.whileElementOperationPending,
         };
 
         await methods.onMoveElement.call(vm, {

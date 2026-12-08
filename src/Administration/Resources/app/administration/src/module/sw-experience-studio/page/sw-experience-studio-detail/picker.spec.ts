@@ -23,6 +23,34 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail picker', 
         expect(vm.isElementPickerOpen).toBe(true);
     });
 
+    it.each([
+        ['an element type', 'onSelectElementType', 'Sw:Content:Text'],
+        ['a preset', 'onSelectPreset', 'core.text-block'],
+    ])('selects the first element that adding %s from the tree created', async (_label, method, selected) => {
+        const executeStructuralDraftMutation = jest
+            .fn<Promise<void>, [string, Record<string, unknown>, (response: { affectedElementIds: string[] }) => string]>()
+            .mockResolvedValue(undefined);
+        const vm = {
+            layout: { layout: [{ id: 'parent-1', component: 'Sw:Grid:Container', slots: { content: [] } }] },
+            pendingAddElementPayload: { parentElementId: 'parent-1', slotName: 'content', anchorElement: null },
+            selectedElementId: 'previous',
+            canInsertIntoSlot: () => true,
+            executeStructuralDraftMutation,
+            onCloseElementPicker: jest.fn(),
+        };
+
+        await methods[method].call(vm, selected);
+
+        const resolveSelectedElementId = executeStructuralDraftMutation.mock.calls[0][2];
+
+        expect(executeStructuralDraftMutation.mock.calls[0][1]).toMatchObject({
+            parentElementId: 'parent-1',
+            slot: 'content',
+        });
+        expect(resolveSelectedElementId({ affectedElementIds: ['added', 'nested'] })).toBe('added');
+        expect(vm.onCloseElementPicker).toHaveBeenCalledTimes(1);
+    });
+
     it('clears the picker anchor when the picker is closed', () => {
         const vm = {
             isElementPickerOpen: true,
@@ -104,6 +132,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail available
                     : { rootSource, layout: [{ id: 'parent-1', component: 'Sw:Grid:Container', slots: {} }] },
             getAvailableTypesForPayload: methods.getAvailableTypesForPayload,
             getStructurallyAvailableTypesForPayload: methods.getStructurallyAvailableTypesForPayload,
+            getStructurallyAvailableTypesForSlot: methods.getStructurallyAvailableTypesForSlot,
             isPresetAllowedForPayload: methods.isPresetAllowedForPayload,
             isOfferedOnRootSource: methods.isOfferedOnRootSource,
             resolveMutationRootSource: methods.resolveMutationRootSource,

@@ -5507,7 +5507,8 @@
                 "sw_experience_studio_sidebar_tree",
                 "sw_experience_studio_sidebar_tree_content",
                 "sw_experience_studio_sidebar_tree_header",
-                "sw_experience_studio_sidebar_tree_nodes"
+                "sw_experience_studio_sidebar_tree_nodes",
+                "sw_experience_studio_sidebar_tree_root_drop_zone"
             ]
         },
         "sw-experience-studio-sidebar-tree-node": {
@@ -5519,7 +5520,9 @@
                 "sw_experience_studio_sidebar_tree_node_actions",
                 "sw_experience_studio_sidebar_tree_node_children",
                 "sw_experience_studio_sidebar_tree_node_element",
+                "sw_experience_studio_sidebar_tree_node_element_add",
                 "sw_experience_studio_sidebar_tree_node_label",
+                "sw_experience_studio_sidebar_tree_node_pending",
                 "sw_experience_studio_sidebar_tree_node_slot_elements",
                 "sw_experience_studio_sidebar_tree_node_slot_header",
                 "sw_experience_studio_sidebar_tree_node_toggle"

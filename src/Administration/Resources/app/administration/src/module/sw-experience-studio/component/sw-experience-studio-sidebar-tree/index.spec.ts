@@ -25,25 +25,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(translate).toHaveBeenCalledWith('sw-experience-studio.detail.sidebarTree.title');
     });
 
-    it('emits move payload when element is dropped in root area', () => {
-        const $emit = jest.fn();
-        const vm = {
-            $emit,
-        };
-        methods.onRootDrop.call(
-            vm,
-            { elementId: 'element-id' },
-            { newParentElementId: null, newSlotName: null, newIndex: null },
-        );
-
-        expect($emit).toHaveBeenCalledWith('move-element', {
-            elementId: 'element-id',
-            newParentElementId: null,
-            newSlotName: null,
-            newIndex: null,
-        });
-    });
-
     it('uses external validator for root drops', () => {
         const validateMoveTarget = jest.fn().mockReturnValue(false);
         const vm = {

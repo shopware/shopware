@@ -153,6 +153,10 @@
                             :selected-element-id="selectedElementId"
                             show-back-button
                             :validate-move-target="validateMoveTarget"
+                            :is-move-without-effect="isMoveWithoutEffect"
+                            :get-slot-add-blocker="getSlotAddBlocker"
+                            :mapping-candidates="mappingCandidates"
+                            :pending-element-operations="pendingElementOperations"
                             @back="backToLayouts"
                             @select-element="onTreeElementSelect"
                             @add-element="onAddElement"

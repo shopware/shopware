@@ -336,6 +336,7 @@
       "labelContextMenuMove": "Move",
       "labelContextMenuSetCover": "Set cover image",
       "labelContextMenuRemoveCover": "Remove cover",
+      "tooltipCaptions": "Captions: {languages}",
       "notification": {
         "errorBlankItemName": {
           "message": "Media item could not be saved: Please enter a name."
@@ -371,6 +372,12 @@
       "labelUploading": "Uploading..."
     },
     "sw-media-modal-delete": {
+      "captionFile": {
+        "title": "Delete caption file?",
+        "message": "{video} loses its {language} captions.",
+        "messageLastCaption": "{video} loses its {language} captions and has no captions left. Shoppers won't see captions on this video.",
+        "loadError": "Could not check whether this caption file is linked to a video."
+      },
       "titleModal": {
         "media": "Delete media files",
         "folder": "Delete folders",
@@ -485,6 +492,7 @@
       "textNoMedia": "No media available"
     },
     "sw-media-preview-v2": {
+      "captionsLoadError": "Not all captions of this video could be loaded.",
       "fallbackVideoTagSupport": "Your browser does not support the video tag",
       "fallbackAudioTagSupport": "Your browser does not support the audio tag",
       "textNoMedia": "No media available",

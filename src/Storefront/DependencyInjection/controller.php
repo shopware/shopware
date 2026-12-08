@@ -41,6 +41,8 @@ use Shopware\Core\Content\Category\Service\CategoryUrlGenerator;
 use Shopware\Core\Content\Cms\SalesChannel\CmsRoute;
 use Shopware\Core\Content\ContactForm\SalesChannel\ContactFormRoute;
 use Shopware\Core\Content\Cookie\SalesChannel\CookieRoute;
+use Shopware\Core\Content\Media\MediaService;
+use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterConfirmRoute;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterSubscribeRoute;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterUnsubscribeRoute;
@@ -96,6 +98,7 @@ use Shopware\Storefront\Controller\SearchController;
 use Shopware\Storefront\Controller\SitemapController;
 use Shopware\Storefront\Controller\StorybookController;
 use Shopware\Storefront\Controller\VerificationHashController;
+use Shopware\Storefront\Controller\VideoCaptionController;
 use Shopware\Storefront\Controller\WellKnownController;
 use Shopware\Storefront\Controller\WishlistController;
 use Shopware\Storefront\Framework\Captcha\BasicCaptcha;
@@ -460,6 +463,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service(RobotsPageLoader::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
+
+    $services->set(VideoCaptionController::class)
+        ->public()
+        ->args([
+            service(VideoCaptionService::class),
+            service(MediaService::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

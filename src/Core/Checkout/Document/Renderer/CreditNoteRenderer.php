@@ -20,6 +20,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -58,6 +59,7 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
         private readonly DocumentFileRendererRegistry $fileRendererRegistry,
         private readonly ValidatorInterface $validator,
         private readonly ClockInterface $clock,
+        private readonly TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
 
@@ -286,6 +288,10 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
 
     private function getNumber(Context $context, OrderEntity $order, DocumentGenerateOperation $operation): string
     {
+        if ($order->isTest()) {
+            return $this->testOrderDocumentNumberGenerator->generate($order, $context);
+        }
+
         return $this->numberRangeValueGenerator->getValue(
             'document_' . self::TYPE,
             $context,

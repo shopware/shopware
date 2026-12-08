@@ -16,6 +16,7 @@ use Shopware\Core\Checkout\DocumentV2\Template\Calculation\DeliveryNoteLineItems
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -50,6 +51,7 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
         private readonly Connection $connection,
         private readonly DocumentFileRendererRegistry $fileRendererRegistry,
         private readonly ClockInterface $clock,
+        private readonly TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
 
@@ -208,6 +210,10 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
 
     private function getNumber(Context $context, OrderEntity $order, DocumentGenerateOperation $operation): string
     {
+        if ($order->isTest()) {
+            return $this->testOrderDocumentNumberGenerator->generate($order, $context);
+        }
+
         return $this->numberRangeValueGenerator->getValue(
             'document_' . self::TYPE,
             $context,

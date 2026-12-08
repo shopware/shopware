@@ -386,6 +386,34 @@ class EntitySyncToolTest extends TestCase
         static::assertNull($tool('[{"entity":"product_category","action":"delete","payload":[{"productId":"' . self::PRODUCT_ID . '","categoryId":"' . self::CATEGORY_ID . '"}]}]')->error);
     }
 
+    public function testRejectsMappingDeletesWithAKeyThatIsNotAUuidOrAVersionThatIsNotAVersionUuid(): void
+    {
+        $result = $this->createTool($this->neverSyncs(), definition: new ProductCategoryDefinition())(
+            '[{"key":"unlink","entity":"product_category","action":"delete","payload":[{"productId":"not-a-uuid","categoryId":"' . self::CATEGORY_ID . '","productVersionId":"not-a-version","categoryVersionId":"' . Defaults::LIVE_VERSION . '"}]}]'
+        );
+
+        static::assertSame(McpToolError::WRITE_FAILED, $result->error?->code);
+        static::assertSame([
+            ['code' => McpToolError::INVALID_ARGUMENTS, 'pointer' => '/productId', 'recordIndex' => 0, 'operation' => 'unlink'],
+            ['code' => McpToolError::INVALID_ARGUMENTS, 'pointer' => '/productVersionId', 'recordIndex' => 0, 'operation' => 'unlink'],
+        ], array_map(
+            static fn (array $violation): array => array_diff_key($violation, ['message' => true]),
+            $result->error->details['violations'],
+        ));
+        static::assertStringContainsString('"productId" must be a UUID.', $result->error->message);
+        static::assertStringContainsString('"productVersionId" must be a version UUID.', $result->error->message);
+    }
+
+    public function testAcceptsDeletesOfAnEntityWithASingleKey(): void
+    {
+        $syncService = $this->createMock(SyncServiceInterface::class);
+        $syncService->expects($this->once())->method('sync')->willReturn(new SyncResult([]));
+
+        $result = $this->createTool($syncService)('[{"entity":"tax","action":"delete","payload":[{"id":"' . self::PRODUCT_ID . '"}]}]');
+
+        static::assertNull($result->error);
+    }
+
     public function testAWriteFailureNamesTheOperationAndTheRecordOfTheBatchAndRollsBackADryRun(): void
     {
         $connection = $this->createMock(Connection::class);
@@ -426,6 +454,40 @@ class EntitySyncToolTest extends TestCase
         static::assertSame('a/b', $result->error?->details['operation']);
         static::assertSame(1, $result->error->recordIndex);
         static::assertSame('/name', $result->error->pointer);
+    }
+
+    /**
+     * @param array<string, mixed> $expectedDetails
+     */
+    #[DataProvider('writeFailurePaths')]
+    public function testAWriteFailureIsLocatedByTheOperationKeyOfItsPath(string $path, ?int $expectedRecordIndex, array $expectedDetails): void
+    {
+        $violation = new WriteConstraintViolationException(new ConstraintViolationList([
+            new ConstraintViolation('This value should not be blank.', null, [], null, '/taxRate', null, null, 'c1051bb4-d103-4f74-8988-acbcafc7fdc3'),
+        ]), $path);
+
+        $syncService = static::createStub(SyncServiceInterface::class);
+        $syncService->method('sync')->willThrowException((new WriteException())->add($violation));
+
+        $operations = json_encode([
+            ['key' => 'first', 'entity' => 'tax', 'action' => 'upsert', 'payload' => [['name' => 'a', 'taxRate' => 1]]],
+            ['key' => 'second', 'entity' => 'tax', 'action' => 'upsert', 'payload' => [['name' => 'b', 'taxRate' => 2]]],
+        ], \JSON_THROW_ON_ERROR);
+
+        $result = $this->createTool($syncService)($operations, false);
+
+        static::assertSame('/taxRate', $result->error?->pointer);
+        static::assertSame($expectedRecordIndex, $result->error->recordIndex);
+        static::assertSame($expectedDetails, array_intersect_key($result->error->details, ['operation' => true]));
+    }
+
+    /**
+     * @return iterable<string, array{string, int|null, array<string, mixed>}>
+     */
+    public static function writeFailurePaths(): iterable
+    {
+        yield 'the operation with the shorter key, looked up after the longer one' => ['/first/0', 0, ['operation' => 'first']];
+        yield 'a path that names no operation' => ['', null, []];
     }
 
     public function testAPrivilegeTheDalDeniesRollsBackADryRunAndReachesTheErrorMapper(): void

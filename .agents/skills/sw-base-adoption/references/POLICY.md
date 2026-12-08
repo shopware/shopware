@@ -1,7 +1,6 @@
-# Base Adoption Policy (shared)
+# Base Adoption Policy
 
 Rubric of the base adoption audit.
-Loaded by the interactive skill (`.agents/skills/sw-base-adoption/SKILL.md`).
 
 ## Audited files
 

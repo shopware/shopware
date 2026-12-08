@@ -38,11 +38,14 @@ In code:
 - `EntityLoader::load()` returns `ContentDataLoaderResult::uncacheable($entity)` for a loaded entity when `EntityCacheTagResolver::resolve()` returns null.
 - `EntityCacheTagResolver::resolveRelated()` returns the parent's product tag and the manufacturer tag of a loaded product, each when the product has that id.
 - `EntityLayoutContextFactory::resolveLayoutId()` records the tags from `getCacheTags()` before each assignment lookup, first for the entity of the page and then for each fallback entity it tries.
+- `LayoutRevisionService::write()`, `edit()` and `publish()` invalidate the tag of each written layout again after the row-lock transaction returns.
+  The DAL write invalidates the tag inside the transaction, so a request before that transaction ends can store the old tree again.
 - `ElementDataResolverTest::testUncacheableResultDisablesTheCacheContext` pins that a loader result without a cache tag list disables the cache context.
 - `ElementDataResolverTest::testDisableIsNotReversedByALaterCacheAwareResult` pins that a later result with tags leaves the cache context disabled.
 - `CacheFinalizerTest::testFinalizeSetsCacheDisabledAttribute` pins that a disabled cache context sets the request attribute to `false`.
 - `EntityCacheTagResolverTest::testReturnsNullForUnsupportedEntity` pins the null for an entity without a tag pattern.
 - `EntityLoaderTest::testLoadReturnsUncacheableWhenCacheTagResolverReturnsNull` pins the uncacheable result of `EntityLoader::load()`.
+- `LayoutRevisionServiceTest::testPublishingInvalidatesTheLayoutCacheAfterTheCommit` pins that `publish()` invalidates the layout tag after the row-lock transaction returns.
 - `EntityLoaderTest::testLoadTagsTheRequestedIdWhenEntityNotFoundInRepository` and `testLoadTagsTheRequestedIdWhenRepositoryThrows` pin that a lookup without an entity records the tag of the requested id on a result without data.
 - `EntityCacheTagResolverTest::testResolvesRelatedTags`, `EntityLoaderTest::testLoadRecordsRelatedProductTags` and `EntityCollectionLoaderTest::testLoadRecordsRelatedTagsOfEveryEntityWithoutDuplicates` pin that a loaded product records its parent's and manufacturer's tags.
 - `EntityCollectionLoaderTest::testLoadTagsEveryRequestedIdWhenRepositoryThrows` pins that a lookup that throws records the tag of every requested id on a result without data.

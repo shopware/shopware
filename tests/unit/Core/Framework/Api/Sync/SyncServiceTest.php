@@ -48,7 +48,6 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 #[Package('framework')]
 #[CoversClass(SyncService::class)]
-#[CoversClass(SyncBehavior::class)]
 class SyncServiceTest extends TestCase
 {
     public function testSyncSingleOperation(): void

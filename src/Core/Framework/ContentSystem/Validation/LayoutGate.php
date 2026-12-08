@@ -19,7 +19,7 @@ class LayoutGate
 {
     /**
      * Write-context state that suppresses the content-layout gates. Trusted bulk importers set it deliberately via
-     * Context::addState; absent the flag, validation runs on every write path incl. Sync API. Migrations never
+     * Context::addState; absent the flag, validation runs on every write path. Migrations never
      * reach this gate — they write raw SQL through Connection, bypassing the DAL.
      */
     public const SKIP_VALIDATION_STATE = 'content-system-skip-layout-validation';

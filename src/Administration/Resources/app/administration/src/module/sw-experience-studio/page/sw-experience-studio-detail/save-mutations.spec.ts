@@ -32,7 +32,10 @@ function response(layout: ContentElementNode[], affectedElementId: string): Cont
 }
 
 function createEditor(elements: ContentElementNode[]) {
-    const repository = createContentLayoutRepository(Shopware.Service('repositoryFactory').create('content_layout'));
+    const repository = createContentLayoutRepository(
+        Shopware.Service('repositoryFactory').create('content_layout'),
+        Shopware.Service('contentSystemLayoutWriteService'),
+    );
     const layout = Object.assign(repository.create(Shopware.Context.api), {
         name: 'Edited layout',
         rootSource: 'category',

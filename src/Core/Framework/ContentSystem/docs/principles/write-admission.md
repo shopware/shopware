@@ -4,7 +4,7 @@ Write admission is the path that a layout write takes into storage through `Layo
 
 ## Every layout write passes through the write boundary, a single choke point
 
-Every route that persists a layout commits through `LayoutWriteBoundary::apply()`, including plain DAL writes, the Sync API, imports and fixtures. No pass of the write boundary overwrites a value the author set. The attribution pass alone reconciles `attributedSpecifications`. No client-side sanitizer runs before the write boundary, under the [server-owned value rule](values.md#every-rule-about-a-value-is-the-servers-and-the-client-sends-the-raw-value).
+Every route that persists a layout commits through `LayoutWriteBoundary::apply()`, including the layout write route, persisted mutations, publishing, system-scope DAL writes, imports and fixtures. No pass of the write boundary overwrites a value the author set. The attribution pass alone reconciles `attributedSpecifications`. No client-side sanitizer runs before the write boundary, under the [server-owned value rule](values.md#every-rule-about-a-value-is-the-servers-and-the-client-sends-the-raw-value).
 
 Why: Two write boundaries diverge.
 
@@ -12,7 +12,7 @@ Exceptions: Raw SQL and migrations bypass the write boundary, with the obligatio
 
 In code:
 
-- `StoredElementListFieldSerializer::normalize()` passes every layout tree through `LayoutWriteBoundary::apply()`.
+- `StoredElementListFieldSerializer::normalize()` passes every layout tree through `LayoutWriteBoundary::apply()`, by way of `LayoutAdmission::normalize()`, which a layout draft revision shares.
 - `ContentLayoutDefaultSeedingTest` pins that a plain DAL create, bypassing the mutation operations, still passes the write boundary's seeder.
 - See [layout-write-gates.md](../layout-write-gates.md).
 

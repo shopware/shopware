@@ -69,7 +69,7 @@
     counterDeviderLabel: 'component.cms.mediaGallery.counterDeviderLabel'|trans|striptags,
 } %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: mediaGalleryCVA.apply({ thumbnailNavigationPosition, displayMode, autoColumns, isLightbox }),
     'data-component': 'Sw:Media:Gallery',
     'data-component-options': mediaGalleryOptions|json_encode,
@@ -79,13 +79,13 @@
 } %}
 
 {% if displayMode == 'fixedHeight' and maxHeight is not null %}
-    {% set defaultAttributes = defaultAttributes|merge({
-        style: defaultAttributes.style ~ " --sw-media-gallery-max-height: #{maxHeight}px;",
+    {% set attributeDefaults = attributeDefaults|merge({
+        style: attributeDefaults.style ~ " --sw-media-gallery-max-height: #{maxHeight}px;",
     }) %}
 {% endif %}
 
 {% if mediaItems is not null and mediaItems|length > 0 %}
-    <section {{ attributes.defaults(defaultAttributes) }}>
+    <section {{ attributes.defaults(attributeDefaults) }}>
         {% if renderThumbnailNav %}
             <twig:Sw:Media:ThumbnailNav
                 class="sw-media-gallery__thumbnail-nav"

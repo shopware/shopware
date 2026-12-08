@@ -41,7 +41,7 @@
     },
 }) %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: panelCVA.apply({ displayType }),
     'data-component': 'Sw:Filter:Panel',
     'data-component-options': filterPanelOptions|json_encode,
@@ -161,7 +161,7 @@
     'shipping-free': shippingFreeFilter,
 } %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
 
     {# Filter template for outer block scope. #}
     {% set filterTemplate %}

@@ -12,7 +12,7 @@
     base: 'sw-media-gallery-lightbox',
 }) %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: galleryLightboxCVA.apply({}),
     id: 'sw-media-gallery-modal',
     size: 'full',
@@ -20,7 +20,7 @@
     animation: false,
 } %}
 
-<twig:Sw:Content:Modal {{ ...attributes.defaults(defaultAttributes)}}>
+<twig:Sw:Content:Modal {{ ...attributes.defaults(attributeDefaults)}}>
     <twig:block name="modal_content">
         <h2 
             class="sw-media-gallery-lightbox__title visually-hidden" 

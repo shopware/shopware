@@ -22,6 +22,7 @@ import type MediaService from 'src/core/service/api/media.api.service';
 import type createMediaDefaultFolderService from 'src/app/service/media-default-folder.service';
 import type ContentSystemElementTypeApiService from 'src/core/service/api/content-system-element-type.api.service';
 import type ContentSystemLayoutPresetApiService from 'src/core/service/api/content-system-layout-preset.api.service';
+import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
 import type ContentSystemMappingCandidateApiService from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import type LocaleFactory from 'src/core/factory/locale.factory';
 import type UserActivityService from 'src/app/service/user-activity.service';
@@ -271,6 +272,7 @@ declare global {
         contentSystemEntityTypeService: $TSFixMe;
         contentSystemElementTypeService: ContentSystemElementTypeApiService;
         contentSystemLayoutPresetService: ContentSystemLayoutPresetApiService;
+        contentSystemLayoutWriteService: ContentSystemLayoutWriteApiService;
         contentSystemStyleOptionService: $TSFixMe;
         contentSystemMappingCandidateService: ContentSystemMappingCandidateApiService;
         contentSystemPreviewService: $TSFixMe;

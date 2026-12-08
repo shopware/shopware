@@ -7,27 +7,28 @@ use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Envelope DTO for the persisted update-element-properties mutation action. Carries the
- * optimistic-concurrency token (the layout's updatedAt, null for a never-updated layout); the layout id is
- * a path parameter.
+ * Envelope DTO for the persisted update-element-properties mutation action. The layout id is a path parameter.
  *
  * @internal
  */
 #[Package('framework')]
 #[UpdateElementPropertiesNotEmpty]
-final class ContentLayoutUpdateElementPropertiesRequest
+final readonly class ContentLayoutUpdateElementPropertiesRequest
 {
+    use TargetsMutation;
+
     /**
      * @param array<array-key, mixed> $values
      * @param list<string> $removeKeys
      */
     public function __construct(
-        public readonly string $elementId,
-        public readonly ?string $expectedVersion,
-        public readonly array $values = [],
+        public string $elementId,
+        public array $values = [],
         #[Assert\All([new Assert\Type('string'), new Assert\NotBlank()])]
         #[Assert\Unique]
-        public readonly array $removeKeys = [],
+        public array $removeKeys = [],
+        public ?string $draftId = null,
+        public ?string $expectedHeadRevisionId = null,
     ) {
     }
 }

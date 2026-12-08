@@ -7,6 +7,18 @@
     elementId = null,
 %}
 
+{% set buttonCVA = cva({
+    variants: {
+        layout: {
+            horizontal: 'sw-product-layout-switch__horizontal',
+            default: 'sw-product-layout-switch__default',
+        },
+        active: {
+            true: 'is--active',
+        },
+    },
+}) %}
+
 {# The listing rendering the layout switch, so only that listing reacts to it. #}
 {% set attributeDefaults = {
     class: 'sw-product-layout-switch btn-group',
@@ -15,23 +27,23 @@
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>
-    <twig:Sw:Button
-        class="{{ 'sw-product-layout-switch__horizontal' ~ (horizontal ? ' is--active' : '') }}"
-        aria-pressed="{{ horizontal ? 'true' : 'false' }}"
-        title="{{ 'listing.layoutSwitchList'|trans|sw_sanitize }}"
-        data-layout="horizontal"
-        variant="light"
-    >
+    <twig:Sw:Button {{ ...attributes.nested('horizontal').defaults({
+        class: buttonCVA.apply({ layout: 'horizontal', active: horizontal }),
+        'aria-pressed': horizontal ? 'true' : 'false',
+        title: 'listing.layoutSwitchList'|trans|sw_sanitize,
+        'data-layout': 'horizontal',
+        variant: 'light',
+    }) }}>
         <twig:Sw:Icon name="view-normal" size="xs" />
     </twig:Sw:Button>
 
-    <twig:Sw:Button
-        class="{{ 'sw-product-layout-switch__default' ~ (horizontal ? '' : ' is--active') }}"
-        aria-pressed="{{ horizontal ? 'false' : 'true' }}"
-        title="{{ 'listing.layoutSwitchGrid'|trans|sw_sanitize }}"
-        data-layout="default"
-        variant="light"
-    >
+    <twig:Sw:Button {{ ...attributes.nested('default').defaults({
+        class: buttonCVA.apply({ layout: 'default', active: not horizontal }),
+        'aria-pressed': horizontal ? 'false' : 'true',
+        title: 'listing.layoutSwitchGrid'|trans|sw_sanitize,
+        'data-layout': 'default',
+        variant: 'light',
+    }) }}>
         <twig:Sw:Icon name="view-grid" size="xs" />
     </twig:Sw:Button>
 </div>

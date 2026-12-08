@@ -16,6 +16,7 @@ mixins
 
 inject
   acl  [private]
+  contentSystemLayoutWriteService  [private]
   repositoryFactory  [private]
 
 data
@@ -156,10 +157,13 @@ methods
   getLayoutTypeIcon(entityType: string): string  [private]
   getStructurallyAvailableTypesForPayload(payload: AddElementPayload | null): ContentSystemElementTypeSpecification[]  [private]
   isLayoutDirty(openLayout: ExperienceStudioOpenLayout): boolean  [private]
+  isLayoutDiscardable(openLayout: ExperienceStudioOpenLayout): boolean  [private]
+  isLayoutVersionConflict(error: unknown): boolean  [private]
   isOfferedOnRootSource(rootSources: string[] | null): boolean  [private]
   isPresetAllowedForPayload(preset: ContentSystemLayoutPreset, payload: AddElementPayload, allowedComponents: Set<string>): boolean  [private]
   isTranslatableProperty(component: string, propertyKey: string): boolean  [private]
   layoutFrames(layoutId: string): ExperienceStudioPreviewFrame[]  [private]
+  loadCurrentLayout(openLayout: ExperienceStudioOpenLayout): Promise<boolean>  [private]
   loadDefaultPreviewEntity(): Promise<void>  [private]
   loadElementTypes(): Promise<void>  [private]
   loadLayoutPresets(): Promise<void>  [private]
@@ -182,7 +186,7 @@ methods
   onCreateWizardTypeChange(type: string | null): void  [private]
   onDeleteElement(elementId: string): Promise<void>  [private]
   onDiscardCloseLayout(): void  [private]
-  onDiscardLayout(layoutId: string): void  [private]
+  onDiscardLayout(layoutId: string): Promise<void>  [private]
   onDuplicateElement(elementId: string): Promise<void>  [private]
   onElementMappingChange(payload: { elementId: string; propertyKey: string; source: { type: string; id: string; config?: Record<string, unknown>; path?: string } | null; contextType: 'single' | 'collection' | null; }): Promise<void>  [private]
   onElementSelect(elementId: string | null): void  [private]

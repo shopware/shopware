@@ -54,6 +54,23 @@ final readonly class MutationResult
     }
 
     /**
+     * This result for the tree the write boundary admitted from {@see $layout}, which can differ from it by seeded
+     * defaults, so the returned tree and its diagnostics describe what was stored.
+     */
+    public function withStoredLayout(StoredTree $stored, LayoutAnalysis $analysis): self
+    {
+        return new self(
+            $stored,
+            array_intersect_key($analysis->resolutions, array_flip($this->affectedElementIds)),
+            $analysis->report,
+            $this->affectedElementIds,
+            $this->orphaned,
+            $this->droppedWiring,
+            $this->droppedProperties,
+        );
+    }
+
+    /**
      * @param array<string, list<PropertyResolution>> $resolutions keyed by element id
      * @param list<string> $affectedElementIds
      * @param list<StoredElement> $orphaned

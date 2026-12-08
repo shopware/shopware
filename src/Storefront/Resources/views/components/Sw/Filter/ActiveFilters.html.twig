@@ -2,12 +2,12 @@
 {# @sw-package framework #}
 {# @internal #}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: 'sw-active-filters',
     'data-component': 'Sw:Filter:ActiveFilters',
 } %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     <button class="sw-active-filters__btn-reset-all btn btn-outline-danger is--hidden" type="button">
         {{ 'listing.filterPanelResetAll'|trans|sw_sanitize }}
     </button>

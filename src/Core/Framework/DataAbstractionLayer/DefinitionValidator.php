@@ -134,6 +134,8 @@ class DefinitionValidator
         'landing_page_translation_media_usage',
         'webhook_delivery',
         'webhook_stream',
+        'content_layout_revision',
+        'content_layout_draft',
     ];
 
     /**

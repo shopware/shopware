@@ -17,7 +17,14 @@
     },
 }) %}
 
-{% set animationClass = animation in ['wave', 'glow'] ? ' placeholder-' ~ animation : '' %}
+{% set animationCVA = cva({
+    variants: {
+        animation: {
+            wave: 'placeholder-wave',
+            glow: 'placeholder-glow',
+        },
+    },
+}) %}
 
 {% set attributeDefaults = {
     class: placeholderCVA.apply({ loadingIndicator }),
@@ -25,15 +32,21 @@
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>
-    <h5 class="sw-product-card-placeholder__title{{ animationClass }}">
+    <h5 {{ attributes.nested('title').defaults({
+        class: animationCVA.apply({ animation }, 'sw-product-card-placeholder__title'),
+    }) }}>
         <span class="placeholder placeholder-lg col-11"></span>
     </h5>
-    <p class="sw-product-card-placeholder__text card-text{{ animationClass }}">
+    <p {{ attributes.nested('text').defaults({
+        class: animationCVA.apply({ animation }, 'sw-product-card-placeholder__text card-text'),
+    }) }}>
         <span class="placeholder placeholder-sm col-4"></span>
         <span class="placeholder placeholder-sm col-6"></span>
     </p>
 
-    <a class="sw-product-card-placeholder__cta btn btn-light bg-secondary-subtle disabled placeholder col-12"
-       aria-disabled="true">
+    <a {{ attributes.nested('cta').defaults({
+        class: 'sw-product-card-placeholder__cta btn btn-light bg-secondary-subtle disabled placeholder col-12',
+        'aria-disabled': 'true',
+    }) }}>
     </a>
 </div>

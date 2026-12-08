@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutUnmapPropertyRequest;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -14,12 +15,11 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(ContentLayoutUnmapPropertyRequest::class)]
 class ContentLayoutUnmapPropertyRequestTest extends TestCase
 {
-    public function testCarriesThePersistedUnmapOperationInput(): void
+    public function testTargetCarriesTheExpectedHeadRevisionId(): void
     {
-        $request = new ContentLayoutUnmapPropertyRequest('element-1', 'text', null);
+        $expectedHeadRevisionId = Uuid::randomHex();
+        $request = new ContentLayoutUnmapPropertyRequest('element-1', 'text', expectedHeadRevisionId: $expectedHeadRevisionId);
 
-        static::assertSame('element-1', $request->elementId);
-        static::assertSame('text', $request->propertyKey);
-        static::assertNull($request->expectedVersion);
+        static::assertSame($expectedHeadRevisionId, $request->target()->expectedHeadRevisionId);
     }
 }

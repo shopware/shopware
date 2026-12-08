@@ -98,12 +98,16 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           needs-opensearch: ${{ contains(matrix.test.path, 'Elasticsearch') }}
+          # composer resolves PHPUnit 13 on PHP 8.4.1+ and PHPUnit 11 below
+          expected-phpunit: ${{ matrix.php == '8.2' && '11' || '13' }}
       - name: Run PHPUnit
         id: phpunit
         uses: ./.github/actions/phpunit-run
         with:
           test-path: ${{ matrix.test.path }}
           test-testsuite: ${{ matrix.test.testsuite }}
+          # PHPUnit 11 on the PHP 8.2 arm does not know these flags
+          phpunit-options: ${{ matrix.php != '8.2' && '--display-phpunit-notices --fail-on-phpunit-notice' || '' }}
       - name: Upload test results to Codecov
         uses: ./.github/actions/phpunit-upload
         continue-on-error: true

@@ -25,6 +25,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Storefront\Theme\Exception\ThemeException;
 use Shopware\Storefront\Theme\Snippet\ThemeSnippetFileWriter;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\AbstractStorefrontPluginConfigurationFactory;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
@@ -113,7 +114,12 @@ class ThemeLifecycleService
         $writtenEvent = $this->themeRepository->upsert([$themeData], $context);
 
         if (!isset($themeData['id'])) {
-            $themeData['id'] = current($writtenEvent->getPrimaryKeys(ThemeDefinition::ENTITY_NAME));
+            $id = current($writtenEvent->getPrimaryKeys(ThemeDefinition::ENTITY_NAME));
+            if (!\is_string($id)) {
+                throw ThemeException::themeCreationFailure(\sprintf('The upsert for theme "%s" did not return a valid ID.', $configuration->getTechnicalName()));
+            }
+
+            $themeData['id'] = $id;
         }
 
         $this->themeRepository->upsert([$themeData], $context);
@@ -135,12 +141,12 @@ class ThemeLifecycleService
         /** @deprecated tag:v6.8.0 - Remove whole next line as $configurationCollection will become a part of method signature */
         $configurationCollection = \func_num_args() === 3 ? \func_get_arg(2) : null;
 
-        // we don't resolve files as theme can be refreshed before it's built
-        $filesRequired = false;
         if ($configurationCollection === null) {
             $configurationCollection = $this->pluginRegistry->getConfigurations();
         }
-        $this->runtimeConfigService->refreshRuntimeConfig($themeData['id'], $configuration, $context, $filesRequired, $configurationCollection);
+
+        // we don't resolve files as theme can be refreshed before it's built
+        $this->runtimeConfigService->refreshRuntimeConfig($themeData['id'], $configuration, $context, configCollection: $configurationCollection);
         $this->runtimeConfigService->resetCaches();
     }
 

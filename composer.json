@@ -81,7 +81,7 @@
         "composer/class-map-generator": "^1.7",
         "composer/composer": "^2.9.3",
         "composer/semver": "^3.4.0",
-        "doctrine/dbal": "~4.4.0",
+        "doctrine/dbal": "~4.6.0",
         "doctrine/inflector": "^2.0",
         "dompdf/dompdf": "~3.1.6",
         "dragonmantank/cron-expression": "^3.3",
@@ -202,13 +202,13 @@
         "phpbench/phpbench": "^1.6.1",
         "phpdocumentor/reflection-docblock": "^6.0",
         "phpdocumentor/type-resolver": "^2.0",
-        "phpstan/extension-installer": "^1.4.3",
-        "phpstan/phpstan": "2.3.7",
-        "phpstan/phpstan-deprecation-rules": "2.0.6",
-        "phpstan/phpstan-phpunit": "2.1.6",
-        "phpstan/phpstan-strict-rules": "2.1.2",
+        "phpstan/extension-installer": "^1.4.4",
+        "phpstan/phpstan": "2.4.0",
+        "phpstan/phpstan-deprecation-rules": "2.0.7",
+        "phpstan/phpstan-phpunit": "2.1.8",
+        "phpstan/phpstan-strict-rules": "2.1.3",
         "phpstan/phpstan-symfony": "2.1.3",
-        "phpunit/phpunit": "^11.5.19",
+        "phpunit/phpunit": "^11.5.19 || ^13.3",
         "predis/predis": "^2.2",
         "rector/type-perfect": "2.2.0",
         "shipmonk/composer-dependency-analyser": "^1.8",
@@ -250,7 +250,7 @@
     ],
     "scripts-descriptions": {
         "admin:check-extensions": "[EXPERIMENTAL] Type-checks and lints Administration extensions (interactive; -- --help for flags)",
-        "admin:check-public-api": "Compare the Administration public API of two commits and list the breaks (-- <base> <head>).",
+        "admin:check-public-api": "Compare the Administration public API of two commits and list the breaks (-- [--github] [--report-only] [--json <file>] <base> <head>).",
         "admin:code-mods": "[DEPRECATED] Run admin code mods, use admin:upgrade-extensions instead",
         "admin:codemod:sfc-migration": "Convert Options API Administration components into native setup SFCs (-- <path> [--write] [--replace-originals])",
         "admin:create:test": "Create a admin test blueprint",
@@ -637,6 +637,7 @@
     "autoload": {
         "files": [
             "src/Core/Framework/Adapter/Doctrine/Patch/AbstractAsset.php",
+            "src/Core/Framework/Adapter/Doctrine/Patch/UnqualifiedNameParser.php",
             "src/Core/Framework/Deprecation/class_aliases.php"
         ],
         "psr-4": {

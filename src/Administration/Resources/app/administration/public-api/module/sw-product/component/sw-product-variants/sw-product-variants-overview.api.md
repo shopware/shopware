@@ -133,6 +133,7 @@ blocks
       sw_product_variants_overview_pagination
     sw_product_variants_overview_data_grid_action_modals
       sw_product_variants_overview_data_grid_action_modals_buttons
+      sw_product_variants_overview_data_grid_action_modals_confirm_delete_text
     sw_product_variants_overview_option_list_toolbar
       sw_product_variants_overview_option_list_toolbar_container
         sw_product_variants_overview_option_list_toolbar_buttons

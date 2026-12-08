@@ -1058,6 +1058,54 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '1000',
                 '2026-07-06T00:00:00.000Z',
                 '',
+                null,
+            );
+        },
+    );
+
+    /**
+     * Credit note and cancellation previews rendered against the latest invoice of the order,
+     * because the referenced invoice was not sent.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23894
+     */
+    it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK'])(
+        'should preview a V2 document against the selected invoice',
+        async () => {
+            URL.createObjectURL = jest.fn().mockReturnValue('blob:preview');
+            global.activeAclRoles = ['order.editor', 'document.viewer'];
+
+            wrapper = await createWrapper(defaultProps, 'sw.order.detail.details', {
+                'sw-order-create-document-modal': {
+                    emits: ['update:documentType', 'preview-show'],
+                    template: '<div class="create-document-modal" />',
+                },
+            });
+            await wrapper.find('.sw-order-document-grid-button').trigger('click');
+            const modal = wrapper.findComponent('.create-document-modal');
+            modal.vm.$emit('update:documentType', { technicalName: 'storno' });
+            await flushPromises();
+
+            modal.vm.$emit(
+                'preview-show',
+                {
+                    documentComment: '',
+                    documentDate: '2026-07-06T00:00:00.000Z',
+                    documentNumber: '1000',
+                },
+                'html',
+                'older-invoice-id',
+            );
+            await flushPromises();
+
+            expect(getDocumentPreviewV2Mock).toHaveBeenCalledWith(
+                '1234',
+                'storno',
+                'html',
+                '1000',
+                '2026-07-06T00:00:00.000Z',
+                '',
+                'older-invoice-id',
             );
         },
     );

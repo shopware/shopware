@@ -126,7 +126,7 @@ class EntityHydrator
         $primaryKey = [];
 
         foreach ($primaryKeyFields as $field) {
-            if ($field instanceof VersionField || $field instanceof ReferenceVersionField) {
+            if (self::isVersionField($field)) {
                 continue;
             }
             $accessor = $root . '.' . $field->getPropertyName();
@@ -153,7 +153,7 @@ class EntityHydrator
         $params = new WriteParameterBag($definition, WriteContext::createFromContext($context), '', new WriteCommandQueue());
 
         foreach ($fields as $field) {
-            if ($field instanceof VersionField || $field instanceof ReferenceVersionField) {
+            if (self::isVersionField($field)) {
                 $value = $context->getVersionId();
             } else {
                 $value = $primaryKey[$field->getPropertyName()];
@@ -576,27 +576,13 @@ class EntityHydrator
             throw DataAbstractionLayerException::entityHydratorError(\sprintf('Hydrator for entity %s not registered', $definition->getEntityName()));
         }
 
-        // Deduplicate rows by the association path ($root) plus the raw primary-key storage values, so
-        // a referenced entity shared across many rows (e.g. one manufacturer or tax on thousands of
-        // products) is hydrated only once. Keying on the raw bytes keeps the lookup free of the
-        // per-field serializer decode, which only runs on a cache miss below. self::$hydrated is reset
-        // per hydrate() call, so the key only needs to be consistent within a single call.
-        // Each raw value is length-prefixed so a composite key stays unambiguous even when the raw
-        // storage bytes contain the separator.
-        $cacheKey = $root;
-        foreach ($definition->getPrimaryKeys() as $primaryKeyField) {
-            if ($primaryKeyField instanceof VersionField || $primaryKeyField instanceof ReferenceVersionField) {
-                continue;
-            }
-            $value = (string) $row[$root . '.' . $primaryKeyField->getPropertyName()];
-            $cacheKey .= '::' . \strlen($value) . ':' . $value;
-        }
+        $identifier = implode('-', self::buildUniqueIdentifier($definition, $row, $root));
+
+        $cacheKey = $root . '::' . $identifier;
 
         if (isset(self::$hydrated[$cacheKey])) {
             return self::$hydrated[$cacheKey];
         }
-
-        $identifier = implode('-', self::buildUniqueIdentifier($definition, $row, $root));
 
         $entity = new $entityClass();
 
@@ -613,5 +599,10 @@ class EntityHydrator
         $entity = $hydrator->assign($definition, $entity, $root, $row, $context);
 
         return self::$hydrated[$cacheKey] = $entity;
+    }
+
+    private static function isVersionField(Field $field): bool
+    {
+        return $field instanceof VersionField || $field instanceof ReferenceVersionField;
     }
 }

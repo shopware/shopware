@@ -212,9 +212,7 @@ EOF;
 
         $replace = str_replace('#class#', $class, $replace);
 
-        $content = str_replace($find, $replace, $content);
-
-        return $content;
+        return str_replace($find, $replace, $content);
     }
 
     private function generateService(EntityDefinition $definition): string
@@ -398,9 +396,9 @@ EOF;
         }";
         switch (true) {
             case $field instanceof IdField:
-            case $field instanceof FkField:
             case $field instanceof VersionField:
             case $field instanceof ReferenceVersionField:
+            case $field instanceof FkField:
                 $inner = str_replace('#property#', $field->getPropertyName(), '$entity->#property# = Uuid::fromBytesToHex($row[$root . \'.#property#\']);');
 
                 break;

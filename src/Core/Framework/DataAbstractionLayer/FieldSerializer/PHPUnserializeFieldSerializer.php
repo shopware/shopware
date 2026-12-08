@@ -15,37 +15,34 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * @internal
  *
- * Decodes PHP-serialized payloads such as the `cheapest_price` container of a product.
- *
- * The container is stored once on the parent product but flagged as inherited, so every variant
- * row of a read carries the very same payload. For families with thousands of variants the payload
- * is several megabytes and unserializing it once per row exhausts the memory limit after a few
- * dozen rows. Large payloads are therefore unserialized once per request and the resulting value
- * is shared by all rows that carry the same bytes. The memo is bounded and cleared on kernel reset.
+ * Objects implementing HydrationCopyInterface can share weakly cached pristine templates.
+ * Every decode returns an independent copy; other values are deserialized normally.
+ * Templates are retained only by unmodified copies, and the index is cleared on kernel reset.
  */
 #[Package('framework')]
 class PHPUnserializeFieldSerializer extends AbstractFieldSerializer implements ResetInterface
 {
     /**
-     * Payloads below this size are cheap to unserialize; hashing them would cost more than it saves.
-     */
-    public const MEMOIZE_MIN_BYTES = 65536;
-
-    /**
-     * Upper bound of decoded payloads kept per request. Oldest entries are dropped first.
-     */
-    public const MEMOIZE_MAX_ENTRIES = 8;
-
-    /**
-     * @var array<string, array{value: mixed, bytes: int}>
+     * @var array<string, array{value: \WeakReference<HydrationCopyInterface>, bytes: int}>
      */
     private array $memoized = [];
+
+    /**
+     * @var \WeakMap<HydrationCopyInterface, HydrationCopyInterface>
+     */
+    private \WeakMap $sources;
+
+    /**
+     * @var \Closure(HydrationCopyInterface): void
+     */
+    private \Closure $releaseHydrationSource;
 
     /**
      * @internal
      */
     public function __construct()
     {
+        $this->reset();
     }
 
     public function encode(Field $field, EntityExistence $existence, KeyValuePair $data, WriteParameterBag $parameters): \Generator
@@ -59,8 +56,17 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer implements R
             return null;
         }
 
-        if (!\is_string($value) || \strlen($value) < self::MEMOIZE_MIN_BYTES) {
+        if (!\is_string($value)) {
             return $this->unserialize($value);
+        }
+
+        // Every live template has at least one wrapper. Sweep only when stale entries must exist.
+        if (\count($this->memoized) > \count($this->sources)) {
+            foreach ($this->memoized as $memoKey => $memoEntry) {
+                if ($memoEntry['value']->get() === null) {
+                    unset($this->memoized[$memoKey]);
+                }
+            }
         }
 
         $bytes = \strlen($value);
@@ -68,26 +74,47 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer implements R
 
         $entry = $this->memoized[$key] ?? null;
         if ($entry !== null && $entry['bytes'] === $bytes) {
-            return $entry['value'];
+            $source = $entry['value']->get();
+            if ($source !== null) {
+                return $this->copyForHydration($source) ?? $this->unserialize($value);
+            }
         }
 
         $decoded = $this->unserialize($value);
+        if (!$decoded instanceof HydrationCopyInterface) {
+            return $decoded;
+        }
+
+        $copy = $this->copyForHydration($decoded);
+        if ($copy === null) {
+            return $decoded;
+        }
 
         // A hash collision with a different length is treated as a miss and replaced
         unset($this->memoized[$key]);
 
-        while (\count($this->memoized) >= self::MEMOIZE_MAX_ENTRIES) {
-            unset($this->memoized[array_key_first($this->memoized)]);
-        }
+        $this->memoized[$key] = ['value' => \WeakReference::create($decoded), 'bytes' => $bytes];
 
-        $this->memoized[$key] = ['value' => $decoded, 'bytes' => $bytes];
-
-        return $decoded;
+        return $copy;
     }
 
     public function reset(): void
     {
         $this->memoized = [];
+        $sources = $this->sources = new \WeakMap();
+        $this->releaseHydrationSource = static function (HydrationCopyInterface $container) use ($sources): void {
+            unset($sources[$container]);
+        };
+    }
+
+    private function copyForHydration(HydrationCopyInterface $source): ?HydrationCopyInterface
+    {
+        $copy = $source->copyForHydration($this->releaseHydrationSource);
+        if ($copy !== null) {
+            $this->sources[$copy] = $source;
+        }
+
+        return $copy;
     }
 
     private function unserialize(mixed $value): mixed

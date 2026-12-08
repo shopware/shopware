@@ -4,15 +4,14 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\FieldSerialize
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceField;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCopyInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PHPUnserializeFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\Assert\Serialization;
 
 /**
  * @internal
@@ -23,27 +22,20 @@ class PHPUnserializeFieldSerializerTest extends TestCase
 {
     private PHPUnserializeFieldSerializer $serializer;
 
-    private Field $field;
+    private JsonField $field;
 
     protected function setUp(): void
     {
         $this->serializer = new PHPUnserializeFieldSerializer();
-        $this->field = new CheapestPriceField('cheapest_price', 'cheapestPrice');
+        $this->field = new JsonField('payload', 'payload');
+        HydrationCopyStub::$unserializations = 0;
+        HydrationCopyStub::$lastSource = null;
     }
 
-    public function testEncodeIsNotSupportedBecauseTheFieldIsWrittenByTheIndexer(): void
+    public function testEncodeRequiresAnIndexer(): void
     {
         $this->expectExceptionObject(DataAbstractionLayerException::serializedFieldRequiresIndexer());
-
-        $generator = $this->serializer->encode(
-            $this->field,
-            EntityExistence::createEmpty(),
-            new KeyValuePair('cheapestPrice', 'value', true),
-            static::createStub(WriteParameterBag::class),
-        );
-
-        // the generator body only runs once it is iterated
-        iterator_to_array($generator);
+        iterator_to_array($this->serializer->encode($this->field, EntityExistence::createEmpty(), new KeyValuePair('payload', 'value', true), static::createStub(WriteParameterBag::class)));
     }
 
     public function testNullIsDecodedToNull(): void
@@ -51,105 +43,164 @@ class PHPUnserializeFieldSerializerTest extends TestCase
         static::assertNull($this->serializer->decode($this->field, null));
     }
 
-    public function testSmallPayloadIsUnserializedOnEveryDecode(): void
+    public function testSmallPayloadsShareTemplatesAndIsolateMutations(): void
     {
-        $payload = serialize($this->createContainerLikeObject(1));
-        static::assertLessThan(PHPUnserializeFieldSerializer::MEMOIZE_MIN_BYTES, \strlen($payload));
-
+        $payload = serialize(new HydrationCopyStub(['amount' => 10]));
         $first = $this->serializer->decode($this->field, $payload);
         $second = $this->serializer->decode($this->field, $payload);
+        static::assertInstanceOf(HydrationCopyStub::class, $first);
+        static::assertInstanceOf(HydrationCopyStub::class, $second);
+        static::assertNotSame($first, $second);
+        static::assertSame(1, HydrationCopyStub::$unserializations);
+        $source = HydrationCopyStub::$lastSource;
+        static::assertNotNull($source);
 
-        static::assertEquals($first, $second);
+        $first->replaceData(['amount' => 20]);
+        static::assertSame(['amount' => 10], $second->data);
+        static::assertNotNull($source->get());
+        $third = $this->serializer->decode($this->field, $payload);
+        static::assertInstanceOf(HydrationCopyStub::class, $third);
+        static::assertSame(['amount' => 10], $third->data);
+        static::assertSame(1, HydrationCopyStub::$unserializations);
+
+        $second->replaceData([]);
+        $third->replaceData([]);
+        static::assertNull($source->get());
+        $fresh = $this->serializer->decode($this->field, $payload);
+        static::assertInstanceOf(HydrationCopyStub::class, $fresh);
+        static::assertSame(['amount' => 10], $fresh->data);
+        static::assertSame(2, HydrationCopyStub::$unserializations);
+    }
+
+    public function testMoreThanEightLiveFamiliesKeepTheirTemplates(): void
+    {
+        $copies = [];
+        for ($i = 0; $i < 16; ++$i) {
+            $copies[] = $this->serializer->decode($this->field, serialize(new HydrationCopyStub(['family' => $i])));
+        }
+        $again = $this->serializer->decode($this->field, serialize(new HydrationCopyStub(['family' => 0])));
+        static::assertEquals($copies[0], $again);
+        static::assertNotSame($copies[0], $again);
+        static::assertSame(16, HydrationCopyStub::$unserializations);
+    }
+
+    public function testReleasingCopiesAlsoReleasesTheTemplate(): void
+    {
+        $payload = serialize(new HydrationCopyStub(['amount' => 10]));
+        $copy = $this->serializer->decode($this->field, $payload);
+        $source = HydrationCopyStub::$lastSource;
+        static::assertNotNull($source);
+        static::assertNotNull($source->get());
+        unset($copy);
+        static::assertNull($source->get());
+        $fresh = $this->serializer->decode($this->field, $payload);
+        static::assertInstanceOf(HydrationCopyStub::class, $fresh);
+        static::assertSame(2, HydrationCopyStub::$unserializations);
+    }
+
+    public function testResetForgetsTemplatesWhileCopiesAreAlive(): void
+    {
+        $payload = serialize(new HydrationCopyStub(['amount' => 10]));
+        $before = $this->serializer->decode($this->field, $payload);
+        $this->serializer->reset();
+        $after = $this->serializer->decode($this->field, $payload);
+        static::assertInstanceOf(HydrationCopyStub::class, $before);
+        static::assertInstanceOf(HydrationCopyStub::class, $after);
+        static::assertSame($before->data, $after->data);
+        static::assertNotSame($before, $after);
+        static::assertSame(2, HydrationCopyStub::$unserializations);
+    }
+
+    public function testNonOptInObjectsInsideArraysAreNotShared(): void
+    {
+        $payload = serialize([(object) ['amount' => 10]]);
+        $first = $this->serializer->decode($this->field, $payload);
+        $second = $this->serializer->decode($this->field, $payload);
+        static::assertIsArray($first);
+        static::assertIsArray($second);
+        static::assertNotSame($first[0], $second[0]);
+    }
+
+    public function testAnObjectCanDeclineCopying(): void
+    {
+        $payload = serialize(new DecliningHydrationCopyStub());
+        $first = $this->serializer->decode($this->field, $payload);
+        $second = $this->serializer->decode($this->field, $payload);
+        static::assertInstanceOf(DecliningHydrationCopyStub::class, $first);
         static::assertNotSame($first, $second);
     }
+}
 
-    public function testIdenticalLargePayloadIsUnserializedOnceAndSharedBetweenRows(): void
+/**
+ * @internal
+ */
+final class HydrationCopyStub implements HydrationCopyInterface
+{
+    public static int $unserializations = 0;
+
+    /**
+     * @var \WeakReference<self>|null
+     */
+    public static ?\WeakReference $lastSource = null;
+
+    /**
+     * @var \Closure(HydrationCopyInterface): void|null
+     */
+    private ?\Closure $release = null;
+
+    /**
+     * @param array<string, int> $data
+     */
+    public function __construct(public array $data)
     {
-        $payload = $this->createLargePayload('family-a');
-
-        $firstRow = $this->serializer->decode($this->field, $payload);
-        $secondRow = $this->serializer->decode($this->field, $payload);
-
-        static::assertIsObject($firstRow);
-        static::assertSame($firstRow, $secondRow);
-        Serialization::assertUnserializedEquals($firstRow, $payload);
     }
 
-    public function testLargePayloadsWithDifferentContentAreDecodedSeparately(): void
+    public function __wakeup(): void
     {
-        $familyA = $this->serializer->decode($this->field, $this->createLargePayload('family-a'));
-        $familyB = $this->serializer->decode($this->field, $this->createLargePayload('family-b'));
-
-        static::assertIsObject($familyA);
-        static::assertIsObject($familyB);
-        static::assertNotSame($familyA, $familyB);
-        static::assertNotEquals($familyA, $familyB);
-    }
-
-    public function testResetForgetsSharedPayloads(): void
-    {
-        $payload = $this->createLargePayload('family-a');
-        $beforeReset = $this->serializer->decode($this->field, $payload);
-
-        $this->serializer->reset();
-        $afterReset = $this->serializer->decode($this->field, $payload);
-
-        static::assertEquals($beforeReset, $afterReset);
-        static::assertNotSame($beforeReset, $afterReset);
-    }
-
-    public function testOldestPayloadIsDroppedWhenTheMemoIsFull(): void
-    {
-        $oldest = $this->createLargePayload('family-0');
-        $oldestDecoded = $this->serializer->decode($this->field, $oldest);
-
-        for ($i = 1; $i <= PHPUnserializeFieldSerializer::MEMOIZE_MAX_ENTRIES; ++$i) {
-            $this->serializer->decode($this->field, $this->createLargePayload('family-' . $i));
-        }
-
-        $newest = $this->createLargePayload('family-' . PHPUnserializeFieldSerializer::MEMOIZE_MAX_ENTRIES);
-        static::assertSame(
-            $this->serializer->decode($this->field, $newest),
-            $this->serializer->decode($this->field, $newest),
-            'the most recent payload must still be shared',
-        );
-
-        static::assertNotSame(
-            $oldestDecoded,
-            $this->serializer->decode($this->field, $oldest),
-            'the oldest payload must have been dropped to keep the memo bounded',
-        );
+        ++self::$unserializations;
+        self::$lastSource = \WeakReference::create($this);
     }
 
     /**
-     * Mirrors the shape of a cheapest price container: one entry per variant, each entry a
-     * handful of scalar columns. Only the size matters for the serializer, not the price semantics.
+     * @return array{data: array<string, int>}
      */
-    private function createContainerLikeObject(int $variants, string $family = 'family'): \stdClass
+    public function __serialize(): array
     {
-        $entries = [];
-        for ($i = 0; $i < $variants; ++$i) {
-            $entries[$family . '-variant-' . $i] = [
-                'default' => [
-                    'parent_id' => $family,
-                    'variant_id' => $family . '-variant-' . $i,
-                    'price' => ['gross' => 10.0 + $i, 'net' => 8.4 + $i],
-                    'is_ranged' => false,
-                ],
-            ];
-        }
-
-        $container = new \stdClass();
-        $container->value = $entries;
-
-        return $container;
+        return ['data' => $this->data];
     }
 
-    private function createLargePayload(string $family): string
+    public function __clone()
     {
-        $payload = serialize($this->createContainerLikeObject(1000, $family));
-        static::assertGreaterThanOrEqual(PHPUnserializeFieldSerializer::MEMOIZE_MIN_BYTES, \strlen($payload));
+        $this->release = null;
+    }
 
-        return $payload;
+    public function copyForHydration(\Closure $releaseHydrationSource): self
+    {
+        $copy = new self($this->data);
+        $copy->release = $releaseHydrationSource;
+
+        return $copy;
+    }
+
+    /**
+     * @param array<string, int> $data
+     */
+    public function replaceData(array $data): void
+    {
+        $release = $this->release;
+        $this->release = null;
+        $release?->__invoke($this);
+        $this->data = $data;
+    }
+}
+
+/**
+ * @internal
+ */
+final class DecliningHydrationCopyStub implements HydrationCopyInterface
+{
+    public function copyForHydration(\Closure $releaseHydrationSource): ?self
+    {
+        return null;
     }
 }

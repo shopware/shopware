@@ -6,13 +6,14 @@ use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCopyInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\PriceCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 
 #[Package('framework')]
-class CheapestPriceContainer extends Struct
+class CheapestPriceContainer extends Struct implements HydrationCopyInterface
 {
     /**
      * @var array<mixed>
@@ -28,6 +29,11 @@ class CheapestPriceContainer extends Struct
      * @var array{parent: list<string>, variants: array<string, list<string>>}|null
      */
     protected ?array $salesChannelIds = null;
+
+    /**
+     * @var \Closure(self): void|null
+     */
+    private ?\Closure $releaseHydrationSource = null;
 
     /**
      * @var list<string>|null
@@ -50,6 +56,61 @@ class CheapestPriceContainer extends Struct
         }
 
         $this->value = $value;
+    }
+
+    public function __clone()
+    {
+        $this->releaseHydrationSource = null;
+        parent::__clone();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function __serialize(): array
+    {
+        $properties = (array) $this;
+        unset($properties["\0" . self::class . "\0releaseHydrationSource"]);
+
+        return $properties;
+    }
+
+    /**
+     * @internal
+     *
+     * @param \Closure(self): void $releaseHydrationSource
+     */
+    public function copyForHydration(\Closure $releaseHydrationSource): ?self
+    {
+        // Subclasses may have state or constructor arguments that this copy cannot preserve.
+        if ($this::class !== self::class) {
+            return null;
+        }
+
+        $copy = new self($this->value);
+        $copy->default = $this->default;
+        $copy->salesChannelIds = $this->salesChannelIds;
+        $copy->ruleIds = $this->ruleIds;
+        foreach ($this->extensions as $name => $extension) {
+            $copy->extensions[$name] = clone $extension;
+        }
+        $copy->releaseHydrationSource = $releaseHydrationSource;
+
+        return $copy;
+    }
+
+    public function assign(array $options)
+    {
+        $this->releaseHydrationSource();
+
+        return parent::assign($options);
+    }
+
+    public function assignRecursive(array $options): static
+    {
+        $this->releaseHydrationSource();
+
+        return parent::assignRecursive($options);
     }
 
     public function resolve(Context $context): ?CheapestPrice
@@ -236,6 +297,13 @@ class CheapestPriceContainer extends Struct
         }
 
         return $this->ruleIds;
+    }
+
+    private function releaseHydrationSource(): void
+    {
+        $release = $this->releaseHydrationSource;
+        $this->releaseHydrationSource = null;
+        $release?->__invoke($this);
     }
 
     /**

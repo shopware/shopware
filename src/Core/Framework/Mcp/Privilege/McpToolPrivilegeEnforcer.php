@@ -104,7 +104,9 @@ class McpToolPrivilegeEnforcer
                 if ($value === null || (\is_scalar($value) && (string) $value !== $rule['whenArgumentEquals'])) {
                     return false;
                 }
-            } elseif ($value === null || $value === '' || $value === []) {
+            } elseif ($value === null || $value === false || $value === '' || $value === []) {
+                // `false` counts as not set, so a boolean flag needs the privilege only while it is true.
+                // It is also what a tool that casts the argument to a string reads as an empty string.
                 return false;
             }
         }

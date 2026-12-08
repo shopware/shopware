@@ -38,7 +38,7 @@ readonly class ExtensionListingLoader
     {
         try {
             $storeExtensions = $this->client->listMyExtensions($localCollection, $context);
-        } catch (StoreApiException) {
+        } catch (\Throwable) {
             return;
         }
 

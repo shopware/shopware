@@ -20,7 +20,6 @@ import {
     isTemplateMember,
     KINDS,
     lastHost,
-    lostRouteParameters,
     MEMBER_KINDS,
     memberId,
     namePath,
@@ -30,6 +29,7 @@ import {
     propType,
     renderingHostPath,
     rendersAtIdentifier,
+    routeParameters,
     startsWithHostPath,
 } from '../../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter, RoleItem } from '../../model/members';
@@ -1210,16 +1210,22 @@ type KeptAnnouncement<Change> = Pick<NonNullable<RuleDefinition<Change>['announc
  * A rule about a member of the kind that both commits have, for a name that all units share in whatever unit.
  * `change` reads what the texts need from the member at both commits, `null` when the rule has nothing to say
  * about it. `announcement` says which marker on the member announces the change.
+ *
+ * The path of a child route builds on the path of its parent, so a change to the parent's path changes the
+ * child's too. `beyondParent` keeps what the change of a member adds to the change of the member it stands in,
+ * `null` for nothing, so that the finding of the parent covers the members below it.
  */
 function keptMemberRule<Kind extends MemberKind, Detail extends object, Group extends 'Break' | 'Info'>(
     kind: Kind,
     {
         change,
         announcement,
+        beyondParent = (child) => child,
         ...definition
     }: Pick<RuleDefinition<Detail & { name: string }, Group>, 'id' | 'group' | 'texts'> & {
         change: KeptChange<Kind, Detail>;
         announcement?: KeptAnnouncement<Detail & { name: string }>;
+        beyondParent?: (child: Detail, parent: Detail) => Detail | null;
     },
 ): Rule {
     return rule({
@@ -1230,17 +1236,94 @@ function keptMemberRule<Kind extends MemberKind, Detail extends object, Group ex
             rule: 'announced_change',
             markers: ({ name }, facts) => announcingMarkers({ kind, name }, facts),
         },
-        changes: (base, head) =>
-            inBoth(base, head, kind).flatMap((member) => {
+        changes: (base, head) => {
+            const changed = inBoth(base, head, kind).flatMap((member) => {
                 const detail = change(member.was, member.now);
 
-                return detail === null ? [] : [{ ...keptElement(member), ...detail }];
-            }),
+                return detail === null ? [] : [{ member, detail }];
+            });
+            const details = new Map(changed.map(({ member, detail }) => [member.was.name, detail]));
+
+            return changed.flatMap(({ member, detail }) => {
+                const parent = details.get(enclosingNames(member.was).at(-1) ?? '');
+                const own = parent === undefined ? detail : beyondParent(detail, parent);
+
+                return own === null ? [] : [{ ...keptElement(member), ...own }];
+            });
+        },
     });
 }
 
 function parentOf({ ancestors }: Member<'route'>): string | null {
     return ancestors.at(-1) ?? null;
+}
+
+/** The names of `parameters` that `others` does not have. */
+function namesMissingFrom(parameters: { name: string }[], others: { name: string }[]): string[] {
+    const known = new Set(others.map(({ name }) => name));
+
+    return parameters.map(({ name }) => name).filter((name) => !known.has(name));
+}
+
+function requiredIn(path: string): { name: string }[] {
+    return routeParameters(path).filter((parameter) => parameter.isRequired);
+}
+
+/** A change to the parameters of a path that `changed` names, from the path at both commits. */
+interface ParameterChange {
+    id: string;
+    changed: (was: string, now: string) => string[];
+    texts: (change: { name: string; parameters: string; to: string }) => BreakTexts;
+}
+
+const PARAMETER_CHANGES: readonly ParameterChange[] = [
+    {
+        id: 'route_param_missing',
+        changed: (was, now) => namesMissingFrom(routeParameters(was), routeParameters(now)),
+        texts: ({ name, parameters, to }) => ({
+            headline: `The route ${name} lost ${parameters}`,
+            explanation: `The path of the route ${name} is now ${to} and no longer has ${parameters}, so plugin code that opens the route with it passes a value that the route ignores.`,
+            fix: `keep ${parameters} in the path of the route.`,
+        }),
+    },
+    {
+        // A parameter that is new or lost its `?` or `*`, without which the router does not resolve the route.
+        id: 'route_param_required',
+        changed: (was, now) => namesMissingFrom(requiredIn(now), requiredIn(was)),
+        texts: ({ name, parameters, to }) => ({
+            headline: `The route ${name} now requires ${parameters}`,
+            explanation: `The path of the route ${name} is now ${to} and requires ${parameters}, so plugin code that opens the route without it fails with "Missing required param".`,
+            fix: `make ${parameters} optional with a ? after it.`,
+        }),
+    },
+];
+
+/** A Break about the parameters of a path, which a child reports only beyond those of its parent. */
+function parameterRule({ id, changed, texts }: ParameterChange): Rule {
+    return keptMemberRule('route', {
+        id,
+        group: 'Break',
+        change: (was, now) => {
+            const parameters = changed(was.path, now.path);
+
+            return parameters.length === 0 ? null : { parameters, to: now.path };
+        },
+        beyondParent: (child, parent) => {
+            const parameters = child.parameters.filter((parameter) => !parent.parameters.includes(parameter));
+
+            return parameters.length === 0 ? null : { ...child, parameters };
+        },
+        texts: ({ name, parameters, to }) =>
+            texts({
+                name,
+                parameters: `the ${parameters.length === 1 ? 'parameter' : 'parameters'} ${parameters.join(', ')}`,
+                to,
+            }),
+    });
+}
+
+function changesParameters(was: string, now: string): boolean {
+    return PARAMETER_CHANGES.some(({ changed }) => changed(was, now).length > 0);
 }
 
 /** Only a top-level route passes the `routeMiddleware` of a plugin, and a child renders inside its parent. */
@@ -1267,33 +1350,18 @@ const routeParentChanged = keptMemberRule('route', {
               },
 });
 
-const routeParamMissing = keptMemberRule('route', {
-    id: 'route_param_missing',
-    group: 'Break',
-    change: (was, now) => {
-        const lost = lostRouteParameters(was.path, now.path);
-
-        return lost.length === 0 ? null : { lost, to: now.path };
-    },
-    texts: ({ name, lost, to }) => {
-        const parameters = `the ${lost.length === 1 ? 'parameter' : 'parameters'} ${lost.join(', ')}`;
-
-        return {
-            headline: `The route ${name} lost ${parameters}`,
-            explanation: `The path of the route ${name} is now ${to} and no longer has ${parameters}, so plugin code that opens the route with it passes a value that the route ignores.`,
-            fix: `keep ${parameters} in the path of the route.`,
-        };
-    },
-});
-
-/** A path that lost a parameter is the business of `route_param_missing`. */
+/** A path whose parameters changed is the business of the rules about parameters. */
 const routePathChanged = keptMemberRule('route', {
     id: 'route_path_changed',
     group: 'Info',
     change: (was, now) =>
-        was.path === now.path || lostRouteParameters(was.path, now.path).length > 0
+        was.path === now.path || changesParameters(was.path, now.path) ? null : { from: was.path, to: now.path },
+    beyondParent: (child, parent) =>
+        child.from.startsWith(parent.from) &&
+        child.to.startsWith(parent.to) &&
+        child.from.slice(parent.from.length) === child.to.slice(parent.to.length)
             ? null
-            : { from: was.path, to: now.path },
+            : child,
     texts: ({ name, from, to }) => ({
         explanation: `The path of the route ${name} changed from ${from} to ${to}, so links and bookmarks with the old path no longer open it.`,
     }),
@@ -1712,7 +1780,7 @@ export const MEMBER_RULES: readonly Rule[] = [
     refTargetChanged,
     positionKindChanged,
     routeParentChanged,
-    routeParamMissing,
+    ...PARAMETER_CHANGES.map(parameterRule),
     routePathChanged,
     routeComponentChanged,
     snippetParamAdded,

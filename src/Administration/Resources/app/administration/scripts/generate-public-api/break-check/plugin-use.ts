@@ -264,7 +264,7 @@ export function storeUse(name: string): PluginUse {
 
 /** Plugin code opens a route by its name, with a value for every parameter of its path. */
 function routeExample({ name, path }: Member<'route'>): PluginExample {
-    const parameters = routeParameters(path);
+    const parameters = routeParameters(path).map(({ name: parameter }) => parameter);
 
     return script(
         [

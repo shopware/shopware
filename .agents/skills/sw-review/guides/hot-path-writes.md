@@ -13,17 +13,17 @@ Indexers and updaters run for every batch of every write and every full reindex,
 
 ## Check
 
-- **WRITE-001** Look for a new `UPDATE` or `DELETE` in code that runs per indexing batch or per request, whose `WHERE` reaches the rows through an index but filters them by a column without one. InnoDB locks every scanned row, so the statement holds locks even when it changes nothing, and it competes with stock updates and other indexer workers. Read first and write only the rows that need it, addressed by primary key. When the diff does not show that the `WHERE` is covered by an index, ask for a measurement instead of guessing: the statement run inside an open transaction on a shop with demo data, for the case where it changes no row, with the number of row locks the transaction holds and the `EXPLAIN` output. Set `requires_human: true`. Example: `CheapestPriceUpdater.php` ran `UPDATE product SET cheapest_price = NULL WHERE parent_id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL` on every batch; `cheapest_price` has no index, so all variants found through `fk.product.parent_id` were locked while 0 rows changed.
+- **WRITE-001** Look for a new `UPDATE` or `DELETE` in code that runs per indexing batch or per request, whose `WHERE` reaches the rows through an index but filters them by a column without one (or scans without an index). InnoDB locks every scanned row, so the statement holds locks even when it changes nothing, and it competes with stock updates and other indexer workers. Read first and write only the rows that need it, addressed by primary key; wrapping the write in `RetryableQuery` or `RetryableTransaction` only retries deadlocks and does not remove the lock contention. When neither the diff nor the table's migrations/schema confirm that the `WHERE` is covered by an index, ask for a measurement instead of guessing: the statement run inside an open transaction on a shop with demo data, for the case where it changes no row, with the number of row locks the transaction holds and the `EXPLAIN` output. Set `requires_human: true`. Example: `CheapestPriceUpdater.php` ran `UPDATE product SET cheapest_price = NULL WHERE parent_id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL` on every batch; `cheapest_price` has no index, so all variants found through `fk.product.parent_id` were locked while 0 rows changed.
 - **WRITE-002** Look for a new write that selects its rows with the same condition as a `SELECT` already running in the same method. The check costs a second round trip per batch although the read already sees the rows. Add the column to the existing `SELECT`, collect the affected ids in PHP and run the write only when the list is not empty. Example: `CheapestPriceUpdater.php` already read the variants with `WHERE parent_id IN (:ids) AND version_id = :version` a few lines below the new `UPDATE`; folding the check into that query halved the queries of the step.
 
 ## Do not flag
 
 Legitimate patterns:
 
-- A write whose `WHERE` is fully covered by the primary key or a unique key.
+- A write whose `WHERE` narrows the scan via the primary key or a unique key (even with extra guard predicates on those already-matched rows).
 - Writes in migrations: the migrations guide owns them.
 - Writes in commands, scheduled tasks and message handlers that run once and not per batch.
-- Inserts through `MultiInsertQueryQueue` and statements wrapped in `RetryableQuery` or `RetryableTransaction`. The wrapper handles deadlocks; it does not make WRITE-001 acceptable.
+- Inserts through `MultiInsertQueryQueue` (and the `RetryableQuery` / `RetryableTransaction` wrapper itself — it handles deadlocks, though it does not exempt a wrapped write from WRITE-001).
 - The number of queries alone, when the PR description already names it: that is a product trade-off, not a finding.
 
 ## Severity

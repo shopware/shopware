@@ -17,7 +17,7 @@ import { parse, type ParserPlugin } from '@babel/parser';
 import { traverseFast } from '@babel/types';
 import type * as t from '@babel/types';
 import { globSync } from 'glob';
-import { keyName, unwrapExpression, unwrapOptions } from './ast';
+import { keyName, unwrapExpression, unwrapOptions } from './script-helpers';
 
 type SourceRange = {
     start: number;

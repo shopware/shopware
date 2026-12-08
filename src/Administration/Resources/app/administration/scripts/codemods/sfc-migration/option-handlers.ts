@@ -31,7 +31,7 @@ import {
     sourceKeyed,
     type MemberKind,
     type TodoEntry,
-} from './tables';
+} from './script-helpers';
 import {
     type Ctx,
     type FnLike,
@@ -47,7 +47,7 @@ import {
     reportAtDeclaration,
     reportReview,
     snip,
-} from './ast';
+} from './script-helpers';
 import {
     type ComposableDescriptor,
     type ComposableProvidedProp,

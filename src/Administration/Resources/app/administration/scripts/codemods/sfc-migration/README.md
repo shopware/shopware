@@ -283,56 +283,44 @@ once per module load.
 
 Each file answers exactly one question:
 
-| File                                      | Answers                                                                                                                                                                                                                                        |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run-sfc-migration.ts`                    | How does a batch run work? CLI entry, clean-tree guard, discovery, file writes, report                                                                                                                                                         |
-| `component-source-model.ts`               | Which source files, registrations, and exact Twig binding belong together? The one structural read of the tree                                                                                                                                 |
-| `convert-component.ts`                    | What happens to one component? The pipeline: template + script transform → prettier → validation gate                                                                                                                                          |
-| `transform-template.ts`                   | How does twig become a Vue template? (`{% block %}` → `<sw-block>`, comments, the `{% parent %}` and leftover-twig gates)                                                                                                                      |
-| `template-ast.ts`                         | What does a converted template look like? Identifier and component-tag scans; re-exports the parse entry point and `<sw-block>` predicate from `src/core/factory/reconnect-cross-block-conditionals.ts`                                        |
-| `assert-block-slots.ts`                   | Does a converted block swallow content? Named-slot children of `<sw-block>`                                                                                                                                                                    |
-| `assert-single-root.ts`                   | Did the conversion cost the component its single root? Root tally before vs. after the blocks                                                                                                                                                  |
-| `move-root-comments.ts`                   | Where does a root Twig comment go? Outside `<template>`, so the note stays in the SFC without becoming a rendered root                                                                                                                         |
-| `normalize-cross-block-conditionals.ts`   | How does a `v-if` chain survive a block boundary? Babel side-effect check around the shared guard insertion in `src/core/factory/reconnect-cross-block-conditionals.ts`                                                                        |
-| `transform-script.ts`                     | In what order is the `<script setup>` assembled? Orchestrates parse → collect → rewrite → render                                                                                                                                               |
-| `option-handlers.ts`                      | How is each top-level option handled? One handler per option (`props`, `data`, `watch`, …)                                                                                                                                                     |
-| `rewrite-this.ts`                         | Where does each `this.x` reference go? The rewrite pass, aware of both `this` binding and lexical scope                                                                                                                                        |
-| `tables.ts`                               | What converts to what? All conversion tables — the extension surface                                                                                                                                                                           |
-| `composables/`                            | Which mixin has a composable, and which `this.<member>` does it answer? `descriptors/index.ts` assembles the registry, `types.ts` holds the descriptor shape, `descriptors/<id>.ts` one descriptor per mixin, `index.ts` the queries over them |
-| `validate.ts`                             | Is the output safe to write? Real build transform + Vue compiler round-trip                                                                                                                                                                    |
-| `ast.ts`                                  | Shared transform context and generic AST/text helpers — no conversion policy                                                                                                                                                                   |
-| `sfc-migration.spec.ts` + `__fixtures__/` | What does one component convert into? A snapshot of every fixture through the full pipeline                                                                                                                                                    |
-| `mixin-composables.spec.ts`               | Which mixin declarations resolve, and which cases keep the Options API?                                                                                                                                                                        |
-| `run-sfc-migration.spec.ts`               | What does the runner do to files? CLI exit codes, draft/replacement modes, name derivation, and existing-`.vue` behaviour                                                                                                                      |
-| `spec-helpers.ts`                         | Helpers shared by the specs: throwaway component trees, and the one way a fixture reaches the pipeline                                                                                                                                         |
-| `runtime-equivalence-*.ts`                | Does a supported shape execute equivalently, or stay conservative?                                                                                                                                                                             |
+| File                                      | Answers                                                                                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run-sfc-migration.ts`                    | How does a batch run work? CLI entry, clean-tree guard, discovery, file writes, report                                                       |
+| `component-source-model.ts`               | Which source files, registrations, and exact Twig binding belong together? The one structural read of the tree                               |
+| `convert-component.ts`                    | What happens to one component? The pipeline: template + script transform → prettier → compiler validation gate                               |
+| `transform-template.ts`                   | How does twig become a Vue template? Block conversion, slot hoisting, root comments, cross-block conditionals, single-root & identifier scans |
+| `transform-script.ts`                     | In what order is the `<script setup>` assembled? Orchestrates parse → collect → rewrite → render                                             |
+| `option-handlers.ts`                      | How is each top-level option handled? One handler per option (`props`, `data`, `watch`, …)                                                   |
+| `script-helpers.ts`                       | What converts to what and how does `this.x` rewrite? Conversion tables, AST/MagicString helpers, and the scope-aware `this.*` rewriter       |
+| `composables.ts`                          | Which mixin has a composable, and which `this.<member>` does it answer? All composable descriptors and registry helpers in one table          |
+| `sfc-migration.spec.ts` + `__fixtures__/` | What does one component convert into? A snapshot of every fixture through the full pipeline                                                  |
+| `mixin-composables.spec.ts`               | Which mixin declarations resolve, and which cases keep the Options API?                                                                      |
+| `run-sfc-migration.spec.ts`               | What does the runner do to files? CLI exit codes, draft/replacement modes, name derivation, and existing-`.vue` behaviour                    |
+| `spec-helpers.ts`                         | Helpers shared by the specs: throwaway component trees, and the one way a fixture reaches the pipeline                                       |
+| `runtime-equivalence-*.ts`                | Does a supported shape execute equivalently, or stay conservative?                                                                           |
 
 ## Extending the codemod
 
 The conversion rules are data tables plus one handler per option:
 
-- `tables.ts` — `INSTANCE_PROPS` (one entry per `this.$xyz` rewrite: replacement + required
+- `script-helpers.ts` — `INSTANCE_PROPS` (one entry per `this.$xyz` rewrite: replacement + required
   helper/import) and the `OPTION_TIERS` (`skip` / `todo`) assignment for top-level options.
 - `option-handlers.ts` — `OPTION_HANDLERS`, one small handler per supported option (`props`,
   `data`, `computed`, `watch`, …). Promoting a feature means dropping its key from `OPTION_TIERS`
   and adding a handler — never both, because the tier is read first; the classification loop, the
-  `this.` rewrite pass (`rewrite-this.ts`) and the render pass (`transform-script.ts`) stay untouched.
+  `this.` rewrite pass (`script-helpers.ts`) and the render pass (`transform-script.ts`) stay untouched.
   A handler that creates instance members also has to teach `collectOwnMemberNames()` about them, or
   the mixin override guard stops seeing what it compares against — the ownership-superset invariant
   in `mixin-composables.spec.ts` fails when it does not.
-- `composables/` — `COMPOSABLE_DESCRIPTORS`, assembled in `composables/descriptors/index.ts` from one
-  file per mixin that has a composable. Supporting another mixin means writing the composable and adding
-  its descriptor; `resolveMixins()` and the render pass stay untouched. A new descriptor needs, in this order:
-  the composable under `src/app/composables/` (a default export, `@private` and
+- `composables.ts` — `COMPOSABLE_DESCRIPTORS`, one entry per mixin that has a composable. Supporting
+  another mixin means writing the composable and adding its descriptor; `resolveMixins()` and the
+  render pass stay untouched. A new descriptor needs, in this order: the composable under
+  `src/app/composables/` (a default export, `@private` and
   `@experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES` — the layer is experimental
   until the next major, so a composable's shape may still change — with a cross-reference comment on
-  the mixin, which stays in place); the descriptor itself in
-  `composables/descriptors/<id>.ts`, named after its own `id` (a default export) and registered in
-  `composables/descriptors/index.ts`, its member kinds read off the mixin's `computed`, `methods` and `data`,
-  everything the mixin called on itself in `internallyReferencedMembers`, and everything it kept to
-  itself in `unmappedMembers`; a fixture per new behaviour and per new refusal; and a named assertion
-  in `mixin-composables.spec.ts`. The registry invariants there hold the descriptor to its own shape
-  and to its filename, so a typo in a member name or a file nothing imports fails as a test rather
-  than as output.
+  the mixin, which stays in place); the descriptor entry in `composables.ts`, its member kinds read
+  off the mixin's `computed`, `methods` and `data`, everything the mixin called on itself in
+  `internallyReferencedMembers`, and everything it kept to itself in `unmappedMembers`; a fixture per
+  new behaviour and per new refusal; and a named assertion in `mixin-composables.spec.ts`.
 - New conversions are covered by dropping a fixture folder into `__fixtures__/` —
   `sfc-migration.spec.ts` snapshots every fixture automatically and runs the full validation gate.

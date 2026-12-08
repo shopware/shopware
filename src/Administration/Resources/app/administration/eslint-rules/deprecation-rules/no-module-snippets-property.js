@@ -14,10 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { unwrapOptions } = require('./upgrade-helpers/override-target');
-const { propertyName } = require('./upgrade-helpers/member-usage');
-const { shopwareAliases, memberPath } = require('./upgrade-helpers/global-calls');
+const { reportTodo, unwrapOptions, propertyName, shopwareAliases, memberPath } = require('./upgrade-helpers/helpers');
 
 const ID = 'module-snippets';
 const SOURCE_ROOT = `${path.sep}Resources${path.sep}app${path.sep}administration${path.sep}src${path.sep}`;

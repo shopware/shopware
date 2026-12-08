@@ -9,8 +9,7 @@
  * `v-if` and `z-index` behave differently, so every `sw-popover` gets a TODO.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { elementName, attributeName, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
+const { reportTodo, elementName, attributeName, attributeRemovalRange } = require('./upgrade-helpers/helpers');
 
 const ID = 'sw-popover';
 

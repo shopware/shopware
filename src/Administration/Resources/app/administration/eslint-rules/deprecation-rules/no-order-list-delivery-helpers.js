@@ -19,14 +19,27 @@
  * The data is in `no-order-list-delivery-helpers.data.js`.
  */
 
-const { reportTodo, isTwigFile } = require('./upgrade-helpers/todo-comment');
-const { findOverrides, fileTargets } = require('./upgrade-helpers/override-target');
-const { walk, stringValue } = require('./upgrade-helpers/component-tags');
+const { reportTodo, isTwigFile, findOverrides, fileTargets, walk, stringValue, declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences, importingScripts, templateTargets, scriptsDeclare, twigInterpolations, locOf } = require('./upgrade-helpers/helpers');
 const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
-const { declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences } = require('./upgrade-helpers/member-usage');
-const { importingScripts, templateTargets, scriptsDeclare } = require('./upgrade-helpers/override-templates');
-const { twigInterpolations, locOf } = require('./upgrade-helpers/twig-interpolations');
-const { component: COMPONENT, accessors: ACCESSORS, removed: REMOVED, associations: ASSOCIATIONS } = require('./no-order-list-delivery-helpers.data');
+const COMPONENT = "sw-order-list";
+const ACCESSORS = {
+    "transaction": "primaryOrderTransaction",
+    "getDelivery": "primaryOrderDelivery",
+    "getDeliveryAddress": "primaryOrderDelivery?.shippingOrderAddress",
+    "getDeliveryState": "primaryOrderDelivery?.stateMachineState",
+    "getTransactionState": "primaryOrderTransaction?.stateMachineState",
+    "getBillingAddress": "billingAddress"
+};
+const REMOVED = {
+    "deliveryTooltip": "deliveryTooltip() of sw-order-list is removed in 6.8. The list only loads the primary delivery; format order.primaryOrderDelivery?.shippingOrderAddress yourself.",
+    "filterLoading": "filterLoading of sw-order-list is removed in 6.8 without replacement.",
+    "filterSelectCriteria": "filterSelectCriteria of sw-order-list is removed in 6.8 without replacement."
+};
+const ASSOCIATIONS = {
+    "deliveries": "order.primaryOrderDelivery",
+    "transactions": "order.primaryOrderTransaction",
+    "addresses": "order.billingAddress or order.primaryOrderDelivery?.shippingOrderAddress"
+};
 
 const ID = 'order-list-helpers';
 const ASSOCIATION_CALL = /(?:add|get)Association\(\s*(['"`])(\w+)/g;

@@ -6,8 +6,7 @@
  * `no-removed-twig-blocks.data.js`.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { indexByName, forEachBlockOverride, removalMessage } = require('./upgrade-helpers/twig-block-overrides');
+const { reportTodo, indexByName, forEachBlockOverride, removalMessage } = require('./upgrade-helpers/helpers');
 const { groups, shared } = require('./no-removed-twig-blocks.data');
 
 const ID = 'twig-block-removals';

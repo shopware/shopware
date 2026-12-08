@@ -5,9 +5,9 @@
  */
 
 import path from 'path';
-import { CODEMODS } from '../upgrade-codemods';
-import type { Codemod, EslintCodemod } from '../upgrade-codemods';
-import { renderCodemodList, renderUpgradeReport } from '../upgrade-report';
+import { CODEMODS } from '../upgrade';
+import type { Codemod, EslintCodemod } from '../upgrade';
+import { renderCodemodList, renderUpgradeReport } from '../upgrade';
 import type { CodemodReport, UpgradeExtensionsResult } from '../upgrade';
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');

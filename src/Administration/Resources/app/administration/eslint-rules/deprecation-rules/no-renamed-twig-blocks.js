@@ -7,8 +7,7 @@
  * `no-renamed-twig-blocks.data.js`.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { indexByName, forEachBlockOverride, namedEndBlockRange, removalMessage } = require('./upgrade-helpers/twig-block-overrides');
+const { reportTodo, indexByName, forEachBlockOverride, namedEndBlockRange, removalMessage } = require('./upgrade-helpers/helpers');
 const renames = require('./no-renamed-twig-blocks.data');
 const { groups: removals } = require('./no-removed-twig-blocks.data');
 

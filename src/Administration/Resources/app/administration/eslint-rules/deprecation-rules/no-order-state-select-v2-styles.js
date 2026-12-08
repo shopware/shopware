@@ -13,9 +13,7 @@
  * - Any other `background-style` stays and gets a TODO.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { elementName, attributeKey, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
-const { targetsOfTemplate } = require('./upgrade-helpers/twig-target');
+const { reportTodo, elementName, attributeKey, attributeRemovalRange, targetsOfTemplate } = require('./upgrade-helpers/helpers');
 
 const ID = 'order-state-select-props';
 

@@ -13,9 +13,7 @@
  * - `Component.override/extend` of the other two components get a TODO as well.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { readComponentCall, elementName, attributeName, attributeKey, normalizedName, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
-const { fail, attempt } = require('./upgrade-helpers/unconvertible');
+const { reportTodo, readComponentCall, elementName, attributeName, attributeKey, normalizedName, attributeRemovalRange, fail, attempt } = require('./upgrade-helpers/helpers');
 const { TWIG_PATTERN, readContentExpression } = require('./utils/template-expressions');
 
 const ID = 'removed-form-components';

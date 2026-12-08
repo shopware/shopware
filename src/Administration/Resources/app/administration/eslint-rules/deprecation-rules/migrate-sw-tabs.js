@@ -19,9 +19,7 @@
  */
 
 const espree = require('espree');
-const { reportTodo, lineIndentation } = require('./upgrade-helpers/todo-comment');
-const { walk, elementName, findAttribute, normalizedName } = require('./upgrade-helpers/component-tags');
-const { fail, attempt } = require('./upgrade-helpers/unconvertible');
+const { reportTodo, lineIndentation, walk, elementName, findAttribute, normalizedName, fail, attempt } = require('./upgrade-helpers/helpers');
 const {
     TWIG_PATTERN,
     quote,

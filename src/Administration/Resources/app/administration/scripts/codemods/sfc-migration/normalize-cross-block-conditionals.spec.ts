@@ -3,7 +3,7 @@
  */
 
 import { compile } from '@vue/compiler-dom';
-import { normalizeCrossBlockConditionals } from './normalize-cross-block-conditionals';
+import { normalizeCrossBlockConditionals } from './transform-template';
 
 const GUARD_COMMENT = '<!-- Keeps the conditional chain connected across sw-block. -->';
 

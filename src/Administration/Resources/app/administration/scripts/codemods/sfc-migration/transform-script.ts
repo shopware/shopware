@@ -28,8 +28,14 @@ import { parse } from '@babel/parser';
 import type * as t from '@babel/types';
 import { getBindingIdentifiers } from '@babel/types';
 import MagicString from 'magic-string';
-import { GENERATED_HELPER_NAMES, HELPER_SETUP_LINES, RESERVED_BINDING, type ReportKind, type TodoEntry } from './tables';
-import { type Ctx, arrowText, report, snip, unwrapOptions } from './ast';
+import {
+    GENERATED_HELPER_NAMES,
+    HELPER_SETUP_LINES,
+    RESERVED_BINDING,
+    type ReportKind,
+    type TodoEntry,
+} from './script-helpers';
+import { type Ctx, arrowText, report, snip, unwrapOptions } from './script-helpers';
 import {
     type Collected,
     type CollectedShortcut,
@@ -44,7 +50,7 @@ import {
     renderWatcher,
     resolveMixins,
 } from './option-handlers';
-import { rewriteMemberFn, rewriteThis } from './rewrite-this';
+import { rewriteMemberFn, rewriteThis } from './script-helpers';
 import { PUBLISHED_COMPOSABLES } from './composables';
 
 type ScriptResult = {

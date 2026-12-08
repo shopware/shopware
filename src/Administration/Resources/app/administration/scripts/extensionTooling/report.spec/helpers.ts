@@ -9,8 +9,8 @@
 
 import path from 'path';
 import { renderCheckReport, renderSetupReport } from '../report';
-import { collectSkippedTargets } from '../check-types';
-import type { CheckExtensionsResult, ExtensionCheckResult, ToolRunResult } from '../check-types';
+import { collectSkippedTargets } from '../check';
+import type { CheckExtensionsResult, ExtensionCheckResult, ToolRunResult } from '../check';
 import type { SetupExtensionToolingResult } from '../setup';
 import { firstDrift } from '../shared';
 import type { AdministrationTarget, ConfigDefect, ExtensionToolingProject, OwnedConfig } from '../shared';

@@ -7,11 +7,24 @@
  * The data is in `no-removed-snippet-keys.data.js`.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
+const { reportTodo, defineStringVisitors, locOf } = require('./upgrade-helpers/helpers');
 const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
-const { defineStringVisitors } = require('./upgrade-helpers/string-literals');
-const { locOf } = require('./upgrade-helpers/twig-interpolations');
-const { renamed: RENAMED, removed: REMOVED } = require('./no-removed-snippet-keys.data');
+const RENAMED = {
+    "sw-settings-customer-group.detail.fieldDisplayGrossLabel": "sw-settings-customer-group.detail.taxDisplay.label",
+    "sw-ui-shell-update-2026-modal.pages.darkMode.profileSettingsLink": "sw-ui-shell-update-2026-modal.profileSettingsLink",
+    "global.sw-condition.condition.cartTaxDisplay.gross": "global.sw-condition-generic.cartTaxDisplay.taxDisplay.options.gross",
+    "global.sw-condition.condition.cartTaxDisplay.net": "global.sw-condition-generic.cartTaxDisplay.taxDisplay.options.net",
+    "global.sw-condition.condition.lineItemOfTypeRule.product": "global.sw-condition-generic.cartLineItemOfType.lineItemType.options.product",
+    "global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge": "global.sw-condition-generic.cartLineItemOfType.lineItemType.options.promotion",
+    "global.sw-condition.condition.promotionCodeOfTypeRule.global": "global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.global",
+    "global.sw-condition.condition.promotionCodeOfTypeRule.fixed": "global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.fixed",
+    "global.sw-condition.condition.promotionCodeOfTypeRule.individual": "global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual"
+};
+const REMOVED = [
+    "sw-app.component.sw-app-wrong-app-url-modal.explanationHeader",
+    "sw-app.component.sw-app-wrong-app-url-modal.textDetails",
+    "sw-import-export.profile.addNewProfileTooltipLanguage"
+];
 
 const ID = 'snippet-keys';
 const REMOVED_KEYS = new Set(REMOVED);

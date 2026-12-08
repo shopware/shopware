@@ -3,7 +3,7 @@
  */
 
 import path from 'path';
-import { CliUsageError } from '../cli';
+import { CliUsageError } from '../shared';
 import { runTestCli } from '../test';
 import { cleanupTempProject, writeFile } from '../test-helpers';
 import type { TestFixture } from './helpers';

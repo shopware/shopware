@@ -239,6 +239,7 @@
             <directory>tests/integration/Core/Checkout/Customer</directory>
             <directory>tests/integration/Core/Checkout/Document</directory>
             <directory>tests/integration/Core/Checkout/DocumentV2</directory>
+            <directory>tests/integration/Core/Checkout/TestOrder</directory>
         </testsuite>
 
         <testsuite name="core-content-batch1">

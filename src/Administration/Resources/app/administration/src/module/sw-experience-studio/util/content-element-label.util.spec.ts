@@ -55,7 +55,7 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
         ).toBe('Hallo');
     });
 
-    it('shows the system-language name when the selected translation is missing, as the storefront serves it', () => {
+    it('shows the system-language name when the selected translation is missing', () => {
         expect(
             getContentElementLabel(
                 makeElement({
@@ -253,6 +253,12 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 'Bild',
             ),
         ).toBe('Bild');
+    });
+
+    it('shows the whole component name when it has no last segment', () => {
+        expect(getContentElementLabel({ id: 'element-1', component: 'Sw:', properties: {} }, null, SYSTEM_LANGUAGE_ID)).toBe(
+            'Sw:',
+        );
     });
 
     it('keeps an empty type-label fallback instead of the component name', () => {

@@ -171,6 +171,14 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(hoveredRow.classList).toContain('is--valid-drop');
     });
 
+    it.each(['Enter', ' '])('selects the element when %j is pressed on its row', async (key) => {
+        wrapper = mountSection();
+
+        await rowOf(wrapper, 'heading').trigger('keydown', { key });
+
+        expect(wrapper.emitted('select-element')).toEqual([['heading']]);
+    });
+
     it('positions the drag preview out of the flow itself', async () => {
         wrapper = mountSection();
 

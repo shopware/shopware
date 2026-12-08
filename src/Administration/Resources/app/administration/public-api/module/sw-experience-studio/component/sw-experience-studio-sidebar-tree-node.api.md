@@ -57,7 +57,7 @@ computed
   isExpanded: boolean  [private]
   isOverDropTargetWithoutEffect: boolean  [private]
   isParentOfSelectedElement: boolean  [private]
-  isPendingCovered: boolean  [private]
+  isPendingDelete: boolean  [private]
   isPendingMove: boolean  [private]
   isRoot: boolean  [private]
   isSelected: boolean  [private]

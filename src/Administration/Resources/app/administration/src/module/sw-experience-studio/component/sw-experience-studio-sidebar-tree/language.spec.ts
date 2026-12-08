@@ -93,7 +93,7 @@ describe('sidebar tree content languages', () => {
         expect(Shopware.Context.api.languageId).toBe(adminLanguage);
     });
 
-    it('shows the system-language title for a language without an entry, as the storefront serves it', async () => {
+    it('shows the system-language title for a language without an entry', async () => {
         view = await createWrapper(german, { [english]: 'Details' });
 
         expect(view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text())).toEqual([

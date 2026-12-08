@@ -407,6 +407,7 @@
         width: 8px;
         cursor: col-resize;
 
+        // No focus ring on purpose: the handles are pointer controls, their arrow keys are a convenience.
         &:hover,
         &:focus-visible {
             background: var(--color-shopware-brand-50);
@@ -419,9 +420,10 @@
         left: -4px;
     }
 
+    // A sibling of the sidebar, which clips its overflow; centred on the sidebar edge by its inline position.
     &__sidebar-resizer {
+        z-index: 11;
         top: 0;
-        right: -4px;
     }
 
     &__zoom-controls {

@@ -204,7 +204,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             await flushPromises();
 
             expect(dragPreview().style.width).toBe('');
-            expect(dragPreview().style.transform).toMatch(/^translate\(/);
+            expect(dragPreview().style.transform).toBe('translate(66px, 36px)');
             expect(wrapper.get('.sw-experience-studio-sidebar-tree-node').classes()).toContain(TREE_DRAG_ACTIVE);
         });
 

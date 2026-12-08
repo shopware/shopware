@@ -6,11 +6,11 @@
         'is--drop-without-effect': isOverDropTargetWithoutEffect,
         'is--dragged': isDragged,
         'is--root': isRoot,
-        'is--pending-covered': isPendingCovered,
+        'is--pending-delete': isPendingDelete,
         'is--pending-move': isPendingMove
     }"
-    :inert="isPendingCovered || undefined"
-    :aria-busy="isPendingCovered || undefined"
+    :inert="isPendingDelete || undefined"
+    :aria-busy="isPendingDelete || undefined"
 >
     {% block sw_experience_studio_sidebar_tree_node_element %}
     <div
@@ -24,6 +24,7 @@
         @touchstart.passive="rememberGrabPoint"
         @click="onSelectElement"
         @keydown.enter.self="onSelectElement"
+        @keydown.space.self.prevent="onSelectElement"
     >
         {% block sw_experience_studio_sidebar_tree_node_toggle %}
         <button
@@ -360,7 +361,7 @@
 
     {% block sw_experience_studio_sidebar_tree_node_pending %}
     <div
-        v-if="isPendingCovered"
+        v-if="isPendingDelete"
         class="sw-experience-studio-sidebar-tree-node__pending-cover"
     >
         <mt-skeleton-bar class="sw-experience-studio-sidebar-tree-node__pending-bar" />

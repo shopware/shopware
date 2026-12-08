@@ -389,7 +389,7 @@
     }
 
     // A requested delete covers the element and its children until the page applies it.
-    &.is--pending-covered {
+    &.is--pending-delete {
         position: relative;
     }
 

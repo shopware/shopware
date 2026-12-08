@@ -85,6 +85,10 @@ After forest/page loading, inline expansion runs before context delivery and key
 remains editable. Valid tokens in HTML markup stay literal. Interpolation escapes values; rich-text rendering still
 uses the configured sanitizer and may interpret allowed markup after entity decoding.
 
+Exception: the Administration structure tree names inline mapping tokens in element labels.
+It finds them with a display-only copy of the token pattern in `content-element-label.util.ts`.
+That copy expands nothing and decides no mapping; it can read a token differently from the server and from the inline text field.
+
 Why: Reparsing substituted values would let external data introduce mappings. Expanding after distribution would
 give parents and children different values. The editor consumes server spans instead of implementing another grammar.
 

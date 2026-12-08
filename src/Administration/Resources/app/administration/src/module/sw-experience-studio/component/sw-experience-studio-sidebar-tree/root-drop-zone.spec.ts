@@ -202,7 +202,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             [mappingCandidates, pendingElementOperations],
             [mappingCandidates, pendingElementOperations],
         ]);
-        expect(wrapper.findAll(NODE).map((node) => node.classes('is--pending-covered'))).toEqual([false, true]);
+        expect(wrapper.findAll(NODE).map((node) => node.classes('is--pending-delete'))).toEqual([false, true]);
     });
 
     it('shows a skeleton row with a divider where a pending move puts a root element and none for the hidden sources', async () => {

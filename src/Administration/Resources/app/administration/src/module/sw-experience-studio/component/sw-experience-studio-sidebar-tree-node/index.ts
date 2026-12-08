@@ -313,7 +313,7 @@ export default Shopware.Component.wrapComponentConfig({
             return this.selectedElementId === this.contentElement.id;
         },
 
-        isPendingCovered(): boolean {
+        isPendingDelete(): boolean {
             return this.pendingElementOperations.some(
                 (pending) => pending.elementId === this.contentElement.id && pending.operation === 'delete',
             );
@@ -518,7 +518,7 @@ export default Shopware.Component.wrapComponentConfig({
             return {
                 dragGroup: (this.$options.constants as { DRAG_GROUP: string }).DRAG_GROUP,
                 delay: DRAG_START_DELAY_MS,
-                disabled: !this.allowDragAndDrop || this.isPendingCovered,
+                disabled: !this.allowDragAndDrop || this.isPendingDelete,
                 data: {
                     elementId: this.contentElement.id,
                     elementComponent: this.contentElement.component,

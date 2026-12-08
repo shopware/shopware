@@ -207,6 +207,8 @@ const MIN_ELEMENT_SETTINGS_WIDTH = 320;
 const MAX_ELEMENT_SETTINGS_WIDTH = 800;
 const RICH_TEXT_ELEMENT_SETTINGS_WIDTH = 640;
 const PANEL_RESIZE_STEP = 20;
+/** Workspace width the settings panel leaves to a sidebar of default width. */
+const DEFAULT_SIDEBAR_RESERVE = 280;
 const MIN_PREVIEW_WIDTH = 320;
 
 type ResizablePanel = 'elementSettings' | 'sidebar';
@@ -1650,7 +1652,7 @@ export default Shopware.Component.wrapComponentConfig({
             const workspaceWidth = workspace?.getBoundingClientRect().width ?? Number.POSITIVE_INFINITY;
 
             // Reserve the sidebar, separator and preview columns of the workspace grid.
-            const sidebarReserve = 280 + this.sidebarWidth - DEFAULT_SIDEBAR_WIDTH;
+            const sidebarReserve = DEFAULT_SIDEBAR_RESERVE + this.sidebarWidth - DEFAULT_SIDEBAR_WIDTH;
 
             return Math.max(
                 MIN_ELEMENT_SETTINGS_WIDTH,

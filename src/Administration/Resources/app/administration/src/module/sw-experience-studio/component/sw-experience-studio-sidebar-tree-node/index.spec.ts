@@ -345,7 +345,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             contentElement: {
                 id: 'element-id',
             },
-            expandElement: jest.fn(),
         };
 
         methods.onAddElement.call(vm, { name: 'content', addBlockedReason: null }, {

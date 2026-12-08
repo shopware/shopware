@@ -51,13 +51,13 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         await wrapper.setProps({ pendingElementOperations: [{ elementId: 'section', operation: 'delete' }] });
         const section = wrapper.get(NODE);
 
-        expect(section.classes()).toContain('is--pending-covered');
+        expect(section.classes()).toContain('is--pending-delete');
         expect(section.attributes('inert')).toBeDefined();
         expect(section.attributes('aria-busy')).toBe('true');
         expect(section.element.lastElementChild?.matches(PENDING_COVER)).toBe(true);
         expect(section.get(PENDING_COVER).findAll(SKELETON)).toHaveLength(1);
         expect(section.find('.sw-experience-studio-sidebar-tree-node__children').exists()).toBe(true);
-        expect(nodeOf(wrapper, 'heading').classes()).not.toContain('is--pending-covered');
+        expect(nodeOf(wrapper, 'heading').classes()).not.toContain('is--pending-delete');
     });
 
     it('does not start a drag from an element that is being deleted', async () => {
@@ -88,7 +88,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
         expect(boxParts[0].matches(ROW)).toBe(true);
         expect(boxParts[1].querySelectorAll(SKELETON)).toHaveLength(1);
-        expect(nodeOf(wrapper, 'box').classes()).not.toContain('is--pending-covered');
+        expect(nodeOf(wrapper, 'box').classes()).not.toContain('is--pending-delete');
         expect(nodeOf(wrapper, 'wide').find(PENDING_ROW).exists()).toBe(false);
     });
 
@@ -120,7 +120,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         const mainParts = Array.from(nodeOf(wrapper, 'box').get(NODE).element.parentElement?.children ?? []);
 
         expect(nodeOf(wrapper, 'heading').get(NODE).classes()).toContain('is--pending-move');
-        expect(nodeOf(wrapper, 'heading').get(NODE).classes()).not.toContain('is--pending-covered');
+        expect(nodeOf(wrapper, 'heading').get(NODE).classes()).not.toContain('is--pending-delete');
         expect(nodeOf(wrapper, 'box').get(NODE).classes()).not.toContain('is--pending-move');
         expect(mainParts.map((part) => part.matches(PENDING_ROW))).toEqual([
             false,

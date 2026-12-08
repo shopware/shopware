@@ -32,13 +32,13 @@ a dry run.
 
 ## Outcomes
 
-| Outcome            | Meaning                                          | `--write` behavior                                                                                                                                                                                                |
-| ------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `full`             | Everything converted, output validated           | Writes `<dir>/<component-name>.vue`; with `--replace-originals`, an unambiguous plain registration may also replace `index.js` with a re-export shim, or an inline registration with a lazy one. Twig is retained |
-| `partial`          | Converted with `// TODO(sfc-migration)` comments | Writes the `.vue` draft only; `index.js` + twig stay untouched, the component keeps running as before                                                                                                             |
-| `skipped`          | Structural blocker                               | Writes nothing; the report names the reason                                                                                                                                                                       |
-| `already-migrated` | A `.vue` with the component's name exists        | Writes nothing; the reason says whether it is an earlier draft, a half-migration, or a file this codemod never wrote                                                                                              |
-| `error`            | The conversion or a write threw                  | Reports what ended up on disk; the run continues and exits `1`                                                                                                                                                    |
+| Outcome            | Meaning                                          | `--write` behavior                                                                                                                                                     |
+| ------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `full`             | Everything converted, output validated           | Writes `<dir>/<component-name>.vue`; with `--replace-originals`, an unambiguous plain registration may also replace `index.js` with a re-export shim. Twig is retained |
+| `partial`          | Converted with `// TODO(sfc-migration)` comments | Writes the `.vue` draft only; `index.js` + twig stay untouched, the component keeps running as before                                                                  |
+| `skipped`          | Structural blocker                               | Writes nothing; the report names the reason                                                                                                                            |
+| `already-migrated` | A `.vue` with the component's name exists        | Writes nothing; the reason says whether it is an earlier draft, a half-migration, or a file this codemod never wrote                                                   |
+| `error`            | The conversion or a write threw                  | Reports what ended up on disk; the run continues and exits `1`                                                                                                         |
 
 Every generated SFC must pass the real build transform (`build/vue-setup-transform`) plus Vue's own
 `compileScript`/`compileTemplate` before it is written — a non-compiling file is never produced.
@@ -78,41 +78,21 @@ destructive path, because only its template stands on its own.
 
 | Class          | Meaning                                                                                                                   | `--write` behaviour                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `register`     | `Component.register('name', () => import('./dir'))` — the plain case, or the inline form below                            | Writes a draft with `--write`; only the unambiguous full path may replace `index.js` with `--replace-originals` |
-| `extend`       | `Component.extend('child', 'parent', () => import('./dir'))` — child of another component, or the inline form below       | Skipped; it renders against bindings its parent declares                                                        |
+| `register`     | `Component.register('name', () => import('./dir'))` — the plain case                                                      | Writes a draft with `--write`; only the unambiguous full path may replace `index.js` with `--replace-originals` |
+| `extend`       | `Component.extend('child', 'parent', () => import('./dir'))` — child of another component                                 | Skipped; it renders against bindings its parent declares                                                        |
 | `override`     | A directory registered through `Component.override('name', () => import('./dir'))` (none today, so the column is omitted) | Skipped; its template patches another component's markup                                                        |
 | `unregistered` | No registration resolves to the directory (helpers, dynamically registered or dead components)                            | Draft only — `index.js` and Twig are kept                                                                       |
 
+Inline `Component.override('name', { … })` configs own no directory and never reach the component
+discovery. They are counted separately and reported as one info line — reporting only, the codemod
+cannot convert them.
+
 ### Inline registrations
 
-Extensions mostly register a component with its options inline, in the component's own `index.js`:
-
-```js
-import template from './swag-foo.html.twig';
-import './swag-foo.scss';
-
-Shopware.Component.register('swag-foo', {
-    template,
-});
-```
-
-Such a call registers the directory of its `index.js` or `index.ts`, and its options are converted as if they were the file's default export.
-It has to be a top-level statement, and the file must have no default export of its own.
-Several inline registrations in one file make the directory ambiguous, so it is skipped.
-
-With `--replace-originals`, a `full` inline registration is replaced by a lazy registration of the SFC:
-
-```js
-Shopware.Component.register('swag-foo', () => import('./swag-foo.vue'));
-```
-
-The rest of the file moves into the SFC's module script, so it no longer runs at plugin boot but when the component is first used.
-This is only safe for imports with bindings, stylesheet imports, and declarations.
-A file that has exports, imports a module only for its side effects, or runs any other statement keeps its `index.js` and gets a draft only (`partial`).
-
-Inline `Component.override('name', { … })` configs own no directory and never reach the component discovery.
-They are counted separately and reported as one info line — reporting only, the codemod cannot convert them.
-Inline `Component.register` and `Component.extend` calls that own no directory are listed by name with the reason: outside an `index.js` or `index.ts`, nested in another statement, or next to a default export.
+An inline `Component.register('name', { … })` or `Component.extend('name', 'parent', { … })` at the top level of an `index.js` or `index.ts` registers that directory, and its options are converted like a default export.
+With `--replace-originals`, a `full` one becomes `Shopware.Component.register('name', () => import('./name.vue'))`, and the rest of the file moves into the SFC's module script, where it runs when the component is first loaded.
+A file with exports, side-effect imports other than stylesheets, or statements other than imports and declarations gets a draft only (`partial`), because that code may have to run at plugin boot.
+Inline `register` and `extend` calls that own no directory are listed by name, with the reason.
 
 ## Component names
 
@@ -288,11 +268,10 @@ the same key on equal terms and the precedence does not change with the conversi
 
 ## What is skipped on purpose
 
-`Component.extend` children, `Component.override` registrations, inline registrations that own no component directory (see above),
-`this.$super`/`this.$parent`, `render()` components, root-level option spreads,
-components whose `name` option differs from their component name,
-components whose registered name neither the directory nor the template filename confirms,
-and mixins no composable covers (see above).
+`Component.extend` children, `Component.override` registrations, `this.$super`/`this.$parent`,
+`render()` components, root-level option spreads, components whose `name` option differs from their
+component name, components whose registered name neither the directory nor the template filename
+confirms, and mixins no composable covers (see above).
 
 Two more are refused because base output cannot express them, and because the markup they would
 produce compiles while rendering something different:

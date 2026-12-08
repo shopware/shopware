@@ -259,6 +259,10 @@ class StateTransitionToolTest extends TestCase
 
         yield 'no json' => ['{nope', 'transitions'];
         yield 'an empty list' => [[], 'Provide at least one transition'];
+        yield 'more transitions than a call takes' => [
+            array_fill(0, StateTransitionTool::MAX_TRANSITIONS + 1, ['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel']),
+            'Got 101 transitions, a call takes at most 100',
+        ];
         yield 'a record that is no object' => [['order'], 'transitions[0]: Expected an object'];
         yield 'no action' => [[['entity' => 'mcp_one_state', 'id' => $id]], '"entity", "id" and "action" are required strings'];
         yield 'an action that is no string' => [[['entity' => 'mcp_one_state', 'id' => $id, 'action' => 5]], 'required strings'];

@@ -29,7 +29,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateIntervalField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\EmailField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -73,6 +72,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterfa
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\DataAbstractionLayer\NumberRangeField;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\_fixtures\NonStorageAwareField;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -389,18 +389,6 @@ class TestEntityWithSkippedFieldsDefinition extends EntityDefinition
             new TranslatedField('translated'),
             new NonStorageAwareField('nonStorageAware'),
         ]);
-    }
-}
-
-/**
- * @internal
- */
-class NonStorageAwareField extends Field
-{
-    protected function getSerializerClass(): string
-    {
-        /** @phpstan-ignore return.type (for test purpose) */
-        return '';
     }
 }
 

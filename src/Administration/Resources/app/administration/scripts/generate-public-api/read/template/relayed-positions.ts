@@ -11,7 +11,7 @@
 import { byCodePoint } from '../../helpers/code-point-order';
 import { FLAG_STATES, inBothStates, mergeStates, perState } from '../../model/flag-states';
 import type { FlagStates } from '../../model/flag-states';
-import { hostPath, isKind } from '../../model/members';
+import { goesOnFromHostPath, hostPath, isKind } from '../../model/members';
 import type { Member } from '../../model/members';
 import type { ComponentUnit } from '../../model/model';
 import { dynamicPositionNote, placeKey, POSITION_PROP, stringLiteral } from './template-members';
@@ -114,7 +114,7 @@ class Relays {
  */
 function placesOf(position: Member<'position'>, routes: Route[], offersOwn: boolean): Member<'position'>[] {
     const ends = routes.filter(
-        (route) => !routes.some((other) => other.suffix === route.suffix && other.host.startsWith(`${route.host}>`)),
+        (route) => !routes.some((other) => other.suffix === route.suffix && goesOnFromHostPath(other.host, route.host)),
     );
     const start: Route = {
         suffix: '',
@@ -149,6 +149,7 @@ function fromDefault(bare: BareHost, relays: Relays): Member<'position'>[] {
         ...bare,
         kind: 'position',
         name: fallback.name,
+        identifier: null,
         markers: [],
         isPrivate: false,
         hostDeprecations: [],

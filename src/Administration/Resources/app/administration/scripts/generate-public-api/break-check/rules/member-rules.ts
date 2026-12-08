@@ -12,11 +12,13 @@ import type { FlagContext } from '../../model/flag-states';
 import {
     CALLABLE_KINDS,
     enclosingNames,
+    goesOnFromHostPath,
     hasSharedNames,
     isKind,
     isSdkKind,
     isTemplateMember,
     KINDS,
+    lastHost,
     lostRouteParameters,
     MEMBER_KINDS,
     memberId,
@@ -24,8 +26,9 @@ import {
     parameterId,
     positionKind,
     propType,
-    renderingHost,
+    renderingHostPath,
     rendersAtIdentifier,
+    startsWithHostPath,
 } from '../../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../../model/members';
 import type { SourceLine } from '../../model/source-line';
@@ -130,7 +133,7 @@ function exampleOf(member: Member, facts: UnitFacts): ElementExample {
         .filter(
             (other) =>
                 other.name.startsWith(member.name) &&
-                other.host.startsWith(`${member.host}>`) &&
+                goesOnFromHostPath(other.host, member.host) &&
                 rendersAtIdentifier(other.host) &&
                 samePlace(member, other),
         )
@@ -206,8 +209,8 @@ function label(kind: MemberKind): string {
 }
 
 /**
- * What a removal policy reads about a removed member besides its name. `renderedBy` are the hosts whose templates
- * render a position that the unit only puts an identifier on, see `relayed-positions.ts`.
+ * What a removal policy reads about a removed member besides its name. `renderedBy` are the hosts that stop
+ * rendering a position although the unit still renders them as before, see `relayed-positions.ts`.
  */
 interface RemovalContext {
     renderedBy?: string[];
@@ -219,8 +222,8 @@ type Removed = RemovalContext & { kind: MemberKind; name: string; rename: string
 /** What a finding about a removed member says, besides what a plugin notices of it, and what announces it. */
 interface RemovalPolicy {
     markers: (member: Pick<Member, 'kind' | 'name'>, facts: UnitFacts) => Marker[];
-    /** What the texts need to know of the member at the base commit. */
-    context?: (member: Pick<Member, 'name'>, base: UnitFacts) => RemovalContext;
+    /** What the texts need to know of the member, which only the base commit has, and of the head commit. */
+    context?: (member: Pick<Member, 'name'>, base: UnitFacts, head: UnitFacts) => RemovalContext;
     /** How the finding says that the member is gone. */
     gone: (removed: Removed) => string;
     /** The comment that the fix adds, as the source of the member writes it. */
@@ -261,20 +264,32 @@ const IN_TEMPLATE: RemovalPolicy = {
  */
 const NAMED_IN_SCRIPT: RemovalPolicy = { ...IN_SCRIPT, gone: goneByName };
 
-/** The hosts whose templates render the places of a position that the unit only puts an identifier on. */
-function renderersOf(position: string, facts: UnitFacts): string[] {
-    const places = facts.members.position.get(position) ?? [];
+/**
+ * The hosts that stop rendering a place of a position although the unit still gives them its identifier, or still
+ * renders them without one. A unit that takes the identifier away or gives it to another host removes the position
+ * itself.
+ */
+function renderersOf(position: string, base: UnitFacts, head: UnitFacts): string[] {
+    const headPlaces = [...head.members.position.values()].flat();
+    const stillGiven = (identifier: string | null, hostPath: string) =>
+        headPlaces.some((place) => place.identifier === identifier && startsWithHostPath(place.host, hostPath));
+    const renderers = (base.members.position.get(position) ?? []).flatMap(({ identifier, host }) => {
+        const hostPath = renderingHostPath(host);
 
-    return [...new Set(places.flatMap(({ host }) => renderingHost(host) ?? []))].sort(byCodePoint);
+        return hostPath !== undefined && stillGiven(identifier, hostPath) ? [lastHost(hostPath)] : [];
+    });
+
+    return [...new Set(renderers)].sort(byCodePoint);
 }
 
 /**
  * A position that a host renders goes away in the template of that host. Every unit that puts an identifier on the
- * host reports it, so the finding names the host, where the change and its marker belong.
+ * host reports it, so the finding names the host, where the change and its marker belong. A position that the unit
+ * removes itself is worded as any member of the template.
  */
 const IN_HOST_TEMPLATE: RemovalPolicy = {
     ...IN_TEMPLATE,
-    context: ({ name }, base) => ({ renderedBy: renderersOf(name, base) }),
+    context: ({ name }, base, head) => ({ renderedBy: renderersOf(name, base, head) }),
     gone: (removed) => {
         const { kind, name, renderedBy = [] } = removed;
 
@@ -392,9 +407,9 @@ const COMING_AND_GOING: Record<
     },
 };
 
-/** Everything of a member besides its name and where it stands. */
+/** Everything of a member besides its name and where it stands. The identifier of a position follows its name. */
 function shapeOf(member: Member): string {
-    return JSON.stringify({ ...member, name: null, at: null, markers: null, states: null });
+    return JSON.stringify({ ...member, name: null, identifier: null, at: null, markers: null, states: null });
 }
 
 /** A new member of the same kind that looks the same is probably the removed one under a new name. */
@@ -438,7 +453,7 @@ function memberMissing(kind: MemberKind): Rule {
                 atBase: removed.at,
                 isGone: true as const,
                 rename: possibleRename(removed, base, head),
-                context: removal.context?.(removed, base) ?? {},
+                context: removal.context?.(removed, base, head) ?? {},
             })),
         texts: ({ name, rename, context }, { flags, states, use }) => {
             const marker = removal.marker(rename, flags);

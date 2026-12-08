@@ -1,0 +1,70 @@
+{% block sw_media_modal_caption_details %}
+<sw-modal
+    class="sw-media-modal-caption-details"
+    variant="small"
+    :title="title"
+    @modal-close="closeModal"
+>
+    {% block sw_media_modal_caption_details_content %}
+    <div class="sw-media-modal-caption-details__content">
+        <div
+            v-if="file"
+            class="sw-media-modal-caption-details__file"
+        >
+            <mt-icon
+                name="regular-closed-captioning"
+                size="20px"
+            />
+            <span class="sw-media-modal-caption-details__file-name">{{ fileName }}</span>
+        </div>
+
+        <mt-select
+            v-model="language"
+            class="sw-media-modal-caption-details__language"
+            hide-clearable-button
+            :label="$t('sw-media.captions.labelLanguage')"
+            :options="languageOptions"
+            :error="languageError"
+        />
+
+        <mt-text-field
+            v-model="label"
+            class="sw-media-modal-caption-details__label"
+            :label="$t('sw-media.captions.detailsModal.labelLabel')"
+            :help-text="$t('sw-media.captions.detailsModal.helpTextLabel')"
+            :placeholder="languageName"
+            :max-length="255"
+        />
+
+        <mt-checkbox
+            v-model:checked="isDefault"
+            class="sw-media-modal-caption-details__default"
+            :label="$t('sw-media.captions.detailsModal.checkboxDefault')"
+        />
+    </div>
+    {% endblock %}
+
+    {% block sw_media_modal_caption_details_footer %}
+    <template #modal-footer>
+        <mt-button
+            class="sw-media-modal-caption-details__cancel"
+            variant="secondary"
+            size="small"
+            @click="closeModal"
+        >
+            {{ $t('global.default.cancel') }}
+        </mt-button>
+        <mt-button
+            class="sw-media-modal-caption-details__save"
+            variant="primary"
+            size="small"
+            :disabled="isLanguageTaken"
+            :is-loading="isSaving"
+            @click="onSave"
+        >
+            {{ $t('global.default.save') }}
+        </mt-button>
+    </template>
+    {% endblock %}
+</sw-modal>
+{% endblock %}

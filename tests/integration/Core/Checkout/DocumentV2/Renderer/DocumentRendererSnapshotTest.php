@@ -463,7 +463,7 @@ class DocumentRendererSnapshotTest extends TestCase
         $cfg = $this->getDemoInvoiceLegacyConfig();
 
         $lineItems = LineItemView::listFromOrder($order);
-        $allowanceCharges = AllowanceChargeView::listFromOrder($order);
+        $allowanceCharges = AllowanceChargeView::listFromOrder($order, $lineItems);
 
         return new InvoiceRenderData(
             typeCode: TypeCode::INVOICE,

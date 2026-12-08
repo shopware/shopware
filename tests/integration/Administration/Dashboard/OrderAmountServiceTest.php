@@ -276,6 +276,31 @@ class OrderAmountServiceTest extends TestCase
             'paid' => false,
         ];
 
+        yield 'Test order is excluded from count and amount, not filter paid' => [
+            'orders' => [
+                self::order(1, '2021-01-01', 20.00, OrderStates::STATE_OPEN),
+                self::order(1, '2021-01-01', 30.00, OrderStates::STATE_OPEN, isTest: true),
+                self::order(1, '2021-01-02', 40.00, OrderStates::STATE_OPEN, isTest: true),
+            ],
+            'expected' => [
+                ['date' => '2021-01-01', 'amount' => 20.00, 'count' => 1],
+            ],
+            'since' => '2021-01-01',
+            'paid' => false,
+        ];
+
+        yield 'Paid test order is excluded from count and amount, filter paid' => [
+            'orders' => [
+                self::order(1, '2021-01-01', 20.00, OrderTransactionStates::STATE_PAID),
+                self::order(1, '2021-01-01', 30.00, OrderTransactionStates::STATE_PAID, isTest: true),
+            ],
+            'expected' => [
+                ['date' => '2021-01-01', 'amount' => 20.00, 'count' => 1],
+            ],
+            'since' => '2021-01-01',
+            'paid' => true,
+        ];
+
         yield 'Multiple orders at same date, different currencies, different states' => [
             'orders' => [
                 self::order(1, '2021-01-01', 20.00, OrderTransactionStates::STATE_PAID),
@@ -298,12 +323,13 @@ class OrderAmountServiceTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private static function order(int $currencyFactor, string $date, float $price, string $stateId): array
+    private static function order(int $currencyFactor, string $date, float $price, string $stateId, bool $isTest = false): array
     {
         return [
             'id' => Uuid::randomBytes(),
             'currency_factor' => $currencyFactor,
             'order_date_time' => $date,
+            'is_test' => (int) $isTest,
             'version_id' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
             'price' => json_encode([
                 'netPrice' => $price,

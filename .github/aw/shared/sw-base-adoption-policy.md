@@ -34,6 +34,7 @@ Never drop a candidate because no observable defect follows from it.
 
 - `required-for-green`: a gate, a generator check or a test enforces the new form after the merge.
 - `adoption`: nothing enforces the new form, or an exemption entry keeps the enforcing gate green.
+  When a gate enforces the new form only on a pull request into the base, say so.
 
 ## Evidence
 
@@ -42,6 +43,8 @@ Every finding carries:
 - the base commit;
 - the base's before and after form, quoted;
 - the branch location as `path:line`, read from the file;
+- the number of owned occurrences of the earlier form, counted by a search;
+- whether adopting the new form changes what the owned code does;
 - the number of base files that still have the earlier form at the range end.
 
 A search with zero results states its scope and one positive control.
@@ -57,7 +60,7 @@ A search with zero results states its scope and one positive control.
 1. First line: head, base, range, commit count, mode.
 2. `required-for-green` findings.
 3. `adoption` findings, at most 15 in the body, the rest counted.
-4. One line per item with another verdict.
+4. Items with another verdict, grouped by class and verdict with a count; a separate line only for an item whose reason differs from its group's.
 
 Word findings neutrally: "the base introduced X in `<sha>`; `path:line` has the earlier form".
 No confidence scores, no reasoning narrative.

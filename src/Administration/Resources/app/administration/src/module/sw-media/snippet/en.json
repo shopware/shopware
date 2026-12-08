@@ -110,6 +110,68 @@
     },
     "sw-media-save-modal": {
       "titleModal": "Save in media"
+    },
+    "captions": {
+      "sectionTitle": "Captions",
+      "buttonAdd": "Add captions",
+      "labelDefault": "Default",
+      "labelLanguage": "Language",
+      "tooltipUnlink": "Unlink {name}",
+      "notificationAdded": "{languages} captions added. | {count} captions added: {languages}.",
+      "notificationSaved": "Captions saved.",
+      "notificationLinked": "{language} captions linked to {video}.",
+      "notificationUnlinked": "{language} captions unlinked.",
+      "notificationUnlinkedFromVideo": "{language} captions unlinked from {video}.",
+      "notificationSaveError": "Captions could not be saved.",
+      "notificationLoadError": "Captions could not be loaded.",
+      "convert": {
+        "title": "Convert to WebVTT?",
+        "text": "Video players only show WebVTT captions. \"{names}\" is a SubRip file. Create a WebVTT copy and link it? The SubRip file stays unchanged. | Video players only show WebVTT captions. These are SubRip files: {names}. Create WebVTT copies and link them? The SubRip files stay unchanged.",
+        "error": "SubRip file could not be converted to WebVTT."
+      },
+      "addModal": {
+        "titleFiles": "Add captions",
+        "titleLanguages": "Choose languages",
+        "placeholderSearch": "Search caption files...",
+        "labelSelect": "Select {name}",
+        "labelLanguageOf": "Language of {name}",
+        "buttonUpload": "Upload files",
+        "buttonNext": "Next",
+        "buttonAdd": "Add captions | Add {count} captions",
+        "missingLanguages": "Choose a language for {count} file. | Choose a language for {count} files.",
+        "emptyTitle": "All caption files are linked",
+        "emptyDescription": "Upload a caption file to add it here.",
+        "emptySearchTitle": "No results for \"{term}\"",
+        "emptySearchDescription": "Try a different search term.",
+        "emptySearchLinked": "Caption files that are linked to a video aren't shown.",
+        "unsupportedFormat": "Selected file \"{name}\" has an unsupported format. Please use one of the following types: VTT, SRT.",
+        "uploadError": "\"{name}\" could not be uploaded.",
+        "uploadFailed": "Caption files could not be uploaded."
+      },
+      "detailsModal": {
+        "title": "{language} captions",
+        "labelLabel": "Label",
+        "helpTextLabel": "Name shoppers see in the captions menu of the video player. Leave empty to show the language.",
+        "checkboxDefault": "Use as default captions",
+        "errorLanguageTaken": "This video already has {language} captions."
+      },
+      "linkedTo": {
+        "sectionTitle": "Linked to",
+        "buttonSelectVideo": "Select video"
+      },
+      "linkModal": {
+        "title": "Link to video",
+        "placeholderSearch": "Search videos...",
+        "labelLanguage": "Caption language",
+        "placeholderLanguage": "Select a language",
+        "buttonLink": "Link to video",
+        "empty": "No videos found"
+      },
+      "preview": {
+        "summary": "{count} caption · Ends at {time} | {count} captions · Ends at {time}",
+        "empty": "This file has no captions.",
+        "unreadable": "This file can't be read."
+      }
     }
   },
   "sw-privileges": {

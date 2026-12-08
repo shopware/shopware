@@ -106,6 +106,8 @@ jobs:
         with:
           test-path: ${{ matrix.test.path }}
           test-testsuite: ${{ matrix.test.testsuite }}
+          # PHPUnit 11 on the PHP 8.2 arm does not know these flags
+          phpunit-options: ${{ matrix.php != '8.2' && '--display-phpunit-notices --fail-on-phpunit-notice' || '' }}
       - name: Upload test results to Codecov
         uses: ./.github/actions/phpunit-upload
         continue-on-error: true

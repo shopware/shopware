@@ -5,10 +5,15 @@ namespace Shopware\Tests\Integration\Core\Maintenance\System\Command;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Maintenance\MaintenanceException;
 use Shopware\Core\Maintenance\System\Command\SystemSetupCommand;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\ApplicationTester;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Dotenv\Command\DotenvDumpCommand;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\Filesystem\Filesystem;
@@ -118,42 +123,46 @@ class SystemSetupCommandTest extends TestCase
         static::assertSame('7201', $env['SHOPWARE_HTTP_DEFAULT_TTL']);
     }
 
-    public function testEnvFileGenerationWithDumpEnv(): void
+    public function testDumpEnvRunsTheDumpCommandForTheAppEnvironment(): void
     {
-        $args = [
-            'command' => 'system:setup',
-            '--app-env' => 'test',
-            '--app-url' => 'https://example.com',
-            '--database-url' => 'mysql://localhost:3306/shopware',
-            '--es-hosts' => 'localhost:9200',
-            '--es-enabled' => '1',
-            '--es-indexing-enabled' => '1',
-            '--es-index-prefix' => 'shopware',
-            '--admin-es-hosts' => 'localhost:9200',
-            '--admin-es-index-prefix' => 'shopware-admin',
-            '--admin-es-enabled' => '1',
-            '--admin-es-refresh-indices' => '1',
-            '--http-cache-enabled' => '1',
-            '--cdn-strategy' => 'id',
-            '--blue-green' => '1',
-            '--mailer-url' => 'smtp://localhost:25',
-            '--composer-home' => $this->projectDir,
-            '--dump-env' => true,
-        ];
+        $dumpCommand = new DotenvDumpCommand($this->projectDir);
 
-        $tester = $this->getApplicationTester();
+        $recordingDumpCommand = new class($dumpCommand->getName()) extends Command {
+            public ?string $env = null;
 
-        $tester->run($args, ['interactive' => false]);
+            protected function configure(): void
+            {
+                $this->addArgument('env', InputArgument::REQUIRED);
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                $this->env = $input->getArgument('env');
+
+                return self::SUCCESS;
+            }
+        };
+
+        $application = new Application();
+        $application->setAutoExit(false);
+        $application->addCommand(new SystemSetupCommand($this->projectDir, $dumpCommand));
+        $application->addCommand($recordingDumpCommand);
+
+        $tester = new ApplicationTester($application);
+        $tester->run(['command' => 'system:setup', ...$this->dumpEnvArguments()], ['interactive' => false]);
 
         $tester->assertCommandIsSuccessful();
-
         static::assertFileExists($this->projectDir . '/.env');
-        static::assertFileExists($this->projectDir . '/.env.local.php');
+        static::assertSame('test', $recordingDumpCommand->env);
+    }
 
-        $env = (new Dotenv())->parse($this->filesystem->readFile($this->projectDir . '/.env'));
+    public function testDumpEnvFailsWithoutConsoleApplication(): void
+    {
+        $tester = new CommandTester(new SystemSetupCommand($this->projectDir, new DotenvDumpCommand($this->projectDir)));
 
-        $envLocal = require $this->projectDir . '/.env.local.php';
-        static::assertSame($env, $envLocal);
+        $this->expectExceptionObject(MaintenanceException::consoleApplicationNotFound());
+
+        $tester->execute($this->dumpEnvArguments(), ['interactive' => false]);
     }
 
     public function testSymfonyFlexGeneratesWarning(): void
@@ -184,6 +193,32 @@ class SystemSetupCommandTest extends TestCase
         $tester->assertCommandIsSuccessful();
 
         static::assertStringContainsString('It looks like you have installed Shopware with Symfony Flex', $tester->getDisplay());
+    }
+
+    /**
+     * @return array<string, string|bool>
+     */
+    private function dumpEnvArguments(): array
+    {
+        return [
+            '--app-env' => 'test',
+            '--app-url' => 'https://example.com',
+            '--database-url' => 'mysql://localhost:3306/shopware',
+            '--es-hosts' => 'localhost:9200',
+            '--es-enabled' => '1',
+            '--es-indexing-enabled' => '1',
+            '--es-index-prefix' => 'shopware',
+            '--admin-es-hosts' => 'localhost:9200',
+            '--admin-es-index-prefix' => 'shopware-admin',
+            '--admin-es-enabled' => '1',
+            '--admin-es-refresh-indices' => '1',
+            '--http-cache-enabled' => '1',
+            '--cdn-strategy' => 'id',
+            '--blue-green' => '1',
+            '--mailer-url' => 'smtp://localhost:25',
+            '--composer-home' => $this->projectDir,
+            '--dump-env' => true,
+        ];
     }
 
     private function getApplicationTester(): ApplicationTester

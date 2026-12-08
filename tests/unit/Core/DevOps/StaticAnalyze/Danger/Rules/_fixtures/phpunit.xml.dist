@@ -5,6 +5,16 @@
             <directory>tests/integration/Core/Framework/Api</directory>
             <directory>tests/integration/Core/Framework/App</directory>
         </testsuite>
+        <testsuite name="core-checkout-batch1">
+            <file>tests/integration/Core/Checkout/BasicOrderProductTest.php</file>
+            <directory>tests/integration/Core/Checkout/Cart</directory>
+        </testsuite>
+        <testsuite name="core-checkout-batch2">
+            <directory>tests/integration/Core/Checkout/Document</directory>
+        </testsuite>
+        <testsuite name="core-content-batch1">
+            <directory>tests/integration/Core/Content/Product</directory>
+        </testsuite>
         <testsuite name="core-others">
             <file>tests/integration/Core/Framework/VersioningTest.php</file>
         </testsuite>

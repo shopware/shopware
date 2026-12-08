@@ -120,12 +120,8 @@ class LayoutRevisionServiceTest extends TestCase
     public function testPublishingInvalidatesTheLayoutCacheAfterTheCommit(): void
     {
         $events = [];
-        $cacheInvalidator = static::createStub(CacheInvalidator::class);
-        $cacheInvalidator->method('invalidate')->willReturnCallback(static function (array $tags) use (&$events): void {
-            $events[] = 'invalidate ' . implode(', ', $tags);
-        });
 
-        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->store($events), $cacheInvalidator, $this->emptyRepository(), $this->passingSeeder(), $this->emptyStyleOptions())
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->store($events), $this->observingCacheInvalidator($events), $this->emptyRepository(), $this->passingSeeder(), $this->emptyStyleOptions())
             ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
 
         static::assertSame('commit', $events[\count($events) - 2]);

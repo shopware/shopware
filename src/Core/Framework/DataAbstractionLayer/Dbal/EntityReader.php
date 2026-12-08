@@ -158,6 +158,29 @@ class EntityReader implements EntityReaderInterface
     }
 
     /**
+     * @param array<string, mixed> $fieldsForPartialLoading
+     *
+     * @return array<string, mixed>
+     */
+    private function addParentIdForInheritedToManyFields(EntityDefinition $definition, array $fieldsForPartialLoading): array
+    {
+        $parentFkField = $definition->getFields()->filterInstance(ParentFkField::class)->first();
+        if ($parentFkField instanceof Field && $this->hasInheritedToManyField($definition, $fieldsForPartialLoading)) {
+            $fieldsForPartialLoading[$parentFkField->getPropertyName()] = [];
+        }
+
+        foreach ($fieldsForPartialLoading as $propertyName => $nestedFields) {
+            $field = $definition->getFields()->get($propertyName);
+
+            if (($field instanceof ManyToOneAssociationField || $field instanceof OneToOneAssociationField) && \is_array($nestedFields) && $nestedFields !== []) {
+                $fieldsForPartialLoading[$propertyName] = $this->addParentIdForInheritedToManyFields($field->getReferenceDefinition(), $nestedFields);
+            }
+        }
+
+        return $fieldsForPartialLoading;
+    }
+
+    /**
      * @param EntityCollection<Entity> $collection
      * @param array<string, mixed> $fieldsForPartialLoading
      *
@@ -183,10 +206,12 @@ class EntityReader implements EntityReaderInterface
         // Do not re-use `$isPartialLoading` here, as this method could be called for associations
         // and only the initial call is relevant for marking the whole read as partial
         if ($fieldsForPartialLoading !== []) {
-            $loadParentId = $context->considerInheritance() && $this->hasInheritedToManyField($definition, $fieldsForPartialLoading);
+            if ($context->considerInheritance()) {
+                $fieldsForPartialLoading = $this->addParentIdForInheritedToManyFields($definition, $fieldsForPartialLoading);
+            }
 
-            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading, $loadParentId) {
-                if ($field->getFlag(PrimaryKey::class) || ($loadParentId && $field instanceof ParentFkField)) {
+            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading) {
+                if ($field->getFlag(PrimaryKey::class)) {
                     $fieldsForPartialLoading[$field->getPropertyName()] = [];
 
                     return true;

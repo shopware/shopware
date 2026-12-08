@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox as TestDoxAttribute;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Metadata\MetadataCollection;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\SavedConfig;
 use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\Subscriber\TestPreparationStartedSubscriber;
@@ -61,6 +62,30 @@ class TestPreparationStartedSubscriberTest extends TestCase
         $subscriber->notify($this->preparationStartedFor(CleanFixture::class, 'testSomething'));
 
         static::assertNull($savedConfig->savedFeatureConfig, 'a non-allowed namespace must not reach the flag-rewriting path');
+    }
+
+    #[TestDoxAttribute('The flags of a previous test that was never finished are restored first')]
+    public function testUnfinishedPreviousTestIsRestored(): void
+    {
+        $originalFeatures = Feature::getRegisteredFeatures();
+        $originalServerVars = $_SERVER;
+
+        $savedConfig = new SavedConfig();
+        $savedConfig->savedFeatureConfig = ['RESTORED_FLAG' => ['default' => true]];
+        $savedConfig->savedServerVars = [...$_SERVER, 'RESTORED_MARKER' => '1'];
+        $subscriber = new TestPreparationStartedSubscriber($savedConfig);
+
+        try {
+            $subscriber->notify($this->preparationStartedFor(CleanFixture::class, 'testSomething'));
+
+            static::assertSame('1', $_SERVER['RESTORED_MARKER']);
+            static::assertArrayHasKey('RESTORED_FLAG', Feature::getRegisteredFeatures());
+            static::assertNull($savedConfig->savedFeatureConfig);
+        } finally {
+            $_SERVER = $originalServerVars;
+            Feature::resetRegisteredFeatures();
+            Feature::registerFeatures($originalFeatures);
+        }
     }
 
     /**

@@ -7,7 +7,6 @@ use PHPUnit\Runner\Extension\Facade;
 use PHPUnit\Runner\Extension\ParameterCollection;
 use PHPUnit\TextUI\Configuration\Configuration;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\Subscriber\TestErroredSubscriber;
 use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\Subscriber\TestFinishedSubscriber;
 use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\Subscriber\TestPreparationStartedSubscriber;
 use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\Subscriber\TestSkippedSubscriber;
@@ -36,8 +35,7 @@ class FeatureFlagExtension implements Extension
         $facade->registerSubscribers(
             new TestPreparationStartedSubscriber($savedConfig),
             new TestFinishedSubscriber($savedConfig),
-            new TestSkippedSubscriber($savedConfig),
-            new TestErroredSubscriber($savedConfig)
+            new TestSkippedSubscriber($savedConfig)
         );
     }
 

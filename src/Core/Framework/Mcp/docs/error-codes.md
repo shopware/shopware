@@ -81,7 +81,7 @@ A tool that wants its own message sends it with a `ToolCallException` or returns
 ## Dry run
 
 A dry run fails with the same error as the write, because the operation is rolled back and the exception is rethrown to the same handler.
-A failed rollback is reported as `tool_error` with the message "Dry-run rollback failed: data may have been persisted."
+A failed rollback is reported as `internal_error` with the message "Dry-run rollback failed: data may have been persisted."
 
 ## Reporting an error
 

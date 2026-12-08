@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Api;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\App\Api\AppJWTGenerateRoute;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\ShopId\ShopId;
@@ -106,5 +107,37 @@ class AppJWTGenerateRouteTest extends TestCase
         static::assertSame($context->getCurrencyId(), $payload['currencyId']);
         static::assertSame($context->getLanguageId(), $payload['languageId']);
         static::assertSame('a6a4063ffda65516983ad40e8dc91db6', $payload['inAppPurchases']);
+        static::assertArrayNotHasKey('testMode', $payload, 'a live checkout carries no test claim');
+    }
+
+    public function testGenerateClaimsTestModeInATestCheckoutWithoutAnyPrivilege(): void
+    {
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider
+            ->method('getShopId')
+            ->willReturn(ShopId::v2('shop-id'));
+
+        $connection = static::createStub(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 'extension-1', 'app_secret' => '454545454545454545454545454544545454545', 'privileges' => '[]']);
+
+        $appJWTGenerateRoute = new AppJWTGenerateRoute(
+            $connection,
+            $shopIdProvider,
+            StaticInAppPurchaseFactory::createWithFeatures(),
+            new NativeClock()
+        );
+
+        $context = Generator::generateSalesChannelContext();
+        $context->addState(CheckoutTestMode::STATE);
+
+        $response = $appJWTGenerateRoute->generate('extension-1', $context);
+        $data = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $parts = explode('.', $data['token']);
+        $payload = json_decode((string) base64_decode($parts[1], true), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertIsArray($payload);
+        static::assertTrue($payload['testMode']);
     }
 }

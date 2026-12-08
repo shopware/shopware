@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\App\Payload;
 
 use GuzzleHttp\Psr7\Request;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
@@ -191,6 +192,11 @@ class AppPayloadServiceHelper
             if ($property instanceof Entity) {
                 $array[$propertyName] = $this->encodeEntity($property);
             }
+        }
+
+        // explicit signal for apps, so they need not rely on how the context states serialize; absent outside test checkouts
+        if ($salesChannelContext->hasState(CheckoutTestMode::STATE)) {
+            $array[CheckoutTestMode::APP_SIGNAL] = true;
         }
 
         return $array;

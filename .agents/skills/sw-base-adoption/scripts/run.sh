@@ -457,16 +457,18 @@ main() {
     parse_args "$@"
     check_tools
     g rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a git work tree: $PWD"
+    WORK=$(mktemp -d)
+    # shellcheck disable=SC2064 # WORK is fixed from here on, so expanding it now is intended
+    trap "rm -rf '$WORK'" EXIT
+
+    resolve_scope
+
+    # Created only after the refs resolved, so a failed run leaves no output directory behind.
     if [[ -z $OUT_DIR ]]; then OUT_DIR=$(mktemp -d); fi
     mkdir -p "$OUT_DIR"
     OUT_DIR=$(cd "$OUT_DIR" && pwd -P)
     cd "$(g rev-parse --show-toplevel)"
-    WORK=$(mktemp -d)
-    # shellcheck disable=SC2064 # WORK is fixed from here on, so expanding it now is intended
-    trap "rm -rf '$WORK'" EXIT
     load_search_excludes
-
-    resolve_scope
     trial_merge
     harvest
     candidates
@@ -738,6 +740,17 @@ teardown() {
     run --separate-stderr "$RUN_SH" --base no-such-ref --out "$BATS_TEST_TMPDIR/out"
     [ "$status" -eq 1 ]
     [[ $stderr == *no-such-ref* ]]
+}
+
+@test "an unknown base ref leaves no output directory behind" {
+    put README.md 'readme'
+    commit_all init
+    local out=$BATS_TEST_TMPDIR/fresh-out
+
+    run --separate-stderr "$RUN_SH" --base no-such-ref --out "$out"
+    [ "$status" -eq 1 ]
+    [[ $stderr == *no-such-ref* ]]
+    [ ! -e "$out" ]
 }
 
 @test "a noop run with an unknown --since ref fails" {

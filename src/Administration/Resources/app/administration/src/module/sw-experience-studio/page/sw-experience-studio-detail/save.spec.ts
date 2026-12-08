@@ -333,14 +333,14 @@ describe('saving a layout through the layout write route', () => {
             expect(service.write.mock.calls[0][0]).toEqual([
                 expect.objectContaining({
                     expectedHeadRevisionId: null,
-                    fields: { name: 'Layout', version: undefined, rootSource: 'category' },
+                    fields: { name: 'Layout', rootSource: 'category' },
                 }),
             ]);
             expect(service.write.mock.calls[1][0]).toEqual([
                 expect.objectContaining({
                     expectedHeadRevisionId: 'written-1',
                     layout: editor.layout.layout,
-                    fields: { name: 'Edited name', version: undefined },
+                    fields: { name: 'Edited name' },
                 }),
             ]);
         },

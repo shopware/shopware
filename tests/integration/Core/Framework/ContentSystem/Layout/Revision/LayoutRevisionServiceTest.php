@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Revision;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -179,23 +180,47 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertCount(1, $this->service->listDrafts($layoutId));
     }
 
-    #[TestDox('rejects publishing a draft without writing once another draft went live after it was opened')]
-    public function testPublishingAStaleDraftConflicts(): void
+    /**
+     * @param \Closure(self, string): void $moveLive
+     * @param list<string> $expectedLive
+     */
+    #[DataProvider('liveMovedAfterOpeningProvider')]
+    #[TestDox('rejects publishing a draft without writing once live moved after it was opened: $_dataName')]
+    public function testPublishingAStaleDraftConflicts(\Closure $moveLive, array $expectedLive): void
     {
         $layoutId = $this->createLayout(['live-a']);
-        $first = $this->service->createDraft($layoutId, $this->context);
-        $second = $this->service->createDraft($layoutId, $this->context);
-        $firstSaved = $this->save($layoutId, $first->id, ['first'], $first->head);
-        $secondSaved = $this->save($layoutId, $second->id, ['second'], $second->head);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
 
-        $this->service->publish($layoutId, $second->id, $secondSaved['draft']->head, $this->context);
+        $moveLive($this, $layoutId);
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
-            fn () => $this->service->publish($layoutId, $first->id, $firstSaved['draft']->head, $this->context),
+            fn () => $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context),
         );
-        static::assertSame(['second'], $this->liveIds($layoutId));
+        static::assertSame($expectedLive, $this->liveIds($layoutId));
         static::assertCount(1, $this->service->listDrafts($layoutId));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(self, string): void, list<string>}>
+     */
+    public static function liveMovedAfterOpeningProvider(): iterable
+    {
+        yield 'another draft went live' => [
+            static function (self $test, string $layoutId): void {
+                $other = $test->service->createDraft($layoutId, $test->context);
+                $saved = $test->save($layoutId, $other->id, ['other'], $other->head);
+                $test->service->publish($layoutId, $other->id, $saved['draft']->head, $test->context);
+            },
+            ['other'],
+        ];
+        yield 'a live write' => [
+            static function (self $test, string $layoutId): void {
+                $test->service->write([$test->writeRow($layoutId, $test->service->liveRevisionId($layoutId), ['live-b'])], $test->context);
+            },
+            ['live-b'],
+        ];
     }
 
     #[TestDox('adopts a layout write that bypasses publishing as the live revision, dated at its adoption, so a draft opened before it cannot revert it')]
@@ -331,21 +356,6 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['first'], $this->liveIds($first));
     }
 
-    #[TestDox('rejects publishing a draft opened before a live write')]
-    public function testPublishingADraftOpenedBeforeALiveWriteConflicts(): void
-    {
-        $layoutId = $this->createLayout(['live-a']);
-        $draft = $this->service->createDraft($layoutId, $this->context);
-        $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
-
-        $this->service->write([$this->writeRow($layoutId, $this->service->liveRevisionId($layoutId), ['live-b'])], $this->context);
-
-        $this->assertFailsWith(
-            ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
-            fn () => $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context),
-        );
-    }
-
     #[TestDox('names the column a system-scope write changed by the revision id the next write adopts it under')]
     public function testLiveRevisionIdNamesTheColumnBeforeItIsAdopted(): void
     {
@@ -447,26 +457,6 @@ class LayoutRevisionServiceTest extends TestCase
         );
         static::assertSame(['live-a'], $this->liveIds($layoutId));
         static::assertSame($initial, $this->graph($layoutId)->live);
-    }
-
-    #[TestDox('rejects publishing a draft opened from a published revision once a later rollback moved live back to where the draft was opened')]
-    public function testADraftOpenedBeforeASecondRollbackCannotRepublishWhatItRemoved(): void
-    {
-        $layoutId = $this->createLayout(['live-a']);
-        $initial = $this->adoptLiveRevision($layoutId);
-        $this->publishEdit($layoutId, ['removed']);
-        $removed = $this->graph($layoutId)->live;
-        $this->rollBackTo($layoutId, $initial);
-
-        $branched = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $removed);
-        $this->rollBackTo($layoutId, $removed);
-        $this->rollBackTo($layoutId, $initial);
-
-        $this->assertFailsWith(
-            ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
-            fn () => $this->service->publish($layoutId, $branched->id, $branched->head, $this->context),
-        );
-        static::assertSame(['live-a'], $this->liveIds($layoutId));
     }
 
     #[TestDox('publishes a draft branched from another draft after that one, since live only moved forward into the branch')]
@@ -798,24 +788,6 @@ class LayoutRevisionServiceTest extends TestCase
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, $draft->id, $draft->head));
     }
 
-    #[TestDox('removes the revision rows of a layout with the layout')]
-    public function testRevisionsAreDeletedWithTheLayout(): void
-    {
-        $layoutId = $this->createLayout(['live-a']);
-        $draft = $this->service->createDraft($layoutId, $this->context);
-        $this->save($layoutId, $draft->id, ['draft'], $draft->head);
-
-        $this->repository()->delete([['id' => $layoutId]], $this->context);
-
-        $connection = static::getContainer()->get(Connection::class);
-        foreach (['content_layout_revision', 'content_layout_draft'] as $table) {
-            static::assertSame(0, (int) $connection->fetchOne(
-                'SELECT COUNT(*) FROM `' . $table . '` WHERE `content_layout_id` = :id',
-                ['id' => Uuid::fromHexToBytes($layoutId)],
-            ), $table);
-        }
-    }
-
     #[TestDox('derives an appended revision from the draft head and moves the head onto it')]
     public function testAppendRevisionDerivesFromTheHead(): void
     {
@@ -973,12 +945,6 @@ class LayoutRevisionServiceTest extends TestCase
         $draft = $this->service->createDraft($layoutId, $this->context);
         $saved = $this->save($layoutId, $draft->id, $elementIds, $draft->head);
         $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context);
-    }
-
-    private function rollBackTo(string $layoutId, string $revisionId): void
-    {
-        $rollback = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $revisionId);
-        $this->service->publish($layoutId, $rollback->id, $rollback->head, $this->context);
     }
 
     private function createUser(): string

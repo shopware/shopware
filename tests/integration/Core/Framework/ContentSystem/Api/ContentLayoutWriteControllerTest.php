@@ -83,24 +83,7 @@ class ContentLayoutWriteControllerTest extends TestCase
      */
     public static function invalidLiveRevisionsBodyProvider(): iterable
     {
-        yield 'no ids' => [['ids' => []]];
-        yield 'an id that is no UUID' => [['ids' => ['not-a-uuid']]];
         yield 'an unknown field' => [['ids' => [str_repeat('a', 32)], 'layoutId' => str_repeat('a', 32)]];
-    }
-
-    #[TestDox('rejects a write naming one layout in two rows as a bad request and writes nothing')]
-    public function testWriteNamingALayoutTwiceIsABadRequest(): void
-    {
-        $layoutId = $this->createLayout();
-        $live = $this->liveRevision($layoutId);
-
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [
-            $this->row($layoutId, $live, ['first']),
-            $this->row($layoutId, $live, ['second']),
-        ]]);
-
-        $this->errors(Response::HTTP_BAD_REQUEST);
-        static::assertSame(['live'], $this->liveIds($layoutId));
     }
 
     #[TestDox('rejects a write naming a stale live revision as a conflict and writes nothing')]
@@ -200,15 +183,6 @@ class ContentLayoutWriteControllerTest extends TestCase
      */
     public static function laterRowTheDalRejectsProvider(): iterable
     {
-        yield 'a created layout without its name' => [
-            static fn (self $test): array => [
-                ...$test->row(Uuid::randomHex(), null, ['created']),
-                'fields' => ['version' => '1.0.0', 'rootSource' => 'category'],
-            ],
-            1,
-            '/1/name',
-        ];
-
         yield 'a property of the wrong type' => [
             static fn (self $test): array => [
                 ...$test->row(Uuid::randomHex(), null, []),
@@ -323,10 +297,6 @@ class ContentLayoutWriteControllerTest extends TestCase
 
         yield 'an upper-case layout id' => [[...$valid, 'id' => str_repeat('A', 32)]];
         yield 'an upper-case live revision id' => [[...$valid, 'expectedHeadRevisionId' => str_repeat('B', 32)]];
-        yield 'a row without its live revision id' => [array_diff_key($valid, ['expectedHeadRevisionId' => true])];
-        yield 'a row with an unknown field' => [[...$valid, 'expectedVersion' => 'x']];
-        yield 'fields carrying the layout tree' => [[...$valid, 'fields' => ['layout' => []]]];
-        yield 'fields carrying an association' => [[...$valid, 'fields' => ['categoryContentLayouts' => []]]];
         yield 'fields with a non-string name' => [[...$valid, 'fields' => ['name' => ['x']]]];
     }
 

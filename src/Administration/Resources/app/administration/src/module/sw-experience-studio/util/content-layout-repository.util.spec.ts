@@ -37,7 +37,6 @@ function createFakeRepository(entity: unknown, readCalls: unknown[][] = []): Rep
             return Promise.resolve([entity]);
         },
         create: () => entity,
-        save: () => Promise.resolve(),
     } as unknown as Repository<'content_layout'>;
 }
 

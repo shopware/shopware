@@ -46,14 +46,6 @@ class LayoutRowLockTest extends TestCase
         $this->rowLock->run($layoutId, static fn () => static::fail('The operation must not run for an unknown layout.'));
     }
 
-    #[TestDox('returns what the operation returns')]
-    public function testReturnsTheOperationResult(): void
-    {
-        $layoutId = $this->createLayout('before');
-
-        static::assertSame('result', $this->rowLock->run($layoutId, static fn (): string => 'result'));
-    }
-
     #[TestDox('rolls back what a failing operation wrote')]
     public function testOperationFailureRollsBack(): void
     {

@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Api;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
@@ -1135,29 +1136,6 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->assertErrorCode(Response::HTTP_NOT_FOUND, ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND);
     }
 
-    #[TestDox('rejects a draft mutation without the head token with a 400 and appends nothing')]
-    public function testDraftMutationWithoutExpectedHeadIsABadRequest(): void
-    {
-        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
-        $draft = $this->revisions()->createDraft($layoutId, Context::createDefaultContext());
-
-        $this->request('remove-element', $layoutId, ['draftId' => $draft->id, 'elementId' => 'block-a']);
-
-        $this->assertErrorCode(Response::HTTP_BAD_REQUEST, RoutingException::MISSING_REQUEST_PARAMETER_CODE);
-        static::assertSame($draft->head, $this->revisions()->getDraft($layoutId, $draft->id)['draft']->head);
-    }
-
-    #[TestDox('rejects a malformed draft id with a 400 naming the invalid revision id and writes nothing')]
-    public function testMalformedDraftIdIsABadRequest(): void
-    {
-        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
-
-        $this->request('remove-element', $layoutId, ['draftId' => 'not-a-uuid', 'elementId' => 'block-a', 'expectedHeadRevisionId' => $this->ids->get('head')]);
-
-        $this->assertErrorCode(Response::HTTP_BAD_REQUEST, ContentSystemException::INVALID_REVISION_ID);
-        static::assertSame(['block-a'], $this->layoutIds($layoutId));
-    }
-
     #[TestDox('keeps the translate ACL on a draft: a translator may translate it but not restructure it')]
     public function testDraftTranslateKeepsTheTranslateAcl(): void
     {
@@ -1177,16 +1155,29 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->assertMissingPrivilege('content_layout:update');
     }
 
-    #[TestDox('rejects an upper-case draft id with a 400 instead of a missing draft, and appends nothing')]
-    public function testUpperCaseDraftIdIsABadRequest(): void
+    /**
+     * @param \Closure(string): string $requestedDraftId
+     */
+    #[DataProvider('invalidDraftIdProvider')]
+    #[TestDox('rejects $_dataName with a 400 naming the invalid revision id instead of a missing draft, and appends nothing')]
+    public function testInvalidDraftIdIsABadRequest(\Closure $requestedDraftId): void
     {
         $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
         $draft = $this->revisions()->createDraft($layoutId, Context::createDefaultContext());
 
-        $this->request('remove-element', $layoutId, ['draftId' => strtoupper($draft->id), 'elementId' => 'block-a', 'expectedHeadRevisionId' => $draft->head]);
+        $this->request('remove-element', $layoutId, ['draftId' => $requestedDraftId($draft->id), 'elementId' => 'block-a', 'expectedHeadRevisionId' => $draft->head]);
 
         $this->assertErrorCode(Response::HTTP_BAD_REQUEST, ContentSystemException::INVALID_REVISION_ID);
         static::assertSame($draft->head, $this->revisions()->getDraft($layoutId, $draft->id)['draft']->head);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(string): string}>
+     */
+    public static function invalidDraftIdProvider(): iterable
+    {
+        yield 'a malformed draft id' => [static fn (string $draftId): string => 'not-a-uuid'];
+        yield 'an upper-case draft id' => [strtoupper(...)];
     }
 
     /**

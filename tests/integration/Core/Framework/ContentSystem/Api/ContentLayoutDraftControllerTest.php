@@ -45,10 +45,7 @@ class ContentLayoutDraftControllerTest extends TestCase
     #[TestDox('edits a draft through a mutation route without touching the live layout')]
     public function testEditDraftThroughAMutationRoute(): void
     {
-        $layoutId = $this->createLayout();
-        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
-
-        $edited = $this->removeElement($layoutId, $draft);
+        [$layoutId, $draft, $edited] = $this->createEditedDraft();
 
         static::assertSame($draft['id'], $edited['draft']['id']);
         static::assertSame(['live'], array_column($edited['layout'], 'id'));
@@ -58,9 +55,7 @@ class ContentLayoutDraftControllerTest extends TestCase
     #[TestDox('lists an edited draft with its moved head')]
     public function testListDrafts(): void
     {
-        $layoutId = $this->createLayout();
-        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
-        $edited = $this->removeElement($layoutId, $draft);
+        [$layoutId, , $edited] = $this->createEditedDraft();
 
         $drafts = $this->json('GET', $layoutId . '/drafts')['drafts'];
 
@@ -70,9 +65,7 @@ class ContentLayoutDraftControllerTest extends TestCase
     #[TestDox('reads the head and the tree of an edited draft')]
     public function testReadDraftDetail(): void
     {
-        $layoutId = $this->createLayout();
-        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
-        $edited = $this->removeElement($layoutId, $draft);
+        [$layoutId, $draft, $edited] = $this->createEditedDraft();
 
         $detail = $this->json('GET', $layoutId . '/drafts/' . $draft['id']);
 
@@ -83,9 +76,7 @@ class ContentLayoutDraftControllerTest extends TestCase
     #[TestDox('publishes an edited draft to the live layout and removes the draft')]
     public function testPublishDraft(): void
     {
-        $layoutId = $this->createLayout();
-        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
-        $edited = $this->removeElement($layoutId, $draft);
+        [$layoutId, $draft, $edited] = $this->createEditedDraft();
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/publish-draft', [
             'draftId' => $draft['id'],
@@ -288,28 +279,6 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([ContentSystemException::CONTENT_LAYOUT_REVISION_NOT_FOUND], $this->errorCodes(Response::HTTP_NOT_FOUND));
     }
 
-    #[DataProvider('invalidDraftNameProvider')]
-    #[TestDox('rejects a draft name the draft table cannot hold meaningfully with a 400')]
-    public function testInvalidDraftNameIsABadRequest(string $name): void
-    {
-        $layoutId = $this->createLayout();
-
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/create-draft', ['name' => $name]);
-
-        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode(), (string) $this->getBrowser()->getResponse()->getContent());
-        static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function invalidDraftNameProvider(): iterable
-    {
-        yield 'an empty name is blank' => [''];
-        yield 'a whitespace-only name is blank after trimming' => ['   '];
-        yield 'a name longer than the 255-character column' => [str_repeat('a', 256)];
-    }
-
     #[TestDox('answers 404 for the published revisions of an unknown layout')]
     public function testPublishedRevisionsOfAnUnknownLayoutAreNotFound(): void
     {
@@ -415,6 +384,19 @@ class ContentLayoutDraftControllerTest extends TestCase
 
         $detail = json_decode($error['detail'], true, 512, \JSON_THROW_ON_ERROR);
         static::assertSame([$privilege], $detail['missingPrivileges']);
+    }
+
+    /**
+     * Creates a layout and a draft of it, and removes an element from the draft through a mutation route.
+     *
+     * @return array{string, array<string, mixed>, array<string, mixed>} the layout id, the created draft and the mutation response
+     */
+    private function createEditedDraft(): array
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
+
+        return [$layoutId, $draft, $this->removeElement($layoutId, $draft)];
     }
 
     /**

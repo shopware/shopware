@@ -14,6 +14,7 @@ use Shopware\Core\Content\Mail\Service\MailSender;
 use Shopware\Core\Content\Mail\Service\MailService;
 use Shopware\Core\Content\Mail\Service\SendMailTemplate;
 use Shopware\Core\Content\Mail\Subscriber\FailedMessageSubscriber;
+use Shopware\Core\Content\Mail\Subscriber\TestOrderMailSubscriber;
 use Shopware\Core\Content\Mail\Telemetry\MailGroupResolver;
 use Shopware\Core\Content\Mail\Telemetry\MailMetricsInstrumentor;
 use Shopware\Core\Content\Mail\Transport\MailerTransportLoader;
@@ -152,5 +153,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(ClockInterface::class),
         ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(TestOrderMailSubscriber::class)
         ->tag('kernel.event_subscriber');
 };

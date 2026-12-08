@@ -32,10 +32,6 @@
     {% set controlAttributes = controlAttributes.without('aria-label') %}
 {% endif %}
 
-{% set groupCVA = cva({
-    base: 'sw-form-select sw-form-field',
-}) %}
-
 {% set selectCVA = cva({
     base: 'sw-form-select__control sw-form-field__control form-select',
     variants: {
@@ -47,7 +43,7 @@
 }) %}
 
 {% set attributeDefaults = {
-    class: groupCVA.apply({}),
+    class: 'sw-form-select sw-form-field',
     'data-violation-path': violationPath is not null ? violationPath : false,
 } %}
 

@@ -2,6 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 // Import order is load-bearing: the `shopware` mock installs `globalThis.Shopware`, and the real
 // component module imported after it installs the `ShopwareComponent` the component below extends.
 import { Shopware } from 'shopware';
+import {
+    addInterceptionTask,
+    cancelInterception,
+    deferred,
+    intercept,
+    resetInterceptions,
+} from 'shopware-test-utils';
 import 'src/component-system/component';
 import PageLoadingIndicatorUtil from 'src/utility/loading-indicator/page-loading-indicator.util';
 import VariantSelection from './VariantSelection';
@@ -20,10 +27,6 @@ describe('views/components/Sw/Product/VariantSelection', () => {
         const switchedInput = form.querySelector('input[value="blue"]');
         switchedInput.checked = true;
         switchedInput.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    function interceptPreChange(interceptor) {
-        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => interceptor(payload));
     }
 
     beforeEach(() => {
@@ -61,6 +64,7 @@ describe('views/components/Sw/Product/VariantSelection', () => {
     });
 
     afterEach(() => {
+        resetInterceptions();
         component.destroy();
         document.body.innerHTML = '';
         window.focusHandler = undefined;
@@ -109,7 +113,7 @@ describe('views/components/Sw/Product/VariantSelection', () => {
     });
 
     test('navigates to the url an interceptor sets', async () => {
-        interceptPreChange((data) => ({ ...data, url: '/detail/variant?plan=monthly' }));
+        intercept('VariantSelection:PreChange', (data) => ({ ...data, url: '/detail/variant?plan=monthly' }));
 
         selectBlue();
 
@@ -118,7 +122,7 @@ describe('views/components/Sw/Product/VariantSelection', () => {
 
     test('leaves the navigation to an interceptor that cancels it', async () => {
         const error = vi.spyOn(console, 'error');
-        interceptPreChange((data) => ({ ...data, cancel: true }));
+        cancelInterception('VariantSelection:PreChange');
 
         selectBlue();
 
@@ -129,33 +133,23 @@ describe('views/components/Sw/Product/VariantSelection', () => {
     });
 
     test('waits for the tasks of the interceptors before navigating', async () => {
-        let finishTask;
-        interceptPreChange((data) => {
-            data.tasks.push(new Promise((resolve) => {
-                finishTask = resolve;
-            }));
-
-            return data;
-        });
+        const task = deferred();
+        addInterceptionTask('VariantSelection:PreChange', () => task.promise);
 
         selectBlue();
-        await vi.waitFor(() => expect(finishTask).toBeTypeOf('function'));
+        await vi.waitFor(() => expect(Shopware.emitCancelableInterception).toHaveBeenCalled());
 
         expect(redirectToVariant).not.toHaveBeenCalled();
         expect(Shopware.emit).not.toHaveBeenCalledWith('VariantSelection:Change', expect.anything());
 
-        finishTask();
+        task.resolve();
 
         await vi.waitFor(() => expect(redirectToVariant).toHaveBeenCalledWith('/detail/variant'));
     });
 
     test('removes the loading indicator without navigating when a task of the interceptors fails', async () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-        interceptPreChange((data) => {
-            data.tasks.push(Promise.reject(new Error('plan unavailable')));
-
-            return data;
-        });
+        addInterceptionTask('VariantSelection:PreChange', () => Promise.reject(new Error('plan unavailable')));
 
         selectBlue();
 

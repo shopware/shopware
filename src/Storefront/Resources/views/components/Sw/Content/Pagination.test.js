@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the component below extends as a bare global while its own module is evaluated.
 import { Shopware } from 'shopware';
+import { intercept, mount, resetInterceptions } from 'shopware-test-utils';
 import Pagination from './Pagination';
 
 function createPagination(options = {}) {
@@ -14,9 +15,7 @@ function createPagination(options = {}) {
     `;
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new Pagination(el, { elementId: 'listing', scope: 'product', ...options });
-    component.init();
+    const component = mount(Pagination, el, { elementId: 'listing', scope: 'product', ...options });
 
     return { component, el };
 }
@@ -28,7 +27,7 @@ describe('Sw:Content:Pagination', () => {
 
     afterEach(() => {
         document.body.replaceChildren();
-        Shopware.emitInterception.mockImplementation((_eventName, payload) => payload);
+        resetInterceptions();
     });
 
     it('reports the selected page together with the element it belongs to', () => {
@@ -47,7 +46,7 @@ describe('Sw:Content:Pagination', () => {
 
     it('lets an interceptor change the page', () => {
         const { component, el } = createPagination();
-        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => ({ ...payload, page: 1 }));
+        intercept('Pagination:PreChange', (payload) => ({ ...payload, page: 1 }));
 
         el.querySelector('[data-page="2"]').click();
 

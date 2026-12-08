@@ -2,28 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the components below extend as a bare global while their own module is evaluated.
 import { Shopware } from 'shopware';
+import { listener, mount, spyOnPushState } from 'shopware-test-utils';
 import ProductReviews from './Reviews';
 import ProductReviewFilters from './ReviewFilters';
 import ProductReviewForm from './ReviewForm';
-
-function listener(eventName) {
-    return Shopware.on.mock.calls.find(([name]) => name === eventName)[1];
-}
 
 function createReviews() {
     const el = document.createElement('section');
     el.dataset.elementId = 'reviews';
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new ProductReviews(el, {
+    return mount(ProductReviews, el, {
         contentUrl: '/content/product/p1?elementId=reviews',
         productId: 'p1',
         elementId: 'reviews',
     });
-    component.init();
-
-    return component;
 }
 
 function createReviewFilters() {
@@ -34,10 +27,7 @@ function createReviewFilters() {
     `;
     document.body.append(el);
 
-    const component = new ProductReviewFilters(el, { productId: 'p1' });
-    component.init();
-
-    return { component, el };
+    return { component: mount(ProductReviewFilters, el, { productId: 'p1' }), el };
 }
 
 describe('Sw:Product:Reviews', () => {
@@ -45,7 +35,7 @@ describe('Sw:Product:Reviews', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+        spyOnPushState();
         fetchReviews = vi.fn().mockResolvedValue({ text: async () => '<section data-element-id="reviews"></section>' });
         vi.stubGlobal('fetch', fetchReviews);
     });
@@ -107,8 +97,7 @@ describe('Sw:Product:Reviews', () => {
         const el = document.createElement('section');
         el.innerHTML = '<form class="sw-product-review-form__form"><input name="id"></form>';
         document.body.append(el);
-        const component = new ProductReviewForm(el, { productId: 'p1' });
-        component.init();
+        const component = mount(ProductReviewForm, el, { productId: 'p1' });
         const form = el.querySelector('form');
 
         listener('Form:Response')({ form, payload: { id: 'review-1' } });

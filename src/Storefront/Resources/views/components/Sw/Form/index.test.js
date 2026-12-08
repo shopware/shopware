@@ -2,6 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the component below extends as a bare global while its own module is evaluated.
 import { Shopware } from 'shopware';
+import {
+    addInterceptionTask,
+    cancelInterception,
+    deferred,
+    intercept,
+    mount,
+    resetInterceptions,
+} from 'shopware-test-utils';
 import Form from './index';
 
 function htmlResponse(body, { ok = true, status = 200 } = {}) {
@@ -35,9 +43,7 @@ function createForm(innerHtml, options = {}, attributes = {}) {
         ${innerHtml}`;
     document.body.appendChild(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new Form(el, { ...Form.options, ...options });
-    component.init();
+    const component = mount(Form, el, { ...Form.options, ...options });
 
     return { component, el };
 }
@@ -94,7 +100,7 @@ describe('Sw:Form', () => {
 
         Shopware.emit.mockClear();
         Shopware.emitInterception.mockClear();
-        Shopware.emitInterception.mockImplementation((_event, payload) => payload);
+        resetInterceptions();
         Shopware.serializeForm.mockImplementation(form => new FormData(form));
     });
 
@@ -180,17 +186,10 @@ describe('Sw:Form', () => {
     it('waits for every pre-submit task and sends what they wrote in one request', async () => {
         const { el } = createForm(field('title'), { ajax: true });
 
-        let releaseToken;
-        Shopware.emitInterception.mockImplementation((event, payload) => {
-            if (event === 'Form:PreSubmit') {
-                payload.tasks.push(new Promise((resolve) => {
-                    releaseToken = () => {
-                        appendHidden(el, '_grecaptcha_v3', 'token-from-task');
-                        resolve();
-                    };
-                }));
-                payload.tasks.push(Promise.resolve().then(() => appendHidden(el, 'second', 'b')));
-            }
+        const token = deferred();
+        intercept('Form:PreSubmit', (payload) => {
+            payload.tasks.push(token.promise.then(() => appendHidden(el, '_grecaptcha_v3', 'token-from-task')));
+            payload.tasks.push(Promise.resolve().then(() => appendHidden(el, 'second', 'b')));
 
             return payload;
         });
@@ -200,7 +199,7 @@ describe('Sw:Form', () => {
         await Promise.resolve();
         expect(window.fetch).not.toHaveBeenCalled();
 
-        releaseToken();
+        token.resolve();
 
         await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
         expect(window.fetch.mock.calls[0][1].body.get('_grecaptcha_v3')).toBe('token-from-task');
@@ -210,9 +209,7 @@ describe('Sw:Form', () => {
     it('reports an error instead of sending when an interceptor replaces the tasks instead of pushing onto them', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const { el } = createForm(field('title'), { ajax: true });
-        Shopware.emitInterception.mockImplementation((event, payload) => (
-            event === 'Form:PreSubmit' ? { ...payload, tasks: Promise.resolve() } : payload
-        ));
+        intercept('Form:PreSubmit', (payload) => ({ ...payload, tasks: Promise.resolve() }));
 
         submit(el);
 
@@ -223,11 +220,9 @@ describe('Sw:Form', () => {
     it('lets an interceptor change the request right before it is sent', async () => {
         const { el } = createForm(field('title'), { ajax: true });
 
-        Shopware.emitInterception.mockImplementation((event, payload) => {
-            if (event === 'Form:BeforeRequest') {
-                payload.action = '/intercepted';
-                payload.formData.append('extra', 'value');
-            }
+        intercept('Form:BeforeRequest', (payload) => {
+            payload.action = '/intercepted';
+            payload.formData.append('extra', 'value');
 
             return payload;
         });
@@ -524,7 +519,7 @@ describe('Sw:Form', () => {
     it('stops the submission when an interceptor cancels it, and stays ready for the next one', async () => {
         const { el } = createForm(`${field('title')}<button type="submit">Save</button>`, { ajax: true });
 
-        Shopware.emitInterception.mockImplementationOnce((_event, payload) => ({ ...payload, cancel: true }));
+        cancelInterception('Form:PreSubmit');
 
         const notPrevented = submit(el);
 
@@ -532,6 +527,7 @@ describe('Sw:Form', () => {
         expect(window.fetch).not.toHaveBeenCalled();
         expect(el.querySelector('button').hasAttribute('aria-disabled')).toBe(false);
 
+        resetInterceptions();
         submit(el);
 
         await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
@@ -542,11 +538,7 @@ describe('Sw:Form', () => {
 
         const { el } = createForm(`${field('title')}<button type="submit">Save</button>`, { ajax: true });
 
-        Shopware.emitInterception.mockImplementationOnce((_event, payload) => {
-            payload.tasks.push(Promise.reject(new Error('captcha refused')));
-
-            return payload;
-        });
+        addInterceptionTask('Form:PreSubmit', () => Promise.reject(new Error('captcha refused')));
 
         submit(el);
 
@@ -559,6 +551,7 @@ describe('Sw:Form', () => {
         expect(el.querySelector('button').hasAttribute('aria-disabled')).toBe(false);
         expect(el.hasAttribute('aria-busy')).toBe(false);
 
+        resetInterceptions();
         submit(el);
         await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
     });

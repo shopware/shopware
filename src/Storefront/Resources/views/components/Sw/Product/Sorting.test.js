@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the component below extends as a bare global while its own module is evaluated.
 import { Shopware } from 'shopware';
+import { mount } from 'shopware-test-utils';
 import FilterSorting from './Sorting';
 
 function createSorting() {
@@ -9,9 +10,7 @@ function createSorting() {
     el.innerHTML = '<option value="name-asc" selected></option><option value="price-desc"></option>';
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new FilterSorting(el, { elementId: 'listing' });
-    component.init();
+    const component = mount(FilterSorting, el, { elementId: 'listing' });
 
     return { component, el };
 }

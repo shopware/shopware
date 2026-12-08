@@ -2,6 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the component below extends as a bare global while its own module is evaluated.
 import { Shopware } from 'shopware';
+import {
+    addInterceptionTask,
+    cancelInterception,
+    deferred,
+    intercept,
+    listener,
+    mount,
+    resetInterceptions,
+    spyOnPushState,
+} from 'shopware-test-utils';
 import ProductListing from './Listing';
 
 const freshListing = '<div data-element-id="listing" class="sw-product-listing"><p class="fresh">Fresh</p></div>';
@@ -12,27 +22,13 @@ function createListing() {
     el.className = 'sw-product-listing';
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const listing = new ProductListing(el, { contentUrl: '/content/category/test?elementId=listing', elementId: 'listing' });
-    listing.init();
-
-    return listing;
-}
-
-function listener(eventName) {
-    return Shopware.on.mock.calls.find(([name]) => name === eventName)[1];
+    return mount(ProductListing, el, { contentUrl: '/content/category/test?elementId=listing', elementId: 'listing' });
 }
 
 function requestedParams(fetchMock) {
     const [url] = fetchMock.mock.calls[0];
 
     return Object.fromEntries(url.searchParams);
-}
-
-function interceptPreLoad(interceptor) {
-    Shopware.emitInterception.mockImplementation((eventName, payload) => (
-        eventName === 'Listing:PreLoad' ? interceptor(payload) : payload
-    ));
 }
 
 describe('Sw:Product:Listing', () => {
@@ -42,7 +38,7 @@ describe('Sw:Product:Listing', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         window.location.search = '?order=name-asc';
-        pushState = vi.spyOn(window.history, 'pushState');
+        pushState = spyOnPushState();
         fetchMock = vi.fn().mockResolvedValue({ text: async () => freshListing });
         vi.stubGlobal('fetch', fetchMock);
     });
@@ -50,7 +46,7 @@ describe('Sw:Product:Listing', () => {
     afterEach(() => {
         document.body.replaceChildren();
         window.location.search = '';
-        Shopware.emitInterception.mockImplementation((_eventName, payload) => payload);
+        resetInterceptions();
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
@@ -84,7 +80,7 @@ describe('Sw:Product:Listing', () => {
 
     it('sends the parameters an interceptor adds, without writing them to the browser history', async () => {
         createListing();
-        interceptPreLoad((data) => {
+        intercept('Listing:PreLoad', (data) => {
             data.params.campaign = 'winter';
 
             return data;
@@ -101,7 +97,7 @@ describe('Sw:Product:Listing', () => {
     it('leaves the loading to an interceptor that cancels it', async () => {
         const error = vi.spyOn(console, 'error');
         const listing = createListing();
-        interceptPreLoad((data) => ({ ...data, cancel: true }));
+        cancelInterception('Listing:PreLoad');
 
         await listing.fetchListing();
 
@@ -112,19 +108,17 @@ describe('Sw:Product:Listing', () => {
 
     it('drops the loading state of an older load when an interceptor cancels the newer one', async () => {
         const listing = createListing();
-        let respond;
-        fetchMock.mockReturnValueOnce(new Promise((resolve) => {
-            respond = resolve;
-        }));
+        const response = deferred();
+        fetchMock.mockReturnValueOnce(response.promise);
 
         const olderLoad = listing.fetchListing();
         await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
         listing.activeParams.p = '2';
-        interceptPreLoad((data) => ({ ...data, cancel: true }));
+        cancelInterception('Listing:PreLoad');
         await listing.fetchListing();
 
-        respond({ text: async () => freshListing });
+        response.resolve({ text: async () => freshListing });
         await olderLoad;
 
         expect(listing.el.isConnected).toBe(true);
@@ -133,14 +127,8 @@ describe('Sw:Product:Listing', () => {
 
     it('waits for the tasks of the interceptors before loading', async () => {
         const listing = createListing();
-        let finishTask;
-        interceptPreLoad((data) => {
-            data.tasks.push(new Promise((resolve) => {
-                finishTask = resolve;
-            }));
-
-            return data;
-        });
+        const task = deferred();
+        addInterceptionTask('Listing:PreLoad', () => task.promise);
 
         const loading = listing.fetchListing();
         await Promise.resolve();
@@ -148,7 +136,7 @@ describe('Sw:Product:Listing', () => {
         expect(fetchMock).not.toHaveBeenCalled();
         expect(listing.el.classList.contains('is--loading')).toBe(true);
 
-        finishTask();
+        task.resolve();
         await loading;
 
         expect(fetchMock).toHaveBeenCalledOnce();
@@ -171,11 +159,7 @@ describe('Sw:Product:Listing', () => {
     it('drops its loading state without loading when a task of the interceptors fails', async () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         const listing = createListing();
-        interceptPreLoad((data) => {
-            data.tasks.push(Promise.reject(new Error('campaign unavailable')));
-
-            return data;
-        });
+        addInterceptionTask('Listing:PreLoad', () => Promise.reject(new Error('campaign unavailable')));
 
         await listing.fetchListing();
 

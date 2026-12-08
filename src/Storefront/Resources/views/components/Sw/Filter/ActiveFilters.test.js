@@ -2,23 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the components below extend as a bare global while their own module is evaluated.
 import { Shopware } from 'shopware';
+import { listener, mount } from 'shopware-test-utils';
 import ActiveFilters from './ActiveFilters';
 import FilterItem from './Item';
-
-function listener(eventName) {
-    return Shopware.on.mock.calls.find(([name]) => name === eventName)[1];
-}
 
 function createActiveFilters() {
     const el = document.createElement('div');
     el.innerHTML = '<button class="sw-active-filters__btn-reset-all is--hidden"></button>';
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new ActiveFilters(el);
-    component.init();
-
-    return { component, el };
+    return { component: mount(ActiveFilters, el), el };
 }
 
 describe('Sw:Filter:ActiveFilters', () => {
@@ -78,8 +71,7 @@ describe('Sw:Filter:Item', () => {
     it('stops updating its badge when destroyed', () => {
         const el = document.createElement('div');
         el.innerHTML = '<div class="sw-filter"></div><span class="sw-filter-item__count is--hidden"></span>';
-        const component = new FilterItem(el);
-        component.init();
+        const component = mount(FilterItem, el);
         const updateBadge = (content) => el.querySelector('.sw-filter').dispatchEvent(new CustomEvent('Filter:UpdateBadge', { detail: { content } }));
 
         updateBadge('2');

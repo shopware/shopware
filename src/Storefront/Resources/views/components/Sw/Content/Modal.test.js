@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the component below extends as a bare global while its own module is evaluated.
 import 'shopware';
+import { mount } from 'shopware-test-utils';
 import Modal from './Modal';
 
 describe('Sw:Content:Modal', () => {
@@ -17,9 +18,7 @@ describe('Sw:Content:Modal', () => {
         el.innerHTML = '<h5 class="sw-modal__title">Title</h5><div class="sw-modal__body">Initial</div>';
         document.body.append(el);
 
-        // The `ShopwareComponent` test double does not call `init()` from its constructor.
-        const component = new Modal(el, { ajaxUrl: '/widgets/content' });
-        component.init();
+        const component = mount(Modal, el, { ajaxUrl: '/widgets/content' });
         component.destroy();
 
         el.dispatchEvent(new Event('show.bs.modal'));
@@ -31,8 +30,7 @@ describe('Sw:Content:Modal', () => {
 
     it('can be destroyed without remote content', () => {
         const el = document.createElement('div');
-        const component = new Modal(el, { ajaxUrl: null });
-        component.init();
+        const component = mount(Modal, el, { ajaxUrl: null });
 
         expect(() => component.destroy()).not.toThrow();
     });

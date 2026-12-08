@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that both components below extend as a bare global while their own module is evaluated.
 import { Shopware } from 'shopware';
+import { mount, spyOnPushState } from 'shopware-test-utils';
 import LayoutSwitch from './LayoutSwitch';
 import ProductListing from './Listing';
 
@@ -11,9 +12,7 @@ function createLayoutSwitch() {
     const el = document.createElement('div');
     el.innerHTML = '<button data-layout="horizontal"></button><button data-layout="default"></button>';
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new LayoutSwitch(el, { elementId: 'listing' });
-    component.init();
+    const component = mount(LayoutSwitch, el, { elementId: 'listing' });
 
     return { component, horizontalButton: el.querySelector('[data-layout="horizontal"]') };
 }
@@ -34,11 +33,7 @@ function createProductListing() {
     `;
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const listing = new ProductListing(el, { contentUrl: '/content/category/test?elementId=listing', elementId: 'listing' });
-    listing.init();
-
-    return listing;
+    return mount(ProductListing, el, { contentUrl: '/content/category/test?elementId=listing', elementId: 'listing' });
 }
 
 function lastPushedParams(pushState) {
@@ -93,7 +88,7 @@ describe('Sw:Product:LayoutSwitch', () => {
         ['default', 'repeat(4, minmax(0, 1fr))'],
     ])('replaces the grid when switching to the %s presentation', async (layout, tracks) => {
         window.location.search = '?layout=legacy&order=name-asc&p=2';
-        const pushState = vi.spyOn(window.history, 'pushState');
+        const pushState = spyOnPushState();
         const fetchListing = vi.fn().mockResolvedValue({
             text: async () => `
                 <div data-element-id="listing">

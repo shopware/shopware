@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shopware } from 'shopware';
+import {
+    addInterceptionTask,
+    cancelInterception,
+    deferred,
+    listener,
+    mount,
+    resetInterceptions,
+} from 'shopware-test-utils';
 import BuyButton from './BuyButton';
 
 const formMarkup = `
@@ -14,11 +22,7 @@ const formMarkup = `
 const selectorMarkup = '<input type="number" name="lineItems[1][quantity]" value="5" form="product-buy-form-1">';
 
 function createComponent() {
-    // The `shopware` test mock does not read `data-component-options`.
-    const component = new BuyButton(document.getElementById('product-buy-form-1'), { productId: '1' });
-    component.init();
-
-    return component;
+    return mount(BuyButton, document.getElementById('product-buy-form-1'), { productId: '1' });
 }
 
 function fallback() {
@@ -29,10 +33,6 @@ function submit() {
     document.getElementById('product-buy-form-1').dispatchEvent(new Event('submit', { cancelable: true }));
 }
 
-function listener(eventName) {
-    return Shopware.on.mock.calls.find(([name]) => name === eventName)[1];
-}
-
 describe('Sw:Product:BuyButton', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -40,6 +40,7 @@ describe('Sw:Product:BuyButton', () => {
     });
 
     afterEach(() => {
+        resetInterceptions();
         vi.restoreAllMocks();
         document.body.innerHTML = '';
     });
@@ -98,7 +99,7 @@ describe('Sw:Product:BuyButton', () => {
     it('stops the submit when an interceptor cancels it', () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();
-        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => ({ ...payload, cancel: true }));
+        cancelInterception('BuyButton:PreSubmit');
         // A listener that throws submits nothing either, so the test also has to see that nothing was thrown.
         const errors = [];
         const onError = (event) => {
@@ -139,16 +140,10 @@ describe('Sw:Product:BuyButton', () => {
         const component = createComponent();
         const formData = new FormData();
         Shopware.serializeForm.mockReturnValueOnce(formData);
-        let finishTask;
-        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => {
-            payload.tasks.push(new Promise((resolve) => {
-                finishTask = resolve;
-            }).then(() => {
-                payload.formData.set('configurationId', 'c1');
-            }));
-
-            return payload;
-        });
+        const task = deferred();
+        addInterceptionTask('BuyButton:PreSubmit', (payload) => task.promise.then(() => {
+            payload.formData.set('configurationId', 'c1');
+        }));
 
         submit();
         // A second click while the tasks run must not add the product twice.
@@ -157,7 +152,7 @@ describe('Sw:Product:BuyButton', () => {
 
         expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
 
-        finishTask();
+        task.resolve();
 
         await vi.waitFor(() => expect(window.PluginManager.callPluginMethod).toHaveBeenCalledOnce());
         expect(formData.get('configurationId')).toBe('c1');
@@ -169,11 +164,7 @@ describe('Sw:Product:BuyButton', () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => {
-            payload.tasks.push(Promise.reject(new Error('configuration invalid')));
-
-            return payload;
-        });
+        addInterceptionTask('BuyButton:PreSubmit', () => Promise.reject(new Error('configuration invalid')));
 
         submit();
 
@@ -181,6 +172,7 @@ describe('Sw:Product:BuyButton', () => {
         expect(Shopware.emit).not.toHaveBeenCalledWith('BuyButton:Submit', expect.anything());
         expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
 
+        resetInterceptions();
         submit();
 
         expect(window.PluginManager.callPluginMethod).toHaveBeenCalledOnce();

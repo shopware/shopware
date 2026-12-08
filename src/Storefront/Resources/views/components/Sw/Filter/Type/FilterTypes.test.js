@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the components below extend as a bare global while their own module is evaluated.
-import { Shopware } from 'shopware';
+import { Shopware, ShopwareComponent as ShopwareComponentDouble } from 'shopware';
+import { mount } from 'shopware-test-utils';
 import BooleanFilter from './BooleanFilter';
 import MultiSelectFilter from './MultiSelectFilter';
 import RangeFilter from './RangeFilter';
@@ -60,11 +61,7 @@ function createFilter(name) {
     el.innerHTML = markup;
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new Component(el);
-    // The test double's `debounce()` calls at once; the real one keeps the delay of the range filter.
-    component.debounce = ShopwareComponent.prototype.debounce;
-    component.init();
+    const component = mount(Component, el);
 
     return { component, el };
 }
@@ -78,9 +75,12 @@ describe('Sw:Filter:Type', () => {
         vi.clearAllMocks();
         vi.useFakeTimers();
         window.location.search = '';
+        // The test double's `debounce()` calls at once; the real one keeps the delay of the range filter.
+        vi.spyOn(ShopwareComponentDouble.prototype, 'debounce').mockImplementation(ShopwareComponent.prototype.debounce);
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         vi.useRealTimers();
         document.body.replaceChildren();
     });

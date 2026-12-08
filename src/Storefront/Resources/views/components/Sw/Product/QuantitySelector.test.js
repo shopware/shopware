@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shopware } from 'shopware';
+import { mount } from 'shopware-test-utils';
 import ProductQuantitySelector from './QuantitySelector';
 
 function createSelector({ value = 1, min = 1, max = 10, step = 1, purchaseLimitUrl = null } = {}) {
@@ -23,10 +24,7 @@ function createSelector({ value = 1, min = 1, max = 10, step = 1, purchaseLimitU
 }
 
 function createComponent(element, options = {}) {
-    const component = new ProductQuantitySelector(element, options);
-    component.init();
-
-    return component;
+    return mount(ProductQuantitySelector, element, options);
 }
 
 const flushPromises = () => Promise.resolve().then(() => Promise.resolve());

@@ -33,7 +33,7 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
 
     .sw-product-variants-overview__data-grid {
         .sw-data-grid__wrapper {
-            max-height: calc(#{$base-size} + var(--scale-size-40) * 5 + var(--scale-size-20));
+            max-height: calc(#{$base-size} + var(--scale-size-40) * 12 + var(--scale-size-20));
         }
 
         a.sw-product-variants-overview__variation-link {

@@ -174,7 +174,7 @@ methods
 blocks
   sw_sales_channel_detail_base
     sw_sales_channel_detail_agentic_commerce_tracking  [after v-if]
-    sw_sales_channel_detail_base_general
+    sw_sales_channel_detail_base_general  [after v-if]
       sw_sales_channel_detail_base_disabled_countries_warning  [after v-if]
       sw_sales_channel_detail_base_general_input_business_time_zone  [after v-if]
       sw_sales_channel_detail_base_general_input_countries  [after v-if]
@@ -230,6 +230,7 @@ blocks
       sw_sales_channel_detail_base_options_status_description
       sw_sales_channel_detail_base_settings_link
       sw_sales_channel_detail_base_status_input_active
+    sw_sales_channel_detail_base_test_mode
     sw_sales_channel_detail_custom_field_sets  [after v-if]
     sw_sales_channel_shipping_payment  [after v-if]
       sw_sales_channel_detail_base_disabled_payments_methods_warning

@@ -12322,6 +12322,7 @@
                 "sw_sales_channel_detail_base_product_comparison_input_generate_key",
                 "sw_sales_channel_detail_base_settings_link",
                 "sw_sales_channel_detail_base_status_input_active",
+                "sw_sales_channel_detail_base_test_mode",
                 "sw_sales_channel_detail_custom_field_sets",
                 "sw_sales_channel_detail_product_comparison_template_modal",
                 "sw_sales_channel_detail_product_comparison_template_modal_notification",
@@ -12470,6 +12471,7 @@
                 "sw_sales_channel_detail_base_product_comparison_input_generate_key",
                 "sw_sales_channel_detail_base_settings_link",
                 "sw_sales_channel_detail_base_status_input_active",
+                "sw_sales_channel_detail_base_test_mode",
                 "sw_sales_channel_detail_custom_field_sets",
                 "sw_sales_channel_detail_options_delete_modal_abort",
                 "sw_sales_channel_detail_options_delete_modal_confirm",
@@ -12593,6 +12595,17 @@
                 "sw_sales_channel_detail_products_listing_delete_action",
                 "sw_sales_channel_detail_products_listing_pagination",
                 "sw_sales_channel_detail_products_listing_select_item_checkbox"
+            ]
+        },
+        "sw-sales-channel-detail-test-mode": {
+            "file": "module/sw-sales-channel/component/sw-sales-channel-detail-test-mode",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_sales_channel_detail_test_mode",
+                "sw_sales_channel_detail_test_mode_button_open",
+                "sw_sales_channel_detail_test_mode_description",
+                "sw_sales_channel_detail_test_mode_modal"
             ]
         },
         "sw-sales-channel-list": {
@@ -12788,6 +12801,21 @@
                 "sw_sales_channel_switch_message",
                 "sw_sales_channel_switch_modal",
                 "sw_sales_channel_switch_select"
+            ]
+        },
+        "sw-sales-channel-test-mode-modal": {
+            "file": "module/sw-sales-channel/component/sw-sales-channel-test-mode-modal",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_sales_channel_test_mode_modal",
+                "sw_sales_channel_test_mode_modal_domains",
+                "sw_sales_channel_test_mode_modal_error",
+                "sw_sales_channel_test_mode_modal_footer",
+                "sw_sales_channel_test_mode_modal_inactive",
+                "sw_sales_channel_test_mode_modal_maintenance",
+                "sw_sales_channel_test_mode_modal_no_domains",
+                "sw_sales_channel_test_mode_modal_payments"
             ]
         },
         "sw-search-bar": {
@@ -17362,6 +17390,10 @@
         "tagApiService": {
             "file": "core/service/api/tag.api.service",
             "visibility": "public"
+        },
+        "testSessionApiService": {
+            "file": "module/sw-sales-channel/service/test-session.api.service",
+            "visibility": "private"
         },
         "timezoneService": {
             "file": "core/service/timezone.service",

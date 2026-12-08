@@ -53,6 +53,9 @@ digraph base_adoption {
   When a name contains a character other than letters, digits, `.`, `_`, `/` and `-`, stop and report the name.
 - Single-quote every ref in every command of this skill and of `references/MERGE.md`.
 - Run `git fetch origin '<head>' '<base>'`.
+- When the head is the branch of a pull request whose author (`gh pr view --json author`) is not the user (`gh api user`), ask the user once whether you may run code from the head.
+  Gates, generators and dependency installs run code from the head.
+  Without approval, run none of them, and give each **gate** and **generated-artifact** item the verdict `cannot_determine` with the reason "head code not approved to run".
 
 ### Stale checkout
 

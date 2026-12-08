@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Adapter\Kernel;
 
 use Shopware\Core\Framework\Event\BeforeSendResponseEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -87,5 +88,14 @@ class HttpCacheKernel extends HttpCache
         $this->eventDispatcher->dispatch($event);
 
         return $event->getResponse();
+    }
+
+    protected function lookup(Request $request, bool $catch = false): Response
+    {
+        if ($request->attributes->has(PlatformRequest::ATTRIBUTE_NO_STORE)) {
+            return $this->pass($request, $catch);
+        }
+
+        return parent::lookup($request, $catch);
     }
 }

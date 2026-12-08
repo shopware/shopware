@@ -60,6 +60,7 @@ const STOREFRONT_TYPE_ID = '8a243080f92e4c719546314b577cf82b';
 
 export interface UpdateSnapshot {
     sourceVersion: string;
+    salesChannelId: string;
     orderId: string;
     entities: Record<string, unknown>;
 }
@@ -76,15 +77,20 @@ async function search<T = Entity>(api: AdminApiContext, entity: string, criteria
     return ((await response.json()) as { data: T[] }).data;
 }
 
-async function first<T = Entity>(api: AdminApiContext, entity: string, filter: Record<string, unknown>[]): Promise<T> {
-    const [result] = await search<T>(api, entity, { limit: 1, filter });
+async function first<T = Entity>(
+    api: AdminApiContext,
+    entity: string,
+    filter: Record<string, unknown>[],
+    sort: Record<string, unknown>[] = [],
+): Promise<T> {
+    const [result] = await search<T>(api, entity, { limit: 1, filter, sort });
     expect(result, `no ${entity} found for ${JSON.stringify(filter)}`).toBeDefined();
 
     return result;
 }
 
 async function sync(api: AdminApiContext, operations: Record<string, unknown>[]): Promise<void> {
-    // indexing runs synchronously, because no message queue worker runs on the source shop
+    // no indexing-behavior header: the default indexes synchronously, and no queue worker runs on the source shop
     const response = await api.post('_action/sync', { data: operations });
     expect(response.ok(), `_action/sync: ${(await response.text()).slice(0, 1000)}`).toBeTruthy();
 }
@@ -104,12 +110,22 @@ export interface StorefrontContext {
     paymentMethodId: string;
 }
 
-/** The Storefront sales channel that `system:install --basic-setup` creates for APP_URL. */
-export async function getStorefrontContext(api: AdminApiContext): Promise<StorefrontContext> {
-    const salesChannel = await first<Entity & Record<string, string>>(api, 'sales-channel', [
-        { type: 'equals', field: 'typeId', value: STOREFRONT_TYPE_ID },
-        { type: 'equals', field: 'active', value: true },
-    ]);
+/**
+ * The Storefront sales channel that `system:install --basic-setup` creates for APP_URL: the oldest active one,
+ * or the one with the given id. Other tests create more Storefront sales channels on the same shop.
+ */
+export async function getStorefrontContext(api: AdminApiContext, salesChannelId?: string): Promise<StorefrontContext> {
+    const salesChannel = await first<Entity & Record<string, string>>(
+        api,
+        'sales-channel',
+        salesChannelId
+            ? [{ type: 'equals', field: 'id', value: salesChannelId }]
+            : [
+                  { type: 'equals', field: 'typeId', value: STOREFRONT_TYPE_ID },
+                  { type: 'equals', field: 'active', value: true },
+              ],
+        [{ field: 'createdAt', order: 'ASC' }],
+    );
     const paymentMethod = await first(api, 'payment-method', [
         { type: 'contains', field: 'handlerIdentifier', value: 'InvoicePayment' },
     ]);
@@ -211,7 +227,6 @@ export async function seedUpdateData(api: AdminApiContext, context: StorefrontCo
                 parentId: UpdateIds.product,
                 productNumber: 'UPDATE-CHECK.BLUE',
                 stock: 50,
-                price: price(25),
                 options: [{ id: UpdateIds.optionBlue }],
             },
         ]),
@@ -359,7 +374,12 @@ const pickPrice = (prices: Record<string, unknown>[] | null | undefined) =>
 export async function readUpdateEntities(api: AdminApiContext, orderId: string): Promise<Record<string, unknown>> {
     const products = await search<Entity & ApiRecord>(api, 'product', {
         ids: [UpdateIds.product, UpdateIds.variantRed, UpdateIds.variantBlue],
-        associations: { options: {}, categories: {}, prices: {}, visibilities: {} },
+        associations: { options: {}, categories: {}, prices: {}, visibilities: {}, configuratorSettings: {} },
+    });
+    const [tax] = await search<ApiRecord>(api, 'tax', { ids: [UpdateIds.tax] });
+    const [propertyGroup] = await search<ApiRecord>(api, 'property-group', {
+        ids: [UpdateIds.propertyGroup],
+        associations: { options: {} },
     });
     const [category] = await search<ApiRecord>(api, 'category', { ids: [UpdateIds.category] });
     const [rule] = await search<ApiRecord>(api, 'rule', {
@@ -391,6 +411,14 @@ export async function readUpdateEntities(api: AdminApiContext, orderId: string):
     });
 
     return {
+        tax: tax && { id: tax.id, name: tax.name, taxRate: tax.taxRate },
+        propertyGroup: propertyGroup && {
+            id: propertyGroup.id,
+            name: propertyGroup.name,
+            options: (propertyGroup.options ?? [])
+                .map(({ id, name, position }: ApiRecord) => ({ id, name, position }))
+                .sort(byJson),
+        },
         products: products
             .map((product) => ({
                 id: product.id,
@@ -403,6 +431,9 @@ export async function readUpdateEntities(api: AdminApiContext, orderId: string):
                 taxId: product.taxId,
                 price: pickPrice(product.price),
                 options: (product.options ?? []).map((option: Entity) => option.id).sort(),
+                configuratorSettings: (product.configuratorSettings ?? [])
+                    .map(({ id, optionId }: ApiRecord) => ({ id, optionId }))
+                    .sort(byJson),
                 categories: (product.categories ?? []).map((item: Entity) => item.id).sort(),
                 visibilities: (product.visibilities ?? [])
                     .map(({ salesChannelId, visibility }: Record<string, unknown>) => ({ salesChannelId, visibility }))
@@ -468,8 +499,11 @@ export async function readUpdateEntities(api: AdminApiContext, orderId: string):
             type: cmsPage.type,
             sections: (cmsPage.sections ?? []).map((section: ApiRecord) => ({
                 type: section.type,
+                position: section.position,
                 blocks: (section.blocks ?? []).map((block: ApiRecord) => ({
                     type: block.type,
+                    position: block.position,
+                    sectionPosition: block.sectionPosition,
                     slots: (block.slots ?? []).map((slot: ApiRecord) => ({
                         type: slot.type,
                         slot: slot.slot,
@@ -490,6 +524,8 @@ export async function readUpdateEntities(api: AdminApiContext, orderId: string):
             lineItems: (order.lineItems ?? [])
                 .map((item: ApiRecord) => ({
                     type: item.type,
+                    productId: item.productId,
+                    referencedId: item.referencedId,
                     label: item.label,
                     quantity: item.quantity,
                     unitPrice: item.unitPrice,

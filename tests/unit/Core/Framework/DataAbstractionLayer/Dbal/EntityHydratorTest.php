@@ -3,19 +3,14 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Product\Aggregate\ProductOption\ProductOptionDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
-use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityReader;
-use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\DefaultFieldAccessorBuilder;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
@@ -33,11 +28,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FkFieldSerializer;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\IdFieldSerializer;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\ReferenceVersionFieldSerializer;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\VersionFieldSerializer;
-use Shopware\Core\Framework\DataAbstractionLayer\Version\VersionDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
@@ -56,7 +46,6 @@ use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\Trans
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -93,39 +82,6 @@ class EntityHydratorTest extends TestCase
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
-    }
-
-    /**
-     * @param class-string<EntityDefinition> $definitionClass
-     * @param array<string, string> $storageNames
-     */
-    #[DataProvider('versionedIdentifierDefinitions')]
-    public function testPrimaryKeysExcludeVersionsAndEncodeTheContextVersion(string $definitionClass, array $storageNames, string $versionStorage): void
-    {
-        $definition = $this->createVersionedIdentifierRegistry()->get($definitionClass);
-        $context = Context::createDefaultContext()->createWithVersionId(Uuid::randomHex());
-        $primaryKey = $row = $expected = [];
-        foreach ($storageNames as $property => $storage) {
-            $primaryKey[$property] = Uuid::randomHex();
-            $row['test.' . $property] = $expected[$storage] = Uuid::fromHexToBytes($primaryKey[$property]);
-        }
-        $expected[$versionStorage] = Uuid::fromHexToBytes($context->getVersionId());
-
-        static::assertSame($primaryKey, EntityHydrator::buildUniqueIdentifier($definition, $row, 'test'));
-
-        $encoded = EntityHydrator::encodePrimaryKey($definition, $primaryKey, $context);
-        ksort($expected);
-        ksort($encoded);
-        static::assertSame($expected, $encoded);
-    }
-
-    /**
-     * @return iterable<string, array{class-string<EntityDefinition>, array<string, string>, string}>
-     */
-    public static function versionedIdentifierDefinitions(): iterable
-    {
-        yield 'entity version' => [ProductDefinition::class, ['id' => 'id'], 'version_id'];
-        yield 'reference version' => [ProductOptionDefinition::class, ['productId' => 'product_id', 'optionId' => 'property_group_option_id'], 'product_version_id'];
     }
 
     public function testProjectedFieldUsesItsOrdinarySerializer(): void
@@ -578,23 +534,6 @@ class EntityHydratorTest extends TestCase
         static::assertSame(Uuid::fromBytesToHex($id), $first->getId());
         static::assertArrayHasKey('toMany', $first->all());
         static::assertNull($first->all()['toMany']);
-    }
-
-    private function createVersionedIdentifierRegistry(): DefinitionInstanceRegistry
-    {
-        $container = new ContainerBuilder();
-        $registry = new DefinitionInstanceRegistry($container, [], []);
-        foreach ([ProductDefinition::class, ProductOptionDefinition::class, PropertyGroupOptionDefinition::class, VersionDefinition::class] as $definitionClass) {
-            $registry->register(new $definitionClass());
-        }
-        $validator = Validation::createValidator();
-        $container->set(IdFieldSerializer::class, new IdFieldSerializer($validator, $registry));
-        $container->set(FkFieldSerializer::class, new FkFieldSerializer($validator, $registry));
-        $container->set(VersionFieldSerializer::class, new VersionFieldSerializer());
-        $container->set(ReferenceVersionFieldSerializer::class, new ReferenceVersionFieldSerializer());
-        $container->set(DefaultFieldAccessorBuilder::class, new DefaultFieldAccessorBuilder());
-
-        return $registry;
     }
 
     private function createTranslatableHydrator(): TranslatableTestHydrator

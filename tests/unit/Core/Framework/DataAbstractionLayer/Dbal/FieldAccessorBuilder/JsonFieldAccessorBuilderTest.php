@@ -8,8 +8,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\JsonFieldAccessorBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\Log\Package;
@@ -59,7 +62,7 @@ class JsonFieldAccessorBuilderTest extends TestCase
 
         $jsonValue = 'JSON_EXTRACT(`product`.`data`, \'$.createdAt\')';
         static::assertSame(
-            'IF(JSON_TYPE(' . $jsonValue . ') != "NULL", CAST(JSON_UNQUOTE(' . $jsonValue . ') AS datetime(3)), NULL)',
+            'IF(JSON_TYPE(' . $jsonValue . ') != \'NULL\', CAST(JSON_UNQUOTE(' . $jsonValue . ') AS datetime(3)), NULL)',
             $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), 'data.createdAt'),
         );
     }
@@ -72,6 +75,32 @@ class JsonFieldAccessorBuilderTest extends TestCase
             '`product`.`data`',
             $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), 'data'),
         );
+    }
+
+    /**
+     * @see https://github.com/shopware/shopware/issues/1901
+     */
+    #[DataProvider('embeddedFieldProvider')]
+    public function testBuildAccessorUsesNoDoubleQuotedStringLiterals(Field $embeddedField): void
+    {
+        $field = new JsonField('data', 'data', [$embeddedField]);
+
+        $accessor = $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), 'data.value');
+
+        static::assertIsString($accessor);
+        static::assertStringNotContainsString('"', $accessor);
+    }
+
+    /**
+     * @return iterable<string, array{Field}>
+     */
+    public static function embeddedFieldProvider(): iterable
+    {
+        yield 'string' => [new StringField('value', 'value')];
+        yield 'bool' => [new BoolField('value', 'value')];
+        yield 'float' => [new FloatField('value', 'value')];
+        yield 'date' => [new DateField('value', 'value')];
+        yield 'datetime' => [new DateTimeField('value', 'value')];
     }
 
     private function createBuilderWithQuoting(): JsonFieldAccessorBuilder

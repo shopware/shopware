@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\PayloadTrait;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Struct\Struct;
+use Shopware\Tests\Unit\Core\Checkout\Cart\Stub\PayloadTraitUser;
 
 /**
  * @internal
@@ -77,20 +77,5 @@ class PayloadTraitTest extends TestCase
         $struct->setPayloadValue('carrierContract', 'c-2');
 
         static::assertSame(['warehouseId' => 'wh-1', 'carrierContract' => 'c-2'], $struct->getUnprotectedPayload());
-    }
-}
-
-/**
- * @internal
- */
-class PayloadTraitUser extends Struct
-{
-    use PayloadTrait {
-        getUnprotectedPayload as public;
-    }
-
-    public function getApiAlias(): string
-    {
-        return 'payload_trait_user';
     }
 }

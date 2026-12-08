@@ -513,7 +513,7 @@ export default {
 
         async saveMinSearchTermLength() {
             const savedMinSearchTermLength = await this.searchRankingService.getMinSearchTermLength();
-            if (this.minSearchTermLength === savedMinSearchTermLength) {
+            if (!this.acl.can('system.system_config') || this.minSearchTermLength === savedMinSearchTermLength) {
                 return savedMinSearchTermLength;
             }
 

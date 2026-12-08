@@ -17,6 +17,7 @@ use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRenderer;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -41,7 +42,7 @@ class ProductExportRendererTest extends TestCase
     }
 
     #[DataProvider('renderHeaderProvider')]
-    public function testRenderHeader(?string $headerTemplate, string $expected, string $domainUrl = 'http://de.test'): void
+    public function testRenderHeader(string $headerTemplate, string $expected, string $domainUrl = 'http://de.test'): void
     {
         $productExport = new ProductExportEntity();
         $productExport->setId(Uuid::randomHex());
@@ -63,9 +64,9 @@ class ProductExportRendererTest extends TestCase
         $dispatcher->method('dispatch')->willReturn($event);
 
         $twigRenderer = $this->createMock(StringTemplateRenderer::class);
-        $twigRenderer->expects($headerTemplate === null ? $this->never() : $this->once())
+        $twigRenderer->expects($this->once())
             ->method('render')
-            ->with((string) $headerTemplate, $event->getContext(), $this->context->getContext())
+            ->with($headerTemplate, $event->getContext(), $this->context->getContext())
             ->willReturnArgument(0);
 
         $renderer = new ProductExportRenderer(
@@ -76,6 +77,26 @@ class ProductExportRendererTest extends TestCase
         $rendered = $renderer->renderHeader($productExport, $this->context);
 
         static::assertSame($expected, $rendered);
+    }
+
+    public function testRenderHeaderWithoutTemplateRendersNothing(): void
+    {
+        $productExport = new ProductExportEntity();
+        $productExport->setId(Uuid::randomHex());
+        $productExport->setHeaderTemplate(null);
+
+        $twigRenderer = $this->createMock(StringTemplateRenderer::class);
+        $twigRenderer->expects($this->never())->method('render');
+
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->expects($this->never())->method('dispatch');
+
+        $renderer = new ProductExportRenderer(
+            $twigRenderer,
+            $dispatcher,
+        );
+
+        static::assertSame('', $renderer->renderHeader($productExport, $this->context));
     }
 
     public function testRenderHeaderError(): void
@@ -115,7 +136,7 @@ class ProductExportRendererTest extends TestCase
     }
 
     #[DataProvider('renderHeaderProvider')]
-    public function testRenderFooter(?string $footerTemplate, string $expected, string $domainUrl = 'http://de.test'): void
+    public function testRenderFooter(string $footerTemplate, string $expected, string $domainUrl = 'http://de.test'): void
     {
         $productExport = new ProductExportEntity();
         $productExport->setId(Uuid::randomHex());
@@ -137,9 +158,9 @@ class ProductExportRendererTest extends TestCase
         $dispatcher->method('dispatch')->willReturn($event);
 
         $twigRenderer = $this->createMock(StringTemplateRenderer::class);
-        $twigRenderer->expects($footerTemplate === null ? $this->never() : $this->once())
+        $twigRenderer->expects($this->once())
             ->method('render')
-            ->with((string) $footerTemplate, $event->getContext(), $this->context->getContext())
+            ->with($footerTemplate, $event->getContext(), $this->context->getContext())
             ->willReturnArgument(0);
 
         $renderer = new ProductExportRenderer(
@@ -150,6 +171,26 @@ class ProductExportRendererTest extends TestCase
         $rendered = $renderer->renderFooter($productExport, $this->context);
 
         static::assertSame($expected, $rendered);
+    }
+
+    public function testRenderFooterWithoutTemplateRendersNothing(): void
+    {
+        $productExport = new ProductExportEntity();
+        $productExport->setId(Uuid::randomHex());
+        $productExport->setFooterTemplate(null);
+
+        $twigRenderer = $this->createMock(StringTemplateRenderer::class);
+        $twigRenderer->expects($this->never())->method('render');
+
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->expects($this->never())->method('dispatch');
+
+        $renderer = new ProductExportRenderer(
+            $twigRenderer,
+            $dispatcher,
+        );
+
+        static::assertSame('', $renderer->renderFooter($productExport, $this->context));
     }
 
     /**
@@ -479,14 +520,10 @@ class ProductExportRendererTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array<int, string|null>>
+     * @return iterable<string, array<int, string>>
      */
     public static function renderHeaderProvider(): iterable
     {
-        yield 'null' => [
-            null,
-            '',
-        ];
         yield 'empty' => [
             '',
             \PHP_EOL,
@@ -532,11 +569,16 @@ class ProductExportRendererTest extends TestCase
      */
     private function createRenderer(\Closure $resolve): ProductExportRenderer
     {
+        $context = $this->context->getContext();
+
         $twigRenderer = $this->createMock(StringTemplateRenderer::class);
         $twigRenderer->expects($this->once())
             ->method('render')
-            ->with(static::isString(), static::isArray(), $this->context->getContext())
-            ->willReturnCallback(static fn (string $template, array $data): string => $resolve($data));
+            ->willReturnCallback(static function (string $template, array $data, Context $passed) use ($resolve, $context): string {
+                static::assertSame($context, $passed);
+
+                return $resolve($data);
+            });
 
         return new ProductExportRenderer(
             $twigRenderer,

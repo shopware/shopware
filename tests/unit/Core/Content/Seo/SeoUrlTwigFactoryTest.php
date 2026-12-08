@@ -58,13 +58,13 @@ class SeoUrlTwigFactoryTest extends TestCase
 
     public static function slugifyEscaperProvider(): \Generator
     {
-        yield 'string' => ['name', ['name' => 'hello world'], 'hello-world'];
+        yield 'spaces become dashes' => ['name', ['name' => 'hello world'], 'hello-world'];
 
-        yield 'float' => ['name', ['name' => 01.2024], '1-2024'];
+        yield 'a float is cast to a string before slugifying' => ['name', ['name' => 01.2024], '1-2024'];
 
-        yield 'string with number' => ['name', ['name' => 'Hello 01.2024'], 'hello-01-2024'];
+        yield 'letters are lowercased and dots become dashes' => ['name', ['name' => 'Hello 01.2024'], 'hello-01-2024'];
 
-        yield 'array renders empty' => ['options', ['options' => ['red', 'green']], ''];
+        yield 'an array renders an empty slug' => ['options', ['options' => ['red', 'green']], ''];
     }
 
     private function createTwigEnvironment(string $cacheDir): Environment

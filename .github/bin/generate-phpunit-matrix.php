@@ -10,10 +10,12 @@ $nightly = $profile === 'nightly';
 $release = $profile === 'release';
 $major = filter_var($_SERVER['argv'][2] ?? false, \FILTER_VALIDATE_BOOLEAN);
 
-// Integration shards: the paths + framework batches together cover the whole tests/integration tree.
+// Integration shards: the paths + the checkout, content and framework batches together cover the whole tests/integration tree.
 $integrationTests = [
-    ['path' => 'Core/Checkout'],
-    ['path' => 'Core/Content'],
+    ['testsuite' => 'core-checkout-batch1'],
+    ['testsuite' => 'core-checkout-batch2'],
+    ['testsuite' => 'core-content-batch1'],
+    ['testsuite' => 'core-content-batch2'],
     ['testsuite' => 'core-framework-batch1'],
     ['testsuite' => 'core-framework-batch2'],
     ['path' => 'Storefront'],

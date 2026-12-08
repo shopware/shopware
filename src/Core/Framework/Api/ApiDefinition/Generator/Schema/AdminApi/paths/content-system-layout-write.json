@@ -1,0 +1,175 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/live-revisions": {
+            "post": {
+                "tags": ["Content System"],
+                "summary": "Read the live revisions of stored layouts",
+                "operationId": "contentSystemLayoutLiveRevisions",
+                "description": "Returns, for each stored layout named in `ids`, the id of the revision its `layout` field holds: the `expectedHeadRevisionId` of the next layout write or live mutation. An id no layout has is missing from the answer. Unknown request fields are rejected with `400`. Requires the `content_layout:read` privilege.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["ids"],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "ids": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "description": "Ids of the stored `content_layout` entities.",
+                                        "items": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+                                        "example": ["0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The live revision of each layout that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["liveRevisionIds"],
+                                    "properties": {
+                                        "liveRevisionIds": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "object",
+                                                    "description": "The live revision of each layout, keyed by layout id.",
+                                                    "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{32}$" }
+                                                },
+                                                { "type": "array", "maxItems": 0, "description": "No requested layout exists, serialized as `[]`." }
+                                            ],
+                                            "example": { "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": { "$ref": "#/components/responses/400" },
+                    "403": { "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written." }
+                }
+            }
+        },
+        "/_action/content-system/layout/write": {
+            "post": {
+                "tags": ["Content System"],
+                "summary": "Write the element trees of stored layouts",
+                "operationId": "contentSystemLayoutWrite",
+                "description": "The only route that writes the `layout` column from a caller-supplied tree: the entity API (CRUD and Sync) rejects a `layout` value as write-protected. Each row writes its tree as the new live revision of the layout, a child of the live revision it names in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. All rows commit together: one stale token, one missing layout or one tree the write gate refuses writes nothing. The write runs the full write gate, resolvability included, and each violation is reported as its own error. Unknown request fields and a layout named in more than one row are rejected with `400`. Requires the `content_layout:update` privilege; a row that creates a layout also needs the create privileges of what it writes, such as `content_layout:create`.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["rows"],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "rows": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "items": {
+                                            "type": "object",
+                                            "required": ["id", "expectedHeadRevisionId", "layout"],
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9a-f]{32}$",
+                                                    "description": "Id of the layout to write or create."
+                                                },
+                                                "expectedHeadRevisionId": {
+                                                    "type": ["string", "null"],
+                                                    "pattern": "^[0-9a-f]{32}$",
+                                                    "description": "The live revision the write replaces, as `live-revisions` or the previous write returned it, or `null` to create the layout. A stale revision is rejected with `409`, a revision for a layout that does not exist with `404`."
+                                                },
+                                                "layout": {
+                                                    "type": "array",
+                                                    "description": "The new element tree. An empty tree is rejected with `400`.",
+                                                    "items": { "$ref": "#/components/schemas/StoredContentElement" }
+                                                },
+                                                "fields": {
+                                                    "type": "object",
+                                                    "description": "The layout's own scalar fields written with the tree: `name`, `version` and, on create, `rootSource`. A row that creates a layout must carry all three. Any other key, an association included, is rejected with `400`.",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                        "name": { "type": "string" },
+                                                        "version": { "type": "string" },
+                                                        "rootSource": { "type": "string" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "replace": {
+                                    "summary": "Replace the tree of an existing layout",
+                                    "value": {
+                                        "rows": [
+                                            {
+                                                "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
+                                                "expectedHeadRevisionId": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d",
+                                                "layout": [{ "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40", "component": "Sw:Content:Text" }],
+                                                "fields": { "name": "Landing page" }
+                                            }
+                                        ]
+                                    }
+                                },
+                                "create": {
+                                    "summary": "Create a layout",
+                                    "value": {
+                                        "rows": [
+                                            {
+                                                "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
+                                                "expectedHeadRevisionId": null,
+                                                "layout": [{ "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40", "component": "Sw:Content:Text" }],
+                                                "fields": { "name": "Landing page", "version": "1.0.0", "rootSource": "product" }
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Every row was written.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["liveRevisionIds"],
+                                    "properties": {
+                                        "liveRevisionIds": {
+                                            "type": "object",
+                                            "description": "The new live revision of each written layout, keyed by layout id: the `expectedHeadRevisionId` of its next write.",
+                                            "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+                                            "example": { "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": { "$ref": "#/components/responses/400" },
+                    "403": { "description": "Missing privileges. The route requires the `content_layout:update` privilege, and a row that creates a layout the create privileges of what it writes, such as `content_layout:create`; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing written." },
+                    "404": { "$ref": "#/components/responses/404" },
+                    "409": { "$ref": "#/components/responses/ContentLayoutVersionConflict" },
+                    "500": { "$ref": "#/components/responses/ContentSystemDefinitionLoadFailed" }
+                }
+            }
+        }
+    }
+}

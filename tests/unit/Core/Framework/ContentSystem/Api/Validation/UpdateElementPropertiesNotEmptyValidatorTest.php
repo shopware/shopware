@@ -44,7 +44,7 @@ class UpdateElementPropertiesNotEmptyValidatorTest extends TestCase
         ];
 
         yield 'a persisted request carrying only removeKeys' => [
-            new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', expectedVersion: null, removeKeys: ['tag']),
+            new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', removeKeys: ['tag']),
         ];
     }
 

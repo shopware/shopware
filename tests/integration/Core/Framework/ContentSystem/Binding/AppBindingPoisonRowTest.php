@@ -12,6 +12,7 @@ use Shopware\Core\Framework\ContentSystem\Binding\Serialization\BindingSpecifica
 use Shopware\Core\Framework\ContentSystem\Binding\Specification\Dto\BindingSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -115,7 +116,7 @@ class AppBindingPoisonRowTest extends TestCase
         $this->getBrowser()->jsonRequest(
             'POST',
             '/api/_action/content-system/layout/' . $layoutId . '/insert-element',
-            ['type' => 'Sw:Media:Image', 'expectedVersion' => null]
+            ['type' => 'Sw:Media:Image', 'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId)]
         );
 
         $response = $this->getBrowser()->getResponse();

@@ -6,22 +6,24 @@ use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Envelope DTO for the persisted translate-element mutation action. Carries the optimistic-concurrency token (the
- * layout's updatedAt, null for a never-updated layout); the layout id is a path parameter.
+ * Envelope DTO for the persisted translate-element mutation action. The layout id is a path parameter.
  *
  * @internal
  */
 #[Package('framework')]
-final class ContentLayoutTranslateElementRequest
+final readonly class ContentLayoutTranslateElementRequest
 {
+    use TargetsMutation;
+
     /**
      * @param array<array-key, mixed> $values
      */
     public function __construct(
-        public readonly string $elementId,
-        public readonly ?string $expectedVersion,
+        public string $elementId,
         #[Assert\Count(min: 1)]
-        public readonly array $values = [],
+        public array $values = [],
+        public ?string $draftId = null,
+        public ?string $expectedHeadRevisionId = null,
     ) {
     }
 }

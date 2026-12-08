@@ -37,14 +37,14 @@ class ContentLayoutUpdateElementPropertiesRequestTest extends TestCase
      */
     public static function acceptedRequestProvider(): iterable
     {
-        yield 'only values' => [new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', expectedVersion: null, values: ['headline' => 'Hi'])];
-        yield 'only removeKeys' => [new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', expectedVersion: null, removeKeys: ['tag'])];
+        yield 'only values' => [new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', values: ['headline' => 'Hi'])];
+        yield 'only removeKeys' => [new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', removeKeys: ['tag'])];
     }
 
     #[TestDox('rejects a request that writes nothing and removes nothing, on the values property')]
     public function testRejectsARequestWithBothListsEmpty(): void
     {
-        $request = new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', expectedVersion: null);
+        $request = new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a');
 
         $violations = $this->validator()->validate($request);
 
@@ -61,7 +61,7 @@ class ContentLayoutUpdateElementPropertiesRequestTest extends TestCase
     #[TestDox('rejects $_dataName in removeKeys')]
     public function testRejectsAMalformedRemovalList(array $removeKeys, string $expectedPropertyPath, string $expectedMessage): void
     {
-        $request = new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', expectedVersion: null, removeKeys: $removeKeys);
+        $request = new ContentLayoutUpdateElementPropertiesRequest(elementId: 'block-a', removeKeys: $removeKeys);
 
         $violations = $this->validator()->validate($request);
 

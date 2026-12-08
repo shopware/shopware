@@ -5,7 +5,10 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail workspace
     const methods = (detailComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
 
     it('saves each dirty layout independently and keeps failures on their layout', async () => {
-        const repository = createContentLayoutRepository(Shopware.Service('repositoryFactory').create('content_layout'));
+        const repository = createContentLayoutRepository(
+            Shopware.Service('repositoryFactory').create('content_layout'),
+            Shopware.Service('contentSystemLayoutWriteService'),
+        );
         const savedLayout = Object.assign(repository.create(Shopware.Context.api), {
             id: 'layout-saved',
             name: 'Saved layout',
@@ -33,6 +36,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail workspace
                 isNew: true,
                 isSaving: false,
                 saveError: null,
+                hasConflict: false,
             },
             {
                 id: failedLayout.id,
@@ -41,6 +45,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail workspace
                 isNew: true,
                 isSaving: false,
                 saveError: null,
+                hasConflict: false,
             },
         ];
         const notifyError = jest.fn();
@@ -56,6 +61,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail workspace
             isLayoutDirty: () => true,
             saveOpenLayout: methods.saveOpenLayout,
             reloadSavedLayout: methods.reloadSavedLayout,
+            isLayoutVersionConflict: methods.isLayoutVersionConflict,
             diagnoseLayout: jest.fn().mockResolvedValue(undefined),
             serializeLayoutState: (layout: typeof savedLayout) => JSON.stringify(layout),
             getLayoutRootSource: (layout: typeof savedLayout) => layout.rootSource,

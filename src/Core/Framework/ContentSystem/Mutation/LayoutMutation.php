@@ -10,8 +10,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * One structural layout edit. The pipeline calls {@see apply()} first, then reads {@see affected()} and
- * {@see orphaned()}; both reflect the change computed during {@see apply()}, so an op is single-use and
- * {@see apply()} must run before either is read.
+ * {@see orphaned()}; both reflect the last {@see apply()}, which must run before either is read. A retried
+ * transaction applies the op again, so {@see apply()} reassigns that state instead of adding to it.
  *
  * @internal
  */

@@ -6,6 +6,7 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Json;
 
 /**
  * Both directions of the stored forest's wire shape: the list of root element arrays a layout column holds,
@@ -60,5 +61,41 @@ final class StoredTreeCodec
             fn (StoredElement $root): array => $this->elementCodec->encode($root),
             $tree->roots
         );
+    }
+
+    /**
+     * The bytes a layout column and a revision store. Revisions and the column are compared by checksum, so
+     * equal trees must encode to equal bytes: map members are ordered, since MariaDB keeps a JSON document's
+     * member order as written while MySQL normalizes it.
+     */
+    public function encodeToJson(StoredTree $tree): string
+    {
+        return Json::encode(self::ordered($this->encode($tree)));
+    }
+
+    public function decodeJson(string $json): StoredTree
+    {
+        // The associative decode turns an object with sequential numeric keys into a list.
+        if (str_starts_with(ltrim($json), '{')) {
+            throw ContentSystemException::invalidFieldValueType('layout', 'list of elements', 'object');
+        }
+
+        return $this->decode(Json::decodeToList($json));
+    }
+
+    private static function ordered(mixed $value): mixed
+    {
+        if (!\is_array($value)) {
+            return $value;
+        }
+
+        if (array_is_list($value)) {
+            return array_map(self::ordered(...), $value);
+        }
+
+        ksort($value, \SORT_STRING);
+        $value = array_map(self::ordered(...), $value);
+
+        return array_is_list($value) ? (object) $value : $value;
     }
 }

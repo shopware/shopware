@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Validation;
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
@@ -40,6 +41,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
     public function __construct(
         private readonly LayoutGate $gate,
         private readonly ViolationConstraintMapper $violationMapper,
+        private readonly LayoutAdmission $admission,
         private readonly RootSourceRegistry $rootSourceRegistry,
         private readonly WriteOutcome $writeOutcome,
         private readonly StoredMappingValidator $mappingValidator,
@@ -84,9 +86,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
 
         // Step 1: well-formedness on the decoded tree (only when the batch writes the layout column).
         if ($tree !== null) {
-            $violations->addAll($this->violationMapper->toConstraintViolationList(
-                $this->gate->wellFormedness($tree->roots)->intrinsicErrors()
-            ));
+            $violations->addAll($this->admission->wellFormednessViolations($tree->roots));
         }
 
         // Step 2: membership of the resulting root source, so resolve() is never handed an unregistered id. On a

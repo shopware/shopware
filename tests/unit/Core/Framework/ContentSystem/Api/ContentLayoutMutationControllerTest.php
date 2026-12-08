@@ -41,6 +41,7 @@ use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
+use Shopware\Core\Framework\ContentSystem\Mutation\LiveMutationResult;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationResult;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\BindElement;
@@ -69,13 +70,15 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(ContentLayoutMutationController::class)]
 class ContentLayoutMutationControllerTest extends TestCase
 {
+    private const HEAD = 'fedcba9876543210fedcba9876543210';
+
     #[TestDox('serializes the persisted mutation result into the layout, resolutions, diagnostics and affected ids')]
     public function testInsertSerializesMutationResult(): void
     {
         $result = MutationResult::fromParts(new StoredTree([new StoredElement('el-1', 'Sw:Card')]), ['el-1' => []], new DiagnosticsReport([]), ['el-1']);
         $controller = $this->controller($this->mutatorReturning($result));
 
-        $response = $controller->insert('layout-1', new ContentLayoutInsertRequest('Sw:Card', null), Context::createDefaultContext());
+        $response = $controller->insert('layout-1', new ContentLayoutInsertRequest('Sw:Card', expectedHeadRevisionId: self::HEAD), Context::createDefaultContext());
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $body = $this->decode($response);
@@ -85,25 +88,25 @@ class ContentLayoutMutationControllerTest extends TestCase
         static::assertArrayHasKey('el-1', $body['resolutions']);
     }
 
-    #[TestDox('passes the path layout id and expected version token through to the mutator')]
-    public function testPassesLayoutIdAndExpectedVersionToMutator(): void
+    #[TestDox('passes the path layout id and the expected live revision through to the mutator')]
+    public function testPassesLayoutIdAndExpectedLiveRevisionToMutator(): void
     {
         $capturedId = null;
         $capturedVersion = false;
         $mutator = static::createStub(PersistedLayoutMutator::class);
         $mutator->method('mutate')->willReturnCallback(
-            function (string $layoutId, ?string $expectedVersion) use (&$capturedId, &$capturedVersion): MutationResult {
+            function (string $layoutId, string $expectedHeadRevisionId) use (&$capturedId, &$capturedVersion): LiveMutationResult {
                 $capturedId = $layoutId;
-                $capturedVersion = $expectedVersion;
+                $capturedVersion = $expectedHeadRevisionId;
 
-                return MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []);
+                return new LiveMutationResult(MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []), 'written');
             }
         );
 
-        $this->controller($mutator)->remove('layout-42', new ContentLayoutRemoveRequest('el', '2026-06-22T10:00:00.000+00:00'), Context::createDefaultContext());
+        $this->controller($mutator)->remove('layout-42', new ContentLayoutRemoveRequest('el', expectedHeadRevisionId: self::HEAD), Context::createDefaultContext());
 
         static::assertSame('layout-42', $capturedId);
-        static::assertSame('2026-06-22T10:00:00.000+00:00', $capturedVersion);
+        static::assertSame(self::HEAD, $capturedVersion);
     }
 
     /**
@@ -117,10 +120,10 @@ class ContentLayoutMutationControllerTest extends TestCase
         $captured = null;
         $mutator = static::createStub(PersistedLayoutMutator::class);
         $mutator->method('mutate')->willReturnCallback(
-            function (string $layoutId, ?string $expectedVersion, LayoutMutation $mutation) use (&$captured): MutationResult {
+            function (string $layoutId, string $expectedHeadRevisionId, LayoutMutation $mutation) use (&$captured): LiveMutationResult {
                 $captured = $mutation;
 
-                return MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []);
+                return new LiveMutationResult(MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []), 'written');
             }
         );
 
@@ -136,19 +139,19 @@ class ContentLayoutMutationControllerTest extends TestCase
     {
         $context = Context::createDefaultContext();
 
-        yield 'insert' => [static fn (ContentLayoutMutationController $c): Response => $c->insert('l', new ContentLayoutInsertRequest('Sw:Card', null), $context), InsertElement::class];
-        yield 'remove' => [static fn (ContentLayoutMutationController $c): Response => $c->remove('l', new ContentLayoutRemoveRequest('el', null), $context), RemoveElement::class];
-        yield 'move' => [static fn (ContentLayoutMutationController $c): Response => $c->move('l', new ContentLayoutMoveRequest('el', null), $context), MoveElement::class];
-        yield 'replace' => [static fn (ContentLayoutMutationController $c): Response => $c->replace('l', new ContentLayoutReplaceRequest('el', 'Sw:New', null), $context), ReplaceElement::class];
-        yield 'duplicate' => [static fn (ContentLayoutMutationController $c): Response => $c->duplicate('l', new ContentLayoutDuplicateRequest('el', null), $context), DuplicateElement::class];
-        yield 'wrap' => [static fn (ContentLayoutMutationController $c): Response => $c->wrap('l', new ContentLayoutWrapElementsRequest(['a'], 'Sw:Container', null), $context), WrapElements::class];
-        yield 'unwrap' => [static fn (ContentLayoutMutationController $c): Response => $c->unwrap('l', new ContentLayoutUnwrapRequest('el', null), $context), UnwrapElement::class];
-        yield 'attach' => [static fn (ContentLayoutMutationController $c): Response => $c->attach('l', new ContentLayoutAttachRequest(['id' => 'incoming', 'component' => 'Sw:Card'], null), $context), AttachElement::class];
-        yield 'map property' => [static fn (ContentLayoutMutationController $c): Response => $c->mapProperty('l', new ContentLayoutMapPropertyRequest('el', 'text', ['type' => 'root', 'id' => 'product', 'path' => 'name'], null), $context), MapProperty::class];
-        yield 'unmap property' => [static fn (ContentLayoutMutationController $c): Response => $c->unmapProperty('l', new ContentLayoutUnmapPropertyRequest('el', 'text', null), $context), UnmapProperty::class];
-        yield 'bind' => [static fn (ContentLayoutMutationController $c): Response => $c->bind('l', new ContentLayoutBindRequest('el', 'core:hero', null), $context), BindElement::class];
-        yield 'translate' => [static fn (ContentLayoutMutationController $c): Response => $c->translate('l', new ContentLayoutTranslateElementRequest('el', null, ['headline' => []]), $context), TranslateElement::class];
-        yield 'update properties' => [static fn (ContentLayoutMutationController $c): Response => $c->updateProperties('l', new ContentLayoutUpdateElementPropertiesRequest('el', null, ['headline' => []], []), $context), UpdateElementProperties::class];
+        yield 'insert' => [static fn (ContentLayoutMutationController $c): Response => $c->insert('l', new ContentLayoutInsertRequest('Sw:Card', expectedHeadRevisionId: self::HEAD), $context), InsertElement::class];
+        yield 'remove' => [static fn (ContentLayoutMutationController $c): Response => $c->remove('l', new ContentLayoutRemoveRequest('el', expectedHeadRevisionId: self::HEAD), $context), RemoveElement::class];
+        yield 'move' => [static fn (ContentLayoutMutationController $c): Response => $c->move('l', new ContentLayoutMoveRequest('el', expectedHeadRevisionId: self::HEAD), $context), MoveElement::class];
+        yield 'replace' => [static fn (ContentLayoutMutationController $c): Response => $c->replace('l', new ContentLayoutReplaceRequest('el', 'Sw:New', expectedHeadRevisionId: self::HEAD), $context), ReplaceElement::class];
+        yield 'duplicate' => [static fn (ContentLayoutMutationController $c): Response => $c->duplicate('l', new ContentLayoutDuplicateRequest('el', expectedHeadRevisionId: self::HEAD), $context), DuplicateElement::class];
+        yield 'wrap' => [static fn (ContentLayoutMutationController $c): Response => $c->wrap('l', new ContentLayoutWrapElementsRequest(['a'], 'Sw:Container', expectedHeadRevisionId: self::HEAD), $context), WrapElements::class];
+        yield 'unwrap' => [static fn (ContentLayoutMutationController $c): Response => $c->unwrap('l', new ContentLayoutUnwrapRequest('el', expectedHeadRevisionId: self::HEAD), $context), UnwrapElement::class];
+        yield 'attach' => [static fn (ContentLayoutMutationController $c): Response => $c->attach('l', new ContentLayoutAttachRequest(['id' => 'incoming', 'component' => 'Sw:Card'], expectedHeadRevisionId: self::HEAD), $context), AttachElement::class];
+        yield 'map property' => [static fn (ContentLayoutMutationController $c): Response => $c->mapProperty('l', new ContentLayoutMapPropertyRequest('el', 'text', ['type' => 'root', 'id' => 'product', 'path' => 'name'], expectedHeadRevisionId: self::HEAD), $context), MapProperty::class];
+        yield 'unmap property' => [static fn (ContentLayoutMutationController $c): Response => $c->unmapProperty('l', new ContentLayoutUnmapPropertyRequest('el', 'text', expectedHeadRevisionId: self::HEAD), $context), UnmapProperty::class];
+        yield 'bind' => [static fn (ContentLayoutMutationController $c): Response => $c->bind('l', new ContentLayoutBindRequest('el', 'core:hero', expectedHeadRevisionId: self::HEAD), $context), BindElement::class];
+        yield 'translate' => [static fn (ContentLayoutMutationController $c): Response => $c->translate('l', new ContentLayoutTranslateElementRequest('el', ['headline' => []], expectedHeadRevisionId: self::HEAD), $context), TranslateElement::class];
+        yield 'update properties' => [static fn (ContentLayoutMutationController $c): Response => $c->updateProperties('l', new ContentLayoutUpdateElementPropertiesRequest('el', ['headline' => []], [], expectedHeadRevisionId: self::HEAD), $context), UpdateElementProperties::class];
     }
 
     /**
@@ -160,7 +163,7 @@ class ContentLayoutMutationControllerTest extends TestCase
     {
         $controller = $this->controller($this->mutatorReturning($result));
 
-        $response = $controller->replace('layout-1', new ContentLayoutReplaceRequest('el', 'Sw:New', null), Context::createDefaultContext());
+        $response = $controller->replace('layout-1', new ContentLayoutReplaceRequest('el', 'Sw:New', expectedHeadRevisionId: self::HEAD), Context::createDefaultContext());
 
         $assert($this->decode($response));
     }
@@ -197,7 +200,7 @@ class ContentLayoutMutationControllerTest extends TestCase
     {
         $controller = $this->controller($this->mutatorReturning(MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), [])));
 
-        $response = $controller->remove('layout-1', new ContentLayoutRemoveRequest('el', null), Context::createDefaultContext());
+        $response = $controller->remove('layout-1', new ContentLayoutRemoveRequest('el', expectedHeadRevisionId: self::HEAD), Context::createDefaultContext());
 
         $content = $response->getContent();
         static::assertIsString($content);
@@ -209,14 +212,13 @@ class ContentLayoutMutationControllerTest extends TestCase
     public function testMutatePropagatesMutatorException(
         ContentSystemException $thrown,
         string $layoutId,
-        ?string $expectedVersion,
         string $expectedErrorCode,
     ): void {
         $mutator = static::createStub(PersistedLayoutMutator::class);
         $mutator->method('mutate')->willThrowException($thrown);
 
         try {
-            $this->controller($mutator)->remove($layoutId, new ContentLayoutRemoveRequest('el', $expectedVersion), Context::createDefaultContext());
+            $this->controller($mutator)->remove($layoutId, new ContentLayoutRemoveRequest('el', expectedHeadRevisionId: self::HEAD), Context::createDefaultContext());
             static::fail('Expected a ' . $expectedErrorCode . ' exception, but none was thrown.');
         } catch (ContentSystemException $exception) {
             static::assertSame($thrown, $exception);
@@ -224,21 +226,19 @@ class ContentLayoutMutationControllerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{ContentSystemException, string, string|null, string}>
+     * @return iterable<string, array{ContentSystemException, string, string}>
      */
     public static function propagatesMutatorExceptionProvider(): iterable
     {
         yield 'contentLayoutNotFound for an unknown layout id' => [
             ContentSystemException::contentLayoutNotFound('layout-404'),
             'layout-404',
-            null,
             ContentSystemException::CONTENT_LAYOUT_NOT_FOUND,
         ];
 
-        yield 'layoutVersionConflict for a stale expected version token' => [
+        yield 'layoutVersionConflict for a stale expected live revision' => [
             ContentSystemException::layoutVersionConflict('layout-1'),
             'layout-1',
-            '2020-01-01T00:00:00.000+00:00',
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
         ];
     }
@@ -249,7 +249,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $mutator = static::createStub(PersistedLayoutMutator::class);
 
         try {
-            $this->controller($mutator)->attach('layout-1', new ContentLayoutAttachRequest(['component' => 'Sw:Card'], null), Context::createDefaultContext());
+            $this->controller($mutator)->attach('layout-1', new ContentLayoutAttachRequest(['component' => 'Sw:Card'], expectedHeadRevisionId: self::HEAD), Context::createDefaultContext());
             static::fail('Expected a ' . ContentSystemException::INVALID_LAYOUT_STRUCTURE . ' exception, but none was thrown.');
         } catch (ContentSystemException $exception) {
             static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getErrorCode());
@@ -297,7 +297,7 @@ class ContentLayoutMutationControllerTest extends TestCase
     private function mutatorReturning(MutationResult $result): PersistedLayoutMutator
     {
         $mutator = static::createStub(PersistedLayoutMutator::class);
-        $mutator->method('mutate')->willReturn($result);
+        $mutator->method('mutate')->willReturn(new LiveMutationResult($result, 'written'));
 
         return $mutator;
     }

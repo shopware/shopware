@@ -50,6 +50,7 @@ function createVm() {
         serializeLayoutState: methods.serializeLayoutState,
         getLayoutRootSource: (layout: { rootSource: string }) => layout.rootSource,
         isLayoutDirty: methods.isLayoutDirty,
+        isLayoutDiscardable: methods.isLayoutDiscardable,
         $refs: { experienceStudioCanvas: { closeSettingsPanel: jest.fn() } },
     };
 }

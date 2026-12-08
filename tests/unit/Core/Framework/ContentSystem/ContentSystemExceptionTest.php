@@ -296,6 +296,18 @@ class ContentSystemExceptionTest extends TestCase
         static::assertSame('CONTENT_SYSTEM__INVALID_ELEMENT_ID', $violation->getCode());
     }
 
+    #[TestDox('rejects an admitted tree with its violations under the write path it is given')]
+    public function testLayoutAdmissionRejection(): void
+    {
+        $violations = new ConstraintViolationList([new ConstraintViolation('bad option', null, [], null, '/layout/0/style/gap', 'x')]);
+
+        $rejection = ContentSystemException::layoutAdmissionRejection($violations, '/7');
+
+        static::assertSame('/7', $rejection->getPath());
+        static::assertSame($violations, $rejection->getViolations());
+        static::assertSame(Response::HTTP_BAD_REQUEST, $rejection->getStatusCode());
+    }
+
     #[TestDox('builds a 403 missing-privilege exception that lists the missing privilege')]
     public function testMissingPrivileges(): void
     {
@@ -780,6 +792,41 @@ class ContentSystemExceptionTest extends TestCase
             Response::HTTP_NOT_FOUND,
             'CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND',
             'Content layout "layout-1" was not found.',
+        ];
+
+        yield 'content layout draft not found' => [
+            ContentSystemException::contentLayoutDraftNotFound('layout-1', 'draft-1'),
+            Response::HTTP_NOT_FOUND,
+            'CONTENT_SYSTEM__CONTENT_LAYOUT_DRAFT_NOT_FOUND',
+            'Content layout "layout-1" has no draft "draft-1".',
+        ];
+
+        yield 'content layout revision not found' => [
+            ContentSystemException::contentLayoutRevisionNotFound('layout-1', 'revision-1'),
+            Response::HTTP_NOT_FOUND,
+            'CONTENT_SYSTEM__CONTENT_LAYOUT_REVISION_NOT_FOUND',
+            'Content layout "layout-1" has no revision "revision-1".',
+        ];
+
+        yield 'layout publish conflict' => [
+            ContentSystemException::layoutPublishConflict('layout-1', 'draft-1', 'revision-1'),
+            Response::HTTP_CONFLICT,
+            'CONTENT_SYSTEM__LAYOUT_PUBLISH_CONFLICT',
+            'Content layout "layout-1" went live as revision "revision-1" since draft "draft-1" was opened; publishing it would replace that state unseen. Open a new draft from the live revision.',
+        ];
+
+        yield 'layout version conflict' => [
+            ContentSystemException::layoutVersionConflict('layout-1'),
+            Response::HTTP_CONFLICT,
+            'CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT',
+            'Content layout "layout-1" was modified concurrently; the expected live revision or draft head no longer matches. Reload the layout or the draft and retry.',
+        ];
+
+        yield 'malformed revision id' => [
+            ContentSystemException::invalidRevisionId('expectedHeadRevisionId', 'ABC'),
+            Response::HTTP_BAD_REQUEST,
+            'CONTENT_SYSTEM__INVALID_REVISION_ID',
+            '"expectedHeadRevisionId" must be a lower-case hexadecimal UUID, "ABC" given.',
         ];
 
         // The gated half of the root-source pair: membership is checked with this 400 on every write and

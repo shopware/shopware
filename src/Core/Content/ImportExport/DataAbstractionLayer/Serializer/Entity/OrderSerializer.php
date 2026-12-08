@@ -38,57 +38,64 @@ class OrderSerializer extends EntitySerializer
 
         yield from parent::serialize($config, $definition, $entity);
 
+        // Only yield the fields that are flattened here. Yielding the whole entity again would overwrite the
+        // already serialized fields, e.g. `stateMachineState`, with their raw entities.
+        $overrides = [];
+
         if (isset($entity['lineItems']) && $entity['lineItems'] instanceof OrderLineItemCollection) {
-            $lineItems = $entity['lineItems']->getElements();
             $modifiedLineItems = [];
 
-            foreach ($lineItems as $lineItem) {
+            foreach ($entity['lineItems']->getElements() as $lineItem) {
                 $lineItem = $lineItem->jsonSerialize();
 
                 $modifiedLineItems[] = $lineItem['quantity'] . 'x ' . $lineItem['productId'];
             }
 
-            $entity['lineItems'] = implode('|', $modifiedLineItems);
+            $overrides['lineItems'] = implode('|', $modifiedLineItems);
         }
 
         if (isset($entity['deliveries']) && $entity['deliveries'] instanceof OrderDeliveryCollection && $entity['deliveries']->count() > 0) {
-            $entity['deliveries'] = $entity['deliveries']->first()?->jsonSerialize();
+            $deliveries = $entity['deliveries']->first()?->jsonSerialize();
 
-            $trackingCodes = $entity['deliveries']['trackingCodes'] ?? null;
+            $trackingCodes = $deliveries['trackingCodes'] ?? null;
             if (\is_array($trackingCodes) && $trackingCodes !== []) {
-                $entity['deliveries']['trackingCodes'] = implode('|', $trackingCodes);
+                $deliveries['trackingCodes'] = implode('|', $trackingCodes);
             }
 
-            if (isset($entity['deliveries']['shippingCosts']) && $entity['deliveries']['shippingCosts'] instanceof CalculatedPrice) {
-                $entity['deliveries']['shippingCosts'] = $entity['deliveries']['shippingCosts']->getTotalPrice();
+            if (isset($deliveries['shippingCosts']) && $deliveries['shippingCosts'] instanceof CalculatedPrice) {
+                $deliveries['shippingCosts'] = $deliveries['shippingCosts']->getTotalPrice();
             }
+
+            $overrides['deliveries'] = $deliveries;
         }
 
         if (isset($entity['transactions']) && $entity['transactions'] instanceof OrderTransactionCollection && $entity['transactions']->count() > 0) {
-            $entity['transactions'] = $entity['transactions']->first()?->jsonSerialize();
+            $transactions = $entity['transactions']->first()?->jsonSerialize();
 
-            $state = $entity['transactions']['stateMachineState'] ?? null;
+            $state = $transactions['stateMachineState'] ?? null;
             if ($state instanceof StateMachineStateEntity) {
-                $entity['transactions']['stateMachineState'] = $state->jsonSerialize();
+                $transactions['stateMachineState'] = $state->jsonSerialize();
             }
 
-            if (isset($entity['transactions']['amount']) && $entity['transactions']['amount'] instanceof CalculatedPrice) {
-                $entity['transactions']['amount'] = $entity['transactions']['amount']->getTotalPrice();
+            if (isset($transactions['amount']) && $transactions['amount'] instanceof CalculatedPrice) {
+                $transactions['amount'] = $transactions['amount']->getTotalPrice();
             }
+
+            $overrides['transactions'] = $transactions;
         }
 
         if (isset($entity['itemRounding']) && $entity['itemRounding'] instanceof CashRoundingConfig) {
-            $entity['itemRounding'] = $entity['itemRounding']->jsonSerialize();
+            $overrides['itemRounding'] = $entity['itemRounding']->jsonSerialize();
         }
 
         if (isset($entity['totalRounding']) && $entity['totalRounding'] instanceof CashRoundingConfig) {
-            $entity['totalRounding'] = $entity['totalRounding']->jsonSerialize();
+            $overrides['totalRounding'] = $entity['totalRounding']->jsonSerialize();
         }
 
         if (isset($entity['shippingCosts']) && $entity['shippingCosts'] instanceof CalculatedPrice) {
-            $entity['shippingCosts'] = $entity['shippingCosts']->getTotalPrice();
+            $overrides['shippingCosts'] = $entity['shippingCosts']->getTotalPrice();
         }
 
-        yield from $entity;
+        yield from $overrides;
     }
 }

@@ -36,6 +36,7 @@ class Configuration implements ConfigurationInterface
                 ->append($this->createStoreSection())
                 ->append($this->createCartSection())
                 ->append($this->createOrderSection())
+                ->append($this->createCheckoutSection())
                 ->append($this->createSalesChannelContextSection())
                 ->append($this->createAdminWorkerSection())
                 ->append($this->createAutoUpdateSection())
@@ -995,6 +996,24 @@ class Configuration implements ConfigurationInterface
                             ->min(1)
                             ->defaultValue(30)
                     ->end()
+            ->end();
+
+        return $rootNode;
+    }
+
+    private function createCheckoutSection(): ArrayNodeDefinition
+    {
+        $treeBuilder = new TreeBuilder('checkout');
+
+        $rootNode = $treeBuilder->getRootNode();
+        $rootNode
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->scalarNode('test_session_token_ttl')
+                    ->info('Lifetime of the token that starts a test session, as ISO 8601 duration. Orders placed in a test session are test orders.')
+                    ->defaultValue('PT15M')
+                    ->cannotBeEmpty()
+                ->end()
             ->end();
 
         return $rootNode;

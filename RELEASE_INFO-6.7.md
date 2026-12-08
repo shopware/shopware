@@ -351,6 +351,15 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 Orders in the Admin API and the Store API carry `isTest`, which marks a test order.
 A write through the Admin API or the Sync API that contains it fails with `400` and `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`, in both directions.
 
+### Test sessions in the Admin API and the Store API
+
+`POST /api/_action/test-session/{salesChannelId}` issues a test session token for a Storefront or Headless sales channel, and for a Storefront also a start URL for each of its domains.
+It needs the `order:create:test` privilege.
+Headless frontends send the token in the `sw-test-session` header on Store API requests, so the orders they place are test orders.
+An invalid or expired token fails the request with `401` and the error code `CHECKOUT__TEST_SESSION_TOKEN_INVALID`; fetch a new token when it expires.
+The cart `hash` covers the test session, so an order posted with the hash of a cart loaded in the other mode fails with `409` and `CHECKOUT__CART_HASH_MISMATCH`.
+The Store API schema declares the `sw-test-session` header on every operation.
+
 ### Caption files can be linked to videos
 
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
@@ -703,6 +712,11 @@ To change how the state is fetched, for example to send credentials, override th
 The option is experimental and becomes stable with 6.8.0.
 
 ## Hosting & Configuration
+
+### Lifetime of test session tokens
+
+`shopware.checkout.test_session_token_ttl` sets how long a token can start test sessions, as an ISO 8601 duration, `PT15M` by default.
+A forwarded token starts test sessions until it expires, so keep it short.
 
 ### New index on the order table
 

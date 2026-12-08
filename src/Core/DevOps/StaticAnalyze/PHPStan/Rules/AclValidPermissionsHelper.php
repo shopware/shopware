@@ -37,6 +37,7 @@ class AclValidPermissionsHelper
         'api_send_email',
         'promotion.editor',
         'order_refund.editor',
+        'order:create:test',
         'media.editor',
         'user_change_me',
         'notification:create',

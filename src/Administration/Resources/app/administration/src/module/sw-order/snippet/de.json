@@ -726,7 +726,8 @@
     },
     "additional_permissions": {
       "orders": {
-        "create_discounts": "Gutschriften erstellen"
+        "create_discounts": "Gutschriften erstellen",
+        "create_test_orders": "Testbestellungen erstellen und Testsitzungen starten"
       }
     }
   }

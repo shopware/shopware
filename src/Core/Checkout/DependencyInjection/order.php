@@ -46,6 +46,11 @@ use Shopware\Core\Checkout\Order\Subscriber\OrderTransactionVersionMergeSubscrib
 use Shopware\Core\Checkout\Order\Telemetry\OrderMetricsSubscriber;
 use Shopware\Core\Checkout\Order\Validation\OrderValidationFactory;
 use Shopware\Core\Checkout\Payment\Cart\PaymentRefundProcessor;
+use Shopware\Core\Checkout\TestOrder\Api\TestSessionController;
+use Shopware\Core\Checkout\TestOrder\Api\TestSessionCorsHeaderProvider;
+use Shopware\Core\Checkout\TestOrder\Subscriber\TestSessionSubscriber;
+use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
+use Shopware\Core\Framework\Api\Cors\CorsHeaderProviderInterface;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
@@ -174,6 +179,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     // controller
+    $services->set(TestSessionTokenGenerator::class)
+        ->args([
+            service('shopware.jwt_config'),
+            service(DataValidator::class),
+            param('shopware.checkout.test_session_token_ttl'),
+        ]);
+
     $services->set(OrderActionController::class)
         ->public()
         ->args([
@@ -276,4 +288,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('kernel.event_subscriber')
         ->tag('shopware.telemetry.subscriber');
+
+    // test sessions
+    $services->set(TestSessionController::class)
+        ->public()
+        ->args([
+            service('sales_channel.repository'),
+            service(TestSessionTokenGenerator::class),
+        ])
+        ->call('setContainer', [
+            service('service_container'),
+        ]);
+
+    $services->set(TestSessionSubscriber::class)
+        ->args([
+            service('request_stack'),
+            service(TestSessionTokenGenerator::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(TestSessionCorsHeaderProvider::class)
+        ->tag(CorsHeaderProviderInterface::SERVICE_TAG);
 };

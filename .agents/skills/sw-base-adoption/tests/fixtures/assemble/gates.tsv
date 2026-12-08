@@ -1,0 +1,4 @@
+regex	gate_id	command	extensions
+^ci/	phpstan	composer phpstan	php
+^z/	phpstan	composer phpstan	php
+^y/	cs	composer cs	php

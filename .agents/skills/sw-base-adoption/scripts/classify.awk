@@ -1,12 +1,13 @@
 # Classifies the name-status stream of the range commits with path-classes.tsv and gates.tsv.
+# Needs commits.awk.
 # Input files: path-classes.tsv, gates.tsv, then the stream ("\001commit <sha>" marker lines followed by name-status lines).
-# Output rows (tab separated):
-#   F commit status path            every changed path
-#   I id class commit path detail 0 commits
-#                                   one item per class and path for the classes that need no patch; the stream
-#                                   is newest first, so commit is the newest commit and commits lists all, newest first
-#   R commit id path symbol         a reusable-surface target, ranked from the patch later
-#   D commit path                   a dependency manifest, compared between the range ends later
+# The stream is newest first, so an aggregated row's commit is the newest commit and commits lists all, newest first.
+# Output files, named with -v, rows tab separated:
+#   changes_out    commit path                          every changed path, in stream order
+#   items_out      id class commit path detail 0 commits
+#                                                       one item per class and path for the classes that need no patch
+#   targets_out    commit id path symbol                a reusable-surface target, ranked from the patch later
+#   manifests_out  commit path commits                  a dependency manifest, compared between the range ends later
 function symbol_of(path,   n, parts, base, sym) {
     n = split(path, parts, "/")
     base = parts[n]
@@ -15,7 +16,45 @@ function symbol_of(path,   n, parts, base, sym) {
     sub(/\.[^.]*$/, "", sym)
     return sym
 }
-BEGIN { FS = "\t" }
+# The class of the first path-classes.tsv row whose status filter admits letter and whose regex matches path, or "".
+function class_of(letter, path,   i) {
+    for (i = 1; i <= nc; i++) {
+        if (c_status[i] != "*" && index(c_status[i], letter) == 0) continue
+        if (path ~ c_re[i]) return c_class[i]
+    }
+    return ""
+}
+# The id of the first gates.tsv row whose regex matches path, or "unmapped".
+function gate_of(path,   i) {
+    for (i = 1; i <= ng; i++) if (path ~ g_re[i]) return g_id[i]
+    return "unmapped"
+}
+# One migration tool is one item: its path is the tool's directory below codemods/.
+function item_path(cls, path) {
+    if (cls == "migration-tooling" && match(path, /(^|\/)codemods\/[^\/]+\//)) return substr(path, 1, RSTART + RLENGTH - 2)
+    return path
+}
+# Records the change of path in the current commit for the item of class cls; the newest change sets the detail.
+function add_item(cls, path, letter,   key) {
+    key = cls SUBSEP path
+    if (!note_commit(key, commit)) return
+    item_row[key] = cls ":" path "\t" cls "\t" commit "\t" path "\t" (cls == "gate" ? gate_of(path) : letter) "\t0"
+}
+function classify_change(letter, path,   cls) {
+    print commit "\t" path > changes_out
+    cls = class_of(letter, path)
+    if (cls == "" || cls == "none") return
+    if (cls == "dependency") { note_commit(cls SUBSEP path, commit); manifest_path[cls SUBSEP path] = path; return }
+    if (cls == "reusable-surface") { print commit "\t" cls ":" short ":" path "\t" path "\t" symbol_of(path) > targets_out; return }
+    add_item(cls, item_path(cls, path), letter)
+}
+BEGIN {
+    FS = "\t"
+    printf "" > changes_out
+    printf "" > items_out
+    printf "" > targets_out
+    printf "" > manifests_out
+}
 FILENAME == classes_file {
     if (FNR == 1) next
     if (NF != 4) { print "error: path-classes.tsv line " FNR " does not have 4 columns" > "/dev/stderr"; failed = 1; exit 1 }
@@ -32,36 +71,13 @@ substr($0, 1, 8) == "\001commit " { commit = substr($0, 9); short = substr(commi
 NF == 0 { next }
 {
     letter = substr($1, 1, 1)
-    path = (letter == "R" || letter == "C") ? $3 : $2
-    print "F\t" commit "\t" letter "\t" path
-    cls = ""
-    for (i = 1; i <= nc; i++) {
-        if (c_status[i] != "*" && index(c_status[i], letter) == 0) continue
-        if (path ~ c_re[i]) { cls = c_class[i]; break }
-    }
-    if (cls == "" || cls == "none") next
-    if (cls == "dependency") { print "D\t" commit "\t" path; next }
-    if (cls == "reusable-surface") { print "R\t" commit "\t" cls ":" short ":" path "\t" path "\t" symbol_of(path); next }
-    # One migration tool is one item: its path is the tool's directory below codemods/.
-    if (cls == "migration-tooling" && match(path, /(^|\/)codemods\/[^\/]+\//)) path = substr(path, 1, RSTART + RLENGTH - 2)
-    key = cls SUBSEP path
-    if (key in agg_commits) {
-        # A commit that changes several files of one item is listed once for that item.
-        if ((key, commit) in agg_seen) next
-        agg_seen[key, commit] = 1
-        agg_commits[key] = agg_commits[key] "," commit
-        next
-    }
-    detail = letter
-    if (cls == "gate") {
-        detail = "unmapped"
-        for (i = 1; i <= ng; i++) if (path ~ g_re[i]) { detail = g_id[i]; break }
-    }
-    agg_seen[key, commit] = 1
-    agg_commits[key] = commit
-    agg_row[key] = "I\t" cls ":" path "\t" cls "\t" commit "\t" path "\t" detail "\t0"
+    classify_change(letter, (letter == "R" || letter == "C") ? $3 : $2)
 }
 END {
     if (failed) exit 1
-    for (key in agg_row) print agg_row[key] "\t" agg_commits[key]
+    for (i = 1; i <= noted_count; i++) {
+        key = noted_keys[i]
+        if (key in manifest_path) print newest_commit[key] "\t" manifest_path[key] "\t" all_commits[key] > manifests_out
+        else print item_row[key] "\t" all_commits[key] > items_out
+    }
 }

@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "scope": {
+    "mode": "pending",
+    "head": "h",
+    "base": "b",
+    "merge": null,
+    "range_from": "f",
+    "range_to": "t",
+    "commit_count": 3,
+    "owned_count": 2,
+    "trial_merge": "clean"
+  },
+  "conflicts": ["x.php"],
+  "owned_files": ["out/a.md", "src/U.php"],
+  "items": [
+    {
+      "id": "gate:ci/x.neon",
+      "class": "gate",
+      "commit": "2222222222222222222222222222222222222222",
+      "commits": ["2222222222222222222222222222222222222222", "1111111111111111111111111111111111111111"],
+      "path": "ci/x.neon",
+      "detail": "phpstan",
+      "rank": 0,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": []
+    },
+    {
+      "id": "generated-artifact:111111111111:api",
+      "class": "generated-artifact",
+      "commit": "1111111111111111111111111111111111111111",
+      "commits": ["1111111111111111111111111111111111111111"],
+      "path": "api",
+      "detail": "make api",
+      "rank": 1,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": ["out/a.md", "out/b.md"]
+    },
+    {
+      "id": "reusable-surface:111111111111:src/N.php",
+      "class": "reusable-surface",
+      "commit": "1111111111111111111111111111111111111111",
+      "commits": ["1111111111111111111111111111111111111111"],
+      "path": "src/N.php",
+      "detail": "N",
+      "rank": 2,
+      "before_tokens": [
+        {"token": "More", "sites": 3, "base_before_hits": 2, "base_after_hits": 0, "owned_hits": 0, "owned_symbol_hits": 1},
+        {"token": "Old", "sites": 2, "base_before_hits": 3, "base_after_hits": 1, "owned_hits": 2, "owned_symbol_hits": 1}
+      ],
+      "candidates": [
+        {"token": "Old", "path": "src/A.php", "line": 9, "text": ""},
+        {"token": "Old", "path": "src/U.php", "line": 7, "text": "Old::x();"}
+      ],
+      "generated_owned": []
+    }
+  ],
+  "gate_plan": [
+    {"gate_id": "phpstan", "command": "composer phpstan", "extensions": ["php"]}
+  ]
+}

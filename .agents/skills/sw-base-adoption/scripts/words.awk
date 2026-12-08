@@ -13,3 +13,8 @@ function has_word(t, w,   lw, pos, i, before, after) {
     }
     return 0
 }
+# word_runs: splits t into runs at every stretch of non-word characters and returns the number of runs;
+# a run at either end is empty when t starts or ends with a non-word character.
+function word_runs(t, runs) {
+    return split(t, runs, /[^A-Za-z0-9_]+/)
+}

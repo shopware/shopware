@@ -1,6 +1,9 @@
-# Assembles base-adoption-input.json from the tab-separated work files and the scope in $ENV.
+# Assembles base-adoption-input.json from the tab-separated work files ($items, $tokens, $controls, $candidates,
+# $generated, $conflicts, $owned, $gates, passed with --rawfile) and the scope (passed with --arg).
 def rows: split("\n") | map(select(length > 0) | split("\t"));
 def nullable: if . == "" then null else . end;
+# An object with one entry per distinct key: the rows sharing that key, passed through value.
+def group_into(key; value): group_by(key) | map({key: (.[0] | key), value: value}) | from_entries;
 
 ($controls | rows | map({key: (.[0] + "\t" + .[1]), value: {
     base_before_hits: (.[2] | tonumber),
@@ -10,11 +13,11 @@ def nullable: if . == "" then null else . end;
 }}) | from_entries) as $control
 | ($tokens | rows
     | map({id: .[0], token: .[1], sites: (.[2] | tonumber)} + $control[.[0] + "\t" + .[1]])
-    | group_by(.id) | map({key: .[0].id, value: (sort_by(-.sites, .token) | map(del(.id)))}) | from_entries) as $token
+    | group_into(.id; sort_by(-.sites, .token) | map(del(.id)))) as $token
 | ($candidates | rows
     | map({id: .[0], token: .[1], path: .[2], line: (.[3] | tonumber), text: (.[4] // "")})
-    | group_by(.id) | map({key: .[0].id, value: (sort_by(.token, .path, .line) | map(del(.id)))}) | from_entries) as $candidate
-| ($generated | rows | group_by(.[0]) | map({key: .[0][0], value: (map(.[1]) | sort)}) | from_entries) as $generated_owned
+    | group_into(.id; sort_by(.token, .path, .line) | map(del(.id)))) as $candidate
+| ($generated | rows | group_into(.[0]; map(.[1]) | sort)) as $generated_owned
 | ($items | rows
     | map({id: .[0], class: .[1], commit: .[2], commits: (.[6] | split(",")), path: .[3], detail: .[4], rank: (.[5] | tonumber)})
     | map(. + {before_tokens: ($token[.id] // []), candidates: ($candidate[.id] // []), generated_owned: ($generated_owned[.id] // [])})
@@ -23,15 +26,15 @@ def nullable: if . == "" then null else . end;
 | {
     schema: 1,
     scope: {
-        mode: $ENV.MODE,
-        head: $ENV.HEAD_SHA,
-        base: $ENV.BASE_SHA,
-        merge: ($ENV.MERGE_SHA | nullable),
-        range_from: ($ENV.RANGE_FROM | nullable),
-        range_to: ($ENV.RANGE_TO | nullable),
-        commit_count: ($ENV.COMMIT_COUNT | tonumber),
+        mode: $mode,
+        head: $head,
+        base: $base,
+        merge: ($merge | nullable),
+        range_from: ($range_from | nullable),
+        range_to: ($range_to | nullable),
+        commit_count: ($commit_count | tonumber),
         owned_count: ($owned | rows | length),
-        trial_merge: $ENV.TRIAL_MERGE
+        trial_merge: $trial_merge
     },
     conflicts: ($conflicts | rows | map(.[0])),
     owned_files: ($owned | rows | map(.[0])),

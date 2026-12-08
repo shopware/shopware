@@ -121,15 +121,27 @@ resolve_commit() {
 }
 
 #######################################
+# Runs a command whose exit code 1 is an answer, such as no match, rather than a failure.
+# Arguments:
+#   the command name and the context for the error message, then the command and its arguments
+# Returns:
+#   the command's exit code, 0 or 1; any other exit code exits with "<name> failed with exit <code> <context>".
+#######################################
+run_0_or_1() {
+    local name=$1 context=$2 rc=0
+    shift 2
+    "$@" || rc=$?
+    ((rc <= 1)) || die "$name failed with exit $rc $context"
+    return "$rc"
+}
+
+#######################################
 # Reports whether $1 is an ancestor of or equal to $2.
 # Returns:
 #   0 when $1 is an ancestor of or equal to $2, 1 when not; any other git failure exits.
 #######################################
 is_ancestor() {
-    local rc=0
-    g merge-base --is-ancestor "$1" "$2" || rc=$?
-    ((rc <= 1)) || die "git merge-base --is-ancestor failed with exit $rc for $1 $2"
-    return "$rc"
+    run_0_or_1 "git merge-base --is-ancestor" "for $1 $2" g merge-base --is-ancestor "$1" "$2"
 }
 
 #######################################
@@ -140,11 +152,9 @@ is_ancestor() {
 #   the merge base commit
 #######################################
 merge_base() {
-    local rc=0 sha
-    sha=$(g merge-base "$1" "$2") || rc=$?
-    ((rc != 1)) || die "no merge base between $1 and $2"
-    ((rc == 0)) || die "git merge-base failed with exit $rc for $1 $2"
-    printf '%s\n' "$sha"
+    local rc=0
+    run_0_or_1 "git merge-base" "for $1 $2" g merge-base "$1" "$2" || rc=$?
+    ((rc == 0)) || die "no merge base between $1 and $2"
 }
 
 #######################################
@@ -152,67 +162,113 @@ merge_base() {
 # Arguments:
 #   head, base
 # Outputs:
-#   the newest two-parent commit on the first-parent chain of head whose second parent is an
-#   ancestor of base, or nothing when there is none
+#   "<merge> <first parent> <second parent>" of the newest two-parent commit on the first-parent chain of head
+#   whose second parent is an ancestor of base, or nothing when there is none
 #######################################
 find_last_merge() {
-    local commit p1 p2 extra
-    g rev-list --first-parent --min-parents=2 --parents "$1" >"$WORK/merges" || die "git rev-list failed for $1"
+    local merges=$WORK/merges commit p1 p2 extra
+    g rev-list --first-parent --min-parents=2 --parents "$1" >"$merges" || die "git rev-list failed for $1"
     while read -r commit p1 p2 extra; do
         [[ -z $extra ]] || continue
         if is_ancestor "$p2" "$2"; then
-            printf '%s\n' "$commit"
+            printf '%s %s %s\n' "$commit" "$p1" "$p2"
             return 0
         fi
-    done <"$WORK/merges"
+    done <"$merges"
+}
+
+#######################################
+# Sets the range of a merge: from the merge base of its parents to its second parent, which is also the
+# base the branch last merged.
+# Globals:
+#   RANGE_FROM RANGE_TO OWNED_BASE (written)
+# Arguments:
+#   the first and the second parent of the merge
+#######################################
+set_merge_range() {
+    RANGE_FROM=$(merge_base "$1" "$2")
+    RANGE_TO=$2
+    OWNED_BASE=$2
+}
+
+#######################################
+# Explicit merge mode: the range of the merge --merge names, checked against the base and the head.
+# Globals:
+#   MERGE_REF HEAD_REF BASE_REF BASE_SHA (read), MODE MERGE_SHA HEAD_SHA RANGE_FROM RANGE_TO OWNED_BASE (written)
+#######################################
+scope_merge() {
+    local parents p1 p2 extra
+    MODE=merge
+    MERGE_SHA=$(resolve_commit "$MERGE_REF")
+    HEAD_SHA=$MERGE_SHA
+    [[ -z $HEAD_REF ]] || HEAD_SHA=$(resolve_commit "$HEAD_REF")
+    parents=$(g rev-list --parents -n 1 "$MERGE_SHA") || die "git rev-list failed for $MERGE_SHA"
+    read -r _ p1 p2 extra <<<"$parents"
+    [[ -n ${p2:-} && -z ${extra:-} ]] || die "not a commit with exactly two parents: $MERGE_REF"
+    is_ancestor "$p2" "$BASE_SHA" || die "the second parent of merge $MERGE_REF is not an ancestor of base $BASE_REF"
+    set_merge_range "$p1" "$p2"
+    is_ancestor "$MERGE_SHA" "$HEAD_SHA" || die "merge commit $MERGE_SHA is not an ancestor of the head $HEAD_SHA"
+}
+
+#######################################
+# Pending mode: the head lacks base commits, and the range runs from their merge base to the base.
+# Globals:
+#   HEAD_SHA BASE_SHA (read), MODE RANGE_FROM RANGE_TO OWNED_BASE (written)
+#######################################
+scope_pending() {
+    MODE=pending
+    RANGE_FROM=$(merge_base "$HEAD_SHA" "$BASE_SHA")
+    RANGE_TO=$BASE_SHA
+    OWNED_BASE=$RANGE_FROM
+}
+
+#######################################
+# Last-merge mode: the head holds every base commit, and the range is the one of the newest branch merge of
+# the base; noop when the head has no such merge. find_last_merge returns only a commit with exactly two
+# parents whose second parent is an ancestor of the base and that lies on the head's first-parent chain, so
+# none of the explicit merge mode's checks of these three facts runs here.
+# Globals:
+#   HEAD_SHA BASE_SHA (read), MODE MERGE_SHA RANGE_FROM RANGE_TO OWNED_BASE (written)
+#######################################
+scope_last_merge() {
+    local found p1 p2
+    MODE=noop
+    found=$(find_last_merge "$HEAD_SHA" "$BASE_SHA")
+    [[ -n $found ]] || return 0
+    MODE=last-merge
+    read -r MERGE_SHA p1 p2 <<<"$found"
+    set_merge_range "$p1" "$p2"
 }
 
 #######################################
 # Resolves the mode and the range, and lists the range commits and the branch-owned files.
 # Globals:
-#   MODE HEAD_SHA BASE_SHA MERGE_SHA RANGE_FROM RANGE_TO COMMIT_COUNT (written)
+#   HEAD_REF BASE_REF MERGE_REF SINCE_REF (read),
+#   MODE HEAD_SHA BASE_SHA MERGE_SHA RANGE_FROM RANGE_TO OWNED_BASE COMMIT_COUNT (written)
+# Arguments:
+#   the range commits file, the owned files file
 # Outputs:
-#   $WORK/range-shas, $WORK/owned-files
+#   the range commits file (one commit per line, newest first), the owned files file (sorted paths);
+#   both empty in noop mode
 #######################################
 resolve_scope() {
-    local owned_base="" missing
+    local range_shas=$1 owned_files=$2 missing
     BASE_SHA=$(resolve_commit "$BASE_REF")
     MERGE_SHA=""
     RANGE_FROM=""
     RANGE_TO=""
+    OWNED_BASE=""
     COMMIT_COUNT=0
     if [[ -n $MERGE_REF ]]; then
-        MERGE_SHA=$(resolve_commit "$MERGE_REF")
-        MODE=merge
-        HEAD_SHA=$MERGE_SHA
-        [[ -z $HEAD_REF ]] || HEAD_SHA=$(resolve_commit "$HEAD_REF")
-    fi
-    if [[ -z $MERGE_REF ]]; then
+        scope_merge
+    else
         HEAD_SHA=$(resolve_commit "${HEAD_REF:-HEAD}")
         missing=$(g rev-list --count "$HEAD_SHA..$BASE_SHA") || die "git rev-list failed for $HEAD_SHA..$BASE_SHA"
-        MODE=noop
         if ((missing > 0)); then
-            MODE=pending
-            RANGE_FROM=$(merge_base "$HEAD_SHA" "$BASE_SHA")
-            RANGE_TO=$BASE_SHA
-            owned_base=$RANGE_FROM
+            scope_pending
+        else
+            scope_last_merge
         fi
-        if ((missing == 0)); then
-            MERGE_SHA=$(find_last_merge "$HEAD_SHA" "$BASE_SHA")
-            [[ -z $MERGE_SHA ]] || MODE=last-merge
-        fi
-    fi
-
-    if [[ -n $MERGE_SHA ]]; then
-        local parents p1 p2 extra
-        parents=$(g rev-list --parents -n 1 "$MERGE_SHA") || die "git rev-list failed for $MERGE_SHA"
-        read -r _ p1 p2 extra <<<"$parents"
-        [[ -n ${p2:-} && -z ${extra:-} ]] || die "not a commit with exactly two parents: $MERGE_REF"
-        is_ancestor "$p2" "$BASE_SHA" || die "the second parent of merge $MERGE_REF is not an ancestor of base $BASE_REF"
-        RANGE_FROM=$(merge_base "$p1" "$p2")
-        RANGE_TO=$p2
-        owned_base=$p2
-        is_ancestor "$MERGE_SHA" "$HEAD_SHA" || die "merge commit $MERGE_SHA is not an ancestor of the head $HEAD_SHA"
     fi
 
     if [[ -n $SINCE_REF ]]; then
@@ -224,106 +280,83 @@ resolve_scope() {
         fi
     fi
 
-    : >"$WORK/range-shas"
-    : >"$WORK/owned-files"
+    : >"$range_shas"
+    : >"$owned_files"
     [[ $MODE != noop ]] || return 0
     COMMIT_COUNT=$(g rev-list --count --no-merges "$RANGE_FROM..$RANGE_TO") || die "git rev-list failed for $RANGE_FROM..$RANGE_TO"
     if ((COMMIT_COUNT == 0)); then
         MODE=noop
         return 0
     fi
-    g rev-list --no-merges "$RANGE_FROM..$RANGE_TO" >"$WORK/range-shas" || die "git rev-list failed for $RANGE_FROM..$RANGE_TO"
+    g rev-list --no-merges "$RANGE_FROM..$RANGE_TO" >"$range_shas" || die "git rev-list failed for $RANGE_FROM..$RANGE_TO"
 
     # Owned: every file whose content at the head differs from the base the branch last merged, or that the base lacks.
-    g diff --name-only --no-renames --diff-filter=AM "$owned_base" "$HEAD_SHA" -- \
-        | sort -u >"$WORK/owned-files" || die "cannot list the files the branch owns at $HEAD_SHA"
+    g diff --name-only --no-renames --diff-filter=AM "$OWNED_BASE" "$HEAD_SHA" -- \
+        | sort -u >"$owned_files" || die "cannot list the files the branch owns at $HEAD_SHA"
 }
 
 #######################################
 # Records whether merging the range end into the head conflicts, and the conflicting paths.
 # Globals:
 #   TRIAL_MERGE (written)
+# Arguments:
+#   the conflicts file
 # Outputs:
-#   $WORK/conflicts
+#   the conflicts file (sorted paths), empty outside pending mode
 #######################################
 trial_merge() {
+    local conflicts=$1 merge_tree=$WORK/merge-tree rc=0
     TRIAL_MERGE=skipped
-    : >"$WORK/conflicts"
+    : >"$conflicts"
     [[ $MODE == pending ]] || return 0
-    local rc=0
-    g merge-tree --write-tree --name-only --no-messages "$HEAD_SHA" "$RANGE_TO" >"$WORK/merge-tree" || rc=$?
-    ((rc <= 1)) || die "git merge-tree failed with exit $rc for $HEAD_SHA $RANGE_TO"
+    run_0_or_1 "git merge-tree" "for $HEAD_SHA $RANGE_TO" \
+        g merge-tree --write-tree --name-only --no-messages "$HEAD_SHA" "$RANGE_TO" >"$merge_tree" || rc=$?
     TRIAL_MERGE=clean
     ((rc == 0)) || TRIAL_MERGE=conflicts
-    tail -n +2 "$WORK/merge-tree" | awk 'NF > 0' | sort -u >"$WORK/conflicts"
+    tail -n +2 "$merge_tree" | awk 'NF > 0' | sort -u >"$conflicts"
 }
 
 #######################################
-# Classifies the range commits into items, before tokens and generated outputs.
+# Classifies every path the range commits changed with path-classes.tsv and gates.tsv.
+# Arguments:
+#   the range commits file, then the output files for changes, items, reusable-surface targets and manifests
 # Outputs:
-#   $WORK/items (id class commit path detail rank commits), $WORK/tokens (id token sites),
-#   $WORK/generated (id path), $WORK/commit-files (commit path)
+#   the four files classify.awk describes
 #######################################
-harvest() {
-    : >"$WORK/items"
-    : >"$WORK/tokens"
-    : >"$WORK/generated"
-    : >"$WORK/commit-files"
-    [[ $MODE != noop ]] || return 0
-
-    g log --no-walk=unsorted --stdin --name-status -M --no-color --format='%x01commit %H' <"$WORK/range-shas" >"$WORK/name-status" \
+classify_paths() {
+    local range_shas=$1 name_status=$WORK/name-status
+    g log --no-walk=unsorted --stdin --name-status -M --no-color --format='%x01commit %H' <"$range_shas" >"$name_status" \
         || die "git log --name-status failed for $RANGE_FROM..$RANGE_TO"
-    awk -v classes_file="$SCRIPT_DIR/path-classes.tsv" -v gates_file="$SCRIPT_DIR/gates.tsv" -f "$SCRIPT_DIR/classify.awk" \
-        "$SCRIPT_DIR/path-classes.tsv" "$SCRIPT_DIR/gates.tsv" "$WORK/name-status" >"$WORK/classified" \
+    awk -v classes_file="$SCRIPT_DIR/path-classes.tsv" -v gates_file="$SCRIPT_DIR/gates.tsv" \
+        -v changes_out="$2" -v items_out="$3" -v targets_out="$4" -v manifests_out="$5" \
+        -f "$SCRIPT_DIR/commits.awk" -f "$SCRIPT_DIR/classify.awk" \
+        "$SCRIPT_DIR/path-classes.tsv" "$SCRIPT_DIR/gates.tsv" "$name_status" \
         || die "cannot classify the paths changed in $RANGE_FROM..$RANGE_TO"
-    awk -F '\t' '$1 == "F" { print $2 "\t" $4 }' "$WORK/classified" | sort -u >"$WORK/commit-files"
-    awk -F '\t' '$1 == "R"' "$WORK/classified" >"$WORK/targets"
-    awk -F '\t' '$1 == "I"' "$WORK/classified" >"$WORK/item-rows"
+}
 
-    if [[ -s $WORK/targets ]]; then
-        # The patch stream keeps range order so each commit is processed as one block.
-        awk -F '\t' 'NR == FNR { want[$2] = 1; next } $0 in want' "$WORK/targets" "$WORK/range-shas" >"$WORK/patch-shas"
-        g log --no-walk=unsorted --stdin -p -U0 -M --diff-algorithm=myers --no-ext-diff --no-textconv --no-color \
-            --src-prefix=a/ --dst-prefix=b/ --submodule=short --format='%x01commit %H' <"$WORK/patch-shas" \
-            | awk -v targets_file="$WORK/targets" -v stop_file="$SCRIPT_DIR/stop-tokens.txt" \
-                -f "$SCRIPT_DIR/words.awk" -f "$SCRIPT_DIR/patches.awk" "$WORK/targets" "$SCRIPT_DIR/stop-tokens.txt" - \
-                >"$WORK/patch-rows" || die "cannot read the patches of $RANGE_FROM..$RANGE_TO"
-        awk -F '\t' '$1 == "I"' "$WORK/patch-rows" >>"$WORK/item-rows"
-        # Keep the 10 tokens with the most sites per item, ties in byte order.
-        awk -F '\t' 'BEGIN { OFS = "\t" } $1 == "K" { print $2, $3, $4 }' "$WORK/patch-rows" \
-            | sort -t $'\t' -k1,1 -k3,3nr -k2,2 \
-            | awk -F '\t' '$1 != last { last = $1; n = 0 } ++n <= 10' >"$WORK/tokens"
-    fi
-
-    dependency_items >>"$WORK/item-rows"
-
-    # A generated-artifact item needs a range change to a matching output and an owned matching output.
-    awk -F '\t' '
-        FILENAME == ARGV[1] { if (FNR > 1) { na++; a_id[na] = $1; a_re[na] = $2; a_cmd[na] = $3 } next }
-        FILENAME == ARGV[2] { owned[++no] = $0; next }
-        $1 == "F" {
-            for (i = 1; i <= na; i++) {
-                if ($4 !~ a_re[i] || (i SUBSEP $2) in seen) continue
-                seen[i, $2] = 1
-                if (i in a_commit) { a_commits[i] = a_commits[i] "," $2; continue }
-                a_commit[i] = $2
-                a_commits[i] = $2
-            }
-        }
-        END {
-            for (i = 1; i <= na; i++) {
-                if (!(i in a_commit)) continue
-                id = "generated-artifact:" substr(a_commit[i], 1, 12) ":" a_id[i]
-                count = 0
-                for (k = 1; k <= no; k++) if (owned[k] ~ a_re[i]) { count++; print "G\t" id "\t" owned[k] }
-                if (count > 0) print "I\t" id "\tgenerated-artifact\t" a_commit[i] "\t" a_id[i] "\t" a_cmd[i] "\t" count "\t" a_commits[i]
-            }
-        }
-    ' "$SCRIPT_DIR/generated-artifacts.tsv" "$WORK/owned-files" "$WORK/classified" >"$WORK/generated-rows" \
-        || die "cannot match the generated artifacts of $RANGE_FROM..$RANGE_TO"
-    awk -F '\t' '$1 == "I"' "$WORK/generated-rows" >>"$WORK/item-rows"
-    awk -F '\t' 'BEGIN { OFS = "\t" } $1 == "G" { print $2, $3 }' "$WORK/generated-rows" >"$WORK/generated"
-    awk -F '\t' 'BEGIN { OFS = "\t" } { print $2, $3, $4, $5, $6, $7, $8 }' "$WORK/item-rows" >"$WORK/items"
+#######################################
+# Ranks the reusable-surface targets by their call sites in the target commit and keeps, per item, the 10
+# before tokens with the most sites, ties in byte order.
+# Arguments:
+#   the range commits file, the targets file, then the output files for items and tokens
+# Outputs:
+#   items (id class commit path detail rank commits), tokens (id token sites)
+#######################################
+reusable_surface_items() {
+    local range_shas=$1 targets=$2 items=$3 tokens=$4 patch_shas=$WORK/patch-shas all_tokens=$WORK/patch-tokens
+    : >"$items"
+    : >"$tokens"
+    [[ -s $targets ]] || return 0
+    # The patch stream keeps range order so each commit is processed as one block.
+    awk -F '\t' 'NR == FNR { want[$1] = 1; next } $0 in want' "$targets" "$range_shas" >"$patch_shas"
+    g log --no-walk=unsorted --stdin -p -U0 -M --diff-algorithm=myers --no-ext-diff --no-textconv --no-color \
+        --src-prefix=a/ --dst-prefix=b/ --submodule=short --format='%x01commit %H' <"$patch_shas" \
+        | awk -v targets_file="$targets" -v stop_file="$SCRIPT_DIR/stop-tokens.txt" \
+            -v items_out="$items" -v tokens_out="$all_tokens" \
+            -f "$SCRIPT_DIR/words.awk" -f "$SCRIPT_DIR/patches.awk" "$targets" "$SCRIPT_DIR/stop-tokens.txt" - \
+        || die "cannot read the patches of $RANGE_FROM..$RANGE_TO"
+    sort -t $'\t' -k1,1 -k3,3nr -k2,2 "$all_tokens" \
+        | awk -F '\t' '$1 != last { last = $1; n = 0 } ++n <= 10' >"$tokens"
 }
 
 # Prints the file $2 at commit $1, or nothing when the commit lacks it.
@@ -337,152 +370,211 @@ file_at() {
 #######################################
 # One item per package whose constraint differs between RANGE_FROM and RANGE_TO in a manifest the
 # range changed; only the requirement sections count, a missing side reads "(none)".
+# Arguments:
+#   the manifests file (commit path commits)
 # Outputs:
-#   item rows (I id class commit path detail rank commits), commit being the newest commit that changed
+#   item rows (id class commit path detail rank commits), commit being the newest commit that changed
 #   the manifest and commits all of them, newest first
 #######################################
 dependency_items() {
-    local commit path commits
-    awk -F '\t' '
-        $1 == "D" && !($3 in commits) { order[++n] = $3; first[$3] = $2; commits[$3] = $2; next }
-        $1 == "D" { commits[$3] = commits[$3] "," $2 }
-        END { for (i = 1; i <= n; i++) print first[order[i]] "\t" order[i] "\t" commits[order[i]] }
-    ' "$WORK/classified" >"$WORK/manifests"
+    local old=$WORK/manifest-old new=$WORK/manifest-new commit path commits
     while IFS=$'\t' read -r commit path commits; do
-        file_at "$RANGE_FROM" "$path" >"$WORK/manifest-old"
-        file_at "$RANGE_TO" "$path" >"$WORK/manifest-new"
-        jq -nr --rawfile old "$WORK/manifest-old" --rawfile new "$WORK/manifest-new" --arg commit "$commit" --arg path "$path" \
-            --arg commits "$commits" '
-            def requirements: (if . == "" then {} else fromjson end) as $doc
-                | [("require", "require-dev", "dependencies", "devDependencies", "peerDependencies") as $section
-                    | ($doc[$section] // {}) | to_entries[] | {key: ($section + ":" + .key), value: {name: .key, constraint: (.value | tostring)}}]
-                | from_entries;
-            ($old | requirements) as $o | ($new | requirements) as $n
-            | (($o + $n) | keys[]) as $key
-            | ($o[$key].constraint // "(none)") as $before | ($n[$key].constraint // "(none)") as $after
-            | select($before != $after)
-            | ["I", "dependency:\($commit[:12]):\($path):\($key)", "dependency", $commit, $path,
-               "\(($o[$key] // $n[$key]).name) \($before) -> \($after)", "0", $commits] | @tsv
-        ' || die "cannot compare the requirements of $path between $RANGE_FROM and $RANGE_TO"
-    done <"$WORK/manifests"
+        file_at "$RANGE_FROM" "$path" >"$old"
+        file_at "$RANGE_TO" "$path" >"$new"
+        jq -nr --rawfile old "$old" --rawfile new "$new" --arg commit "$commit" --arg path "$path" \
+            --arg commits "$commits" -f "$SCRIPT_DIR/dependencies.jq" \
+            || die "cannot compare the requirements of $path between $RANGE_FROM and $RANGE_TO"
+    done <"$1"
 }
 
 #######################################
-# Runs git grep over the owned files in batches that stay well below ARG_MAX.
+# One item per generated artifact whose outputs the range changed and the branch owns.
 # Arguments:
-#   pattern file
+#   the owned files file, the changes file (commit path), then the output files for items and owned outputs
 # Outputs:
-#   git grep lines, NUL separated as git grep --null writes them
+#   items (id class commit path detail rank commits), owned outputs (id path)
 #######################################
-grep_owned() {
-    local limit size=0 path rc
-    limit=$(($(getconf ARG_MAX) / 4))
-    local -a batch=()
-    while IFS= read -r path; do
-        batch+=(":(literal)$path")
-        size=$((size + ${#path} + 26))
-        ((size > limit)) || continue
-        rc=0
-        g_grep "$HEAD_SHA" --null -n -I -w -F -f "$1" "$HEAD_SHA" -- "${batch[@]}" "${SEARCH_EXCLUDES[@]}" || rc=$?
-        ((rc <= 1)) || die "git grep failed with exit $rc at $HEAD_SHA"
-        batch=()
-        size=0
-    done <"$WORK/owned-files"
-    ((${#batch[@]} > 0)) || return 0
-    rc=0
-    g_grep "$HEAD_SHA" --null -n -I -w -F -f "$1" "$HEAD_SHA" -- "${batch[@]}" "${SEARCH_EXCLUDES[@]}" || rc=$?
-    ((rc <= 1)) || die "git grep failed with exit $rc at $HEAD_SHA"
+generated_items() {
+    awk -v artifacts_file="$SCRIPT_DIR/generated-artifacts.tsv" -v owned_file="$1" \
+        -v items_out="$3" -v outputs_out="$4" \
+        -f "$SCRIPT_DIR/commits.awk" -f "$SCRIPT_DIR/generated.awk" \
+        "$SCRIPT_DIR/generated-artifacts.tsv" "$1" "$2" \
+        || die "cannot match the generated artifacts of $RANGE_FROM..$RANGE_TO"
+}
+
+#######################################
+# Collects the intent items of the range from every item source.
+# Arguments:
+#   the range commits file, the owned files file, then the output files for items, tokens, generated
+#   outputs and commit files
+# Outputs:
+#   items (id class commit path detail rank commits), tokens (id token sites), generated outputs (id path),
+#   commit files (commit path, sorted); all empty in noop mode
+#######################################
+harvest() {
+    local range_shas=$1 owned_files=$2 items=$3 tokens=$4 generated=$5 commit_files=$6
+    local changes=$WORK/changes targets=$WORK/targets manifests=$WORK/manifests
+    local path_items=$WORK/path-items surface_items=$WORK/surface-items
+    local manifest_items=$WORK/dependency-items generated_rows=$WORK/generated-items
+    : >"$items"
+    : >"$tokens"
+    : >"$generated"
+    : >"$commit_files"
+    [[ $MODE != noop ]] || return 0
+
+    classify_paths "$range_shas" "$changes" "$path_items" "$targets" "$manifests"
+    sort -u "$changes" >"$commit_files"
+    reusable_surface_items "$range_shas" "$targets" "$surface_items" "$tokens"
+    dependency_items "$manifests" >"$manifest_items"
+    generated_items "$owned_files" "$changes" "$generated_rows" "$generated"
+    cat "$path_items" "$surface_items" "$manifest_items" "$generated_rows" >"$items"
 }
 
 #######################################
 # Counts the files at a tree that contain each token as a whole word.
 # Arguments:
-#   tree, output file
+#   tree, token list file, output file
 # Outputs:
-#   per token of $WORK/token-list the number of files at tree that contain it as a whole word
+#   the output file: per token of the token list the number of files at tree that contain it as a whole word
 #######################################
 count_token_files() {
-    local rc=0
+    local tree=$1 token_list=$2 tree_grep=$WORK/tree-grep
     # Both base counts read gitattributes from the range end, so a file the range marks generated is excluded from both.
-    g_grep "$RANGE_TO" --null -I -w -F -f "$WORK/token-list" "$1" -- "${SEARCH_EXCLUDES[@]}" >"$WORK/tree-grep" || rc=$?
-    ((rc <= 1)) || die "git grep failed with exit $rc at $1"
-    tr '\000' '\t' <"$WORK/tree-grep" | awk -F '\t' -v prefix="$1:" '
-        FILENAME == ARGV[1] { want[$0] = 1; count[$0] = 0; next }
-        {
-            path = substr($1, length(prefix) + 1)
-            m = split(substr($0, length($1) + 2), runs, /[^A-Za-z0-9_]+/)
-            for (j = 1; j <= m; j++) if ((runs[j] in want) && !((runs[j], path) in seen)) { seen[runs[j], path] = 1; count[runs[j]]++ }
-        }
-        END { for (t in count) print t "\t" count[t] }
-    ' "$WORK/token-list" - >"$2" || die "cannot count the token files at $1"
+    run_0_or_1 "git grep" "at $tree" \
+        g_grep "$RANGE_TO" --null -I -w -F -f "$token_list" "$tree" -- "${SEARCH_EXCLUDES[@]}" >"$tree_grep" || :
+    tr '\000' '\t' <"$tree_grep" \
+        | awk -v tokens_file="$token_list" -v prefix="$tree:" -f "$SCRIPT_DIR/words.awk" -f "$SCRIPT_DIR/token-files.awk" \
+            "$token_list" - >"$3" || die "cannot count the token files at $tree"
+}
+
+#######################################
+# Reads rows "key count" into an associative array.
+# Arguments:
+#   the file, the name of the associative array
+#######################################
+read_counts() {
+    local -n counts_of=$2
+    local key count
+    while IFS=$'\t' read -r key count; do
+        # shellcheck disable=SC2034,SC2004 # counts_of names the caller's associative array
+        counts_of[$key]=$count
+    done <"$1"
+}
+
+#######################################
+# Finds the lines of the owned files at the head that contain a pattern of an item as a whole word.
+# Arguments:
+#   the item patterns file (id pattern), the owned files file, the output file
+# Outputs:
+#   the output file: one row per matching line, "<head>:<path>\t<line>\t<text>"
+#######################################
+grep_owned() {
+    local patterns=$1 owned_files=$2 item_ids=$WORK/pattern-items found=$WORK/owned-grep item id pattern
+    local -a args
+    cut -f1 "$patterns" | sort -u >"$item_ids"
+    : >"$found"
+    while IFS= read -r item; do
+        args=()
+        while IFS=$'\t' read -r id pattern; do
+            if [[ $id == "$item" ]]; then args+=(-e "$pattern"); fi
+        done <"$patterns"
+        run_0_or_1 "git grep" "at $HEAD_SHA" \
+            g_grep "$HEAD_SHA" --null -n -I -w -F "${args[@]}" "$HEAD_SHA" -- "${SEARCH_EXCLUDES[@]}" >>"$found" || :
+    done <"$item_ids"
+    # A line that matches the patterns of several items is listed once.
+    tr '\000' '\t' <"$found" | sort -u \
+        | awk -F '\t' -v prefix="$HEAD_SHA:" 'NR == FNR { owned[$0] = 1; next } substr($1, length(prefix) + 1) in owned' \
+            "$owned_files" - >"$3" || die "cannot search the owned files at $HEAD_SHA"
 }
 
 #######################################
 # Keeps the before tokens the base declined and finds their uses in the owned files.
+# Arguments:
+#   the tokens, items, commit files and owned files files, then the output files for the kept tokens,
+#   candidates and controls
 # Outputs:
-#   $WORK/candidates (id token path line text),
-#   $WORK/controls (id token base_before_hits base_after_hits owned_hits owned_symbol_hits)
+#   kept tokens (id token sites), candidates (id token path line text),
+#   controls (id token base_before_hits base_after_hits owned_hits owned_symbol_hits)
 #######################################
 candidates() {
-    : >"$WORK/candidates"
-    : >"$WORK/controls"
-    [[ -s $WORK/tokens ]] || return 0
+    local tokens=$1 items=$2 commit_files=$3 owned_files=$4 kept=$5 candidates_out=$6 controls=$7
+    local token_list=$WORK/token-list before_file=$WORK/before-hits after_file=$WORK/after-hits
+    local patterns=$WORK/patterns owned_lines=$WORK/owned-lines symbol_hits_file=$WORK/symbol-hits
+    local id token sites
+    local -A before_hits=() after_hits=() owned_hits=() symbol_hits=()
+    : >"$kept"
+    : >"$candidates_out"
+    : >"$controls"
+    [[ -s $tokens ]] || return 0
 
-    awk -F '\t' '{ print $2 }' "$WORK/tokens" | sort -u >"$WORK/token-list"
-    count_token_files "$RANGE_FROM" "$WORK/before-hits"
-    count_token_files "$RANGE_TO" "$WORK/after-hits"
+    awk -F '\t' '{ print $2 }' "$tokens" | sort -u >"$token_list"
+    count_token_files "$RANGE_FROM" "$token_list" "$before_file"
+    count_token_files "$RANGE_TO" "$token_list" "$after_file"
+    read_counts "$before_file" before_hits
+    read_counts "$after_file" after_hits
     # A before token stays only when the base moved away from it: fewer base files hold it at the range end than at the start.
-    awk -F '\t' '
-        FILENAME == ARGV[1] { before[$1] = $2; next }
-        FILENAME == ARGV[2] { after[$1] = $2; next }
-        (after[$2] + 0) < (before[$2] + 0)
-    ' "$WORK/before-hits" "$WORK/after-hits" "$WORK/tokens" >"$WORK/kept-tokens"
-    mv "$WORK/kept-tokens" "$WORK/tokens"
-    [[ -s $WORK/tokens ]] || return 0
+    while IFS=$'\t' read -r id token sites; do
+        ((after_hits[$token] < before_hits[$token])) || continue
+        printf '%s\t%s\t%s\n' "$id" "$token" "$sites"
+    done <"$tokens" >"$kept"
+    [[ -s $kept ]] || return 0
 
-    awk -F '\t' '{ print $2 }' "$WORK/tokens" | sort -u >"$WORK/kept-token-list"
-    awk -F '\t' 'NR == FNR { want[$1] = 1; next } $1 in want { print $5 }' "$WORK/tokens" "$WORK/items" \
-        | sort -u - "$WORK/kept-token-list" | awk 'NF > 0' >"$WORK/patterns"
+    # The patterns of an item are its kept tokens plus its symbol.
+    {
+        awk -F '\t' '{ print $1 "\t" $2 }' "$kept"
+        awk -F '\t' 'NR == FNR { want[$1] = 1; next } ($1 in want) && $5 ~ /[^ \t]/ { print $1 "\t" $5 }' "$kept" "$items"
+    } | sort -u >"$patterns"
 
-    : >"$WORK/owned-rows"
-    if [[ -s $WORK/owned-files ]]; then
-        grep_owned "$WORK/patterns" | tr '\000' '\t' \
-            | awk -v prefix="$HEAD_SHA:" -v tokens_file="$WORK/tokens" -v items_file="$WORK/items" -v commit_files_file="$WORK/commit-files" \
-                -f "$SCRIPT_DIR/words.awk" -f "$SCRIPT_DIR/owned-lines.awk" \
-                "$WORK/tokens" "$WORK/items" "$WORK/commit-files" - >"$WORK/owned-rows" \
+    : >"$symbol_hits_file"
+    if [[ -s $owned_files ]]; then
+        grep_owned "$patterns" "$owned_files" "$owned_lines"
+        awk -v prefix="$HEAD_SHA:" -v tokens_file="$kept" -v items_file="$items" -v commit_files_file="$commit_files" \
+            -v candidates_out="$candidates_out" -v symbol_hits_out="$symbol_hits_file" \
+            -f "$SCRIPT_DIR/words.awk" -f "$SCRIPT_DIR/owned-lines.awk" \
+            "$kept" "$items" "$commit_files" "$owned_lines" \
             || die "cannot search the owned files at $HEAD_SHA"
     fi
 
-    awk -F '\t' 'BEGIN { OFS = "\t" } $1 == "C" { print $2, $3, $4, $5, $6 }' "$WORK/owned-rows" >"$WORK/candidates"
-    awk -F '\t' '
-        FILENAME == ARGV[1] { before[$1] = $2; next }
-        FILENAME == ARGV[2] { after[$1] = $2; next }
-        FILENAME == ARGV[3] { if ($1 == "C") hits[$2, $3]++; if ($1 == "Y") sym[$2] = $3; next }
-        { print $1 "\t" $2 "\t" (before[$2] + 0) "\t" (after[$2] + 0) "\t" (hits[$1, $2] + 0) "\t" (sym[$1] + 0) }
-    ' "$WORK/before-hits" "$WORK/after-hits" "$WORK/owned-rows" "$WORK/tokens" >"$WORK/controls"
+    while IFS=$'\t' read -r id token _; do
+        owned_hits[$id$'\t'$token]=$((${owned_hits[$id$'\t'$token]:-0} + 1))
+    done <"$candidates_out"
+    read_counts "$symbol_hits_file" symbol_hits
+    while IFS=$'\t' read -r id token _; do
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$token" "${before_hits[$token]}" "${after_hits[$token]}" \
+            "${owned_hits[$id$'\t'$token]:-0}" "${symbol_hits[$id]:-0}"
+    done <"$kept" >"$controls"
 }
 
 #######################################
 # Writes base-adoption-input.json from the work files and the resolved scope.
 # Globals:
-#   MODE HEAD_SHA BASE_SHA MERGE_SHA RANGE_FROM RANGE_TO COMMIT_COUNT TRIAL_MERGE OUT_DIR (read)
+#   MODE HEAD_SHA BASE_SHA MERGE_SHA RANGE_FROM RANGE_TO COMMIT_COUNT TRIAL_MERGE (read)
+# Arguments:
+#   the items, tokens, controls, candidates, generated outputs, conflicts and owned files files, then the
+#   output file
 # Outputs:
-#   $OUT_DIR/base-adoption-input.json
+#   the output file
 #######################################
 assemble() {
-    MODE=$MODE HEAD_SHA=$HEAD_SHA BASE_SHA=$BASE_SHA MERGE_SHA=$MERGE_SHA RANGE_FROM=$RANGE_FROM \
-        RANGE_TO=$RANGE_TO COMMIT_COUNT=$COMMIT_COUNT TRIAL_MERGE=$TRIAL_MERGE \
-        jq -n \
-        --rawfile items "$WORK/items" \
-        --rawfile tokens "$WORK/tokens" \
-        --rawfile controls "$WORK/controls" \
-        --rawfile candidates "$WORK/candidates" \
-        --rawfile generated "$WORK/generated" \
-        --rawfile conflicts "$WORK/conflicts" \
-        --rawfile owned "$WORK/owned-files" \
+    jq -n \
+        --arg mode "$MODE" \
+        --arg head "$HEAD_SHA" \
+        --arg base "$BASE_SHA" \
+        --arg merge "$MERGE_SHA" \
+        --arg range_from "$RANGE_FROM" \
+        --arg range_to "$RANGE_TO" \
+        --arg commit_count "$COMMIT_COUNT" \
+        --arg trial_merge "$TRIAL_MERGE" \
+        --rawfile items "$1" \
+        --rawfile tokens "$2" \
+        --rawfile controls "$3" \
+        --rawfile candidates "$4" \
+        --rawfile generated "$5" \
+        --rawfile conflicts "$6" \
+        --rawfile owned "$7" \
         --rawfile gates "$SCRIPT_DIR/gates.tsv" \
-        -f "$SCRIPT_DIR/assemble.jq" >"$OUT_DIR/base-adoption-input.json" \
-        || die "cannot assemble $OUT_DIR/base-adoption-input.json"
+        -f "$SCRIPT_DIR/assemble.jq" >"$8" \
+        || die "cannot assemble $8"
 }
 
 #######################################
@@ -499,20 +591,24 @@ main() {
     WORK=$(mktemp -d)
     # shellcheck disable=SC2064 # WORK is fixed from here on, so expanding it now is intended
     trap "rm -rf '$WORK'" EXIT
+    local range_shas=$WORK/range-shas owned_files=$WORK/owned-files conflicts=$WORK/conflicts
+    local items=$WORK/items tokens=$WORK/tokens generated=$WORK/generated commit_files=$WORK/commit-files
+    local kept_tokens=$WORK/kept-tokens candidate_lines=$WORK/candidates controls=$WORK/controls output
 
-    resolve_scope
+    resolve_scope "$range_shas" "$owned_files"
 
     # Created only after the refs resolved, so a failed run leaves no output directory behind.
     if [[ -z $OUT_DIR ]]; then OUT_DIR=$(mktemp -d); fi
     mkdir -p "$OUT_DIR"
     OUT_DIR=$(cd "$OUT_DIR" && pwd -P)
+    output=$OUT_DIR/base-adoption-input.json
     cd "$(g rev-parse --show-toplevel)"
     load_search_excludes
-    trial_merge
-    harvest
-    candidates
-    assemble
-    printf '%s\n' "$OUT_DIR/base-adoption-input.json"
+    trial_merge "$conflicts"
+    harvest "$range_shas" "$owned_files" "$items" "$tokens" "$generated" "$commit_files"
+    candidates "$tokens" "$items" "$commit_files" "$owned_files" "$kept_tokens" "$candidate_lines" "$controls"
+    assemble "$items" "$kept_tokens" "$controls" "$candidate_lines" "$generated" "$conflicts" "$owned_files" "$output"
+    printf '%s\n' "$output"
 }
 
 # A direct run exits here, so bash never parses the Bats-only @test syntax below.
@@ -560,6 +656,7 @@ setup() {
     load ../tests/helpers/story
     load ../tests/helpers/run-json
     load ../tests/helpers/expected-output
+    load ../tests/helpers/programs
     new_repo
 }
 
@@ -1028,4 +1125,82 @@ echo generated'
     run --separate-stderr "$RUN_SH"
     [ "$status" -eq 2 ]
     [[ $stderr == *"missing required argument --base"* ]]
+}
+
+# The tests below run one program of scripts/ on the inputs under tests/fixtures. The fixture commits are
+# C2 (newest) and C1.
+
+@test "classify.awk aggregates one item per class and path, newest commit first, each commit once" {
+    local c1=1111111111111111111111111111111111111111 c2=2222222222222222222222222222222222222222
+    run_classify
+    file_is "$BATS_TEST_TMPDIR/items" \
+        "$(row gate:ci/lint.yml gate "$c2" ci/lint.yml lint 0 "$c2,$c1")" \
+        "$(row migration-tooling:codemods/tool migration-tooling "$c2" codemods/tool M 0 "$c2")" \
+        "$(row gate:ci/other.yml gate "$c1" ci/other.yml unmapped 0 "$c1")"
+}
+
+@test "classify.awk writes reusable-surface targets and dependency manifests to their own files" {
+    local c1=1111111111111111111111111111111111111111 c2=2222222222222222222222222222222222222222
+    run_classify
+    file_is "$BATS_TEST_TMPDIR/targets" "$(row "$c2" reusable-surface:222222222222:src/Foo.php src/Foo.php Foo)"
+    file_is "$BATS_TEST_TMPDIR/manifests" "$(row "$c2" composer.json "$c2,$c1")"
+}
+
+@test "classify.awk lists every changed path, the new path of a rename, in stream order" {
+    local c1=1111111111111111111111111111111111111111 c2=2222222222222222222222222222222222222222
+    run_classify
+    file_is "$BATS_TEST_TMPDIR/changes" \
+        "$(row "$c2" ci/lint.yml)" "$(row "$c2" composer.json)" "$(row "$c2" codemods/tool/a.ts)" \
+        "$(row "$c2" codemods/tool/b.ts)" "$(row "$c2" src/Foo.php)" "$(row "$c1" ci/lint.yml)" \
+        "$(row "$c1" ci/other.yml)" "$(row "$c1" composer.json)" "$(row "$c1" ignored/x.txt)" "$(row "$c1" README.md)"
+}
+
+@test "patches.awk ranks a target by the files using its symbol as a whole word and keeps tokens removed in two of them" {
+    local c2=2222222222222222222222222222222222222222 id=reusable-surface:222222222222:src/NewHelper.php
+    run_patches
+    file_is "$BATS_TEST_TMPDIR/items" "$(row "$id" reusable-surface "$c2" src/NewHelper.php NewHelper 2 "$c2")"
+    file_is "$BATS_TEST_TMPDIR/tokens" "$(row "$id" OldThing 2)"
+}
+
+@test "owned-lines.awk keeps whole-word uses outside the item's own commit and counts symbol hits" {
+    run_owned_lines
+    file_is "$BATS_TEST_TMPDIR/candidates" \
+        "$(row item-new OldThing src/User.php 3 'return OldThing::make();')" \
+        "$(row item-new OldThing src/Uses.php 2 'NewHelper::create(); OldThing::make();')"
+    file_is "$BATS_TEST_TMPDIR/symbol-hits" "$(row item-new 1)"
+}
+
+@test "generated.awk writes an item only for an artifact with a range change and an owned output" {
+    local c1=1111111111111111111111111111111111111111 c2=2222222222222222222222222222222222222222
+    local id=generated-artifact:222222222222:api
+    run_generated
+    file_is "$BATS_TEST_TMPDIR/items" "$(row "$id" generated-artifact "$c2" api 'make api' 2 "$c2,$c1")"
+    file_is "$BATS_TEST_TMPDIR/outputs" "$(row "$id" out/a.md)" "$(row "$id" out/b.md)"
+}
+
+@test "token-files.awk counts each file once per whole-word token and a token in no file as 0" {
+    run run_token_files
+    [ "$status" -eq 0 ]
+    [ "$output" = "$(row Gone 0)"$'\n'"$(row OldThing 2)" ]
+}
+
+@test "assemble.jq builds the input JSON from the work files and the scope" {
+    run_assemble
+    [ "$(jq -n --slurpfile expected "$FIXTURES/assemble/expected.json" --slurpfile actual "$BATS_TEST_TMPDIR/assembled.json" \
+        '$expected == $actual')" = true ]
+}
+
+@test "dependencies.jq reports a changed, an added and a removed requirement and skips an unchanged package" {
+    local c2=2222222222222222222222222222222222222222
+
+    run_dependencies composer-old.json composer-new.json "$c2" composer.json "$c2"
+    file_is "$BATS_TEST_TMPDIR/dependencies" \
+        "$(row "dependency:222222222222:composer.json:require:added/pkg" dependency "$c2" composer.json 'added/pkg (none) -> ^2.0' 0 "$c2")" \
+        "$(row "dependency:222222222222:composer.json:require:removed/pkg" dependency "$c2" composer.json 'removed/pkg ^1.0 -> (none)' 0 "$c2")" \
+        "$(row "dependency:222222222222:composer.json:require:twig/twig" dependency "$c2" composer.json 'twig/twig ^3.29.0 -> ^3.31.1' 0 "$c2")"
+
+    run_dependencies package-old.json package-new.json "$c2" package.json "$c2"
+    file_is "$BATS_TEST_TMPDIR/dependencies" \
+        "$(row "dependency:222222222222:package.json:dependencies:left-pad" dependency "$c2" package.json 'left-pad ^1.0.0 -> ^2.0.0' 0 "$c2")" \
+        "$(row "dependency:222222222222:package.json:devDependencies:jest" dependency "$c2" package.json 'jest ^29.0.0 -> ^30.0.0' 0 "$c2")"
 }

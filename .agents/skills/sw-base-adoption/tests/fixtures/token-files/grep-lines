@@ -1,0 +1,4 @@
+T:src/a.php	OldThing::make();
+T:src/a.php	new OldThing();
+T:src/b.php	use OldThing;
+T:src/c.php	OldThingy::run();

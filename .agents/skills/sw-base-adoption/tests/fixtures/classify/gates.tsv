@@ -1,0 +1,2 @@
+regex	gate_id	command	extensions
+^ci/lint	lint	run lint	sh

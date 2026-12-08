@@ -1,0 +1,13 @@
+commit 2222222222222222222222222222222222222222
+M	ci/lint.yml
+M	composer.json
+M	codemods/tool/a.ts
+M	codemods/tool/b.ts
+A	src/Foo.php
+
+commit 1111111111111111111111111111111111111111
+M	ci/lint.yml
+R100	docs/old.yml	ci/other.yml
+M	composer.json
+M	ignored/x.txt
+A	README.md

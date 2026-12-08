@@ -1,0 +1,3 @@
+id	output_regex	generator_command	check_note
+api	^out/.*\.md$	make api	compare the outputs
+other	^none/	make other	compare the outputs

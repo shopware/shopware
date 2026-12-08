@@ -57,6 +57,13 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 
 # Changed Functionality
 
+## UUID cursors for entity indexing
+
+Indexing iterators switched from row offsets to hex UUID cursors for entities whose only primary key is `id` and which have no auto-increment field.
+The cursor returned by `IterableQuery::getOffset()` and carried by `EntityIndexingMessage`, `IterateEntityIndexerMessage` and `IndexerOffset` can contain a string as well as an integer.
+Update custom `EntityIndexer::iterate()` implementations and cursor consumers to accept `array{offset: int|string|null}|null` and pass the cursor through unchanged instead of casting or incrementing it.
+Update all indexing workers before starting new indexing runs.
+
 <details>
 
 ## Reorder form line item blocks removed
@@ -549,6 +556,12 @@ $location = $scope instanceof DeliveryRuleScope
 ```
 
 A rule without the branch keeps working and decides by the sales channel context for every delivery.
+
+## Existing order deliveries keep their state
+
+`Shopware\Core\Checkout\Cart\Order\Transformer\DeliveryTransformer` no longer returned a `stateId` for a cart delivery with the `OrderConverter::ORIGINAL_ID` extension, the same as `TransactionTransformer` for transactions.
+Upserting the converted order kept the state of every existing delivery, so a recalculation no longer reset shipped deliveries.
+Code that wrote such a delivery as a new `order_delivery` row had to set `stateId` itself or remove the extension, because the state is required.
 
 ## Multiple SQL statements restricted to migrations and installation
 
@@ -1774,6 +1787,18 @@ Use `'sha256'` directly if you computed the imitation token hash yourself.
 Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscriptions by these IDs when you need their schedule.
 
 # Administration
+
+## Rebuild Admin OpenSearch indexes for insertion-order sorting
+
+The product, customer and order Admin OpenSearch indexes gained the numeric `autoIncrement` field.
+If `ENABLE_OPENSEARCH_FOR_ADMIN_API` is enabled, rebuild the Admin OpenSearch indexes with `bin/console es:admin:index` after upgrading to 6.8 or enabling `v6.8.0.0`.
+Custom decorators that replace index mappings or documents must include this field to support insertion-order sorting.
+
+## Administration path fixed to `/admin`
+
+The `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and the `shopware_administration.path_name` container parameter were removed.
+Remove both settings from your deployment configuration and update bookmarks, reverse proxy rules, and integrations that use a custom path to use `/admin`.
+Extensions that need the Administration URL can generate it using the `administration.index` route.
 
 ## Product prices card extension points
 
@@ -3227,8 +3252,6 @@ Changes in `sw-mail-template-list` and `sw-mail-header-footer-list`:
 * `@page-change` handler now uses `onPageChange` directly
 
 Changes in `sw-mail-template-index`:
-* `listing` mixin was removed
-* `term` data property was removed
 * `onChangeLanguage` method now only calls `tabContent` ref
 
 ## Removal of increment-based message queue notifications

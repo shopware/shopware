@@ -124,7 +124,7 @@ class PriceFieldSerializer extends AbstractFieldSerializer
         $collection = new PriceCollection();
 
         foreach ($value as $row) {
-            if (empty($row['currencyId'])) {
+            if (!isset($row['currencyId'])) {
                 throw DataAbstractionLayerException::missingFieldValue($field);
             }
 
@@ -175,7 +175,7 @@ class PriceFieldSerializer extends AbstractFieldSerializer
 
     protected function getConstraints(Field $field): array
     {
-        $constraints = [
+        return [
             new Collection(
                 fields: [
                     'currencyId' => [new NotBlank(), new Uuid()],
@@ -213,8 +213,6 @@ class PriceFieldSerializer extends AbstractFieldSerializer
                 allowMissingFields: false
             ),
         ];
-
-        return $constraints;
     }
 
     /**

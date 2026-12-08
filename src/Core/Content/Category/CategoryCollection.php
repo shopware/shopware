@@ -47,7 +47,10 @@ class CategoryCollection extends EntityCollection
 
     public function sortByName(): self
     {
-        $this->sort(static fn (CategoryEntity $a, CategoryEntity $b) => strnatcasecmp((string) $a->getTranslated()['name'], (string) $b->getTranslated()['name']));
+        $this->sortBy(
+            static fn (CategoryEntity $category): string => (string) $category->getTranslated()['name'],
+            \SORT_NATURAL | \SORT_FLAG_CASE,
+        );
 
         return $this;
     }

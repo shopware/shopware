@@ -1,6 +1,7 @@
 import template from './sw-media-media-item.html.twig';
 import './sw-media-media-item.scss';
 import 'src/module/sw-media/mixin/video-cover.mixin';
+import { getLanguageName, getVideoCaptions, sortVideoCaptions } from 'src/app/service/video-caption.service';
 
 const { Mixin } = Shopware;
 const { dom } = Shopware.Utils;
@@ -63,6 +64,22 @@ export default {
     computed: {
         locale() {
             return this.$root.$i18n.locale.value;
+        },
+
+        captionMarkLabel() {
+            const captions = getVideoCaptions(this.item);
+
+            if (captions.length === 0) {
+                return null;
+            }
+
+            const locale = Shopware.Store.get('session').currentLocale ?? 'en-GB';
+
+            return this.$t('global.sw-media-media-item.tooltipCaptions', {
+                languages: sortVideoCaptions(captions)
+                    .map((caption) => caption.label || getLanguageName(caption.language, locale))
+                    .join(', '),
+            });
         },
 
         defaultContextMenuClass() {

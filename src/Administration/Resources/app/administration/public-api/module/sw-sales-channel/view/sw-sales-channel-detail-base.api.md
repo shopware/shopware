@@ -15,6 +15,7 @@ mixins
 
 inject
   acl
+  feature
   knownIpsService
   productExportService
   repositoryFactory
@@ -67,6 +68,8 @@ computed
   countryCriteria: any
   currencyCriteria: any
   dateFilter: any  [deprecated tag:v6.8.0]
+  deprecatedIsAgenticCommerce: any  [deprecated tag:v6.8.0] [private]
+  deprecatedResolvedAgenticCommerceExportConfig: any  [deprecated tag:v6.8.0] [private]
   disabledCountries: any
   disabledCountryVariant: any
   disabledPaymentMethodVariant: any
@@ -119,6 +122,7 @@ computed
   serviceCategoryCriteria: any
   serviceCategoryPlaceholder: any
   shippingMethodCriteria: any
+  showOptionsApiCard: any  [private]
   storefrontDomainsLoaded: any
   storefrontSalesChannelCurrencyCriteria: any
   storefrontSalesChannelDomainCriteria: any
@@ -137,6 +141,9 @@ methods
   createCategoriesCollection(criteria: any, collectionName: any): Promise<any>
   createCategoryCollections(): any
   deleteSalesChannel(salesChannelId: any): Promise<any>
+  deprecatedGetAgenticCommerceExportCardTitle(configEntry: any): any  [deprecated tag:v6.8.0] [private]
+  deprecatedGetAgenticCommerceExportElementBind(element: any): any  [deprecated tag:v6.8.0] [private]
+  deprecatedOnAgenticCommerceExportFieldUpdate(configEntry: any, fieldName: any, value: any): any  [deprecated tag:v6.8.0] [private]
   extractFkInfo(detail?: any = ''): any
   getAgenticCommerceExportCardPositionIdentifier(configEntry: any): any  [deprecated tag:v6.8.0]
   getAgenticCommerceExportCardTitle(configEntry: any): any  [deprecated tag:v6.8.0]

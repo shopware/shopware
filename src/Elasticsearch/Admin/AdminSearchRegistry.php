@@ -230,7 +230,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             return $indexer;
         }
 
-        throw ElasticsearchException::indexingError([\sprintf('Indexer for name %s not found', $name)]);
+        throw ElasticsearchException::indexingError([['reason' => \sprintf('Indexer for name %s not found', $name)]]);
     }
 
     public function hasIndexer(string $name): bool

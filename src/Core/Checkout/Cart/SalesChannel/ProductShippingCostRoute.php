@@ -133,13 +133,13 @@ class ProductShippingCostRoute extends AbstractProductShippingCostRoute
     {
         $criteria
             ->addFilter(new EqualsFilter('active', true))
-            ->addFilter(new EqualsAnyFilter('availabilityRuleId', [null, ...$context->getRuleIds()]))
+            ->addFilter(new EqualsAnyFilter('availabilityRuleId', [null, ...array_values($context->getRuleIds())]))
             ->addFilter(new EqualsFilter('salesChannels.id', $context->getSalesChannelId()))
             ->addAssociations(['deliveryTime', 'tax'])
             ->setTitle('cart::shipping-methods');
 
         $criteria->getAssociation('prices')
-            ->addFilter(new EqualsAnyFilter('ruleId', [null, ...$context->getRuleIds()]));
+            ->addFilter(new EqualsAnyFilter('ruleId', [null, ...array_values($context->getRuleIds())]));
 
         return $this->shippingMethodRepository->search($criteria, $context->getContext())->getEntities();
     }

@@ -613,6 +613,53 @@ class McpEntityIncludesTest extends TestCase
         );
     }
 
+    public function testNarrowTranslatedRecursesIntoManyToManyAndSkipsAssociationsMissingFromTheResult(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new ManyToOneAssociationField('manufacturer', 'manufacturer_id', 'manufacturer'),
+                (new ManyToManyIdField('tag_ids', 'tagIds', 'tags'))->addFlags(new ApiAware()),
+                new ManyToManyAssociationField('tags', 'tag', 'product_tag', 'product_id', 'tag_id'),
+            ],
+            'manufacturer' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+            ],
+            'tag' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+            'product_tag' => [
+                (new FkField('product_id', 'productId', 'product'))->addFlags(new PrimaryKey()),
+                (new FkField('tag_id', 'tagId', 'tag'))->addFlags(new PrimaryKey()),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->addAssociation('manufacturer');
+        $criteria->addAssociation('tags');
+        $criteria->setIncludes([
+            'product' => ['id', 'manufacturer', 'tags'],
+            'manufacturer' => ['id', 'name'],
+            'tag' => ['id', 'name'],
+        ]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+
+        $encoded = [
+            'id' => 'p',
+            'tags' => [['id' => 't1', 'translated' => ['name' => 'T', 'customFields' => ['a' => 1]]]],
+        ];
+
+        static::assertSame(
+            ['id' => 'p', 'tags' => [['id' => 't1', 'translated' => ['name' => 'T']]]],
+            $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed)
+        );
+    }
+
     public function testNarrowTranslatedLeavesAssociationWithoutIncludesEntryWhole(): void
     {
         [$product] = $this->compileDefinitions([

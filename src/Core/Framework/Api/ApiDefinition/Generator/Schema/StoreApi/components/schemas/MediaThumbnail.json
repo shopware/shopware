@@ -46,6 +46,11 @@
                     "path": {
                         "type": ["string", "null"]
                     },
+                    "aiOrigin": {
+                        "description": "AI origin of the thumbnail's media, when the media is loaded with it. Runtime field, cannot be used as part of the criteria.",
+                        "type": ["string", "null"],
+                        "enum": ["ai_generated", "ai_modified", null]
+                    },
                     "customFields": {
                         "type": ["object", "null"]
                     },

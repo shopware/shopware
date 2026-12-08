@@ -699,7 +699,8 @@ class EntityAggregator implements EntityAggregatorInterface
 
         $grouped = [];
         foreach ($rows as $row) {
-            $value = $row[$valueKey];
+            // A bucket without a value is keyed by an empty string, null is deprecated as an array offset.
+            $value = $row[$valueKey] ?? '';
             $count = (int) $row[$countKey];
 
             if (isset($grouped[$value])) {

@@ -38,6 +38,7 @@ properties:
 ```
 
 Element metadata accepts `labelSnippet` and `descriptionSnippet`; properties, including nested properties, accept `titleSnippet` and `descriptionSnippet`.
+Slots accept `titleSnippet` and `descriptionSnippet` next to `title`.
 Presets accept `nameSnippet` and `descriptionSnippet` next to `name` and `description`.
 Style options accept `labelSnippet` and `descriptionSnippet` inside `adminUI`.
 For element and style controls, `adminUI.helpTextSnippet`, `adminUI.props.placeholderSnippet`, and `labelSnippet` and `descriptionSnippet` on `adminUI.props.options` translate the corresponding text.

@@ -26,4 +26,7 @@ properties:
 
 slots:
   - name: content
+    title: "Content"
+    titleSnippet: "sw-experience-studio.elements.tabs-tab.slots.content.title"
     description: "Elements rendered inside this tab."
+    descriptionSnippet: "sw-experience-studio.elements.tabs-tab.slots.content.description"

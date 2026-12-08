@@ -36,7 +36,7 @@ Response:
         }
       },
       "slots": [
-        { "name": "actions", "maxElements": 3, "allowList": ["Sw:Content:Button"], "description": "..." }
+        { "name": "actions", "maxElements": 3, "allowList": ["Sw:Content:Button"], "title": "Actions", "description": "..." }
       ],
       "storageSchema": {
         "<propertyName>": { "kind": "property", "type": "string", "required": true },

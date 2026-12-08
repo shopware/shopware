@@ -159,6 +159,18 @@
                                                                         "type": "string"
                                                                     }
                                                                 },
+                                                                "title": {
+                                                                    "type": "string",
+                                                                    "description": "Optional English slot title for the Administration."
+                                                                },
+                                                                "titleSnippet": {
+                                                                    "type": "string",
+                                                                    "description": "Optional Administration snippet key for the slot title."
+                                                                },
+                                                                "descriptionSnippet": {
+                                                                    "type": "string",
+                                                                    "description": "Optional Administration snippet key for a user-facing slot description."
+                                                                },
                                                                 "description": {
                                                                     "type": "string"
                                                                 }

@@ -48,6 +48,9 @@ class ElementTypeSpecificationSerializer
                 maxElements: $slotData['maxElements'] ?? null,
                 allowList: $slotData['allowList'] ?? [],
                 description: $slotData['description'] ?? '',
+                title: $slotData['title'] ?? null,
+                titleSnippet: $slotData['titleSnippet'] ?? null,
+                descriptionSnippet: $slotData['descriptionSnippet'] ?? null,
             );
         }
 
@@ -123,6 +126,15 @@ class ElementTypeSpecificationSerializer
                 }
                 if ($slot->allowList !== []) {
                     $slotData['allowList'] = $slot->allowList;
+                }
+                if ($slot->title !== null) {
+                    $slotData['title'] = $slot->title;
+                }
+                if ($slot->titleSnippet !== null) {
+                    $slotData['titleSnippet'] = $slot->titleSnippet;
+                }
+                if ($slot->descriptionSnippet !== null) {
+                    $slotData['descriptionSnippet'] = $slot->descriptionSnippet;
                 }
                 if ($slot->description !== '') {
                     $slotData['description'] = $slot->description;

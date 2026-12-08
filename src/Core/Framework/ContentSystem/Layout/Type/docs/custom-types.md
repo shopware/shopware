@@ -50,6 +50,7 @@ properties:
 
 slots:
   - name: actions
+    title: "Actions"
     description: "Action buttons below product info"
     maxElements: 3
     allowList:
@@ -116,7 +117,12 @@ What a mappable property can be mapped to is determined by the mapping catalogue
 
 `inlineMappable: true` allows `{{map:candidate.path}}` tokens in authored text. It requires a top-level property of exactly `string` and cannot be combined with `mappable`. Use it for sanitized rich text, as with `Sw:Content:Text`; a plain-text output component does not support this rendering contract. See [inline mapping](../../../Mapping/README.md#stored-mappings-and-rendering) for eligibility and resource limits, and [rich-text rendering](../../../Mapping/README.md#rich-text-rendering) for escaping and sanitization.
 
-**`slots`** (optional): Each slot has a `name`. Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`. A slot name PHP casts to an integer, such as `12`, is unusable: a stored element rejects an integer slot key (`invalidMapKey`, see [stored-model.md](../../../docs/principles/stored-model.md#every-map-key-is-a-string-and-the-module-rejects-an-integer-castable-key-never-coerces-it)), so no child can be stored under it.
+**`slots`** (optional): Each slot has a `name`.
+Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`.
+The Administration shows `title` instead of the slot name and keeps the name when `title` is absent.
+`titleSnippet` translates the title, and `descriptionSnippet` names a short user-facing explanation of the slot; see [Administration translations](../../../docs/extending.md#administration-translations).
+`description` stays the technical description for introspection and agents and is not shown in the Administration.
+A slot name PHP casts to an integer, such as `12`, is unusable: a stored element rejects an integer slot key (`invalidMapKey`, see [stored-model.md](../../../docs/principles/stored-model.md#every-map-key-is-a-string-and-the-module-rejects-an-integer-castable-key-never-coerces-it)), so no child can be stored under it.
 
 **`bindings`** (optional): Inline binding specifications for this type. See [Custom Binding Specifications](../../../Binding/docs/custom-specifications.md).
 

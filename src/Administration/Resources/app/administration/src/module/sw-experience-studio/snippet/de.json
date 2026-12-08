@@ -555,6 +555,12 @@
         },
         "shadowColor": {
           "title": "Farbe"
+        },
+        "slots": {
+          "content": {
+            "title": "Inhalt",
+            "description": "Enthält die Elemente, die in diesem Raster angeordnet werden."
+          }
         }
       },
       "media-gallery": {
@@ -821,6 +827,20 @@
         },
         "showLayoutSwitch": {
           "title": "Layoutwechsel anzeigen"
+        },
+        "slots": {
+          "filters-panel": {
+            "title": "Filterbereich",
+            "description": "Platziere hier einen Filterbereich, um Filter neben der Sortierung anzuzeigen."
+          },
+          "product-grid": {
+            "title": "Produktraster",
+            "description": "Ersetzt das Standard-Produktraster durch Deine eigenen Elemente."
+          },
+          "pagination": {
+            "title": "Seitennavigation",
+            "description": "Ersetzt die Standard-Seitennavigation durch Deine eigenen Elemente."
+          }
         }
       },
       "product-manufacturer": {
@@ -887,6 +907,16 @@
         "label": "Produktbewertungen",
         "reviews": {
           "title": "Bewertungen"
+        },
+        "slots": {
+          "list": {
+            "title": "Bewertungsliste",
+            "description": "Ersetzt die Standard-Bewertungsliste durch Deine eigenen Elemente."
+          },
+          "pagination": {
+            "title": "Seitennavigation",
+            "description": "Ersetzt die Standard-Seitennavigation der Bewertungen durch Deine eigenen Elemente."
+          }
         }
       },
       "product-slider": {
@@ -973,12 +1003,24 @@
               "label": "Gleichmäßig"
             }
           }
+        },
+        "slots": {
+          "tabs": {
+            "title": "Tabs",
+            "description": "Füge für jeden Tab, den Du anzeigen möchtest, ein Tab-Element hinzu."
+          }
         }
       },
       "tabs-tab": {
         "label": "Tab",
         "title": {
           "title": "Titel"
+        },
+        "slots": {
+          "content": {
+            "title": "Inhalt",
+            "description": "Enthält die Inhalte, die angezeigt werden, solange dieser Tab ausgewählt ist."
+          }
         }
       }
     },

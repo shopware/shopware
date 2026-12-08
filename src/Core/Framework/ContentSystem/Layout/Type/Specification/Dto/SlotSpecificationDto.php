@@ -22,6 +22,12 @@ final readonly class SlotSpecificationDto
         public ?int $maxElements,
         public array $allowList,
         public string $description,
+        #[Assert\NotBlank(allowNull: true)]
+        public ?string $title = null,
+        #[Assert\NotBlank(allowNull: true)]
+        public ?string $titleSnippet = null,
+        #[Assert\NotBlank(allowNull: true)]
+        public ?string $descriptionSnippet = null,
     ) {
     }
 
@@ -32,6 +38,9 @@ final readonly class SlotSpecificationDto
             $this->maxElements,
             $this->allowList,
             $this->description,
+            $this->title,
+            $this->titleSnippet,
+            $this->descriptionSnippet,
         );
     }
 }

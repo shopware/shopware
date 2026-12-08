@@ -53,9 +53,12 @@ properties:
 
 slots:
   - name: media
+    title: "Media"
+    titleSnippet: "test.card.slots.media.title"
     maxElements: 1
     allowList:
       - "Sw:Media:Image"
     description: "Product media."
+    descriptionSnippet: "test.card.slots.media.description"
   - name: footer
     description: "Footer area."

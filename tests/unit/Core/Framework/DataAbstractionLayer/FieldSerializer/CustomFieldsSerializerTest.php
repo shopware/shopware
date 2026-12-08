@@ -114,7 +114,7 @@ class CustomFieldsSerializerTest extends TestCase
         $field = $this->customFieldsField();
         static::assertSame(['customText' => 'first'], $this->serializer->decode($field, '{"customText":"first"}'));
 
-        static::assertSame($value === null ? null : [], $this->serializer->decode($field, $value));
+        static::assertSame($value === null || $value === '' ? null : [], $this->serializer->decode($field, $value));
         static::assertSame($clearsMapping, $field->getPropertyMapping() === []);
         static::assertSame(['customText' => 'second'], $this->serializer->decode($field, '{"customText":"second"}'));
     }
@@ -129,13 +129,14 @@ class CustomFieldsSerializerTest extends TestCase
         yield 'whitespace object keeps normal decoding' => [' { } ', true];
         yield 'whitespace array keeps normal decoding' => [' [ ] ', true];
         yield 'SQL null preserves previous mapping' => [null, false];
+        yield 'empty string preserves previous mapping' => ['', false];
     }
 
     /**
-     * @param array<string, string> $expected
+     * @param array<string, string>|null $expected
      */
     #[DataProvider('defaultValuesProvider')]
-    public function testOnlySqlNullUsesTheFieldDefault(?string $value, array $expected): void
+    public function testOnlySqlNullUsesTheFieldDefault(?string $value, ?array $expected): void
     {
         $field = new class extends CustomFields {
             public function getDefault(): array
@@ -148,11 +149,12 @@ class CustomFieldsSerializerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string|null, array<string, string>}>
+     * @return iterable<string, array{string|null, array<string, string>|null}>
      */
     public static function defaultValuesProvider(): iterable
     {
         yield 'SQL null uses default' => [null, ['default' => 'value']];
+        yield 'empty string does not use default' => ['', null];
         yield 'empty object stays empty' => ['{}', []];
         yield 'empty array stays empty' => ['[]', []];
     }

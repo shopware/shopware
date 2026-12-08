@@ -6,10 +6,12 @@ import ProductCategoryHelper from 'src/plugin/google-analytics/product-category.
 export default class PurchaseEvent extends AnalyticsEvent
 {
     /**
-     * @param {AnalyticsEventContext} context
+     * @param {string} controllerName
+     * @param {string} actionName
+     * @param {string} activeRoute
      * @returns {boolean}
      */
-    supports({ activeRoute }) {
+    supports(controllerName, actionName, activeRoute = window.activeRoute) {
         return activeRoute === 'frontend.checkout.finish.page' && window.trackOrders;
     }
 

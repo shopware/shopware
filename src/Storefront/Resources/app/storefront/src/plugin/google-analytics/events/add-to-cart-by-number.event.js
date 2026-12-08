@@ -4,10 +4,12 @@ import LineItemHelper from 'src/plugin/google-analytics/line-item.helper';
 export default class AddToCartByNumberEvent extends AnalyticsEvent
 {
     /**
-     * @param {AnalyticsEventContext} context
+     * @param {string} controllerName
+     * @param {string} actionName
+     * @param {string} activeRoute
      * @returns {boolean}
      */
-    supports({ activeRoute }) {
+    supports(controllerName, actionName, activeRoute = window.activeRoute) {
         return activeRoute === 'frontend.checkout.cart.page';
     }
 

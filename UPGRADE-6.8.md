@@ -3051,13 +3051,6 @@ Remove all references to `@Storefront/storefront/component/checkout/cart-alerts.
 
 **NOTE:** All the breaking changes described here can be already opted in by activating the `v6.8.0.0` [feature flag](https://developer.shopware.com/docs/resources/references/adr/2022-01-20-feature-flags-for-major-versions.html#activating-the-flag) on previous versions.
 
-## Removal of deprecated controller variables
-
-The following variables were removed:
-* Twig variables `controllerName` and `controllerAction`
-* CSS classes `is-ctl-*` and `is-act-*`
-* JavaScript window properties `window.controllerName` and `window.actionName`
-
 ## Removal of `pathIdList` from `navbarOptions` in `navbar.html.twig`
 
 The `pathIdList` key was removed from `navbarOptions` in `layout/navbar/navbar.html.twig`.

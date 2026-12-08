@@ -1,27 +1,19 @@
-/**
- * @typedef {object} AnalyticsEventContext
- * @property {string} activeRoute
- */
 export default class AnalyticsEvent
 {
     active = true;
 
+    /* eslint-disable no-unused-vars */
     /**
-     * The number of declared parameters decides how `GoogleAnalyticsPlugin` calls this method:
-     * one or none receives the context object, two or more receive the legacy arguments
-     * `(controllerName, actionName, activeRoute)`.
-     *
-     * @deprecated tag:v6.9.0 - The legacy signature `supports(controllerName, actionName, activeRoute)` will be removed.
-     * Declare `supports({ activeRoute })` instead.
-     *
-     * @param {AnalyticsEventContext} context
+     * @param {string} controllerName
+     * @param {string} actionName
+     * @param {string} activeRoute
      * @returns {boolean}
      */
-    // eslint-disable-next-line no-unused-vars
-    supports(context) {
+    supports(controllerName, actionName, activeRoute) {
         console.warn('[Google Analytics Plugin] Method \'supports\' was not overridden by `' + this.constructor.name + '`. Default return set to false.');
         return false;
     }
+    /* eslint-enable no-unused-vars */
 
     execute() {
         console.warn('[Google Analytics Plugin] Method \'execute\' was not overridden by `' + this.constructor.name + '`.');

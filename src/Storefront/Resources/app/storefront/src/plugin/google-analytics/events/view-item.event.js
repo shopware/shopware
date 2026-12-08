@@ -6,10 +6,12 @@ import ProductPageHelper from 'src/plugin/google-analytics/product-page.helper';
 export default class ViewItemEvent extends AnalyticsEvent
 {
     /**
-     * @param {AnalyticsEventContext} context
+     * @param {string} controllerName
+     * @param {string} actionName
+     * @param {string} activeRoute
      * @returns {boolean}
      */
-    supports({ activeRoute }) {
+    supports(controllerName, actionName, activeRoute = window.activeRoute) {
         return activeRoute === 'frontend.detail.page';
     }
 

@@ -511,7 +511,7 @@ When converting a `storefront/component/*.html.twig` or JS plugin:
 - [ ] Files in `views/components/Namespace/` with consistent names
 - [ ] `{% props %}` at top; `slots = []` included on slottable components
 - [ ] Root element uses `attributes.defaults(attributeDefaults)` — no hardcoded HTML attributes
-- [ ] `attributes` rendered on the root only. 
+- [ ] `attributes` rendered on the root only, unless deliberately forwarded with `attributes.only(...)` or `attributes.without(...)`
 - [ ] Child elements use `attributes.nested('name')`, never `attributes.render('class')`
 - [ ] CVA with `base` used only for prop-dependent classes; no CVA without `variants`
 - [ ] Blocks only for meaningful logical sections

@@ -106,8 +106,8 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $decoded = json_decode($result, true);
         static::assertIsArray($decoded);
         static::assertFalse($decoded['success']);
-        static::assertStringContainsString('sync-orders', $decoded['error']);
-        static::assertStringContainsString('Connection refused', $decoded['error']);
+        static::assertSame('App capability "sync-orders" could not be reached.', $decoded['error']);
+        static::assertSame(McpToolError::APP_ERROR, $decoded['code']);
     }
 
     public function testResponseWithoutSuccessKeyLogsWarning(): void
@@ -436,8 +436,8 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $result = $executor->execute('my-tool', 'my-app', '/api/script/missing', []);
         $data = json_decode($result, true, 512, \JSON_THROW_ON_ERROR);
         static::assertFalse($data['success']);
-        static::assertStringContainsString('internal execution failed', $data['error']);
-        static::assertStringContainsString('Route not found', $data['error']);
+        static::assertSame('App capability "my-tool" internal execution failed.', $data['error']);
+        static::assertSame(McpToolError::APP_ERROR, $data['code']);
     }
 
     public function testSubrequestEmptyResponseReturnsErrorJson(): void
@@ -518,6 +518,11 @@ class AppMcpCapabilityExecutorTest extends TestCase
         yield 'a Shopware error response names its first error' => [
             new Response(422, [], '{"errors":[{"status":"422","title":"Unprocessable Entity"}]}'),
             'App capability "sync-orders" failed with HTTP status 422. Unprocessable Entity',
+        ];
+
+        yield 'an error without a detail or title adds no message' => [
+            new Response(500, [], '{"errors":[{"status":"500","detail":""}]}'),
+            'App capability "sync-orders" failed with HTTP status 500.',
         ];
 
         yield 'a body that is not JSON is not passed on' => [

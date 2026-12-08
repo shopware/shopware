@@ -100,10 +100,8 @@ class AppMcpCapabilityExecutor
                 'error' => $e->getMessage(),
             ]);
 
-            return Json::encode([
-                'success' => false,
-                'error' => \sprintf('App capability "%s" execution failed: %s', $capabilityName, $e->getMessage()),
-            ]);
+            // The exception message can name internal hosts, proxies or TLS details, so it stays in the log.
+            return $this->appFailure(\sprintf('App capability "%s" could not be reached.', $capabilityName));
         }
     }
 
@@ -159,10 +157,8 @@ class AppMcpCapabilityExecutor
                 'error' => $e->getMessage(),
             ]);
 
-            return Json::encode([
-                'success' => false,
-                'error' => \sprintf('App capability "%s" internal execution failed: %s', $capabilityName, $e->getMessage()),
-            ]);
+            // The exception message can carry SQL or other internals, so it stays in the log.
+            return $this->appFailure(\sprintf('App capability "%s" internal execution failed.', $capabilityName));
         }
     }
 

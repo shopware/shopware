@@ -435,10 +435,10 @@ Add a test case there for every rule you add or change.
   - 32-digit hex ids, UUIDs and any hex string of 16 digits or more: `[id]`
   - IPv4 and IPv6 addresses, with port and zone: `[ip]`
   - host names ending in a common top-level domain (`example.com`, `localhost`, `my-shop.de:8443`): `[host]`
-  - bearer tokens, JWTs and words of 20 or more characters that mix letters and digits: `[token]`
+  - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
   - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
   - `@name` mentions: `[mention]`
-  - the shop host, and the values of an error's parameters inside that error's message: `[redacted]`
+  - the shop host, and the values of an error's parameters, also nested ones, inside that error's message: `[redacted]`
   - Error parameters keep their names and lose their values.
 - **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
   Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.

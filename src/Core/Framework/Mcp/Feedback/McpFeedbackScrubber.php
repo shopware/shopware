@@ -128,8 +128,8 @@ class McpFeedbackScrubber
     }
 
     /**
-     * Scalar values of an error's parameters, as literals for {@see self::scrub()}. They are what the error
-     * message most likely repeats.
+     * Scalar values of an error's parameters, also those nested in arrays, as literals for {@see self::scrub()}.
+     * They are what the error message most likely repeats.
      *
      * @param array<array-key, mixed> $parameters
      *
@@ -139,11 +139,11 @@ class McpFeedbackScrubber
     {
         $values = [];
 
-        foreach ($parameters as $value) {
+        array_walk_recursive($parameters, static function (mixed $value) use (&$values): void {
             if (\is_string($value) || \is_int($value) || \is_float($value)) {
                 $values[] = (string) $value;
             }
-        }
+        });
 
         return $values;
     }
@@ -207,6 +207,8 @@ class McpFeedbackScrubber
         $text = (string) preg_replace('~[\p{L}\p{N}._%+\'-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}~u', self::PLACEHOLDER_EMAIL, $text);
         $text = (string) preg_replace('~\b(?:Bearer|Basic)\s+[A-Za-z0-9._\~+/=-]+~i', self::PLACEHOLDER_TOKEN, $text);
         $text = (string) preg_replace('~\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*~', self::PLACEHOLDER_TOKEN, $text);
+        // A Shopware access key (see AccessKeyHelper) can be all letters, which the general token rule below keeps.
+        $text = (string) preg_replace('~\bSW(?:IA|UA|SC|PE)[A-Z0-9_-]{16,}~', self::PLACEHOLDER_TOKEN, $text);
         $text = (string) preg_replace('~\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b~i', self::PLACEHOLDER_ID, $text);
         $text = (string) preg_replace('~\b[0-9a-f]{16,}\b~i', self::PLACEHOLDER_ID, $text);
         $text = $this->replaceIpv6($text);

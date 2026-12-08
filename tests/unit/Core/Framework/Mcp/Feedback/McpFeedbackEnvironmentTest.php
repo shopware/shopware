@@ -136,6 +136,26 @@ class McpFeedbackEnvironmentTest extends TestCase
         static::assertSame([], $description['extensions']);
     }
 
+    public function testToolsWithoutAHandlerClassOrRegistryEntryAreNotReportedAsExtensions(): void
+    {
+        $this->registry->registerTool(self::tool('closure-tool'), static fn (): string => '');
+
+        $description = $this->environment()->describe(null, ['closure-tool', McpToolsetRegistry::LIST_TOOLSETS_TOOL]);
+
+        static::assertSame([], $description['extensions']);
+    }
+
+    public function testWithoutARegistryOnlyTheDiscoveryToolsAreKnownAndNoExtensionIsReported(): void
+    {
+        $environment = $this->environment(withRegistry: false);
+
+        static::assertSame(
+            ['shopware-entity-search'],
+            $environment->unknownTools(['shopware-entity-search', McpToolsetRegistry::TOOL_SEARCH_TOOL]),
+        );
+        static::assertSame([], $environment->describe(null, ['acme-report-revenue'])['extensions']);
+    }
+
     public function testTakesTheClientFromTheMetaOfAStatelessRequest(): void
     {
         $request = CallToolRequest::fromArray([
@@ -183,7 +203,7 @@ class McpFeedbackEnvironmentTest extends TestCase
         static::assertSame([], $this->environment()->shopLiterals());
     }
 
-    private function environment(bool $pluginActive = true): McpFeedbackEnvironment
+    private function environment(bool $pluginActive = true, bool $withRegistry = true): McpFeedbackEnvironment
     {
         $allowlistProvider = static::createStub(McpAllowlistProvider::class);
         $allowlistProvider->method('forCurrentRequest')->willReturn($this->allowlist);
@@ -202,7 +222,7 @@ class McpFeedbackEnvironmentTest extends TestCase
 
         return new McpFeedbackEnvironment(
             '6.7.11.1',
-            $this->registry,
+            $withRegistry ? $this->registry : null,
             $allowlistProvider,
             new KernelPluginCollection([AcmeMcpPlugin::class => new AcmeMcpPlugin($pluginActive, __DIR__)]),
             $appProvider,

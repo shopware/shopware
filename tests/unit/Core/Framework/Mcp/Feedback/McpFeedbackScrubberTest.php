@@ -137,6 +137,14 @@ class McpFeedbackScrubberTest extends TestCase
             'Order １２３４５６７８９ not found',
             'Order [number] not found',
         ];
+        yield 'shopware access key without digits' => [
+            'Used key SWIAQWERTYUIOPASDFGHJKLZXC and failed',
+            'Used key [token] and failed',
+        ];
+        yield 'shopware sales channel access key' => [
+            'Header sw-access-key SWSC1A2B3C4D5E6F7G8H9I0J was refused',
+            'Header sw-access-key [token] was refused',
+        ];
         yield 'bearer token' => [
             'Sent Authorization: Bearer abc.def-ghi_123 and failed',
             'Sent Authorization: [token] and failed',
@@ -305,8 +313,8 @@ class McpFeedbackScrubberTest extends TestCase
     public function testParameterValuesAreTheScalarsOfTheParameters(): void
     {
         static::assertSame(
-            ['abc', '5', '1.5'],
-            $this->scrubber->parameterValues(['a' => 'abc', 'b' => 5, 'c' => 1.5, 'd' => ['nested'], 'e' => null, 'f' => true]),
+            ['abc', '5', '1.5', 'nested', 'Alice Smith', '7'],
+            $this->scrubber->parameterValues(['a' => 'abc', 'b' => 5, 'c' => 1.5, 'd' => ['nested'], 'e' => null, 'f' => true, 'g' => ['payload' => ['name' => 'Alice Smith', 'qty' => 7]]]),
         );
     }
 }

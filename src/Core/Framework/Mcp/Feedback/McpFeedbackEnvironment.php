@@ -128,9 +128,7 @@ class McpFeedbackEnvironment
         $allowedTools = $this->allowlistProvider?->forCurrentRequest()->tools;
 
         foreach ($this->registry->getTools()->references as $tool) {
-            if (!$tool instanceof Tool) {
-                continue;
-            }
+            \assert($tool instanceof Tool);
 
             if ($allowedTools === null || \in_array($tool->name, $allowedTools, true)) {
                 $known[$tool->name] = true;

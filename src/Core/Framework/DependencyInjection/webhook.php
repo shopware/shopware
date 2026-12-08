@@ -10,10 +10,10 @@ use Shopware\Core\Content\Media\File\TrustedUrlResolver;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\AppLocaleProvider;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Http\AppSystemHttpMiddleware;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
@@ -307,7 +307,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(WebhookSigningSecretResolver::class)
         ->args([
             service(Connection::class),
-            service(DeletedAppsGateway::class),
+            service(AppSecretStore::class),
         ]);
 
     $services->set(WebhookDeliveryService::class)

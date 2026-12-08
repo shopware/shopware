@@ -300,7 +300,13 @@ class TemplateMemberReader {
         const position = positionBinding(element);
 
         if (position.is === 'id') {
-            this.add(element, { kind: 'position', name: position.name, host: element.tag, hostDeprecations: [] });
+            this.add(element, {
+                kind: 'position',
+                name: position.name,
+                host: element.tag,
+                identifier: position.name,
+                hostDeprecations: [],
+            });
         } else if (position.is === 'relay') {
             const { suffix, via, expression } = position;
 

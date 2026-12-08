@@ -28,7 +28,7 @@ composer admin:generate-public-api
 When a block, a position identifier, a data set, a route, a navigation id or a snippet key of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
 Regenerating the snapshot makes both tests pass, because they compare files and judge no change.
 The break check judges a change, see "Break check".
-It runs on demand so far and blocks nothing.
+It runs on every pull request as a report and blocks nothing so far.
 
 ### Files
 
@@ -629,7 +629,7 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A native component declares its members in `<script setup>`, which is not read yet.
   Its report has the note `unresolved options` instead.
 - A mixin has no unit of its own, so a member that a mixin loses is not reported.
-- The positions `<id>__before` and `<id>__after` of a card are not listed, and neither is a position identifier or a data set id that gets its value at runtime.
+- A position identifier or a data set id that gets its value at runtime is not listed.
 - `index.json` lists no position identifier with a runtime value.
 - A changed `path` of a data set shows in the report and is no finding.
 - The routes that `src/app/route/index.js` registers without a module are not listed, and neither are the modules of the Storefront plugin and the routes that an app adds at runtime.

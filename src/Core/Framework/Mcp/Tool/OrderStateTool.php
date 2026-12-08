@@ -5,9 +5,7 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryDefinition;
-use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
@@ -175,15 +173,13 @@ class OrderStateTool extends McpToolResponse
         }
 
         if ($transactionAction !== '') {
-            foreach ($order->getTransactions()?->getElements() ?? [] as $tx) {
-                \assert($tx instanceof OrderTransactionEntity);
+            foreach ($order->getTransactions() ?? [] as $tx) {
                 $plan[] = ['transactions', OrderTransactionDefinition::ENTITY_NAME, $tx->getId(), $tx->getStateMachineState()?->getTechnicalName() ?? 'unknown', $transactionAction];
             }
         }
 
         if ($deliveryAction !== '') {
-            foreach ($order->getDeliveries()?->getElements() ?? [] as $delivery) {
-                \assert($delivery instanceof OrderDeliveryEntity);
+            foreach ($order->getDeliveries() ?? [] as $delivery) {
                 $plan[] = ['deliveries', OrderDeliveryDefinition::ENTITY_NAME, $delivery->getId(), $delivery->getStateMachineState()?->getTechnicalName() ?? 'unknown', $deliveryAction];
             }
         }

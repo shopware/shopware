@@ -38,6 +38,11 @@ use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachine
 #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
 class StateTransitionTool extends McpToolResponse
 {
+    /**
+     * Every transition costs two reads and a write, so one call must not run thousands of queries.
+     */
+    public const MAX_TRANSITIONS = 100;
+
     private const STATUS_APPLIED = 'applied';
 
     private const STATUS_FAILED = 'failed';
@@ -56,7 +61,7 @@ class StateTransitionTool extends McpToolResponse
     }
 
     public function __invoke(
-        #[Schema(description: 'The transitions as a JSON string: one OBJECT, or an ARRAY of objects that are applied one by one in the given order. Each object has "entity" (e.g. "order", "order_transaction", "order_delivery"), "id" (the record id), "action" (the transition, e.g. "cancel", "paid", "refund", "ship") and, only when the entity has more than one state field, "stateField" (the property name of the field). Example: [{"entity":"order_transaction","id":"...","action":"paid"},{"entity":"order","id":"...","action":"process"}]')]
+        #[Schema(description: 'The transitions as a JSON string: one OBJECT, or an ARRAY of objects that are applied one by one in the given order, at most ' . self::MAX_TRANSITIONS . ' per call. Each object has "entity" (e.g. "order", "order_transaction", "order_delivery"), "id" (the record id), "action" (the transition, e.g. "cancel", "paid", "refund", "ship") and, only when the entity has more than one state field, "stateField" (the property name of the field). Example: [{"entity":"order_transaction","id":"...","action":"paid"},{"entity":"order","id":"...","action":"process"}]')]
         string $transitions,
         #[Schema(description: 'Preview without changing anything. Leave true first, then call again with false to apply.')]
         bool $dryRun = true,
@@ -101,6 +106,13 @@ class StateTransitionTool extends McpToolResponse
 
         if ($decoded === []) {
             return $this->errorResult('Provide at least one transition.', McpToolError::INVALID_ARGUMENTS);
+        }
+
+        if (\count($decoded) > self::MAX_TRANSITIONS) {
+            return $this->errorResult(
+                \sprintf('Got %d transitions, a call takes at most %d. Split them into several calls, nothing was changed.', \count($decoded), self::MAX_TRANSITIONS),
+                McpToolError::INVALID_ARGUMENTS,
+            );
         }
 
         $items = [];

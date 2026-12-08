@@ -462,7 +462,7 @@ Add a test case there for every rule you add or change.
 - `EntitySyncTool` (`shopware-entity-sync`) -- bulk writes through `SyncService`: many upsert and delete operations, also on several entities, in one call (see below)
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values
 - `OrderStateTool` (`shopware-order-state`) -- deprecated, use `shopware-state-transition`; changes the state of an order, its transactions, and/or deliveries in one call; applies them one by one without a batch transaction, skips records that do not offer the action and stops at the first failure
-- `StateTransitionTool` (`shopware-state-transition`) -- apply state machine transitions to any entity with a `StateMachineStateField`, checks every transition first, then applies them one by one and stops at the first failure (no batch transaction: flows, mails and webhooks run per transition and a rollback could not undo them)
+- `StateTransitionTool` (`shopware-state-transition`) -- apply state machine transitions to any entity with a `StateMachineStateField`, checks every transition first, then applies them one by one and stops at the first failure (no batch transaction: flows, mails and webhooks run per transition and a rollback could not undo them); at most `StateTransitionTool::MAX_TRANSITIONS` (100) transitions per call
 - `MediaUploadTool` (`shopware-media-upload`) -- upload media from URL, optionally assign to product as cover image
 
 ### Bulk writes with `shopware-entity-sync`

@@ -212,6 +212,41 @@ class StateTransitionToolTest extends TestCase
         static::assertSame(0, $result->error->details['index']);
     }
 
+    public function testAStateMachineErrorWhileReadingTheTransitionsIsAToolError(): void
+    {
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willThrowException(StateMachineException::stateMachineNotFound('mcp.state'));
+
+        $result = $this->tool($stateMachineRegistry)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
+
+        static::assertSame(McpToolError::TOOL_ERROR, $result->error?->code);
+        static::assertStringStartsWith('transitions[0]: ', $result->error->message);
+        static::assertStringContainsString('mcp.state', $result->error->message);
+        static::assertSame(0, $result->error->details['index']);
+    }
+
+    public function testARecordWithoutAStateIsInAnUnknownState(): void
+    {
+        $context = Context::createDefaultContext();
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('search')->willReturn(new EntitySearchResult(
+            'array',
+            1,
+            new EntityCollection([new ArrayEntity(['id' => $this->recordId, 'stateId' => null])]),
+            null,
+            new Criteria(),
+            $context,
+        ));
+
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([]);
+
+        $result = $this->tool($stateMachineRegistry, repository: $repository)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
+
+        static::assertFalse($result->isError(), (string) $result->error?->message);
+        static::assertSame('unknown', $result->data['transitions'][0]['from']);
+    }
+
     public function testAStateFieldIsRequiredWhenTheEntityHasSeveral(): void
     {
         $result = $this->tool()($this->json([['entity' => 'mcp_two_states', 'id' => $this->recordId, 'action' => 'cancel']]));
@@ -259,6 +294,10 @@ class StateTransitionToolTest extends TestCase
 
         yield 'no json' => ['{nope', 'transitions'];
         yield 'an empty list' => [[], 'Provide at least one transition'];
+        yield 'more transitions than a call takes' => [
+            array_fill(0, StateTransitionTool::MAX_TRANSITIONS + 1, ['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel']),
+            'Got 101 transitions, a call takes at most 100',
+        ];
         yield 'a record that is no object' => [['order'], 'transitions[0]: Expected an object'];
         yield 'no action' => [[['entity' => 'mcp_one_state', 'id' => $id]], '"entity", "id" and "action" are required strings'];
         yield 'an action that is no string' => [[['entity' => 'mcp_one_state', 'id' => $id, 'action' => 5]], 'required strings'];

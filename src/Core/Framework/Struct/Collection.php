@@ -165,6 +165,28 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
     }
 
     /**
+     * Computes each sort value once and sorts in place, preserving keys and the order of equal values.
+     *
+     * @param \Closure(TElement): (scalar|null) $compute
+     */
+    public function sortBy(\Closure $compute, int $flags = \SORT_REGULAR): void
+    {
+        if (\count($this->elements) < 2) {
+            return;
+        }
+
+        $values = array_map($compute, $this->elements);
+        asort($values, $flags);
+
+        $sorted = [];
+        foreach ($values as $key => $value) {
+            $sorted[$key] = $this->elements[$key];
+        }
+
+        $this->elements = $sorted;
+    }
+
+    /**
      * @param class-string $class
      */
     public function filterInstance(string $class): static
@@ -272,6 +294,7 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
 
         foreach ($options as $value) {
             if ($hasNecessaryInterface && \is_array($value)) {
+                /** @var TElement&AssignArrayInterface $value */
                 $value = (clone $baseObject)->assignRecursive($value);
             }
 

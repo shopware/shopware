@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\Cart\Order\Stubs;
 
+use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
@@ -137,7 +138,7 @@ final class CartOrderConversionStub
                             'forceStateInRegistration' => true,
                             'checkVatIdPattern' => false,
                             'vatIdPattern' => null,
-                            'vatIdRequired' => null,
+                            'vatIdRequired' => false,
                             'states' => null,
                             'translations' => null,
                             'orderAddresses' => null,
@@ -156,6 +157,13 @@ final class CartOrderConversionStub
                             'customFields' => null,
                             'advancedPostalCodePattern' => null,
                             'defaultPostalCodePattern' => null,
+                            'customerTax' => null,
+                            'companyTax' => null,
+                            'postalCodeRequired' => false,
+                            'isEu' => false,
+                            'checkPostalCodePattern' => false,
+                            'checkAdvancedPostalCodePattern' => false,
+                            'addressFormat' => null,
                         ],
                         'state' => [
                             'countryId' => 'country-id',
@@ -217,6 +225,7 @@ final class CartOrderConversionStub
                         'regulationPrice' => null,
                         'extensions' => [],
                     ],
+                    'identifier' => 'order-delivery-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -253,6 +262,7 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-cancelled-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-cancelled-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -275,6 +285,7 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -297,6 +308,7 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-failed-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-failed-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -401,6 +413,7 @@ final class CartOrderConversionStub
                     ],
                 ],
                 'deliveries' => [[
+                    'identifier' => Delivery::DEFAULT_IDENTIFIER,
                     'positions' => [],
                     'shippingCosts' => [
                         'calculatedTaxes' => [],
@@ -556,6 +569,7 @@ final class CartOrderConversionStub
                 ],
             ],
             'deliveries' => [[
+                'identifier' => Delivery::DEFAULT_IDENTIFIER,
                 'positions' => [],
                 'shippingCosts' => [
                     'calculatedTaxes' => [],

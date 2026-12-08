@@ -126,7 +126,7 @@ class EntityHydrator
         $primaryKey = [];
 
         foreach ($primaryKeyFields as $field) {
-            if ($field instanceof VersionField || $field instanceof ReferenceVersionField) {
+            if (self::isVersionField($field)) {
                 continue;
             }
             $accessor = $root . '.' . $field->getPropertyName();
@@ -153,7 +153,7 @@ class EntityHydrator
         $params = new WriteParameterBag($definition, WriteContext::createFromContext($context), '', new WriteCommandQueue());
 
         foreach ($fields as $field) {
-            if ($field instanceof VersionField || $field instanceof ReferenceVersionField) {
+            if (self::isVersionField($field)) {
                 $value = $context->getVersionId();
             } else {
                 $value = $primaryKey[$field->getPropertyName()];
@@ -599,5 +599,10 @@ class EntityHydrator
         $entity = $hydrator->assign($definition, $entity, $root, $row, $context);
 
         return self::$hydrated[$cacheKey] = $entity;
+    }
+
+    private static function isVersionField(Field $field): bool
+    {
+        return $field instanceof VersionField || $field instanceof ReferenceVersionField;
     }
 }

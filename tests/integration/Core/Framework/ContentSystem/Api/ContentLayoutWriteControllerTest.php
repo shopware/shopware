@@ -216,7 +216,7 @@ class ContentLayoutWriteControllerTest extends TestCase
             [...$this->row($otherId, $otherLive, ['first']), 'fields' => ['rootSource' => 'product']],
         ]]);
 
-        static::assertSame(['/1/root_source'], array_column(array_column($this->errors(Response::HTTP_BAD_REQUEST), 'source'), 'pointer'));
+        static::assertSame(['/1/rootSource'], array_column(array_column($this->errors(Response::HTTP_BAD_REQUEST), 'source'), 'pointer'));
         static::assertSame(['live'], $this->liveIds($layoutId));
         static::assertSame($live, $this->liveRevision($layoutId));
         static::assertSame(['live'], $this->liveIds($otherId));

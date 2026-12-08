@@ -57,6 +57,10 @@ use Shopware\Core\Framework\Log\Package;
  * Allows to execute aggregated queries for all entities in the system
  *
  * @internal
+ *
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorTest
  */
 #[Package('framework')]
 class EntityAggregator implements EntityAggregatorInterface
@@ -87,8 +91,32 @@ class EntityAggregator implements EntityAggregatorInterface
         Context $context
     ): AggregationResultCollection {
         $aggregations = new AggregationResultCollection();
+
+        if ($criteria->getAggregations() === []) {
+            return $aggregations;
+        }
+
+        $filterCriteria = clone $criteria;
+        $filterCriteria->resetAggregations();
+        $filterCriteria->resetAssociations();
+        $filterCriteria->setExtensions([]);
+        $filterCriteria->resetSorting();
+        $filterCriteria->resetPostFilters();
+        $filterCriteria->resetGroupFields();
+
+        // Early resolve terms to extract score queries
+        if ($filterCriteria->getTerm()) {
+            $pattern = $this->interpreter->interpret((string) $criteria->getTerm());
+            $queries = $this->scoreBuilder->buildScoreQueries($pattern, $definition, $definition->getEntityName(), $context);
+            $filterCriteria->addQuery(...$queries);
+            $filterCriteria->setTerm(null);
+        }
+
+        $scoreCriteria = clone $filterCriteria;
+        $filterCriteria->resetQueries();
+
         foreach ($criteria->getAggregations() as $aggregation) {
-            $result = $this->fetchAggregation($aggregation, $definition, $criteria, $context);
+            $result = $this->fetchAggregation($aggregation, $definition, $criteria, clone $filterCriteria, clone $scoreCriteria, $context);
             $aggregations->add($result);
         }
 
@@ -137,26 +165,11 @@ class EntityAggregator implements EntityAggregatorInterface
         Aggregation $aggregation,
         EntityDefinition $definition,
         Criteria $criteria,
+        Criteria $filterCriteria,
+        Criteria $scoreCriteria,
         Context $context
     ): AggregationResult {
         $this->validateAggregation($aggregation);
-
-        $clone = clone $criteria;
-        $clone->resetAggregations();
-        $clone->resetSorting();
-        $clone->resetPostFilters();
-        $clone->resetGroupFields();
-
-        // Early resolve terms to extract score queries
-        if ($clone->getTerm()) {
-            $pattern = $this->interpreter->interpret((string) $criteria->getTerm());
-            $queries = $this->scoreBuilder->buildScoreQueries($pattern, $definition, $definition->getEntityName(), $context);
-            $clone->addQuery(...$queries);
-            $clone->setTerm(null);
-        }
-
-        $scoreCriteria = clone $clone;
-        $clone->resetQueries();
 
         $query = new QueryBuilder($this->connection);
 
@@ -166,7 +179,7 @@ class EntityAggregator implements EntityAggregatorInterface
         // In this case we add the aggregation field as path to the criteria builder and the join group builder will consider this path for the sub-join logic
         $paths = array_filter([$this->findToManyPath($aggregation, $definition)]);
 
-        $query = $this->criteriaQueryBuilder->build($query, $definition, $clone, $context, $paths);
+        $query = $this->criteriaQueryBuilder->build($query, $definition, $filterCriteria, $context, $paths);
         $query->resetOrderBy();
 
         if ($criteria->getTitle()) {
@@ -686,7 +699,8 @@ class EntityAggregator implements EntityAggregatorInterface
 
         $grouped = [];
         foreach ($rows as $row) {
-            $value = $row[$valueKey];
+            // A bucket without a value is keyed by an empty string, null is deprecated as an array offset.
+            $value = $row[$valueKey] ?? '';
             $count = (int) $row[$countKey];
 
             if (isset($grouped[$value])) {

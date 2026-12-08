@@ -116,6 +116,9 @@ export default {
             };
 
             this.product.media.add(newMedia);
+            this.product.media.forEach((productMedia, index) => {
+                productMedia.position = index;
+            });
 
             return Promise.resolve();
         },

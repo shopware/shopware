@@ -75,6 +75,11 @@
                     "path": {
                         "type": ["string", "null"]
                     },
+                    "aiOrigin": {
+                        "description": "Whether the image was generated (`ai_generated`) or edited (`ai_modified`) with generative AI, `null` if no AI origin is known.",
+                        "type": ["string", "null"],
+                        "enum": ["ai_generated", "ai_modified", null]
+                    },
                     "hasFile": {
                         "description": "Runtime field, cannot be used as part of the criteria.",
                         "type": "boolean"

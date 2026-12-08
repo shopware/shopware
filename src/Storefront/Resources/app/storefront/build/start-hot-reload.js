@@ -10,7 +10,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const createLiveReloadServer = require('./live-reload-server/index');
-const getBrowserUrl = require('./hmr-browser-url');
 const copyProxyResponseHead = require('./copy-proxy-response-head');
 
 const proxyPort = Number(process.env.STOREFRONT_PROXY_PORT) || 9998;
@@ -94,15 +93,9 @@ const proxyOptions = {
                     if (req.url.indexOf('offcanvas=1') !== -1) {
                         body = body.concat(openOffCanvasScript());
                     }
-                    body = body
+                    body = rewriteOriginUrls(body)
                         // replace the webpack hot proxy with the url of the live reload server
                         .replace(new RegExp('/_webpack_hot_proxy_/', 'g'), `${proxyUrlEnv.protocol}//${proxyUrlEnv.hostname}:${assetPort}/`)
-                        // replace the domain without port or without port with the proxy url
-                        .replace(new RegExp(`${appUrlEnv.origin}/`, 'g'), `${proxyUrlEnv.origin}/`)
-                        // replace the media url back to use the default storefront url
-                        .replace(new RegExp(`${proxyUrlEnv.origin}/media/`, 'g'), `${appUrlEnv.origin}/media/`)
-                        // replace the thumbnail url back to use the default storefront url
-                        .replace(new RegExp(`${proxyUrlEnv.origin}/thumbnail/`, 'g'), `${appUrlEnv.origin}/thumbnail/`)
                         // Replace Symfony Profiler URL to relative url @see: https://regex101.com/r/HMQd2n/2
                         .replace(/http[s]?\\u003A\\\/\\\/[\w.]*(:\d*|\\u003A\d*)?\\\/_wdt/gm, '/_wdt')
                         .replace(/new\s*URL\(url\);\s*url\.searchParams\.set\('XDEBUG_IGNORE'/gm, 'new URL(window.location.protocol+\'//\'+window.location.host+url);                url.searchParams.set(\'XDEBUG_IGNORE\'');
@@ -205,6 +198,16 @@ function isDocumentRequest(req) {
 
 function openOffCanvasScript() {
     return '<script>document.addEventListener("DOMContentLoaded", () => { setTimeout(() => { if (!document.querySelector(".header-cart-total").textContent.includes("0.00")) { document.querySelector(".header-cart").click(); } }, 500); });</script>';
+}
+
+function rewriteOriginUrls(body) {
+    return body
+        // replace the domain without port or without port with the proxy url
+        .replace(new RegExp(`${appUrlEnv.origin}/`, 'g'), `${proxyUrlEnv.origin}/`)
+        // replace the media url back to use the default storefront url
+        .replace(new RegExp(`${proxyUrlEnv.origin}/media/`, 'g'), `${appUrlEnv.origin}/media/`)
+        // replace the thumbnail url back to use the default storefront url
+        .replace(new RegExp(`${proxyUrlEnv.origin}/thumbnail/`, 'g'), `${appUrlEnv.origin}/thumbnail/`);
 }
 
 function openBrowserWithUrl(url) {

@@ -980,7 +980,6 @@ class DefinitionValidatorTest extends TestCase
         $schemaManager->method('introspectSchema')->willReturn(new Schema([
             $this->createTable('custom_log', ['id'], ['id']),
             $this->createTable('custom_sync_state', ['id'], ['id']),
-            $this->createTable('migration', ['class'], ['class']),
         ]));
 
         $connection = static::createStub(Connection::class);

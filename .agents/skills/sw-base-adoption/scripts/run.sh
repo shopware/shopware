@@ -530,12 +530,22 @@ SCRIPT_DIR=$BATS_TEST_DIRNAME
 bats_require_minimum_version 1.5.0
 
 # Creates a throwaway repository with the branch trunk and enters it; remove_repo deletes it.
+# The fixed dates plus the isolated git configuration make every commit id reproducible; merges and
+# direct commits use the base date, commit_all overrides it with the next COMMIT_TICK value.
 new_repo() {
+    # No global or system git configuration reaches the repository: it would change the commit ids
+    # the saved outputs pin.
+    export GIT_CONFIG_GLOBAL=/dev/null
+    export GIT_CONFIG_NOSYSTEM=1
     REPO=$(mktemp -d)
     git -C "$REPO" init -q -b trunk
     git -C "$REPO" config user.name test
     git -C "$REPO" config user.email test@example.com
     git -C "$REPO" config commit.gpgsign false
+    COMMIT_TICK=0
+    export COMMIT_TICK
+    export GIT_AUTHOR_DATE='2000-01-01T00:00:00 +0000'
+    export GIT_COMMITTER_DATE='2000-01-01T00:00:00 +0000'
     cd "$REPO" || return 1
 }
 
@@ -549,6 +559,7 @@ setup() {
     load ../tests/helpers/call-sites
     load ../tests/helpers/story
     load ../tests/helpers/run-json
+    load ../tests/helpers/expected-output
     new_repo
 }
 
@@ -846,6 +857,52 @@ teardown() {
     local first=$JSON
     run_json --base trunk --head feature
     cmp "$first" "$JSON"
+}
+
+@test "pending mode output matches the saved JSON" {
+    build_story
+
+    run_json --base trunk --head feature
+    compare_expected pending.json
+}
+
+@test "merge mode output matches the saved JSON" {
+    build_story
+    git merge -q --no-edit trunk
+    local merge
+    merge=$(git rev-parse HEAD)
+
+    run_json --base trunk --merge "$merge"
+    compare_expected merge.json
+}
+
+@test "last-merge mode output matches the saved JSON" {
+    build_story
+    git merge -q --no-edit trunk
+
+    run_json --base trunk
+    compare_expected last-merge.json
+}
+
+@test "output with a branch use of the new helper matches the saved JSON and counts the symbol hit" {
+    build_story
+    put src/Core/Bar/UsesHelper.php '<?php
+class UsesHelper { public function go() { return NewHelper::create(1); } }'
+    commit_all 'branch: use the new helper'
+
+    run_json --base trunk --head feature
+    [ "$(q '.items[] | select(.class == "reusable-surface" and .detail == "NewHelper") | .before_tokens[] | select(.token == "OldThing") | .owned_symbol_hits')" = 1 ]
+    compare_expected symbol-hit.json
+}
+
+@test "output with a --since that narrows the range matches the saved JSON" {
+    build_story
+    local since
+    since=$(git rev-parse trunk~4)
+
+    run_json --base trunk --head feature --since "$since"
+    [ "$(q .scope.range_from)" = "$since" ]
+    compare_expected since.json
 }
 
 @test "an unknown ref exits non-zero and names the ref" {

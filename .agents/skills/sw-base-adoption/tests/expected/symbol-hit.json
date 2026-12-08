@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "scope": {
+    "mode": "pending",
+    "head": "4836f56f517a577a2a0049642e542c5ef1d3512f",
+    "base": "202d651e1414e0d0002fe288d0da6a23d85fafa9",
+    "merge": null,
+    "range_from": "22781fae80bbe58cdddc799947304262435d2466",
+    "range_to": "202d651e1414e0d0002fe288d0da6a23d85fafa9",
+    "commit_count": 7,
+    "owned_count": 8,
+    "trial_merge": "clean"
+  },
+  "conflicts": [],
+  "owned_files": [
+    "docs/notes.txt",
+    "src/Administration/Resources/app/administration/public-api/module/sw-branch/sw-b.api.md",
+    "src/Core/Bar/BranchUser.php",
+    "src/Core/Bar/Keeps.php",
+    "src/Core/Bar/Thingy.php",
+    "src/Core/Bar/UsesHelper.php",
+    "src/Core/Bar/deps.lock",
+    "src/Core/Foo/CallA.php"
+  ],
+  "items": [
+    {
+      "id": "bc-convention:.bc-exclude.php",
+      "class": "bc-convention",
+      "commit": "202d651e1414e0d0002fe288d0da6a23d85fafa9",
+      "commits": [
+        "202d651e1414e0d0002fe288d0da6a23d85fafa9"
+      ],
+      "path": ".bc-exclude.php",
+      "detail": "A",
+      "rank": 0,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": []
+    },
+    {
+      "id": "dependency:8d655cad28b9:composer.json:require:twig/twig",
+      "class": "dependency",
+      "commit": "8d655cad28b976df84fcd55871587be63ed256c2",
+      "commits": [
+        "8d655cad28b976df84fcd55871587be63ed256c2"
+      ],
+      "path": "composer.json",
+      "detail": "twig/twig ^3.29.0 -> ^3.31.1",
+      "rank": 0,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": []
+    },
+    {
+      "id": "gate:phpstan.neon.dist",
+      "class": "gate",
+      "commit": "576345a88a0f603c4fb226582fd1849d85ec9cf5",
+      "commits": [
+        "576345a88a0f603c4fb226582fd1849d85ec9cf5",
+        "8cd6f559d670bd17c88f00af209ad8aa87304c74"
+      ],
+      "path": "phpstan.neon.dist",
+      "detail": "phpstan",
+      "rank": 0,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": []
+    },
+    {
+      "id": "generated-artifact:71635b25dca6:admin-public-api",
+      "class": "generated-artifact",
+      "commit": "71635b25dca6be7ec2f369d9ebecc1dd71eae9c7",
+      "commits": [
+        "71635b25dca6be7ec2f369d9ebecc1dd71eae9c7"
+      ],
+      "path": "admin-public-api",
+      "detail": "composer admin:generate-public-api",
+      "rank": 1,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": [
+        "src/Administration/Resources/app/administration/public-api/module/sw-branch/sw-b.api.md"
+      ]
+    },
+    {
+      "id": "guideline:adr/2026-01-01-new-rule.md",
+      "class": "guideline",
+      "commit": "202d651e1414e0d0002fe288d0da6a23d85fafa9",
+      "commits": [
+        "202d651e1414e0d0002fe288d0da6a23d85fafa9"
+      ],
+      "path": "adr/2026-01-01-new-rule.md",
+      "detail": "A",
+      "rank": 0,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": []
+    },
+    {
+      "id": "migration-tooling:src/Administration/Resources/app/administration/scripts/codemods/new-rule",
+      "class": "migration-tooling",
+      "commit": "202d651e1414e0d0002fe288d0da6a23d85fafa9",
+      "commits": [
+        "202d651e1414e0d0002fe288d0da6a23d85fafa9"
+      ],
+      "path": "src/Administration/Resources/app/administration/scripts/codemods/new-rule",
+      "detail": "A",
+      "rank": 0,
+      "before_tokens": [],
+      "candidates": [],
+      "generated_owned": []
+    },
+    {
+      "id": "reusable-surface:a148f8674ae6:src/Core/Foo/NewHelper.php",
+      "class": "reusable-surface",
+      "commit": "a148f8674ae6a4731d4d758cc5c78b5a051f3bea",
+      "commits": [
+        "a148f8674ae6a4731d4d758cc5c78b5a051f3bea"
+      ],
+      "path": "src/Core/Foo/NewHelper.php",
+      "detail": "NewHelper",
+      "rank": 2,
+      "before_tokens": [
+        {
+          "token": "LEGACY",
+          "sites": 2,
+          "base_before_hits": 2,
+          "base_after_hits": 0,
+          "owned_hits": 0,
+          "owned_symbol_hits": 1
+        },
+        {
+          "token": "OldThing",
+          "sites": 2,
+          "base_before_hits": 3,
+          "base_after_hits": 1,
+          "owned_hits": 1,
+          "owned_symbol_hits": 1
+        },
+        {
+          "token": "make",
+          "sites": 2,
+          "base_before_hits": 3,
+          "base_after_hits": 1,
+          "owned_hits": 1,
+          "owned_symbol_hits": 1
+        }
+      ],
+      "candidates": [
+        {
+          "token": "OldThing",
+          "path": "src/Core/Bar/BranchUser.php",
+          "line": 6,
+          "text": "        return OldThing::make($x);"
+        },
+        {
+          "token": "make",
+          "path": "src/Core/Bar/BranchUser.php",
+          "line": 6,
+          "text": "        return OldThing::make($x);"
+        }
+      ],
+      "generated_owned": []
+    }
+  ],
+  "gate_plan": [
+    {
+      "gate_id": "phpstan",
+      "command": "composer phpstan",
+      "extensions": [
+        "php"
+      ]
+    }
+  ]
+}

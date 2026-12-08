@@ -191,6 +191,7 @@ To get fresh files for an existing document, generate a new document instead of 
 The new *Shop owner's country* setting in Settings > Basic information (`core.basicInformation.sellerCountryId`, per sales channel) names the EU member state the goods are dispatched from.
 While it is empty or lies outside the EU, the exemption works as before.
 Administrators allowed to change the system settings see a one-time notification after the update that asks them to set it.
+New installations get no notification and have to set it themselves.
 
 For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
 

@@ -212,6 +212,41 @@ class StateTransitionToolTest extends TestCase
         static::assertSame(0, $result->error->details['index']);
     }
 
+    public function testAStateMachineErrorWhileReadingTheTransitionsIsAToolError(): void
+    {
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willThrowException(StateMachineException::stateMachineNotFound('mcp.state'));
+
+        $result = $this->tool($stateMachineRegistry)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
+
+        static::assertSame(McpToolError::TOOL_ERROR, $result->error?->code);
+        static::assertStringStartsWith('transitions[0]: ', $result->error->message);
+        static::assertStringContainsString('mcp.state', $result->error->message);
+        static::assertSame(0, $result->error->details['index']);
+    }
+
+    public function testARecordWithoutAStateIsInAnUnknownState(): void
+    {
+        $context = Context::createDefaultContext();
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('search')->willReturn(new EntitySearchResult(
+            'array',
+            1,
+            new EntityCollection([new ArrayEntity(['id' => $this->recordId, 'stateId' => null])]),
+            null,
+            new Criteria(),
+            $context,
+        ));
+
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([]);
+
+        $result = $this->tool($stateMachineRegistry, repository: $repository)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
+
+        static::assertFalse($result->isError(), (string) $result->error?->message);
+        static::assertSame('unknown', $result->data['transitions'][0]['from']);
+    }
+
     public function testAStateFieldIsRequiredWhenTheEntityHasSeveral(): void
     {
         $result = $this->tool()($this->json([['entity' => 'mcp_two_states', 'id' => $this->recordId, 'action' => 'cancel']]));

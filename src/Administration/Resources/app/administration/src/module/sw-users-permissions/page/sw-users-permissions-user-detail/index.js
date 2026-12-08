@@ -175,6 +175,24 @@ export default {
             return this.userId === this.currentUser.id;
         },
 
+        canEditCredentials() {
+            return (
+                this.acl.can('users_and_permissions.editor') &&
+                (!this.$route.params.id || this.acl.isAdmin() || this.isCurrentUser)
+            );
+        },
+
+        canManageAccessKeys() {
+            return !!this.$route.params.id && this.canEditCredentials;
+        },
+
+        canEditUserAccess() {
+            return (
+                this.acl.can('users_and_permissions.editor') &&
+                (!this.$route.params.id || !this.user?.admin || this.acl.isAdmin())
+            );
+        },
+
         mediaRepository() {
             return this.repositoryFactory.create('media');
         },
@@ -339,6 +357,10 @@ export default {
         },
 
         addAccessKey() {
+            if (!this.canManageAccessKeys) {
+                return;
+            }
+
             const newKey = this.keyRepository.create();
 
             this.isModalLoading = true;
@@ -519,6 +541,10 @@ export default {
         },
 
         onShowDetailModal(id) {
+            if (!this.canManageAccessKeys) {
+                return;
+            }
+
             if (!id) {
                 this.addAccessKey();
                 return;
@@ -534,7 +560,7 @@ export default {
         },
 
         onSaveIntegration() {
-            if (!this.currentIntegration) {
+            if (!this.canManageAccessKeys || !this.currentIntegration) {
                 return;
             }
 
@@ -567,7 +593,7 @@ export default {
         },
 
         onConfirmDelete(id) {
-            if (!id) {
+            if (!this.canManageAccessKeys || !id) {
                 return;
             }
 

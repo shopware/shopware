@@ -33,9 +33,9 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
         static::assertNotCount(0, $filters);
 
         // Check all expected default filters
-        static::assertTrue($criteria->hasEqualsFilter('languageId'));
-        static::assertTrue($criteria->hasEqualsFilter('isCanonical'));
-        static::assertTrue($criteria->hasEqualsFilter('isDeleted'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'languageId'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'isCanonical'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'isDeleted'));
 
         // Verify default values
         $isCanonicalFilter = $this->findEqualsFilter($filters, 'isCanonical');
@@ -117,7 +117,7 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
     }
 
     /**
-     * Documents limitation: hasEqualsFilter() only checks top-level filters.
+     * Documents limitation: hasFilter() only checks top-level filters.
      * Filters nested in MultiFilter are not detected, so defaults are still added.
      */
     public function testProcessCriteriaAddsDefaultFilterWhenFilterIsNested(): void
@@ -134,7 +134,7 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
 
         $definition->processCriteria($criteria, $context);
 
-        // hasEqualsFilter() only checks top-level filters, so default is still added
+        // hasFilter() only checks top-level filters, so default is still added
         $topLevelFilters = array_filter(
             $criteria->getFilters(),
             static fn ($filter) => $filter instanceof EqualsFilter && $filter->getField() === 'isCanonical'

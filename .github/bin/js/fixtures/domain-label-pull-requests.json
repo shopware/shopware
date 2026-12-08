@@ -143,6 +143,9 @@
         "expected": [
             "domain/quality-ops"
         ],
+        "issueLabels": [
+            "domain/quality-ops"
+        ],
         "files": [
             {
                 "path": "tests/acceptance/tests/Product/ProductImagesInTheStorefront.spec.ts",
@@ -158,6 +161,10 @@
             "domain/framework"
         ],
         "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
             "component/core",
             "domain/framework"
         ],
@@ -183,6 +190,10 @@
             "component/storefront",
             "domain/discovery"
         ],
+        "issueLabels": [
+            "component/storefront",
+            "domain/discovery"
+        ],
         "files": [
             {
                 "path": "src/Storefront/Resources/app/storefront/src/plugin/slider/base-slider.plugin.js",
@@ -203,9 +214,13 @@
         ],
         "expected": [
             "component/storefront",
-            "domain/checkout"
+            "domain/checkout",
+            "domain/crm-after-sales"
         ],
-        "note": "The Storefront customer account belongs to Checkout.",
+        "note": "The closing issue names crm-after-sales; the Storefront customer account adds checkout.",
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
         "files": [
             {
                 "path": "src/Storefront/Resources/views/storefront/component/account/customer-overview-personal-company.html.twig",
@@ -226,14 +241,19 @@
         ],
         "expected": [
             "component/storefront",
-            "domain/discovery"
+            "domain/discovery",
+            "domain/ux"
+        ],
+        "issueLabels": [
+            "domain/ux"
         ],
         "files": [
             {
                 "path": "src/Storefront/Resources/app/storefront/src/scss/skin/shopware/page/account/_aside.scss",
                 "packageKey": null
             }
-        ]
+        ],
+        "note": "The closing issue names ux; the Storefront files add discovery."
     },
     {
         "number": 23731,
@@ -244,6 +264,9 @@
         ],
         "expected": [
             "component/storefront",
+            "domain/discovery"
+        ],
+        "issueLabels": [
             "domain/discovery"
         ],
         "files": [
@@ -263,6 +286,9 @@
             "component/orders",
             "domain/checkout"
         ],
+        "issueLabels": [
+            "domain/checkout"
+        ],
         "files": [
             {
                 "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-change-modal/sw-order-state-change-modal.html.twig",
@@ -280,6 +306,9 @@
             "component/first-run-wizard",
             "domain/crm-after-sales"
         ],
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
         "files": [
             {
                 "path": "src/Administration/Resources/app/administration/src/module/sw-first-run-wizard/view/sw-first-run-wizard-paypal-info/sw-first-run-wizard-paypal-info.scss",
@@ -295,6 +324,9 @@
         ],
         "expected": [
             "component/flowbuilder",
+            "domain/crm-after-sales"
+        ],
+        "issueLabels": [
             "domain/crm-after-sales"
         ],
         "files": [
@@ -322,6 +354,10 @@
             "domain/inventory"
         ],
         "note": "Splits evenly between the DAL (framework) and SEO (inventory).",
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
         "files": [
             {
                 "path": "src/Core/Content/Seo/SeoUrl/SalesChannel/SalesChannelSeoUrlDefinition.php",
@@ -358,6 +394,9 @@
         "expected": [
             "domain/quality-ops"
         ],
+        "issueLabels": [
+            "domain/quality-ops"
+        ],
         "files": [
             {
                 "path": "tests/acceptance/tests/Categories/NavigateThroughStorefrontMenu.spec.ts",
@@ -373,9 +412,13 @@
         ],
         "expected": [
             "component/administration",
-            "domain/framework"
+            "domain/framework",
+            "domain/inventory"
         ],
-        "note": "sw-profile, the admin user lifecycle, is framework code.",
+        "note": "The closing issue names inventory; sw-profile, the admin user lifecycle, adds framework.",
+        "issueLabels": [
+            "domain/inventory"
+        ],
         "files": [
             {
                 "path": "src/Administration/Resources/app/administration/src/module/sw-profile/page/sw-profile-index/index.js",
@@ -398,6 +441,10 @@
             "component/administration",
             "domain/framework"
         ],
+        "issueLabels": [
+            "component/administration",
+            "domain/framework"
+        ],
         "files": [
             {
                 "path": "src/Administration/Resources/app/administration/src/app/component/structure/sw-admin-menu/index.js",
@@ -417,8 +464,14 @@
             "domain/discovery"
         ],
         "expected": [
+            "component/administration",
             "component/storefront",
-            "domain/discovery"
+            "domain/discovery",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/administration",
+            "domain/framework"
         ],
         "files": [
             {
@@ -429,7 +482,8 @@
                 "path": "src/Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js",
                 "packageKey": "framework"
             }
-        ]
+        ],
+        "note": "The closing issue names framework; the Storefront files add discovery."
     },
     {
         "number": 23744,
@@ -439,6 +493,10 @@
             "domain/crm-after-sales"
         ],
         "expected": [
+            "component/documents",
+            "domain/crm-after-sales"
+        ],
+        "issueLabels": [
             "component/documents",
             "domain/crm-after-sales"
         ],
@@ -461,6 +519,9 @@
         ],
         "expected": [
             "component/promotions",
+            "domain/checkout"
+        ],
+        "issueLabels": [
             "domain/checkout"
         ],
         "files": [
@@ -493,6 +554,10 @@
             "component/shopping-experiences",
             "domain/discovery"
         ],
+        "issueLabels": [
+            "component/shopping-experiences",
+            "domain/discovery"
+        ],
         "files": [
             {
                 "path": "src/Administration/Resources/app/administration/src/module/sw-cms/component/sw-cms-sidebar/index.ts",
@@ -520,7 +585,11 @@
             "domain/discovery"
         ],
         "expected": [
-            "component/administration",
+            "component/media",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "component/media",
             "domain/discovery"
         ],
         "files": [
@@ -542,9 +611,13 @@
         ],
         "expected": [
             "component/storefront",
-            "domain/checkout"
+            "domain/checkout",
+            "domain/crm-after-sales"
         ],
-        "note": "The Storefront customer account belongs to Checkout.",
+        "note": "The closing issue names crm-after-sales; the Storefront customer account adds checkout.",
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
         "files": [
             {
                 "path": "src/Storefront/Resources/views/storefront/page/account/addressbook/address-item.html.twig",
@@ -565,10 +638,16 @@
             "domain/inventory"
         ],
         "expected": [
+            "component/inventory-products",
             "component/storefront",
-            "domain/discovery"
+            "domain/discovery",
+            "domain/inventory"
         ],
         "note": "Storefront SCSS belongs to Discovery.",
+        "issueLabels": [
+            "component/inventory-products",
+            "domain/inventory"
+        ],
         "files": [
             {
                 "path": "src/Storefront/Resources/app/storefront/src/scss/component/_gallery-slider.scss",
@@ -603,6 +682,10 @@
             "component/storefront",
             "domain/discovery"
         ],
+        "issueLabels": [
+            "component/storefront",
+            "domain/discovery"
+        ],
         "files": [
             {
                 "path": "src/Storefront/Resources/app/storefront/src/plugin/offcanvas/offcanvas.plugin.js",
@@ -625,6 +708,10 @@
             "component/core",
             "domain/framework"
         ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
         "files": [
             {
                 "path": "src/Core/Framework/Adapter/Twig/TwigVariableParser.php",
@@ -639,6 +726,9 @@
             "domain/quality-ops"
         ],
         "expected": [
+            "domain/quality-ops"
+        ],
+        "issueLabels": [
             "domain/quality-ops"
         ],
         "files": [
@@ -683,6 +773,10 @@
             "component/core",
             "domain/framework"
         ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
         "files": [
             {
                 "path": "src/Core/Framework/DataAbstractionLayer/DefinitionValidator.php",
@@ -720,6 +814,9 @@
             "component/categories",
             "domain/discovery"
         ],
+        "issueLabels": [
+            "domain/discovery"
+        ],
         "files": [
             {
                 "path": "src/Core/Content/Category/SalesChannel/TreeBuildingNavigationRoute.php",
@@ -739,6 +836,10 @@
             "domain/framework"
         ],
         "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
             "component/core",
             "domain/framework"
         ],
@@ -799,6 +900,9 @@
         ],
         "expected": [
             "component/administration",
+            "domain/discovery"
+        ],
+        "issueLabels": [
             "domain/discovery"
         ],
         "files": [
@@ -1043,6 +1147,9 @@
         ],
         "expected": [
             "component/promotions",
+            "domain/checkout"
+        ],
+        "issueLabels": [
             "domain/checkout"
         ],
         "files": [
@@ -1957,6 +2064,10 @@
             "component/core",
             "domain/framework"
         ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
         "files": [
             {
                 "path": "src/Core/Framework/DataAbstractionLayer/Dbal/EntityWriteGateway.php",
@@ -2249,6 +2360,9 @@
             "component/core",
             "domain/inventory"
         ],
+        "issueLabels": [
+            "domain/inventory"
+        ],
         "files": [
             {
                 "path": "src/Core/Content/DependencyInjection/product_export.php",
@@ -2372,6 +2486,10 @@
             "domain/framework"
         ],
         "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
             "component/core",
             "domain/framework"
         ],
@@ -2697,6 +2815,9 @@
             "component/core",
             "domain/framework"
         ],
+        "issueLabels": [
+            "domain/framework"
+        ],
         "files": [
             {
                 "path": "src/Core/Framework/Adapter/Twig/TwigVariableParser.php",
@@ -2774,8 +2895,13 @@
         "triaged": [
             "domain/inventory"
         ],
-        "expected": "unsure",
-        "note": "Only an Elasticsearch config file changes, which carries no marker.",
+        "expected": [
+            "domain/inventory"
+        ],
+        "note": "Only an Elasticsearch config file changes, which carries no marker; the closing issue names inventory.",
+        "issueLabels": [
+            "domain/inventory"
+        ],
         "files": [
             {
                 "path": "src/Elasticsearch/Resources/config/packages/elasticsearch.yaml",
@@ -2791,6 +2917,9 @@
         ],
         "expected": [
             "component/orders",
+            "domain/crm-after-sales"
+        ],
+        "issueLabels": [
             "domain/crm-after-sales"
         ],
         "files": [

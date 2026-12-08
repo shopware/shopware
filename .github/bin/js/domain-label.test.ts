@@ -19,8 +19,8 @@ const config = loadDomainConfig();
 const ADMIN = 'src/Administration/Resources/app/administration/src';
 const STOREFRONT = 'src/Storefront/Resources';
 
-const labelsOf = (files: ChangedFile[], title = '') => {
-    const prediction = predictLabels(files, config, title);
+const labelsOf = (files: ChangedFile[], title = '', issueLabels: string[] = []) => {
+    const prediction = predictLabels(files, config, title, issueLabels);
 
     return prediction.verdict === 'label' ? [...prediction.labels].sort() : prediction.verdict;
 };
@@ -151,6 +151,29 @@ test('the title scope adds a domain the files voted for, but never invents one',
     );
 });
 
+test('the domain labels of a closing issue are added to those of the files', () => {
+    const files = [{ path: 'src/Core/Framework/A.php', packageKey: 'framework' }];
+    assert.deepEqual(labelsOf(files, '', ['domain/discovery', 'bug', 'priority/high']), [
+        'component/core',
+        'domain/discovery',
+        'domain/framework',
+    ]);
+    // The issue's component stands for its domain; the files' domain keeps its own.
+    assert.deepEqual(labelsOf(files, '', ['domain/discovery', 'component/media']), [
+        'component/core',
+        'component/media',
+        'domain/discovery',
+        'domain/framework',
+    ]);
+    assert.deepEqual(labelsOf(files, '', ['domain/framework', 'component/administration']), [
+        'component/administration',
+        'domain/framework',
+    ]);
+    assert.deepEqual(labelsOf([], '', ['domain/checkout', 'domain/discovery']), ['domain/checkout', 'domain/discovery']);
+    // An issue without a domain label leaves the decision to the files.
+    assert.deepEqual(labelsOf(files, '', ['bug', 'component/media']), ['component/core', 'domain/framework']);
+});
+
 test('the title scope decides when no file voted', () => {
     assert.deepEqual(labelsOf([{ path: 'README.md', packageKey: null }], 'docs(checkout): explain the cart'), [
         'domain/checkout',
@@ -206,6 +229,8 @@ type SamplePullRequest = {
     triaged: string[];
     expected: string[] | 'unsure';
     note?: string;
+    /** Labels of the issues the pull request closes. */
+    issueLabels?: string[];
     files: ChangedFile[];
 };
 
@@ -218,8 +243,8 @@ const domainsOf = (labels: string[] | 'unsure') =>
 
 test('the sample pull requests get the expected labels', () => {
     assert.ok(samples.length >= 70);
-    for (const { number, title, files, expected } of samples) {
-        assert.deepEqual(labelsOf(files, title), expected, `pull request ${number}`);
+    for (const { number, title, files, expected, issueLabels } of samples) {
+        assert.deepEqual(labelsOf(files, title, issueLabels), expected, `pull request ${number}`);
     }
 });
 
@@ -264,6 +289,7 @@ function toolkit({
     contents = {} as Record<string, string>,
     apply = false,
     title = 'fix: something',
+    closingIssues = [] as { number: number; labels: string[] }[],
     domainConfig = config as DomainConfig,
 } = {}) {
     const calls: Call[] = [];
@@ -279,6 +305,19 @@ function toolkit({
         },
     };
     const github = {
+        graphql: async <T>() =>
+            ({
+                repository: {
+                    pullRequest: {
+                        closingIssuesReferences: {
+                            nodes: closingIssues.map(({ number, labels }) => ({
+                                number,
+                                labels: { nodes: labels.map((name) => ({ name })) },
+                            })),
+                        },
+                    },
+                },
+            }) as T,
         paginate: async <T>(_method: unknown, options: Record<string, unknown>) => {
             calls.push({ method: 'listFiles', options });
             return files as T[];
@@ -437,4 +476,42 @@ test('the dry-run client pages through the files, reads raw content and never ad
         status: 404,
     });
     assert.throws(() => client.rest.issues.addLabels());
+});
+
+test('the labels of closing issues reach the prediction and the summary', async () => {
+    const { summary, run } = toolkit({
+        files: [product],
+        contents: productContent,
+        closingIssues: [{ number: 42, labels: ['domain/discovery', 'bug'] }],
+    });
+
+    const result = await run();
+    assert.deepEqual(result.action === 'dry-run' && result.prediction.verdict === 'label' && result.prediction.labels, [
+        'domain/discovery',
+        'domain/inventory',
+        'component/inventory-products',
+    ]);
+    assert.match(summary.join(''), /from closing issue #42/);
+});
+
+test('the dry-run client posts GraphQL queries and reports their errors', async () => {
+    const answers = [
+        { ok: true, status: 200, body: { data: { viewer: 'me' } } },
+        { ok: true, status: 200, body: { errors: [{ message: 'bad field' }] } },
+    ];
+    const sent: { method?: string; body?: string }[] = [];
+    const client = createRestClient('token', async (_url, init) => {
+        sent.push(init);
+        const { ok, status, body } = answers.shift()!;
+
+        return { ok, status, json: async () => body, text: async () => '' };
+    });
+
+    assert.deepEqual(await client.graphql('query { viewer }', { a: 1 }), { viewer: 'me' });
+    assert.deepEqual(sent[0], {
+        method: 'POST',
+        body: JSON.stringify({ query: 'query { viewer }', variables: { a: 1 } }),
+        headers: { Authorization: 'Bearer token', 'Content-Type': 'application/json' },
+    });
+    await assert.rejects(client.graphql('query { x }', {}), /bad field/);
 });

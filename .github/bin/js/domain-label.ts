@@ -15,6 +15,10 @@
  * product code does not pull in `domain/dx-tools`. Every label with at least half the weight of the top one
  * is suggested; when several domains are involved, each of them gets the pull request and can hand it on.
  *
+ * The domain and component labels of the issues the pull request closes are suggested as well. A triager
+ * already judged the issue, but it can name the area of the problem rather than of the fix, so the domains
+ * from the files stay.
+ *
  * The scope of a conventional pull request title (`fix(checkout): …`) adds the domain it names, listed in
  * `scopes`, when at least one changed file voted for it, or when no file voted at all. Layer scopes such as
  * `core` or `administration` are not listed: they say nothing about the domain.
@@ -151,7 +155,7 @@ export function voteOf({ path, packageKey }: ChangedFile, config: DomainConfig):
 }
 
 export type Prediction =
-    | { verdict: 'label'; labels: string[]; votes: Record<string, number> }
+    | { verdict: 'label'; labels: string[]; votes: Record<string, number>; source?: 'issue' }
     | { verdict: 'unsure'; reason: string; votes: Record<string, number> };
 
 function topComponent(votes: Vote[], rules: ComponentRule[]): [string, number] | null {
@@ -202,34 +206,51 @@ export function scopeLabel(title: string, config: DomainConfig): string | null {
     return null;
 }
 
-export function predictLabels(files: ChangedFile[], config: DomainConfig, title = ''): Prediction {
+const unique = (values: string[]) => values.filter((value, index) => values.indexOf(value) === index);
+
+export function predictLabels(
+    files: ChangedFile[],
+    config: DomainConfig,
+    title = '',
+    issueLabels: string[] = [],
+): Prediction {
     const votes = files.map((file) => voteOf(file, config)).filter((vote): vote is Vote => vote !== null);
     const totals: Record<string, number> = {};
     for (const vote of votes) {
         totals[vote.label] = (totals[vote.label] ?? 0) + vote.weight;
     }
 
+    // A triaged issue the pull request closes names the owning domains; the files may add more.
+    const issueDomains = unique(issueLabels.filter((label) => config.labels.includes(label)));
     const fromTitle = scopeLabel(title, config);
     const ranked = Object.entries(totals).sort((left, right) => right[1] - left[1]);
-    if (ranked.length === 0) {
-        return fromTitle
-            ? { verdict: 'label', labels: [fromTitle], votes: totals }
-            : { verdict: 'unsure', reason: 'no changed file maps to a domain', votes: totals };
-    }
-
-    const [[, topWeight]] = ranked;
-    const domains = ranked.filter(([, weight]) => weight * 2 >= topWeight).map(([label]) => label);
+    const fileDomains = ranked.filter(([, weight]) => weight * 2 >= (ranked[0]?.[1] ?? 0)).map(([label]) => label);
     // The title is written by the author, so it can lift a domain the files voted for, never invent one.
-    if (fromTitle && totals[fromTitle] && !domains.includes(fromTitle)) {
-        domains.push(fromTitle);
+    if (fromTitle && (totals[fromTitle] || (ranked.length === 0 && issueDomains.length === 0))) {
+        fileDomains.push(fromTitle);
     }
 
-    const components = domains.map((label) => componentOf(label, votes, config)).filter((c): c is string => c !== null);
+    const domains = unique([...issueDomains, ...fileDomains]);
+    if (domains.length === 0) {
+        return { verdict: 'unsure', reason: 'no changed file maps to a domain', votes: totals };
+    }
+
+    const known = [...config.componentRules, ...config.layerComponents].map((rule) => rule.component);
+    const issueComponents = issueDomains.length > 0 ? unique(issueLabels.filter((label) => known.includes(label))) : [];
+    // The issue's components stand for the domains it named; the other domains get theirs from the files.
+    const components = domains
+        .filter((label) => issueComponents.length === 0 || !issueDomains.includes(label))
+        .map((label) =>
+            // Every changed file counts for a domain only the issue named, whatever its own vote.
+            componentOf(label, totals[label] ? votes : votes.map((vote) => ({ ...vote, label })), config),
+        )
+        .filter((c): c is string => c !== null);
 
     return {
         verdict: 'label',
-        labels: [...domains, ...components.filter((c, i) => components.indexOf(c) === i)],
+        labels: [...domains, ...unique([...issueComponents, ...components])],
         votes: totals,
+        ...(issueDomains.length > 0 ? { source: 'issue' as const } : {}),
     };
 }
 
@@ -252,6 +273,7 @@ type DomainLabelContext = {
 
 type GitHubClient = {
     paginate<T>(method: unknown, options: Record<string, unknown>): Promise<T[]>;
+    graphql<T>(query: string, variables: Record<string, unknown>): Promise<T>;
     rest: {
         pulls: { listFiles: unknown };
         repos: {
@@ -272,6 +294,22 @@ type Core = {
 };
 
 type Toolkit = { github: GitHubClient; core: Core; context: DomainLabelContext; apply: boolean; config?: DomainConfig };
+
+type ClosingIssues = {
+    repository: {
+        pullRequest: {
+            closingIssuesReferences: { nodes: { number: number; labels: { nodes: { name: string }[] } }[] };
+        };
+    };
+};
+
+export const CLOSING_ISSUES_QUERY = `query ($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      closingIssuesReferences(first: 10) { nodes { number labels(first: 50) { nodes { name } } } }
+    }
+  }
+}`;
 
 /** Each read is one API call; files beyond the budget vote by path rules only. */
 export const MAX_CONTENT_REQUESTS = 150;
@@ -353,10 +391,17 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
         files.push({ path: file.filename, packageKey });
     }
 
-    const prediction = predictLabels(files, domainConfig, pullRequest.title);
+    const closing = await github.graphql<ClosingIssues>(CLOSING_ISSUES_QUERY, { ...repo, number: pullRequest.number });
+    const issues = closing.repository.pullRequest.closingIssuesReferences.nodes;
+    const issueLabels = issues.flatMap((closed) => closed.labels.nodes.map((label) => label.name));
+    const prediction = predictLabels(files, domainConfig, pullRequest.title, issueLabels);
+    const from =
+        prediction.verdict === 'label' && prediction.source === 'issue'
+            ? ` from closing issue ${issues.map((closed) => `#${closed.number}`).join(', ')}`
+            : '';
     const outcome =
         prediction.verdict === 'label'
-            ? `suggests ${prediction.labels.join(', ')}`
+            ? `suggests ${prediction.labels.join(', ')}${from}`
             : `suggests nothing, ${prediction.reason}`;
     const labelled = existing.length > 0 ? `, labelled ${existing.join(', ')}` : '';
     const message = `#${pullRequest.number}: ${apply ? '' : '[dry run] '}${outcome} (votes ${JSON.stringify(prediction.votes)}${labelled})`;
@@ -375,7 +420,7 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
 
 type FetchLike = (
     url: string,
-    init: { headers: Record<string, string> },
+    init: { method?: string; body?: string; headers: Record<string, string> },
 ) => Promise<{
     ok: boolean;
     status: number;
@@ -401,6 +446,19 @@ export function createRestClient(token: string, fetchImpl: FetchLike = fetch as 
     const listFiles = Symbol('listFiles');
 
     return {
+        async graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+            const response = await fetchImpl('https://api.github.com/graphql', {
+                method: 'POST',
+                body: JSON.stringify({ query, variables }),
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            });
+            const answer = (await response.json()) as { data?: T; errors?: { message: string }[] };
+            if (!response.ok || !answer.data) {
+                throw new Error(`GitHub GraphQL answered ${response.status}: ${answer.errors?.[0]?.message ?? 'no data'}`);
+            }
+
+            return answer.data;
+        },
         async getPullRequest({ owner, repo, pull_number }: RepoOptions & { pull_number: number }) {
             return (await (await request(`/repos/${owner}/${repo}/pulls/${pull_number}`)).json()) as PullRequest;
         },

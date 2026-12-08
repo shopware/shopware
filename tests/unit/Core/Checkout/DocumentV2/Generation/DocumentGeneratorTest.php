@@ -44,6 +44,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -408,6 +409,59 @@ class DocumentGeneratorTest extends TestCase
         yield 'invoice stored at the live version' => [true];
     }
 
+    public function testPreviewLoadsTheOrderInItsLanguageWhateverTheContentLanguage(): void
+    {
+        $orderId = Uuid::randomHex();
+        $referencedVersionId = Uuid::randomHex();
+        $orderLanguageId = Uuid::randomHex();
+        $parentLanguageId = Uuid::randomHex();
+
+        $language = new LanguageEntity();
+        $language->setId($orderLanguageId);
+        $language->setParentId($parentLanguageId);
+
+        $order = new OrderEntity();
+        $order->setId($orderId);
+        $order->setVersionId($referencedVersionId);
+        $order->setSalesChannelId(Uuid::randomHex());
+        $order->setLanguageId($orderLanguageId);
+        $order->setLanguage($language);
+
+        $orderRepository = $this->createOrderRepository(
+            $order,
+            $orderId,
+            $referencedVersionId,
+            $orderLanguageId,
+            [$orderLanguageId, $parentLanguageId, Defaults::LANGUAGE_SYSTEM],
+        );
+
+        [$generator] = $this->createGenerator(
+            $orderRepository,
+            static::createStub(NumberRangeValueGeneratorInterface::class),
+            Uuid::randomHex(),
+            new DocumentEntity(),
+            providers: [
+                new StaticReferencedSnapshotDocumentDataProvider([DocumentType::INVOICE->value], 'referencing', new \ArrayObject()),
+            ],
+            referenceRows: [
+                $this->referenceInvoiceRow($orderId, Uuid::randomHex(), $referencedVersionId),
+            ],
+        );
+
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $generator->preview(
+            new DocumentGenerationRequest(
+                $orderId,
+                DocumentType::INVOICE,
+                [DocumentFormat::PDF],
+                '2000',
+            ),
+            $context,
+        );
+    }
+
     public function testPreviewForAReferencingTypeRendersTheReferencedSnapshot(): void
     {
         $orderId = Uuid::randomHex();
@@ -684,6 +738,8 @@ class DocumentGeneratorTest extends TestCase
     }
 
     /**
+     * @param list<string>|null $expectedLanguageIdChain
+     *
      * @return EntityRepository<OrderCollection>
      */
     private function createOrderRepository(
@@ -691,7 +747,10 @@ class DocumentGeneratorTest extends TestCase
         string $orderId,
         string $expectedVersionId,
         string $orderLanguageId,
+        ?array $expectedLanguageIdChain = null,
     ): EntityRepository {
+        $expectedLanguageIdChain ??= [$orderLanguageId, Defaults::LANGUAGE_SYSTEM];
+
         $orderRepository = $this->createMock(EntityRepository::class);
 
         $orderRepository
@@ -704,15 +763,15 @@ class DocumentGeneratorTest extends TestCase
             ->willReturnCallback(function (
                 Criteria $criteria,
                 Context $searchContext,
-            ) use ($order, $orderId, $expectedVersionId, $orderLanguageId): EntitySearchResult {
+            ) use ($order, $orderId, $expectedVersionId, $expectedLanguageIdChain): EntitySearchResult {
                 static::assertSame([$orderId], $criteria->getIds());
                 static::assertSame($expectedVersionId, $searchContext->getVersionId());
 
                 if ($criteria->getTitle() === 'document-v2-generator::load-order-language') {
-                    static::assertSame(['languageId'], $criteria->getFields());
+                    static::assertSame(['languageId', 'language.parentId'], $criteria->getFields());
                 } else {
                     static::assertSame('document-v2-generator::load-order', $criteria->getTitle());
-                    static::assertSame($orderLanguageId, $searchContext->getLanguageIdChain()[0]);
+                    static::assertSame($expectedLanguageIdChain, $searchContext->getLanguageIdChain());
                 }
 
                 return new EntitySearchResult(

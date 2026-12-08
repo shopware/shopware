@@ -26,6 +26,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -98,6 +99,44 @@ class DeliveryNoteRendererTest extends TestCase
 
         static::assertArrayHasKey($orderId, $result->getSuccess());
         static::assertCount(0, $result->getErrors());
+    }
+
+    public function testRenderLoadsTheOrderInItsOwnLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $order = $this->createOrder();
+        $orderId = $order->getId();
+        $orderLanguageId = Uuid::randomHex();
+
+        $languageIdChain = null;
+        $orderRepository = StaticEntityRepository::of(OrderCollection::class, [
+            static function (Criteria $criteria, Context $context) use (&$languageIdChain, $order): OrderCollection {
+                $languageIdChain = $context->getLanguageIdChain();
+
+                return new OrderCollection([$order]);
+            },
+        ]);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['language_id' => $orderLanguageId, 'parent_id' => null, 'ids' => $orderId],
+        ]);
+
+        $renderer = new DeliveryNoteRenderer(
+            $orderRepository,
+            new DocumentConfigLoader(static::createStub(EntityRepository::class), static::createStub(EntityRepository::class)),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(NumberRangeValueGeneratorInterface::class),
+            $connection,
+            static::createStub(DocumentFileRendererRegistry::class),
+            new NativeClock()
+        );
+
+        $renderer->render([$orderId => new DocumentGenerateOperation($orderId)], $context, new DocumentRendererConfig());
+
+        static::assertSame([$orderLanguageId, Defaults::LANGUAGE_SYSTEM], $languageIdChain);
     }
 
     public function testRenderFailsBeforeReservingANumberForADeliveryOfAnotherOrder(): void

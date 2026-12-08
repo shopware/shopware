@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Order\Event\OrderTransactionStateMachineStateChangeEv
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
@@ -239,7 +240,10 @@ class OrderStateChangeEventListener implements EventSubscriberInterface
 
     private function getContext(string $orderId, Context $context): Context
     {
-        $order = $this->orderRepository->search(new Criteria([$orderId]), $context)->getEntities()->first();
+        $criteria = new Criteria([$orderId]);
+        $criteria->addAssociation('language');
+
+        $order = $this->orderRepository->search($criteria, $context)->getEntities()->first();
         if (!$order) {
             throw OrderException::orderNotFound($orderId);
         }
@@ -251,7 +255,11 @@ class OrderStateChangeEventListener implements EventSubscriberInterface
             $context->getSource(),
             $order->getRuleIds() ?? [],
             $order->getCurrencyId(),
-            array_values(array_unique(array_merge([$order->getLanguageId()], $context->getLanguageIdChain()))),
+            array_values(array_unique(array_filter([
+                $order->getLanguageId(),
+                $order->getLanguage()?->getParentId(),
+                Defaults::LANGUAGE_SYSTEM,
+            ]))),
             $context->getVersionId(),
             $order->getCurrencyFactor(),
             true,

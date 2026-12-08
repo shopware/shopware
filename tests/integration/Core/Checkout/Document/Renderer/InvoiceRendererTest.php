@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Document\Renderer;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -651,6 +652,88 @@ class InvoiceRendererTest extends TestCase
                 static::assertStringContainsString('credit-item-1', $rendered);
             },
         ];
+    }
+
+    public function testRenderKeepsTranslatedNamesWhenTheContentLanguageHasNoTranslations(): void
+    {
+        $orderId = $this->persistCart($this->generateDemoCartWithTaxes([7]));
+
+        $localeId = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(id)) FROM locale WHERE code = :code', ['code' => 'it-IT']);
+        $contentLanguageId = Uuid::randomHex();
+        static::getContainer()->get('language.repository')->create([
+            ['id' => $contentLanguageId, 'name' => 'Content', 'localeId' => $localeId, 'translationCodeId' => $localeId],
+        ], $this->context);
+
+        $adminContext = clone $this->context;
+        $adminContext->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
+
+        $orders = null;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(InvoiceOrdersEvent::class, static function (InvoiceOrdersEvent $event) use (&$orders): void {
+            $orders = $event->getOrders();
+        });
+
+        $this->invoiceRenderer->render(
+            [$orderId => new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION)],
+            $adminContext,
+            new DocumentRendererConfig()
+        );
+
+        $order = $orders?->get($orderId);
+        static::assertNotNull($order);
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $order->getLanguageId());
+        static::assertNotNull($order->getDeliveries()?->first()?->getShippingMethod()?->getTranslation('name'));
+        static::assertNotNull($order->getPrimaryOrderTransaction()?->getPaymentMethod()?->getTranslation('name'));
+        static::assertNotNull($order->getAddresses()?->first()?->getCountry()?->getTranslation('name'));
+    }
+
+    public function testRenderLoadsTheOrderInItsLanguageAndItsParentLanguageWhateverTheContentLanguage(): void
+    {
+        $orderId = $this->persistCart($this->generateDemoCartWithTaxes([7]));
+
+        $localeId = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(id)) FROM locale WHERE code = :code', ['code' => 'it-IT']);
+        $parentLanguageId = Uuid::randomHex();
+        $orderLanguageId = Uuid::randomHex();
+        $contentLanguageId = Uuid::randomHex();
+        $language = ['localeId' => $localeId, 'translationCodeId' => $localeId];
+        static::getContainer()->get('language.repository')->create([
+            ['id' => $parentLanguageId, 'name' => 'Parent', ...$language],
+            ['id' => $orderLanguageId, 'name' => 'Order', 'parentId' => $parentLanguageId, ...$language],
+            ['id' => $contentLanguageId, 'name' => 'Content', ...$language],
+        ], $this->context);
+
+        static::getContainer()->get('order.repository')->update([
+            ['id' => $orderId, 'languageId' => $orderLanguageId],
+        ], $this->context);
+
+        $shippingMethodId = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(shipping_method_id)) FROM order_delivery WHERE order_id = :id', ['id' => Uuid::fromHexToBytes($orderId)]);
+        static::getContainer()->get('shipping_method.repository')->update([[
+            'id' => $shippingMethodId,
+            'translations' => [
+                $parentLanguageId => ['name' => 'Parent express'],
+                $contentLanguageId => ['name' => 'Content express'],
+            ],
+        ]], $this->context);
+
+        $adminContext = clone $this->context;
+        $adminContext->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
+
+        $orders = null;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(InvoiceOrdersEvent::class, static function (InvoiceOrdersEvent $event) use (&$orders): void {
+            $orders = $event->getOrders();
+        });
+
+        $this->invoiceRenderer->render(
+            [$orderId => new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION)],
+            $adminContext,
+            new DocumentRendererConfig()
+        );
+
+        $order = $orders?->get($orderId);
+        static::assertNotNull($order);
+        static::assertSame('Parent express', $order->getDeliveries()?->first()?->getShippingMethod()?->getTranslation('name'));
     }
 
     public function testCreateNewOrderVersionId(): void

@@ -22,6 +22,7 @@ use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
@@ -317,12 +318,8 @@ readonly class DocumentGenerator
         $orderVersionContext = $apiContext->createWithVersionId($orderVersionId);
         $languageAwareContext = clone $apiContext;
 
-        $orderLanguageId = $this->loadOrderLanguageId($orderId, $orderVersionContext);
-
         $langChain = [
-            'languageIdChain' => array_values(array_unique(array_filter(
-                [$orderLanguageId, ...$apiContext->getLanguageIdChain()]
-            ))),
+            'languageIdChain' => $this->loadOrderLanguageIdChain($orderId, $orderVersionContext),
         ];
 
         $orderVersionContext->assign($langChain);
@@ -355,24 +352,33 @@ readonly class DocumentGenerator
 
     /**
      * @throws DocumentV2Exception
+     *
+     * @return list<string>
      */
-    private function loadOrderLanguageId(string $orderId, Context $context): string
+    private function loadOrderLanguageIdChain(string $orderId, Context $context): array
     {
         $criteria = (new Criteria([$orderId]))
             ->setTitle('document-v2-generator::load-order-language')
-            ->addFields(['languageId']);
+            ->addFields(['languageId', 'language.parentId']);
 
-        $languageId = $this->orderRepository
+        $order = $this->orderRepository
             ->search($criteria, $context)
             ->getEntities()
-            ->first()
-            ?->get('languageId');
+            ->first();
 
-        if (!\is_string($languageId)) {
+        $languageId = $order?->get('languageId');
+
+        if ($order === null || !\is_string($languageId)) {
             throw DocumentV2Exception::orderNotFound($orderId);
         }
 
-        return $languageId;
+        $language = $order->get('language');
+        $parentId = $language instanceof Entity ? $language->get('parentId') : null;
+
+        return array_values(array_unique(array_filter(
+            [$languageId, $parentId, Defaults::LANGUAGE_SYSTEM],
+            \is_string(...),
+        )));
     }
 
     /**

@@ -230,17 +230,14 @@ class ZugferdCancellationInvoiceRenderer extends AbstractDocumentRenderer
     {
         $orderId = $operation->getOrderId();
 
-        ['language_id' => $languageId] = $this->getOrdersLanguageId(
+        $orderLanguage = $this->getOrdersLanguageId(
             [$orderId],
             $versionId,
             $this->connection
         )[0];
 
         $versionContext = $context->createWithVersionId($versionId)->assign([
-            'languageIdChain' => \array_values(\array_unique(\array_filter([
-                $languageId,
-                ...$context->getLanguageIdChain(),
-            ]))),
+            'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
         ]);
 
         $criteria = OrderDocumentCriteriaFactory::create(

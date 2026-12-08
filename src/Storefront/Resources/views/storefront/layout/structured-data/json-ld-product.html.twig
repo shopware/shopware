@@ -148,7 +148,7 @@
     {% set productData = {
         '@context': 'https://schema.org',
         '@type': 'Product',
-        '@id': productUrl ~ '#product',
+        '@id': url('frontend.detail.page', { productId: page.product.id }) ~ '#product',
         name: page.product.translated.name,
         sku: page.product.productNumber,
         productID: page.product.id,
@@ -178,7 +178,7 @@
     {% endif %}
 
     {% set gtinProperty = null %}
-    {% if page.product.ean and page.product.ean matches '/^[0-9]+$/' %}
+    {% if page.product.ean and page.product.ean matches '/^[0-9]+$/D' %}
         {% set gtinProperty = 'gtin' %}
         {% if page.product.ean|length == 8 %}
             {% set gtinProperty = 'gtin8' %}
@@ -193,7 +193,7 @@
     {% endif %}
 
     {% set categoryBreadcrumb = [] %}
-    {% if feature('v6.8.0.0') or feature('BREADCRUMB_REWORK') %}
+    {% if feature('BREADCRUMB_REWORK') %}
         {% set categoryBreadcrumb = page.breadcrumb|default([]) %}
     {% elseif page.product.seoCategory %}
         {% set categoryBreadcrumb = sw_breadcrumb_full(page.product.seoCategory, context) %}
@@ -201,7 +201,7 @@
 
     {% set categoryNames = [] %}
     {% for breadcrumbCategory in categoryBreadcrumb %}
-        {% if feature('v6.8.0.0') or feature('BREADCRUMB_REWORK') %}
+        {% if feature('BREADCRUMB_REWORK') %}
             {% set categoryNames = categoryNames|merge([breadcrumbCategory.name]) %}
         {% else %}
             {% set categoryNames = categoryNames|merge([breadcrumbCategory.translated.name]) %}
@@ -325,7 +325,7 @@
         rather than treating the variant's Product as the page entity.
     #}
     {% if page.product.parentId %}
-        {% set parentUrl = seoUrl('frontend.detail.page', { productId: page.product.parentId }) %}
+        {% set parentUrl = url('frontend.detail.page', { productId: page.product.parentId }) %}
         {% set savedData = productData %}
 
         {# Build the variant-specific Product node (identifier and pricing info) #}

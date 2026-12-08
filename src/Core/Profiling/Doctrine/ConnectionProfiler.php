@@ -19,9 +19,10 @@ use Symfony\Component\VarDumper\Cloner\Data;
  *
  * @phpstan-import-type Backtrace from BacktraceDebugDataHolder
  * @phpstan-import-type QueryInfo from BacktraceDebugDataHolder
+ * @phpstan-import-type WrapperParameterTypeArray from Connection
  *
- * @phpstan-type SanitizedQueryInfo array{sql: string, executionMS: float, types: array<(int | string), \Doctrine\DBAL\ParameterType|int>, params: Data, runnable: bool, explainable: bool, backtrace?: Backtrace}
- * @phpstan-type SanitizedQueryInfoGroup array{sql: string, executionMS: float, types: array<(int | string), \Doctrine\DBAL\ParameterType|int>, params: Data, runnable: bool, explainable: bool, backtrace?: Backtrace, count: int, index: int, executionPercent?: float}
+ * @phpstan-type SanitizedQueryInfo array{sql: string, executionMS: float, types: WrapperParameterTypeArray, params: Data, runnable: bool, explainable: bool, backtrace?: Backtrace}
+ * @phpstan-type SanitizedQueryInfoGroup array{sql: string, executionMS: float, types: WrapperParameterTypeArray, params: Data, runnable: bool, explainable: bool, backtrace?: Backtrace, count: int, index: int, executionPercent?: float}
  */
 #[Package('framework')]
 class ConnectionProfiler extends DataCollector implements LateDataCollectorInterface
@@ -155,13 +156,13 @@ class ConnectionProfiler extends DataCollector implements LateDataCollectorInter
             $this->groupedQueries[$connection] = $connectionGroupedQueries;
         }
 
-        foreach ($this->groupedQueries as &$queries) {
-            foreach ($queries as &$query) {
-                $query['executionPercent'] = $this->executionTimePercentage($query['executionMS'], $totalExecutionMS);
+        foreach ($this->groupedQueries as &$groupedQueries) {
+            foreach ($groupedQueries as &$groupedQuery) {
+                $groupedQuery['executionPercent'] = $this->executionTimePercentage($groupedQuery['executionMS'], $totalExecutionMS);
             }
-            unset($query);
+            unset($groupedQuery);
         }
-        unset($queries);
+        unset($groupedQueries);
 
         return $this->groupedQueries;
     }
@@ -217,19 +218,17 @@ class ConnectionProfiler extends DataCollector implements LateDataCollectorInter
         if (!\is_array($query['params'])) {
             $query['params'] = [$query['params']];
         }
-        if (!\is_array($query['types'])) {
-            $query['types'] = [];
-        }
+        $types = \is_array($query['types']) ? $query['types'] : [];
         foreach ($query['params'] as $j => $param) {
             $e = null;
-            if (isset($query['types'][$j])) {
+            if (isset($types[$j])) {
                 // Transform the param according to the type
-                $type = $query['types'][$j];
+                $type = $types[$j];
                 if (\is_string($type)) {
-                    $type = Type::getType($type);
+                    $type = $this->connection->getConfiguration()->getTypeProvider()->get($type);
                 }
                 if ($type instanceof Type) {
-                    $query['types'][$j] = $type->getBindingType();
+                    $types[$j] = $type->getBindingType();
 
                     try {
                         $param = $type->convertToDatabaseValue($param, $this->connection->getDatabasePlatform());
@@ -249,6 +248,9 @@ class ConnectionProfiler extends DataCollector implements LateDataCollectorInter
         }
 
         $query['params'] = $this->cloneVar($query['params']);
+
+        /** @var WrapperParameterTypeArray $types Conversion only replaces types at existing keys. */
+        $query['types'] = $types;
 
         return $query;
     }

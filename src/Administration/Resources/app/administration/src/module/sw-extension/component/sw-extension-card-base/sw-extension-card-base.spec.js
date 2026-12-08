@@ -174,7 +174,7 @@ describe('src/module/sw-extension/component/sw-extension-card-base', () => {
             },
         );
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const state = wrapper.findAll('sw-context-menu-item-stub');
         expect(state).toHaveLength(0);
@@ -201,12 +201,17 @@ describe('src/module/sw-extension/component/sw-extension-card-base', () => {
                 },
             },
         );
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const state = wrapper.findAll('.sw-context-menu-item');
         expect(state).toHaveLength(1);
     });
 
+    /**
+     * Open extension did nothing for configurable extensions without an own route.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17131
+     */
     it('should use the extension config route as fallback open link', async () => {
         const wrapper = await createWrapper({
             extension: {
@@ -245,7 +250,7 @@ describe('src/module/sw-extension/component/sw-extension-card-base', () => {
                 },
             },
         );
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const state = wrapper.findAll('sw-context-menu-item-stub');
         expect(state).toHaveLength(0);

@@ -14,12 +14,13 @@ use Shopware\Core\Content\Cms\Aggregate\CmsPageTranslation\CmsPageTranslationEnt
 use Shopware\Core\Content\Cms\Aggregate\CmsSlotTranslation\CmsSlotTranslationEntity;
 use Shopware\Core\Content\ImportExport\ImportExportProfileTranslationCollection;
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageTranslation\LandingPageTranslationCollection;
-use Shopware\Core\Content\MailTemplate\Aggregate\MailHeaderFooter\MailHeaderFooterCollection;
-use Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeDefinition;
-use Shopware\Core\Content\MailTemplate\MailTemplateCollection;
+use Shopware\Core\Content\MailTemplate\Aggregate\MailHeaderFooterTranslation\MailHeaderFooterTranslationCollection;
+use Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateTranslation\MailTemplateTranslationCollection;
+use Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateTypeTranslation\MailTemplateTypeTranslationCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaTranslation\MediaTranslationCollection;
 use Shopware\Core\Content\Newsletter\Aggregate\NewsletterRecipient\NewsletterRecipientCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingTranslation\ProductCrossSellingTranslationCollection;
+use Shopware\Core\Content\Product\Aggregate\ProductDocumentTranslation\ProductDocumentTranslationCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductFeatureSetTranslation\ProductFeatureSetTranslationCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductKeywordDictionary\ProductKeywordDictionaryCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturerTranslation\ProductManufacturerTranslationCollection;
@@ -33,9 +34,6 @@ use Shopware\Core\Content\Property\Aggregate\PropertyGroupOptionTranslation\Prop
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupTranslation\PropertyGroupTranslationCollection;
 use Shopware\Core\Content\Seo\SeoUrl\SeoUrlCollection;
 use Shopware\Core\Framework\App\Aggregate\ActionButtonTranslation\ActionButtonTranslationCollection;
-use Shopware\Core\Framework\App\Aggregate\AppMcpPromptTranslation\AppMcpPromptTranslationCollection;
-use Shopware\Core\Framework\App\Aggregate\AppMcpResourceTranslation\AppMcpResourceTranslationCollection;
-use Shopware\Core\Framework\App\Aggregate\AppMcpToolTranslation\AppMcpToolTranslationCollection;
 use Shopware\Core\Framework\App\Aggregate\AppScriptConditionTranslation\AppScriptConditionTranslationCollection;
 use Shopware\Core\Framework\App\Aggregate\AppTranslation\AppTranslationCollection;
 use Shopware\Core\Framework\App\Aggregate\CmsBlockTranslation\AppCmsBlockTranslationCollection;
@@ -44,6 +42,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeNarrowing;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Aggregate\PluginTranslation\PluginTranslationCollection;
@@ -51,7 +52,7 @@ use Shopware\Core\Framework\Struct\Collection;
 use Shopware\Core\System\Country\Aggregate\CountryStateTranslation\CountryStateTranslationCollection;
 use Shopware\Core\System\Country\Aggregate\CountryTranslation\CountryTranslationCollection;
 use Shopware\Core\System\Currency\Aggregate\CurrencyTranslation\CurrencyTranslationCollection;
-use Shopware\Core\System\DeliveryTime\DeliveryTimeCollection;
+use Shopware\Core\System\DeliveryTime\Aggregate\DeliveryTimeTranslation\DeliveryTimeTranslationCollection;
 use Shopware\Core\System\Locale\Aggregate\LocaleTranslation\LocaleTranslationCollection;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\NumberRange\Aggregate\NumberRangeTranslation\NumberRangeTranslationCollection;
@@ -86,7 +87,7 @@ class LanguageEntity extends Entity
 
     protected string $name;
 
-    protected bool $active;
+    protected bool $active = true;
 
     protected bool $translationAutoUpdate = true;
 
@@ -156,13 +157,13 @@ class LanguageEntity extends Entity
      */
     protected ?EntityCollection $cmsSlotTranslations = null;
 
-    protected ?MailTemplateCollection $mailTemplateTranslations = null;
+    protected ?MailTemplateTranslationCollection $mailTemplateTranslations = null;
 
-    protected ?MailHeaderFooterCollection $mailHeaderFooterTranslations = null;
+    protected ?MailHeaderFooterTranslationCollection $mailHeaderFooterTranslations = null;
 
     protected ?DocumentTypeTranslationCollection $documentTypeTranslations = null;
 
-    protected ?DeliveryTimeCollection $deliveryTimeTranslations = null;
+    protected ?DeliveryTimeTranslationCollection $deliveryTimeTranslations = null;
 
     protected ?NewsletterRecipientCollection $newsletterRecipients = null;
 
@@ -174,13 +175,15 @@ class LanguageEntity extends Entity
 
     protected ?ProductKeywordDictionaryCollection $productKeywordDictionaries = null;
 
-    protected ?MailTemplateTypeDefinition $mailTemplateTypeTranslations = null;
+    protected ?MailTemplateTypeTranslationCollection $mailTemplateTypeTranslations = null;
 
     protected ?PromotionTranslationCollection $promotionTranslations = null;
 
     protected ?NumberRangeTranslationCollection $numberRangeTranslations = null;
 
     protected ?ProductReviewCollection $productReviews = null;
+
+    protected ?ProductDocumentTranslationCollection $productDocumentTranslations = null;
 
     protected ?SeoUrlCollection $seoUrlTranslations = null;
 
@@ -209,22 +212,16 @@ class LanguageEntity extends Entity
 
     protected ?AppScriptConditionTranslationCollection $appScriptConditionTranslations = null;
 
-    protected ?AppMcpToolTranslationCollection $appMcpToolTranslations = null;
-
-    protected ?AppMcpPromptTranslationCollection $appMcpPromptTranslations = null;
-
-    protected ?AppMcpResourceTranslationCollection $appMcpResourceTranslations = null;
-
     protected ?AppFlowActionTranslationCollection $appFlowActionTranslations = null;
 
     protected ?TaxProviderTranslationCollection $taxProviderTranslations = null;
 
-    public function getMailHeaderFooterTranslations(): ?MailHeaderFooterCollection
+    public function getMailHeaderFooterTranslations(): ?MailHeaderFooterTranslationCollection
     {
         return $this->mailHeaderFooterTranslations;
     }
 
-    public function setMailHeaderFooterTranslations(MailHeaderFooterCollection $mailHeaderFooterTranslations): void
+    public function setMailHeaderFooterTranslations(MailHeaderFooterTranslationCollection $mailHeaderFooterTranslations): void
     {
         $this->mailHeaderFooterTranslations = $mailHeaderFooterTranslations;
     }
@@ -304,6 +301,7 @@ class LanguageEntity extends Entity
         return $this->locale;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'locale', newType: '?' . LocaleEntity::class)]
     public function setLocale(LocaleEntity $locale): void
     {
         $this->locale = $locale;
@@ -314,6 +312,7 @@ class LanguageEntity extends Entity
         return $this->parent;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'parent', newType: '?' . LanguageEntity::class)]
     public function setParent(LanguageEntity $parent): void
     {
         $this->parent = $parent;
@@ -562,6 +561,7 @@ class LanguageEntity extends Entity
     /**
      * @return StateMachineTranslationCollection|null
      */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: '?' . StateMachineTranslationCollection::class)]
     public function getStateMachineTranslations(): ?Collection
     {
         return $this->stateMachineTranslations;
@@ -569,7 +569,10 @@ class LanguageEntity extends Entity
 
     /**
      * @param StateMachineTranslationCollection $stateMachineTranslations
+     *
+     * @phpstan-ignore shopware.bcChangeAttribute (The typed property already rejects incompatible collections.)
      */
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'stateMachineTranslations', newType: StateMachineTranslationCollection::class)]
     public function setStateMachineTranslations(Collection $stateMachineTranslations): void
     {
         $this->stateMachineTranslations = $stateMachineTranslations;
@@ -578,6 +581,7 @@ class LanguageEntity extends Entity
     /**
      * @return StateMachineStateTranslationCollection|null
      */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: '?' . StateMachineStateTranslationCollection::class)]
     public function getStateMachineStateTranslations(): ?Collection
     {
         return $this->stateMachineStateTranslations;
@@ -585,7 +589,10 @@ class LanguageEntity extends Entity
 
     /**
      * @param StateMachineStateTranslationCollection $stateMachineStateTranslations
+     *
+     * @phpstan-ignore shopware.bcChangeAttribute (The typed property already rejects incompatible collections.)
      */
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'stateMachineStateTranslations', newType: StateMachineStateTranslationCollection::class)]
     public function setStateMachineStateTranslations(Collection $stateMachineStateTranslations): void
     {
         $this->stateMachineStateTranslations = $stateMachineStateTranslations;
@@ -594,6 +601,7 @@ class LanguageEntity extends Entity
     /**
      * @return EntityCollection<CmsPageTranslationEntity>|null
      */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: '?' . EntityCollection::class)]
     public function getCmsPageTranslations(): ?Collection
     {
         return $this->cmsPageTranslations;
@@ -601,7 +609,10 @@ class LanguageEntity extends Entity
 
     /**
      * @param EntityCollection<CmsPageTranslationEntity> $cmsPageTranslations
+     *
+     * @phpstan-ignore shopware.bcChangeAttribute (The typed property already rejects incompatible collections.)
      */
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'cmsPageTranslations', newType: EntityCollection::class)]
     public function setCmsPageTranslations(Collection $cmsPageTranslations): void
     {
         $this->cmsPageTranslations = $cmsPageTranslations;
@@ -610,6 +621,7 @@ class LanguageEntity extends Entity
     /**
      * @return EntityCollection<CmsSlotTranslationEntity>|null
      */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: '?' . EntityCollection::class)]
     public function getCmsSlotTranslations(): ?Collection
     {
         return $this->cmsSlotTranslations;
@@ -617,18 +629,21 @@ class LanguageEntity extends Entity
 
     /**
      * @param EntityCollection<CmsSlotTranslationEntity> $cmsSlotTranslations
+     *
+     * @phpstan-ignore shopware.bcChangeAttribute (The typed property already rejects incompatible collections.)
      */
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'cmsSlotTranslations', newType: EntityCollection::class)]
     public function setCmsSlotTranslations(Collection $cmsSlotTranslations): void
     {
         $this->cmsSlotTranslations = $cmsSlotTranslations;
     }
 
-    public function getMailTemplateTranslations(): ?MailTemplateCollection
+    public function getMailTemplateTranslations(): ?MailTemplateTranslationCollection
     {
         return $this->mailTemplateTranslations;
     }
 
-    public function setMailTemplateTranslations(MailTemplateCollection $mailTemplateTranslations): void
+    public function setMailTemplateTranslations(MailTemplateTranslationCollection $mailTemplateTranslations): void
     {
         $this->mailTemplateTranslations = $mailTemplateTranslations;
     }
@@ -643,12 +658,12 @@ class LanguageEntity extends Entity
         $this->documentTypeTranslations = $documentTypeTranslations;
     }
 
-    public function getDeliveryTimeTranslations(): ?DeliveryTimeCollection
+    public function getDeliveryTimeTranslations(): ?DeliveryTimeTranslationCollection
     {
         return $this->deliveryTimeTranslations;
     }
 
-    public function setDeliveryTimeTranslations(DeliveryTimeCollection $deliveryTimeTranslations): void
+    public function setDeliveryTimeTranslations(DeliveryTimeTranslationCollection $deliveryTimeTranslations): void
     {
         $this->deliveryTimeTranslations = $deliveryTimeTranslations;
     }
@@ -683,12 +698,12 @@ class LanguageEntity extends Entity
         $this->numberRangeTypeTranslations = $numberRangeTypeTranslations;
     }
 
-    public function getMailTemplateTypeTranslations(): ?MailTemplateTypeDefinition
+    public function getMailTemplateTypeTranslations(): ?MailTemplateTypeTranslationCollection
     {
         return $this->mailTemplateTypeTranslations;
     }
 
-    public function setMailTemplateTypeTranslations(MailTemplateTypeDefinition $mailTemplateTypeTranslations): void
+    public function setMailTemplateTypeTranslations(MailTemplateTypeTranslationCollection $mailTemplateTypeTranslations): void
     {
         $this->mailTemplateTypeTranslations = $mailTemplateTypeTranslations;
     }
@@ -741,6 +756,16 @@ class LanguageEntity extends Entity
     public function setProductReviews(ProductReviewCollection $productReviews): void
     {
         $this->productReviews = $productReviews;
+    }
+
+    public function getProductDocumentTranslations(): ?ProductDocumentTranslationCollection
+    {
+        return $this->productDocumentTranslations;
+    }
+
+    public function setProductDocumentTranslations(ProductDocumentTranslationCollection $productDocumentTranslations): void
+    {
+        $this->productDocumentTranslations = $productDocumentTranslations;
     }
 
     public function getSeoUrlTranslations(): ?SeoUrlCollection
@@ -844,6 +869,7 @@ class LanguageEntity extends Entity
         return $this->productSearchConfig;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'productSearchConfig', newType: '?' . ProductSearchConfigEntity::class)]
     public function setProductSearchConfig(ProductSearchConfigEntity $productSearchConfig): void
     {
         $this->productSearchConfig = $productSearchConfig;
@@ -877,36 +903,6 @@ class LanguageEntity extends Entity
     public function setAppScriptConditionTranslations(AppScriptConditionTranslationCollection $appScriptConditionTranslations): void
     {
         $this->appScriptConditionTranslations = $appScriptConditionTranslations;
-    }
-
-    public function getAppMcpToolTranslations(): ?AppMcpToolTranslationCollection
-    {
-        return $this->appMcpToolTranslations;
-    }
-
-    public function setAppMcpToolTranslations(AppMcpToolTranslationCollection $appMcpToolTranslations): void
-    {
-        $this->appMcpToolTranslations = $appMcpToolTranslations;
-    }
-
-    public function getAppMcpPromptTranslations(): ?AppMcpPromptTranslationCollection
-    {
-        return $this->appMcpPromptTranslations;
-    }
-
-    public function setAppMcpPromptTranslations(AppMcpPromptTranslationCollection $appMcpPromptTranslations): void
-    {
-        $this->appMcpPromptTranslations = $appMcpPromptTranslations;
-    }
-
-    public function getAppMcpResourceTranslations(): ?AppMcpResourceTranslationCollection
-    {
-        return $this->appMcpResourceTranslations;
-    }
-
-    public function setAppMcpResourceTranslations(AppMcpResourceTranslationCollection $appMcpResourceTranslations): void
-    {
-        $this->appMcpResourceTranslations = $appMcpResourceTranslations;
     }
 
     public function getAppFlowActionTranslations(): ?AppFlowActionTranslationCollection

@@ -17,11 +17,6 @@
         {% block sw_settings_customer_group_list_smart_bar_header_title %}
         <h2>
             {% block sw_settings_customer_group_list_smart_bar_header_title_text %}
-            {{ $t('sw-settings.index.title') }}
-            <mt-icon
-                name="regular-chevron-right-xs"
-                size="12px"
-            />
             {{ $t('sw-settings-customer-group.general.mainMenuItemGeneral') }}
             {% endblock %}
 
@@ -134,6 +129,25 @@
                             {% block sw_settings_customer_group_list_grid_column_display_gross_inner %}
                             {{ $t('sw-settings-customer-group.detail.fieldDisplayGrossValues', {}, +item.displayGross) }}
                                 {% endblock %}
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_settings_customer_group_list_grid_column_price_basis %}
+                        <template #column-priceBasis="{ item }">
+                            {% block sw_settings_customer_group_list_grid_column_price_basis_inner %}
+                            {{ getPriceBasisLabel(item) }}
+                            {% endblock %}
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_settings_customer_group_list_grid_column_registration_active %}
+                        <template #column-registrationActive="{ item }">
+                            {% block sw_settings_customer_group_list_grid_column_registration_active_inner %}
+                            <sw-data-grid-column-boolean
+                                :value="item.registrationActive"
+                                :is-inline-edit="false"
+                            />
+                            {% endblock %}
                         </template>
                         {% endblock %}
                     </sw-entity-listing>

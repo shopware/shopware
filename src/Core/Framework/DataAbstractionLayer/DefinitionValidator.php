@@ -18,6 +18,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Flag;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RestrictDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\SetNullOnDelete;
@@ -57,6 +58,7 @@ class DefinitionValidator
         'product.cheapest_price',
         'product.cheapest_price_accessor',
         'sales_channel_domain.external_storefront_language_id',
+        'product_document.media',
     ];
 
     /**
@@ -105,6 +107,7 @@ class DefinitionValidator
         'admin_elasticsearch_index_task',
         'app_config',
         'app_feature',
+        'app_recovery',
         'cart',
         'deleted_apps',
         'migration',
@@ -126,6 +129,11 @@ class DefinitionValidator
         'consent_log',
         'mcp_tool_result_cache',
         'mcp_toolset_session',
+        'mcp_list_version',
+        'cms_page_media_usage',
+        'category_translation_media_usage',
+        'product_translation_media_usage',
+        'landing_page_translation_media_usage',
         'webhook_delivery',
         'webhook_stream',
     ];
@@ -256,13 +264,9 @@ class DefinitionValidator
             }
 
             // @phpstan-ignore variable.implicitArray (The `notices` were accidentally omitted during a refactor of the class, we should add them back later to the output)
+            $notices[$definitionClass] = $this->validateDataFieldNotPrefixedByEntityName($definition);
             $notices[$definitionClass] = array_merge_recursive(
-                $violations[$definitionClass],
-                $this->validateDataFieldNotPrefixedByEntityName($definition)
-            );
-
-            $notices[$definitionClass] = array_merge_recursive(
-                $violations[$definitionClass],
+                $notices[$definitionClass],
                 $this->checkParentDefinition($definition)
             );
 
@@ -717,6 +721,11 @@ class DefinitionValidator
         )->first();
 
         $definitionClass = $this->displayName($definition);
+        // Recovery records deliberately have no incoming association.
+        if ($reverseSide === null && \in_array($definition->getEntityName() . '.' . $association->getPropertyName(), ['user_recovery.user', 'customer_recovery.customer'], true)) {
+            return $associationViolations;
+        }
+
         if ($reverseSide === null) {
             $associationViolations[$definitionClass][] = \sprintf(
                 'Missing reverse one-to-one association for %s <-> %s (%s)',
@@ -971,7 +980,7 @@ class DefinitionValidator
                 continue;
             }
 
-            if ($field->getFlag(Runtime::class)) {
+            if ($field->isAny([Runtime::class, Projected::class])) {
                 continue;
             }
 
@@ -1361,7 +1370,7 @@ class DefinitionValidator
     private function getShortClassName(EntityDefinition $definition): string
     {
         if ($definition instanceof AttributeEntityDefinition) {
-            return lcfirst((string) preg_replace('/^.*\\\\|Entity$/', '', $definition->getEntityClass()));
+            return lcfirst((string) preg_replace('/^.*\\\\|Entity$/D', '', $definition->getEntityClass()));
         }
 
         return lcfirst((string) preg_replace('/.*\\\\([^\\\\]+)Definition/', '$1', $definition->getClass()));

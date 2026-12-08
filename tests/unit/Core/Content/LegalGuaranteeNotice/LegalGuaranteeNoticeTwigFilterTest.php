@@ -16,19 +16,21 @@ use Twig\TwigFilter;
 #[CoversClass(LegalGuaranteeNoticeTwigFilter::class)]
 class LegalGuaranteeNoticeTwigFilterTest extends TestCase
 {
-    public function testGetFiltersRegistersBothFilters(): void
+    public function testGetFiltersRegistersAllFilters(): void
     {
         $renderer = static::createStub(LegalGuaranteeNoticeRenderer::class);
         $filter = new LegalGuaranteeNoticeTwigFilter($renderer);
 
         $filters = $filter->getFilters();
 
-        static::assertCount(2, $filters);
+        static::assertCount(4, $filters);
         static::assertContainsOnlyInstancesOf(TwigFilter::class, $filters);
 
         $names = array_map(static fn (TwigFilter $f) => $f->getName(), $filters);
         static::assertContains('sw_legal_guarantee_notice', $names);
+        static::assertContains('sw_legal_guarantee_notice_text', $names);
         static::assertContains('sw_legal_guarantee_notice_link', $names);
+        static::assertContains('sw_garan_label_link', $names);
     }
 
     public function testRenderDelegatesToRenderer(): void
@@ -44,6 +46,19 @@ class LegalGuaranteeNoticeTwigFilterTest extends TestCase
         static::assertSame('<svg>notice</svg>', $filter->render('language-id'));
     }
 
+    public function testTextDelegatesToRenderer(): void
+    {
+        $renderer = $this->createMock(LegalGuaranteeNoticeRenderer::class);
+        $renderer->expects($this->once())
+            ->method('renderTextForLanguage')
+            ->with('language-id')
+            ->willReturn('<div lang="de"><p>notice</p></div>');
+
+        $filter = new LegalGuaranteeNoticeTwigFilter($renderer);
+
+        static::assertSame('<div lang="de"><p>notice</p></div>', $filter->text('language-id'));
+    }
+
     public function testLinkDelegatesToRenderer(): void
     {
         $renderer = $this->createMock(LegalGuaranteeNoticeRenderer::class);
@@ -55,5 +70,19 @@ class LegalGuaranteeNoticeTwigFilterTest extends TestCase
         $filter = new LegalGuaranteeNoticeTwigFilter($renderer);
 
         static::assertSame('https://europa.eu/youreurope/garantien', $filter->link('language-id'));
+    }
+
+    public function testGaranLabelLinkDelegatesToRenderer(): void
+    {
+        $link = 'https://europa.eu/youreurope/citizens/consumers/shopping/commercial-guarantee-durability/index_de.htm';
+        $renderer = $this->createMock(LegalGuaranteeNoticeRenderer::class);
+        $renderer->expects($this->once())
+            ->method('garanLabelLinkForLanguage')
+            ->with('language-id')
+            ->willReturn($link);
+
+        $filter = new LegalGuaranteeNoticeTwigFilter($renderer);
+
+        static::assertSame($link, $filter->garanLabelLink('language-id'));
     }
 }

@@ -5,17 +5,17 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\ParameterType;
-use Doctrine\DBAL\Query\QueryBuilder as DbalQueryBuilderAlias;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
@@ -58,7 +58,8 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
         private readonly Connection $connection,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly ExceptionHandlerRegistry $exceptionHandlerRegistry,
-        private readonly DefinitionInstanceRegistry $definitionInstanceRegistry
+        private readonly DefinitionInstanceRegistry $definitionInstanceRegistry,
+        private readonly RowLoader $rowLoader,
     ) {
     }
 
@@ -108,21 +109,39 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
     {
         $beforeWriteEvent = EntityWriteEvent::create($context, $commands);
 
-        $this->eventDispatcher->dispatch($beforeWriteEvent);
-
         try {
-            RetryableTransaction::retryable($this->connection, function () use ($commands, $context): void {
+            $this->eventDispatcher->dispatch($beforeWriteEvent);
+            $firstAttempt = true;
+
+            RetryableWriteTransaction::retryable($this->connection, function () use ($commands, $context, &$firstAttempt): void {
+                if (!$firstAttempt) {
+                    $context->resetExceptions();
+                }
+
+                $firstAttempt = false;
                 $this->executeCommands($commands, $context);
             });
 
+            // An outer transaction must not replay callbacks if they or its commit fail.
+            RetryableWriteTransaction::preventRetries($this->connection);
             $beforeWriteEvent->success();
         } catch (\Throwable $e) {
-            $event = new WriteCommandExceptionEvent($e, $commands, $context->getContext());
-            $this->eventDispatcher->dispatch($event);
-
-            $beforeWriteEvent->error();
-
-            throw $e;
+            $callbacksCompleted = false;
+            try {
+                try {
+                    $event = new WriteCommandExceptionEvent($e, $commands, $context->getContext());
+                    $this->eventDispatcher->dispatch($event);
+                } finally {
+                    $beforeWriteEvent->error();
+                }
+                $callbacksCompleted = true;
+            } finally {
+                if (!$callbacksCompleted) {
+                    RetryableWriteTransaction::preventRetries($this->connection);
+                }
+                // Keep the write failure primary; PHP chains a pending callback failure when rethrowing here.
+                throw $e;
+            }
         }
     }
 
@@ -231,6 +250,9 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
 
             $mappings->execute();
             $inserts->execute();
+            if ($entityDeleteEvent->filled()) {
+                RetryableWriteTransaction::preventRetries($this->connection);
+            }
             $entityDeleteEvent->success();
         } catch (Exception $e) {
             $innerException = $this->exceptionHandlerRegistry->matchException($e);
@@ -239,9 +261,16 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
             }
             $context->getExceptions()->add($e);
 
-            $entityDeleteEvent->error();
-
-            throw $e;
+            $callbacksCompleted = false;
+            try {
+                $entityDeleteEvent->error();
+                $callbacksCompleted = true;
+            } finally {
+                if (!$callbacksCompleted) {
+                    RetryableWriteTransaction::preventRetries($this->connection);
+                }
+                throw $e;
+            }
         }
 
         // throws exception on violation and then aborts/rollbacks this transaction
@@ -357,6 +386,11 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
             }
 
             foreach ($chunk as $pk) {
+                // Prefetch only queries the context version; other versions must fall back to the database.
+                if ($versionField && $pk[$versionField->getPropertyName()] !== $parameters->getContext()->getContext()->getVersionId()) {
+                    continue;
+                }
+
                 if (!$primaryKeyBag->hasExistence($definition, $pk)) {
                     $primaryKeyBag->addExistenceState($definition, $pk, []);
                 }
@@ -507,14 +541,7 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
 
         $states = [];
         foreach ($primaryKeys as $entity => $ids) {
-            $query = $this->connection->createQueryBuilder();
-
-            $query->addSelect('*');
-            $query->from(EntityDefinitionQueryHelper::escape($entity));
-
-            $this->addPrimaryCondition($query, $ids);
-
-            $states[$entity] = $query->executeQuery()->fetchAllAssociative();
+            $states[$entity] = $this->rowLoader->load($entity, $ids);
         }
 
         foreach ($commands as $command) {
@@ -532,29 +559,6 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
                 $this->calculateChangeSet($command, $states[$entity])
             );
         }
-    }
-
-    /**
-     * @param list<array<string, string>> $primaryKeys
-     */
-    private function addPrimaryCondition(DbalQueryBuilderAlias $query, array $primaryKeys): void
-    {
-        $all = [];
-        $i = 0;
-        foreach ($primaryKeys as $primaryKey) {
-            $where = [];
-
-            foreach ($primaryKey as $field => $value) {
-                ++$i;
-                $field = EntityDefinitionQueryHelper::escape($field);
-                $where[] = $field . ' = :param' . $i;
-                $query->setParameter('param' . $i, $value);
-            }
-
-            $all[] = implode(' AND ', $where);
-        }
-
-        $query->andWhere(implode(' OR ', $all));
     }
 
     /**
@@ -653,7 +657,7 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
 
         $decodedPrimaryKey = [];
         foreach ($primaryKey as $fieldName => $fieldValue) {
-            $field = $definition->getField($fieldName);
+            $field = $definition->getField($fieldName) ?? $definition->getFields()->getByStorageName($fieldName);
             $decodedPrimaryKey[$fieldName] = $field ? $field->getSerializer()->decode($field, $fieldValue) : $fieldValue;
         }
 
@@ -822,20 +826,24 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
                 }
 
                 // if the value did not change, we can ignore it
-                if (!$changeset->getAfter($immutableField)) {
+                if (!$changeset->hasChanged($immutableField)) {
                     continue;
                 }
 
-                $this->addImmutableViolation($immutableField, $changeset->getBefore($immutableField), $changeset->getAfter($immutableField), $command->getEntityName(), $context);
+                $this->addImmutableViolation($command, $immutableField, $changeset->getBefore($immutableField), $changeset->getAfter($immutableField), $context);
             }
         }
 
         $context->getExceptions()->tryToThrow();
     }
 
-    private function addImmutableViolation(string $fieldName, mixed $initialValue, mixed $invalidValue, string $entityName, WriteContext $context): void
+    private function addImmutableViolation(UpdateCommand $command, string $fieldName, mixed $initialValue, mixed $invalidValue, WriteContext $context): void
     {
+        $entityName = $command->getEntityName();
         $message = \sprintf('The field "%s" of "%s" is immutable and cannot be updated.', $fieldName, $entityName);
+
+        // The pointer names the property as the API knows it, the message keeps the storage name.
+        $field = $this->definitionInstanceRegistry->getByEntityName($entityName)->getFields()->getByStorageName($fieldName);
 
         $violationList = new ConstraintViolationList();
         $violationList->add(
@@ -847,13 +855,15 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
                     'entity' => $entityName,
                 ],
                 $initialValue,
-                $fieldName,
-                $invalidValue
+                '/' . ($field?->getPropertyName() ?? $fieldName),
+                $invalidValue,
+                null,
+                Immutable::VIOLATION_IMMUTABLE_FIELD_CHANGED
             )
         );
 
         $context->getExceptions()->add(
-            new WriteConstraintViolationException($violationList)
+            new WriteConstraintViolationException($violationList, $command->getPath())
         );
     }
 }

@@ -69,10 +69,13 @@ class FieldSerializerTest extends TestCase
                 'translated' => [],
                 'orderId' => 'order-id',
                 'orderVersionId' => 'order-version-id',
+                'identifier' => null,
                 'shippingOrderAddressId' => 'shipping-order-address-id',
                 'shippingOrderAddressVersionId' => 'shipping-order-address-version-id',
                 'shippingMethodId' => 'shipping-method-id',
                 'trackingCodes' => '[]',
+                'position' => '0',
+                'payload' => '[]',
                 'stateId' => 'state-id',
                 'customFields' => null,
                 'id' => $deliveryId,
@@ -95,7 +98,7 @@ class FieldSerializerTest extends TestCase
         $delivery->setId($deliveryId);
 
         $result = \iterator_to_array($fieldSerializer->serialize($config, $field, new OrderDeliveryCollection([$delivery])));
-        static::assertEmpty($result);
+        static::assertCount(0, $result);
     }
 
     public function testInvalidPropertyNameOneToManyAssociation(): void
@@ -113,7 +116,7 @@ class FieldSerializerTest extends TestCase
         $delivery->setId($deliveryId);
 
         $result = \iterator_to_array($fieldSerializer->serialize($config, $field, new OrderDeliveryCollection([$delivery])));
-        static::assertEmpty($result);
+        static::assertCount(0, $result);
     }
 
     public function testNullValueOneToManyAssociation(): void
@@ -127,7 +130,7 @@ class FieldSerializerTest extends TestCase
         $field->compile($registry);
 
         $result = \iterator_to_array($fieldSerializer->serialize($config, $field, null));
-        static::assertEmpty($result);
+        static::assertCount(0, $result);
     }
 
     private function getFieldSerializer(): FieldSerializer

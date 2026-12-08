@@ -12,6 +12,7 @@ import ErrorResolverSystemConfig from 'src/core/data/error-resolver.system-confi
 import { MtTextField, MtUrlField } from '@shopware-ag/meteor-component-library';
 import kebabCase from 'lodash-es/kebabCase';
 import uuid from 'test/_helper_/uuid';
+import { deprecations } from 'test/_helper_/deprecations';
 import 'src/app/filter/media-name.filter';
 import 'src/app/filter/unicode-uri';
 
@@ -99,7 +100,8 @@ async function createWrapper(defaultValues = {}, config = createConfig(), slots 
                 'sw-popover': await wrapTestComponent('sw-popover'),
                 'sw-popover-deprecated': await wrapTestComponent('sw-popover-deprecated', { sync: true }),
                 'mt-floating-ui': {
-                    template: '<div><slot /></div>',
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
                 'sw-highlight-text': await wrapTestComponent('sw-highlight-text'),
                 'sw-media-field': await wrapTestComponent('sw-media-field'),
@@ -850,6 +852,17 @@ function createEntityCollection(entities = []) {
     return new Shopware.Data.EntityCollection('collection', 'collection', {}, null, entities);
 }
 
+/**
+ * @deprecated tag:v6.8.0 - Will be removed together with the config data prop.
+ *
+ * The flat card list a legacy `getConfig` override returns, with the first card renamed so the merge is visible.
+ */
+function createRenamedLegacyConfig() {
+    return createConfig()
+        .flatMap((tab) => tab.cards)
+        .map((card, index) => (index === 0 ? { ...card, title: { 'en-GB': 'Renamed via legacy override' } } : card));
+}
+
 describe('src/module/sw-settings/component/sw-system-config/sw-system-config', () => {
     beforeEach(() => {
         numberOfTabs = 1;
@@ -894,6 +907,11 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(selectionText.text()).toBe('Headless');
     });
 
+    /**
+     * Inheritance of disabled switch fields could not be removed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15998
+     */
     it('should allow removing inheritance from disabled Meteor switch fields', async () => {
         const fieldName = 'ConfigRenderer.config.boolField';
 
@@ -929,6 +947,28 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.vm.actualConfigData[uuid.get('headless')][fieldName]).toBe(true);
     });
 
+    /**
+     * Checkbox fields showed an inheritance switch in the All Sales Channels scope.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14054
+     */
+    it('should only show the inheritance switch of Meteor checkbox fields when a sales channel is selected', async () => {
+        const fieldName = 'ConfigRenderer.config.checkboxField';
+
+        wrapper = await createWrapper();
+        await flushPromises();
+
+        let field = wrapper.find(`.sw-system-config--field-${kebabCase(fieldName)}`);
+        expect(field.find('input[type="checkbox"]').exists()).toBe(true);
+        expect(field.find('.mt-inheritance-switch').exists()).toBe(false);
+
+        wrapper.vm.onSalesChannelChanged(uuid.get('headless'));
+        await flushPromises();
+
+        field = wrapper.find(`.sw-system-config--field-${kebabCase(fieldName)}`);
+        expect(field.find('.mt-inheritance-switch').exists()).toBe(true);
+    });
+
     it('should return ShopwareError when has error', async () => {
         Shopware.Store.get('error').addApiError({
             expression: 'SYSTEM_CONFIG.null.dummyKey',
@@ -948,6 +988,11 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(error).toBeInstanceOf(ShopwareError);
     });
 
+    /**
+     * Validation errors of a sales channel scope never showed on the config form.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/18741
+     */
     it('should show the error of the selected sales channel scope', async () => {
         const fieldName = 'ConfigRenderer.config.textField';
 
@@ -1260,6 +1305,11 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeNull();
         });
 
+        /**
+         * Inherited system config fields rendered with Meteor components were not disabled.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/14146
+         */
         it(`should render field with type "${type || name}" as disabled when inherited`, async () => {
             const domValue = _test.defaultValueDom || config.defaultValue;
             const inheritanceSwitchSelector = config.legacy ? '.sw-inheritance-switch' : '.mt-inheritance-switch';
@@ -1338,92 +1388,101 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         await flushPromises();
     }
 
-    it('should keep an sw-entity-single-select empty after clearing a field whose inheritance was removed', async () => {
-        const name = 'ConfigRenderer.config.entitySelectField';
-        const fieldSelector = `.sw-system-config--field-${kebabCase(name)}`;
+    /**
+     * Clearing a detached sales-channel config field silently re-inherited the parent value.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4535
+     */
+    describe('clearing a detached field', () => {
+        /** @regression */
+        it('should keep an sw-entity-single-select empty after clearing a field whose inheritance was removed', async () => {
+            const name = 'ConfigRenderer.config.entitySelectField';
+            const fieldSelector = `.sw-system-config--field-${kebabCase(name)}`;
 
-        wrapper = await createWrapper({
-            'ConfigRenderer.config': {
-                null: {
-                    [name]: uuid.get('pullover'),
+            wrapper = await createWrapper({
+                'ConfigRenderer.config': {
+                    null: {
+                        [name]: uuid.get('pullover'),
+                    },
                 },
-            },
+            });
+            await flushPromises();
+
+            await switchToHeadless();
+
+            // Inherited: child shows the parent value and can unlink
+            let field = wrapper.find(fieldSelector);
+            expect(field.find('.sw-entity-single-select__selection-text').text()).toBe('Pullover');
+            expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Unlink inheritance');
+            expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeUndefined();
+
+            // Remove inheritance -> child takes over the parent value, becomes editable
+            await field.find('.sw-inheritance-switch .mt-icon').trigger('click');
+            await flushPromises();
+
+            field = wrapper.find(fieldSelector);
+            expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
+            expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBe(uuid.get('pullover'));
+
+            // Clear the selection -> emits null
+            await field.find('.sw-select__select-indicator-clear').trigger('click');
+            await flushPromises();
+
+            // The cleared value must stick: still null, inheritance NOT restored,
+            // and the inherited value is no longer displayed.
+            field = wrapper.find(fieldSelector);
+            await wrapper.vm.$forceUpdate();
+            await flushPromises();
+            expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeNull();
+            expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
+            expect(field.find('.sw-entity-single-select__selection-text').text()).not.toBe('Pullover');
         });
-        await flushPromises();
 
-        await switchToHeadless();
+        /** @regression */
+        it('should keep an sw-media-field empty after clearing a field whose inheritance was removed', async () => {
+            const name = 'ConfigRenderer.config.mediaField';
+            const fieldSelector = `.sw-system-config--field-${kebabCase(name)}`;
 
-        // Inherited: child shows the parent value and can unlink
-        let field = wrapper.find(fieldSelector);
-        expect(field.find('.sw-entity-single-select__selection-text').text()).toBe('Pullover');
-        expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Unlink inheritance');
-        expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeUndefined();
-
-        // Remove inheritance -> child takes over the parent value, becomes editable
-        await field.find('.sw-inheritance-switch .mt-icon').trigger('click');
-        await flushPromises();
-
-        field = wrapper.find(fieldSelector);
-        expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
-        expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBe(uuid.get('pullover'));
-
-        // Clear the selection -> emits null
-        await field.find('.sw-select__select-indicator-clear').trigger('click');
-        await flushPromises();
-
-        // The cleared value must stick: still null, inheritance NOT restored,
-        // and the inherited value is no longer displayed.
-        field = wrapper.find(fieldSelector);
-        await wrapper.vm.$forceUpdate();
-        await flushPromises();
-        expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeNull();
-        expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
-        expect(field.find('.sw-entity-single-select__selection-text').text()).not.toBe('Pullover');
-    });
-
-    it('should keep an sw-media-field empty after clearing a field whose inheritance was removed', async () => {
-        const name = 'ConfigRenderer.config.mediaField';
-        const fieldSelector = `.sw-system-config--field-${kebabCase(name)}`;
-
-        wrapper = await createWrapper({
-            'ConfigRenderer.config': {
-                null: {
-                    [name]: uuid.get('funny-image'),
+            wrapper = await createWrapper({
+                'ConfigRenderer.config': {
+                    null: {
+                        [name]: uuid.get('funny-image'),
+                    },
                 },
-            },
+            });
+            await flushPromises();
+
+            await switchToHeadless();
+
+            // Inherited: child shows the parent media and can unlink
+            let field = wrapper.find(fieldSelector);
+            await wrapper.vm.$forceUpdate();
+            await flushPromises();
+            expect(field.find('.sw-media-base-item__name').text()).toBe('funny-image.jpg');
+            expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Unlink inheritance');
+            expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeUndefined();
+
+            // Remove inheritance -> child takes over the parent value
+            await field.find('.sw-inheritance-switch .mt-icon').trigger('click');
+            await flushPromises();
+
+            field = wrapper.find(fieldSelector);
+            expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
+            expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBe(uuid.get('funny-image'));
+
+            // Unlink the media -> emits null
+            await field.find('.sw-media-field__toggle-button').trigger('click');
+            await flushPromises();
+            await field.find('.sw-media-field__action-button.is--remove').trigger('click');
+            await flushPromises();
+
+            // The cleared value must stick: still null and inheritance NOT restored.
+            field = wrapper.find(fieldSelector);
+            await wrapper.vm.$forceUpdate();
+            await flushPromises();
+            expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeNull();
+            expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
         });
-        await flushPromises();
-
-        await switchToHeadless();
-
-        // Inherited: child shows the parent media and can unlink
-        let field = wrapper.find(fieldSelector);
-        await wrapper.vm.$forceUpdate();
-        await flushPromises();
-        expect(field.find('.sw-media-base-item__name').text()).toBe('funny-image.jpg');
-        expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Unlink inheritance');
-        expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeUndefined();
-
-        // Remove inheritance -> child takes over the parent value
-        await field.find('.sw-inheritance-switch .mt-icon').trigger('click');
-        await flushPromises();
-
-        field = wrapper.find(fieldSelector);
-        expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
-        expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBe(uuid.get('funny-image'));
-
-        // Unlink the media -> emits null
-        await field.find('.sw-media-field__toggle-button').trigger('click');
-        await flushPromises();
-        await field.find('.sw-media-field__action-button.is--remove').trigger('click');
-        await flushPromises();
-
-        // The cleared value must stick: still null and inheritance NOT restored.
-        field = wrapper.find(fieldSelector);
-        await wrapper.vm.$forceUpdate();
-        await flushPromises();
-        expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeNull();
-        expect(field.find('.sw-inheritance-switch').attributes('aria-label')).toBe('Link inheritance');
     });
 
     it('should contain ai badge in second card', async () => {
@@ -1434,6 +1493,10 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.find('.sw-system-config__card--1 sw-ai-copilot-badge-stub').exists()).toBe(true);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15398
+     */
     it('should set hideClearableButton for required single-select fields', async () => {
         wrapper = await createWrapper();
         await flushPromises();
@@ -1450,6 +1513,10 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(bind.config.hideClearableButton).toBe(true);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15398
+     */
     it('should set hideClearableButton for required multi-select fields', async () => {
         wrapper = await createWrapper();
         await flushPromises();
@@ -1501,6 +1568,10 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(element.config.hideClearableButton).toBeUndefined();
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15398
+     */
     it('should set hideClearableButton for required select fields in legacy bind path', async () => {
         wrapper = await createWrapper();
         await flushPromises();
@@ -1924,18 +1995,25 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should not call the inherited default getConfig implementation when it was not overridden', async () => {
-        wrapper = await createWrapper();
-        await flushPromises();
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should not call the inherited default getConfig implementation when it was not overridden',
+        async () => {
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        const defaultGetConfig = Object.getPrototypeOf(wrapper.vm.systemConfigApiService).getConfig;
+            const defaultGetConfig = Object.getPrototypeOf(wrapper.vm.systemConfigApiService).getConfig;
 
-        expect(defaultGetConfig).not.toHaveBeenCalled();
-    });
+            expect(defaultGetConfig).not.toHaveBeenCalled();
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should consider custom legacy getConfig overrides when loading the schema', async () => {
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')('should consider custom legacy getConfig overrides when loading the schema', async () => {
         numberOfTabs = 2;
 
         const config = createConfig();
@@ -1966,66 +2044,79 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.vm.schema[0].cards.map((card) => card.title?.['en-GB'])).toContain('Custom card via legacy override');
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should keep a card on its original tab when a new element is added to it via a legacy getConfig override', async () => {
-        numberOfTabs = 2;
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should keep a card on its original tab when a new element is added to it via a legacy getConfig override',
+        async () => {
+            numberOfTabs = 2;
 
-        const config = createConfig();
-        const newElement = {
-            name: 'ConfigRenderer.config.customField5',
-            type: 'text',
-            config: {
-                defaultValue: 'Custom field 5',
-                label: {
-                    'en-GB': 'Custom field 5',
+            const config = createConfig();
+            const newElement = {
+                name: 'ConfigRenderer.config.customField5',
+                type: 'text',
+                config: {
+                    defaultValue: 'Custom field 5',
+                    label: {
+                        'en-GB': 'Custom field 5',
+                    },
                 },
-            },
-        };
-        const legacyConfig = config
-            .flatMap((tab) => tab.cards)
-            .map((card) => {
-                return card.title?.['en-GB'] === 'Custom card 1'
-                    ? {
-                          ...card,
-                          elements: [
-                              ...card.elements,
-                              newElement,
-                          ],
-                      }
-                    : card;
-            });
+            };
+            const legacyConfig = config
+                .flatMap((tab) => tab.cards)
+                .map((card) => {
+                    return card.title?.['en-GB'] === 'Custom card 1'
+                        ? {
+                              ...card,
+                              elements: [
+                                  ...card.elements,
+                                  newElement,
+                              ],
+                          }
+                        : card;
+                });
 
-        wrapper = await createWrapper({}, config, {}, {}, legacyConfig);
-        await flushPromises();
+            wrapper = await createWrapper({}, config, {}, {}, legacyConfig);
+            await flushPromises();
 
-        expect(wrapper.vm.schema[1].name).toBe('custom');
-        const matchedCard = wrapper.vm.schema[1].cards.find((card) => card.title?.['en-GB'] === 'Custom card 1');
-        expect(matchedCard.elements.map((element) => element.name)).toContain(newElement.name);
-    });
+            expect(wrapper.vm.schema[1].name).toBe('custom');
+            const matchedCard = wrapper.vm.schema[1].cards.find((card) => card.title?.['en-GB'] === 'Custom card 1');
+            expect(matchedCard.elements.map((element) => element.name)).toContain(newElement.name);
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should fall back to the schema when a legacy getConfig override resolves to a non-array value', async () => {
-        const config = createConfig();
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should fall back to the schema when a legacy getConfig override resolves to a non-array value',
+        async () => {
+            const config = createConfig();
 
-        wrapper = await createWrapper(
-            {},
-            config,
-            {},
-            {},
-            config.flatMap((tab) => tab.cards),
-        );
-        await flushPromises();
+            wrapper = await createWrapper(
+                {},
+                config,
+                {},
+                {},
+                config.flatMap((tab) => tab.cards),
+            );
+            await flushPromises();
 
-        // Simulate a faulty extension override that forgot to return the (modified) card list
-        wrapper.vm.systemConfigApiService.getConfig = jest.fn(() => Promise.resolve(null));
+            // Simulate a faulty extension override that forgot to return the (modified) card list
+            wrapper.vm.systemConfigApiService.getConfig = jest.fn(() => Promise.resolve(null));
 
-        const schema = await wrapper.vm.getSchemaForDomain();
+            const schema = await wrapper.vm.getSchemaForDomain();
 
-        expect(schema).toEqual(config);
-    });
+            expect(schema).toEqual(config);
+            expect(deprecations).toHaveTriggered('sw-system-config.getSchemaForDomain() is deprecated.');
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should mirror the schema into the deprecated config prop', async () => {
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')('should mirror the schema into the deprecated config prop', async () => {
         numberOfTabs = 2;
 
         wrapper = await createWrapper();
@@ -2034,8 +2125,10 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.vm.config).toEqual(wrapper.vm.schema.flatMap((tab) => tab.cards));
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should keep existing tabs when the deprecated config prop is mutated', async () => {
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')('should keep existing tabs when the deprecated config prop is mutated', async () => {
         numberOfTabs = 2;
 
         wrapper = await createWrapper();
@@ -2072,103 +2165,125 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         ]);
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should remove a card from its original tab when it is removed from the deprecated config prop', async () => {
-        numberOfTabs = 2;
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should remove a card from its original tab when it is removed from the deprecated config prop',
+        async () => {
+            numberOfTabs = 2;
 
-        wrapper = await createWrapper();
-        await flushPromises();
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        const [
-            removedCard,
-            ...remainingCustomTabCards
-        ] = wrapper.vm.schema[1].cards;
+            const [
+                removedCard,
+                ...remainingCustomTabCards
+            ] = wrapper.vm.schema[1].cards;
 
-        wrapper.vm.config = wrapper.vm.config.filter((card) => card !== removedCard);
-        await flushPromises();
+            wrapper.vm.config = wrapper.vm.config.filter((card) => card !== removedCard);
+            await flushPromises();
 
-        expect(wrapper.vm.schema).toHaveLength(2);
-        expect(wrapper.vm.schema[1].cards).toEqual(remainingCustomTabCards);
-    });
+            expect(wrapper.vm.schema).toHaveLength(2);
+            expect(wrapper.vm.schema[1].cards).toEqual(remainingCustomTabCards);
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should keep existing tabs when a card is replaced immutably in the deprecated config prop', async () => {
-        numberOfTabs = 2;
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should keep existing tabs when a card is replaced immutably in the deprecated config prop',
+        async () => {
+            numberOfTabs = 2;
 
-        wrapper = await createWrapper();
-        await flushPromises();
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        const config = wrapper.vm.config;
-        const customCard = config.find((card) => card.title?.['en-GB'] === 'Custom card 1');
+            const config = wrapper.vm.config;
+            const customCard = config.find((card) => card.title?.['en-GB'] === 'Custom card 1');
 
-        // Replace the card with a new object instead of mutating it in place. The internal `__configId`
-        // is copied over by the spread, so the card is still matched back to its original tab.
-        wrapper.vm.config = config.map((card) => {
-            return card === customCard ? { ...card, title: { 'en-GB': 'Renamed custom card' } } : card;
-        });
-        await flushPromises();
+            // Replace the card with a new object instead of mutating it in place. The internal `__configId`
+            // is copied over by the spread, so the card is still matched back to its original tab.
+            wrapper.vm.config = config.map((card) => {
+                return card === customCard ? { ...card, title: { 'en-GB': 'Renamed custom card' } } : card;
+            });
+            await flushPromises();
 
-        expect(wrapper.vm.schema).toHaveLength(2);
-        expect(wrapper.vm.schema[1].name).toBe('custom');
-        expect(wrapper.vm.schema[1].cards[0].title).toEqual({ 'en-GB': 'Renamed custom card' });
-    });
+            expect(wrapper.vm.schema).toHaveLength(2);
+            expect(wrapper.vm.schema[1].name).toBe('custom');
+            expect(wrapper.vm.schema[1].cards[0].title).toEqual({ 'en-GB': 'Renamed custom card' });
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should keep existing tabs when cards are reordered in the deprecated config prop', async () => {
-        numberOfTabs = 2;
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should keep existing tabs when cards are reordered in the deprecated config prop',
+        async () => {
+            numberOfTabs = 2;
 
-        wrapper = await createWrapper();
-        await flushPromises();
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        // Reverse the whole flat list, moving cards across their original tab boundaries
-        wrapper.vm.config = [...wrapper.vm.config].reverse();
-        await flushPromises();
+            // Reverse the whole flat list, moving cards across their original tab boundaries
+            wrapper.vm.config = [...wrapper.vm.config].reverse();
+            await flushPromises();
 
-        expect(wrapper.vm.schema).toHaveLength(2);
-        expect(wrapper.vm.schema[0].cards.map((card) => card.title?.['en-GB'])).toEqual([
-            'Card with AI badge',
-            'First card',
-        ]);
-        expect(wrapper.vm.schema[1].cards.map((card) => card.title?.['en-GB'])).toEqual([
-            'Custom card 2 with css field',
-            'Custom card 1',
-        ]);
-    });
+            expect(wrapper.vm.schema).toHaveLength(2);
+            expect(wrapper.vm.schema[0].cards.map((card) => card.title?.['en-GB'])).toEqual([
+                'Card with AI badge',
+                'First card',
+            ]);
+            expect(wrapper.vm.schema[1].cards.map((card) => card.title?.['en-GB'])).toEqual([
+                'Custom card 2 with css field',
+                'Custom card 1',
+            ]);
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should keep a newly added card in place across further edits via the deprecated config prop', async () => {
-        numberOfTabs = 2;
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should keep a newly added card in place across further edits via the deprecated config prop',
+        async () => {
+            numberOfTabs = 2;
 
-        wrapper = await createWrapper();
-        await flushPromises();
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        const newCard = {
-            name: null,
-            title: { 'en-GB': 'New card' },
-            elements: [],
-        };
+            const newCard = {
+                name: null,
+                title: { 'en-GB': 'New card' },
+                elements: [],
+            };
 
-        // Adding a card assigns it a fresh internal id and places it in the general tab
-        wrapper.vm.config = [
-            ...wrapper.vm.config,
-            newCard,
-        ];
-        await flushPromises();
+            // Adding a card assigns it a fresh internal id and places it in the general tab
+            wrapper.vm.config = [
+                ...wrapper.vm.config,
+                newCard,
+            ];
+            await flushPromises();
 
-        const newCardId = wrapper.vm.config.at(-1).__configId;
-        expect(newCardId).toBeDefined();
-        expect(wrapper.vm.schema[0].cards.map((card) => card.__configId)).toContain(newCardId);
+            const newCardId = wrapper.vm.config.at(-1).__configId;
+            expect(newCardId).toBeDefined();
+            expect(wrapper.vm.schema[0].cards.map((card) => card.__configId)).toContain(newCardId);
 
-        // Reordering afterwards must still track the new card by its id, not push it back to the general tab
-        wrapper.vm.config = [...wrapper.vm.config].reverse();
-        await flushPromises();
+            // Reordering afterwards must still track the new card by its id, not push it back to the general tab
+            wrapper.vm.config = [...wrapper.vm.config].reverse();
+            await flushPromises();
 
-        expect(wrapper.vm.schema[0].cards[0].__configId).toBe(newCardId);
-        expect(wrapper.vm.schema[1].cards.map((card) => card.__configId)).not.toContain(newCardId);
-    });
+            expect(wrapper.vm.schema[0].cards[0].__configId).toBe(newCardId);
+            expect(wrapper.vm.schema[1].cards.map((card) => card.__configId)).not.toContain(newCardId);
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should change a card title on an existing tab via the deprecated config prop', async () => {
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')('should change a card title on an existing tab via the deprecated config prop', async () => {
         numberOfTabs = 2;
 
         wrapper = await createWrapper();
@@ -2189,34 +2304,41 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.find('.mt-card__title').text()).not.toBe('Custom card 1');
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should add an element to an existing card on an existing tab via the deprecated config prop', async () => {
-        numberOfTabs = 2;
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should add an element to an existing card on an existing tab via the deprecated config prop',
+        async () => {
+            numberOfTabs = 2;
 
-        wrapper = await createWrapper();
-        await flushPromises();
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        const customCard = wrapper.vm.config.find((card) => card.title?.['en-GB'] === 'Custom card 1');
-        const newElement = {
-            name: 'ConfigRenderer.config.newField',
-            type: 'text',
-            config: {
-                defaultValue: 'New field value',
-                label: {
-                    'en-GB': 'New field',
+            const customCard = wrapper.vm.config.find((card) => card.title?.['en-GB'] === 'Custom card 1');
+            const newElement = {
+                name: 'ConfigRenderer.config.newField',
+                type: 'text',
+                config: {
+                    defaultValue: 'New field value',
+                    label: {
+                        'en-GB': 'New field',
+                    },
                 },
-            },
-        };
+            };
 
-        customCard.elements.push(newElement);
-        await flushPromises();
+            customCard.elements.push(newElement);
+            await flushPromises();
 
-        expect(wrapper.vm.schema).toHaveLength(2);
-        expect(wrapper.vm.schema[1].cards[0].elements.map((element) => element.name)).toContain(newElement.name);
-    });
+            expect(wrapper.vm.schema).toHaveLength(2);
+            expect(wrapper.vm.schema[1].cards[0].elements.map((element) => element.name)).toContain(newElement.name);
+        },
+    );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should change an element on an existing card via the deprecated config prop', async () => {
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')('should change an element on an existing card via the deprecated config prop', async () => {
         wrapper = await createWrapper();
         await flushPromises();
 
@@ -2233,8 +2355,10 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(updatedTextField.config.label).toEqual({ 'en-GB': 'Renamed text field' });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should mirror an added card on the schema prop into the deprecated config prop', async () => {
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')('should mirror an added card on the schema prop into the deprecated config prop', async () => {
         numberOfTabs = 2;
 
         wrapper = await createWrapper();
@@ -2258,68 +2382,190 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         ]);
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should mirror a changed card title on the schema prop into the deprecated config prop', async () => {
-        numberOfTabs = 2;
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should mirror a changed card title on the schema prop into the deprecated config prop',
+        async () => {
+            numberOfTabs = 2;
 
-        wrapper = await createWrapper();
-        await flushPromises();
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        wrapper.vm.schema[1].cards[0].title = { 'en-GB': 'Renamed custom card' };
-        await flushPromises();
+            wrapper.vm.schema[1].cards[0].title = { 'en-GB': 'Renamed custom card' };
+            await flushPromises();
 
-        const mirroredCard = wrapper.vm.config.find((card) => card.title?.['en-GB'] === 'Renamed custom card');
+            const mirroredCard = wrapper.vm.config.find((card) => card.title?.['en-GB'] === 'Renamed custom card');
 
-        expect(mirroredCard).toBeDefined();
+            expect(mirroredCard).toBeDefined();
+        },
+    );
+
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should mirror a removed card on the schema prop into the deprecated config prop',
+        async () => {
+            numberOfTabs = 2;
+
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            wrapper.vm.schema[1].cards.splice(0, 1);
+            await flushPromises();
+
+            expect(wrapper.vm.config.map((card) => card.title?.['en-GB'])).toEqual([
+                'First card',
+                'Card with AI badge',
+                'Custom card 2 with css field',
+            ]);
+        },
+    );
+
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should mirror an added element on the schema prop into the deprecated config prop',
+        async () => {
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            const newElement = {
+                name: 'ConfigRenderer.config.newField',
+                type: 'text',
+                config: {
+                    defaultValue: 'New field value',
+                    label: {
+                        'en-GB': 'New field',
+                    },
+                },
+            };
+
+            wrapper.vm.schema[0].cards[0].elements.push(newElement);
+            await flushPromises();
+
+            expect(wrapper.vm.config[0].elements.map((element) => element.name)).toContain(newElement.name);
+        },
+    );
+
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should mirror a changed element on the schema prop into the deprecated config prop',
+        async () => {
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            wrapper.vm.schema[0].cards[0].elements[0].config.label = { 'en-GB': 'Renamed text field' };
+            await flushPromises();
+
+            expect(wrapper.vm.config[0].elements[0].config.label).toEqual({ 'en-GB': 'Renamed text field' });
+        },
+    );
+
+    describe('core use of the deprecated config members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-system-config');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('merges a legacy getConfig override without reporting the config members', async () => {
+            wrapper = await createWrapper({}, createConfig(), {}, {}, createRenamedLegacyConfig());
+            await flushPromises();
+
+            expect(wrapper.findAll('.mt-card__title').at(0).text()).toBe('Renamed via legacy override');
+            expect(deprecations).not.toHaveTriggered('sw-system-config.');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('applies overrides of the config members without reporting them', async () => {
+            const overrideCalls = new Set();
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-system-config', {
+                    methods: {
+                        async getSchemaForDomain() {
+                            overrideCalls.add('getSchemaForDomain');
+                            return this.$super('getSchemaForDomain');
+                        },
+                        assignConfigIds(schema) {
+                            overrideCalls.add('assignConfigIds');
+                            this.$super('assignConfigIds', schema);
+                        },
+                        schemaToConfig(schema) {
+                            overrideCalls.add('schemaToConfig');
+                            return this.$super('schemaToConfig', schema);
+                        },
+                        configToSchema(config, previousSchema) {
+                            overrideCalls.add('configToSchema');
+                            return this.$super('configToSchema', config, previousSchema);
+                        },
+                        getTabIndexByElementOverlap(card, elementNameToTabIndex) {
+                            overrideCalls.add('getTabIndexByElementOverlap');
+                            return this.$super('getTabIndexByElementOverlap', card, elementNameToTabIndex);
+                        },
+                    },
+                }),
+            );
+
+            wrapper = await createWrapper({}, createConfig(), {}, {}, createRenamedLegacyConfig());
+            await flushPromises();
+
+            expect([...overrideCalls].sort()).toEqual([
+                'assignConfigIds',
+                'configToSchema',
+                'getSchemaForDomain',
+                'getTabIndexByElementOverlap',
+                'schemaToConfig',
+            ]);
+            expect(wrapper.findAll('.mt-card__title').at(0).text()).toBe('Renamed via legacy override');
+            expect(deprecations).not.toHaveTriggered('sw-system-config.');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('still reports the deprecations of the services the schema loads from', async () => {
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            wrapper.systemConfigApiService.getSchema.mockImplementation(() => {
+                Shopware.Feature.triggerDeprecationOrThrow(
+                    'V6_8_0_0',
+                    'decoratedSystemConfigApiService.getSchema() is deprecated. Will be removed.',
+                );
+                return Promise.resolve(createConfig());
+            });
+            await wrapper.setProps({ domain: 'jest.test' });
+            await flushPromises();
+
+            expect(deprecations).toHaveTriggered('decoratedSystemConfigApiService.getSchema() is deprecated.');
+        });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should mirror a removed card on the schema prop into the deprecated config prop', async () => {
+    /**
+     * @characterization
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('renders the cards the schema endpoint returns', async () => {
         numberOfTabs = 2;
 
         wrapper = await createWrapper();
         await flushPromises();
 
-        wrapper.vm.schema[1].cards.splice(0, 1);
-        await flushPromises();
-
-        expect(wrapper.vm.config.map((card) => card.title?.['en-GB'])).toEqual([
+        expect(wrapper.systemConfigApiService.getSchema).toHaveBeenCalledWith('ConfigRenderer.config');
+        expect(wrapper.findAll('.mt-card__title').map((title) => title.text())).toEqual([
             'First card',
             'Card with AI badge',
-            'Custom card 2 with css field',
         ]);
-    });
-
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should mirror an added element on the schema prop into the deprecated config prop', async () => {
-        wrapper = await createWrapper();
-        await flushPromises();
-
-        const newElement = {
-            name: 'ConfigRenderer.config.newField',
-            type: 'text',
-            config: {
-                defaultValue: 'New field value',
-                label: {
-                    'en-GB': 'New field',
-                },
-            },
-        };
-
-        wrapper.vm.schema[0].cards[0].elements.push(newElement);
-        await flushPromises();
-
-        expect(wrapper.vm.config[0].elements.map((element) => element.name)).toContain(newElement.name);
-    });
-
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it('should mirror a changed element on the schema prop into the deprecated config prop', async () => {
-        wrapper = await createWrapper();
-        await flushPromises();
-
-        wrapper.vm.schema[0].cards[0].elements[0].config.label = { 'en-GB': 'Renamed text field' };
-        await flushPromises();
-
-        expect(wrapper.vm.config[0].elements[0].config.label).toEqual({ 'en-GB': 'Renamed text field' });
     });
 });

@@ -1,5 +1,40 @@
 <?php declare(strict_types=1);
 
+/**
+ * A null destination adds |null to the previous type.
+ *
+ * @param list<array{'default'|'property'|'getter'|'association', string, string|null, non-empty-list<string>}> $changes
+ */
+$entityExclusions = static function (string $entity, array $changes): string {
+    $messages = [];
+    foreach ($changes as [$kind, $from, $to, $members]) {
+        $to ??= $from . '|null';
+        foreach ($members as $member) {
+            $property = $entity . '#$' . $member;
+            $getter = $entity . '#get' . ucfirst($member) . '()';
+            $setter = '$' . $member . ' of ' . $entity . '#set' . ucfirst($member) . '()';
+
+            array_push($messages, ...match ($kind) {
+                'default' => ["Property $property changed default value from $from to $to"],
+                'property' => ["Type of property $property changed from $from to $to"],
+                'getter' => [
+                    "The return type of $getter changed from $from to $to",
+                    "The return type of $getter changed from $from to the non-covariant $to",
+                ],
+                'association' => [
+                    "Type of property $property changed from $from|null to $to|null",
+                    "The return type of $getter changed from $from|null to $to|null",
+                    "The return type of $getter changed from $from|null to the non-covariant $to|null",
+                    "The parameter $setter changed from $from to $to",
+                    "The parameter $setter changed from $from to a non-contravariant $to",
+                ],
+            });
+        }
+    }
+
+    return '\A\[BC\] CHANGED: (?:' . implode('|', array_map(static fn (string $message): string => preg_quote($message, '/'), $messages)) . ')\z';
+};
+
 return [
     'filePatterns' => [
         '**/Test/**', // Testing
@@ -32,6 +67,12 @@ return [
 
         // Expected to be appended when a new default admin user privilege is added; existing entries are never removed
         preg_quote('Value of constant Shopware\Core\Framework\Api\Context\AdminApiSource::DEFAULT_USER_PRIVILEGES', '/'),
+
+        // Expected to be appended when a new internal route default is added; existing entries are never removed
+        preg_quote('Value of constant Shopware\Core\PlatformRequest::ATTRIBUTE_INTERNAL_ROUTE_PARAMS', '/'),
+
+        // Expected to grow when new robots.txt directives are supported
+        preg_quote('ADDED: Case Shopware\Storefront\Page\Robots\Struct\RobotsDirectiveType::', '/') . '.* was added',
 
         // swagger-php 6.4 is required for OpenAPI 3.2 generation. The reported
         // BC changes are in the third-party OpenApi\Analysis API. Extensions
@@ -69,6 +110,9 @@ return [
         // CartLoadRoute is not an extension point, its getDecorated() throws a DecorationPatternException.
         preg_quote('ADDED: Parameter cart was added to Method load() of class Shopware\Core\Checkout\Cart\SalesChannel\CartLoadRoute', '/'),
 
+        // Optional parameter added with default null; existing callers and subclass constructors are unaffected
+        preg_quote('ADDED: Parameter text was added to Method __construct() of class Shopware\Core\Content\LegalGuaranteeNotice\SalesChannel\LegalGuaranteeNoticeRouteResponse', '/'),
+
         // Promoted properties expose their default on the constructor parameter rather than
         // ReflectionProperty. CustomerZipCode still initializes this property to true.
         preg_quote('CHANGED: Property Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerZipCode#$caseSensitiveCheck changed default value from true to NULL', '/'),
@@ -79,6 +123,11 @@ return [
         preg_quote('CHANGED: Type of property Shopware\Core\Checkout\Cart\Rule\LineItemCreationDateRule#$lineItemCreationDate changed from string|null to string|array|null', '/'),
         preg_quote('REMOVED: Property Shopware\Core\Checkout\Cart\Rule\LineItemPurchasePriceRule#$isNet was removed', '/'),
         preg_quote('CHANGED: The return type of Shopware\Core\Framework\Rule\Rule#getConfig() changed from Shopware\Core\Framework\Rule\RuleConfig|null to Shopware\Core\Framework\Rule\RuleConfig', '/'),
+
+        // Rule::getConfig() already permits null. These deprecated implementations keep returning
+        // RuleConfig in 6.7 and only return null when their removal flag v6.8.0.0 is active.
+        preg_quote('CHANGED: The return type of Shopware\Core\Checkout\Cart\Rule\LineItemStockRule#getConfig() changed from Shopware\Core\Framework\Rule\RuleConfig to ', '/') . '(?:the non-covariant )?' . preg_quote('Shopware\Core\Framework\Rule\RuleConfig|null', '/'),
+        preg_quote('CHANGED: The return type of Shopware\Core\Checkout\Cart\Rule\LineItemProductStatesRule#getConfig() changed from Shopware\Core\Framework\Rule\RuleConfig to ', '/') . '(?:the non-covariant )?' . preg_quote('Shopware\Core\Framework\Rule\RuleConfig|null', '/'),
 
         // DefinitionValidator is @final; optional parameter added with default [], existing callers are unaffected
         preg_quote('ADDED: Parameter toleratedNonStandardForeignKeys was added to Method validate() of class Shopware\Core\Framework\DataAbstractionLayer\DefinitionValidator', '/'),
@@ -98,6 +147,16 @@ return [
         // was not auto-skipped, but it is part of the still-experimental MCP surface.
         preg_quote('REMOVED: Constant Shopware\Core\Framework\RateLimiter\RateLimiter::MCP was removed', '/'),
 
+        // Experimental app MCP DAL aggregates were replaced by the generic app feature storage.
+        // Their accessors lived on stable parent entities, so the BC checker does not infer the
+        // experimental status from the removed aggregate types.
+        preg_quote('REMOVED: Property Shopware\Core\Framework\App\AppEntity#$mcp', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\Framework\App\AppEntity#getMcp', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\Framework\App\AppEntity#setMcp', '/'),
+        preg_quote('REMOVED: Property Shopware\Core\System\Language\LanguageEntity#$appMcp', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\System\Language\LanguageEntity#getAppMcp', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\System\Language\LanguageEntity#setAppMcp', '/'),
+
         // EntitySearchResult::merge() takes EntityCollection (not self) so it accepts any collection, not just other search results.
         'CHANGED: The parameter \$collection of Shopware\\\\Core\\\\Framework\\\\DataAbstractionLayer\\\\EntityCollection#merge\(\) changed from self to (?:a non-contravariant )?Shopware\\\\Core\\\\Framework\\\\DataAbstractionLayer\\\\EntityCollection',
 
@@ -115,12 +174,18 @@ return [
         preg_quote('CHANGED: Type of property Shopware\Core\Content\Product\ProductEntity#$guaranteeConfirmed changed from bool to bool|null', '/'),
         preg_quote('CHANGED: Property Shopware\Core\Content\Product\ProductEntity#$guaranteeConfirmed changed default value from false to NULL', '/'),
 
+        // An uninitialized typed property cannot be read, so initializing it with [] does not break any working caller.
+        preg_quote('CHANGED: Property Shopware\Core\Checkout\Cart\CartContextHashStruct#$lineItems changed default value from NULL to array', '/'),
+
         // parent method has no type. not really a break
         preg_quote('CHANGED: The return type of Shopware\Core\Framework\Migration\Command\RefreshMigrationCommand#configure() changed from void to ', '/'),
 
         // intended to be internal on release
         preg_quote('CHANGED: Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface was marked "@internal"', '/'),
         preg_quote('CHANGED: Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver was marked "@internal"', '/'),
+
+        // AppException is internal, but its methods are still compared through subclasses that are not marked internal
+        preg_quote('Shopware\Core\Framework\App\AppException', '/') . '(::|#|$)',
 
         // Only thrown during the legacy commercial license sync; all services
         // that used it have published versions using the new webhooks instead
@@ -133,5 +198,87 @@ return [
         // Not released yet, so safe to be removed again
         preg_quote('REMOVED: Class Shopware\Core\System\SystemConfig\Service\SystemConfigDefinitionService has been deleted', '/'),
         preg_quote('REMOVED: Class Shopware\Core\Checkout\Document\Extension\DocumentRouteExtension has been deleted', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome#rows() was removed', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\OutcomeRow#isInPayload() was removed', '/'),
+
+        // Entity defaults and type corrections. Match each member and its exact transition.
+        $entityExclusions('Shopware\Core\Content\Cms\CmsPageEntity', [
+            ['default', 'NULL', 'false', ['locked']],
+            ['association', 'Shopware\Core\Content\Cms\CmsPageCollection', 'Shopware\Core\System\SalesChannel\SalesChannelCollection', ['homeSalesChannels']],
+        ]),
+        $entityExclusions('Shopware\Core\System\Country\CountryEntity', [
+            ['default', 'NULL', '1', ['position']],
+            ['default', 'NULL', 'false', [
+                'displayStateInRegistration', 'forceStateInRegistration', 'checkVatIdPattern', 'vatIdRequired',
+                'postalCodeRequired', 'isEu', 'checkPostalCodePattern', 'checkAdvancedPostalCodePattern',
+            ]],
+            ['default', 'NULL', 'true', ['active', 'shippingAvailable']],
+            ['property', 'Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig', null, ['customerTax', 'companyTax']],
+            ['property', 'array', null, ['addressFormat']],
+        ]),
+        $entityExclusions('Shopware\Core\System\Language\LanguageEntity', [
+            ['default', 'NULL', 'true', ['active']],
+            [
+                'association',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailHeaderFooter\MailHeaderFooterCollection',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailHeaderFooterTranslation\MailHeaderFooterTranslationCollection',
+                ['mailHeaderFooterTranslations'],
+            ],
+            [
+                'association',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeDefinition',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateTypeTranslation\MailTemplateTypeTranslationCollection',
+                ['mailTemplateTypeTranslations'],
+            ],
+            [
+                'association',
+                'Shopware\Core\Content\MailTemplate\MailTemplateCollection',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateTranslation\MailTemplateTranslationCollection',
+                ['mailTemplateTranslations'],
+            ],
+            [
+                'association',
+                'Shopware\Core\System\DeliveryTime\DeliveryTimeCollection',
+                'Shopware\Core\System\DeliveryTime\Aggregate\DeliveryTimeTranslation\DeliveryTimeTranslationCollection',
+                ['deliveryTimeTranslations'],
+            ],
+        ]),
+        $entityExclusions('Shopware\Core\System\NumberRange\Aggregate\NumberRangeType\NumberRangeTypeEntity', [
+            ['property', 'string', null, ['typeName', 'technicalName']],
+            ['getter', 'string', null, ['typeName', 'technicalName']],
+            [
+                'association',
+                'Shopware\Core\System\NumberRange\Aggregate\NumberRangeSalesChannel\NumberRangeSalesChannelEntity',
+                'Shopware\Core\System\NumberRange\Aggregate\NumberRangeSalesChannel\NumberRangeSalesChannelCollection',
+                ['numberRangeSalesChannels'],
+            ],
+        ]),
+        $entityExclusions('Shopware\Core\System\SalesChannel\Aggregate\SalesChannelTranslation\SalesChannelTranslationEntity', [
+            ['default', 'NULL', 'true', ['homeEnabled']],
+            ['property', 'bool', null, ['homeEnabled']],
+        ]),
+        $entityExclusions('Shopware\Core\System\SalesChannel\SalesChannelEntity', [
+            ['default', 'NULL', '\'horizontal\'', ['taxCalculationType']],
+            ['default', 'NULL', '2', ['navigationCategoryDepth']],
+            ['default', 'NULL', 'false', ['maintenance']],
+            ['default', 'NULL', 'true', ['active', 'homeEnabled']],
+            ['property', 'bool', null, ['homeEnabled', 'hreflangActive']],
+            ['property', 'Shopware\Core\Content\MeasurementSystem\MeasurementUnits', null, ['measurementUnits']],
+            [
+                'association',
+                'Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition',
+                'Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelCollection',
+                ['documentBaseConfigSalesChannels'],
+            ],
+        ]),
+        $entityExclusions('Shopware\Core\System\Tax\Aggregate\TaxRuleType\TaxRuleTypeEntity', [
+            ['property', 'string', null, ['typeName']],
+            ['getter', 'string', null, ['typeName']],
+        ]),
+        $entityExclusions('Shopware\Core\System\User\UserEntity', [
+            ['default', 'NULL', '\'UTC\'', ['timeZone']],
+            ['default', 'NULL', 'true', ['active']],
+            ['property', 'bool', null, ['admin']],
+        ]),
     ],
 ];

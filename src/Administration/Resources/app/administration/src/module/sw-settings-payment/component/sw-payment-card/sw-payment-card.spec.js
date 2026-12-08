@@ -45,7 +45,7 @@ async function createWrapper(privileges = []) {
 describe('module/sw-settings-payment/component/sw-payment-card', () => {
     it('should not be able to edit a payment method', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const editLink = wrapper.find('sw-internal-link-stub');
         expect(editLink.attributes().disabled).toBeTruthy();
@@ -56,7 +56,7 @@ describe('module/sw-settings-payment/component/sw-payment-card', () => {
 
     it('should be able to edit a payment method', async () => {
         const wrapper = await createWrapper(['payment.editor']);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const editLink = wrapper.find('sw-internal-link-stub');
         expect(editLink.attributes().disabled).toBeFalsy();
@@ -65,9 +65,14 @@ describe('module/sw-settings-payment/component/sw-payment-card', () => {
         expect(activeToggle.attributes().disabled).toBeFalsy();
     });
 
+    /**
+     * Toggling a payment method showed notifications with the opposite state.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/5690
+     */
     it('should correctly emit set-payment-active event', async () => {
         const wrapper = await createWrapper(['payment.editor']);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const activeToggle = wrapper.findComponent('.mt-switch');
         await activeToggle.vm.$emit('update:modelValue', false);

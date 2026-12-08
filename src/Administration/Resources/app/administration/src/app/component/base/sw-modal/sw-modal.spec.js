@@ -163,6 +163,10 @@ describe('src/app/component/base/sw-modal/index.js', () => {
         expect(wrapper.emitted('modal-close')).toBeUndefined();
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/17238
+     */
     it('should not close the modal when using ESC key if closable option is false', async () => {
         await wrapper.setProps({
             closable: false,
@@ -185,7 +189,7 @@ describe('src/app/component/base/sw-modal/index.js', () => {
         expect(wrapper.get('.sw-modal').classes('sw-modal--has-sidebar')).toBe(false);
 
         Shopware.Store.get('adminHelpCenter').showHelpSidebar = true;
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.get('.sw-modal').classes('sw-modal--has-sidebar')).toBe(true);
     });

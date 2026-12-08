@@ -2,6 +2,7 @@
  * @sw-package fundamentals@framework
  */
 import useTheme from 'src/app/composables/use-theme';
+import useModuleIconColors from 'src/app/composables/use-module-icon-colors';
 import template from './sw-users-permissions-user-detail.html.twig';
 import './sw-users-permissions-user-detail.scss';
 
@@ -57,8 +58,9 @@ export default {
             timezoneOptions: [],
             mediaDefaultFolderId: null,
             showMediaModal: false,
-            // Only edited for the own user — the theme select is hidden otherwise.
+            // Only edited for the own user — the theme select & module icon colors select are hidden otherwise.
             userThemeSelection: null,
+            userModuleIconColorsSelection: null,
         };
     },
 
@@ -75,6 +77,17 @@ export default {
             },
             set(theme) {
                 this.userThemeSelection = theme;
+            },
+        },
+
+        userModuleIconColors: {
+            get() {
+                const enabled = this.userModuleIconColorsSelection ?? useModuleIconColors().enabled.value;
+
+                return enabled ? 'module' : 'neutral';
+            },
+            set(value) {
+                this.userModuleIconColorsSelection = value === 'module';
             },
         },
 
@@ -161,6 +174,24 @@ export default {
             return this.userId === this.currentUser.id;
         },
 
+        canEditCredentials() {
+            return (
+                this.acl.can('users_and_permissions.editor') &&
+                (!this.$route.params.id || this.acl.isAdmin() || this.isCurrentUser)
+            );
+        },
+
+        canManageAccessKeys() {
+            return !!this.$route.params.id && this.canEditCredentials;
+        },
+
+        canEditUserAccess() {
+            return (
+                this.acl.can('users_and_permissions.editor') &&
+                (!this.$route.params.id || !this.user?.admin || this.acl.isAdmin())
+            );
+        },
+
         mediaRepository() {
             return this.repositoryFactory.create('media');
         },
@@ -204,6 +235,19 @@ export default {
             });
         },
 
+        moduleIconColorsOptions() {
+            return [
+                {
+                    value: 'neutral',
+                    label: this.$t('sw-profile.index.optionModuleIconColorsNeutral'),
+                },
+                {
+                    value: 'module',
+                    label: this.$t('sw-profile.index.optionModuleIconColorsColored'),
+                },
+            ];
+        },
+
         mcpGrantedPrivileges() {
             if (!this.user?.aclRoles) {
                 return [];
@@ -225,8 +269,9 @@ export default {
 
     methods: {
         createdComponent() {
-            // Create the theme singleton before the first render — creating it inside a computed would trigger Vue's onMounted warning
+            // Create the theme & module icon colors singleton before the first render — creating it inside a computed would trigger Vue's onMounted warning
             useTheme();
+            useModuleIconColors();
 
             Shopware.ExtensionAPI.publishData({
                 id: 'sw-users-permissions-user-detail__currentUser',
@@ -311,6 +356,10 @@ export default {
         },
 
         addAccessKey() {
+            if (!this.canManageAccessKeys) {
+                return;
+            }
+
             const newKey = this.keyRepository.create();
 
             this.isModalLoading = true;
@@ -436,7 +485,9 @@ export default {
                     }
                     await this.updateCurrentUser();
                     await useTheme().saveUserTheme(this.userTheme);
+                    await useModuleIconColors().saveUserModuleIconColors(this.userModuleIconColors === 'module');
                     this.userThemeSelection = null;
+                    this.userModuleIconColorsSelection = null;
                 }
 
                 this.createdComponent();
@@ -446,11 +497,14 @@ export default {
             } catch (exception) {
                 this.createNotificationError({
                     title: this.$t('global.default.error'),
-                    message: this.$t(
-                        'sw-users-permissions.users.user-detail.notification.saveError.message',
-                        { name: this.fullName },
-                        0,
-                    ),
+                    message:
+                        exception.response?.data?.errors?.[0]?.code === 'USER__USERNAME_NOT_UNIQUE'
+                            ? this.$t('global.error-codes.USER__USERNAME_NOT_UNIQUE')
+                            : this.$t(
+                                  'sw-users-permissions.users.user-detail.notification.saveError.message',
+                                  { name: this.fullName },
+                                  0,
+                              ),
                 });
                 warn(this._name, exception.message, exception.response);
                 throw exception;
@@ -481,6 +535,10 @@ export default {
         },
 
         onShowDetailModal(id) {
+            if (!this.canManageAccessKeys) {
+                return;
+            }
+
             if (!id) {
                 this.addAccessKey();
                 return;
@@ -496,7 +554,7 @@ export default {
         },
 
         onSaveIntegration() {
-            if (!this.currentIntegration) {
+            if (!this.canManageAccessKeys || !this.currentIntegration) {
                 return;
             }
 
@@ -529,7 +587,7 @@ export default {
         },
 
         onConfirmDelete(id) {
-            if (!id) {
+            if (!this.canManageAccessKeys || !id) {
                 return;
             }
 

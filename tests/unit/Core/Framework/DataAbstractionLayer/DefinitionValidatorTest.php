@@ -5,12 +5,14 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\Index;
+use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\Name\Identifier;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
-use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -129,7 +131,7 @@ class DefinitionValidatorTest extends TestCase
             static fn (string $violation): bool => str_contains($violation, 'Primary key mismatch')
         );
 
-        static::assertEmpty($primaryKeyViolations, 'Expected no primary key violations, but got: ' . implode(', ', $primaryKeyViolations));
+        static::assertCount(0, $primaryKeyViolations, 'Expected no primary key violations, but got: ' . implode(', ', $primaryKeyViolations));
     }
 
     public function testPrimaryKeyValidationSkipsNonExistentTable(): void
@@ -147,7 +149,7 @@ class DefinitionValidatorTest extends TestCase
         );
 
         // When table doesn't exist in the schema, validatePrimaryKeyConsistency skips validation
-        static::assertEmpty($primaryKeyViolations, 'Expected no primary key violations when table does not exist, but got: ' . implode(', ', $primaryKeyViolations));
+        static::assertCount(0, $primaryKeyViolations, 'Expected no primary key violations when table does not exist, but got: ' . implode(', ', $primaryKeyViolations));
 
         static::assertContains(
             'Table "definition_validator_test" referenced by definition but not found in schema',
@@ -196,14 +198,14 @@ class DefinitionValidatorTest extends TestCase
 
         // The non-StorageAware field should be skipped (line 990 coverage)
         // So only 'id' should be considered, which matches the database
-        static::assertEmpty($primaryKeyViolations, 'Non-StorageAware primary key fields should be ignored');
+        static::assertCount(0, $primaryKeyViolations, 'Non-StorageAware primary key fields should be ignored');
     }
 
     public function testForeignKeyReferencingFullCompositePrimaryKeyReportsNoViolation(): void
     {
         $parent = $this->createTable('parent', ['id', 'version_id', 'code', 'name'], ['id', 'version_id']);
         $child = $this->createTable('child', ['id', 'parent_id', 'parent_version_id']);
-        $child->addForeignKeyConstraint('parent', ['parent_id', 'parent_version_id'], ['id', 'version_id'], [], 'fk_child_parent_id');
+        $child = $this->withForeignKey($child, 'fk_child_parent_id', ['parent_id', 'parent_version_id'], 'parent', ['id', 'version_id']);
 
         static::assertSame([], $this->getForeignKeyViolations(new Schema([$parent, $child])));
     }
@@ -213,7 +215,7 @@ class DefinitionValidatorTest extends TestCase
         $parent = $this->createTable('parent', ['id', 'version_id', 'code', 'name'], ['id', 'version_id']);
         $child = $this->createTable('child', ['id', 'parent_version_id', 'parent_id']);
         // FK references (version_id, id) but PK is (id, version_id) — column order mismatch
-        $child->addForeignKeyConstraint('parent', ['parent_version_id', 'parent_id'], ['version_id', 'id'], [], 'fk_child_parent_wrong_order');
+        $child = $this->withForeignKey($child, 'fk_child_parent_wrong_order', ['parent_version_id', 'parent_id'], 'parent', ['version_id', 'id']);
 
         $violations = $this->getForeignKeyViolations(new Schema([$parent, $child]));
 
@@ -225,7 +227,7 @@ class DefinitionValidatorTest extends TestCase
     {
         $parent = $this->createTable('parent', ['id', 'version_id', 'code', 'name'], ['id', 'version_id']);
         $child = $this->createTable('child', ['id', 'parent_id']);
-        $child->addForeignKeyConstraint('parent', ['parent_id'], ['id'], [], 'fk_child_parent_id');
+        $child = $this->withForeignKey($child, 'fk_child_parent_id', ['parent_id'], 'parent', ['id']);
 
         $violations = $this->getForeignKeyViolations(new Schema([$parent, $child]));
 
@@ -238,7 +240,7 @@ class DefinitionValidatorTest extends TestCase
     {
         $parent = $this->createTable('parent', ['id', 'name'], ['id']);
         $child = $this->createTable('child', ['id', 'parent_id']);
-        $child->addForeignKeyConstraint('parent', ['parent_id'], ['id'], [], 'fk_child_parent_id');
+        $child = $this->withForeignKey($child, 'fk_child_parent_id', ['parent_id'], 'parent', ['id']);
 
         static::assertSame([], $this->getForeignKeyViolations(new Schema([$parent, $child])));
     }
@@ -246,9 +248,12 @@ class DefinitionValidatorTest extends TestCase
     public function testForeignKeyReferencingUniqueIndexReportsNoViolation(): void
     {
         $parent = $this->createTable('parent', ['id', 'code'], ['id']);
-        $parent->addUniqueIndex(['code'], 'uniq_parent_code');
+        $parent = $parent->edit()->addIndex(Index::editor()
+            ->setUnquotedName('uniq_parent_code')
+            ->setType(IndexType::UNIQUE)
+            ->addUnquotedColumnName('code'))->create();
         $child = $this->createTable('child', ['id', 'parent_code']);
-        $child->addForeignKeyConstraint('parent', ['parent_code'], ['code'], [], 'fk_child_parent_code');
+        $child = $this->withForeignKey($child, 'fk_child_parent_code', ['parent_code'], 'parent', ['code']);
 
         static::assertSame([], $this->getForeignKeyViolations(new Schema([$parent, $child])));
     }
@@ -257,7 +262,7 @@ class DefinitionValidatorTest extends TestCase
     {
         $parent = $this->createTable('parent', ['id', 'name'], ['id']);
         $child = $this->createTable('child', ['id', 'parent_name']);
-        $child->addForeignKeyConstraint('parent', ['parent_name'], ['name'], [], 'fk_child_parent_name');
+        $child = $this->withForeignKey($child, 'fk_child_parent_name', ['parent_name'], 'parent', ['name']);
 
         $violations = $this->getForeignKeyViolations(new Schema([$parent, $child]));
 
@@ -268,7 +273,7 @@ class DefinitionValidatorTest extends TestCase
     public function testSelfReferencingForeignKeyToOwnPrimaryKeyReportsNoViolation(): void
     {
         $table = $this->createTable('tree', ['id', 'parent_id'], ['id']);
-        $table->addForeignKeyConstraint('tree', ['parent_id'], ['id'], [], 'fk_tree_parent_id');
+        $table = $this->withForeignKey($table, 'fk_tree_parent_id', ['parent_id'], 'tree', ['id']);
 
         static::assertSame([], $this->getForeignKeyViolations(new Schema([$table])));
     }
@@ -277,9 +282,12 @@ class DefinitionValidatorTest extends TestCase
     {
         $parent = $this->createTable('parent', ['id', 'code'], ['id']);
         // A unique index on a column prefix cannot back a foreign key.
-        $parent->addUniqueIndex(['code'], 'uniq_parent_code', ['lengths' => [191]]);
+        $parent = $parent->edit()->addIndex(Index::editor()
+            ->setUnquotedName('uniq_parent_code')
+            ->setType(IndexType::UNIQUE)
+            ->addUnquotedColumnName('code', 191))->create();
         $child = $this->createTable('child', ['id', 'parent_code']);
-        $child->addForeignKeyConstraint('parent', ['parent_code'], ['code'], [], 'fk_child_parent_code');
+        $child = $this->withForeignKey($child, 'fk_child_parent_code', ['parent_code'], 'parent', ['code']);
 
         $violations = $this->getForeignKeyViolations(new Schema([$parent, $child]));
 
@@ -291,9 +299,13 @@ class DefinitionValidatorTest extends TestCase
     {
         $parent = $this->createTable('parent', ['id', 'code'], ['id']);
         // A partial (predicate) unique index cannot back a foreign key.
-        $parent->addUniqueIndex(['code'], 'uniq_parent_code', ['where' => 'code IS NOT NULL']);
+        $parent = $parent->edit()->addIndex(Index::editor()
+            ->setUnquotedName('uniq_parent_code')
+            ->setType(IndexType::UNIQUE)
+            ->addUnquotedColumnName('code')
+            ->setPredicate('code IS NOT NULL'))->create();
         $child = $this->createTable('child', ['id', 'parent_code']);
-        $child->addForeignKeyConstraint('parent', ['parent_code'], ['code'], [], 'fk_child_parent_code');
+        $child = $this->withForeignKey($child, 'fk_child_parent_code', ['parent_code'], 'parent', ['code']);
 
         $violations = $this->getForeignKeyViolations(new Schema([$parent, $child]));
 
@@ -304,7 +316,7 @@ class DefinitionValidatorTest extends TestCase
     public function testForeignKeyReferencingTableOutsideSchemaReportsNoViolation(): void
     {
         $child = $this->createTable('child', ['id', 'parent_id'], ['id']);
-        $child->addForeignKeyConstraint('parent', ['parent_id'], ['id'], [], 'fk_child_parent_id');
+        $child = $this->withForeignKey($child, 'fk_child_parent_id', ['parent_id'], 'parent', ['id']);
 
         static::assertSame([], $this->getForeignKeyViolations(new Schema([$child])));
     }
@@ -313,7 +325,7 @@ class DefinitionValidatorTest extends TestCase
     {
         $parent = $this->createTable('parent', ['id', 'version_id', 'name'], ['id', 'version_id']);
         $child = $this->createTable('child', ['id', 'parent_id']);
-        $child->addForeignKeyConstraint('parent', ['parent_id'], ['id'], [], 'fk_child_parent_id');
+        $child = $this->withForeignKey($child, 'fk_child_parent_id', ['parent_id'], 'parent', ['id']);
 
         static::assertSame(
             [],
@@ -328,7 +340,7 @@ class DefinitionValidatorTest extends TestCase
     public function testFeatureGatedIgnoreFieldsAreValidatedWithFeatureActive(string $key): void
     {
         [$entityName, $fieldName] = explode('.', $key);
-        static::assertNotEmpty($entityName);
+        static::assertNotSame('', $entityName);
 
         Feature::fake([], function () use ($entityName, $fieldName): void {
             static::assertSame([], $this->getUnmappedColumnViolations($entityName, $fieldName));
@@ -371,7 +383,7 @@ class DefinitionValidatorTest extends TestCase
     {
         $parent = $this->createTable('parent', ['id', 'version_id'], ['id', 'version_id']);
         $child = $this->createTable('child', ['id', 'parent_id']);
-        $child->addForeignKeyConstraint('parent', ['parent_id'], ['id'], [], 'fk_child_parent_id');
+        $child = $this->withForeignKey($child, 'fk_child_parent_id', ['parent_id'], 'parent', ['id']);
 
         $schemaManager = static::createStub(AbstractSchemaManager::class);
         $schemaManager->method('introspectSchema')->willReturn(new Schema([$parent, $child]));
@@ -407,7 +419,7 @@ class DefinitionValidatorTest extends TestCase
             $violations[DefinitionInstanceRegistry::class] ?? [],
             static fn (string $v): bool => str_contains($v, 'not a complete PRIMARY or UNIQUE key')
         );
-        static::assertEmpty($registryFkViolations, 'FK violation should not fall back to the registry key when a definition owns the table');
+        static::assertCount(0, $registryFkViolations, 'FK violation should not fall back to the registry key when a definition owns the table');
 
         static::assertArrayHasKey($owningClass, $violations);
         $ownerFkViolations = array_filter(
@@ -476,6 +488,7 @@ class DefinitionValidatorTest extends TestCase
         }
         static::assertArrayHasKey('entity', $metas);
         static::assertArrayHasKey('mapping', $metas);
+        static::assertArrayHasKey('fields', $metas['entity']);
         $untranslated = array_map(static fn (array $field): array => ['translated' => false] + $field, $metas['entity']['fields']);
 
         $violations = $this->createValidatorWithTable(
@@ -690,9 +703,7 @@ class DefinitionValidatorTest extends TestCase
         };
         $definition->name = $entityName;
 
-        $table = static::createStub(Table::class);
-        $table->method('getName')->willReturn($entityName);
-        $table->method('getColumns')->willReturn([new Column($columnName, Type::getType(Types::BINARY))]);
+        $table = new Table($entityName, [new Column($columnName, Types::BINARY)]);
 
         $schema = static::createStub(Schema::class);
         $schema->method('hasTable')->willReturn(true);
@@ -738,33 +749,7 @@ class DefinitionValidatorTest extends TestCase
      */
     private function createValidatorWithColumns(EntityDefinition $definition, array $columnNames, array $dbPrimaryKeys): DefinitionValidator
     {
-        $pkConstraint = null;
-        if ($dbPrimaryKeys !== []) {
-            $pkColumns = array_map(
-                static function (string $col): UnqualifiedName {
-                    static::assertNotEmpty($col);
-
-                    return new UnqualifiedName(Identifier::unquoted($col));
-                },
-                $dbPrimaryKeys
-            );
-            $pkConstraint = new PrimaryKeyConstraint(null, $pkColumns, false);
-        }
-
-        $columns = array_map(
-            static fn (string $name): Column => new Column($name, Type::getType(Types::BINARY)),
-            $columnNames
-        );
-
-        $columnLookup = array_fill_keys($columnNames, true);
-
-        $table = static::createStub(Table::class);
-        $table->method('getName')->willReturn($definition->getEntityName());
-        $table->method('getColumns')->willReturn($columns);
-        $table->method('getPrimaryKeyConstraint')->willReturn($pkConstraint);
-        $table->method('hasColumn')->willReturnCallback(
-            static fn (string $name): bool => isset($columnLookup[$name])
-        );
+        $table = $this->createTable($definition->getEntityName(), $columnNames, $dbPrimaryKeys);
 
         $schema = static::createStub(Schema::class);
         $schema->method('hasTable')->willReturn(true);
@@ -801,7 +786,7 @@ class DefinitionValidatorTest extends TestCase
         if ($dbPrimaryKeys !== []) {
             $pkColumns = array_map(
                 static function (string $col): UnqualifiedName {
-                    static::assertNotEmpty($col);
+                    static::assertNotSame('', $col);
 
                     return new UnqualifiedName(Identifier::unquoted($col));
                 },
@@ -811,16 +796,13 @@ class DefinitionValidatorTest extends TestCase
         }
 
         $columns = [
-            new Column('id', Type::getType(Types::BINARY)),
-            new Column('foo', Type::getType(Types::INTEGER)),
-            new Column('created_at', Type::getType(Types::DATETIME_MUTABLE)),
-            new Column('updated_at', Type::getType(Types::DATETIME_MUTABLE)),
+            new Column('id', Types::BINARY),
+            new Column('foo', Types::INTEGER),
+            new Column('created_at', Types::DATETIME_IMMUTABLE),
+            new Column('updated_at', Types::DATETIME_IMMUTABLE),
         ];
 
-        $table = static::createStub(Table::class);
-        $table->method('getName')->willReturn('definition_validator_test');
-        $table->method('getColumns')->willReturn($columns);
-        $table->method('getPrimaryKeyConstraint')->willReturn($pkConstraint);
+        $table = new Table('definition_validator_test', $columns, primaryKeyConstraint: $pkConstraint);
 
         $schema = static::createStub(Schema::class);
         $schema->method('hasTable')->willReturn(true);
@@ -973,25 +955,43 @@ class DefinitionValidatorTest extends TestCase
     private function createTable(string $name, array $columnNames, array $primaryKeyColumns = []): Table
     {
         $columns = array_map(
-            static fn (string $columnName): Column => new Column($columnName, Type::getType(Types::BINARY)),
+            static fn (string $columnName): Column => new Column($columnName, Types::BINARY),
             $columnNames
         );
 
-        $table = new Table($name, $columns);
+        $primaryKey = null;
 
         if ($primaryKeyColumns !== []) {
             $pkColumns = array_map(
                 static function (string $columnName): UnqualifiedName {
-                    static::assertNotEmpty($columnName);
+                    static::assertNotSame('', $columnName);
 
                     return new UnqualifiedName(Identifier::unquoted($columnName));
                 },
                 $primaryKeyColumns
             );
-            $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, $pkColumns, false));
+            $primaryKey = new PrimaryKeyConstraint(null, $pkColumns, false);
         }
 
-        return $table;
+        return new Table($name, $columns, primaryKeyConstraint: $primaryKey);
+    }
+
+    /**
+     * @param non-empty-string $name
+     * @param non-empty-list<non-empty-string> $columns
+     * @param non-empty-string $referencedTable
+     * @param non-empty-list<non-empty-string> $referencedColumns
+     */
+    private function withForeignKey(Table $table, string $name, array $columns, string $referencedTable, array $referencedColumns): Table
+    {
+        $foreignKey = ForeignKeyConstraint::editor()
+            ->setUnquotedName($name)
+            ->setUnquotedReferencingColumnNames(...$columns)
+            ->setUnquotedReferencedTableName($referencedTable)
+            ->setUnquotedReferencedColumnNames(...$referencedColumns)
+            ->create();
+
+        return $table->edit()->addForeignKeyConstraint($foreignKey)->create();
     }
 
     /**

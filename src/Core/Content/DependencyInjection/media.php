@@ -5,6 +5,8 @@ namespace Shopware\Core\Content\DependencyInjection;
 use Doctrine\DBAL\Connection;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationDefinition;
+use Shopware\Core\Content\LandingPage\Aggregate\LandingPageTranslation\LandingPageTranslationDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaDefaultFolder\MediaDefaultFolderDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaFolderConfiguration\MediaFolderConfigurationDefinition;
@@ -17,8 +19,10 @@ use Shopware\Core\Content\Media\Api\MediaDownloadController;
 use Shopware\Core\Content\Media\Api\MediaFolderController;
 use Shopware\Core\Content\Media\Api\MediaUploadController;
 use Shopware\Core\Content\Media\Api\MediaUploadV2Controller;
+use Shopware\Core\Content\Media\Api\MediaVideoCaptionController;
 use Shopware\Core\Content\Media\Api\MediaVideoCoverController;
 use Shopware\Core\Content\Media\Api\PresignedUploadController;
+use Shopware\Core\Content\Media\Cms\CmsElementMediaIdsProvider;
 use Shopware\Core\Content\Media\Cms\DefaultMediaResolver;
 use Shopware\Core\Content\Media\Cms\ImageCmsElementResolver;
 use Shopware\Core\Content\Media\Cms\Type\ImageGalleryTypeDataResolver;
@@ -37,6 +41,11 @@ use Shopware\Core\Content\Media\DataAbstractionLayer\MediaFileExtensionWriteVali
 use Shopware\Core\Content\Media\DataAbstractionLayer\MediaFolderConfigurationIndexer;
 use Shopware\Core\Content\Media\DataAbstractionLayer\MediaFolderIndexer;
 use Shopware\Core\Content\Media\DataAbstractionLayer\MediaIndexer;
+use Shopware\Core\Content\Media\DataAbstractionLayer\MediaPathWriteValidator;
+use Shopware\Core\Content\Media\DataAbstractionLayer\MediaUsage\CmsSlotMediaIdResolver;
+use Shopware\Core\Content\Media\DataAbstractionLayer\MediaUsage\CmsSlotMediaUsageIndexer;
+use Shopware\Core\Content\Media\DataAbstractionLayer\MediaUsage\SlotConfigOverrideMediaUsageIndexer;
+use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
 use Shopware\Core\Content\Media\File\DownloadResponseGenerator;
 use Shopware\Core\Content\Media\File\FileContentValidationStrategy;
 use Shopware\Core\Content\Media\File\FileFetcher;
@@ -46,6 +55,7 @@ use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\FileService;
 use Shopware\Core\Content\Media\File\FileUrlValidator;
 use Shopware\Core\Content\Media\File\FileUrlValidatorInterface;
+use Shopware\Core\Content\Media\File\GlbContentValidator;
 use Shopware\Core\Content\Media\File\SvgContentValidator;
 use Shopware\Core\Content\Media\File\TrustedUrlResolver;
 use Shopware\Core\Content\Media\File\WindowsStyleFileNameProvider;
@@ -61,6 +71,8 @@ use Shopware\Core\Content\Media\Metadata\MetadataLoader\ImageMetadataLoader;
 use Shopware\Core\Content\Media\SalesChannel\MediaRoute;
 use Shopware\Core\Content\Media\ScheduledTask\CleanupCorruptedMediaHandler;
 use Shopware\Core\Content\Media\ScheduledTask\CleanupCorruptedMediaTask;
+use Shopware\Core\Content\Media\Service\VideoCaptionFileConverter;
+use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Content\Media\Service\VideoCoverService;
 use Shopware\Core\Content\Media\Subscriber\CustomFieldsUnusedMediaSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaCreationSubscriber;
@@ -68,6 +80,9 @@ use Shopware\Core\Content\Media\Subscriber\MediaDeletionSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaFolderConfigLoadedSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaLoadedSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaVisibilityRestrictionSubscriber;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionCleanupSubscriber;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionLoadedSubscriber;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionUnusedMediaSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCoverCleanupSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCoverLoadedSubscriber;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailCollectionNormalizer;
@@ -91,11 +106,16 @@ use Shopware\Core\Content\Media\Upload\MediaUploadService;
 use Shopware\Core\Content\Media\Upload\PresignedMediaUploadService;
 use Shopware\Core\Content\Media\Upload\PresignedUploadUrlGenerator;
 use Shopware\Core\Content\Media\Upload\PresignedUrlGeneratorInterface;
+use Shopware\Core\Content\Media\VideoCaption\SrtToWebVttConverter;
+use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
+use Shopware\Core\Content\Product\Cms\ManufacturerLogoCmsElementResolver;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -171,14 +191,32 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // endregion Message handlers
 
     // region File Services
-    $services->set(FileService::class);
+    $services->set(FileService::class)
+        ->args([
+            param('shopware.media.allowed_protocols'),
+        ]);
 
     $services->set(TrustedUrlResolver::class)
         ->args([
             null,
             param('shopware.media.enable_url_validation'),
+            [],
+            param('shopware.media.allowed_protocols'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
+
+    // external media links accept only http and https, independent of shopware.media.allowed_protocols
+    $services->set('shopware.media.external_link.trusted_url_resolver', TrustedUrlResolver::class)
+        ->args([
+            null,
+            param('shopware.media.enable_url_validation'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set('shopware.media.external_link.url_validator', FileUrlValidator::class)
+        ->args([
+            service('shopware.media.external_link.trusted_url_resolver'),
+        ]);
 
     $services->set(FileFetcher::class)
         ->args([
@@ -208,6 +246,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.media.svg.allowed_attributes'),
             param('shopware.media.svg.allowed_reference_attributes'),
         ])
+        ->tag('shopware.media.file_content.validator');
+
+    $services->set(GlbContentValidator::class)
         ->tag('shopware.media.file_content.validator');
 
     $services->set(FileSaver::class)
@@ -340,6 +381,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setContainer', [
             service('service_container'),
         ]);
+
+    $services->set(MediaVideoCaptionController::class)
+        ->public()
+        ->args([
+            service(VideoCaptionService::class),
+            service(MediaService::class),
+            service(VideoCaptionFileConverter::class),
+        ])
+        ->tag('controller.service_arguments')
+        ->call('setContainer', [
+            service('service_container'),
+        ]);
     // endregion Controller
 
     // region Normalizers
@@ -410,7 +463,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.filesystem.private'),
             service('media_folder.repository'),
             service('event_dispatcher'),
-            service(MediaIndexer::class),
             service(ThumbnailSizeCalculator::class),
             service(Connection::class),
             service(ThumbnailProcessorInterface::class),
@@ -436,8 +488,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.media.upload.http_client'),
             service('media_thumbnail.repository'),
             service('media_thumbnail_size.repository'),
-            service(FileUrlValidatorInterface::class),
-            service(TrustedUrlResolver::class),
+            service('shopware.media.external_link.url_validator'),
+            service('shopware.media.external_link.trusted_url_resolver'),
             param('shopware.media.enable_url_validation'),
             param('shopware.media.external_link_timeout'),
         ]);
@@ -445,6 +497,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(VideoCoverService::class)
         ->args([
             service('media.repository'),
+        ]);
+
+    $services->set(VideoCaptionService::class)
+        ->args([
+            service('media.repository'),
+        ]);
+
+    $services->set(SrtToWebVttConverter::class);
+
+    $services->set(VideoCaptionFileConverter::class)
+        ->args([
+            service('media.repository'),
+            service(MediaService::class),
+            service(FileNameProvider::class),
+            service(SrtToWebVttConverter::class),
         ]);
 
     $services->set(ThumbnailSizeCalculator::class);
@@ -493,7 +560,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(MediaFileExtensionWriteValidator::class)
         ->args([
             service(MediaFileExtensionListProvider::class),
-            service(Connection::class),
+            service(WriteOutcome::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(MediaPathWriteValidator::class)
+        ->args([
+            service(WriteOutcome::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -561,15 +634,82 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // endregion Resolver
 
     // region DBAL
+    $services->set(ThumbnailReadProjection::class)
+        ->args([
+            param('shopware.media.remote_thumbnails.enable'),
+        ])
+        ->tag('shopware.dal.projection');
+
     $services->set(MediaIndexer::class)
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0'])
+        ->tag('shopware.entity_indexer');
+
+    $services->set('shopware.cms.element_media_ids_provider.image', CmsElementMediaIdsProvider::class)
+        ->args([service(ImageCmsElementResolver::class), ['media']])
+        ->tag('shopware.cms.element_media_ids_provider');
+
+    $services->set('shopware.cms.element_media_ids_provider.image_slider', CmsElementMediaIdsProvider::class)
+        ->args([service(ImageSliderTypeDataResolver::class), ['sliderItems.*.mediaId']])
+        ->tag('shopware.cms.element_media_ids_provider');
+
+    $services->set('shopware.cms.element_media_ids_provider.image_gallery', CmsElementMediaIdsProvider::class)
+        ->args([service(ImageGalleryTypeDataResolver::class), ['sliderItems.*.mediaId']])
+        ->tag('shopware.cms.element_media_ids_provider');
+
+    $services->set('shopware.cms.element_media_ids_provider.video', CmsElementMediaIdsProvider::class)
+        ->args([service(VideoCmsElementResolver::class), ['media']])
+        ->tag('shopware.cms.element_media_ids_provider');
+
+    $services->set('shopware.cms.element_media_ids_provider.youtube_video', CmsElementMediaIdsProvider::class)
+        ->args([service(YoutubeVideoCmsElementResolver::class), ['previewMedia']])
+        ->tag('shopware.cms.element_media_ids_provider');
+
+    $services->set('shopware.cms.element_media_ids_provider.vimeo_video', CmsElementMediaIdsProvider::class)
+        ->args([service(VimeoVideoCmsElementResolver::class), ['previewMedia']])
+        ->tag('shopware.cms.element_media_ids_provider');
+
+    $services->set('shopware.cms.element_media_ids_provider.manufacturer_logo', CmsElementMediaIdsProvider::class)
+        ->args([service(ManufacturerLogoCmsElementResolver::class), ['media']])
+        ->tag('shopware.cms.element_media_ids_provider');
+
+    $services->set(CmsSlotMediaIdResolver::class)
+        ->args([
+            tagged_iterator('shopware.cms.element_media_ids_provider'),
+        ]);
+
+    $services->set(CmsSlotMediaUsageIndexer::class)
         ->tag('shopware.entity_indexer')
         ->args([
             service(IteratorFactory::class),
-            service('media.repository'),
-            service('media_thumbnail.repository'),
             service(Connection::class),
-            service('event_dispatcher'),
-            param('shopware.media.remote_thumbnails.enable'),
+            service(CmsSlotMediaIdResolver::class),
+        ]);
+
+    $services->set('category_translation_media_usage.indexer', SlotConfigOverrideMediaUsageIndexer::class)
+        ->tag('shopware.entity_indexer')
+        ->args([
+            service(IteratorFactory::class),
+            service(Connection::class),
+            service(CmsSlotMediaIdResolver::class),
+            service(CategoryTranslationDefinition::class),
+        ]);
+
+    $services->set('product_translation_media_usage.indexer', SlotConfigOverrideMediaUsageIndexer::class)
+        ->tag('shopware.entity_indexer')
+        ->args([
+            service(IteratorFactory::class),
+            service(Connection::class),
+            service(CmsSlotMediaIdResolver::class),
+            service(ProductTranslationDefinition::class),
+        ]);
+
+    $services->set('landing_page_translation_media_usage.indexer', SlotConfigOverrideMediaUsageIndexer::class)
+        ->tag('shopware.entity_indexer')
+        ->args([
+            service(IteratorFactory::class),
+            service(Connection::class),
+            service(CmsSlotMediaIdResolver::class),
+            service(LandingPageTranslationDefinition::class),
         ]);
 
     $services->set(MediaFolderConfigurationIndexer::class)
@@ -637,7 +777,29 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('kernel.event_subscriber');
 
+    $services->set(VideoCaptionLoadedSubscriber::class)
+        ->args([
+            service('media.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(VideoCaptionCleanupSubscriber::class)
+        ->args([
+            service('media.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(VideoCaptionUnusedMediaSubscriber::class)
+        ->args([
+            service(Connection::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
     $services->set(MediaLoadedSubscriber::class)
+        ->args([
+            service(EntityHydrator::class),
+            service(MediaThumbnailDefinition::class),
+        ])
         ->tag('kernel.event_listener', ['event' => 'media.loaded', 'method' => 'unserialize', 'priority' => 100])
         ->tag('kernel.event_listener', ['event' => 'media.partial_loaded', 'method' => 'unserialize', 'priority' => 100]);
     // endregion Event handling

@@ -3,6 +3,8 @@
  */
 import { mount } from '@vue/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const defaultCategoryId = 'default-category-id';
 const defaultProductId = 'default-product-id';
 
@@ -134,7 +136,7 @@ describe('module/sw-cms/component/sw-cms-layout-modal', () => {
         const wrapper = await createWrapper();
 
         await wrapper.setProps({
-            cmsPageTypes: ['page', 'landingpage', 'product_list'],
+            cmsPageTypes: [CMS.PAGE_TYPES.SHOP, CMS.PAGE_TYPES.LANDING, CMS.PAGE_TYPES.LISTING],
         });
         await wrapper.vm.getList();
 
@@ -144,7 +146,7 @@ describe('module/sw-cms/component/sw-cms-layout-modal', () => {
                     {
                         type: 'equalsAny',
                         field: 'type',
-                        value: 'page|landingpage|product_list',
+                        value: [CMS.PAGE_TYPES.SHOP, CMS.PAGE_TYPES.LANDING, CMS.PAGE_TYPES.LISTING].join('|'),
                     },
                 ],
             }),
@@ -271,31 +273,64 @@ describe('module/sw-cms/component/sw-cms-layout-modal', () => {
         const column = wrapper.findAll('.sw-cms-layout-modal__content .sw-cms-list-item').at(productIndex);
         await column.find('.sw-cms-list-item__title').trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.selectedPageObject).toEqual(expected);
-        expect(wrapper.vm.gridPreSelection).toStrictEqual({
-            [expected.id]: expected,
-        });
+
+        const radios = wrapper.findAll('.sw-cms-layout-modal__content-item .mt-radio-group-indicator__input');
+        expect(radios.map((radio) => radio.element.checked)).toEqual(productMocks.map((page) => page.id === expected.id));
     });
 
-    it.each(productMocks)(
-        'should set and unset the selectedPageObject correctly, when selecting a column',
-        async (product) => {
-            const wrapper = await createWrapper();
-            await wrapper.setData({
-                isLoading: false,
-            });
+    it.each(productMocks)('should select a layout with its radio button in the grid view', async (product) => {
+        const wrapper = await createWrapper();
+        await wrapper.setData({
+            isLoading: false,
+        });
 
-            const productIndex = productMocks.indexOf(product);
-            const expected = productMocks[productIndex];
+        const productIndex = productMocks.indexOf(product);
+        const expected = productMocks[productIndex];
 
-            const checkbox = wrapper
-                .findAll('.sw-cms-layout-modal__content-item .mt-field--checkbox__container input')
-                .at(productIndex);
+        expect(wrapper.find('.sw-cms-layout-modal__content .mt-radio-group-root').exists()).toBe(true);
+        expect(wrapper.findAll('.sw-cms-layout-modal__content-item input[type="checkbox"]')).toHaveLength(0);
 
-            await checkbox.setChecked(true);
-            expect(wrapper.vm.selectedPageObject).toEqual(expected);
-        },
-    );
+        const radios = wrapper.findAll('.sw-cms-layout-modal__content-item .mt-radio-group-indicator__input');
+        expect(radios).toHaveLength(productMocks.length);
+
+        await radios.at(productIndex).trigger('click');
+
+        expect(wrapper.vm.selectedPageObject).toEqual(expected);
+        expect(
+            wrapper
+                .findAll('.sw-cms-layout-modal__content-item .mt-radio-group-indicator__input')
+                .map((radio) => radio.element.checked),
+        ).toEqual(productMocks.map((page) => page.id === expected.id));
+    });
+
+    it.each(productMocks)('should select a layout with its radio button in the list view', async (product) => {
+        const wrapper = await createWrapper();
+        await wrapper.setData({
+            isLoading: false,
+            listMode: 'list',
+        });
+        await flushPromises();
+
+        const productIndex = productMocks.indexOf(product);
+        const expected = productMocks[productIndex];
+
+        expect(wrapper.find('.sw-cms-layout-modal__content .mt-radio-group-root').exists()).toBe(true);
+        expect(wrapper.findAll('.sw-data-grid input[type="checkbox"]')).toHaveLength(0);
+
+        const items = wrapper.findAll('.sw-data-grid__cell--name .mt-radio-group-item');
+        expect(items).toHaveLength(productMocks.length);
+        expect(items.at(productIndex).find('.mt-radio-group-item__label').text()).toBe(expected.translated.name);
+
+        await items.at(productIndex).find('.mt-radio-group-item__label').trigger('click');
+
+        expect(wrapper.vm.selectedPageObject).toEqual(expected);
+        expect(
+            wrapper
+                .findAll('.sw-data-grid__cell--name .mt-radio-group-indicator__input')
+                .map((radio) => radio.element.checked),
+        ).toEqual(productMocks.map((page) => page.id === expected.id));
+    });
 });

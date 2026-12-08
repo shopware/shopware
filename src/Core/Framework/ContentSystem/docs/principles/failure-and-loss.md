@@ -34,7 +34,7 @@ In code:
 - `DatabaseTypeLoaderTest::testValidatesAllRowsTogetherAndFailsTheWholeLoad` pins that one invalid row fails the whole load.
 - See [architecture.md](../../Layout/Type/docs/architecture.md).
 
-Exceptions: Curated mapping candidates have a defined runtime collision policy: exclude every owner of the ambiguous name and warn, while unrelated candidates remain available. Stable declared collisions fail compilation. Provider load faults still propagate. This is separate from skipping malformed installed declaration rows. See [mapping overrides and collisions](data-mapping.md#intentional-overrides-cannot-skip-source-admission).
+Exceptions: Curated mapping candidates have a defined runtime collision policy: exclude every owner of the ambiguous name and warn, while unrelated candidates remain available. Stable declared collisions fail compilation, and provider load faults still propagate. This is separate from skipping malformed installed declaration rows. See [mapping overrides and collisions](data-mapping.md#intentional-overrides-cannot-skip-source-admission).
 
 ## The module drops nothing silently and reports every loss
 
@@ -67,7 +67,8 @@ Exceptions: Mapping admission findings use `MappingProblem`/`InvalidMapping` and
 
 In code:
 
-- `StoredElementListFieldSerializer` wraps a client defect and its own duplicate-id rejection as a 400 write rejection. Any other module exception met during the write keeps its own status, so a definition-load failure answers 500 and a registry conflict 409.
+- `StoredElementListFieldSerializer` wraps a client defect of the decode as a 400 write rejection.
+- `LayoutAdmission::normalize()` wraps a client defect and the duplicate-id rejection of the write boundary as a 400 write rejection. Any other module exception met during the write keeps its own status, so a definition-load failure answers 500 and a registry conflict 409.
 - `DraftLayoutDecoder` and `LayoutDiagnostics` read `isClientDefect()`.
 - `DraftLayoutDecoder::decode()` remaps a client defect to `invalidLayoutStructure`.
 - `UnknownRequestFieldExceptionListener` remaps an unknown field to `unknownRequestField`.

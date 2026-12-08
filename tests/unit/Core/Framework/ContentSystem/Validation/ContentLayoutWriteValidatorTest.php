@@ -7,14 +7,27 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
+use Shopware\Core\Framework\ContentSystem\Binding\AttributionReconciler;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\Violation;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\ViolationCode;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
+use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeConstraints;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\BoxSpacingNormalizer;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyleNormalizer;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -400,9 +413,12 @@ class ContentLayoutWriteValidatorTest extends TestCase
         ?RootSourceRegistry $registry = null,
         ?WriteOutcome $writeOutcome = null,
     ): ContentLayoutWriteValidator {
+        $gate ??= $this->cleanGate();
+
         return new ContentLayoutWriteValidator(
-            $gate ?? $this->cleanGate(),
+            $gate,
             new ViolationConstraintMapper(),
+            $this->admission($gate),
             $registry ?? $this->registryKnowing(['product', 'category', 'none']),
             $writeOutcome ?? new WriteOutcome(static::createStub(RowLoader::class)),
             $this->cleanMappingValidator(),
@@ -438,6 +454,25 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $registry->expects($this->never())->method('resolve');
 
         return $this->validator($gate, $registry);
+    }
+
+    private function admission(LayoutGate $gate): LayoutAdmission
+    {
+        $styleOptions = static::createStub(AbstractContentSystemStyleOptionRegistry::class);
+
+        return new LayoutAdmission(
+            new StoredTreeCodec(new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class))),
+            new LayoutWriteBoundary(
+                static::createStub(LayoutDefaultSeeder::class),
+                new StoredTreeStyleNormalizer(new ElementStyleNormalizer($styleOptions, new BoxSpacingNormalizer())),
+                static::createStub(AttributionReconciler::class),
+                new ViolationConstraintMapper(),
+            ),
+            new StoredTreeConstraints($styleOptions, new StyleOptionConstraintDeriver()),
+            static::createStub(ValidatorInterface::class),
+            $gate,
+            new ViolationConstraintMapper(),
+        );
     }
 
     private function cleanGate(): LayoutGate

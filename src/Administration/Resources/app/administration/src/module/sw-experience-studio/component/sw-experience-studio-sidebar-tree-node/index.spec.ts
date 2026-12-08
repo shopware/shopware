@@ -142,6 +142,10 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             }
 
             expect(dragListener).not.toHaveBeenCalled();
+
+            await wrapper.get('.sw-experience-studio-sidebar-tree-node__element').trigger('mousedown');
+
+            expect(dragListener).toHaveBeenCalledTimes(1);
         } finally {
             wrapper.unmount();
             getStore.mockRestore();

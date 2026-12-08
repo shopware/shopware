@@ -50,7 +50,11 @@ async function createWrapper() {
                 })),
             }),
             global: {
-                provide: { acl: { can: () => true }, repositoryFactory: { create: () => ({}) } },
+                provide: {
+                    acl: { can: () => true },
+                    repositoryFactory: { create: () => ({}) },
+                    contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionIds: jest.fn().mockResolvedValue({}) },
+                },
                 mocks: { $route: { params: {} } },
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },

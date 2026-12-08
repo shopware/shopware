@@ -13,6 +13,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSer
 use Shopware\Core\Framework\ContentSystem\Rendering\WiringPlanner;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -81,8 +82,11 @@ class ContentSystemException extends HttpException
     public const MUTATION_PROPERTY_NOT_TRANSLATABLE = 'CONTENT_SYSTEM__MUTATION_PROPERTY_NOT_TRANSLATABLE';
 
     public const LAYOUT_VERSION_CONFLICT = 'CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT';
-    public const INVALID_VERSION_TOKEN = 'CONTENT_SYSTEM__INVALID_VERSION_TOKEN';
+    public const INVALID_REVISION_ID = 'CONTENT_SYSTEM__INVALID_REVISION_ID';
     public const CONTENT_LAYOUT_NOT_FOUND = 'CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND';
+    public const CONTENT_LAYOUT_DRAFT_NOT_FOUND = 'CONTENT_SYSTEM__CONTENT_LAYOUT_DRAFT_NOT_FOUND';
+    public const CONTENT_LAYOUT_REVISION_NOT_FOUND = 'CONTENT_SYSTEM__CONTENT_LAYOUT_REVISION_NOT_FOUND';
+    public const LAYOUT_PUBLISH_CONFLICT = 'CONTENT_SYSTEM__LAYOUT_PUBLISH_CONFLICT';
     public const PREVIEW_PAYLOAD_STORE_FAILED = 'CONTENT_SYSTEM__PREVIEW_PAYLOAD_STORE_FAILED';
     public const PREVIEW_PAYLOAD_INVALID = 'CONTENT_SYSTEM__PREVIEW_PAYLOAD_INVALID';
     public const UNKNOWN_ROOT_SOURCE = 'CONTENT_SYSTEM__UNKNOWN_ROOT_SOURCE';
@@ -969,18 +973,27 @@ class ContentSystemException extends HttpException
         return new self(
             Response::HTTP_CONFLICT,
             self::LAYOUT_VERSION_CONFLICT,
-            'Content layout "{{ layoutId }}" was modified concurrently; the expected version no longer matches. Reload the layout and retry.',
+            'Content layout "{{ layoutId }}" was modified concurrently; the expected live revision or draft head no longer matches. Reload the layout or the draft and retry.',
             ['layoutId' => $layoutId]
         );
     }
 
-    public static function invalidVersionToken(string $expectedVersion): self
+    public static function missingRequestParameter(string $name): RoutingException
+    {
+        return RoutingException::missingRequestParameter($name);
+    }
+
+    /**
+     * The 400 for a draft or revision id that is not a lower-case hex UUID, which no stored id can equal; reporting
+     * it as a concurrency conflict would send the client into a retry that can never succeed.
+     */
+    public static function invalidRevisionId(string $field, string $value): self
     {
         return new self(
             Response::HTTP_BAD_REQUEST,
-            self::INVALID_VERSION_TOKEN,
-            'The expected version token "{{ expectedVersion }}" is not a valid date-time. Reload the layout and retry with the value the Admin API returned.',
-            ['expectedVersion' => $expectedVersion]
+            self::INVALID_REVISION_ID,
+            '"{{ field }}" must be a lower-case hexadecimal UUID, "{{ value }}" given.',
+            ['field' => $field, 'value' => $value]
         );
     }
 
@@ -993,6 +1006,36 @@ class ContentSystemException extends HttpException
             self::CONTENT_LAYOUT_NOT_FOUND,
             'Content layout "{{ layoutId }}" was not found.',
             ['layoutId' => $layoutId]
+        );
+    }
+
+    public static function contentLayoutDraftNotFound(string $layoutId, string $draftId): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::CONTENT_LAYOUT_DRAFT_NOT_FOUND,
+            'Content layout "{{ layoutId }}" has no draft "{{ draftId }}".',
+            ['layoutId' => $layoutId, 'draftId' => $draftId]
+        );
+    }
+
+    public static function contentLayoutRevisionNotFound(string $layoutId, string $revisionId): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::CONTENT_LAYOUT_REVISION_NOT_FOUND,
+            'Content layout "{{ layoutId }}" has no revision "{{ revisionId }}".',
+            ['layoutId' => $layoutId, 'revisionId' => $revisionId]
+        );
+    }
+
+    public static function layoutPublishConflict(string $layoutId, string $draftId, string $liveRevisionId): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::LAYOUT_PUBLISH_CONFLICT,
+            'Content layout "{{ layoutId }}" went live as revision "{{ liveRevisionId }}" since draft "{{ draftId }}" was opened; publishing it would replace that state unseen. Open a new draft from the live revision.',
+            ['layoutId' => $layoutId, 'draftId' => $draftId, 'liveRevisionId' => $liveRevisionId]
         );
     }
 
@@ -1598,6 +1641,11 @@ class ContentSystemException extends HttpException
         );
 
         return new WriteConstraintViolationException(new ConstraintViolationList([$violation]), $writePath);
+    }
+
+    public static function layoutAdmissionRejection(ConstraintViolationList $violations, string $writePath): WriteConstraintViolationException
+    {
+        return new WriteConstraintViolationException($violations, $writePath);
     }
 
     public static function violationMessages(ConstraintViolationListInterface $violations): string

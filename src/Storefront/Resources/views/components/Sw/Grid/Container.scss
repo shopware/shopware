@@ -217,19 +217,23 @@
 /* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
 .sw-grid-container__item {
     display: grid;
+    // Without a fixed column, the wrapper grows as wide as its content.
+    // A wide element, such as a product slider, would then stick out of the grid.
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
+    // Aligns the element instead of the wrapper, so percentage widths keep the width of the grid area.
+    justify-self: stretch;
+    justify-items: inherit;
 
-    @each $breakpoint, $value in $grid-breakpoints {
-        @include media-breakpoint-only($breakpoint) {
-            &:has(> .grid-column.d-#{$breakpoint}-hidden) {
-                display: none;
-            }
-        }
+    // Prevent aligned elements from overflowing the grid.
+    :where(& > *) {
+        max-width: 100%;
     }
 
+    // `justify-items` has no `auto`, so it inherits the container alignment instead.
     @each $value in (auto, start, center, end, stretch, baseline) {
         &.align-self-#{$value} {
-            align-self: $value;
+            align-self: if($value == auto, inherit, $value);
         }
     }
 
@@ -249,7 +253,7 @@
 
             @each $value in (auto, start, center, end, stretch) {
                 &.justify-self-#{$breakpoint}-#{$value} {
-                    justify-self: $value;
+                    justify-self: if($value == auto, inherit, $value);
                 }
             }
         }

@@ -72,6 +72,20 @@ class AttachElementsTest extends TestCase
         ], $op->freshlyScaffolded());
     }
 
+    #[TestDox('reports only the last application when applied again, as a retried transaction does')]
+    public function testReapplyingReportsOnlyTheLastApplication(): void
+    {
+        $op = $this->op([new StoredElement('first', 'Sw:Block')], isNewScaffold: true);
+        $op->apply(new StoredTree([]));
+
+        $result = $op->apply(new StoredTree([]));
+
+        $expected = [$result->roots[0]->id];
+        static::assertSame($expected, $op->affected());
+        static::assertSame($expected, $op->created());
+        static::assertSame($expected, $op->freshlyScaffolded());
+    }
+
     #[TestDox('inserts every element at an explicit index, preserving their order')]
     public function testInsertsEveryElementAtIndexPreservingOrder(): void
     {
@@ -90,13 +104,32 @@ class AttachElementsTest extends TestCase
         static::assertSame('first', $children[2]->id);
     }
 
+    #[TestDox('inserts every element from a non-zero index on, between the existing children')]
+    public function testInsertsEveryElementFromANonZeroIndex(): void
+    {
+        $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
+            'content' => [new StoredElement('first', 'Sw:Card'), new StoredElement('last', 'Sw:Card')],
+        ])]);
+        $elements = [new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')];
+
+        $op = $this->op($elements, 'parent', 'content', 1);
+        $result = $op->apply($tree);
+
+        static::assertSame(
+            ['first', ...$op->created(), 'last'],
+            array_map(static fn (StoredElement $child): string => $child->id, $result->roots[0]->slots['content']),
+        );
+    }
+
     #[TestDox('leaves the tree untouched for an empty element list')]
     public function testEmptyListInsertsNothing(): void
     {
+        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')]);
         $op = $this->op([]);
-        $result = $op->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')]));
 
-        static::assertCount(1, $result->roots);
+        $result = $op->apply($tree);
+
+        static::assertSame($tree, $result);
         static::assertSame([], $op->affected());
     }
 

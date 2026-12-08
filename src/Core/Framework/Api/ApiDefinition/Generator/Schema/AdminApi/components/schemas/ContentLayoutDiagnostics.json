@@ -194,9 +194,21 @@
                         "description": "For a `loader` candidate, the data loader source (see `GET /api/_info/content-system-data-loaders.json`); `null` for a `parent`, `root` or `stored` candidate."
                     },
                     "configTemplate": {
-                        "type": ["object", "null"],
-                        "additionalProperties": true,
-                        "description": "For a `loader` candidate, the inferable loader configuration seed; `null` when none applies (including for a `stored` candidate)."
+                        "description": "For a `loader` candidate, the inferable loader configuration seed; `null` when none applies (including for a `stored` candidate). An empty template is serialized as `[]`.",
+                        "oneOf": [
+                            {
+                                "type": "array",
+                                "maxItems": 0,
+                                "description": "The empty config template, serialized as `[]`."
+                            },
+                            {
+                                "type": "object",
+                                "additionalProperties": true
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "configComplete": {
                         "type": ["boolean", "null"],

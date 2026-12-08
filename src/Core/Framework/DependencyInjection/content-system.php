@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutContextFactory;
@@ -14,7 +15,9 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RenderingSpecificationResolver
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Api\ContentDiagnoseController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentInlineMappingParseController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutDraftController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutMutationController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutWriteController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPageBuilder;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPayloadStore;
@@ -67,7 +70,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleO
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\ContentSystemLayoutProvisioner;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\LayoutPresetPayloadCompiler;
@@ -79,6 +84,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\CachedContentSy
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\ContentSystemLayoutPresetRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Serialization\LayoutPresetSpecificationSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\ContentSystemLayoutPresetValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
@@ -202,9 +209,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ValidatorInterface::class),
             service(DefinitionInstanceRegistry::class),
             service(StoredTreeCodec::class),
-            service(ViolationConstraintMapper::class),
-            service(LayoutWriteBoundary::class),
-            service(StoredTreeConstraints::class),
+            service(LayoutAdmission::class),
         ])
         ->tag('shopware.field_serializer');
 
@@ -254,6 +259,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutDefaultSeeder::class),
             service(StoredTreeStyleNormalizer::class),
             service(AttributionReconciler::class),
+            service(ViolationConstraintMapper::class),
+        ]);
+
+    // The well-formedness admission both layout write paths share: the DAL write in phases, a draft revision at once
+    $services->set(LayoutAdmission::class)
+        ->args([
+            service(StoredTreeCodec::class),
+            service(LayoutWriteBoundary::class),
+            service(StoredTreeConstraints::class),
+            service('validator'),
+            service(LayoutGate::class),
+            service(ViolationConstraintMapper::class),
         ]);
 
     // Content Data Loaders
@@ -857,6 +874,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(LayoutGate::class),
             service(ViolationConstraintMapper::class),
+            service(LayoutAdmission::class),
             service(RootSourceRegistry::class),
             service(WriteOutcome::class),
             service(StoredMappingValidator::class),
@@ -962,13 +980,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     // Persisted Layout Mutation (load by id, mutate, commit through the gates)
+    $services->set(LayoutRowLock::class)
+        ->args([
+            service(Connection::class),
+        ]);
+
     $services->set(PersistedLayoutMutator::class)
         ->args([
-            service('lock.factory'),
             service('content_layout.repository'),
             service(RootSourceRegistry::class),
             service(LayoutDiagnostics::class),
-            service(DefaultMappingSeeder::class),
+            service(MutationPipeline::class),
+            service(LayoutRevisionService::class),
         ]);
 
     // Layout provisioning from presets (default layouts on install and update)
@@ -981,8 +1004,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContentSystemBindingSpecificationRegistry::class),
             service(BindingApplicator::class),
             service(RootSourceRegistry::class),
-            service(StoredElementCodec::class),
-            service('content_layout.repository'),
+            service(LayoutRevisionService::class),
             service(DefinitionInstanceRegistry::class),
         ]);
 
@@ -998,5 +1020,38 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(BindingApplicator::class),
             service(PropertyMappingMutationFactory::class),
             service(StoredMappingInspector::class),
+        ]);
+
+    // Layout revision graph (drafts point into it, publishing moves the live pointer)
+    $services->set(LayoutRevisionStore::class)
+        ->args([
+            service(Connection::class),
+            service(StoredTreeCodec::class),
+        ]);
+
+    $services->set(LayoutRevisionService::class)
+        ->args([
+            service(LayoutRowLock::class),
+            service(LayoutRevisionStore::class),
+            service(LayoutAdmission::class),
+            service(StoredTreeCodec::class),
+            service('content_layout.repository'),
+            service(ClockInterface::class),
+            service(CacheInvalidator::class),
+        ]);
+
+    // Layout Draft Actions (Admin API)
+    $services->set(ContentLayoutDraftController::class)
+        ->public()
+        ->args([
+            service(LayoutRevisionService::class),
+            service(StoredTreeCodec::class),
+        ]);
+
+    $services->set(ContentLayoutWriteController::class)
+        ->public()
+        ->args([
+            service(LayoutRevisionService::class),
+            service(StoredTreeCodec::class),
         ]);
 };

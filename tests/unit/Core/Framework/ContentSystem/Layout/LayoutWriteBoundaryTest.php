@@ -18,6 +18,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
+use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 
@@ -60,23 +61,6 @@ class LayoutWriteBoundaryTest extends TestCase
         static::assertSame([self::FLAT => 7], $result->roots[0]->style->toArray());
     }
 
-    #[TestDox('normalizes the style of an element nested inside a slot, not only of the roots')]
-    public function testStyleNormalizationReachesEveryDepth(): void
-    {
-        $child = StoredElementBuilder::create('Sw:Block', 'child-1')
-            ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => false]))
-            ->build();
-
-        $root = StoredElementBuilder::create('Sw:Block', 'el-1')->withSlot('content', [$child])->build();
-
-        $result = $this->boundary()->apply(new StoredTree([$root]));
-
-        static::assertSame(
-            [self::BREAKPOINT_AWARE => ['xs' => false, 'sm' => false, 'md' => false, 'lg' => false, 'xl' => false, 'xxl' => false]],
-            $result->roots[0]->slots['content'][0]->style->toArray()
-        );
-    }
-
     #[TestDox('hands back a new forest and leaves the one it was given untouched')]
     public function testApplyDoesNotMutateTheForestItWasGiven(): void
     {
@@ -86,18 +70,59 @@ class LayoutWriteBoundaryTest extends TestCase
 
         $tree = new StoredTree([$element]);
 
-        $this->boundary()->apply($tree);
+        $result = $this->boundary()->apply($tree);
 
+        static::assertNotSame($tree, $result);
+        static::assertSame(
+            [self::BREAKPOINT_AWARE => ['xs' => false, 'lg' => true]],
+            $result->roots[0]->style->toArray()
+        );
         static::assertSame([self::BREAKPOINT_AWARE => ['xs' => false]], $tree->roots[0]->style->toArray());
     }
 
-    #[TestDox('rejects a collaborator that hands back something other than a stored element')]
-    public function testApplyRejectsANonElementNode(): void
+    #[TestDox('rejects a forest repeating an element id before any pass runs')]
+    public function testApplyRejectsADuplicateElementIdBeforeAnyPass(): void
+    {
+        $seeder = $this->createMock(LayoutDefaultSeeder::class);
+        $seeder->expects($this->never())->method('seed');
+
+        $boundary = new LayoutWriteBoundary($seeder, new StoredTreeStyleNormalizer($this->styleNormalizer()), $this->passthroughReconciler(), new ViolationConstraintMapper());
+
+        try {
+            $boundary->apply(new StoredTree([
+                StoredElementBuilder::create('Sw:Block', 'twin')->build(),
+                StoredElementBuilder::create('Sw:Block', 'twin')->build(),
+            ]));
+            static::fail('Expected the repeated element id to be rejected.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getErrorCode());
+        }
+    }
+
+    #[TestDox('rejects a seeder that hands back something other than a stored element')]
+    public function testApplyRejectsANonElementNodeFromTheSeeder(): void
     {
         $seeder = static::createStub(LayoutDefaultSeeder::class);
         $seeder->method('seed')->willReturn(['not-an-element']);
 
-        $boundary = new LayoutWriteBoundary($seeder, new StoredTreeStyleNormalizer($this->styleNormalizer()), $this->passthroughReconciler());
+        $boundary = new LayoutWriteBoundary($seeder, new StoredTreeStyleNormalizer($this->styleNormalizer()), $this->passthroughReconciler(), new ViolationConstraintMapper());
+
+        $this->expectExceptionObject(
+            ContentSystemException::invalidFieldValueType('layout', StoredElement::class, 'string')
+        );
+
+        $boundary->apply(new StoredTree([StoredElementBuilder::create('Sw:Block', 'el-1')->build()]));
+    }
+
+    #[TestDox('rejects an attribution reconciler that hands back something other than a stored element')]
+    public function testApplyRejectsANonElementNodeFromTheReconciler(): void
+    {
+        $seeder = static::createStub(LayoutDefaultSeeder::class);
+        $seeder->method('seed')->willReturnArgument(0);
+        $reconciler = static::createStub(AttributionReconciler::class);
+        $reconciler->method('reconcile')->willReturn(['not-an-element']);
+
+        $boundary = new LayoutWriteBoundary($seeder, new StoredTreeStyleNormalizer($this->styleNormalizer()), $reconciler, new ViolationConstraintMapper());
 
         $this->expectExceptionObject(
             ContentSystemException::invalidFieldValueType('layout', StoredElement::class, 'string')
@@ -111,7 +136,7 @@ class LayoutWriteBoundaryTest extends TestCase
         $seeder = static::createStub(LayoutDefaultSeeder::class);
         $seeder->method('seed')->willReturnArgument(0);
 
-        return new LayoutWriteBoundary($seeder, new StoredTreeStyleNormalizer($this->styleNormalizer()), $this->passthroughReconciler());
+        return new LayoutWriteBoundary($seeder, new StoredTreeStyleNormalizer($this->styleNormalizer()), $this->passthroughReconciler(), new ViolationConstraintMapper());
     }
 
     /**

@@ -3,106 +3,29 @@ import { isPropertyVisible } from '../element-settings.util';
 import { stringProperty } from './fixtures';
 
 describe('element settings field visibility', () => {
-    it('supports visibleWhen equals and notEquals operators', () => {
+    it.each([
+        { condition: { field: 'mode', equals: 'explicit' }, values: { mode: 'explicit' }, visible: true },
+        { condition: { field: 'mode', equals: 'explicit' }, values: { mode: 'auto-fit' }, visible: false },
+        { condition: { field: 'mode', notEquals: 'explicit' }, values: { mode: 'auto-fit' }, visible: true },
+        { condition: { field: 'mode', notEquals: 'explicit' }, values: { mode: 'explicit' }, visible: false },
+        { condition: { field: 'mode', in: ['auto-fit', 'auto-fill'] }, values: { mode: 'auto-fill' }, visible: true },
+        { condition: { field: 'mode', in: ['auto-fit', 'auto-fill'] }, values: { mode: 'explicit' }, visible: false },
+        { condition: { field: 'mode', notIn: ['explicit', 'max-content'] }, values: { mode: 'auto-fit' }, visible: true },
+        { condition: { field: 'mode', notIn: ['explicit', 'max-content'] }, values: { mode: 'explicit' }, visible: false },
+        { condition: { field: 'headline', isEmpty: true }, values: { headline: '' }, visible: true },
+        { condition: { field: 'headline', isEmpty: true }, values: { headline: 'Shopware' }, visible: false },
+        { condition: { field: 'headline', isNotEmpty: true }, values: { headline: 'Shopware' }, visible: true },
+        { condition: { field: 'headline', isNotEmpty: true }, values: { headline: '' }, visible: false },
+    ])('evaluates visibleWhen $condition against $values as visible: $visible', ({ condition, values, visible }) => {
         expect(
             isPropertyVisible(
                 {
                     ...stringProperty,
-                    adminUI: {
-                        visibleWhen: {
-                            field: 'mode',
-                            equals: 'explicit',
-                        },
-                    },
+                    adminUI: { visibleWhen: condition },
                 },
-                { mode: 'explicit' },
+                values,
             ),
-        ).toBe(true);
-
-        expect(
-            isPropertyVisible(
-                {
-                    ...stringProperty,
-                    adminUI: {
-                        visibleWhen: {
-                            field: 'mode',
-                            notEquals: 'explicit',
-                        },
-                    },
-                },
-                { mode: 'auto-fit' },
-            ),
-        ).toBe(true);
-    });
-
-    it('supports visibleWhen in and notIn operators', () => {
-        expect(
-            isPropertyVisible(
-                {
-                    ...stringProperty,
-                    adminUI: {
-                        visibleWhen: {
-                            field: 'mode',
-                            in: [
-                                'auto-fit',
-                                'auto-fill',
-                            ],
-                        },
-                    },
-                },
-                { mode: 'auto-fill' },
-            ),
-        ).toBe(true);
-
-        expect(
-            isPropertyVisible(
-                {
-                    ...stringProperty,
-                    adminUI: {
-                        visibleWhen: {
-                            field: 'mode',
-                            notIn: [
-                                'explicit',
-                                'max-content',
-                            ],
-                        },
-                    },
-                },
-                { mode: 'auto-fit' },
-            ),
-        ).toBe(true);
-    });
-
-    it('supports visibleWhen isEmpty and isNotEmpty operators', () => {
-        expect(
-            isPropertyVisible(
-                {
-                    ...stringProperty,
-                    adminUI: {
-                        visibleWhen: {
-                            field: 'headline',
-                            isEmpty: true,
-                        },
-                    },
-                },
-                { headline: '' },
-            ),
-        ).toBe(true);
-
-        expect(
-            isPropertyVisible(
-                {
-                    ...stringProperty,
-                    adminUI: {
-                        visibleWhen: {
-                            field: 'headline',
-                            isNotEmpty: true,
-                        },
-                    },
-                },
-                { headline: 'Shopware' },
-            ),
-        ).toBe(true);
+        ).toBe(visible);
     });
 
     it('applies AND semantics when visibleWhen is an array', () => {
@@ -167,7 +90,7 @@ describe('element settings field visibility', () => {
                         },
                     },
                 } as ContentSystemElementTypeProperty,
-                { mode: 'explicit' },
+                { mode: 'auto-fit' },
             ),
         ).toBe(true);
 
@@ -183,7 +106,7 @@ describe('element settings field visibility', () => {
                         },
                     },
                 },
-                { mode: 'explicit' },
+                { mode: 'auto-fit' },
             ),
         ).toBe(true);
     });

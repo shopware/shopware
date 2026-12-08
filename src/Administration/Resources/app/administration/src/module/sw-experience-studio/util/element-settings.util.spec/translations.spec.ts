@@ -159,6 +159,10 @@ describe('element settings translations', () => {
             'a list',
             ['Hello'],
         ],
+        [
+            'an empty language map',
+            {},
+        ],
     ])('throws when resolving %s instead of a language map', (_label, value) => {
         expect(() => resolveTranslatableEntry(value, FRENCH_LANGUAGE_ID)).toThrow(
             /must be undefined or a non-empty language map of primitive values/,
@@ -256,6 +260,10 @@ describe('element settings translations', () => {
         [
             'null',
             null,
+        ],
+        [
+            'an empty language map',
+            {},
         ],
     ])('throws when writing over %s instead of a language map', (_label, current) => {
         expect(() => withLanguageEntry(current, ANCHOR_LANGUAGE_ID, 'Hello again')).toThrow(

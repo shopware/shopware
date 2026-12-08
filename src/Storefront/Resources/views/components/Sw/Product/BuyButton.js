@@ -39,39 +39,26 @@ export default class BuyButton extends ShopwareComponent {
         Shopware.on('BuyButton:Enable', this.onEnable);
     }
 
-    onFormSubmit(event) {
+    async onFormSubmit(event) {
         event.preventDefault();
 
         if (this.disabled || this.isSubmitting) {
             return;
         }
 
-        const data = Shopware.emitCancelableInterception('BuyButton:PreSubmit', {
-            productId: this.options.productId,
-            form: this.el,
-            requestUrl: this.el.getAttribute('action'),
-            formData: Shopware.serializeForm(this.el),
-        });
-
-        if (!data) {
-            return;
-        }
-
-        if (data.tasks.length === 0) {
-            this.submit(data);
-            return;
-        }
-
-        void this.submitAfterTasks(data);
-    }
-
-    async submitAfterTasks(data) {
         this.isSubmitting = true;
 
         try {
-            await Promise.all(data.tasks);
+            const data = await Shopware.awaitCancelableInterception('BuyButton:PreSubmit', {
+                productId: this.options.productId,
+                form: this.el,
+                requestUrl: this.el.getAttribute('action'),
+                formData: Shopware.serializeForm(this.el),
+            });
 
-            this.submit(data);
+            if (data) {
+                this.submit(data);
+            }
         } catch (error) {
             console.error('[Sw:Product:BuyButton]: A pre-submit task failed, the product was not added.', error);
         } finally {

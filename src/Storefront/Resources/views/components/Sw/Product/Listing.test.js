@@ -89,7 +89,7 @@ describe('Sw:Product:Listing', () => {
         listener('Pagination:Change')({ elementId: 'listing', page: 2 });
 
         await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-        expect(Shopware.emitCancelableInterception).toHaveBeenCalledWith('Listing:PreLoad', expect.objectContaining({ elementId: 'listing' }));
+        expect(Shopware.awaitCancelableInterception).toHaveBeenCalledWith('Listing:PreLoad', expect.objectContaining({ elementId: 'listing' }));
         expect(requestedParams(fetchMock)).toEqual({ elementId: 'listing', order: 'name-asc', p: '2', campaign: 'winter' });
         expect(pushState.mock.calls[0][2]).not.toContain('campaign');
     });

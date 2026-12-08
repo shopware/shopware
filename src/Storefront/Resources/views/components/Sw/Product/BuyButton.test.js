@@ -33,6 +33,11 @@ function submit() {
     document.getElementById('product-buy-form-1').dispatchEvent(new Event('submit', { cancelable: true }));
 }
 
+/** The submit waits for the pre-submit interception, so the cart opens after the current task. */
+async function submitted() {
+    await vi.waitFor(() => expect(window.PluginManager.callPluginMethod).toHaveBeenCalled());
+}
+
 describe('Sw:Product:BuyButton', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -69,26 +74,28 @@ describe('Sw:Product:BuyButton', () => {
         component.destroy();
     });
 
-    it('opens the off-canvas cart on submit and stops after destroy', () => {
-        document.body.innerHTML = formMarkup;
-        const component = createComponent();
-        const form = document.getElementById('product-buy-form-1');
-
-        form.dispatchEvent(new Event('submit', { cancelable: true }));
-        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
-
-        component.destroy();
-        form.dispatchEvent(new Event('submit', { cancelable: true }));
-        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
-    });
-
-    it('passes the product and its form to the pre-submit interception', () => {
+    it('opens the off-canvas cart on submit and stops after destroy', async () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();
 
         submit();
+        await submitted();
 
-        expect(Shopware.emitCancelableInterception).toHaveBeenCalledWith('BuyButton:PreSubmit', expect.objectContaining({
+        component.destroy();
+        submit();
+        await Promise.resolve();
+
+        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes the product and its form to the pre-submit interception', async () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+
+        submit();
+        await submitted();
+
+        expect(Shopware.awaitCancelableInterception).toHaveBeenCalledWith('BuyButton:PreSubmit', expect.objectContaining({
             productId: '1',
             form: document.getElementById('product-buy-form-1'),
             requestUrl: '/checkout/line-item/add',
@@ -96,34 +103,30 @@ describe('Sw:Product:BuyButton', () => {
         component.destroy();
     });
 
-    it('stops the submit when an interceptor cancels it', () => {
+    it('stops the submit when an interceptor cancels it', async () => {
+        const error = vi.spyOn(console, 'error');
         document.body.innerHTML = formMarkup;
         const component = createComponent();
         cancelInterception('BuyButton:PreSubmit');
-        // A listener that throws submits nothing either, so the test also has to see that nothing was thrown.
-        const errors = [];
-        const onError = (event) => {
-            errors.push(event.error);
-            event.preventDefault();
-        };
-        window.addEventListener('error', onError);
 
         submit();
+        await vi.waitFor(() => expect(component.isSubmitting).toBe(false));
 
-        window.removeEventListener('error', onError);
-        expect(errors).toEqual([]);
+        // A submit that fails submits nothing either, so the test also has to see that nothing failed.
+        expect(error).not.toHaveBeenCalled();
         expect(Shopware.emit).not.toHaveBeenCalledWith('BuyButton:Submit', expect.anything());
         expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
         component.destroy();
     });
 
-    it('reports the submit together with the product and its request', () => {
+    it('reports the submit together with the product and its request', async () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();
         const formData = new FormData();
         Shopware.serializeForm.mockReturnValueOnce(formData);
 
         submit();
+        await submitted();
 
         expect(Shopware.emit).toHaveBeenCalledWith('BuyButton:Submit', {
             productId: '1',
@@ -154,7 +157,8 @@ describe('Sw:Product:BuyButton', () => {
 
         task.resolve();
 
-        await vi.waitFor(() => expect(window.PluginManager.callPluginMethod).toHaveBeenCalledOnce());
+        await submitted();
+        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledOnce();
         expect(formData.get('configurationId')).toBe('c1');
         expect(Shopware.emitInterception).toHaveBeenCalledOnce();
         component.destroy();
@@ -175,38 +179,41 @@ describe('Sw:Product:BuyButton', () => {
         resetInterceptions();
         submit();
 
+        await submitted();
         expect(window.PluginManager.callPluginMethod).toHaveBeenCalledOnce();
         component.destroy();
     });
 
-    it('hides and blocks the buy action of its product while it is disabled', () => {
+    it('hides and blocks the buy action of its product while it is disabled', async () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();
         const form = document.getElementById('product-buy-form-1');
 
         listener('BuyButton:Disable')({ productId: '1' });
         submit();
+        await Promise.resolve();
 
         expect(form.classList.contains('d-none')).toBe(true);
         expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
 
         listener('BuyButton:Enable')({ productId: '1' });
         submit();
+        await submitted();
 
         expect(form.classList.contains('d-none')).toBe(false);
         expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
         component.destroy();
     });
 
-    it('ignores disabling another product', () => {
+    it('ignores disabling another product', async () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();
 
         listener('BuyButton:Disable')({ productId: '2' });
         submit();
+        await submitted();
 
         expect(document.getElementById('product-buy-form-1').classList.contains('d-none')).toBe(false);
-        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
         component.destroy();
     });
 

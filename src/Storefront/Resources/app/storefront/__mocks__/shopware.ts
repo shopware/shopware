@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import emitCancelableInterception from '../src/component-system/cancelable-interception';
+import emitCancelableInterception, { awaitCancelableInterception } from '../src/component-system/cancelable-interception';
 
 export class ShopwareComponent {
     static options: Record<string, unknown> = {};
@@ -33,9 +33,12 @@ export const Shopware = {
     on: vi.fn(),
     off: vi.fn(),
     emitInterception,
-    // The real implementation on top of the `emitInterception` mock, so tests intercept through that one mock.
+    // The real implementations on top of the `emitInterception` mock, so tests intercept through that one mock.
     emitCancelableInterception: vi.fn().mockImplementation((eventName: string, payload: Record<string, unknown>) => (
         emitCancelableInterception(emitInterception, eventName, payload)
+    )),
+    awaitCancelableInterception: vi.fn().mockImplementation((eventName: string, payload: Record<string, unknown>) => (
+        awaitCancelableInterception(emitInterception, eventName, payload)
     )),
     intercept: vi.fn(),
     removeInterceptor: vi.fn(),

@@ -300,6 +300,53 @@ describe('Shopware runtime component lifecycle', () => {
         expect(result?.requestUrl).toBe('/changed');
     });
 
+    it('resolves an awaited cancelable interception once the tasks of the interceptors changed the data', async () => {
+        let finishTask = (): void => {};
+        Shopware.intercept('runtime:interceptor', (payload) => {
+            (payload.tasks as Promise<unknown>[]).push(new Promise<void>((resolve) => {
+                finishTask = resolve;
+            }).then(() => {
+                payload.requestUrl = '/changed';
+            }));
+
+            return payload;
+        });
+        const resolved = vi.fn();
+
+        const result = Shopware.awaitCancelableInterception('runtime:interceptor', { requestUrl: '/original' }).then(resolved);
+        await Promise.resolve();
+
+        expect(resolved).not.toHaveBeenCalled();
+
+        finishTask();
+        await result;
+
+        expect(resolved).toHaveBeenCalledWith(expect.objectContaining({ requestUrl: '/changed' }));
+    });
+
+    it('resolves an awaited cancelable interception with null when an interceptor cancels it', async () => {
+        Shopware.intercept('runtime:interceptor', (payload) => ({ ...payload, cancel: true }));
+
+        await expect(Shopware.awaitCancelableInterception('runtime:interceptor', { productId: 'product' })).resolves.toBeNull();
+    });
+
+    it('rejects an awaited cancelable interception when a task fails', async () => {
+        const failure = new Error('task failed');
+        Shopware.intercept('runtime:interceptor', (payload) => {
+            (payload.tasks as Promise<unknown>[]).push(Promise.reject(failure));
+
+            return payload;
+        });
+
+        await expect(Shopware.awaitCancelableInterception('runtime:interceptor', { productId: 'product' })).rejects.toBe(failure);
+    });
+
+    it('rejects an awaited cancelable interception whose tasks an interceptor replaced instead of pushing onto them', async () => {
+        Shopware.intercept('runtime:interceptor', (payload) => ({ ...payload, tasks: Promise.resolve() }));
+
+        await expect(Shopware.awaitCancelableInterception('runtime:interceptor', { productId: 'product' })).rejects.toThrow(TypeError);
+    });
+
     it('emits queued events asynchronously', async () => {
         const listener = vi.fn();
         Shopware.on('runtime:queued', listener);

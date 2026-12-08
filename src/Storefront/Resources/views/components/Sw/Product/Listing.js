@@ -161,21 +161,20 @@ export default class ProductListing extends ShopwareComponent {
     async fetchListing() {
         const elementId = this.options.elementId;
         const requestedState = new URLSearchParams(this.activeParams).toString();
-        const data = Shopware.emitCancelableInterception('Listing:PreLoad', {
-            elementId,
-            params: { ...this.activeParams },
-        });
-
-        if (!data) {
-            // An older load still in flight returns at its stale-state check and leaves the loading state to this one.
-            this.el.classList.remove('is--loading');
-            return;
-        }
 
         this.el.classList.add('is--loading');
 
         try {
-            await Promise.all(data.tasks);
+            const data = await Shopware.awaitCancelableInterception('Listing:PreLoad', {
+                elementId,
+                params: { ...this.activeParams },
+            });
+
+            if (!data) {
+                // An older load still in flight returns at its stale-state check and leaves the loading state to this one.
+                this.el.classList.remove('is--loading');
+                return;
+            }
 
             // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
             const url = new URL(this.options.contentUrl, window.location.origin);

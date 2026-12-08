@@ -280,7 +280,7 @@ Messages between components go over this event system. `window.Shopware` is an `
 
 In addition to the normal asynchronous events, there is a separate event type which expects a return value that gets further processed within the component. These events make it even easier to extend a components logic and offers a bunch of different use cases, like manipulating request data before it gets send.
 
-For example the BuyButton component offers an event `BuyButton:PreSubmit` which is interceptable, as it is called via `emitCancelableInterception()`. It is triggered when a user clicks the buy button of a product.
+For example the BuyButton component offers an event `BuyButton:PreSubmit` which is interceptable, as it is called via `awaitCancelableInterception()`. It is triggered when a user clicks the buy button of a product.
 
 ```javascript
 // BuyButton.js
@@ -289,10 +289,10 @@ export default class BuyButton extends ShopwareComponent {
 
     // ...
 
-    onFormSubmit(event) {
+    async onFormSubmit(event) {
         event.preventDefault();
 
-        const data = window.Shopware.emitCancelableInterception('BuyButton:PreSubmit', {
+        const data = await window.Shopware.awaitCancelableInterception('BuyButton:PreSubmit', {
             productId: this.options.productId,
             form: this.el,
             requestUrl: this.el.getAttribute('action'),
@@ -303,12 +303,13 @@ export default class BuyButton extends ShopwareComponent {
             return;
         }
 
-        // Waits for `data.tasks`, then sends `data.formData` to `data.requestUrl`.
+        // Sends `data.formData` to `data.requestUrl`.
     }
 }
 ```
 
-`emitCancelableInterception()` is the variant of `emitInterception()` for events before a request or a navigation, see the [Event Conventions](#event-conventions).
+`awaitCancelableInterception()` is the variant of `emitInterception()` for events before a request or a navigation, see the [Event Conventions](#event-conventions).
+It resolves after the tasks of the interceptors finished, and rejects when one of them fails.
 
 You can see that the event `BuyButton:PreSubmit` offers the opportunity to manipulate the `formData` before it gets sent. From any other script you can intercept this event and work with the arguments send via the event.
 
@@ -413,7 +414,9 @@ The events of the core components follow these conventions, and the events of yo
 - **Interceptions before a request or a navigation offer `cancel` and `tasks`.**
   Set `cancel` to `true` to stop the request, for example to replace it with your own.
   Push promises onto `tasks` to finish asynchronous work first; a rejected task stops the request.
-  Emit them with `emitCancelableInterception()`, which adds both and returns `null` when an interceptor cancels.
+  Emit them with `awaitCancelableInterception()`, which adds both, waits for the tasks and resolves `null` when an interceptor cancels.
+  Use `emitCancelableInterception()` when the component has to decide before the tasks finish, as `Sw:Form` does to keep the native submit of the browser;
+  it returns the data at once, and the component waits for `Promise.all(data.tasks)` itself.
   Interceptions that only change a value, such as `Pagination:PreChange` and `Form:BeforeRequest`, offer neither.
 
 ### Events of the Product Elements
@@ -571,4 +574,5 @@ class ReactiveComponent extends ShopwareComponent {
 | `removeInterceptor(eventName, callback)` | Remove an interceptor registered with `intercept()` |
 | `emitInterception(eventName, ...args)` | Emit an interceptable event |
 | `emitCancelableInterception(eventName, data)` | Emit an interceptable event with `cancel` and `tasks` before a request or a navigation; returns `null` when cancelled |
+| `awaitCancelableInterception(eventName, data)` | Like `emitCancelableInterception()`, and waits for the tasks; resolves `null` when cancelled and rejects when a task fails |
 | `callMethod(name, methodName, ...args)` | Call a method on all instances of a component |

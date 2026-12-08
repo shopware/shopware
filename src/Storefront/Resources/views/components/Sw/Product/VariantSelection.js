@@ -75,7 +75,7 @@ export default class VariantSelection extends ShopwareComponent {
             const { url } = await response.json();
             const productId = this.options.productId;
 
-            const data = Shopware.emitCancelableInterception('VariantSelection:PreChange', {
+            const data = await Shopware.awaitCancelableInterception('VariantSelection:PreChange', {
                 productId,
                 switched,
                 options,
@@ -86,8 +86,6 @@ export default class VariantSelection extends ShopwareComponent {
                 PageLoadingIndicatorUtil.remove();
                 return;
             }
-
-            await Promise.all(data.tasks);
 
             Shopware.emit('VariantSelection:Change', { productId, switched, options, url: data.url });
 

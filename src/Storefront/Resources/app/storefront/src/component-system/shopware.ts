@@ -1,6 +1,9 @@
 import { EventEmitter } from 'events';
 import type ShopwareComponent from './component';
-import emitCancelableInterception, { type CancelableInterceptionData } from './cancelable-interception';
+import emitCancelableInterception, {
+    awaitCancelableInterception,
+    type CancelableInterceptionData,
+} from './cancelable-interception';
 
 declare global {
     interface Window {
@@ -327,6 +330,21 @@ class Shopware extends EventEmitter {
      */
     public emitCancelableInterception(eventName: string, data: Record<string, unknown>): CancelableInterceptionData | null {
         return emitCancelableInterception(this.emitInterception.bind(this), eventName, data);
+    }
+
+    /**
+     * Emit an interceptable event before a request or a navigation like `emitCancelableInterception()`,
+     * and wait for the tasks of the interceptors.
+     *
+     * Use `emitCancelableInterception()` instead when the component has to decide before the tasks finish.
+     *
+     * @param eventName - The name of the event.
+     * @param data - The event data passed via the event, without `cancel` and `tasks`.
+     * @returns The intercepted data once the tasks finished, or `null` when an interceptor cancelled it.
+     *          It rejects when a task fails.
+     */
+    public awaitCancelableInterception(eventName: string, data: Record<string, unknown>): Promise<CancelableInterceptionData | null> {
+        return awaitCancelableInterception(this.emitInterception.bind(this), eventName, data);
     }
 
     /**

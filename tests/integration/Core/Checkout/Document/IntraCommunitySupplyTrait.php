@@ -138,8 +138,7 @@ trait IntraCommunitySupplyTrait
         $this->context = Context::createDefaultContext();
         $this->ids = new IdsCollection();
 
-        // Without a seller country the shop supplies from the sales channel's default country, Germany
-        static::getContainer()->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, null);
+        static::getContainer()->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, $this->getCountryId('DE'));
 
         $companyTax = ['enabled' => true, 'amount' => 0, 'currencyId' => Defaults::CURRENCY];
         static::getContainer()->get('country.repository')->update([

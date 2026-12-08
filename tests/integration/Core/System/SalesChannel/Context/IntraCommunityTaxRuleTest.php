@@ -165,7 +165,7 @@ class IntraCommunityTaxRuleTest extends TestCase
         static::assertSame($this->countryIds['FR'], $context->getShippingLocation()->getCountry()->getId());
     }
 
-    public function testMissingSellerCountryFallsBackToSalesChannelDefaultCountry(): void
+    public function testMissingSellerCountryKeepsTheDeliveryCountrysTaxRule(): void
     {
         static::getContainer()->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, null);
         $this->customerRepository->update([[
@@ -175,7 +175,7 @@ class IntraCommunityTaxRuleTest extends TestCase
 
         $context = $this->createContext();
 
-        static::assertSame(19.0, $context->buildTaxRules($this->taxId)->first()?->getTaxRate());
+        static::assertSame(20.0, $context->buildTaxRules($this->taxId)->first()?->getTaxRate());
         static::assertSame(CartPrice::TAX_STATE_GROSS, $context->getTaxState());
         static::assertSame($this->countryIds['FR'], $context->getShippingLocation()->getCountry()->getId());
     }

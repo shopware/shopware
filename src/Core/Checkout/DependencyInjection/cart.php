@@ -408,7 +408,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(VatIdPatternProvider::class),
             service(SystemConfigService::class),
-            service('country.repository'),
             service(ExtensionDispatcher::class),
             service('order_line_item.repository'),
         ])

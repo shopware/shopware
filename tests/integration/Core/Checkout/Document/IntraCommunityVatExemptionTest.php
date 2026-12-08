@@ -321,20 +321,20 @@ class IntraCommunityVatExemptionTest extends TestCase
         static::assertTrue($this->getV2InvoiceNote($orderId));
     }
 
-    public function testAShopWithoutASellerCountrySuppliesFromTheSalesChannelsDefaultCountry(): void
+    public function testAShopWithoutASellerCountryKeepsTheOrderTaxedAndTheNoteOff(): void
     {
-        // The test sales channel's default country is Germany, which stands in for the missing setting
+        // Germany, the test sales channel's default country, does not stand in for the missing setting
         $this->sellFrom(null);
 
         $this->salesChannelContext = $this->createSalesChannelContext();
 
         $cart = $this->generateDemoCartWithTaxes([19]);
-        static::assertSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
+        static::assertNotSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
 
         $orderId = $this->persistCart($cart);
         $this->generateInvoice($orderId);
 
-        static::assertStringContainsString(
+        static::assertStringNotContainsString(
             self::INTRA_COMMUNITY_NOTE,
             $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
         );
@@ -589,8 +589,7 @@ class IntraCommunityVatExemptionTest extends TestCase
     }
 
     /**
-     * @param string|null $iso null for a shop that has not configured its member state yet, which then supplies
-     *                         from its sales channel's default country
+     * @param string|null $iso null for a shop that has not configured its member state yet
      */
     private function sellFrom(?string $iso): void
     {

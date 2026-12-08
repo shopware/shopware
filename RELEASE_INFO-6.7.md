@@ -189,8 +189,8 @@ To get fresh files for an existing document, generate a new document instead of 
 ### Company tax exemption accepts VAT IDs from other EU member states
 
 The new *Shop owner's country* setting in Settings > Basic information (`core.basicInformation.sellerCountryId`, per sales channel) names the EU member state the goods are dispatched from.
-When it is empty, the sales channel's default country is used.
-If it lies outside the EU, the exemption works as before.
+While it is empty or lies outside the EU, the exemption works as before.
+Administrators allowed to change the system settings see a one-time notification after the update that asks them to set it.
 
 For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
 
@@ -215,11 +215,6 @@ The VAT ID is printed even with *Display customer VAT ID* off.
 The *"intra-Community delivery" label* document setting switches both notes.
 The ZUGFeRD and XRechnung XML of these documents uses VAT category `AE` with the exemption reason code `VATEX-EU-AE` and the text "Reverse charge", and contains the customer's VAT ID, also with the *"intra-Community delivery" label* setting off.
 It keeps VAT category `Z` as before if the document settings have no *VAT-ID* or if none of the VAT IDs saved on the order starts with the code of an EU member state.
-
-The setting applies right after the update.
-Shops whose sales channel default country is not the country they ship from, for example an Austrian sales channel of a shop shipping from Germany, have to set it.
-Until then, B2B deliveries into Austria through that channel are taxed as domestic supplies, and a German VAT ID counts as foreign.
-Administrators allowed to change the system settings see a one-time notification after the update.
 
 Limitations:
 

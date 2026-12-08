@@ -116,7 +116,6 @@ class IntraCommunityTaxResolverTest extends TestCase
         $this->resolver = new IntraCommunityTaxResolver(
             new VatIdPatternProvider(new StaticEntityRepository([$euCountries])),
             $this->systemConfig,
-            StaticEntityRepository::of(CountryCollection::class, [[self::DE_ID]]),
             new ExtensionDispatcher($this->dispatcher),
             $this->orderLineItemRepository,
         );
@@ -229,6 +228,7 @@ class IntraCommunityTaxResolverTest extends TestCase
         yield 'billing country without Tax-free (B2B)' => [self::business(null), self::FR_ID, false, self::DE_ID, true];
         yield 'billing country outside the EU' => [self::business(null), self::CH_ID, true, self::DE_ID, true];
         yield 'seller outside the EU' => [self::business(null), self::FR_ID, true, self::CH_ID, false];
+        yield 'seller country not set' => [self::business(null), self::FR_ID, true, '', false];
         yield 'private customer' => [$private, self::FR_ID, true, self::DE_ID, false];
         yield 'missing customer, for example of an order whose customer was deleted' => [null, self::FR_ID, true, self::DE_ID, false];
     }
@@ -242,7 +242,7 @@ class IntraCommunityTaxResolverTest extends TestCase
         static::assertSame(self::FR_ID, $this->resolver->getTaxCountryId(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID));
     }
 
-    public function testConfiguredSellerOverridesTheSalesChannelDefault(): void
+    public function testConfiguredSellerCountryNamesTheSellersMemberState(): void
     {
         $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, self::NL_ID);
         $country = $this->country(self::FR_ID);
@@ -251,13 +251,12 @@ class IntraCommunityTaxResolverTest extends TestCase
         static::assertSame(self::NL_ID, $this->resolver->getTaxCountryId(self::business([self::FOREIGN_VAT]), $country, self::CHANNEL_ID));
     }
 
-    public function testMissingSellerConfigurationUsesTheSalesChannelDefault(): void
+    public function testAnEmptySellerCountryLeavesTheSellersMemberStateUnknown(): void
     {
         $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, '');
-        $country = $this->country(self::FR_ID);
 
-        static::assertSame(self::DE_ID, $this->resolver->getTaxCountryId(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID));
-        static::assertFalse($this->resolver->isExempt(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID));
+        static::assertTrue($this->resolver->isExempt(self::business([self::SELLER_VAT]), $this->country(self::DE_ID), self::CHANNEL_ID));
+        static::assertSame(self::FR_ID, $this->resolver->getTaxCountryId(self::business([self::SELLER_VAT]), $this->country(self::FR_ID), self::CHANNEL_ID));
     }
 
     public function testAnUppercaseSellerCountryIdStillNamesTheSellersMemberState(): void
@@ -276,7 +275,6 @@ class IntraCommunityTaxResolverTest extends TestCase
         $resolver = new IntraCommunityTaxResolver(
             new VatIdPatternProvider(new StaticEntityRepository([$this->countries->filter(static fn (CountryEntity $country) => $country->getIsEu())])),
             $systemConfig,
-            StaticEntityRepository::of(CountryCollection::class),
             new ExtensionDispatcher(new EventDispatcher()),
             StaticEntityRepository::of(OrderLineItemCollection::class),
         );
@@ -284,29 +282,6 @@ class IntraCommunityTaxResolverTest extends TestCase
 
         static::assertFalse($resolver->isExempt(self::business([self::FOREIGN_VAT]), $country, ''));
         static::assertSame(self::FR_ID, $resolver->getTaxCountryId(self::business([self::SELLER_VAT]), $country, ''));
-    }
-
-    public function testTheSalesChannelsDefaultCountryIsReadOncePerSalesChannelUntilReset(): void
-    {
-        $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, '');
-        $countryRepository = StaticEntityRepository::of(CountryCollection::class, [[self::DE_ID], [self::DE_ID]]);
-        $resolver = new IntraCommunityTaxResolver(
-            new VatIdPatternProvider(new StaticEntityRepository([$this->countries->filter(static fn (CountryEntity $country) => $country->getIsEu())])),
-            $this->systemConfig,
-            $countryRepository,
-            new ExtensionDispatcher(new EventDispatcher()),
-            StaticEntityRepository::of(OrderLineItemCollection::class),
-        );
-        $country = $this->country(self::FR_ID);
-
-        // The context factory and the cart ask several times per request
-        $resolver->getTaxCountryId(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID);
-        $resolver->isExempt(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID);
-        static::assertCount(1, $countryRepository->searchedCriteria);
-
-        $resolver->reset();
-        $resolver->isExempt(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID);
-        static::assertCount(2, $countryRepository->searchedCriteria);
     }
 
     public function testUnknownSellerDoesNotGrantAnIntraCommunityExemption(): void

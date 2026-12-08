@@ -1,6 +1,7 @@
 # Domain Label Catalogue
 
 Suggested labels MUST come from this list — every entry below exists as a real label on `shopware/shopware`. **Use 1–2 labels.** When picking, prefer the primary surface area where the user observes the bug.
+This limit is for issue triage. The pull request labeler suggests every domain that has at least half the weight of the top one, so a change across several domains reaches each of them.
 
 > **Maintainer note:** the machine-readable rules live in `.github/domains.json`: the label set, the package-key → label mapping, the path rules and the component rules.
 > The triage validators, the nightly failure report and the pull request labeler (`.github/workflows/01-pr-domain-labeler.yml`) read that file.

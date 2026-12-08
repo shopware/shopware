@@ -97,6 +97,8 @@ test('tests and tooling weigh less than product code', () => {
     assert.equal(voteOf({ path: 'tests/unit/Core/ATest.php', packageKey: 'framework' }, config)?.weight, 1);
     assert.equal(voteOf({ path: `${ADMIN}/module/sw-product/a.spec.js`, packageKey: 'inventory' }, config)?.weight, 1);
     assert.equal(voteOf({ path: '.github/workflows/php.yml', packageKey: null }, config)?.weight, 1);
+    assert.equal(voteOf({ path: 'src/Core/Content/Test/Product/A.php', packageKey: 'inventory' }, config)?.weight, 1);
+    assert.equal(voteOf({ path: `${STOREFRONT}/app/storefront/build/a.test.ts`, packageKey: null }, config)?.weight, 1);
     assert.equal(
         voteOf({ path: 'tests/acceptance/tests/A.spec.ts', packageKey: null }, config)?.label,
         'domain/quality-ops',

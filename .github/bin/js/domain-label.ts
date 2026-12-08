@@ -120,7 +120,13 @@ export function markerSources(path: string): string[] {
 }
 
 export function isTestFile(path: string): boolean {
-    return path.startsWith('tests/') || path.includes('.spec.') || path.includes('/test/');
+    return (
+        path.startsWith('tests/') ||
+        path.includes('.spec.') ||
+        path.includes('.test.') ||
+        path.includes('/test/') ||
+        path.includes('/Test/')
+    );
 }
 
 export type ChangedFile = { path: string; packageKey: string | null };
@@ -301,11 +307,13 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
 
     const contents = new Map<string, Promise<string | null>>();
     let requests = 0;
+    let refused = false;
     const read = (path: string, ref: string): Promise<string | null> => {
         const key = `${ref}:${path}`;
         let content = contents.get(key);
         if (!content) {
             if (requests >= MAX_CONTENT_REQUESTS) {
+                refused = true;
                 return Promise.resolve(null);
             }
             requests++;
@@ -350,8 +358,8 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
             : `suggests nothing, ${prediction.reason}`;
     const message = `#${pullRequest.number}: ${apply ? '' : '[dry run] '}${outcome} (votes ${JSON.stringify(prediction.votes)})`;
     core.info(message);
-    if (requests >= MAX_CONTENT_REQUESTS) {
-        core.info(`Read the markers of the first ${MAX_CONTENT_REQUESTS} files only.`);
+    if (refused) {
+        core.info(`Stopped reading markers after ${MAX_CONTENT_REQUESTS} requests; later files voted by path only.`);
     }
     await core.summary.addRaw(message, true).write();
 

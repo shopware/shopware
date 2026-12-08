@@ -49,16 +49,19 @@ digraph base_adoption {
 
 - Head: the checked-out branch unless the user names another.
 - Base: the user's value, else the base branch of the head's open pull request (`gh pr view --json baseRefName`), else the repository default branch.
-- Run `git fetch origin <head> <base>`.
+- Read each ref name before a command uses it.
+  When a name contains a character other than letters, digits, `.`, `_`, `/` and `-`, stop and report the name.
+- Single-quote every ref in every command of this skill and of `references/MERGE.md`.
+- Run `git fetch origin '<head>' '<base>'`.
 
 ### Stale checkout
 
-When `git rev-parse <head>` differs from `git rev-parse origin/<head>`, stop and tell the user the local head is not the remote head.
+When `git rev-parse '<head>'` differs from `git rev-parse 'origin/<head>'`, stop and tell the user the local head is not the remote head.
 
 ### Run run.sh, read the JSON
 
-Run `.agents/skills/sw-base-adoption/scripts/run.sh --base origin/<base>`.
-Add `--head <ref>` for a head other than `HEAD`, `--merge <sha>` to audit that merge commit, `--since <sha>` to start the range at that ancestor of the range end, and `--out <dir>` to write into that directory instead of a temporary one.
+Run `.agents/skills/sw-base-adoption/scripts/run.sh --base 'origin/<base>'`.
+Add `--head '<ref>'` for a head other than `HEAD`, `--merge '<sha>'` to audit that merge commit, `--since '<sha>'` to start the range at that ancestor of the range end, and `--out '<dir>'` to write into that directory instead of a temporary one.
 Read the `base-adoption-input.json` whose path it prints, using these keys:
 
 - `scope`: `mode` (`pending`, `merge`, `last-merge`, `noop`), `head`, `base`, `merge`, `range_from`, `range_to`, `commit_count`, `owned_count`, `trial_merge`; `conflicts`; `owned_files`.

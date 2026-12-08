@@ -5,9 +5,9 @@ Pushing, opening or closing a pull request and deleting a remote branch each nee
 
 ## Merge
 
-1. Pick a merge branch name and check with `git ls-remote --heads origin <name>` that it is unused.
-2. Create the merge branch from `origin/<head>`, never merge directly on the shared branch.
-3. Run `git merge --no-ff origin/<base>` with the subject `Merge branch '<base>' into <head>` and no body.
+1. Pick a merge branch name and check with `git ls-remote --heads origin '<name>'` that it is unused.
+2. Create the merge branch from `'origin/<head>'`, never merge directly on the shared branch.
+3. Run `git merge --no-ff 'origin/<base>'` with the subject `Merge branch '<base>' into <head>` and no body.
 4. In a conflicted hunk, keep the branch's side where the base's change reverses a decision documented on the branch, and list what was dropped.
 5. Add the `required-for-green` adaptations to the merge commit.
    Keep `adoption` findings out of it.

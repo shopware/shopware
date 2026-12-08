@@ -445,6 +445,7 @@
       "labelDocumentDate": "Date",
       "labelDeliveryDate": "Delivery date",
       "labelDocumentNumber": "Number",
+      "hintTestOrderDocumentNumber": "Test orders get TEST numbers derived from the order number.",
       "labelDocumentStornoNumber": "Cancellation number",
       "labelInvoiceNumber": "Invoice",
       "selectInvoiceNumber": "Select invoice",

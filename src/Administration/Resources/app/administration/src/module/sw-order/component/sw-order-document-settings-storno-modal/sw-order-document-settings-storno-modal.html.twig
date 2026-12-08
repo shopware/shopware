@@ -10,7 +10,9 @@
         class="sw-order-document-settings-storno-modal__document-number"
         :label="$t('sw-order.documentModal.labelDocumentStornoNumber')"
         :error="documentNumberErrorMessage"
-        required
+        :hint="documentNumberHint"
+        :disabled="isTestOrder"
+        :required="!isTestOrder"
     />
     {% endblock %}
 

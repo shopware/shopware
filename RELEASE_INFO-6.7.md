@@ -535,6 +535,10 @@ Overrides that call `this.$super('createdComponent')` or `this.$super('updateCri
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
+### Test orders in the order module
+
+The document modals no longer reserve a number from the number range for test orders, the backend derives a `TEST-` number instead.
+
 ### Selects open from the keyboard instead of on focus
 
 Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.

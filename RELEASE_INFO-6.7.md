@@ -377,7 +377,7 @@ Adjust clients that match this error by the old code or pointer.
 The `media` entity has a new field `aiOrigin`: `ai_generated`, `ai_modified` or `null`.
 The Administration sets it on upload when the image's C2PA manifest or XMP metadata declares an AI origin.
 Integrations that upload media through the API set `aiOrigin` themselves.
-The `media_thumbnail` entity has the same field `aiOrigin` as a runtime field, which always has the value of its media.
+The `media_thumbnail` entity has the same field `aiOrigin` as a runtime field, which has the value of its media when the media is loaded with it.
 
 ### Guest order lookup and document downloads accept internationalized email domains
 

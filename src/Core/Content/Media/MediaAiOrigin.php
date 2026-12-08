@@ -14,7 +14,7 @@ use Shopware\Core\Framework\Log\Package;
  * @codeCoverageIgnore
  */
 #[Package('discovery')]
-enum MediaAiOrigin: string
+enum MediaAiOrigin: string implements \JsonSerializable
 {
     /**
      * The whole image was created by a generative AI model.
@@ -28,4 +28,9 @@ enum MediaAiOrigin: string
      * and `compositeSynthetic` ("Composite including generative AI elements").
      */
     case Modified = 'ai_modified';
+
+    public function jsonSerialize(): string
+    {
+        return $this->value;
+    }
 }

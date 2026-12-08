@@ -179,9 +179,6 @@
                     class="sw-product-variants-overview__variation-link"
                     @click="onOptionEdit(item)"
                 >
-
-                    <mt-icon name="regular-link-xs" />
-
                     <span
                         v-for="(singleVariation, index) in item.options"
                         :key="index"
@@ -488,10 +485,6 @@
                             :to="{ name: 'sw.product.detail.base', params: { id: item.id } }"
                             @click="onOptionEdit(item)"
                         >
-                            <mt-icon
-                                class="sw-product-variants-overview__variation-link-icon"
-                                name="regular-link-xs"
-                            />
                             <span
                                 v-for="(singleVariation, index) in item.options"
                                 :key="index"

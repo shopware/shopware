@@ -51,26 +51,6 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
             max-height: calc(#{$base-size} + var(--scale-size-40) * 12 + var(--scale-size-20));
         }
 
-        a.sw-product-variants-overview__variation-link {
-            cursor: pointer;
-
-            .mt-icon {
-                opacity: 0;
-                color: var(--color-icon-brand-default);
-                width: var(--scale-size-12);
-                height: var(--scale-size-12);
-                margin-right: var(--scale-size-6);
-            }
-
-            &:hover {
-                text-decoration: none;
-
-                .mt-icon {
-                    opacity: 1;
-                }
-            }
-        }
-
         .sw-product-variants-overview__digital-indicator {
             height: var(--scale-size-24);
             padding: var(--scale-size-4) var(--scale-size-8);
@@ -93,11 +73,11 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
     }
 
     .sw-product-variants-overview__single-variation {
-        display: inline-flex;
+        display: inline;
 
         &::after {
-            content: "-";
-            margin: 0 var(--scale-size-6);
+            // Spaces instead of margins keep the link underline continuous
+            content: " - ";
         }
 
         &:last-child::after {
@@ -197,22 +177,6 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
     }
 
     &__bulk-edit-modal {
-        .sw-product-variants-overview__variation-link {
-            &:hover {
-                .sw-product-variants-overview__variation-link-icon {
-                    opacity: 1;
-                }
-            }
-        }
-
-        .sw-product-variants-overview__variation-link-icon {
-            @include square(var(--scale-size-12));
-
-            opacity: 0;
-            margin-right: var(--scale-size-6);
-            color: var(--color-icon-brand-default);
-        }
-
         .sw-data-grid.is--compact .sw-data-grid__body .sw-data-grid__cell-content {
             height: auto;
         }
@@ -231,11 +195,11 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
         }
 
         .sw-product-variants-overview__variation-link-name {
-            display: inline-flex;
+            display: inline;
 
             &::after {
-                content: "-";
-                margin: 0 var(--scale-size-6);
+                // Spaces instead of margins keep the link underline continuous
+                content: " - ";
             }
 
             &:last-child::after {

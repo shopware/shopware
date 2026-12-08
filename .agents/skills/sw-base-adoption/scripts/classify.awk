@@ -45,12 +45,19 @@ NF == 0 { next }
     # One migration tool is one item: its path is the tool's directory below codemods/.
     if (cls == "migration-tooling" && match(path, /(^|\/)codemods\/[^\/]+\//)) path = substr(path, 1, RSTART + RLENGTH - 2)
     key = cls SUBSEP path
-    if (key in agg_commits) { agg_commits[key] = agg_commits[key] "," commit; next }
+    if (key in agg_commits) {
+        # A commit that changes several files of one item is listed once for that item.
+        if ((key, commit) in agg_seen) next
+        agg_seen[key, commit] = 1
+        agg_commits[key] = agg_commits[key] "," commit
+        next
+    }
     detail = letter
     if (cls == "gate") {
         detail = "unmapped"
         for (i = 1; i <= ng; i++) if (path ~ g_re[i]) { detail = g_id[i]; break }
     }
+    agg_seen[key, commit] = 1
     agg_commits[key] = commit
     agg_row[key] = "I\t" cls ":" path "\t" cls "\t" commit "\t" path "\t" detail "\t0"
 }

@@ -648,6 +648,7 @@ teardown() {
 
     run_json --base trunk --head feature
     [ "$(q '[.items[] | "\(.class) \(.path)"] | sort | join(",")')" = "guideline .agents/skills/some-skill/SKILL.md,migration-tooling $tool" ]
+    [ "$(q '[.items[] | select(.class == "migration-tooling") | .commits | length] | join(",")')" = 1 ]
 }
 
 @test "a token whose base file count dropped over the range stays a before token" {

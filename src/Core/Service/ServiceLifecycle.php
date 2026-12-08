@@ -269,7 +269,10 @@ class ServiceLifecycle
         try {
             $this->appManager->install(
                 $manifest,
-                new AppInstallParameters(activate: $entry->activateOnInstall),
+                new AppInstallParameters(
+                    activate: $entry->activateOnInstall,
+                    acceptPermissions: $this->privilegeRequirementsMet($appInfo),
+                ),
                 Context::createDefaultContext()
             );
 
@@ -335,7 +338,7 @@ class ServiceLifecycle
         try {
             $this->appManager->update(
                 $manifest,
-                new AppUpdateParameters(),
+                new AppUpdateParameters(acceptPermissions: $this->privilegeRequirementsMet($appInfo)),
                 $service->app,
                 $context
             );

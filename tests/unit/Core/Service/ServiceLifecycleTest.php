@@ -109,9 +109,11 @@ class ServiceLifecycleTest extends TestCase
             ->with('/app-root/manifest.xml')
             ->willReturn($this->createManifest());
 
+        $installParameters = null;
         $this->appManager->expects($this->once())
             ->method('install')
-            ->willReturnCallback(static function (Manifest $manifest): void {
+            ->willReturnCallback(static function (Manifest $manifest, AppInstallParameters $parameters) use (&$installParameters): void {
+                $installParameters = $parameters;
                 static::assertSame('https://example.com', $manifest->getPath());
                 static::assertSame([
                     'version' => '6.6.0.0',
@@ -134,6 +136,8 @@ class ServiceLifecycleTest extends TestCase
         $this->logger->expects($this->once())->method('debug');
 
         static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
+        static::assertInstanceOf(AppInstallParameters::class, $installParameters);
+        static::assertTrue($installParameters->acceptPermissions);
     }
 
     public function testInstallSkipsWhenInstallationRequirementsAreNotMet(): void
@@ -350,6 +354,7 @@ class ServiceLifecycleTest extends TestCase
         $this->requirementsValidator->method('permitsStateChange')->willReturn(false);
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
+        $update = null;
         $appRepo = StaticEntityRepository::of(AppCollection::class, [
             static function (Criteria $criteria) use ($app) {
                 static::assertCount(2, $criteria->getFilters());
@@ -393,10 +398,8 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('update')
-            ->willReturnCallback(static function (Manifest $manifest, AppUpdateParameters $parameters, AppEntity $service) use ($app): void {
-                static::assertSame($app, $service);
-                static::assertSame('https://example.com', $manifest->getPath());
-                static::assertSame('6.6.0.0-a1bcd', $manifest->getMetadata()->getVersion());
+            ->willReturnCallback(static function (Manifest $manifest, AppUpdateParameters $parameters, AppEntity $service) use (&$update): void {
+                $update = ['manifest' => $manifest, 'parameters' => $parameters, 'service' => $service];
             });
 
         $this->eventDispatcher
@@ -408,6 +411,11 @@ class ServiceLifecycleTest extends TestCase
 
         static::assertTrue($this->createLifecycle($appRepo)->install($this->entry, $context));
         static::assertSame([[['id' => $app->getId(), 'selfManaged' => true]]], $appRepo->updates);
+        static::assertIsArray($update);
+        static::assertSame($app, $update['service']);
+        static::assertSame('https://example.com', $update['manifest']->getPath());
+        static::assertSame('6.6.0.0-a1bcd', $update['manifest']->getMetadata()->getVersion());
+        static::assertTrue($update['parameters']->acceptPermissions);
     }
 
     public function testInstallDoesNotUpgradeAppToServiceWhenPrivilegeRequirementsAreNotMet(): void
@@ -432,13 +440,16 @@ class ServiceLifecycleTest extends TestCase
         static::assertSame([], $appRepo->updates);
     }
 
-    public function testInstallInstallsFreshServiceWhenPrivilegeRequirementsAreNotMet(): void
+    public function testInstallInstallsFreshServiceWithItsPrivilegesWithheldWhenPrivilegeRequirementsAreNotMet(): void
     {
         $this->fetchReturnsAppInfo();
-        $this->requirementsValidator->expects($this->once())
+        $this->requirementsValidator->expects($this->atLeastOnce())
             ->method('isSatisfied')
-            ->with($this->appInfo->requirements, Gate::INSTALLATION)
-            ->willReturn(true);
+            ->willReturnMap([
+                [$this->appInfo->requirements, Gate::INSTALLATION, true],
+                [$this->appInfo->requirements, Gate::PRIVILEGES, false],
+            ]);
+        $installParameters = null;
 
         $this->sourceResolver->expects($this->once())
             ->method('filesystemForVersion')
@@ -446,13 +457,19 @@ class ServiceLifecycleTest extends TestCase
         $this->manifestFactory->expects($this->once())
             ->method('createFromXmlFile')
             ->willReturn($this->createManifest());
-        $this->appManager->expects($this->once())->method('install');
+        $this->appManager->expects($this->once())
+            ->method('install')
+            ->willReturnCallback(static function (Manifest $manifest, AppInstallParameters $parameters) use (&$installParameters): void {
+                $installParameters = $parameters;
+            });
         $this->eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::callback(static fn ($event) => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
         $this->logger->expects($this->once())->method('debug')->with('Installed service "MyCoolService"');
 
         static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
+        static::assertInstanceOf(AppInstallParameters::class, $installParameters);
+        static::assertFalse($installParameters->acceptPermissions);
     }
 
     /**
@@ -528,12 +545,23 @@ class ServiceLifecycleTest extends TestCase
         static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($entry, Context::createDefaultContext()));
     }
 
-    public function testUpdateUpdatesWhenInstallationRequirementsAreMet(): void
+    #[TestWith([true], 'privilege requirements met')]
+    #[TestWith([false], 'privilege requirements not met')]
+    public function testUpdateAcceptsPermissionsOnlyWhenPrivilegeRequirementsAreMet(bool $privilegeRequirementsMet): void
     {
-        $app = AppFixture::createAppEntity(name: 'MyCoolService')->assign(['version' => '6.0.0']);
+        $app = AppFixture::createAppEntity(name: 'MyCoolService')->assign([
+            'version' => '6.0.0',
+            'sourceConfig' => ['requirements' => ['shopware_account']],
+        ]);
         $this->registryReturnsEntry();
         $this->fetchReturnsAppInfo();
-        $this->requirementsMet(true);
+        $this->requirementsValidator->expects($this->atLeastOnce())
+            ->method('isSatisfied')
+            ->willReturnMap([
+                [$this->appInfo->requirements, Gate::INSTALLATION, true],
+                [$this->appInfo->requirements, Gate::PRIVILEGES, $privilegeRequirementsMet],
+            ]);
+        $update = null;
 
         $this->sourceResolver->expects($this->once())
             ->method('filesystemForVersion')
@@ -548,9 +576,8 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('update')
-            ->willReturnCallback(static function (Manifest $manifest, AppUpdateParameters $parameters, AppEntity $service) use ($app): void {
-                static::assertSame($app, $service);
-                static::assertSame('6.6.0.0-a1bcd', $manifest->getMetadata()->getVersion());
+            ->willReturnCallback(static function (Manifest $manifest, AppUpdateParameters $parameters, AppEntity $service) use (&$update): void {
+                $update = ['manifest' => $manifest, 'parameters' => $parameters, 'service' => $service];
             });
 
         $this->eventDispatcher
@@ -561,6 +588,11 @@ class ServiceLifecycleTest extends TestCase
         $this->logger->expects($this->once())->method('debug');
 
         $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', Context::createDefaultContext());
+
+        static::assertIsArray($update);
+        static::assertSame($app, $update['service']);
+        static::assertSame('6.6.0.0-a1bcd', $update['manifest']->getMetadata()->getVersion());
+        static::assertSame($privilegeRequirementsMet, $update['parameters']->acceptPermissions);
     }
 
     public function testUpdateUninstallsWhenInstallationRequirementsAreNotMet(): void

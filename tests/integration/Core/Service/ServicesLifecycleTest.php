@@ -6,7 +6,9 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\App\AppEntity;
+use Shopware\Core\Framework\App\Event\AppInstalledEvent;
 use Shopware\Core\Framework\App\Event\AppPermissionsUpdated;
+use Shopware\Core\Framework\App\Event\AppUpdatedEvent;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -14,9 +16,12 @@ use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Filesystem;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Service\AppInfo;
 use Shopware\Core\Service\DTO\Service;
 use Shopware\Core\Service\LifecycleManager;
+use Shopware\Core\Service\Message\UpdateServiceMessage;
+use Shopware\Core\Service\MessageHandler\UpdateServiceHandler;
 use Shopware\Core\Service\Permission\PermissionsConsent;
 use Shopware\Core\Service\Permission\PermissionsService;
 use Shopware\Core\Service\ServiceClientFactory;
@@ -82,6 +87,13 @@ class ServicesLifecycleTest extends TestCase
      * @var array<string, \Closure(): MockResponse>
      */
     private array $responses;
+
+    private FixtureServiceSourceResolver $sources;
+
+    /**
+     * @var list<array{event: string, granted: list<string>, dispatched: list<string>|null}>
+     */
+    private array $observedPrivileges = [];
 
     protected function setUp(): void
     {
@@ -412,6 +424,106 @@ class ServicesLifecycleTest extends TestCase
     }
 
     /**
+     * Steps:
+     * 1. Log into the account without giving the services consent.
+     * 2. Reconcile against a registry listing both services.
+     *
+     * Expected:
+     * - The consent-bound service is installed, but its ACL role holds no privilege whenever its privileges are written
+     *   or the app is installed, and no permissions update grants one.
+     * - Its privileges are only requested.
+     */
+    public function testInstallingAServiceWithoutConsentKeepsItsPrivilegesWithheld(): void
+    {
+        $this->logIntoShopwareAccount();
+        $this->observePrivilegesOf(self::TWO);
+
+        $this->manager->reconcile($this->context);
+
+        $installed = $this->assertInstalled(self::TWO, '1.2.0');
+        static::assertSame([], $installed->privileges);
+        static::assertEqualsCanonicalizing(['product:read', 'order:read'], $installed->requestedPrivileges);
+        $observedEvents = array_column($this->observedPrivileges, 'event');
+        static::assertContains(AppInstalledEvent::class, $observedEvents);
+        static::assertContains(AppPermissionsUpdated::class, $observedEvents);
+        foreach ($this->observedPrivileges as $observation) {
+            static::assertSame([], $observation['granted'], $observation['event']);
+            static::assertSame([], $observation['dispatched'] ?? [], $observation['event']);
+        }
+    }
+
+    /**
+     * Steps:
+     * 1. Install both services, revoke the consent.
+     * 2. Registry publishes a revision of the consent-bound service that also reads customers.
+     * 3. Handle its update message.
+     *
+     * Expected:
+     * - Its ACL role holds no privilege whenever its privileges are written or the app is updated, and no permissions
+     *   update grants one.
+     * - The new revision's privileges, the new one included, are only requested.
+     */
+    public function testUpdatingAServiceWithoutConsentKeepsItsPrivilegesWithheld(): void
+    {
+        $this->logIntoShopwareAccount();
+        $this->grantConsent();
+        $this->manager->reconcile($this->context);
+        $this->permissions->revoke($this->context);
+        $revoked = $this->assertInstalled(self::TWO, '1.2.0');
+        static::assertSame([], $revoked->privileges);
+
+        $this->publishRevisionReadingCustomers();
+        $this->observePrivilegesOf(self::TWO);
+
+        $this->handleUpdateMessage(self::TWO);
+
+        $updated = $this->assertInstalled(self::TWO, '1.3.0');
+        static::assertSame([], $updated->privileges);
+        static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $updated->requestedPrivileges);
+        $observedEvents = array_column($this->observedPrivileges, 'event');
+        static::assertContains(AppUpdatedEvent::class, $observedEvents);
+        static::assertContains(AppPermissionsUpdated::class, $observedEvents);
+        foreach ($this->observedPrivileges as $observation) {
+            static::assertSame([], $observation['granted'], $observation['event']);
+            static::assertSame([], $observation['dispatched'] ?? [], $observation['event']);
+        }
+    }
+
+    /**
+     * Steps:
+     * 1. Install both services with the consent given.
+     * 2. Registry publishes a revision of the consent-bound service that also reads customers.
+     * 3. Handle its update message.
+     *
+     * Expected:
+     * - The update itself grants the new privilege and announces it, nothing is left requested.
+     */
+    public function testUpdatingAServiceWithConsentGrantsItsNewPrivilegesRightAway(): void
+    {
+        $this->logIntoShopwareAccount();
+        $this->grantConsent();
+        $this->manager->reconcile($this->context);
+        $this->assertInstalled(self::TWO, '1.2.0');
+
+        $this->publishRevisionReadingCustomers();
+        $this->observePrivilegesOf(self::TWO);
+
+        $this->handleUpdateMessage(self::TWO);
+
+        $updated = $this->assertInstalled(self::TWO, '1.3.0');
+        static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $updated->privileges);
+        static::assertSame([], $updated->requestedPrivileges);
+
+        $atUpdate = $this->observationsOf(AppUpdatedEvent::class);
+        static::assertCount(1, $atUpdate);
+        static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $atUpdate[0]['granted']);
+
+        $announced = $this->observationsOf(AppPermissionsUpdated::class);
+        static::assertCount(1, $announced);
+        static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $announced[0]['dispatched'] ?? []);
+    }
+
+    /**
      * ENABLE_SERVICES defaults to "auto", which is off outside prod, and a booted container keeps the
      * value it resolved.
      */
@@ -458,7 +570,64 @@ class ServicesLifecycleTest extends TestCase
 
     private function serveAppFilesFromFixtures(): void
     {
-        static::getContainer()->set(ServiceSourceResolver::class, new FixtureServiceSourceResolver());
+        $this->sources = new FixtureServiceSourceResolver();
+        static::getContainer()->set(ServiceSourceResolver::class, $this->sources);
+    }
+
+    private function publishRevisionReadingCustomers(): void
+    {
+        $this->appInfo[self::TWO] = self::appInfo(name: self::TWO, version: '1.3.0', requirements: ['service_consent']);
+        $this->sources->serveVariant(self::TWO, 'variants/reading-customers');
+    }
+
+    private function observePrivilegesOf(string $name): void
+    {
+        /** @param list<string>|null $dispatched */
+        $record = function (string $event, string $appId, ?array $dispatched): void {
+            $granted = $this->connection->fetchOne(
+                'SELECT r.privileges FROM `acl_role` r INNER JOIN `app` a ON a.acl_role_id = r.id WHERE a.id = :id',
+                ['id' => Uuid::fromHexToBytes($appId)]
+            );
+            $this->observedPrivileges[] = [
+                'event' => $event,
+                'granted' => json_decode((string) $granted, true, flags: \JSON_THROW_ON_ERROR),
+                'dispatched' => $dispatched,
+            ];
+        };
+        $isService = fn (string $appId): bool => $this->connection->fetchOne(
+            'SELECT name FROM `app` WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($appId)]
+        ) === $name;
+
+        $dispatcher = EventHookDispatcher::fromContainer(static::getContainer());
+        $dispatcher->on(AppPermissionsUpdated::class, static function (AppPermissionsUpdated $event) use ($isService, $record): void {
+            if ($isService($event->appId)) {
+                $record(AppPermissionsUpdated::class, $event->appId, array_values($event->permissions));
+            }
+        });
+        foreach ([AppInstalledEvent::class, AppUpdatedEvent::class] as $appEvent) {
+            $dispatcher->on($appEvent, static function (AppInstalledEvent|AppUpdatedEvent $event) use ($name, $record): void {
+                if ($event->getApp()->getName() === $name) {
+                    $record($event::class, $event->getApp()->getId(), null);
+                }
+            });
+        }
+    }
+
+    /**
+     * @return list<array{event: string, granted: list<string>, dispatched: list<string>|null}>
+     */
+    private function observationsOf(string $event): array
+    {
+        return array_values(array_filter(
+            $this->observedPrivileges,
+            static fn (array $observation): bool => $observation['event'] === $event
+        ));
+    }
+
+    private function handleUpdateMessage(string $name): void
+    {
+        static::getContainer()->get(UpdateServiceHandler::class)(new UpdateServiceMessage($name));
     }
 
     private function grantConsent(): void
@@ -551,22 +720,34 @@ class ServicesLifecycleTest extends TestCase
  */
 class FixtureServiceSourceResolver extends ServiceSourceResolver
 {
+    /**
+     * @var array<string, string>
+     */
+    private array $variants = [];
+
     public function __construct()
     {
     }
 
+    public function serveVariant(string $name, string $variant): void
+    {
+        $this->variants[$name] = $variant;
+    }
+
     public function filesystem(Manifest|AppEntity $app): Filesystem
     {
-        return self::fixture($app instanceof Manifest ? $app->getMetadata()->getName() : $app->getName());
+        return $this->fixture($app instanceof Manifest ? $app->getMetadata()->getName() : $app->getName());
     }
 
     public function filesystemForVersion(AppInfo $appInfo): Filesystem
     {
-        return self::fixture($appInfo->name);
+        return $this->fixture($appInfo->name);
     }
 
-    private static function fixture(string $name): Filesystem
+    private function fixture(string $name): Filesystem
     {
-        return new Filesystem(\sprintf('%s/_fixtures/%s', __DIR__, $name));
+        $variant = isset($this->variants[$name]) ? $this->variants[$name] . '/' : '';
+
+        return new Filesystem(\sprintf('%s/_fixtures/%s%s', __DIR__, $variant, $name));
     }
 }

@@ -43,6 +43,7 @@ export default {
             groups: [],
             filterOptions: [],
             includeOptions: [],
+            appliedFilterCount: 0,
             filterWindowOpen: false,
             showBulkEditModal: false,
         };
@@ -357,6 +358,7 @@ export default {
 
         fetchProductVariants() {
             this.isLoading = true;
+            this.appliedFilterCount = this.includeOptions.length;
 
             return this.productRepository
                 .search(this.productVariantCriteria)

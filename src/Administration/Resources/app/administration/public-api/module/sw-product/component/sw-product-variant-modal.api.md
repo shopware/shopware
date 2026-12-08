@@ -24,6 +24,7 @@ emits
   modal-close(...args: any[])
 
 data
+  appliedFilterCount: any
   currency: any
   filterOptions: any
   filterWindowOpen: any

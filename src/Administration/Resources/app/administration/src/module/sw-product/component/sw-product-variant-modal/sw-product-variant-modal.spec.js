@@ -575,6 +575,34 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         );
     });
 
+    it('should show the number of applied filters on the filter button', async () => {
+        const findBadge = () =>
+            wrapper.find('.sw-product-variant-modal__button-filter .sw-product-variant-modal__filter-badge');
+        const checkOption = async (index) => {
+            const treeItem = wrapper.findAll('.sw-tree-item').at(index);
+            await treeItem.find('input').setChecked();
+            await treeItem.trigger('change');
+        };
+
+        expect(findBadge().exists()).toBe(false);
+
+        await wrapper.find('.sw-product-variant-modal__button-filter').trigger('click');
+        await checkOption(3);
+        await checkOption(4);
+
+        expect(findBadge().exists()).toBe(false);
+
+        await wrapper
+            .find('.sw-product-variant-modal__filter-buttons button:not(.sw-product-variant-modal__reset-filter)')
+            .trigger('click');
+        await flushPromises();
+        expect(findBadge().text()).toBe('2');
+
+        await wrapper.find('.sw-product-variant-modal__reset-filter').trigger('click');
+        await flushPromises();
+        expect(findBadge().exists()).toBe(false);
+    });
+
     it('should load media for the parent product', async () => {
         const productMediaRepository = {
             search: jest.fn().mockResolvedValue(getMedias()),

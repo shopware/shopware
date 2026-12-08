@@ -45,6 +45,13 @@
                             />
                         </template>
                         {{ $t('sw-product.variations.generatedFilterList') }}
+
+                        <span
+                            v-if="appliedFilterCount > 0"
+                            class="sw-product-variant-modal__filter-badge"
+                        >
+                            {{ appliedFilterCount }}
+                        </span>
                     </mt-button>
                     {% endblock %}
 

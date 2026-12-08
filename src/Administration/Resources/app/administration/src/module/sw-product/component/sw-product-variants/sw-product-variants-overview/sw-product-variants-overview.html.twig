@@ -26,6 +26,7 @@
 
                     {% block sw_product_variants_overview_option_list_toolbar_container_filter_list_button %}
                     <mt-button
+                        class="sw-product-variants-overview__filter-button"
                         variant="secondary"
                         @click="filterWindowOpen = !filterWindowOpen"
                     >
@@ -36,6 +37,13 @@
                             />
                         </template>
                         {{ $t('sw-product.variations.generatedFilterList') }}
+
+                        <span
+                            v-if="appliedFilterCount > 0"
+                            class="sw-product-variants-overview__filter-badge"
+                        >
+                            {{ appliedFilterCount }}
+                        </span>
                     </mt-button>
                     {% endblock %}
 

@@ -124,6 +124,21 @@ $tree-base-size: calc(var(--scale-size-224) + var(--scale-size-56));
                 max-width: 360px;
             }
         }
+
+        .sw-product-variant-modal__filter-badge {
+            position: absolute;
+            top: calc(var(--scale-size-6) * -1);
+            right: calc(var(--scale-size-6) * -1);
+            min-width: var(--scale-size-16);
+            height: var(--scale-size-16);
+            padding: 0 var(--scale-size-4);
+            border-radius: var(--border-radius-round);
+            background: var(--color-interaction-primary-default);
+            color: var(--color-text-primary-inverse);
+            font-size: 11px;
+            line-height: var(--scale-size-16);
+            text-align: center;
+        }
     }
 
     .sw-product-variant-modal__filter-list-button {

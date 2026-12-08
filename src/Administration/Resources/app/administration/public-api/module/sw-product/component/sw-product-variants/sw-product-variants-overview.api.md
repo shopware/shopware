@@ -32,6 +32,7 @@ emits
 
 data
   activeFilter: any
+  appliedFilterCount: any
   filterOptions: any
   filterWindowOpen: any
   includeOptions: any

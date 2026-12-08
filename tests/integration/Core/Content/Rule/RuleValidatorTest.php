@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\Rule;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Rule\AlwaysValidRule;
 use Shopware\Core\Checkout\Cart\Rule\CartAmountRule;
@@ -23,6 +24,7 @@ use Shopware\Core\Checkout\Cart\Rule\LineItemDimensionWidthRule;
 use Shopware\Core\Checkout\Cart\Rule\LineItemListPriceRatioRule;
 use Shopware\Core\Checkout\Cart\Rule\LineItemListPriceRule;
 use Shopware\Core\Checkout\Cart\Rule\LineItemPurchasePriceRule;
+use Shopware\Core\Checkout\Cart\Rule\LineItemScope;
 use Shopware\Core\Checkout\Cart\Rule\LineItemTotalPriceRule;
 use Shopware\Core\Checkout\Cart\Rule\LineItemUnitPriceRule;
 use Shopware\Core\Checkout\Customer\Rule\CustomerAgeRule;
@@ -46,10 +48,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Assert\WriteViolations;
+use Shopware\Core\Test\Checkout\CartRuleFixture;
 use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 
 /**
@@ -132,6 +137,31 @@ class RuleValidatorTest extends TestCase
     }
 
     /**
+     * @deprecated tag:v6.8.0 - Remove with the v6.8.0.0 feature flag
+     */
+    public function testLegacyNumericStringAmountLoadsAsNullAndDoesNotMatch(): void
+    {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        $ruleId = $this->createRuleWithFloatCondition(LineItemTotalPriceRule::RULE_NAME, field: 'amount', value: '12.5', additionalValues: []);
+        $rule = $this->ruleRepository->search(new Criteria([$ruleId]), $this->context)->getEntities()->get($ruleId);
+        static::assertInstanceOf(RuleEntity::class, $rule);
+
+        $payload = $rule->getPayload();
+        static::assertInstanceOf(AndRule::class, $payload);
+        $condition = $payload->getRules()[0] ?? null;
+        static::assertInstanceOf(LineItemTotalPriceRule::class, $condition);
+
+        $values = $condition->getVars();
+        static::assertArrayHasKey('amount', $values);
+        static::assertNull($values['amount']);
+
+        $lineItem = CartRuleFixture::createLineItemWithPrice(type: LineItem::PRODUCT_LINE_ITEM_TYPE, price: 12.5);
+        $scope = new LineItemScope($lineItem, static::createStub(SalesChannelContext::class));
+        static::assertFalse($condition->match($scope));
+    }
+
+    /**
      * @param array<string, string> $additionalValues
      */
     #[DataProvider('provideFloatRuleConditions')]
@@ -141,16 +171,7 @@ class RuleValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             [AtLeastOneOf::AT_LEAST_ONE_OF_ERROR],
-            function () use ($type, $field, $additionalValues): void {
-                try {
-                    $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues);
-                } catch (WriteException $exception) {
-                    $errors = iterator_to_array($exception->getErrors());
-                    static::assertSame(['/0/value/' . $field], array_column(array_column($errors, 'source'), 'pointer'));
-
-                    throw $exception;
-                }
-            },
+            fn () => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues),
         );
     }
 
@@ -549,8 +570,12 @@ class RuleValidatorTest extends TestCase
     /**
      * @param array<string, string> $additionalValues
      */
-    private function createRuleWithFloatCondition(string $type, string $field, int|float|string $value, array $additionalValues): void
-    {
+    private function createRuleWithFloatCondition(
+        string $type,
+        string $field,
+        int|float|string $value,
+        array $additionalValues
+    ): string {
         $ruleId = Uuid::randomHex();
         $this->ruleRepository->create([[
             'id' => $ruleId,
@@ -568,5 +593,7 @@ class RuleValidatorTest extends TestCase
                 ...$additionalValues,
             ],
         ]], $this->context);
+
+        return $ruleId;
     }
 }

@@ -314,7 +314,9 @@ final class McpToolErrorMapper
             return $locate($path);
         }
 
-        return [...$this->splitPath($path), []];
+        [$recordIndex, $pointer] = $this->splitPath($path);
+
+        return [$recordIndex, $pointer, []];
     }
 
     /**

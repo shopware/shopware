@@ -128,6 +128,50 @@ describe('scripts/generate-public-api/break-check/break-check relayed positions'
     });
 
     /**
+     * The findings named mt-card, which did not change, and told to remove the positions of every card there.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23678#discussion_r4823332920
+     */
+    it.each([
+        ['takes its position identifier away from', '{% block sw_example_card %}<mt-card></mt-card>{% endblock %}'],
+        ['moves its position identifier to tabs from', onHost('mt-tabs').template],
+    ])('names no host in the finding when the component %s a card', (_change, template) => {
+        const card = { 'mt-card': panel('__before', '__after') };
+        const findings = checkComponents(
+            { ...card, 'sw-example-card': onHost('mt-card') },
+            { ...card, 'sw-example-card': { template } },
+        );
+
+        expect(findings).toContainEqual(
+            expect.objectContaining({
+                element: 'component:sw-example-card/position:sw-example__before',
+                explanation:
+                    'The position identifier sw-example__before is gone, so what extensions add at ' +
+                    'sw-example__before through the Extension SDK is no longer rendered.',
+                fix:
+                    'keep the position identifier, or remove it with the block around it once that block is ' +
+                    'marked {# @deprecated tag:v6.8.0 - Will be removed. #}.',
+            }),
+        );
+    });
+
+    /** @characterization */
+    it('names the host in the finding when the default of its prop changes for a component that renders it without identifier', () => {
+        const defaulted = (fallback: string): Card => ({ ...panel('__before'), options: takesIdentifier(fallback) });
+        const card = { template: '{% block sw_example_card %}<sw-example-panel></sw-example-panel>{% endblock %}' };
+        const findings = checkComponents(
+            { 'sw-example-card': card, 'sw-example-panel': defaulted("'sw-example-default'") },
+            { 'sw-example-card': card, 'sw-example-panel': defaulted("'sw-example-other'") },
+        );
+
+        const finding = findings.find(
+            ({ element }) => element === 'component:sw-example-card/position:sw-example-default__before',
+        );
+
+        expect(finding?.explanation).toContain('sw-example-default__before that sw-example-panel renders is gone');
+    });
+
+    /**
      * @regression
      * @see https://github.com/shopware/shopware/pull/23678
      */

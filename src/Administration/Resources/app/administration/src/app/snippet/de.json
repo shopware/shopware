@@ -836,6 +836,7 @@
         "orderTrackingCodeRule": "Sendungsnummer",
         "orderDeliveryStatusRule": "Lieferstatus",
         "orderCreatedByAdminRule": "Bestellung vom Administrator erstellt",
+        "orderIsTestRule": "Testbestellung",
         "adminSalesChannelSourceRule": "In Administration verwendbar",
         "orderTransactionStatusRule": "Zahlungsstatus",
         "orderStatusRule": "Bestellstatus",

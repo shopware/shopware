@@ -1,3 +1,4 @@
+import ContentElementUtil from 'src/utility/content-element/content-element.util';
 import ElementLoadingIndicatorUtil from 'src/utility/loading-indicator/element-loading-indicator.util';
 
 export default class ProductReviews extends ShopwareComponent {
@@ -34,13 +35,6 @@ export default class ProductReviews extends ShopwareComponent {
         return Boolean(productId) && productId === this.options.productId;
     }
 
-    /**
-     * Without the content system, the list and its pagination both have no element id.
-     */
-    isOwnPagination(elementId) {
-        return (elementId ?? null) === (this.options.elementId ?? null);
-    }
-
     handleFiltersChange({ productId, params }) {
         if (!this.isOwnProduct(productId)) {
             return;
@@ -52,7 +46,7 @@ export default class ProductReviews extends ShopwareComponent {
     }
 
     handlePageChange({ elementId, page }) {
-        if (!this.isOwnPagination(elementId)) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
             return;
         }
 

@@ -1,3 +1,5 @@
+import ContentElementUtil from 'src/utility/content-element/content-element.util';
+
 /**
  * Reloads the listing when its filters, sorting, layout or page change.
  * Filter events are page-wide; sorting, layout switch and pagination affect only the listing that renders them.
@@ -33,13 +35,6 @@ export default class ProductListing extends ShopwareComponent {
         Shopware.on('LayoutSwitch:Change', this.onLayoutChange);
         Shopware.on('FilterSorting:Change', this.onSortingChange);
         Shopware.on('Filter:Remove', this.onFilterRemove);
-    }
-
-    /**
-     * Without the content system, a listing and its controls both have no element id.
-     */
-    isOwnControl(elementId) {
-        return (elementId ?? null) === (this.options.elementId ?? null);
     }
 
     handleFilterChange({ paramName, value, activeOptions, removedOptions }) {
@@ -111,7 +106,7 @@ export default class ProductListing extends ShopwareComponent {
     }
 
     handlePageChange({ elementId, page }) {
-        if (!this.isOwnControl(elementId)) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
             return;
         }
 
@@ -121,7 +116,7 @@ export default class ProductListing extends ShopwareComponent {
     }
 
     handleLayoutChange({ elementId, paramName, layout }) {
-        if (!this.isOwnControl(elementId)) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
             return;
         }
 
@@ -131,7 +126,7 @@ export default class ProductListing extends ShopwareComponent {
     }
 
     handleSortingChange({ elementId, sorting }) {
-        if (!this.isOwnControl(elementId)) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
             return;
         }
 

@@ -143,6 +143,14 @@ class OpenApiEntitySchemaProviderTest extends TestCase
         static::assertSame('string', $schemas['Simple']['properties']['stringField']['type']);
     }
 
+    public function testAnEmptyStoreApiOverlayWithoutExtensionsLeavesNoSchema(): void
+    {
+        $this->writeOverlay('StoreApi', ['Simple' => []]);
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)]);
+
+        static::assertNull($provider->getSchema(DefinitionService::STORE_API, 'simple'));
+    }
+
     public function testStoreApiOverlayOwnsTheEntityAndRequiredListsOnlyNameExistingProperties(): void
     {
         $this->writeOverlay('StoreApi', [

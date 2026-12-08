@@ -139,9 +139,7 @@ class McpCapabilityCatalog
         // concrete URIs of it. Both keep it listed, like resources/templates/list does.
         // shopware://tool-result/ is always allowed, so there is nothing to select for it.
         foreach ($this->registry->getResourceTemplates()->references as $template) {
-            \assert($template instanceof ResourceTemplate);
-
-            if (str_starts_with($template->uriTemplate, 'shopware://tool-result/')) {
+            if (!$template instanceof ResourceTemplate || str_starts_with($template->uriTemplate, 'shopware://tool-result/')) {
                 continue;
             }
 

@@ -557,6 +557,25 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         static::assertSame(['shopware://resource-a'], array_map(static fn (ResourceDefinition $resource): string => $resource->uri, $result->resources));
     }
 
+    public function testResourceTemplatesListIgnoresNonTemplateReferences(): void
+    {
+        $registry = static::createStub(RegistryInterface::class);
+        $registry->method('getResourceTemplates')->willReturn(new Page([
+            new ResourceTemplate('shopware://openapi/admin/entity/{entity}', 'admin'),
+            $this->tool('tool-a'),
+        ], null));
+
+        $handler = $this->createHandler($registry, new McpAllowlist(tools: [], resources: null, prompts: []));
+
+        $response = $handler->handle((new ListResourceTemplatesRequest())->withId(1), static::createStub(SessionInterface::class));
+
+        static::assertInstanceOf(ListResourceTemplatesResult::class, $response->result);
+        static::assertSame(
+            ['shopware://openapi/admin/entity/{entity}'],
+            array_map(static fn (ResourceTemplate $template): string => $template->uriTemplate, $response->result->resourceTemplates),
+        );
+    }
+
     public function testPromptsListFiltersAllowlistBeforePaginationAndReturnsCursorRemainder(): void
     {
         $registry = new Registry();

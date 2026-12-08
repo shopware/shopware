@@ -17,25 +17,19 @@ function createService(): { service: ContentSystemLayoutWriteApiService; clientM
 }
 
 describe('contentSystemLayoutWriteService', () => {
-    it('reads the live revisions of several layouts in one request', async () => {
+    it.each([
+        {
+            answer: { 'layout-1': 'live-1', 'layout-2': 'live-2' },
+            expected: { 'layout-1': 'live-1', 'layout-2': 'live-2' },
+        },
+        { answer: [], expected: {} },
+    ])('reads the live revisions of several layouts in one request: $answer', async ({ answer, expected }) => {
         const { service, clientMock } = createService();
-        clientMock
-            .onPost('/_action/content-system/layout/live-revisions')
-            .reply(200, { liveRevisionIds: { 'layout-1': 'live-1', 'layout-2': 'live-2' } });
+        clientMock.onPost('/_action/content-system/layout/live-revisions').reply(200, { liveRevisionIds: answer });
 
-        await expect(service.liveRevisionIds(['layout-1', 'layout-2'])).resolves.toEqual({
-            'layout-1': 'live-1',
-            'layout-2': 'live-2',
-        });
+        await expect(service.liveRevisionIds(['layout-1', 'layout-2'])).resolves.toEqual(expected);
         expect(clientMock.history.post).toHaveLength(1);
         expect(JSON.parse(clientMock.history.post[0].data as string)).toEqual({ ids: ['layout-1', 'layout-2'] });
-    });
-
-    it('resolves the empty array the server answers when it knows none of the layouts', async () => {
-        const { service, clientMock } = createService();
-        clientMock.onPost('/_action/content-system/layout/live-revisions').reply(200, { liveRevisionIds: [] });
-
-        await expect(service.liveRevisionIds(['layout-1'])).resolves.toEqual([]);
     });
 
     it('posts the rows and resolves the new live revision ids', async () => {

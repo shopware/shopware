@@ -8,7 +8,7 @@ Served by `Api/ContentLayoutMutationController` under the path prefix `/api/_act
 
 The persisted counterpart to the stateless mutation endpoints ([mutation.md](mutation.md)), for agents and automation operating on a **stored** layout. Each applies exactly one layout edit to the `content_layout` named in the path and **commits** the result, returning the same re-resolved layout plus diagnostics. The committing write runs the resolvability gates, so a persisted edit that breaks resolvability for a bound source is rejected and nothing is written. Route names follow `api.action.content_system.layout.persisted_<op>`.
 
-Each action delegates to `Mutation/PersistedLayoutMutator::mutate()` (token check, load by id, apply through the draft pipeline, commit through the resolvability gates) and serializes the result into a `LiveMutationResponse`: the `MutationResponse` of the stateless routes plus `liveRevisionId`. `bind-element` and `insert-element` build the same `Mutation/Op/BindElement` and optionally-bound `Mutation/Op/InsertElement` as the stateless routes.
+Each action delegates to `Mutation/PersistedLayoutMutator::mutate()` (token check, load by id, apply through the draft pipeline, commit through the resolvability gates) and answers the `MutationResponse` of the stateless routes plus `liveRevisionId`. `bind-element` and `insert-element` build the same `Mutation/Op/BindElement` and optionally-bound `Mutation/Op/InsertElement` as the stateless routes.
 
 Unlike the stateless mutation endpoints, these load the tree from storage, so the body has no `layout` field. They derive binding-scope diagnostics from the layout's own immutable `root_source`, so the body has no `rootSource` hint.
 
@@ -32,7 +32,7 @@ Comparing `liveAtOpenRevisionId` with the live revision is a hint only: the bind
 | `POST /api/_action/content-system/layout/{layoutId}/discard-draft`   | `draftId`, `expectedHeadRevisionId`    | `content_layout:update` | `204`                     |
 | `POST /api/_action/content-system/layout/{layoutId}/publish-draft`   | `draftId`, `expectedHeadRevisionId`    | `content_layout:update` | `204`                     |
 
-Each `POST` binds its body to a request DTO (`ContentLayoutCreateDraftRequest`, `ContentLayoutDiscardDraftRequest`, `ContentLayoutPublishDraftRequest`) via `#[MapRequestPayload]`, so an unknown field is a `400` `UNKNOWN_REQUEST_FIELD` and a missing or wrongly typed field a `400`.
+Each `POST` binds its body to a request DTO (`ContentLayoutCreateDraftRequest`, `ContentLayoutDraftTargetRequest` for both discard and publish) via `#[MapRequestPayload]`, so an unknown field is a `400` `UNKNOWN_REQUEST_FIELD` and a missing or wrongly typed field a `400`.
 A `draftId`, `expectedHeadRevisionId` or `fromRevisionId` that is not a lower-case hex UUID is a `400` `INVALID_REVISION_ID` rather than a `404` or `409`.
 Discarding a draft whose head is no longer `expectedHeadRevisionId` is a `409`, so a draft another client edited is not thrown away unseen.
 A `name` is at most 255 characters and not blank; without one the draft is named `Draft`.

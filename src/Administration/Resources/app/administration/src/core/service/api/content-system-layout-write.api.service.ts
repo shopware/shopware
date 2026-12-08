@@ -21,14 +21,6 @@ export type ContentLayoutWriteRow = {
 };
 
 /**
- * The live revision id of each requested layout, keyed by layout id. The server answers `[]` when it knows none of
- * the requested layouts.
- *
- * @private
- */
-export type LiveRevisionIds = Record<string, string> | [];
-
-/**
  * The only writer of a stored layout's tree: the entity repository cannot write the `layout` field.
  *
  * @private
@@ -40,16 +32,18 @@ class ContentSystemLayoutWriteApiService extends ApiService {
     }
 
     /**
-     * Resolves the live revision id of every layout that exists, keyed by layout id.
+     * Resolves the live revision id of every layout that exists, keyed by layout id. The server answers `[]` when it
+     * knows none of the requested layouts, which this maps to an empty object.
      */
-    async liveRevisionIds(layoutIds: string[]): Promise<LiveRevisionIds> {
-        const response = await this.httpClient.post<{ liveRevisionIds: LiveRevisionIds }>(
+    async liveRevisionIds(layoutIds: string[]): Promise<Record<string, string>> {
+        const response = await this.httpClient.post<{ liveRevisionIds: Record<string, string> | [] }>(
             `/${this.getApiBasePath()}/live-revisions`,
             { ids: layoutIds },
             { headers: this.getBasicHeaders() },
         );
+        const ids = ApiService.handleResponse<{ liveRevisionIds: Record<string, string> | [] }>(response).liveRevisionIds;
 
-        return ApiService.handleResponse<{ liveRevisionIds: LiveRevisionIds }>(response).liveRevisionIds;
+        return Array.isArray(ids) ? {} : ids;
     }
 
     /**

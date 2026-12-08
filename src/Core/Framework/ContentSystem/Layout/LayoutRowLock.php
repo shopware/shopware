@@ -12,8 +12,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * Every write of an existing layout's `layout` column through {@see LayoutRevisionService} runs under this one
- * lock, so a publish and a mutation of the same layout serialize instead of overwriting each other. The creating
- * row of `LayoutRevisionService::write()` takes no row lock, because no row exists yet.
+ * lock, so a publish and a mutation of the same layout serialize instead of overwriting each other.
  * The lock is taken before anything else is read: under REPEATABLE READ the transaction's snapshot starts at its
  * first plain read, which then already sees the write of the transaction this one waited for. That holds only when
  * `run()` opens the outermost transaction: nested in one that has already read, the lock still serializes writers,

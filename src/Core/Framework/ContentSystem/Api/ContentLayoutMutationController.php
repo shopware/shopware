@@ -234,11 +234,17 @@ readonly class ContentLayoutMutationController
         if (!$target->isDraft()) {
             $result = $this->mutator->mutate($layoutId, $target->expectedHeadRevisionId, $mutation, $context);
 
-            return new JsonResponse(LiveMutationResponse::fromResult($result, $this->elementCodec));
+            return new JsonResponse([
+                ...MutationResponse::fromResult($result->mutation, $this->elementCodec)->jsonSerialize(),
+                'liveRevisionId' => $result->liveRevisionId,
+            ]);
         }
 
         $result = $this->mutator->mutateDraft($layoutId, $target->draftId, $target->expectedHeadRevisionId, $mutation, $context);
 
-        return new JsonResponse(DraftMutationResponse::fromResult($result, $this->elementCodec));
+        return new JsonResponse([
+            ...MutationResponse::fromResult($result->mutation, $this->elementCodec)->jsonSerialize(),
+            'draft' => LayoutDraftNormalizer::draft($result->draft),
+        ]);
     }
 }

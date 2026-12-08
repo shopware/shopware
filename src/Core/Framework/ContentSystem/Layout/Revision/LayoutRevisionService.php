@@ -22,8 +22,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
  * Drafts of a content layout are named pointers into its revision graph. A draft edit appends a revision to a
@@ -31,8 +29,7 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
  * full write gate including resolvability, and move the live pointer onto the written tree. Every write of an
  * existing layout runs under the {@see LayoutRowLock} and first reconciles the live pointer with the `layout` column,
  * see {@see reconcile()}; concurrent writers of one layout therefore serialize and the stale one fails its
- * `expectedHeadRevisionId` check. A row of {@see write()} that creates a layout takes no row lock, because no row
- * exists yet.
+ * `expectedHeadRevisionId` check.
  * Reading drafts and the published history take neither, since reconciling never changes a draft or a stored tree,
  * so a reader never waits for a writer. Every write of an existing layout but opening a draft compacts the history, see
  * {@see RevisionGraph::compaction()}. The rules: `docs/principles/revision-graph.md`.
@@ -195,7 +192,7 @@ readonly class LayoutRevisionService
             }
 
             $tree = $derive($this->tree($layoutId, $live))->roots;
-            $written = $this->writeLive($layoutId, $live, $live, $tree, [], $systemScope ? Context::SYSTEM_SCOPE : self::WRITE_SCOPE, $context, parentHoldsTree: false, publication: false, forward: true);
+            $written = $this->writeLive($layoutId, $live, $live, $tree, [], $systemScope ? Context::SYSTEM_SCOPE : self::WRITE_SCOPE, $context, publish: false, forward: true);
 
             return ['revisionId' => $written, 'layout' => $this->tree($layoutId, $written)];
         });
@@ -210,7 +207,7 @@ readonly class LayoutRevisionService
         return $this->locked($layoutId, function (string $live) use ($layoutId, $context, $name, $fromRevisionId): LayoutDraft {
             $base = $fromRevisionId ?? $live;
 
-            if ($this->store->graph($layoutId, $live)->revision($base) === null) {
+            if (!isset($this->store->graph($layoutId, $live)->revisions[$base])) {
                 throw ContentSystemException::contentLayoutRevisionNotFound($layoutId, $base);
             }
 
@@ -266,7 +263,7 @@ readonly class LayoutRevisionService
             }
 
             $this->store->deleteDraft($layoutId, $draftId);
-            $this->writeLive($layoutId, $live, $draft->head, $this->tree($layoutId, $draft->head), [], self::WRITE_SCOPE, $context, parentHoldsTree: true, publication: true, forward: $graph->isAncestorOrSelf($live, $draft->head));
+            $this->writeLive($layoutId, $live, $draft->head, $this->tree($layoutId, $draft->head), [], self::WRITE_SCOPE, $context, publish: true, forward: $graph->isAncestorOrSelf($live, $draft->head));
         });
 
         $this->invalidate([$layoutId]);
@@ -291,14 +288,15 @@ readonly class LayoutRevisionService
     /**
      * Writes `$tree` to the `layout` column and makes the revision it stores live. The pointer moves before the DAL
      * write, onto the revision that write will store, since a deadlock on the unique live index is retried only until
-     * that write has run its callbacks.
+     * that write has run its callbacks. `$publish` marks a draft publication, whose `$parentId` is the draft head
+     * holding `$tree`.
      *
      * @param list<StoredElement> $tree
      * @param array<string, mixed> $fields
      */
-    private function writeLive(string $layoutId, string $live, string $parentId, array $tree, array $fields, string $scope, Context $context, bool $parentHoldsTree, bool $publication, bool $forward): string
+    private function writeLive(string $layoutId, string $live, string $parentId, array $tree, array $fields, string $scope, Context $context, bool $publish, bool $forward): string
     {
-        $predicted = $this->storePredictedRevision($layoutId, $parentId, $parentHoldsTree, $tree, $context) ?? $live;
+        $predicted = $this->storePredictedRevision($layoutId, $parentId, $publish, $tree, $context) ?? $live;
 
         if ($predicted !== $live) {
             $this->store->moveLivePointer($layoutId, $predicted, $live);
@@ -315,31 +313,32 @@ readonly class LayoutRevisionService
             $this->store->moveLivePointer($layoutId, $written, $predicted);
         }
 
-        $this->store->recordLive($layoutId, $written, $this->now(), $this->userId($context), $publication, $forward);
+        $this->store->recordLive($layoutId, $written, $this->now(), $this->userId($context), $publish, $forward);
         $this->compact($layoutId, $written);
 
         return $written;
     }
 
     /**
-     * Stores the revision the DAL write of `$tree` will store, a child of `$parentId`, unless `$parentId` already
-     * holds that tree, and answers its id. The write runs the write boundary again, and its output depends on the
-     * registries at write time: a type default added since a draft was edited lands in the column but not in the head.
-     * Marking the head live would leave the column looking like a system-scope write, which the next write adopts and
-     * every other open draft then conflicts with. A tree the boundary rejects has no prediction, `$parentId` when it
-     * holds the tree and `null` otherwise, and is left to the DAL write, which rejects it as a layout write.
+     * Stores the revision the DAL write of `$tree` will store, a child of `$parentId`, unless `$publish` names
+     * `$parentId` the draft head holding `$tree` and the write stores that tree unchanged, and answers its id. The
+     * write runs the write boundary again, and its output depends on the registries at write time: a type default
+     * added since a draft was edited lands in the column but not in the head. Marking the head live would leave the
+     * column looking like a system-scope write, which the next write adopts and every other open draft then conflicts
+     * with. A tree the boundary rejects has no prediction, `$parentId` when publishing and `null` otherwise, and is
+     * left to the DAL write, which rejects it as a layout write.
      *
      * @param list<StoredElement> $tree
      */
-    private function storePredictedRevision(string $layoutId, string $parentId, bool $parentHoldsTree, array $tree, Context $context): ?string
+    private function storePredictedRevision(string $layoutId, string $parentId, bool $publish, array $tree, Context $context): ?string
     {
         try {
             $written = $this->admission->normalize(new StoredTree($tree), ContentLayoutDefinition::LAYOUT_FIELD, null, '')->roots;
         } catch (WriteConstraintViolationException) {
-            return $parentHoldsTree ? $parentId : null;
+            return $publish ? $parentId : null;
         }
 
-        if ($parentHoldsTree && $this->treeCodec->encodeToJson(new StoredTree($written)) === $this->treeCodec->encodeToJson(new StoredTree($tree))) {
+        if ($publish && $this->treeCodec->encodeToJson(new StoredTree($written)) === $this->treeCodec->encodeToJson(new StoredTree($tree))) {
             return $parentId;
         }
 
@@ -361,7 +360,7 @@ readonly class LayoutRevisionService
             throw ContentSystemException::layoutVersionConflict($layoutId);
         }
 
-        return $this->writeLive($layoutId, $live, $live, $tree, $fields, self::WRITE_SCOPE, $context, parentHoldsTree: false, publication: false, forward: true);
+        return $this->writeLive($layoutId, $live, $live, $tree, $fields, self::WRITE_SCOPE, $context, publish: false, forward: true);
     }
 
     /**
@@ -431,58 +430,19 @@ readonly class LayoutRevisionService
         $pointed = new WriteException();
 
         foreach ($exception->getExceptions() as $inner) {
-            $pointed->add($inner instanceof WriteConstraintViolationException ? $this->withRowPath($inner, $index) : $inner);
+            if ($inner instanceof WriteConstraintViolationException) {
+                $inner->setPath($this->rowPath($inner->getPath(), $index));
+            }
+
+            $pointed->add($inner);
         }
 
         return $pointed;
     }
 
-    private function withRowPath(WriteConstraintViolationException $exception, int $index): WriteConstraintViolationException
-    {
-        $violations = $exception->getViolations();
-
-        foreach ($violations as $offset => $violation) {
-            $violations->set($offset, $this->withLeadingSlash($violation));
-        }
-
-        $exception->setPath($this->rowPath($exception->getPath(), $index));
-
-        return $exception;
-    }
-
-    private function withLeadingSlash(ConstraintViolationInterface $violation): ConstraintViolationInterface
-    {
-        $propertyPath = $violation->getPropertyPath();
-
-        if ($propertyPath === '' || str_starts_with($propertyPath, '/')) {
-            return $violation;
-        }
-
-        return new ConstraintViolation(
-            $violation->getMessage(),
-            $violation->getMessageTemplate(),
-            $violation->getParameters(),
-            $violation->getRoot(),
-            '/' . $propertyPath,
-            $violation->getInvalidValue(),
-            $violation->getPlural(),
-            $violation->getCode(),
-            $violation->getConstraint(),
-            $violation->getCause(),
-        );
-    }
-
     private function rowPath(string $path, int $index): string
     {
-        if ($path === '') {
-            return '/' . $index;
-        }
-
-        if ($path !== '/0' && !str_starts_with($path, '/0/')) {
-            return $path;
-        }
-
-        return '/' . $index . substr($path, 2);
+        return $path === '' ? '/' . $index . '/' : '/' . $index . substr($path, 2);
     }
 
     private function compact(string $layoutId, string $live): void

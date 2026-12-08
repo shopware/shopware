@@ -231,12 +231,7 @@ class RevisionGraphTest extends TestCase
             $byId[$revision->id] = $revision;
         }
 
-        $draftsById = [];
-        foreach ($drafts as $draft) {
-            $draftsById[$draft->id] = $draft;
-        }
-
-        return new RevisionGraph($byId, $draftsById, $live);
+        return new RevisionGraph($byId, $drafts, $live);
     }
 
     private function revision(string $id, ?string $parent, ?int $publishedAt = null, ?int $lastLiveAt = null, ?int $liveSequence = null): LayoutRevision

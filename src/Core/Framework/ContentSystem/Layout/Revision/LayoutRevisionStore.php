@@ -258,12 +258,7 @@ readonly class LayoutRevisionStore
             $revisions[$revision->id] = $revision;
         }
 
-        $drafts = [];
-        foreach ($this->drafts($layoutId) as $draft) {
-            $drafts[$draft->id] = $draft;
-        }
-
-        return new RevisionGraph($revisions, $drafts, $live);
+        return new RevisionGraph($revisions, $this->drafts($layoutId), $live);
     }
 
     /**

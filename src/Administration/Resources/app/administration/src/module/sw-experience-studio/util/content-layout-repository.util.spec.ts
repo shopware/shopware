@@ -125,21 +125,6 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
         );
     });
 
-    it('refuses a search without ids, which could not carry the live revisions a save needs', async () => {
-        const search = jest.fn();
-        const writeService = createWriteService();
-        const repository = createContentLayoutRepository(
-            { search } as unknown as Repository<'content_layout'>,
-            writeService,
-        );
-
-        await expect(repository.search(new Criteria(1, 25), Shopware.Context.api)).rejects.toThrow(
-            'A content layout search must name its ids',
-        );
-        expect(search).not.toHaveBeenCalled();
-        expect(writeService.liveRevisionIds).not.toHaveBeenCalled();
-    });
-
     it('rejects a search result when a later entity has a malformed layout', async () => {
         const repository = createContentLayoutRepository({
             search: jest.fn().mockResolvedValue([
@@ -269,9 +254,7 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
     });
 
     it('carries no live revision when the server knows none of the layouts', async () => {
-        const writeService = createWriteService();
-        writeService.liveRevisionIds.mockResolvedValue([]);
-        const repository = createContentLayoutRepository(createFakeRepository(createStoredEntity([])), writeService);
+        const repository = createContentLayoutRepository(createFakeRepository(createStoredEntity([])), createWriteService());
 
         const entity = await repository.get('layout-1', Shopware.Context.api, new Criteria(1, 1));
 

@@ -311,7 +311,6 @@ class LayoutRevisionServiceTest extends TestCase
         yield 'a violation of the row' => [new WriteConstraintViolationException($violations(), '/0'), 'second', '/1/name'];
         yield 'a violation inside the row' => [new WriteConstraintViolationException($violations(), '/0/categoryContentLayouts/0'), 'second', '/1/categoryContentLayouts/0/name'];
         yield 'a violation of the third row' => [new WriteConstraintViolationException($violations(), '/0'), 'third', '/2/name'];
-        yield 'a violation without a write path' => [new WriteConstraintViolationException($violations(), ''), 'second', '/1/name'];
         yield 'an immutable field violation without a write path or a leading slash' => [new WriteConstraintViolationException($immutable), 'second', '/1/root_source'];
     }
 

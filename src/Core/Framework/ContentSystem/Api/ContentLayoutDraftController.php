@@ -101,7 +101,7 @@ readonly class ContentLayoutDraftController
     public function discardDraft(
         string $layoutId,
         #[MapRequestPayload(serializationContext: [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
-        ContentLayoutDiscardDraftRequest $payload,
+        ContentLayoutDraftTargetRequest $payload,
     ): Response {
         $target = $payload->target();
         \assert($target->isDraft());
@@ -114,7 +114,7 @@ readonly class ContentLayoutDraftController
     public function publishDraft(
         string $layoutId,
         #[MapRequestPayload(serializationContext: [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
-        ContentLayoutPublishDraftRequest $payload,
+        ContentLayoutDraftTargetRequest $payload,
         Context $context,
     ): Response {
         $target = $payload->target();

@@ -74,7 +74,7 @@ class LayoutRevisionServiceTest extends TestCase
         $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
         $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->asUser($publisher));
 
-        $adopted = $this->graph($layoutId)->revision($initial);
+        $adopted = $this->graph($layoutId)->revisions[$initial] ?? null;
         static::assertNotNull($adopted);
         static::assertNull($adopted->publishedBy);
 
@@ -83,8 +83,8 @@ class LayoutRevisionServiceTest extends TestCase
         $this->service->publish($layoutId, $restore->id, $restore->head, $this->asUser($restorer));
 
         $history = $this->graph($layoutId);
-        static::assertSame($publisher, $history->revision($saved['revision']->id)?->publishedBy);
-        static::assertSame($restorer, $history->revision($initial)?->publishedBy);
+        static::assertSame($publisher, ($history->revisions[$saved['revision']->id] ?? null)?->publishedBy);
+        static::assertSame($restorer, ($history->revisions[$initial] ?? null)?->publishedBy);
     }
 
     #[TestDox('keeps the drafts and revisions of a deleted admin user and forgets who created and published them')]
@@ -97,7 +97,7 @@ class LayoutRevisionServiceTest extends TestCase
         $kept = $this->service->createDraft($layoutId, $this->asUser($user));
         $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->asUser($user));
         static::assertSame($user, $this->service->listDrafts($layoutId)[0]->createdBy);
-        $authored = $this->graph($layoutId)->revision($saved['revision']->id);
+        $authored = $this->graph($layoutId)->revisions[$saved['revision']->id] ?? null;
         static::assertNotNull($authored);
         static::assertSame($user, $authored->createdBy);
         static::assertSame($user, $authored->publishedBy);
@@ -106,7 +106,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         static::assertNull($this->service->listDrafts($layoutId)[0]->createdBy);
         static::assertSame($kept->id, $this->service->listDrafts($layoutId)[0]->id);
-        $published = $this->graph($layoutId)->revision($saved['revision']->id);
+        $published = $this->graph($layoutId)->revisions[$saved['revision']->id] ?? null;
         static::assertNotNull($published);
         static::assertNull($published->createdBy);
         static::assertNull($published->publishedBy);
@@ -122,7 +122,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
 
         $adopted = $this->adoptLiveRevision($layoutId);
-        $revision = $this->graph($layoutId)->revision($adopted);
+        $revision = $this->graph($layoutId)->revisions[$adopted] ?? null;
 
         static::assertNotNull($revision);
         static::assertSame('2026-06-01 12:00:00', $revision->createdAt->format('Y-m-d H:i:s'));
@@ -142,7 +142,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($first, $second);
         static::assertSame($first, $history->live);
         static::assertCount(1, $history->revisions);
-        $adopted = $history->revision($first);
+        $adopted = $history->revisions[$first] ?? null;
         static::assertNotNull($adopted);
         static::assertNotNull($adopted->lastLiveAt);
         static::assertNull($adopted->publishedAt);
@@ -214,7 +214,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::mockTime(new \DateTimeImmutable('2026-06-01 12:00:00', new \DateTimeZone('UTC')));
 
         $adopted = $this->service->createDraft($layoutId, $this->context)->base;
-        $revision = $this->graph($layoutId)->revision($adopted);
+        $revision = $this->graph($layoutId)->revisions[$adopted] ?? null;
         static::assertNotNull($revision);
         static::assertNotSame($initial, $adopted);
         static::assertSame($initial, $revision->parent);
@@ -241,9 +241,9 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['written'], $this->liveIds($layoutId));
         $history = $this->graph($layoutId);
         static::assertSame([$layoutId => $history->live], $written);
-        $revision = $history->revision($history->live);
+        $revision = $history->revisions[$history->live] ?? null;
         static::assertNotNull($revision);
-        static::assertNull($history->revision($live));
+        static::assertNull($history->revisions[$live] ?? null);
         static::assertNull($revision->parent);
         static::assertSame($writer, $revision->createdBy);
         static::assertNull($revision->publishedAt);
@@ -299,7 +299,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         static::assertSame(['created'], $this->liveIds($layoutId));
         static::assertSame([$layoutId => $this->graph($layoutId)->live], $written);
-        static::assertNull($this->graph($layoutId)->revision($written[$layoutId])?->parent);
+        static::assertNull(($this->graph($layoutId)->revisions[$written[$layoutId]] ?? null)?->parent);
     }
 
     #[TestDox('rejects a write without a live revision for an existing layout as a version conflict')]
@@ -370,17 +370,17 @@ class LayoutRevisionServiceTest extends TestCase
         $this->writeColumnPastTheWriteGate($layoutId, [new StoredElement('unseeded', TestElementTypeLoader::DEFAULTED_PRIMITIVE)]);
         $draft = $this->service->createDraft($layoutId, $this->context);
         $publisher = $this->createUser();
-        $headLastLive = $this->graph($layoutId)->revision($draft->head)?->lastLiveAt;
+        $headLastLive = ($this->graph($layoutId)->revisions[$draft->head] ?? null)?->lastLiveAt;
 
         $this->service->publish($layoutId, $draft->id, $draft->head, $this->asUser($publisher));
 
         $history = $this->graph($layoutId);
-        $live = $history->revision($history->live);
+        $live = $history->revisions[$history->live] ?? null;
         static::assertNotNull($live);
         static::assertNotSame($draft->head, $live->id);
         static::assertSame($draft->head, $live->parent);
         static::assertSame($publisher, $live->publishedBy);
-        static::assertEquals($headLastLive, $history->revision($draft->head)?->lastLiveAt);
+        static::assertEquals($headLastLive, ($history->revisions[$draft->head] ?? null)?->lastLiveAt);
         static::assertEquals(static::getContainer()->get(LayoutRevisionStore::class)->tree($layoutId, $live->id), $this->liveLayout($layoutId));
         static::assertSame($live->id, $this->service->createDraft($layoutId, $this->context)->base);
     }
@@ -498,7 +498,7 @@ class LayoutRevisionServiceTest extends TestCase
         $branchedHead = $this->save($layoutId, $branched->id, ['first', 'second'], $branched->head)['draft']->head;
 
         $this->service->publish($layoutId, $first->id, $firstHead, $this->context);
-        static::assertSame($firstHead, $this->graph($layoutId)->revision($this->graph($layoutId)->live)?->parent);
+        static::assertSame($firstHead, ($this->graph($layoutId)->revisions[$this->graph($layoutId)->live] ?? null)?->parent);
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
@@ -527,8 +527,8 @@ class LayoutRevisionServiceTest extends TestCase
 
         $history = $this->graph($layoutId);
         static::assertCount(2, $history->revisions);
-        static::assertNull($history->revision($second['revision']->id));
-        static::assertNotNull($history->revision($initial));
+        static::assertNull($history->revisions[$second['revision']->id] ?? null);
+        static::assertNotNull($history->revisions[$initial] ?? null);
         static::assertSame($publishedSaved['revision']->id, $history->live);
     }
 
@@ -544,7 +544,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $history = $this->graph($layoutId);
         static::assertCount(2, $history->revisions);
-        static::assertSame($draft->base, $history->revision($head)?->parent);
+        static::assertSame($draft->base, ($history->revisions[$head] ?? null)?->parent);
     }
 
     #[TestDox('keeps the 20 most recently live revisions on publishing, so an older one can no longer be restored')]
@@ -558,7 +558,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $history = $this->graph($layoutId);
         static::assertCount(20, $history->revisions);
-        static::assertNull($history->revision($initial));
+        static::assertNull($history->revisions[$initial] ?? null);
         $this->assertFailsWith(
             ContentSystemException::CONTENT_LAYOUT_REVISION_NOT_FOUND,
             fn () => $this->service->createDraft($layoutId, $this->context, fromRevisionId: $initial),
@@ -579,7 +579,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $history = $this->graph($layoutId);
         static::assertCount(21, $history->revisions);
-        static::assertNotNull($history->revision($oldestPublication));
+        static::assertNotNull($history->revisions[$oldestPublication] ?? null);
     }
 
     #[TestDox('counts a revision restored by a rollback as recently live, so the publish after the rollback can be undone too')]
@@ -696,7 +696,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         static::assertSame($openedAt, $stale->liveAtOpen);
         static::assertNotSame($stale->base, $stale->liveAtOpen);
-        static::assertNotNull($this->graph($layoutId)->revision($openedAt));
+        static::assertNotNull($this->graph($layoutId)->revisions[$openedAt] ?? null);
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
             fn () => $this->service->publish($layoutId, $stale->id, $staleSaved['draft']->head, $this->context),

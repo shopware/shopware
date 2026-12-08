@@ -194,11 +194,13 @@ resolve_scope() {
         is_ancestor "$MERGE_SHA" "$HEAD_SHA" || die "merge commit $MERGE_SHA is not an ancestor of the head $HEAD_SHA"
     fi
 
-    if [[ -n $SINCE_REF && -n $RANGE_TO ]]; then
+    if [[ -n $SINCE_REF ]]; then
         local since
         since=$(resolve_commit "$SINCE_REF")
-        is_ancestor "$since" "$RANGE_TO" || die "--since $SINCE_REF is not an ancestor of the range end $RANGE_TO"
-        RANGE_FROM=$since
+        if [[ -n $RANGE_TO ]]; then
+            is_ancestor "$since" "$RANGE_TO" || die "--since $SINCE_REF is not an ancestor of the range end $RANGE_TO"
+            RANGE_FROM=$since
+        fi
     fi
 
     : >"$WORK/range-shas"
@@ -734,6 +736,18 @@ teardown() {
     build_story
 
     run --separate-stderr "$RUN_SH" --base no-such-ref --out "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    [[ $stderr == *no-such-ref* ]]
+}
+
+@test "a noop run with an unknown --since ref fails" {
+    put README.md 'readme'
+    commit_all init
+    git checkout -q -b feature
+    put docs/notes.txt 'branch notes'
+    commit_all 'branch: notes'
+
+    run --separate-stderr "$RUN_SH" --base trunk --head feature --since no-such-ref --out "$BATS_TEST_TMPDIR/out"
     [ "$status" -eq 1 ]
     [[ $stderr == *no-such-ref* ]]
 }

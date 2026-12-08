@@ -664,6 +664,11 @@ keys
   global.sw-media-media-item.notification.renamingError.message
   global.sw-media-media-item.notification.renamingSuccess.message
   global.sw-media-media-item.notification.settingsSuccess.message
+  global.sw-media-media-item.tooltipCaptions  {languages}
+  global.sw-media-modal-delete.captionFile.loadError
+  global.sw-media-modal-delete.captionFile.message  {language, video}
+  global.sw-media-modal-delete.captionFile.messageLastCaption  {language, video}
+  global.sw-media-modal-delete.captionFile.title
   global.sw-media-modal-delete.deleteMessage.folder  {count, name}  plural/2
   global.sw-media-modal-delete.deleteMessage.media  {count, name}  plural/2
   global.sw-media-modal-delete.deleteMessage.mediaAndFolder  {folderCount, mediaCount}
@@ -712,6 +717,7 @@ keys
   global.sw-media-modal-replace.buttonUpload
   global.sw-media-modal-replace.titleModal
   global.sw-media-modal-replace.warningFileExtension  {extension}
+  global.sw-media-preview-v2.captionsLoadError
   global.sw-media-preview-v2.fallbackAudioTagSupport
   global.sw-media-preview-v2.fallbackVideoTagSupport
   global.sw-media-preview-v2.textNoMedia

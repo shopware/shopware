@@ -9,6 +9,54 @@ snippets sw-media
   source src/module/sw-media/snippet/en.json
 
 keys
+  sw-media.captions.addModal.buttonAdd  {count}  plural/2
+  sw-media.captions.addModal.buttonNext
+  sw-media.captions.addModal.buttonUpload
+  sw-media.captions.addModal.emptyDescription
+  sw-media.captions.addModal.emptySearchDescription
+  sw-media.captions.addModal.emptySearchLinked
+  sw-media.captions.addModal.emptySearchTitle  {term}
+  sw-media.captions.addModal.emptyTitle
+  sw-media.captions.addModal.labelLanguageOf  {name}
+  sw-media.captions.addModal.labelSelect  {name}
+  sw-media.captions.addModal.missingLanguages  {count}  plural/2
+  sw-media.captions.addModal.placeholderSearch
+  sw-media.captions.addModal.titleFiles
+  sw-media.captions.addModal.titleLanguages
+  sw-media.captions.addModal.unsupportedFormat  {name}
+  sw-media.captions.addModal.uploadError  {name}
+  sw-media.captions.addModal.uploadFailed
+  sw-media.captions.buttonAdd
+  sw-media.captions.convert.error
+  sw-media.captions.convert.text  {names}  plural/2
+  sw-media.captions.convert.title
+  sw-media.captions.detailsModal.checkboxDefault
+  sw-media.captions.detailsModal.errorLanguageTaken  {language}
+  sw-media.captions.detailsModal.helpTextLabel
+  sw-media.captions.detailsModal.labelLabel
+  sw-media.captions.detailsModal.title  {language}
+  sw-media.captions.labelDefault
+  sw-media.captions.labelLanguage
+  sw-media.captions.linkModal.buttonLink
+  sw-media.captions.linkModal.empty
+  sw-media.captions.linkModal.labelLanguage
+  sw-media.captions.linkModal.placeholderLanguage
+  sw-media.captions.linkModal.placeholderSearch
+  sw-media.captions.linkModal.title
+  sw-media.captions.linkedTo.buttonSelectVideo
+  sw-media.captions.linkedTo.sectionTitle
+  sw-media.captions.notificationAdded  {count, languages}  plural/2
+  sw-media.captions.notificationLinked  {language, video}
+  sw-media.captions.notificationLoadError
+  sw-media.captions.notificationSaveError
+  sw-media.captions.notificationSaved
+  sw-media.captions.notificationUnlinked  {language}
+  sw-media.captions.notificationUnlinkedFromVideo  {language, video}
+  sw-media.captions.preview.empty
+  sw-media.captions.preview.summary  {count, time}  plural/2
+  sw-media.captions.preview.unreadable
+  sw-media.captions.sectionTitle
+  sw-media.captions.tooltipUnlink  {name}
   sw-media.general.descriptionTextModule
   sw-media.general.mainMenuItemGeneral
   sw-media.general.notification.urlCopied.message

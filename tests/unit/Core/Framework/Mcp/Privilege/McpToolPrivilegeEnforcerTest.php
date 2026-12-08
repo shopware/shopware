@@ -236,6 +236,44 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         static::assertSame([], $enforcer->missingPrivileges($this->context(['product:create', 'product:update']), 'tool', ['entity' => 'product', 'payload' => '{"id":"' . self::EXISTING_A . '"}']));
     }
 
+    public function testARecordOfAnEntityWithoutAnIdPrimaryKeyCountsAsExisting(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchFirstColumn');
+
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'product_tag';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new IdField('product_id', 'productId'))->addFlags(new PrimaryKey(), new Required()),
+                    (new IdField('tag_id', 'tagId'))->addFlags(new PrimaryKey(), new Required()),
+                ]);
+            }
+        };
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($definition);
+
+        $enforcer = new McpToolPrivilegeEnforcer(
+            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]],
+            ['tool'],
+            static::createStub(AppMcpPrivilegeProvider::class),
+            $registry,
+            $connection,
+        );
+
+        $missing = $enforcer->missingPrivileges($this->context(['product_tag:create']), 'tool', ['entity' => 'product_tag', 'payload' => '{"id":"' . self::NEW_A . '"}']);
+
+        static::assertSame(['product_tag:update'], $missing);
+    }
+
     /**
      * A caller without any write privilege on the entity must not learn which ids exist in its table.
      */

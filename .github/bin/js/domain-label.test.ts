@@ -86,6 +86,38 @@ test('the marker decides, unless a path rule overrides it', () => {
     assert.equal(voteOf({ path: 'src/Storefront/Theme/A.php', packageKey: 'framework' }, config)?.label, 'domain/framework');
 });
 
+test('the App System, webhooks and services belong to service-enablement', () => {
+    assert.equal(
+        voteOf({ path: 'src/Core/Framework/App/AppService.php', packageKey: 'framework' }, config)?.label,
+        'domain/service-enablement',
+    );
+    assert.equal(
+        voteOf({ path: 'src/Core/Service/ServiceLifecycle.php', packageKey: 'framework' }, config)?.label,
+        'domain/service-enablement',
+    );
+    assert.equal(
+        voteOf({ path: 'tests/unit/Core/Framework/Webhook/ATest.php', packageKey: 'framework' }, config)?.weight,
+        1,
+    );
+    // App code owned by another domain, such as app payments, keeps its marker.
+    assert.equal(
+        voteOf({ path: 'src/Core/Framework/App/Payment/A.php', packageKey: 'checkout' }, config)?.label,
+        'domain/checkout',
+    );
+});
+
+test('a change to how Shopware is set up adds dx-tooling-impact next to the domain', () => {
+    const files = [{ path: 'src/Core/Maintenance/System/Command/SystemSetupCommand.php', packageKey: 'framework' }];
+    assert.deepEqual(labelsOf(files), ['component/core', 'domain/framework', 'dx-tooling-impact']);
+    // Paths the vote ignores still count, and the label alone is no domain.
+    const prediction = predictLabels([], config, '', [], ['config/packages/shopware.yaml']);
+    assert.deepEqual(prediction.verdict === 'label' && prediction.labels, ['dx-tooling-impact']);
+    assert.equal(
+        labelsOf([{ path: 'src/Core/Framework/A.php', packageKey: 'framework' }]).includes('dx-tooling-impact'),
+        false,
+    );
+});
+
 test('ignored files, unknown keys and keys without a label do not vote', () => {
     assert.equal(voteOf({ path: 'changelog/_unreleased/a.md', packageKey: null }, config), null);
     assert.equal(voteOf({ path: `${ADMIN}/app/snippet/en.json`, packageKey: null }, config), null);

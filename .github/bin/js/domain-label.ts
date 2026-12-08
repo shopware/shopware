@@ -19,6 +19,9 @@
  * already judged the issue, but it can name the area of the problem rather than of the fix, so the domains
  * from the files stay.
  *
+ * `extraLabels` are added on top whenever a changed path matches, also paths `ignore` skips for the vote:
+ * `dx-tooling-impact` marks changes to how Shopware is set up.
+ *
  * The scope of a conventional pull request title (`fix(checkout): …`) adds the domain it names, listed in
  * `scopes`, when at least one changed file voted for it, or when no file voted at all. Layer scopes such as
  * `core` or `administration` are not listed: they say nothing about the domain.
@@ -45,6 +48,7 @@ export type DomainConfig = {
     componentRules: ComponentRule[];
     layerComponents: ComponentRule[];
     scopes: Record<string, string>;
+    extraLabels: { label: string; paths: string[] }[];
 };
 
 export const DOMAIN_CONFIG_URL = new URL('../../domains.json', import.meta.url);
@@ -213,7 +217,12 @@ export function predictLabels(
     config: DomainConfig,
     title = '',
     issueLabels: string[] = [],
+    changedPaths: string[] = files.map((file) => file.path),
 ): Prediction {
+    // Labels that sit next to the domain, such as dx-tooling-impact, match every changed path, ignored ones too.
+    const extra = config.extraLabels
+        .filter((rule) => changedPaths.some((path) => matchesAny(path, rule.paths)))
+        .map((rule) => rule.label);
     const votes = files.map((file) => voteOf(file, config)).filter((vote): vote is Vote => vote !== null);
     const totals: Record<string, number> = {};
     for (const vote of votes) {
@@ -231,7 +240,7 @@ export function predictLabels(
     }
 
     const domains = unique([...issueDomains, ...fileDomains]);
-    if (domains.length === 0) {
+    if (domains.length === 0 && extra.length === 0) {
         return { verdict: 'unsure', reason: 'no changed file maps to a domain', votes: totals };
     }
 
@@ -248,7 +257,7 @@ export function predictLabels(
 
     return {
         verdict: 'label',
-        labels: [...domains, ...unique([...issueComponents, ...components])],
+        labels: [...domains, ...unique([...issueComponents, ...components]), ...extra],
         votes: totals,
         ...(issueDomains.length > 0 ? { source: 'issue' as const } : {}),
     };
@@ -394,7 +403,13 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
     const closing = await github.graphql<ClosingIssues>(CLOSING_ISSUES_QUERY, { ...repo, number: pullRequest.number });
     const issues = closing.repository.pullRequest.closingIssuesReferences.nodes;
     const issueLabels = issues.flatMap((closed) => closed.labels.nodes.map((label) => label.name));
-    const prediction = predictLabels(files, domainConfig, pullRequest.title, issueLabels);
+    const prediction = predictLabels(
+        files,
+        domainConfig,
+        pullRequest.title,
+        issueLabels,
+        changed.map((file) => file.filename),
+    );
     const from =
         prediction.verdict === 'label' && prediction.source === 'issue'
             ? ` from closing issue ${issues.map((closed) => `#${closed.number}`).join(', ')}`

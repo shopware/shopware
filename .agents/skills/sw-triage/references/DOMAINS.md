@@ -2,7 +2,8 @@
 
 Suggested labels MUST come from this list — every entry below exists as a real label on `shopware/shopware`. **Use 1–2 labels.** When picking, prefer the primary surface area where the user observes the bug.
 This limit is for issue triage. The pull request labeler suggests every domain that has at least half the weight of the top one, so a change across several domains reaches each of them.
-It also adds the domain and component labels of the issues the pull request closes.
+It also adds the domain and component labels of the issues the pull request closes,
+and `dx-tooling-impact` next to the domain when a change touches how Shopware is set up (`extraLabels` in `.github/domains.json`).
 
 > **Maintainer note:** the machine-readable rules live in `.github/domains.json`: the label set, the package-key → label mapping, the path rules and the component rules.
 > The triage validators, the nightly failure report and the pull request labeler (`.github/workflows/01-pr-domain-labeler.yml`) read that file.
@@ -101,7 +102,8 @@ Everything except files annotated `after-sales` or `fundamentals@after-sales` (�
 
 ### `src/Core/Framework/` — `domain/framework`
 
-Includes `App/`, `Webhook/`, `Api/`, `Demodata/`, `Sso/`, `Notification/`, `Mcp/`, `Telemetry/`, `Update/`. **Exception:** `src/Core/Framework/Store/` is annotated `checkout` (Extension Store sits with the Checkout team's extensions). Carve-outs aside, default to `domain/framework`.
+Includes `Api/`, `Demodata/`, `Sso/`, `Notification/`, `Mcp/`, `Telemetry/`, `Update/`. **Exception:** `src/Core/Framework/Store/` is annotated `checkout` (Extension Store sits with the Checkout team's extensions). Carve-outs aside, default to `domain/framework`.
+`App/`, `Webhook/` and `SystemCheck/`, like `src/Core/Service/`, belong to `domain/service-enablement`, although they are marked `framework`; App code marked with another domain (app payments, tax providers, CMS) keeps that domain.
 
 ### `src/Core/Maintenance/`, `src/Core/Installer/`, `src/Core/DevOps/`, `src/Core/Service/`, `src/Core/Profiling/`, `src/Core/Migration/`
 
@@ -156,7 +158,7 @@ These labels exist on `shopware/shopware` but have no `#[Package(...)]` counterp
 | `domain/b2b` | Issue is about B2B Suite (employee management, order approvals, quote management, quick orders, shopping lists, organization units, Digital Sales Rooms, Sales Agent). The code lives in `src/Commercial/B2B/` (a separate package not always present in this repo). Trigger on keywords: B2B, employee, quote, approval, organisation/organization unit, shopping list, quick order. |
 | `domain/dx-tools` | Issue is about developer tooling: `shopware-cli` (separate repo), root-level `.github/` scripts, CI workflows, AI triage / AI tooling. Touched paths: `.github/`, `bin/`, dev composer/npm scripts. |
 | `domain/quality-ops` | Issue is about the acceptance test suite (Playwright), `tests/acceptance/`, or QA tooling/processes. |
-| `domain/service-enablement` | Issue is about the bridge to external services (cross-org cross-cutting work). No clean code mapping inside this repo — Webhook/App-System/Integration are all `domain/framework` here. Apply rarely, only when the issue is explicitly about service integration plumbing that's not framework-level. |
+| `domain/service-enablement` | Issue is about the App System, webhooks, Shopware services or the bridge to external services. Code: `src/Core/Framework/App/`, `src/Core/Framework/Webhook/`, `src/Core/Framework/SystemCheck/`, `src/Core/Service/`, admin `sw-settings-services`, `sw-settings-webhook`, `sw-settings-system-health`. The files are marked `framework`; the path rule in `.github/domains.json` overrides that. |
 | `domain/ux` | Issue is about the design system / Meteor Component Library / shared admin look-and-feel. The Meteor library lives in a separate repo. |
 | `domain/customer-support` | Pure support tickets where no engineering work is expected. Use sparingly and usually as the **only** domain label — issues that need code changes get a real `domain/*` instead. |
 | `domain/product-ops` | Product Operations / cross-cutting process work. Rare on engineering issues. |
@@ -177,7 +179,7 @@ These labels exist on `shopware/shopware` but have no `#[Package(...)]` counterp
 - **Rule Builder authoring** (`src/Core/Content/Rule/`, `sw-settings-rule`) → `fundamentals@after-sales` → `domain/crm-after-sales`. Rules **consumed** inside Cart/Checkout still get `domain/checkout`.
 - **Migration Assistant** (SwagMigrationAssistant — separate plugin, not in `src/`) → `domain/crm-after-sales`.
 - **Import/Export, Demo Data, First Run Wizard, Newsletter, Mail Templates, Documents, Flow Builder, Reviews** → all `after-sales` family → `domain/crm-after-sales`.
-- **App System & Webhooks** (`src/Core/Framework/App/`, `src/Core/Framework/Webhook/`, `src/Core/System/Integration/`) → `framework` → `domain/framework` (not `service-enablement`).
+- **App System, Webhooks & Services** (`src/Core/Framework/App/`, `src/Core/Framework/Webhook/`, `src/Core/Service/`) → `domain/service-enablement`. Integrations (`src/Core/System/Integration/`) stay `domain/framework`.
 - **Extension Store** (`src/Core/Framework/Store/`, admin `sw-extension`, `sw-settings-store`) → `checkout` → `domain/checkout`.
 - **Search settings** (`sw-settings-search`, `src/Elasticsearch/Product/`) → `inventory` → `domain/inventory`. Generic ES infrastructure (`src/Elasticsearch/Framework/`) → `domain/framework`.
 

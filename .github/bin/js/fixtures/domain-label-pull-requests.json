@@ -244,6 +244,7 @@
             "domain/discovery",
             "domain/ux"
         ],
+        "note": "The closing issue names ux; the Storefront files add discovery.",
         "issueLabels": [
             "domain/ux"
         ],
@@ -252,8 +253,7 @@
                 "path": "src/Storefront/Resources/app/storefront/src/scss/skin/shopware/page/account/_aside.scss",
                 "packageKey": null
             }
-        ],
-        "note": "The closing issue names ux; the Storefront files add discovery."
+        ]
     },
     {
         "number": 23731,
@@ -469,6 +469,7 @@
             "domain/discovery",
             "domain/framework"
         ],
+        "note": "The closing issue names framework; the Storefront files add discovery.",
         "issueLabels": [
             "component/administration",
             "domain/framework"
@@ -482,8 +483,7 @@
                 "path": "src/Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js",
                 "packageKey": "framework"
             }
-        ],
-        "note": "The closing issue names framework; the Storefront files add discovery."
+        ]
     },
     {
         "number": 23744,
@@ -2410,7 +2410,8 @@
         ],
         "expected": [
             "component/core",
-            "domain/framework"
+            "domain/framework",
+            "domain/service-enablement"
         ],
         "files": [
             {
@@ -2433,7 +2434,8 @@
                 "path": "tests/unit/Elasticsearch/Framework/Indexing/IndexCreatorTest.php",
                 "packageKey": "framework"
             }
-        ]
+        ],
+        "note": "A coverage cleanup across areas; the App System file gives service-enablement enough weight."
     },
     {
         "number": 23888,
@@ -3147,9 +3149,8 @@
         ],
         "expected": [
             "component/core",
-            "domain/framework"
+            "domain/service-enablement"
         ],
-        "note": "The service lifecycle is marked framework; service-enablement has no marker.",
         "files": [
             {
                 "path": "src/Core/Service/ServiceLifecycle.php",

@@ -366,6 +366,15 @@ If an app or plugin tool relies on a word that only a later sentence of its desc
 
 ## API
 
+### Sales channel short name validation
+
+Sales channel writes now return a field-level validation error when `shortName` exceeds 45 characters, before the write reaches the database.
+
+### Store API can return explicit `null` values
+
+Store API responses can now include `null` for `addressFormat`, `customerTax`, and `companyTax` on countries and `hreflangActive` on sales channels.
+Clients that check for missing keys should also handle explicit `null` values.
+
 ### Required boolean fields reject `null`
 
 Admin API writes that send `null` for a required boolean field, now return HTTP 400 with a validation error that identifies the field.

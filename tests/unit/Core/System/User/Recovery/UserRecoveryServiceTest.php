@@ -25,6 +25,7 @@ use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
 use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\System\User\UserException;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -339,6 +340,7 @@ class UserRecoveryServiceTest extends TestCase
         $this->getGeneratedRecoveryUrl($router);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testRecoveryUrlUsesConfiguredAdministrationPathName(): void
     {
         $this->setEnvVars([

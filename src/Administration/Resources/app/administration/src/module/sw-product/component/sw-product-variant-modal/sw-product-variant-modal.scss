@@ -150,15 +150,16 @@ $tree-base-size: calc(var(--scale-size-224) + var(--scale-size-56));
             z-index: 10;
 
             .sw-tree {
-                max-height: calc(#{$tree-base-size} + var(--scale-size-40) * 4 + var(--scale-size-10));
                 width: calc(var(--scale-size-224) + var(--scale-size-56));
-                overflow: auto;
             }
 
             .sw-tree__content {
+                // Keeps scrolled options off the inset focus ring of the tree
+                margin: var(--scale-size-2);
+                width: auto;
                 min-height: 0;
-                max-height: none;
-                overflow: hidden;
+                max-height: calc(#{$tree-base-size} + var(--scale-size-40) * 4 + var(--scale-size-10));
+                overflow: auto;
             }
 
             .sw-tree-actions__headline {

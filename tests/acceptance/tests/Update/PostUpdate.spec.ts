@@ -1,5 +1,16 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
-import { getStorefrontContext, placeStoreApiOrder, readUpdateEntities, readUpdateSnapshot } from '@helpers/update-helpers';
+import {
+    getStorefrontContext,
+    placeStoreApiOrder,
+    readUpdateEntities,
+    readUpdateSnapshot,
+    UpdateIds,
+} from '@helpers/update-helpers';
+
+type OrderSnapshot = Record<string, unknown> & { id: string; orderNumber: string };
+
+// the order's own identity differs between two orders of the same cart
+const withoutIdentity = (order: OrderSnapshot) => ({ ...order, id: undefined, orderNumber: undefined });
 
 // Runs after Update.spec.ts on the updated shop. In the major run the workflow has enabled the
 // upcoming major flag and run its migrations before, so the shop has to work with the flag active.
@@ -42,11 +53,21 @@ test(
         }
 
         await test.step('The customer created before the update orders the variant through the Store API', async () => {
-            const orderId = await placeStoreApiOrder(await getStorefrontContext(AdminApiContext));
-            const order = (await readUpdateEntities(AdminApiContext, orderId)).order as { lineItems: unknown[] };
+            const context = await getStorefrontContext(AdminApiContext, snapshot.salesChannelId);
+            const orderId = await placeStoreApiOrder(context);
+            const order = (await readUpdateEntities(AdminApiContext, orderId)).order as OrderSnapshot;
 
-            expect(order.lineItems).toEqual((snapshot.entities.order as { lineItems: unknown[] }).lineItems);
+            expect(withoutIdentity(order)).toEqual(withoutIdentity(snapshot.entities.order as OrderSnapshot));
         });
+
+        // the order lowers the stock of the variant: restore it, so the comparison above can run again
+        const blueVariant = (snapshot.entities.products as { id: string; stock: number }[]).find(
+            (product) => product.id === UpdateIds.variantBlue,
+        );
+        const stockResponse = await AdminApiContext.patch(`product/${UpdateIds.variantBlue}`, {
+            data: { stock: blueVariant.stock },
+        });
+        expect(stockResponse.ok(), `restore stock: ${await stockResponse.text()}`).toBeTruthy();
     },
 );
 

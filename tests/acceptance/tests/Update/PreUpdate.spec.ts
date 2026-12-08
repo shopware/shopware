@@ -34,7 +34,12 @@ test(
             ).toEqual([]);
             expect(entities.products, 'parent product and two variants').toHaveLength(3);
 
-            writeUpdateSnapshot({ sourceVersion: InstanceMeta.version, orderId, entities });
+            writeUpdateSnapshot({
+                sourceVersion: InstanceMeta.version,
+                salesChannelId: context.salesChannelId,
+                orderId,
+                entities,
+            });
         });
     },
 );

@@ -603,9 +603,8 @@
                                         "description": "Image height in pixels (optional, for images only)"
                                     },
                                     "aiOrigin": {
-                                        "type": "string",
+                                        "type": ["string", "null"],
                                         "enum": ["ai_generated", "ai_modified", null],
-                                        "nullable": true,
                                         "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. Without it, the media has no AI origin."
                                     }
                                 }

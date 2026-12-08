@@ -146,6 +146,35 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertArrayNotHasKey('descriptionSnippet', $footer);
     }
 
+    public function testPreviewPropertySurvivesAppPersistenceAndIntrospection(): void
+    {
+        $raw = [
+            'meta' => [...$this->buildMinimalMeta(), 'previewProperty' => 'title'],
+            'properties' => [
+                'title' => ['type' => 'string', 'translatable' => true, 'title' => 'Title', 'description' => 'Title.'],
+            ],
+        ];
+        $dto = $this->serializer->denormalize($raw);
+        $normalized = $this->serializer->normalize($dto);
+        $persisted = json_encode($normalized, \JSON_THROW_ON_ERROR);
+        $restored = $this->serializer->denormalize(json_decode($persisted, true, 512, \JSON_THROW_ON_ERROR));
+        $schema = $restored->toContentSystemElementTypeSpecification('Plugin:Tab', 'plugin:Plugin')->toSchema();
+
+        static::assertSame('title', $normalized['meta']['previewProperty']);
+        static::assertSame('title', $restored->previewProperty);
+        static::assertArrayHasKey('previewProperty', $schema);
+        static::assertSame('title', $schema['previewProperty']);
+    }
+
+    public function testLeavesAbsentPreviewPropertyUnset(): void
+    {
+        $dto = $this->serializer->denormalize(['meta' => $this->buildMinimalMeta()]);
+
+        static::assertNull($dto->previewProperty);
+        static::assertArrayNotHasKey('previewProperty', $this->serializer->normalize($dto)['meta']);
+        static::assertArrayNotHasKey('previewProperty', $dto->toContentSystemElementTypeSpecification('App:Text', 'app:Demo')->toSchema());
+    }
+
     #[DataProvider('illustrationProvider')]
     public function testRoundTripsTheIndependentIllustrationThroughAppJson(?string $illustration): void
     {

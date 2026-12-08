@@ -69,6 +69,12 @@ These nested declarations describe values but do not recursively validate stored
 `priority` is always an integer, defaulting to `0` when the type declaration omits `meta.priority`.
 The Administration uses higher priorities first within each element picker category, with label and type name as tie-breakers.
 
+`previewProperty` is present only when the type declares `meta.previewProperty`, for example `"previewProperty": "title"`.
+It names a top-level property of the lone type `string` in `properties`; editor UIs show that property's value to identify an element instance.
+For a translatable property the stored value is a language map, which the client resolves for its current language.
+
+A slot carries `title`, `titleSnippet` and `descriptionSnippet` only when its declaration sets them.
+
 `mappable` says whether the property may be mapped.
 `contextTypes` derives accepted candidate cardinalities from `type`.
 Primitives and non-`Collection` classes accept `single`; `array` and `Collection` classes accept `collection`; bare `object` accepts both.

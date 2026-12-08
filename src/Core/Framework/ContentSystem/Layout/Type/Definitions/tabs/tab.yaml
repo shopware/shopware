@@ -6,6 +6,7 @@ meta:
   illustration: "tabs-tab"
   category: "layout"
   priority: 89
+  previewProperty: title
   copilot:
     summary: "Single tab of a tab panel."
     hints:

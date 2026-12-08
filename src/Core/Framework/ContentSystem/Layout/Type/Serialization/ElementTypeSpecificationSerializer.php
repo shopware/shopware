@@ -66,6 +66,7 @@ class ElementTypeSpecificationSerializer
             illustration: $meta['illustration'] ?? null,
             labelSnippet: $meta['labelSnippet'] ?? null,
             descriptionSnippet: $meta['descriptionSnippet'] ?? null,
+            previewProperty: $meta['previewProperty'] ?? null,
         );
     }
 
@@ -98,6 +99,10 @@ class ElementTypeSpecificationSerializer
 
         if ($dto->priority !== 0) {
             $meta['priority'] = $dto->priority;
+        }
+
+        if ($dto->previewProperty !== null) {
+            $meta['previewProperty'] = $dto->previewProperty;
         }
 
         if ($dto->copilot->summary !== '' || $dto->copilot->hints !== []) {

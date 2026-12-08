@@ -59,7 +59,7 @@ slots:
 ```
 
 **`meta`** (required): `label`, `description` are required.
-`icon`, `illustration`, `category`, `priority`, `copilot` are optional.
+`icon`, `illustration`, `category`, `priority`, `previewProperty`, `copilot` are optional.
 
 `meta.icon` selects a Meteor icon such as `regular-image`, used in the sidebar tree and as the picker fallback.
 The optional `meta.illustration` selects an SVG filename without its extension, such as `media-image`.
@@ -80,6 +80,25 @@ Equal priorities are ordered alphabetically by label, then by the unique type na
 Use gaps such as `100`, `200`, and `300` to leave room for other elements.
 Priority does not change category order.
 Presets declare their own top-level `category` and `priority` fields; see [Layout presets](../../../docs/extending.md#layout-presets).
+
+`meta.previewProperty` names the property whose value identifies one element of this type in editor UIs.
+The Administration structure tree shows that value instead of the type label.
+The tree strips HTML only for a preview property declared as rich text, which is one with `inlineMappable: true` or the `text-editor` control.
+It shows every other value as written.
+While the value is empty, the tree falls back to a `name`, `label` or `title` property of the element and then to the type label.
+It must name a top-level property declared in `properties` with the lone type `string`; `translatable: true` is allowed.
+A name that matches no declared property, or a property of any other type, a union such as `[string]` included, fails the type load, enforced by `PreviewPropertyValidator`.
+Set it only where the property holds the author's own wording, such as a heading or a text, and omit it otherwise.
+
+```yaml
+meta:
+  previewProperty: title
+
+properties:
+  title:
+    type: string
+    translatable: true
+```
 
 **`properties`** (optional): Each property declares its type: a primitive (`string`, `boolean`, `integer`, `number`; the set is `PropertyType::PRIMITIVE_TYPES`), `object`, `array`, or a `class-string<Struct>` FQCN for hydrated data. Optional fields: `required`, `translatable` (a top-level lone primitive only, see [translation.md](../../../docs/principles/translation.md#translatable-is-valid-only-on-a-lone-primitive-type)), `enum` (primitives only, a list whose values match the declared type; enforced by `TypedEnumValidator`), `default` (primitives only, a value matching the declared type; enforced by `TypedDefaultValidator`), `title`, `description`, `adminUI`, `mappable`, `inlineMappable`, `defaultMapping`, `resolvedBy` (reference properties only; the resolvedBy shorthand, see [Custom Binding Specifications](../../../Binding/docs/custom-specifications.md)). A property shown as a `radio-panel` whose type is not `string` declares its values in `enum`; without one, a click on one of its options throws an error in the Administration and emits no value. A property name PHP casts to an integer, such as `12`, is unusable, because a stored element rejects an integer property key (`invalidMapKey`). A `default` on such a property is seeded into every element of the type, so no element of that type can be stored.
 

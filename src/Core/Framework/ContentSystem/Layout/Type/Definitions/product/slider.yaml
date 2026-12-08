@@ -6,6 +6,7 @@ meta:
   illustration: "product-slider"
   category: "commerce"
   priority: 98
+  previewProperty: title
   copilot:
     summary: "Product slider element with a manual product selection."
     hints:

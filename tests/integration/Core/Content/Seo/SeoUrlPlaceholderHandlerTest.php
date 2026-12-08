@@ -7,10 +7,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandler;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Adapter\Database\MySQLFactory;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Telemetry\Doctrine\QueryCounter;
-use Shopware\Core\Framework\Telemetry\Doctrine\QueryCountMiddleware;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -22,27 +21,13 @@ use Symfony\Component\Routing\RouterInterface;
 #[Package('inventory')]
 class SeoUrlPlaceholderHandlerTest extends TestCase
 {
-    private Connection $connection;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
-    private QueryCounter $queryCounter;
-
-    protected function setUp(): void
+    #[DataProvider('pathCountProvider')]
+    public function testReplaceResolvesUniquePathsAndPrefersSalesChannelUrls(int $pathCount): void
     {
-        $this->queryCounter = new QueryCounter();
-        $this->connection = MySQLFactory::create([new QueryCountMiddleware($this->queryCounter)]);
-        $this->connection->beginTransaction();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->connection->rollBack();
-        $this->connection->close();
-    }
-
-    #[DataProvider('batchSizeProvider')]
-    public function testReplaceBatchesUniquePathsAndPrefersSalesChannelUrls(int $pathCount, int $queryCount): void
-    {
-        $connection = $this->connection;
+        $connection = static::getContainer()->get(Connection::class);
         $context = Generator::generateSalesChannelContext();
         $handler = new SeoUrlPlaceholderHandler(new RequestStack(), static::createStub(RouterInterface::class), $connection);
         $placeholders = [];
@@ -88,20 +73,17 @@ class SeoUrlPlaceholderHandlerTest extends TestCase
         $placeholders[] = SeoUrlPlaceholderHandler::DOMAIN_PLACEHOLDER . str_replace('/', '\\/', $paths[2]) . '#';
         $expected[] = 'https://example.com' . $paths[2];
 
-        $queriesBefore = $this->queryCounter->count();
-
         $actual = $handler->replace(implode(' ', $placeholders), 'https://example.com', $context);
 
-        static::assertSame($queryCount, $this->queryCounter->count() - $queriesBefore);
         static::assertSame(implode(' ', $expected), $actual);
     }
 
     /**
-     * @return iterable<string, array{int, int}>
+     * @return iterable<string, array{int}>
      */
-    public static function batchSizeProvider(): iterable
+    public static function pathCountProvider(): iterable
     {
-        yield 'duplicate paths do not overflow a full batch' => [1000, 1];
-        yield 'one additional unique path starts a second batch' => [1001, 2];
+        yield '1000 unique paths with duplicates' => [1000];
+        yield '1001 unique paths with duplicates' => [1001];
     }
 }

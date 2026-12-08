@@ -2,9 +2,13 @@
 
 namespace Shopware\Core\System\CustomEntity\Schema;
 
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
-use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Schema\TableEditor;
 use Doctrine\DBAL\Types\Types;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomEntity\CustomEntityException;
@@ -13,7 +17,7 @@ use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter
 /**
  * @internal
  *
- * @phpstan-type CustomEntityField array{name: string, type: string, required?: bool, translatable?: bool, reference: string, inherited?: bool, onDelete: string, storeApiAware?: bool, ignoreMissingReference?: bool, default?: mixed}
+ * @phpstan-type CustomEntityField array{name: non-empty-string, type: string, required?: bool, translatable?: bool, reference: string, inherited?: bool, onDelete: string, storeApiAware?: bool, ignoreMissingReference?: bool, default?: mixed}
  */
 #[Package('framework')]
 class SchemaUpdater
@@ -31,7 +35,7 @@ class SchemaUpdater
     /**
      * @param list<array{name: string, fields: string}> $customEntities
      */
-    public function applyCustomEntities(Schema $schema, array $customEntities): void
+    public function applyCustomEntities(Schema $schema, array $customEntities): Schema
     {
         $tables = [];
 
@@ -52,14 +56,17 @@ class SchemaUpdater
             $tables[$entityName] = $fields;
         }
 
+        $changes = new CustomEntitySchema($schema);
         foreach ($tables as $name => $fields) {
-            $this->defineTable($schema, $name, $fields);
+            $this->defineTable($changes, $name, $fields);
         }
 
         // All primary keys must be defined before calling addAssociationFields
         foreach ($tables as $name => $fields) {
-            $this->addAssociationFields($schema, $name, $fields);
+            $this->addAssociationFields($changes, $name, $fields);
         }
+
+        return $changes->create();
     }
 
     /**
@@ -83,18 +90,19 @@ class SchemaUpdater
     }
 
     /**
+     * @param non-empty-string $name
      * @param list<CustomEntityField> $fields
      */
-    private function defineTable(Schema $schema, string $name, array $fields): void
+    private function defineTable(CustomEntitySchema $schema, string $name, array $fields): void
     {
-        $table = $this->createTable($schema, $name);
+        $table = $schema->editTable($name);
 
         // Id columns do not need to be defined in the .xml, we do this automatically
-        $table->addColumn('id', Types::BINARY, ['length' => 16, 'fixed' => true]);
+        $table->addColumn($this->binaryColumn('id'));
 
         $pk = PrimaryKeyConstraint::editor();
         $pk->setQuotedColumnNames('id');
-        $table->addPrimaryKeyConstraint($pk->create());
+        $table->setPrimaryKeyConstraint($pk->create());
 
         // important: we add a `comment` to the table. This allows us to identify the custom entity modifications when run the cleanup
         $table->setComment(self::COMMENT);
@@ -104,9 +112,7 @@ class SchemaUpdater
 
         $filtered = array_filter($filtered, fn (array $field) => !$this->isAssociation($field));
 
-        $this->addColumns($schema, $table, $filtered);
-
-        $binary = ['length' => 16, 'fixed' => true];
+        $this->addColumns($schema, $name, $filtered);
 
         $translated = array_filter($fields, static fn (array $field) => $field['translatable'] ?? false);
 
@@ -114,92 +120,83 @@ class SchemaUpdater
             return;
         }
         $languageTable = $schema->getTable('language');
+        $translationName = $name . '_translation';
 
-        $translation = $this->createTable($schema, $name . '_translation');
+        $translation = $schema->editTable($translationName);
         $translation->setComment(self::COMMENT);
-        $translation->addColumn($name . '_id', Types::BINARY, $binary);
-        $translation->addColumn('language_id', Types::BINARY, $binary);
+        $translation->addColumn($this->binaryColumn($name . '_id'));
+        $translation->addColumn($this->binaryColumn('language_id'));
 
         $pk = PrimaryKeyConstraint::editor();
         $pk->setQuotedColumnNames($name . '_id', 'language_id');
-        $translation->addPrimaryKeyConstraint($pk->create());
+        $translation->setPrimaryKeyConstraint($pk->create());
 
-        $fk = substr('fk_ce_' . $translation->getObjectName()->toString() . '_root', 0, 64);
-        $translation->addForeignKeyConstraint($table->getObjectName()->toString(), [$name . '_id'], ['id'], ['onUpdate' => 'cascade', 'onDelete' => 'cascade'], $fk);
+        $fk = substr('fk_ce_' . $translationName . '_root', 0, 64);
+        $this->addForeignKey($translation, $schema->getTable($name)->getObjectName(), [$name . '_id'], ['id'], ReferentialAction::CASCADE, $fk);
 
-        $fk = substr('fk_ce_' . $translation->getObjectName()->toString() . '_language_id', 0, 64);
-        $translation->addForeignKeyConstraint($languageTable->getObjectName()->toString(), ['language_id'], ['id'], ['onUpdate' => 'cascade', 'onDelete' => 'cascade'], $fk);
+        $fk = substr('fk_ce_' . $translationName . '_language_id', 0, 64);
+        $this->addForeignKey($translation, $languageTable->getObjectName(), ['language_id'], ['id'], ReferentialAction::CASCADE, $fk);
 
-        $this->addColumns($schema, $translation, $translated);
+        $this->addColumns($schema, $translationName, $translated);
     }
 
     /**
+     * @param non-empty-string $name
      * @param list<CustomEntityField> $fields
      */
-    private function addAssociationFields(Schema $schema, string $name, array $fields): void
+    private function addAssociationFields(CustomEntitySchema $schema, string $name, array $fields): void
     {
-        $table = $this->createTable($schema, $name);
         $filtered = array_filter($fields, fn (array $field) => $this->isAssociation($field));
-        $this->addColumns($schema, $table, $filtered);
+        $this->addColumns($schema, $name, $filtered);
     }
 
     /**
+     * @param non-empty-string $name
      * @param array<CustomEntityField> $fields
      */
-    private function addColumns(Schema $schema, Table $table, array $fields): void
+    private function addColumns(CustomEntitySchema $schema, string $name, array $fields): void
     {
-        $name = $table->getObjectName()->toString();
-        $binary = ['length' => 16, 'fixed' => true];
+        $table = $schema->editTable($name);
 
         $onDelete = [
-            'set-null' => ['onUpdate' => 'cascade', 'onDelete' => 'set null'],
-            'cascade' => ['onUpdate' => 'cascade', 'onDelete' => 'cascade'],
-            'restrict' => ['onUpdate' => 'cascade', 'onDelete' => 'restrict'],
+            'set-null' => ReferentialAction::SET_NULL,
+            'cascade' => ReferentialAction::CASCADE,
+            'restrict' => ReferentialAction::RESTRICT,
         ];
 
-        if (!$table->hasColumn('created_at')) {
-            $table->addColumn('created_at', Types::DATETIME_MUTABLE, ['notnull' => true]);
+        $current = $schema->getTable($name);
+        if (!$current->hasColumn('created_at')) {
+            $table->addColumn(Column::editor()->setUnquotedName('created_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(true)->create());
         }
 
-        if (!$table->hasColumn('updated_at')) {
-            $table->addColumn('updated_at', Types::DATETIME_MUTABLE, ['notnull' => false]);
+        if (!$current->hasColumn('updated_at')) {
+            $table->addColumn(Column::editor()->setUnquotedName('updated_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(false)->create());
         }
 
         foreach ($fields as $field) {
             $required = $field['required'] ?? false;
 
-            $fieldOptions = $required ? [] : ['notnull' => false, 'default' => null];
-
             switch ($field['type']) {
                 case 'int':
-                    $table->addColumn($field['name'], Types::INTEGER, $fieldOptions + ['unsigned' => true]);
-
-                    break;
                 case 'bool':
-                    $table->addColumn($field['name'], Types::BOOLEAN, $fieldOptions);
-
-                    break;
                 case 'float':
-                    $table->addColumn($field['name'], Types::FLOAT, $fieldOptions);
-
-                    break;
                 case 'string':
                 case 'email':
-                    $fieldOptions['length'] = 255;
-                    $table->addColumn($field['name'], Types::STRING, $fieldOptions);
-
-                    break;
                 case 'text':
-                    $table->addColumn($field['name'], Types::TEXT, $fieldOptions);
-
-                    break;
                 case 'date':
-                    $table->addColumn($field['name'], Types::DATETIME_MUTABLE, $fieldOptions);
-
-                    break;
                 case 'json':
                 case 'price':
-                    $table->addColumn($field['name'], Types::JSON, $fieldOptions);
+                    $column = Column::editor()->setUnquotedName($field['name'])->setNotNull($required);
+                    $column = match ($field['type']) {
+                        'int' => $column->setTypeName(Types::INTEGER)->setUnsigned(true),
+                        'bool' => $column->setTypeName(Types::BOOLEAN),
+                        'float' => $column->setTypeName(Types::FLOAT),
+                        'string', 'email' => $column->setTypeName(Types::STRING)->setLength(255),
+                        'text' => $column->setTypeName(Types::TEXT),
+                        'date' => $column->setTypeName(Types::DATETIME_IMMUTABLE),
+                        default => $column->setTypeName(Types::JSON),
+                    };
+                    $table->addColumn($column->create());
 
                     break;
                 case 'many-to-many':
@@ -217,20 +214,18 @@ class SchemaUpdater
                     }
 
                     $referenceName = $field['reference'];
+                    $reference = $schema->getTable($referenceName);
 
-                    $mapping = $schema->createTable($mappingName);
+                    $mapping = $schema->editTable($mappingName);
 
                     // important: we add a `comment` to the table. This allows us to identify the custom entity modifications when run the cleanup
                     $mapping->setComment(self::COMMENT);
 
                     // add source id column: `custom_entity_blog_id`
-                    $mapping->addColumn(self::id($name), Types::BINARY, $binary);
+                    $mapping->addColumn($this->binaryColumn(self::id($name)));
 
                     // add reference id column: `product_id`
-                    $mapping->addColumn(self::id($referenceName), Types::BINARY, $binary);
-
-                    // get reference table for versioning checks
-                    $reference = $this->createTable($schema, $field['reference']);
+                    $mapping->addColumn($this->binaryColumn(self::id($referenceName)));
 
                     $this->addInheritanceColumn($schema, $name, $field);
 
@@ -238,33 +233,33 @@ class SchemaUpdater
                         // version aware table needs a compound primary key (id, version_id)
                         $pk = PrimaryKeyConstraint::editor();
                         $pk->setQuotedColumnNames(self::id($name), self::id($referenceName));
-                        $mapping->addPrimaryKeyConstraint($pk->create());
+                        $mapping->setPrimaryKeyConstraint($pk->create());
 
                         // add foreign key to source table (custom_entity_blog.id <=> custom_entity_blog_products.custom_entity_blog_id), add cascade delete for both
-                        $fkName = substr('fk_ce_' . $mapping->getObjectName()->toString() . '_' . $name, 0, 64);
-                        $mapping->addForeignKeyConstraint($table->getObjectName()->toString(), [self::id($name)], ['id'], $onDelete['cascade'], $fkName);
+                        $fkName = substr('fk_ce_' . $mappingName . '_' . $name, 0, 64);
+                        $this->addForeignKey($mapping, $current->getObjectName(), [self::id($name)], ['id'], ReferentialAction::CASCADE, $fkName);
 
                         // add foreign key to reference table (product.id <=> custom_entity_blog_products.product_id), add cascade delete for both
-                        $fkName = substr('fk_ce_' . $mapping->getObjectName()->toString() . '_' . $referenceName, 0, 64);
-                        $mapping->addForeignKeyConstraint($reference->getObjectName()->toString(), [self::id($referenceName)], ['id'], $onDelete['cascade'], $fkName);
+                        $fkName = substr('fk_ce_' . $mappingName . '_' . $referenceName, 0, 64);
+                        $this->addForeignKey($mapping, $reference->getObjectName(), [self::id($referenceName)], ['id'], ReferentialAction::CASCADE, $fkName);
 
                         break;
                     }
 
-                    $mapping->addColumn($referenceName . '_version_id', Types::BINARY, $binary);
+                    $mapping->addColumn($this->binaryColumn($referenceName . '_version_id'));
 
                     // primary key is build with source_id, reference_id, reference_version_id
                     $pk = PrimaryKeyConstraint::editor();
                     $pk->setQuotedColumnNames(self::id($name), self::id($referenceName), $referenceName . '_version_id');
-                    $mapping->addPrimaryKeyConstraint($pk->create());
+                    $mapping->setPrimaryKeyConstraint($pk->create());
 
                     // add foreign key to source table (custom_entity_blog.id <=> custom_entity_blog_products.custom_entity_blog_id), add cascade delete for both
-                    $fkName = substr('fk_ce_' . $mapping->getObjectName()->toString() . '_' . $name, 0, 64);
-                    $mapping->addForeignKeyConstraint($table->getObjectName()->toString(), [self::id($name)], ['id'], $onDelete['cascade'], $fkName);
+                    $fkName = substr('fk_ce_' . $mappingName . '_' . $name, 0, 64);
+                    $this->addForeignKey($mapping, $current->getObjectName(), [self::id($name)], ['id'], ReferentialAction::CASCADE, $fkName);
 
                     // add foreign key to reference table (product.id <=> custom_entity_blog_products.product_id), add cascade delete for both
-                    $fkName = substr('fk_ce_' . $mapping->getObjectName()->toString() . '_' . $referenceName, 0, 64);
-                    $mapping->addForeignKeyConstraint($reference->getObjectName()->toString(), [self::id($referenceName), $referenceName . '_version_id'], ['id', 'version_id'], $onDelete['cascade'], $fkName);
+                    $fkName = substr('fk_ce_' . $mappingName . '_' . $referenceName, 0, 64);
+                    $this->addForeignKey($mapping, $reference->getObjectName(), [self::id($referenceName), $referenceName . '_version_id'], ['id', 'version_id'], ReferentialAction::CASCADE, $fkName);
 
                     break;
                 case 'many-to-one':
@@ -275,29 +270,27 @@ class SchemaUpdater
                     }
 
                     // first add foreign key column to custom entity table: `top_seller_id`
-                    $table->addColumn(self::id($field['name']), Types::BINARY, $fieldOptions + $binary);
+                    $table->addColumn($this->binaryColumn(self::id($field['name']), $required));
 
                     // now check for on-delete foreign key configuration (cascade, restrict, set-null)
-                    $options = $onDelete[$field['onDelete']];
-
-                    // we need the reference table for version checks and foreign key constraint creation
-                    $reference = $this->createTable($schema, $field['reference']);
+                    $deleteAction = $onDelete[$field['onDelete']];
 
                     // add inheritance column which matches the association name: `product.customEntityBlogTopSeller`
                     $this->addInheritanceColumn($schema, $name, $field);
 
                     // check for version support and consider version id in foreign key
+                    $reference = $schema->getTable($field['reference']);
                     if ($reference->hasColumn('version_id')) {
-                        $table->addColumn($field['name'] . '_version_id', Types::BINARY, $fieldOptions + $binary);
-                        $fkName = substr('fk_ce_' . $table->getObjectName()->toString() . '_' . $field['name'], 0, 64);
-                        $table->addForeignKeyConstraint($reference->getObjectName()->toString(), [self::id($field['name']), $field['name'] . '_version_id'], ['id', 'version_id'], $options, $fkName);
+                        $table->addColumn($this->binaryColumn($field['name'] . '_version_id', $required));
+                        $fkName = substr('fk_ce_' . $name . '_' . $field['name'], 0, 64);
+                        $this->addForeignKey($table, $reference->getObjectName(), [self::id($field['name']), $field['name'] . '_version_id'], ['id', 'version_id'], $deleteAction, $fkName);
 
                         break;
                     }
 
                     // add foreign key to reference table
-                    $fkName = substr('fk_ce_' . $table->getObjectName()->toString() . '_' . $field['name'], 0, 64);
-                    $table->addForeignKeyConstraint($reference->getObjectName()->toString(), [self::id($field['name'])], ['id'], $options, $fkName);
+                    $fkName = substr('fk_ce_' . $name . '_' . $field['name'], 0, 64);
+                    $this->addForeignKey($table, $reference->getObjectName(), [self::id($field['name'])], ['id'], $deleteAction, $fkName);
 
                     break;
 
@@ -308,21 +301,21 @@ class SchemaUpdater
                     }
 
                     $reference = $schema->getTable($field['reference']);
-
-                    $foreignKey = $table->getObjectName()->toString() . '_' . self::id($field['name']);
+                    $foreignKey = $name . '_' . self::id($field['name']);
                     if ($reference->hasColumn($foreignKey)) {
                         continue 2;
                     }
 
                     // now check for on-delete foreign key configuration (cascade, restrict, set-null)
-                    $options = $onDelete[$field['onDelete']];
+                    $deleteAction = $onDelete[$field['onDelete']];
 
                     // important: we add a `comment` to the column. This allows us to identify the custom entity modification in sw-core tables when run the cleanup
-                    $reference->addColumn($foreignKey, Types::BINARY, $fieldOptions + $binary + ['comment' => self::COMMENT]);
+                    $editor = $schema->editTable($field['reference']);
+                    $editor->addColumn($this->binaryColumn($foreignKey, $required, self::COMMENT));
 
                     // build foreign key with special naming. This allows us to identify the custom entity modification in sw-core tables when run the cleanup
-                    $fk = substr('fk_ce_' . $reference->getObjectName()->toString() . '_' . $foreignKey, 0, 64);
-                    $reference->addForeignKeyConstraint($table->getObjectName()->toString(), [$foreignKey], ['id'], $options, $fk);
+                    $fk = substr('fk_ce_' . $reference->getObjectName()->getUnqualifiedName()->getValue() . '_' . $foreignKey, 0, 64);
+                    $this->addForeignKey($editor, $current->getObjectName(), [$foreignKey], ['id'], $deleteAction, $fk);
 
                     // add inheritance column which matches the association name: `product.customEntityBlogTopSeller`
                     $this->addInheritanceColumn($schema, $name, $field);
@@ -333,24 +326,45 @@ class SchemaUpdater
     }
 
     /**
+     * @param non-empty-string $entity
      * @param CustomEntityField $field
      */
-    private function addInheritanceColumn(Schema $schema, string $entity, array $field): void
+    private function addInheritanceColumn(CustomEntitySchema $schema, string $entity, array $field): void
     {
-        $reference = $this->createTable($schema, $field['reference']);
-
-        if (!$reference->hasColumn('version_id')) {
-            return;
-        }
-
-        $inherited = $field['inherited'] ?? false;
-        if ($inherited === false) {
+        if (!($field['inherited'] ?? false) || !$schema->getTable($field['reference'])->hasColumn('version_id')) {
             return;
         }
 
         $name = self::kebabCaseToCamelCase($entity . '_' . $field['name']);
 
-        $reference->addColumn($name, Types::BINARY, ['notnull' => false, 'default' => null, 'length' => 16, 'fixed' => true, 'comment' => self::COMMENT]);
+        \assert($name !== '');
+        $schema->editTable($field['reference'])->addColumn($this->binaryColumn($name, false, self::COMMENT));
+    }
+
+    /**
+     * @param non-empty-string $name
+     */
+    private function binaryColumn(string $name, bool $required = true, string $comment = ''): Column
+    {
+        return Column::editor()->setUnquotedName($name)->setTypeName(Types::BINARY)
+            ->setLength(16)->setFixed(true)->setNotNull($required)->setComment($comment)->create();
+    }
+
+    /**
+     * @param non-empty-list<non-empty-string> $columns
+     * @param non-empty-list<non-empty-string> $referencedColumns
+     * @param non-empty-string $name
+     */
+    private function addForeignKey(TableEditor $table, OptionallyQualifiedName $reference, array $columns, array $referencedColumns, ReferentialAction $onDelete, string $name): void
+    {
+        $table->addForeignKeyConstraint(ForeignKeyConstraint::editor()
+            ->setUnquotedName($name)
+            ->setUnquotedReferencingColumnNames(...$columns)
+            ->setReferencedTableName($reference)
+            ->setUnquotedReferencedColumnNames(...$referencedColumns)
+            ->setOnUpdateAction(ReferentialAction::CASCADE)
+            ->setOnDeleteAction($onDelete)
+            ->create());
     }
 
     private static function kebabCaseToCamelCase(string $string): string
@@ -366,17 +380,10 @@ class SchemaUpdater
         return $name . '_id';
     }
 
-    private function createTable(Schema $schema, string $name): Table
-    {
-        return $schema->hasTable($name)
-            ? $schema->getTable($name)
-            : $schema->createTable($name);
-    }
-
     /**
      * @param CustomEntityField $field
      */
-    private function skipAssociationCreation(Schema $schema, array $field): bool
+    private function skipAssociationCreation(CustomEntitySchema $schema, array $field): bool
     {
         $referenceName = $field['reference'];
         $ignoreMissingReference = $field['ignoreMissingReference'] ?? false;

@@ -649,7 +649,7 @@ class EntityReader implements EntityReaderInterface
         if ($isInheritanceAware) {
             $parentIds = array_values(\array_filter($collection->map(static fn (Entity $entity) => $entity->get('parentId'))));
 
-            $ids = array_unique([...$ids, ...$parentIds]);
+            $ids = array_values(array_unique([...$ids, ...$parentIds]));
         }
 
         $fieldCriteria->addFilter(new EqualsAnyFilter($propertyAccessor, $ids));
@@ -752,7 +752,7 @@ class EntityReader implements EntityReaderInterface
         if ($isInheritanceAware) {
             $parentIds = array_values(\array_filter($collection->map(static fn (Entity $entity) => $entity->get('parentId'))));
 
-            $ids = array_unique([...$ids, ...$parentIds]);
+            $ids = array_values(array_unique([...$ids, ...$parentIds]));
         }
 
         $fieldCriteria->addFilter(

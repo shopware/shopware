@@ -84,3 +84,9 @@ export const POSITION_LIMIT = 5000;
 export const CANVAS_ZOOM_SNAP_THRESHOLD = 0.01;
 /** @private @sw-package discovery */
 export const VIEWPORT_TRANSITION_DURATION = 300;
+/** @private @sw-package discovery */
+export const MIN_SIDEBAR_WIDTH = 240;
+/** @private @sw-package discovery */
+export const DEFAULT_SIDEBAR_WIDTH = 320;
+/** @private @sw-package discovery */
+export const MAX_SIDEBAR_WIDTH = 560;

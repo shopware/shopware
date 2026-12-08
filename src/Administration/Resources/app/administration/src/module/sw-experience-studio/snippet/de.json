@@ -1089,7 +1089,8 @@
         "fit": "Alle Layouts einpassen",
         "resizeEast": "Vorschau am rechten Rand skalieren",
         "resizeSouth": "Vorschau am unteren Rand skalieren",
-        "resizeWest": "Vorschau am linken Rand skalieren"
+        "resizeWest": "Vorschau am linken Rand skalieren",
+        "resizeSidebar": "Breite der Seitenleiste anpassen"
       },
       "assignmentModal": {
         "title": "Layout-Zuweisungen",

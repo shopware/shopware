@@ -1089,7 +1089,8 @@
         "fit": "Zoom to fit",
         "resizeEast": "Resize preview frame from the right",
         "resizeSouth": "Resize preview frame from the bottom",
-        "resizeWest": "Resize preview frame from the left"
+        "resizeWest": "Resize preview frame from the left",
+        "resizeSidebar": "Resize sidebar"
       },
       "assignmentModal": {
         "title": "Layout assignments",

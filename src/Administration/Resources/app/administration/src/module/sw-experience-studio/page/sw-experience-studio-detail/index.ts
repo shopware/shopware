@@ -47,6 +47,11 @@ import {
     updateElementPropertiesInLayout,
     updateElementStyleInLayout,
 } from 'src/module/sw-experience-studio/util/content-element.util';
+import {
+    MIN_SIDEBAR_WIDTH,
+    DEFAULT_SIDEBAR_WIDTH,
+    MAX_SIDEBAR_WIDTH,
+} from 'src/module/sw-experience-studio/component/sw-experience-studio-canvas/canvas.config';
 import 'src/module/sw-experience-studio/store/experience-studio-editor.store';
 import 'src/module/sw-experience-studio/store/experience-studio-element-type.store';
 import 'src/module/sw-experience-studio/store/experience-studio-layout-preset.store';
@@ -200,8 +205,24 @@ const DEFAULT_ELEMENT_SETTINGS_WIDTH = 320;
 const MIN_ELEMENT_SETTINGS_WIDTH = 320;
 const MAX_ELEMENT_SETTINGS_WIDTH = 800;
 const RICH_TEXT_ELEMENT_SETTINGS_WIDTH = 640;
-const ELEMENT_SETTINGS_RESIZE_STEP = 20;
+const PANEL_RESIZE_STEP = 20;
 const MIN_PREVIEW_WIDTH = 320;
+
+type ResizablePanel = 'elementSettings' | 'sidebar';
+
+/**
+ * Prevents the default of an arrow key on a resize separator and returns the width change it requests,
+ * or `null` for any other key. `growKey` is the arrow that points away from the panel.
+ */
+function getArrowKeyWidthDelta(event: KeyboardEvent, growKey: 'ArrowLeft' | 'ArrowRight'): number | null {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+        return null;
+    }
+
+    event.preventDefault();
+
+    return event.key === growKey ? PANEL_RESIZE_STEP : -PANEL_RESIZE_STEP;
+}
 
 type ExperienceStudioDetailState = {
     isWorkspacePickerOpen: boolean;
@@ -262,6 +283,8 @@ type ExperienceStudioDetailState = {
     assignmentLayoutId: string | null;
     elementSettingsWidth: number;
     isResizingElementSettings: boolean;
+    sidebarWidth: number;
+    isResizingSidebar: boolean;
     resizeStartX: number;
     resizeStartWidth: number;
     resizeMoveHandler: ((event: PointerEvent) => void) | null;
@@ -341,6 +364,8 @@ export default Shopware.Component.wrapComponentConfig({
             assignmentLayoutId: null,
             elementSettingsWidth: DEFAULT_ELEMENT_SETTINGS_WIDTH,
             isResizingElementSettings: false,
+            sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
+            isResizingSidebar: false,
             resizeStartX: 0,
             resizeStartWidth: DEFAULT_ELEMENT_SETTINGS_WIDTH,
             resizeMoveHandler: null,
@@ -764,7 +789,7 @@ export default Shopware.Component.wrapComponentConfig({
             document.removeEventListener('keydown', this.historyKeydownHandler);
         }
 
-        this.stopElementSettingsResize();
+        this.stopPanelResize();
 
         this.editorStore.reset();
     },
@@ -1615,9 +1640,11 @@ export default Shopware.Component.wrapComponentConfig({
             const workspaceWidth = workspace?.getBoundingClientRect().width ?? Number.POSITIVE_INFINITY;
 
             // Reserve the sidebar, separator and preview columns of the workspace grid.
+            const sidebarReserve = 280 + this.sidebarWidth - DEFAULT_SIDEBAR_WIDTH;
+
             return Math.max(
                 MIN_ELEMENT_SETTINGS_WIDTH,
-                Math.min(MAX_ELEMENT_SETTINGS_WIDTH, workspaceWidth - 280 - 8 - MIN_PREVIEW_WIDTH),
+                Math.min(MAX_ELEMENT_SETTINGS_WIDTH, workspaceWidth - sidebarReserve - 8 - MIN_PREVIEW_WIDTH),
             );
         },
 
@@ -1629,13 +1656,25 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         onElementSettingsResizeKeydown(event: KeyboardEvent): void {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-                return;
-            }
+            const delta = getArrowKeyWidthDelta(event, 'ArrowLeft');
 
-            event.preventDefault();
-            const delta = event.key === 'ArrowLeft' ? ELEMENT_SETTINGS_RESIZE_STEP : -ELEMENT_SETTINGS_RESIZE_STEP;
-            this.setElementSettingsWidth(this.elementSettingsWidth + delta);
+            if (delta !== null) {
+                this.setElementSettingsWidth(this.elementSettingsWidth + delta);
+            }
+        },
+
+        setSidebarWidth(width: number): void {
+            this.sidebarWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width));
+            // The sidebar width bounds the settings panel width.
+            this.setElementSettingsWidth(this.elementSettingsWidth);
+        },
+
+        onSidebarResizeKeydown(event: KeyboardEvent): void {
+            const delta = getArrowKeyWidthDelta(event, 'ArrowRight');
+
+            if (delta !== null) {
+                this.setSidebarWidth(this.sidebarWidth + delta);
+            }
         },
 
         onViewportChange(viewport: Viewport): void {
@@ -1683,6 +1722,15 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         onElementSettingsResizeStart(event: PointerEvent): void {
+            this.startPanelResize(event, 'elementSettings');
+        },
+
+        onSidebarResizeStart(event: PointerEvent): void {
+            this.startPanelResize(event, 'sidebar');
+        },
+
+        startPanelResize(event: PointerEvent, panel: ResizablePanel): void {
+            this.stopPanelResize();
             event.preventDefault();
             const resizeHandle = event.currentTarget as HTMLElement | null;
 
@@ -1693,13 +1741,18 @@ export default Shopware.Component.wrapComponentConfig({
             this.resizeHandle = resizeHandle;
             this.resizePointerId = event.pointerId;
             this.resizeStartX = event.clientX;
-            this.resizeStartWidth = this.elementSettingsWidth;
-            this.isResizingElementSettings = true;
+            this.resizeStartWidth = panel === 'sidebar' ? this.sidebarWidth : this.elementSettingsWidth;
+            this.isResizingElementSettings = panel === 'elementSettings';
+            this.isResizingSidebar = panel === 'sidebar';
             this.resizeMoveHandler = (moveEvent: PointerEvent): void => {
-                this.onElementSettingsResizeMove(moveEvent);
+                if (panel === 'sidebar') {
+                    this.onSidebarResizeMove(moveEvent);
+                } else {
+                    this.onElementSettingsResizeMove(moveEvent);
+                }
             };
             this.resizeEndHandler = (): void => {
-                this.stopElementSettingsResize();
+                this.stopPanelResize();
             };
             document.addEventListener('pointermove', this.resizeMoveHandler);
             document.addEventListener('pointerup', this.resizeEndHandler, { once: true });
@@ -1717,7 +1770,15 @@ export default Shopware.Component.wrapComponentConfig({
             this.setElementSettingsWidth(width);
         },
 
-        stopElementSettingsResize(): void {
+        onSidebarResizeMove(event: PointerEvent): void {
+            if (!this.isResizingSidebar) {
+                return;
+            }
+
+            this.setSidebarWidth(this.resizeStartWidth + (event.clientX - this.resizeStartX));
+        },
+
+        stopPanelResize(): void {
             if (this.resizeMoveHandler) {
                 document.removeEventListener('pointermove', this.resizeMoveHandler);
             }
@@ -1741,6 +1802,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.resizeHandle = null;
             this.resizePointerId = null;
             this.isResizingElementSettings = false;
+            this.isResizingSidebar = false;
         },
 
         async loadDefaultPreviewEntity(): Promise<void> {

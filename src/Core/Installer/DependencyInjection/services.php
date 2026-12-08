@@ -94,7 +94,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         'en' => 'https://api.shopware.com/gtc/en_GB.html',
     ]);
 
-    $parameters->set('env(SHOPWARE_ADMINISTRATION_PATH_NAME)', 'admin');
+    /** @deprecated tag:v6.8.0 - Remove with the FinishController path argument. */
+    $parameters->set('env(SHOPWARE_ADMINISTRATION_PATH_NAME)', FinishController::DEFAULT_ADMIN_PATH);
 
     $services = $containerConfigurator->services();
 
@@ -234,6 +235,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Client::class),
             env('APP_URL')->string(),
             service(ClockInterface::class),
+            /** @deprecated tag:v6.8.0 - Remove the path argument. */
             env('SHOPWARE_ADMINISTRATION_PATH_NAME')->string(),
         ])
         ->call('setContainer', [

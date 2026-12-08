@@ -68,9 +68,11 @@ class IntegrationMcpAllowlistController
             return new Response(null, Response::HTTP_BAD_REQUEST);
         }
 
-        $this->integrationRepository->update([
-            ['id' => $integrationId, 'mcpAllowlist' => $allowlist],
-        ], $context);
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($integrationId, $allowlist): void {
+            $this->integrationRepository->update([
+                ['id' => $integrationId, 'mcpAllowlist' => $allowlist],
+            ], $context);
+        });
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }

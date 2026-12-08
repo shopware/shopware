@@ -358,6 +358,7 @@ It needs the `order:create:test` privilege.
 Headless frontends send the token in the `sw-test-session` header on Store API requests, so the orders they place are test orders.
 An invalid or expired token fails the request with `401` and the error code `CHECKOUT__TEST_SESSION_TOKEN_INVALID`; fetch a new token when it expires.
 The cart `hash` covers the test session, so an order posted with the hash of a cart loaded in the other mode fails with `409` and `CHECKOUT__CART_HASH_MISMATCH`.
+Store API requests that take their context from the Storefront session (`sw-context-source: session`) share the Storefront's test session.
 The Store API schema declares the `sw-test-session` header on every operation.
 
 ### Caption files can be linked to videos
@@ -690,6 +691,15 @@ Modals opened with `PseudoModalUtil` and every offcanvas now focus their first f
 An element with the `autofocus` attribute inside the dialog takes precedence.
 The same logic is available for custom dialogs with the new `window.focusHandler.setInitialFocus(container)`.
 JavaScript that sets its own focus after opening a modal or offcanvas keeps working, as it runs after the default focus.
+
+### Test session bar
+
+The new routes `POST /test-session/start` (`frontend.test-session.start`) and `POST /test-session/end` (`frontend.test-session.end`) start and end a test session; both stay reachable in maintenance mode.
+A customer's logout ends the test session too, a guest's logout after checkout does not.
+A confirm page rendered before the test session started or ended, for example in another tab, places no order: the order fails with the cart hash mismatch, and the confirm page reloads in the current mode.
+The storefront session carries the test session; the plain cookie `sw-test-session` only tells JavaScript on cached pages to show the test session bar.
+The bar is rendered in the new block `base_test_session_bar` of `base.html.twig` and shown by the new plugin `TestSessionBar`; its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
+During a test session, the app client caches app tokens under `app-system.<name>.test-session`.
 
 ### The spatial gallery viewers show scene states
 

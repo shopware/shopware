@@ -17,7 +17,7 @@ final class CheckoutTestMode
      * Context state of a checkout whose orders become test orders.
      * Payment handlers and the templates of uncached pages, like checkout, account and finish, may read it; cart calculation never does.
      * Cacheable pages and their ESI fragments, like header and footer, must not depend on it,
-     * because neither the HTTP cache key nor the cache cookie contains it.
+     * because neither the HTTP cache key nor the cache cookie contains it: their JavaScript reads the {@see self::MARKER_COOKIE} instead.
      */
     final public const STATE = 'test-mode';
 
@@ -30,6 +30,12 @@ final class CheckoutTestMode
      * Storefront session attribute that marks a test session.
      */
     final public const SESSION_KEY = 'sw-test-session';
+
+    /**
+     * Plain, session-scoped cookie that tells storefront JavaScript on cached pages that a test session is active.
+     * It is a display hint only: the session attribute decides whether an order becomes a test order.
+     */
+    final public const MARKER_COOKIE = 'sw-test-session';
 
     /**
      * Key of the boolean `true` that app payloads with a sales channel context and the app storefront token carry,

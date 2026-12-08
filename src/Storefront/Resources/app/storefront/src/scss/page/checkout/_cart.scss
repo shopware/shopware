@@ -28,9 +28,10 @@
             }
         }
 
+        // below the sticky test session bar while it shows, see test-session-bar.plugin
         .checkout-aside-container {
             position: sticky;
-            top: 0;
+            top: var(--test-session-bar-height, 0);
             z-index: 1;
         }
     }

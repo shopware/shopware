@@ -117,7 +117,7 @@ class MappingProviderExtensionTest extends TestCase
         $stored = new MappingSourceReference('AcmePlugin', 'recommendations', [
             'priority' => ['featured', 'new'], 'options' => ['limit' => 5, 'currency' => 'EUR'], 'country' => 'DE',
         ], 'title');
-        $provider = $this->createMock(AbstractMappingCandidateProvider::class);
+        $provider = static::createStub(AbstractMappingCandidateProvider::class);
         $provider->method('supports')->willReturn(true);
         $provider->method('provide')->willReturn([
             new MappingCandidate($catalogued->displayName(), 'Recommendations', '', 'plugin', 'string', source: $catalogued),

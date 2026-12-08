@@ -1,0 +1,23 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Core\Checkout\TestOrder;
+
+use Shopware\Core\Framework\Log\Package;
+
+/**
+ * Names shared by everything that starts, carries or reads a test checkout.
+ * An order placed while the sales channel context has the `test-mode` state is persisted with `order.isTest`.
+ *
+ * @codeCoverageIgnore
+ */
+#[Package('checkout')]
+final class CheckoutTestMode
+{
+    /**
+     * Context state of a checkout whose orders become test orders.
+     * Payment handlers and the templates of uncached pages, like checkout, account and finish, may read it; cart calculation never does.
+     * Cacheable pages and their ESI fragments, like header and footer, must not depend on it,
+     * because neither the HTTP cache key nor the cache cookie contains it.
+     */
+    final public const STATE = 'test-mode';
+}

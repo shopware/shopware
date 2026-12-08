@@ -135,15 +135,21 @@ export { collectSkippedTargets };
 
 export async function runPool<T>(jobs: Array<() => Promise<T>>, limit: number): Promise<T[]> {
     const results = new Array<T>(jobs.length);
+    const errors: unknown[] = [];
     let next = 0;
     async function worker(): Promise<void> {
-        while (next < jobs.length) {
+        while (errors.length === 0 && next < jobs.length) {
             const idx = next;
             next += 1;
-            results[idx] = await jobs[idx]();
+            try {
+                results[idx] = await jobs[idx]();
+            } catch (error) {
+                errors.push(error);
+            }
         }
     }
-    await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, jobs.length)) }, () => worker()));
+    await Promise.allSettled(Array.from({ length: Math.max(1, Math.min(limit, jobs.length)) }, () => worker()));
+    if (errors.length > 0) throw errors[0];
     return results;
 }
 

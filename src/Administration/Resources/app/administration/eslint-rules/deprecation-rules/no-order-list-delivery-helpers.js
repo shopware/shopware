@@ -16,7 +16,6 @@
  *   association and method.
  *
  * An override that declares a member with the same name keeps it: its calls are left alone.
- * The data is in `no-order-list-delivery-helpers.data.js`.
  */
 
 const { reportTodo, isTwigFile, findOverrides, fileTargets, walk, stringValue, declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences, importingScripts, templateTargets, scriptsDeclare, twigInterpolations, locOf } = require('./upgrade-helpers/helpers');

@@ -105,7 +105,7 @@ For targets outside `src/` the scan root is the target itself.
 
 ## Mixins
 
-A `mixins` entry is converted when `composables/` has a descriptor for the mixin's registered name
+A `mixins` entry is converted when `composables.ts` has a descriptor for the mixin's registered name
 (both `Mixin.getByName('x')` and the bare `mixins: ['x']` form resolve through it). The descriptor
 names the composable to import and the members it answers, and those members become entries in the
 same `ctx.bindings` map a component's own members use, so `this.<member>` rewrites need nothing extra.

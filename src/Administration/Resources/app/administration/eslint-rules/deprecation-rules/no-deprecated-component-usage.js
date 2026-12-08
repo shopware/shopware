@@ -212,7 +212,8 @@ function handleMtButton(context, node) {
             value: '"TODO-Codemod-Variant-Context-Was-Removed"',
         },
     };
-    const variantSpec = variantAttr && variantFixes[variantAttr.value.value];
+    const variantVal = variantAttr?.value?.value;
+    const variantSpec = variantVal && Object.hasOwn(variantFixes, variantVal) ? variantFixes[variantVal] : null;
     if (variantSpec) {
         report(context, node, `[mt-button] ${variantSpec.message}`, function* (fixer) {
             if (variantSpec.addGhost) yield fixer.insertTextAfterRange(variantAttr.range, ' ghost');

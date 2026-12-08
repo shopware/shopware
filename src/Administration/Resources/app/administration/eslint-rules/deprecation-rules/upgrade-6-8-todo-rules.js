@@ -80,7 +80,11 @@ function importsCommonJs(specifier, directory, data) {
     }
     candidates.push(path.join(ADMINISTRATION_ROOT, 'node_modules', name, 'package.json'));
 
-    const manifest = candidates.map(readManifest).find(Boolean) ?? null;
+    let manifest = null;
+    for (const candidate of candidates) {
+        manifest = readManifest(candidate);
+        if (manifest) break;
+    }
     if (!manifest) return false;
     if (/\.cjs$/.test(subpath)) return true;
     if (manifest.type === 'module' || manifest.module || manifest['jsnext:main'] || manifest.es2015) return false;

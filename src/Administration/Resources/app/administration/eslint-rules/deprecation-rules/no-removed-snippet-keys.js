@@ -4,7 +4,6 @@
  * Upgrade codemod `snippet-keys`: replaces Administration snippet keys that are gone in 6.8 by their new key, in any
  * string that is exactly the key: the first argument of `$t()`/`$tc()`, column labels, static attributes and the
  * strings inside `{{ … }}` of `.html.twig` templates. Keys without replacement get a codemod comment.
- * The data is in `no-removed-snippet-keys.data.js`.
  */
 
 const { reportTodo, defineStringVisitors, locOf } = require('./upgrade-helpers/helpers');

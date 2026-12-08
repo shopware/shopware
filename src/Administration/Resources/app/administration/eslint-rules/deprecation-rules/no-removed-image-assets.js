@@ -8,7 +8,7 @@
  * Images of the extension's own bundle with the same name stay untouched.
  *
  * `cms/preview_youtube.jpg` and `cms/preview_vimeo.jpg` have no `.webp` version and get a codemod comment.
- * SCSS is not linted. The data is in `no-removed-image-assets.data.js`.
+ * SCSS is not linted.
  */
 
 const { reportTodo, defineStringVisitors, locOf } = require('./upgrade-helpers/helpers');

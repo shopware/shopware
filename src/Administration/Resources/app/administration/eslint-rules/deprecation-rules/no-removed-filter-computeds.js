@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * Upgrade codemod `filter-computeds`: 6.8 removes the unused `dateFilter` and `assetFilter` computeds of many core
- * components (see `no-removed-filter-computeds.data.js`). Templates can't reach `Shopware.Filter`, so an override
+ * components. Templates can't reach `Shopware.Filter`, so an override
  * that still reads the filter needs its own computed, which works on 6.7 and 6.8 alike:
  *
  * - In a script that overrides or extends such a component, the rule adds

@@ -11,14 +11,14 @@
  * 1. collect — `classifyOptions()` / `collectWatchers()` turn the options object into plain
  *    descriptors (option-handlers.ts). Nothing is rendered yet.
  * 2. rewrite — every component-bound `this.*` reference is rewritten in place in the MagicString
- *    (rewrite-this.ts).
+ *    (script-helpers.ts).
  * 3. render — `renderScript()` reads the rewritten text back out and assembles the new script from
  *    verbatim source slices. It must not run earlier: a slice taken before the rewrite would still
  *    carry `this.`.
  *
- * Conversion policy lives in tables.ts (tier table, rewrite map) and option-handlers.ts (one handler
+ * Conversion policy lives in script-helpers.ts (tier table, rewrite map) and option-handlers.ts (one handler
  * per supported option); indentation is left to prettier and correctness to the validation gate
- * (validate.ts). This module owns the orchestration and the section ordering of the assembled
+ * (convert-component.ts). This module owns the orchestration and the section ordering of the assembled
  * script — the order is TDZ-driven: eager consumers (data initializers, watchers, the inlined
  * created() body) come after everything they may reference.
  */

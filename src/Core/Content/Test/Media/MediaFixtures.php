@@ -187,10 +187,12 @@ trait MediaFixtures
                             'itemRounding' => [
                                 'decimals' => 2,
                                 'interval' => 0.01,
+                                'roundForNet' => false,
                             ],
                             'totalRounding' => [
                                 'decimals' => 2,
                                 'interval' => 0.01,
+                                'roundForNet' => false,
                             ],
                             'orderCustomer' => [
                                 'email' => 'test@example.com',

@@ -187,6 +187,7 @@ resolve_scope() {
         parents=$(g rev-list --parents -n 1 "$MERGE_SHA") || die "git rev-list failed for $MERGE_SHA"
         read -r _ p1 p2 extra <<<"$parents"
         [[ -n ${p2:-} && -z ${extra:-} ]] || die "not a commit with exactly two parents: $MERGE_REF"
+        is_ancestor "$p2" "$BASE_SHA" || die "the second parent of merge $MERGE_REF is not an ancestor of base $BASE_REF"
         RANGE_FROM=$(merge_base "$p1" "$p2")
         RANGE_TO=$p2
         owned_base=$p2
@@ -735,4 +736,23 @@ teardown() {
     run --separate-stderr "$RUN_SH" --base no-such-ref --out "$BATS_TEST_TMPDIR/out"
     [ "$status" -eq 1 ]
     [[ $stderr == *no-such-ref* ]]
+}
+
+@test "merge mode refuses a merge whose second parent is not an ancestor of the base" {
+    put README.md 'readme'
+    commit_all init
+    git checkout -q -b feature
+    put docs/notes.txt 'branch notes'
+    commit_all 'branch: notes'
+    git checkout -q trunk
+    put src/Core/Base.php '<?php class Base {}'
+    commit_all 'base: forward'
+    git merge -q --no-edit feature
+    local merge
+    merge=$(git rev-parse HEAD)
+
+    run --separate-stderr "$RUN_SH" --base "${merge}^1" --merge "$merge" --out "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    [[ $stderr == *"$merge"* ]]
+    [[ $stderr == *"not an ancestor of base"* ]]
 }

@@ -303,13 +303,10 @@ abstract class McpToolResponse
 
         $connection->beginTransaction();
 
-        $failure = null;
-        $result = null;
-
         try {
-            $result = $operation();
+            $outcome = $operation();
         } catch (\Throwable $e) {
-            $failure = $e;
+            $outcome = $e;
         }
 
         $context->removeState(Context::SKIP_TRIGGER_FLOW);
@@ -324,13 +321,11 @@ abstract class McpToolResponse
 
         // After the rollback, so the failure of the operation reaches the client the same way as without a
         // dry run: as the coded error McpToolResultReferenceHandler makes of it.
-        if ($failure !== null) {
-            throw $failure;
+        if ($outcome instanceof \Throwable) {
+            throw $outcome;
         }
 
-        \assert($result !== null);
-
-        return $result;
+        return $outcome;
     }
 
     /**

@@ -348,10 +348,6 @@ class PromotionCalculator
         return new DiscountCalculatorResult($price, $adjustedItems);
     }
 
-    /**
-     * Validates the included requirements and returns if the
-     * line item is allowed to be added to the actual cart.
-     */
     private function isPersonaRuleMatching(LineItem $lineItem, Cart $cart, SalesChannelContext $context): bool
     {
         $requirement = $lineItem->getRequirement();
@@ -364,6 +360,10 @@ class PromotionCalculator
         return $personaRule !== null && $personaRule->match(new CartRuleScope($cart, $context));
     }
 
+    /**
+     * Validates the included requirements and returns if the
+     * line item is allowed to be added to the actual cart.
+     */
     private function isRequirementValid(LineItem $lineItem, Cart $calculated, SalesChannelContext $context): bool
     {
         // if we don't have any requirement, then it's obviously valid

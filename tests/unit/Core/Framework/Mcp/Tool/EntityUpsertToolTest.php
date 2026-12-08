@@ -7,12 +7,15 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Category\Aggregate\CategoryTag\CategoryTagDefinition;
+use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -26,6 +29,7 @@ use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Tag\TagDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -435,6 +439,45 @@ class EntityUpsertToolTest extends TestCase
         static::assertSame('Missing privilege: product:update', $result->error->message);
     }
 
+    public function testModeCreateFailsForAnExistingOrRepeatedLinkOfAMappingEntity(): void
+    {
+        $category = Uuid::randomHex();
+        $existingTag = Uuid::randomHex();
+        $newTag = Uuid::randomHex();
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->method('searchIds')->willReturn(new IdSearchResult(1, [
+            $category . '-' . $existingTag => ['primaryKey' => ['categoryId' => $category, 'tagId' => $existingTag], 'data' => []],
+        ], new Criteria(), Context::createDefaultContext()));
+        $repository->expects($this->never())->method('create');
+
+        $payload = json_encode([
+            ['categoryId' => $category, 'tagId' => $newTag],
+            ['categoryId' => $category, 'tagId' => $existingTag],
+            ['categoryId' => $category, 'tagId' => $newTag],
+        ], \JSON_THROW_ON_ERROR);
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertSame([
+            ['recordIndex' => 1, 'primaryKey' => ['categoryId' => $category, 'tagId' => $existingTag], 'problem' => 'already exists, mode "create" would overwrite it'],
+            ['recordIndex' => 2, 'primaryKey' => ['categoryId' => $category, 'tagId' => $newTag], 'problem' => 'repeats the primary key of record 0, mode "create" would overwrite it'],
+        ], $result->error->details['records']);
+    }
+
+    public function testModeCreateLeavesAnIncompleteLinkOfAMappingEntityToTheDal(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('searchIds');
+        $repository->expects($this->once())->method('create')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
+
+        $payload = json_encode([['categoryId' => Uuid::randomHex()], ['categoryId' => Uuid::randomHex(), 'tagId' => 'abc'], 'no record'], \JSON_THROW_ON_ERROR);
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+
+        static::assertFalse($result->isError());
+    }
+
     /**
      * @param list<string> $ids
      */
@@ -451,7 +494,7 @@ class EntityUpsertToolTest extends TestCase
     /**
      * @param (MockObject&EntityRepository<EntityCollection<Entity>>)|(Stub&EntityRepository<EntityCollection<Entity>>)|null $repository
      */
-    private function createTool(?EntityRepository $repository = null, ?Connection $connection = null): EntityUpsertTool
+    private function createTool(?EntityRepository $repository = null, ?Connection $connection = null, ?EntityDefinition $definition = null): EntityUpsertTool
     {
         if ($repository === null) {
             $repository = static::createStub(EntityRepository::class);
@@ -466,7 +509,7 @@ class EntityUpsertToolTest extends TestCase
         }
 
         if ($repository instanceof Stub) {
-            $repository->method('getDefinition')->willReturn($this->taxDefinition());
+            $repository->method('getDefinition')->willReturn($definition ?? $this->taxDefinition());
         }
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
@@ -483,6 +526,17 @@ class EntityUpsertToolTest extends TestCase
     {
         new StaticDefinitionInstanceRegistry(
             [$definition = new TaxDefinition()],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
+
+        return $definition;
+    }
+
+    private function categoryTagDefinition(): CategoryTagDefinition
+    {
+        new StaticDefinitionInstanceRegistry(
+            [$definition = new CategoryTagDefinition(), new CategoryDefinition(), new TagDefinition()],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class),
         );

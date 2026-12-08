@@ -256,7 +256,7 @@ class EntityUpsertTool extends McpToolResponse
                 if (!\is_string($value) || !Uuid::isValid($value)) {
                     continue 2;
                 }
-                $primaryKey[$keyField] = strtolower($value);
+                $primaryKey[$keyField] = $value;
             }
 
             $key = implode('-', $primaryKey);

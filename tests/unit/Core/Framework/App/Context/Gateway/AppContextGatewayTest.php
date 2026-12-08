@@ -310,7 +310,7 @@ class AppContextGatewayTest extends TestCase
             ->method('search')
             ->willReturn($appResult);
 
-        /** @phpstan-ignore-next-line – intentionally testing invalid structure (missing 'payload') */
+        /** @phpstan-ignore argument.type (the command misses its payload on purpose) */
         $appResponse = new AppContextGatewayResponse([['command' => 'context_change-currency']]);
 
         $payloadService = $this->createMock(AppContextGatewayPayloadService::class);

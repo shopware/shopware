@@ -511,7 +511,12 @@ export default {
             return this.mediaDefaultFolderService.getDefaultFolderId('user');
         },
 
-        saveMinSearchTermLength() {
+        async saveMinSearchTermLength() {
+            const savedMinSearchTermLength = await this.searchRankingService.getMinSearchTermLength();
+            if (!this.acl.can('system.system_config') || this.minSearchTermLength === savedMinSearchTermLength) {
+                return savedMinSearchTermLength;
+            }
+
             return this.searchRankingService.saveMinSearchTermLength(this.minSearchTermLength);
         },
 

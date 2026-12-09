@@ -28,7 +28,7 @@ class SnippetValidatorTest extends TestCase
             ->willReturn([$secondPath]);
 
         $snippetFileHandler->method('openJsonFile')
-            ->willReturnCallback(static function ($path) use ($firstPath) {
+            ->willReturnCallback(static function ($path) use ($firstPath): array {
                 if ($path === $firstPath) {
                     return ['german' => 'exampleGerman'];
                 }

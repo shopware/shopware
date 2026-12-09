@@ -169,7 +169,7 @@ class CookieControllerTest extends TestCase
 
         // Override the json method to capture the data being passed to it
         $jsonData = null;
-        $controller->jsonCallback = static function ($data) use (&$jsonData) {
+        $controller->jsonCallback = static function ($data) use (&$jsonData): JsonResponse {
             $jsonData = $data;
 
             return new JsonResponse($data);

@@ -168,7 +168,7 @@ class ShippingMethodRouteTest extends TestCase
         $repo
             ->expects($this->once())
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, SalesChannelContext $context) use (&$usedCriteria) {
+            ->willReturnCallback(function (Criteria $criteria, SalesChannelContext $context) use (&$usedCriteria): EntitySearchResult {
                 $usedCriteria = $criteria;
 
                 return new EntitySearchResult(
@@ -210,7 +210,7 @@ class ShippingMethodRouteTest extends TestCase
         $repo
             ->expects($this->once())
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, SalesChannelContext $context) use (&$usedCriteria) {
+            ->willReturnCallback(function (Criteria $criteria, SalesChannelContext $context) use (&$usedCriteria): EntitySearchResult {
                 $usedCriteria = $criteria;
 
                 return new EntitySearchResult(

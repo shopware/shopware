@@ -277,7 +277,7 @@ class DeliveryCalculator
         $taxRules = $this->resolveTaxRules($delivery, $context);
 
         $shippingPrices->sort(
-            function (ShippingMethodPriceEntity $priceEntityA, ShippingMethodPriceEntity $priceEntityB) use ($taxRules, $context) {
+            function (ShippingMethodPriceEntity $priceEntityA, ShippingMethodPriceEntity $priceEntityB) use ($taxRules, $context): int {
                 $priceCollectionA = $priceEntityA->getCurrencyPrice();
                 $priceA = $priceCollectionA ? $this->getCurrencyPrice($priceCollectionA, $taxRules, $context)->getValue() : null;
 

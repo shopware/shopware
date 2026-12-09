@@ -758,7 +758,7 @@ class VersioningTest extends TestCase
         $prices = $this->connection->fetchAllAssociative('SELECT * FROM product_price WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($productId)]);
         static::assertCount(4, $prices);
 
-        $versionPrices = array_filter($prices, static function (array $price) use ($versionId) {
+        $versionPrices = array_filter($prices, static function (array $price) use ($versionId): bool {
             $version = Uuid::fromBytesToHex($price['version_id']);
 
             return $version === $versionId;

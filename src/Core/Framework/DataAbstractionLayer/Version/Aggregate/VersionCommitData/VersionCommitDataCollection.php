@@ -19,7 +19,7 @@ class VersionCommitDataCollection extends EntityCollection
 
     public function filterByEntityPrimary(EntityDefinition $definition, array $primary): self
     {
-        return $this->filter(static function (VersionCommitDataEntity $change) use ($definition, $primary) {
+        return $this->filter(static function (VersionCommitDataEntity $change) use ($definition, $primary): bool {
             if ($change->getEntityName() !== $definition->getEntityName()) {
                 return false;
             }

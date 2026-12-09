@@ -152,7 +152,7 @@ class LineItemFactoryRegistryTest extends TestCase
         $eventDispatcher->expects($this->once())->method('dispatch');
 
         $eventDispatcher->expects($this->once())->method('dispatch')->with(
-            static::callback(static function (BeforeLineItemQuantityChangedEvent $event) use ($beforeUpdateQuantity) {
+            static::callback(static function (BeforeLineItemQuantityChangedEvent $event) use ($beforeUpdateQuantity): bool {
                 static::assertSame($beforeUpdateQuantity, $event->getBeforeUpdateQuantity());
 
                 return true;

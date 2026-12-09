@@ -351,7 +351,7 @@ class ServiceLifecycleTest extends TestCase
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $appRepo = StaticEntityRepository::of(AppCollection::class, [
-            static function (Criteria $criteria) use ($app) {
+            static function (Criteria $criteria) use ($app): array {
                 static::assertCount(2, $criteria->getFilters());
 
                 $filters = $criteria->getFilters();

@@ -601,7 +601,7 @@ class ApiController extends AbstractController
 
             // get inverse association to filter to parent value
             $reverse = $definition->getFields()->firstWhere(
-                static function (Field $field) use ($parentDefinition, $association) {
+                static function (Field $field) use ($parentDefinition, $association): bool {
                     return $field instanceof OneToManyAssociationField
                         && $parentDefinition === $field->getReferenceDefinition()
                         && $association->getStorageName() === $field->getReferenceField();
@@ -627,7 +627,7 @@ class ApiController extends AbstractController
 
             // get inverse association to filter to parent value
             $reverse = $definition->getFields()->firstWhere(
-                static function (Field $field) use ($parentDefinition, $association) {
+                static function (Field $field) use ($parentDefinition, $association): bool {
                     return $field instanceof OneToOneAssociationField
                         && $parentDefinition === $field->getReferenceDefinition()
                         && $association->getStorageName() === $field->getReferenceField();

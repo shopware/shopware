@@ -142,7 +142,7 @@ class SeoUrlPlaceholderHandler implements SeoUrlPlaceholderHandlerInterface
         $query->setParameter('languageId', Uuid::fromHexToBytes($context->getLanguageId()));
         $query->setParameter('salesChannelId', Uuid::fromHexToBytes($context->getSalesChannelId()));
 
-        $mapped = [];
+        $seoPathInfos = [];
 
         /**
          * Keep reads batched even with idx.path_info: large IN lists can exceed MySQL 8's
@@ -156,10 +156,10 @@ class SeoUrlPlaceholderHandler implements SeoUrlPlaceholderHandlerInterface
             $seoUrls = $query->executeQuery()->fetchAllAssociative();
 
             foreach ($seoUrls as $seoUrl) {
-                $key = self::DOMAIN_PLACEHOLDER . $seoUrl['path_info'] . '#';
+                $pathInfo = (string) $seoUrl['path_info'];
 
                 // prefer sales channel specific seo urls
-                if ($seoUrl['sales_channel_id'] === null && isset($mapped[$key])) {
+                if ($seoUrl['sales_channel_id'] === null && isset($seoPathInfos[$pathInfo])) {
                     continue;
                 }
 
@@ -167,8 +167,13 @@ class SeoUrlPlaceholderHandler implements SeoUrlPlaceholderHandlerInterface
                 if ($seoPathInfo === '') {
                     continue;
                 }
-                $mapping[$key] = $seoPathInfo;
-                $mapped[$key] = true;
+                $seoPathInfos[$pathInfo] = $seoPathInfo;
+            }
+        }
+
+        foreach ($mapping as $match => $pathInfo) {
+            if (isset($seoPathInfos[$pathInfo])) {
+                $mapping[$match] = $seoPathInfos[$pathInfo];
             }
         }
 

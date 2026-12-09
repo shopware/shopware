@@ -952,7 +952,6 @@ class Configuration implements ConfigurationInterface
                     ->addDefaultsIfNotSet()
                     ->children()
                         ->arrayNode('ignored_tables')
-                            ->defaultValue([])
                             ->scalarPrototype()->end()
                         ->end()
                     ->end()

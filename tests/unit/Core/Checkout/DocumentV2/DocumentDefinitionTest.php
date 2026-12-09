@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
@@ -37,6 +38,18 @@ class DocumentDefinitionTest extends TestCase
     public function testOrderIsTheParentDefinition(): void
     {
         static::assertInstanceOf(OrderDefinition::class, $this->definition->getParentDefinition());
+    }
+
+    public function testDocumentDefaults(): void
+    {
+        static::assertSame(['sent' => false, 'static' => false], $this->definition->getDefaults());
+    }
+
+    public function testDeepLinkCodeIsLimitedToTheColumnLength(): void
+    {
+        $field = $this->definition->getField('deepLinkCode');
+        static::assertInstanceOf(StringField::class, $field);
+        static::assertSame(32, $field->getMaxLength());
     }
 
     #[DisabledFeatures(['DOCUMENT_GENERATION_REWORK'])]

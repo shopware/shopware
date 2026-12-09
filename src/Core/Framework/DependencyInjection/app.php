@@ -146,6 +146,7 @@ use Shopware\Core\Framework\App\Telemetry\AppTelemetrySubscriber;
 use Shopware\Core\Framework\App\Template\TemplateDefinition;
 use Shopware\Core\Framework\App\Template\TemplateLoader;
 use Shopware\Core\Framework\App\Url\AppUrlVerificationPrinter;
+use Shopware\Core\Framework\App\Url\AppUrlVerificationTokenStorage;
 use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\App\Validation\AppNameValidator;
 use Shopware\Core\Framework\App\Validation\AppRequirementsValidator;
@@ -523,6 +524,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
             service('logger'),
             service(AppSecretStore::class),
+            service(AppUrlVerifier::class),
         ]);
 
     $services->set(AppSecretRotationService::class)
@@ -1108,8 +1110,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
             env('APP_URL'),
             env('APP_URL_CHECK_DISABLED')->bool(),
+            service(AppUrlVerificationTokenStorage::class),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(AppUrlVerificationTokenStorage::class)
+        ->args([
+            service(Connection::class),
+        ]);
 
     $services->set(AppUrlVerificationCheck::class)
         ->args([

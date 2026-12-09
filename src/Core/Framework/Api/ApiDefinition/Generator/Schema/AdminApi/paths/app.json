@@ -247,7 +247,7 @@
           "App System", "Public"
         ],
         "summary": "Verify a shop's APP_URL",
-        "description": "Used to verify that a shop's APP_URL points to its self. The passed run ID and token are used to query the cache. It returns 204 no content if the given token can be verified using the run id.",
+        "description": "Used to verify that a shop's APP_URL points to its self. The passed run ID is used to look up the stored token. It returns 204 no content if the given token can be verified using the run id.",
         "operationId": "verifyAppUrl",
         "parameters": [
           {
@@ -274,7 +274,10 @@
             "description": "An empty response signalling successful verification."
           },
           "400": {
-            "description": "Malformed request or unsuccessful verification."
+            "description": "Malformed request."
+          },
+          "409": {
+            "description": "The token could not be verified, for example because APP_URL leads to another installation."
           }
         }
       }

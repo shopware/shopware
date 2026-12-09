@@ -22,14 +22,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Decides the intra-EU B2B exemption and the tax country by the seller's member state. The seller's
- * country is set in Settings > Basic information and falls back to the sales channel's default country.
+ * Decides the intra-EU B2B exemption and the tax country by the seller's member state, set in Settings > Basic
+ * information. While it is empty, only the delivery country's VAT ID pattern decides the exemption.
  *
  * @final
  */
@@ -49,11 +48,6 @@ class IntraCommunityTaxResolver implements ResetInterface
     public const SELLER_COUNTRY_CONFIG_KEY = 'core.basicInformation.sellerCountryId';
 
     /**
-     * @var array<string, string> sales channel id => id of its default country
-     */
-    private array $salesChannelCountryIds = [];
-
-    /**
      * @var array<string, bool> order id and version id => whether all products and custom line items of the order are digital
      */
     private array $digitalOnlyOrders = [];
@@ -61,13 +55,11 @@ class IntraCommunityTaxResolver implements ResetInterface
     /**
      * @internal
      *
-     * @param EntityRepository<CountryCollection> $countryRepository
      * @param EntityRepository<OrderLineItemCollection> $orderLineItemRepository
      */
     public function __construct(
         private readonly VatIdPatternProvider $vatIdPatternProvider,
         private readonly SystemConfigService $systemConfigService,
-        private readonly EntityRepository $countryRepository,
         private readonly ExtensionDispatcher $extensions,
         private readonly EntityRepository $orderLineItemRepository,
     ) {
@@ -190,7 +182,6 @@ class IntraCommunityTaxResolver implements ResetInterface
 
     public function reset(): void
     {
-        $this->salesChannelCountryIds = [];
         $this->digitalOnlyOrders = [];
     }
 
@@ -396,23 +387,6 @@ class IntraCommunityTaxResolver implements ResetInterface
             return '';
         }
 
-        $countryId = $this->systemConfigService->getString(self::SELLER_COUNTRY_CONFIG_KEY, $salesChannelId);
-
-        return $countryId !== '' ? $countryId : $this->getSalesChannelCountryId($salesChannelId);
-    }
-
-    private function getSalesChannelCountryId(string $salesChannelId): string
-    {
-        if (\array_key_exists($salesChannelId, $this->salesChannelCountryIds)) {
-            return $this->salesChannelCountryIds[$salesChannelId];
-        }
-
-        $criteria = (new Criteria())
-            ->addFilter(new EqualsFilter('salesChannelDefaultAssignments.id', $salesChannelId));
-        $criteria->setTitle('intra-eu-tax-resolver::sales-channel-country');
-
-        $countryId = $this->countryRepository->searchIds($criteria, Context::createDefaultContext())->firstId();
-
-        return $this->salesChannelCountryIds[$salesChannelId] = (string) $countryId;
+        return $this->systemConfigService->getString(self::SELLER_COUNTRY_CONFIG_KEY, $salesChannelId);
     }
 }

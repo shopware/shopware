@@ -17,7 +17,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
@@ -948,8 +947,7 @@ class TaxDetectorTest extends TestCase
 
     /**
      * @param array<string, string> $euPatterns ISO code => VAT ID format pattern
-     * @param string|null $sellerIso the member state the shop supplies from, null when it configured none and the
-     *                               sales channel's default country lies outside the EU
+     * @param string|null $sellerIso the member state the shop supplies from, null when it configured none
      */
     private function createDetector(array $euPatterns = [], ?string $sellerIso = null): TaxDetector
     {
@@ -959,16 +957,10 @@ class TaxDetectorTest extends TestCase
         $repository->method('search')->willReturnCallback(
             static fn (Criteria $criteria, Context $context) => new EntitySearchResult(CountryDefinition::ENTITY_NAME, $countries->count(), $countries, null, $criteria, $context)
         );
-        // The sales channel's default country is none of the EU countries
-        $defaultCountryId = Uuid::randomHex();
-        $repository->method('searchIds')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => new IdSearchResult(1, [$defaultCountryId => ['primaryKey' => $defaultCountryId, 'data' => []]], $criteria, $context)
-        );
 
         return new TaxDetector(new IntraCommunityTaxResolver(
             new VatIdPatternProvider($repository),
             $this->createSystemConfigService($countries, $sellerIso),
-            $repository,
             new ExtensionDispatcher(new EventDispatcher()),
             StaticEntityRepository::of(OrderLineItemCollection::class),
         ));
@@ -991,7 +983,6 @@ class TaxDetectorTest extends TestCase
         return new TaxDetector(new IntraCommunityTaxResolver(
             new VatIdPatternProvider($repository),
             $this->createSystemConfigService($countries, $sellerIso),
-            $repository,
             new ExtensionDispatcher(new EventDispatcher()),
             StaticEntityRepository::of(OrderLineItemCollection::class),
         ));
@@ -1009,7 +1000,7 @@ class TaxDetectorTest extends TestCase
         $systemConfigService = static::createStub(SystemConfigService::class);
         $systemConfigService->method('getString')->willReturn(Uuid::randomHex());
 
-        return new TaxDetector(new IntraCommunityTaxResolver(new VatIdPatternProvider($repository), $systemConfigService, $repository, new ExtensionDispatcher(new EventDispatcher()), StaticEntityRepository::of(OrderLineItemCollection::class)));
+        return new TaxDetector(new IntraCommunityTaxResolver(new VatIdPatternProvider($repository), $systemConfigService, new ExtensionDispatcher(new EventDispatcher()), StaticEntityRepository::of(OrderLineItemCollection::class)));
     }
 
     /**

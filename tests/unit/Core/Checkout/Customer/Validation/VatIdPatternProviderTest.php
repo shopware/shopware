@@ -405,6 +405,16 @@ class VatIdPatternProviderTest extends TestCase
         static::assertNull($provider->getMemberStateOfCountry(Uuid::randomHex()));
     }
 
+    public function testAnEmptyCountryIsNoMemberStateWithoutLoadingTheEuCountries(): void
+    {
+        $repository = $this->createCountryRepositoryExpecting(
+            $this->never(),
+            [['iso' => 'NL', 'id' => self::NL_ID, 'vatIdPattern' => 'NL\d{9}B\d{2}']],
+        );
+
+        static::assertNull((new VatIdPatternProvider($repository))->getMemberStateOfCountry(''));
+    }
+
     public function testACountryWithoutAUsablePatternIsStillAMemberState(): void
     {
         // Emptying or breaking the pattern of the shop's own country must not turn its exclusion off

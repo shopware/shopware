@@ -117,7 +117,6 @@ class InvoiceRendererTest extends TestCase
             new IntraCommunityTaxResolver(
                 $vatIdPatternProvider,
                 static::createStub(SystemConfigService::class),
-                static::createStub(EntityRepository::class),
                 new ExtensionDispatcher(new EventDispatcher()),
                 StaticEntityRepository::of(OrderLineItemCollection::class, [new OrderLineItemCollection()]),
             )

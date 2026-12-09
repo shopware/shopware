@@ -43,7 +43,6 @@ use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
@@ -623,7 +622,6 @@ class InvoiceDataProviderTest extends TestCase
             $intraCommunityTaxResolver ?? new IntraCommunityTaxResolver(
                 static::createStub(VatIdPatternProvider::class),
                 static::createStub(SystemConfigService::class),
-                static::createStub(EntityRepository::class),
                 new ExtensionDispatcher(new EventDispatcher()),
                 StaticEntityRepository::of(OrderLineItemCollection::class, [new OrderLineItemCollection()]),
             ),
@@ -683,7 +681,6 @@ class InvoiceDataProviderTest extends TestCase
         return new IntraCommunityTaxResolver(
             new VatIdPatternProvider($repository),
             $systemConfigService,
-            static::createStub(EntityRepository::class),
             new ExtensionDispatcher(new EventDispatcher()),
             StaticEntityRepository::of(OrderLineItemCollection::class, [new OrderLineItemCollection()]),
         );

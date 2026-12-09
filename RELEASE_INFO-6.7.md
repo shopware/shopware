@@ -613,6 +613,10 @@ The `listing` mixin, the `term` data property and the `getList()` method of `sw-
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
+### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
+
+The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
+
 ## Storefront
 
 ### Videos render their caption tracks

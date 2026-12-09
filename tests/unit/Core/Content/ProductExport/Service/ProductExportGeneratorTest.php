@@ -853,7 +853,7 @@ class ProductExportGeneratorTest extends TestCase
         static::assertSame([], $result->getErrors());
     }
 
-    public function testGenerateBatchModeFetchesFurtherWindowsUntilTheBufferIsFilled(): void
+    public function testGenerateBatchModeFillsTheBufferAcrossWindowsWithoutExceedingIt(): void
     {
         $productExport = $this->getProductExportEntity();
         $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
@@ -877,7 +877,7 @@ class ProductExportGeneratorTest extends TestCase
             ->willReturnCallback(function (Criteria $criteria) use (&$windows, &$results): EntitySearchResult {
                 $range = $criteria->getFilters()['increment'] ?? null;
                 static::assertInstanceOf(RangeFilter::class, $range);
-                $windows[] = [$range->getParameter(RangeFilter::GT), $range->getParameter(RangeFilter::LTE)];
+                $windows[] = [$range->getParameter(RangeFilter::GT), $range->getParameter(RangeFilter::LTE), $criteria->getLimit()];
 
                 $next = array_shift($results);
                 \assert($next instanceof EntitySearchResult);
@@ -894,9 +894,9 @@ class ProductExportGeneratorTest extends TestCase
 
         static::assertNotNull($result);
         static::assertSame('ab', $result->getContent());
-        static::assertSame([[0, 5000], [5000, 10000]], $windows);
+        static::assertSame([[0, 5000, 2], [5000, 10000, 1]], $windows);
         static::assertTrue($result->hasNextBatch());
-        static::assertSame(10000, $result->getOffset());
+        static::assertSame(7500, $result->getOffset());
     }
 
     public function testGenerateUsesOffsetPaginationWhenTheCriteriaIsSorted(): void

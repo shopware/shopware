@@ -243,6 +243,10 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
                 break;
             }
 
+            if ($exportBehavior->batchMode()) {
+                $criteria->setLimit($this->readBufferSize - $fetched);
+            }
+
             $result = $iterator->fetch();
         }
 

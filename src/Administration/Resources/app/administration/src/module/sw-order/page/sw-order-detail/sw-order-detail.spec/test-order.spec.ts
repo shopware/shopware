@@ -107,7 +107,10 @@ describe('src/module/sw-order/page/sw-order-detail test order', () => {
         expect(banner.text()).toContain('sw-order.detail.textTestOrderInfo');
     });
 
-    /** @characterization */
+    /**
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
     it('should mark a test order with a badge in the header', async () => {
         const wrapper = await createWrapper(true);
         const badge = wrapper.find('.sw-order-detail__header .sw-order-detail__test-order-label');

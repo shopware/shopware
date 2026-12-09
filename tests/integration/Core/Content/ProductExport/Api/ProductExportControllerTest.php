@@ -12,7 +12,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
@@ -26,7 +27,8 @@ use Symfony\Component\HttpFoundation\Response;
 class ProductExportControllerTest extends TestCase
 {
     use AdminApiTestBehaviour;
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     private Context $context;
 
@@ -172,7 +174,7 @@ TWIG,
         /** @var array{content: string, errors: list<array{message: string, line: int|null, column: int|null}>} $response */
         $response = json_decode($responseContent, true, 512, \JSON_THROW_ON_ERROR);
 
-        static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
+        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
         static::assertNotSame('', $response['content']);
         static::assertCount(2, $response['errors']);
         static::assertSame('The field "return_policy" must be a valid absolute URL.', $response['errors'][0]['message']);

@@ -341,6 +341,12 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 ## API
 
+### Product export validation errors return HTTP 400
+
+`POST /api/_action/product-export/validate` now returns HTTP 400 (previously HTTP 200) when a template or feed provider reports validation errors.
+Read the rendered export from `content` and validation messages from `errors[].message` in the HTTP 400 response body.
+Successful validation returns HTTP 204.
+
 ### Sales channel short name validation
 
 Sales channel writes now return a field-level validation error when `shortName` exceeds 45 characters, before the write reaches the database.

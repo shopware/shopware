@@ -74,7 +74,8 @@ class ProductExportController extends AbstractController
                         $dataBag->get('encoding')
                     ),
                     'errors' => $errorMessages,
-                ]
+                ],
+                Response::HTTP_BAD_REQUEST
             );
         }
 

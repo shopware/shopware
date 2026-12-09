@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ImportExport\ImportExportProfileDefinition;
 use Shopware\Core\Content\ImportExport\ImportExportProfileEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
@@ -26,6 +27,23 @@ class ImportExportProfileDefinitionTest extends TestCase
 
         static::assertSame(ImportExportProfileDefinition::ENTITY_NAME, $definition->getEntityName());
         static::assertSame(ImportExportProfileEntity::class, $definition->getEntityClass());
+    }
+
+    public function testSystemDefaultAndTypeAreRequired(): void
+    {
+        $fields = $this->createDefinition()->getFields();
+
+        static::assertTrue($fields->get('systemDefault')?->is(Required::class));
+        static::assertTrue($fields->get('type')?->is(Required::class));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testSystemDefaultAndTypeAreOptionalInLegacyMode(): void
+    {
+        $fields = $this->createDefinition()->getFields();
+
+        static::assertFalse($fields->get('systemDefault')?->is(Required::class));
+        static::assertFalse($fields->get('type')?->is(Required::class));
     }
 
     public function testDeprecatedTranslatedLabelIsGone(): void

@@ -1,0 +1,161 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Product Export",
+    "version": "v1"
+  },
+  "paths": {
+    "/_action/product-export/validate": {
+      "post": {
+        "tags": [
+          "Product Export"
+        ],
+        "summary": "Validate a product export",
+        "description": "Renders the product export and checks for template and provider validation errors. Requires the `product_export:update` privilege.",
+        "operationId": "validateProductExport",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "productStreamId",
+                  "includeVariants",
+                  "encoding",
+                  "fileFormat",
+                  "fileName",
+                  "accessKey",
+                  "salesChannelId",
+                  "salesChannelDomainId",
+                  "currencyId"
+                ],
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "headerTemplate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "bodyTemplate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "footerTemplate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "productStreamId": {
+                    "type": "string"
+                  },
+                  "includeVariants": {
+                    "type": "boolean"
+                  },
+                  "encoding": {
+                    "type": "string"
+                  },
+                  "fileFormat": {
+                    "type": "string"
+                  },
+                  "fileName": {
+                    "type": "string"
+                  },
+                  "accessKey": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "feedLabel": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "salesChannelId": {
+                    "type": "string"
+                  },
+                  "salesChannelDomainId": {
+                    "type": "string"
+                  },
+                  "currencyId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Validation completed without errors."
+          },
+          "400": {
+            "description": "The export contains template or provider validation errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "content",
+                    "errors"
+                  ],
+                  "properties": {
+                    "content": {
+                      "description": "Rendered export content as UTF-8.",
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "message",
+                          "line",
+                          "column"
+                        ],
+                        "properties": {
+                          "message": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "column": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the product_export:update privilege."
+          }
+        }
+      }
+    }
+  }
+}

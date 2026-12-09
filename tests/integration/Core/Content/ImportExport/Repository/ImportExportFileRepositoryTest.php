@@ -61,6 +61,21 @@ class ImportExportFileRepositoryTest extends TestCase
         static::assertSame($expect['accessToken'], $record['access_token']);
     }
 
+    public function testNullSizeHydratesWithGetterFallback(): void
+    {
+        $data = $this->prepareImportExportFileTestData();
+        $file = $data[array_key_first($data)];
+        $file['size'] = null;
+        $this->repository->create([$file], $this->context);
+
+        $entity = $this->repository->search(new Criteria([$file['id']]), $this->context)->getEntities()->first();
+
+        static::assertInstanceOf(ImportExportFileEntity::class, $entity);
+        static::assertNull($entity->getVars()['size']);
+        /** @deprecated tag:v6.8.0 - Assert null when getSize() returns ?int. */
+        static::assertSame(0, $entity->getSize());
+    }
+
     public function testImportExportFileSingleCreateMissingRequired(): void
     {
         $requiredProperties = ['originalName', 'path'];

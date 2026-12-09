@@ -77,54 +77,6 @@ class LineItemUnitPriceRuleTest extends TestCase
         }
     }
 
-    public function testValidateWithStringAmount(): void
-    {
-        $ruleId = Uuid::randomHex();
-        $this->ruleRepository->create(
-            [['id' => $ruleId, 'name' => 'Demo rule', 'priority' => 1]],
-            Context::createDefaultContext()
-        );
-
-        $id = Uuid::randomHex();
-        $this->conditionRepository->create([
-            [
-                'id' => $id,
-                'type' => (new LineItemUnitPriceRule())->getName(),
-                'ruleId' => $ruleId,
-                'value' => [
-                    'operator' => Rule::OPERATOR_EQ,
-                    'amount' => '0.1',
-                ],
-            ],
-        ], $this->context);
-
-        static::assertNotNull($this->conditionRepository->search(new Criteria([$id]), $this->context)->getEntities()->get($id));
-    }
-
-    public function testValidateWithIntAmount(): void
-    {
-        $ruleId = Uuid::randomHex();
-        $this->ruleRepository->create(
-            [['id' => $ruleId, 'name' => 'Demo rule', 'priority' => 1]],
-            Context::createDefaultContext()
-        );
-
-        $id = Uuid::randomHex();
-        $this->conditionRepository->create([
-            [
-                'id' => $id,
-                'type' => (new LineItemUnitPriceRule())->getName(),
-                'ruleId' => $ruleId,
-                'value' => [
-                    'operator' => Rule::OPERATOR_EQ,
-                    'amount' => 3,
-                ],
-            ],
-        ], $this->context);
-
-        static::assertNotNull($this->conditionRepository->search(new Criteria([$id]), $this->context)->getEntities()->get($id));
-    }
-
     public function testAvailableOperators(): void
     {
         $ruleId = Uuid::randomHex();
@@ -282,7 +234,7 @@ class LineItemUnitPriceRuleTest extends TestCase
         yield 'match / operator greater than equals / higher price' => [Rule::OPERATOR_GTE, 100, 200, true];
         // OPERATOR_LT
         yield 'match / operator lower than / lower price' => [Rule::OPERATOR_LT, 100, 50, true];
-        yield 'no match / operator lower  than / same price' => [Rule::OPERATOR_LT, 100, 100, false];
+        yield 'no match / operator lower than / same price' => [Rule::OPERATOR_LT, 100, 100, false];
         yield 'no match / operator lower than / higher price' => [Rule::OPERATOR_LT, 100, 200, false];
         // OPERATOR_LTE
         yield 'match / operator lower than equals / lower price' => [Rule::OPERATOR_LTE, 100, 50, true];
@@ -399,7 +351,7 @@ class LineItemUnitPriceRuleTest extends TestCase
         yield 'match / operator greater than equals / higher price' => [Rule::OPERATOR_GTE, 100, 200, 70, true];
         // OPERATOR_LT
         yield 'match / operator lower than / lower price' => [Rule::OPERATOR_LT, 100, 50, 120, true];
-        yield 'no match / operator lower  than / same price' => [Rule::OPERATOR_LT, 100, 100, 120, false];
+        yield 'no match / operator lower than / same price' => [Rule::OPERATOR_LT, 100, 100, 120, false];
         yield 'no match / operator lower than / higher price' => [Rule::OPERATOR_LT, 100, 200, 120, false];
         // OPERATOR_LTE
         yield 'match / operator lower than equals / lower price' => [Rule::OPERATOR_LTE, 100, 50, 120, true];

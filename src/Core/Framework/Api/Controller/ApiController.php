@@ -2,8 +2,11 @@
 
 namespace Shopware\Core\Framework\Api\Controller;
 
+use Shopware\Core\Content\Media\DataAbstractionLayer\MediaPathWriteValidator;
+use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
+use Shopware\Core\Framework\Api\Acl\AclVersionMergeValidator;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Response\ResponseFactoryInterface;
@@ -37,6 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Version\Aggregate\VersionCommit\VersionCommitDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Version\VersionDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\CloneBehavior;
 use Shopware\Core\Framework\Log\Package;
@@ -71,7 +75,8 @@ class ApiController extends AbstractController
         private readonly DecoderInterface $serializer,
         private readonly RequestCriteriaBuilder $criteriaBuilder,
         private readonly EntityProtectionValidator $entityProtectionValidator,
-        private readonly AclCriteriaValidator $criteriaValidator
+        private readonly AclCriteriaValidator $criteriaValidator,
+        private readonly AclVersionMergeValidator $versionMergeValidator,
     ) {
     }
 
@@ -95,6 +100,8 @@ class ApiController extends AbstractController
         if ($missing) {
             throw ApiException::missingPrivileges([$missing]);
         }
+
+        $this->validateCloneOverwrites($definition, $behavior->getOverwrites());
 
         $eventContainer = $context->scope(Context::CRUD_API_SCOPE, function (Context $context) use ($definition, $id, $behavior): EntityWrittenContainerEvent {
             $entityRepo = $this->definitionRegistry->getRepository($definition->getEntityName());
@@ -140,6 +147,11 @@ class ApiController extends AbstractController
             throw ApiException::definitionNotFound($e);
         }
 
+        $missing = $this->validateAclPermissions($context, $entityDefinition, AclRoleDefinition::PRIVILEGE_READ);
+        if ($missing) {
+            throw ApiException::missingPrivileges([$missing]);
+        }
+
         $versionId = $context->scope(Context::CRUD_API_SCOPE, fn (Context $context): string => $this->definitionRegistry->getRepository($entityDefinition->getEntityName())->createVersion($id, $context, $versionName, $versionId));
 
         return new JsonResponse([
@@ -165,6 +177,12 @@ class ApiController extends AbstractController
         }
 
         $entityDefinition = $this->getEntityDefinition($entity);
+
+        $missing = $this->versionMergeValidator->getMissingPrivileges($versionId, $entityDefinition, $context);
+        if ($missing !== []) {
+            throw ApiException::missingPrivileges($missing);
+        }
+
         $repository = $this->definitionRegistry->getRepository($entityDefinition->getEntityName());
 
         // change scope to be able to update write protected fields
@@ -201,6 +219,16 @@ class ApiController extends AbstractController
             throw ApiException::definitionNotFound($e);
         }
 
+        // The change set below is removed without a privilege of its own, so the version privilege guards it.
+        // It is checked before the first write, because the entity delete checks nothing when the id has no row.
+        $missing = array_values(array_filter([
+            $this->validateAclPermissions($context, $entityDefinition, AclRoleDefinition::PRIVILEGE_DELETE),
+            $this->validateAclPermissions($context, $this->definitionRegistry->getByEntityName(VersionDefinition::ENTITY_NAME), AclRoleDefinition::PRIVILEGE_DELETE),
+        ]));
+        if ($missing !== []) {
+            throw ApiException::missingPrivileges($missing);
+        }
+
         $versionContext = $context->createWithVersionId($versionId);
 
         // A version discard must not enter the change set: merge() replays recorded deletions against its target version.
@@ -213,9 +241,12 @@ class ApiController extends AbstractController
         });
 
         // Drop the change set before the version, so a merge starting in between finds no commits to replay.
-        $this->deleteVersionCommits($versionId, $context);
+        // The change set is written in system scope, so removing it needs no privilege of its own either.
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($versionId): void {
+            $this->deleteVersionCommits($versionId, $context);
+        });
 
-        $versionRepository = $this->definitionRegistry->getRepository('version');
+        $versionRepository = $this->definitionRegistry->getRepository(VersionDefinition::ENTITY_NAME);
         $versionRepository->delete([['id' => $versionId]], $context);
 
         return new JsonResponse();
@@ -790,6 +821,10 @@ class ApiController extends AbstractController
             $id = $payload['id'];
         }
 
+        $criteria = new Criteria([$id]);
+        // Criteria construction would fail, if $id would be null
+        \assert($id !== null);
+
         $payload = [
             'id' => $parent['value'],
             $manyToManyAssociation->getPropertyName() => [
@@ -801,7 +836,6 @@ class ApiController extends AbstractController
         $repository->update([$payload], $context);
 
         $repository = $this->definitionRegistry->getRepository($reference->getEntityName());
-        $criteria = new Criteria([$id]);
 
         $entities = $repository->search($criteria, $context);
         $entity = $entities->getEntities()->first();
@@ -1074,5 +1108,71 @@ class ApiController extends AbstractController
         }
 
         return $definition;
+    }
+
+    /**
+     * The clone is written in system scope, which skips the media write validation.
+     * Media storage fields in the request overwrites, also nested ones, must therefore follow the same rules as a direct write.
+     *
+     * @param array<array-key, mixed> $overwrites
+     */
+    private function validateCloneOverwrites(EntityDefinition $definition, array $overwrites, string $path = ''): void
+    {
+        foreach ($overwrites as $propertyName => $value) {
+            $propertyPath = $path . $propertyName;
+
+            // The writer merges extensions into the root payload, so their fields need the same checks
+            if ($propertyName === 'extensions' && \is_array($value)) {
+                $this->validateCloneOverwrites($definition, $value, $path);
+
+                continue;
+            }
+
+            $field = $definition->getFields()->get((string) $propertyName);
+
+            if ($field instanceof AssociationField && \is_array($value)) {
+                $this->validateNestedCloneOverwrites($field, $value, $propertyPath . '.');
+
+                continue;
+            }
+
+            if ($field !== null && !$this->isValidMediaStorageValue($definition, $field, $value)) {
+                throw ApiException::invalidCloneOverwrite($propertyPath);
+            }
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $value
+     */
+    private function validateNestedCloneOverwrites(AssociationField $field, array $value, string $path): void
+    {
+        $referenceDefinition = $field instanceof ManyToManyAssociationField
+            ? $field->getToManyReferenceDefinition()
+            : $field->getReferenceDefinition();
+
+        if ($field instanceof ManyToOneAssociationField || $field instanceof OneToOneAssociationField) {
+            $this->validateCloneOverwrites($referenceDefinition, $value, $path);
+
+            return;
+        }
+
+        foreach ($value as $key => $item) {
+            if (\is_array($item)) {
+                $this->validateCloneOverwrites($referenceDefinition, $item, $path . $key . '.');
+            }
+        }
+    }
+
+    private function isValidMediaStorageValue(EntityDefinition $definition, Field $field, mixed $value): bool
+    {
+        try {
+            // A nested overwrite with the id of an existing media is written as an update, so null would reset its stored path
+            MediaPathWriteValidator::validateStorageValue($definition->getEntityName(), $field->getPropertyName(), $value, allowNullPath: false);
+        } catch (MediaException) {
+            return false;
+        }
+
+        return true;
     }
 }

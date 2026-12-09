@@ -36,6 +36,10 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\CheckoutPermissions;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -57,7 +61,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Event\NestedEventCollection;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataValidator;
@@ -127,14 +130,6 @@ class RecalculationServiceTest extends TestCase
             ->method('upsert')
             ->willReturnCallback(static function (array $data, Context $context) use ($orderEntity) {
                 static::assertSame($data[0]['stateId'], $orderEntity->getStateId());
-                static::assertNotNull($data[0]['deliveries']);
-                static::assertNotNull($data[0]['deliveries'][0]);
-                if (Feature::isActive('v6.8.0.0')) {
-                    static::assertSame($data[0]['deliveries'][0]['stateId'], $orderEntity->getPrimaryOrderDelivery()?->getStateId());
-                } else {
-                    static::assertSame($data[0]['deliveries'][0]['stateId'], $orderEntity->getDeliveries()?->first()?->getStateId());
-                }
-
                 static::assertSame($context->getTaxState(), CartPrice::TAX_STATE_FREE);
 
                 $price = $data[0]['price'];
@@ -169,23 +164,12 @@ class RecalculationServiceTest extends TestCase
                 $salesChannelContext->method('getTaxState')
                     ->willReturn(CartPrice::TAX_STATE_FREE);
 
-                $order = CartTransformer::transform(
+                return CartTransformer::transform(
                     $cart,
                     $salesChannelContext,
                     '',
                     $conversionContext->shouldIncludePersistentData(),
                 );
-
-                // add empty delivery to trigger settings the state id
-                if ($conversionContext->shouldIncludeDeliveries()) {
-                    $order['deliveries'] = [[
-                        'id' => Uuid::randomHex(),
-                        'stateId' => 'some-random-state-id',
-                        'shippingCosts' => new CalculatedPrice(0, 0, new CalculatedTaxCollection(), new TaxRuleCollection()),
-                    ]];
-                }
-
-                return $order;
             });
 
         $cartRuleLoader = $this->createMock(CartRuleLoader::class);
@@ -214,6 +198,74 @@ class RecalculationServiceTest extends TestCase
         );
 
         $recalculationService->recalculate($orderEntity->getId(), $this->context);
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testRecalculationWritesTheStateOnlyOfTheDeliveriesItCreates(): void
+    {
+        $primaryShipment = $this->orderDeliveryEntity(10);
+        $secondShipment = $this->orderDeliveryEntity(5);
+        $order = $this->orderEntity();
+        $order->setDeliveries(new OrderDeliveryCollection([$secondShipment, $primaryShipment]));
+        $order->setPrimaryOrderDeliveryId($primaryShipment->getId());
+        $order->setPrimaryOrderDelivery($primaryShipment);
+
+        $cart = $this->getCart();
+        $cart->add(new LineItem(Uuid::randomHex(), LineItem::CUSTOM_LINE_ITEM_TYPE));
+
+        $convertedDelivery = static fn (string $id, float $shippingCosts): array => [
+            'id' => $id,
+            'stateId' => 'initial-state-id',
+            'shippingCosts' => new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+        ];
+        $discountDeliveryId = Uuid::randomHex();
+
+        $orderConverter = $this->orderConverterWithCart($cart);
+        $orderConverter->method('convertToOrder')->willReturn([
+            'lineItems' => [],
+            'deliveries' => [
+                $convertedDelivery($primaryShipment->getId(), 10),
+                $convertedDelivery($secondShipment->getId(), 5),
+                $convertedDelivery($discountDeliveryId, -1),
+            ],
+        ]);
+
+        $entityRepository = $this->createMock(EntityRepository::class);
+        $entityRepository->method('search')->willReturn(
+            new EntitySearchResult('order', 1, new OrderCollection([$order]), null, new Criteria(), $this->context),
+        );
+        $entityRepository
+            ->expects($this->once())
+            ->method('upsert')
+            ->willReturnCallback(function (array $data) use ($primaryShipment, $secondShipment, $discountDeliveryId) {
+                $stateIds = array_column($data[0]['deliveries'], 'stateId', 'id');
+                static::assertSame([$discountDeliveryId => 'initial-state-id'], $stateIds);
+                static::assertSame(
+                    [$primaryShipment->getId(), $secondShipment->getId(), $discountDeliveryId],
+                    array_column($data[0]['deliveries'], 'id')
+                );
+
+                return new EntityWrittenContainerEvent($this->context, new NestedEventCollection(), []);
+            });
+
+        $cartRuleLoader = static::createStub(CartRuleLoader::class);
+        $cartRuleLoader->method('loadByCart')->willReturn(new RuleLoaderResult($cart, new RuleCollection()));
+
+        $recalculationService = new RecalculationService(
+            $entityRepository,
+            $orderConverter,
+            static::createStub(CartService::class),
+            $entityRepository,
+            $entityRepository,
+            $entityRepository,
+            $entityRepository,
+            $entityRepository,
+            static::createStub(Processor::class),
+            $cartRuleLoader,
+            $this->lineItemFactoryRegistry()
+        );
+
+        $recalculationService->recalculate($order->getId(), $this->context);
     }
 
     public function testAddProductToOrder(): void
@@ -246,8 +298,7 @@ class RecalculationServiceTest extends TestCase
         $productEntity->setId(Uuid::randomHex());
 
         // We check product existence by searchIds
-        /** @var StaticEntityRepository<ProductCollection> */
-        $productRepository = new StaticEntityRepository([
+        $productRepository = StaticEntityRepository::of(ProductCollection::class, [
             [$productEntity->getId()],
         ]);
 
@@ -335,8 +386,7 @@ class RecalculationServiceTest extends TestCase
         $productEntity->setId(Uuid::randomHex());
 
         // We check product existence by searchIds
-        /** @var StaticEntityRepository<ProductCollection> */
-        $productRepository = new StaticEntityRepository([
+        $productRepository = StaticEntityRepository::of(ProductCollection::class, [
             [$productEntity->getId()],
         ]);
 
@@ -449,8 +499,7 @@ class RecalculationServiceTest extends TestCase
 
         $productId = Uuid::randomHex();
 
-        /** @var StaticEntityRepository<ProductCollection> */
-        $productRepository = new StaticEntityRepository([[$productId]]);
+        $productRepository = StaticEntityRepository::of(ProductCollection::class, [[$productId]]);
 
         // a factory decorator may return a completely different line item type for a product
         $factory = $this->createMock(LineItemFactoryInterface::class);
@@ -526,8 +575,7 @@ class RecalculationServiceTest extends TestCase
 
         $productId = Uuid::randomHex();
 
-        /** @var StaticEntityRepository<ProductCollection> */
-        $productRepository = new StaticEntityRepository([[$productId]]);
+        $productRepository = StaticEntityRepository::of(ProductCollection::class, [[$productId]]);
 
         $factory = $this->createMock(LineItemFactoryInterface::class);
         $factory->method('supports')->willReturn(true);
@@ -942,6 +990,48 @@ class RecalculationServiceTest extends TestCase
         $recalculationService->addCustomLineItem($order->getId(), new LineItem(Uuid::randomHex(), LineItem::CUSTOM_LINE_ITEM_TYPE), $this->context);
     }
 
+    public function testReplaceOrderAddressWithCustomerAddressClearsFieldsTheCustomerAddressLeavesEmpty(): void
+    {
+        $orderAddress = new OrderAddressEntity();
+        $orderAddress->setId(Uuid::randomHex());
+        $orderAddress->setVersionId(Uuid::randomHex());
+        $orderAddress->setCompany('ACME Corp');
+
+        $customerAddress = new CustomerAddressEntity();
+        $customerAddress->setId(Uuid::randomHex());
+        $customerAddress->setFirstName('Max');
+        $customerAddress->setLastName('Mustermann');
+        $customerAddress->setStreet('Musterstraße 1');
+        $customerAddress->setCity('Musterstadt');
+        $customerAddress->setCountryId(Uuid::randomHex());
+
+        $orderAddressRepository = new StaticEntityRepository([new OrderAddressCollection([$orderAddress])]);
+
+        $recalculationService = new RecalculationService(
+            static::createStub(EntityRepository::class),
+            $this->orderConverter,
+            static::createStub(CartService::class),
+            static::createStub(EntityRepository::class),
+            $orderAddressRepository,
+            new StaticEntityRepository([new CustomerAddressCollection([$customerAddress])]),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(Processor::class),
+            $this->cartRuleLoader,
+            $this->lineItemFactoryRegistry()
+        );
+
+        $recalculationService->replaceOrderAddressWithCustomerAddress($orderAddress->getId(), $customerAddress->getId(), $this->context);
+
+        static::assertCount(1, $orderAddressRepository->upserts);
+        $upsert = $orderAddressRepository->upserts[0][0];
+        static::assertIsArray($upsert);
+        static::assertSame($orderAddress->getId(), $upsert['id']);
+        static::assertSame('Musterstraße 1', $upsert['street']);
+        static::assertArrayHasKey('company', $upsert);
+        static::assertNull($upsert['company']);
+    }
+
     /**
      * The assembleSalesChannelContext stub behaviour shared by the OrderConverter mocks
      * built in the tests that set expectations on the converter.
@@ -992,7 +1082,8 @@ class RecalculationServiceTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
     }
 
@@ -1012,16 +1103,6 @@ class RecalculationServiceTest extends TestCase
         $order->setSalesChannelId(Uuid::randomHex());
         $order->setTaxStatus(CartPrice::TAX_STATE_FREE);
         $order->setStateId(Uuid::randomHex());
-
-        if (Feature::isActive('v6.8.0.0')) {
-            $deliveryId = Uuid::randomHex();
-            $deliveryEntity = new OrderDeliveryEntity();
-            $deliveryEntity->setId($deliveryId);
-            $deliveryEntity->setStateId(Uuid::randomHex());
-
-            $order->setPrimaryOrderDeliveryId($deliveryId);
-            $order->setPrimaryOrderDelivery($deliveryEntity);
-        }
 
         return $order;
     }

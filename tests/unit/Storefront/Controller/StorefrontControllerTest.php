@@ -3,8 +3,10 @@
 namespace Shopware\Tests\Unit\Storefront\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Address\Error\AddressValidationError;
+use Shopware\Core\Checkout\Cart\Address\Error\VatIdMissingError;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Error\Error;
 use Shopware\Core\Checkout\Cart\Error\GenericCartError;
@@ -55,6 +57,7 @@ class StorefrontControllerTest extends TestCase
     protected function setUp(): void
     {
         $this->controller = new TestStorefrontController();
+        (new TestSessionStorage())->clear();
     }
 
     public function testRenderStorefront(): void
@@ -389,6 +392,52 @@ class StorefrontControllerTest extends TestCase
         $this->controller->testCreateActionResponse($request);
     }
 
+    public function testCreateActionResponseWithArrayForwardToWillForwardToHomePage(): void
+    {
+        $router = $this->createMock(RouterInterface::class);
+        $router
+            ->expects($this->once())
+            ->method('generate')
+            ->with('frontend.home.page', [], Router::PATH_INFO)
+            ->willReturn('/');
+
+        $router
+            ->method('getContext')
+            ->willReturn(static::createStub(RequestContext::class));
+
+        $router
+            ->method('match')
+            ->willReturn(['_controller' => 'test_controller']);
+
+        $request = new Request([
+            'forwardTo' => ['some', 'thing'],
+        ]);
+
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $controllerResolver = static::createStub(ControllerResolverInterface::class);
+        $controllerResolver
+            ->method('getController')
+            ->willReturn(static fn () => new Response('home'));
+
+        $container = new ContainerBuilder();
+        $container->set('router', $router);
+        $container->set('request_stack', $requestStack);
+        $container->set(RequestTransformerInterface::class, static::createStub(RequestTransformerInterface::class));
+        $container->set('http_kernel', new HttpKernel(
+            static::createStub(EventDispatcherInterface::class),
+            $controllerResolver,
+            $requestStack,
+        ));
+
+        $this->controller->setContainer($container);
+
+        $response = $this->controller->testCreateActionResponse($request);
+
+        static::assertSame('home', $response->getContent());
+    }
+
     public function testCreateActionResponseWithNeitherRedirectNorForwardTo(): void
     {
         $response = $this->controller->testCreateActionResponse(new Request());
@@ -490,6 +539,27 @@ class StorefrontControllerTest extends TestCase
         $params = $this->controller->testDecodeParam($request, 'foobar');
 
         static::assertCount(0, $params);
+    }
+
+    #[DataProvider('nonArrayJsonProvider')]
+    public function testDecodeParamsReturnsEmptyArrayForJsonThatIsNoArray(string $json): void
+    {
+        $request = new Request(['foobar' => $json]);
+
+        static::assertSame([], $this->controller->testDecodeParam($request, 'foobar'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function nonArrayJsonProvider(): iterable
+    {
+        yield 'string' => ['"abc"'];
+        yield 'true' => ['true'];
+        yield 'false' => ['false'];
+        yield 'null' => ['null'];
+        yield 'float' => ['1.5'];
+        yield 'invalid json' => ['{foo'];
     }
 
     public function testDecodeParamsArray(): void
@@ -599,6 +669,45 @@ class StorefrontControllerTest extends TestCase
 
         $this->controller->setContainer($container);
         $this->controller->testAddCartErrors($cart);
+    }
+
+    public function testVatIdMissingErrorLinksToProfile(): void
+    {
+        $cart = new Cart('foo');
+        $cart->addErrors(new VatIdMissingError());
+
+        $session = new Session(new TestSessionStorage());
+        $request = new Request();
+        $request->setSession($session);
+
+        $stack = new RequestStack();
+        $stack->push($request);
+
+        $translator = $this->createMock(TranslatorInterface::class);
+        $translator
+            ->expects($this->once())
+            ->method('trans')
+            ->with('checkout.vat-id-missing', ['%url%' => 'profileUrl'])
+            ->willReturn('VAT ID missing');
+
+        $router = $this->createMock(RouterInterface::class);
+        $router
+            ->expects($this->once())
+            ->method('generate')
+            ->with('frontend.account.profile.page', ['redirectTo' => 'frontend.checkout.confirm.page'])
+            ->willReturn('profileUrl');
+
+        $container = new ContainerBuilder();
+        $container->set('request_stack', $stack);
+        $container->set('translator', $translator);
+        $container->set('router', $router);
+
+        $this->controller->setContainer($container);
+        $this->controller->testAddCartErrors($cart);
+
+        $flashBag = $session->getBag('flashes');
+        static::assertInstanceOf(FlashBagInterface::class, $flashBag);
+        static::assertSame(['danger' => ['VAT ID missing']], $flashBag->all());
     }
 
     public function testRenderView(): void

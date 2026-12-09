@@ -3355,7 +3355,6 @@ describe('src/app/adapter/composition-extension-system', () => {
     });
 
     describe('TS Types', () => {
-        /* eslint-disable jest/expect-expect */
         /**
          * These are just type checks without any runtime assertions
          */
@@ -3628,10 +3627,14 @@ describe('src/app/adapter/composition-extension-system', () => {
                 return {};
             });
         });
-        /* eslint-enable jest/expect-expect */
     });
 
     describe('Effect disposal:', () => {
+        /**
+         * Watchers from overrides registered after mount kept running after unmount.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/18626
+         */
         it('disposes watchers created by late-registered overrides when the component unmounts', async () => {
             const externalSource = ref(0);
             const watcherCalls = jest.fn();

@@ -13,6 +13,7 @@ async function createWrapper({
         customerRepositoryMock: undefined,
         languageRepositoryMock: undefined,
     },
+    contactPersonRequired = true,
 } = {}) {
     return mount(await wrapTestComponent('sw-order-new-customer-modal', { sync: true }), {
         global: {
@@ -117,11 +118,10 @@ async function createWrapper({
                     reverse: () => Promise.resolve(),
                 },
                 systemConfigApiService: {
-                    getValues: () => {
-                        return Promise.resolve({
-                            'core.loginRegistration.passwordMinLength': 8,
-                        });
-                    },
+                    getValues: () => Promise.resolve({ 'core.loginRegistration.passwordMinLength': 8 }),
+                },
+                companyAccountNameFieldsService: {
+                    isContactPersonRequired: () => Promise.resolve(contactPersonRequired),
                 },
                 customerValidationService: {
                     checkCustomerEmail: () => Promise.resolve(),
@@ -129,6 +129,21 @@ async function createWrapper({
             },
         },
     });
+}
+
+function customerRepositoryWith(save) {
+    return {
+        create: () => ({
+            id: '1',
+            addresses: new EntityCollection('/customer_address', 'customer_address', Context.api, null, []),
+        }),
+        save,
+    };
+}
+
+async function clickSave(wrapper) {
+    await wrapper.findByText('button', 'global.default.save').trigger('click');
+    await flushPromises();
 }
 
 describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
@@ -139,6 +154,71 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         wrapper = await createWrapper();
     });
 
+    it('saves a company account without a contact person once the settings release the names', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+            contactPersonRequired: false,
+        });
+        await flushPromises();
+
+        await wrapper.setData({ customer: { accountType: 'business', company: 'Acme GmbH' } });
+        await clickSave(wrapper);
+
+        expect(save).toHaveBeenCalledTimes(1);
+
+        const [savedCustomer] = save.mock.calls[0];
+        expect(savedCustomer.firstName).toBe('');
+        expect(savedCustomer.lastName).toBe('');
+        expect(savedCustomer.addresses.first().firstName).toBe('');
+        expect(savedCustomer.addresses.first().lastName).toBe('');
+        expect(savedCustomer.addresses.first().company).toBe('Acme GmbH');
+    });
+
+    it('refuses a business customer without a contact person while the settings require one', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+        });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business', company: 'Acme GmbH', firstName: '', lastName: ' ' },
+        });
+        await clickSave(wrapper);
+
+        expect(save).not.toHaveBeenCalled();
+        expect(Shopware.Store.get('error').getApiErrorFromPath('customer', '1', ['firstName'])).toBeInstanceOf(
+            ShopwareError,
+        );
+        expect(Shopware.Store.get('error').getApiErrorFromPath('customer', '1', ['lastName'])).toBeInstanceOf(ShopwareError);
+    });
+
+    it('leaves the names alone while the settings keep the contact person', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+        });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business', company: 'Acme GmbH', firstName: 'Ada', lastName: 'Lovelace' },
+        });
+        await clickSave(wrapper);
+
+        expect(save).toHaveBeenCalledTimes(1);
+
+        const [savedCustomer] = save.mock.calls[0];
+        expect(savedCustomer.firstName).toBe('Ada');
+        expect(savedCustomer.addresses.first().firstName).toBeUndefined();
+        expect(savedCustomer.addresses.first().company).toBeUndefined();
+    });
+
+    /**
+     * Required-field warnings stayed on the order page after closing the new customer modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should not leave any warnings behind when the modal is closed', async () => {
         const errorStore = Shopware.Store.get('error');
         const billingAddressMock = {
@@ -205,7 +285,7 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         wrapper = await createWrapper();
 
         wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'billingAddress');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('billingAddress');
         expect(wrapper.find('sw-customer-base-form-stub').exists()).toBe(false);
@@ -235,7 +315,7 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
             }),
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent({ name: 'mt-tabs' }).props('items')).toEqual([
             {
@@ -256,7 +336,7 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         ]);
 
         wrapper.vm.customer.defaultShippingAddressId = 'different-shipping-address-id';
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent({ name: 'mt-tabs' }).props('items')[2]).toEqual({
             label: 'sw-order.createBase.detailsBody.labelShippingAddress',
@@ -309,6 +389,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
                 password: 'shopware',
                 salesChannelId: 'a7921464677a4ef591683d144beecd24',
                 company: 'Shopware',
+                firstName: 'Ada',
+                lastName: 'Lovelace',
             },
         });
 
@@ -352,6 +434,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
                 password: 'shopware',
                 salesChannelId: 'a7921464677a4ef591683d144beecd24',
                 company: 'Shopware',
+                firstName: 'Ada',
+                lastName: 'Lovelace',
             },
         });
 

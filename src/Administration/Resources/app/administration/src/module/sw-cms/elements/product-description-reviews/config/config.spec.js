@@ -4,6 +4,8 @@
 import { mount } from '@vue/test-utils';
 import 'src/module/sw-cms/mixin/sw-cms-element.mixin';
 
+const { CMS } = Shopware.Constants;
+
 const productMock = {
     name: 'Awesome Product',
     description: 'This product is awesome',
@@ -121,7 +123,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/config', () => 
             state() {
                 return {
                     currentPage: {
-                        type: 'landingpage',
+                        type: CMS.PAGE_TYPES.LANDING,
                     },
                     currentMappingEntity: null,
                     currentDemoEntity: productMock,
@@ -147,7 +149,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/config', () => 
     it('should show alert information if page type is product detail', async () => {
         const wrapper = await createWrapper();
 
-        Shopware.Store.get('cmsPage').currentPage.type = 'product_detail';
+        Shopware.Store.get('cmsPage').currentPage.type = CMS.PAGE_TYPES.PRODUCT_DETAIL;
         await flushPromises();
 
         const productSelector = wrapper.find('sw-entity-single-select-stub');
@@ -189,7 +191,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/config', () => 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         await tabs.vm.$emit('new-item-active', 'options');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('options');
         expect(wrapper.find('sw-entity-single-select-stub').exists()).toBe(false);

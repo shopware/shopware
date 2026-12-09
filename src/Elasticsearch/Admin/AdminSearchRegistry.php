@@ -12,6 +12,7 @@ use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Event\ProgressAdvancedEvent;
 use Shopware\Core\Framework\Event\ProgressFinishedEvent;
@@ -62,6 +63,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
         private readonly array $mapping,
         private readonly string $environment,
         private readonly ClockInterface $clock,
+        private readonly int $indexingBatchSize = 1000,
     ) {
         if (isset($config['settings']['index'])) {
             if (\array_key_exists('number_of_shards', $config['settings']['index']) && $config['settings']['index']['number_of_shards'] === null) {
@@ -111,13 +113,13 @@ class AdminSearchRegistry implements EventSubscriberInterface
             $entities = array_diff($entities, $indexingBehavior->getSkipEntities());
         }
 
-        $indices = $this->createIndices($entities);
+        [$indices, $counts] = $this->createIndices($entities);
 
         foreach ($entities as $entityName) {
             $indexer = $indexers[$entityName];
             $iterator = $indexer->getIterator();
 
-            $this->dispatcher->dispatch(new ProgressStartedEvent($indexer->getName(), $iterator->fetchCount()));
+            $this->dispatcher->dispatch(new ProgressStartedEvent($indexer->getName(), $counts[$entityName] ?? $iterator->fetchCount()));
 
             while ($ids = $iterator->fetch()) {
                 $ids = array_values($ids);
@@ -191,6 +193,28 @@ class AdminSearchRegistry implements EventSubscriberInterface
     }
 
     /**
+     * @param list<string> $ids
+     */
+    public function updateIds(string $entity, array $ids, Context $context): void
+    {
+        if ($ids === [] || !$this->adminEsHelper->isEnabled() || $context->getVersionId() !== Defaults::LIVE_VERSION || !$this->hasIndexer($entity)) {
+            return;
+        }
+
+        /** @var array<string, string> $indices */
+        $indices = $this->connection->fetchAllKeyValue('SELECT `alias`, `index` FROM admin_elasticsearch_index_task');
+        if ($indices === []) {
+            return;
+        }
+
+        $indexer = $this->getIndexer($entity);
+
+        foreach (array_chunk($ids, max(1, $this->indexingBatchSize)) as $chunk) {
+            $this->queue->dispatch(new AdminSearchIndexingMessage($indexer->getEntity(), $indexer->getName(), $indices, $chunk, []));
+        }
+    }
+
+    /**
      * @return iterable<AbstractAdminIndexer>
      */
     public function getIndexers(): iterable
@@ -206,7 +230,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             return $indexer;
         }
 
-        throw ElasticsearchException::indexingError([\sprintf('Indexer for name %s not found', $name)]);
+        throw ElasticsearchException::indexingError([['reason' => \sprintf('Indexer for name %s not found', $name)]]);
     }
 
     public function hasIndexer(string $name): bool
@@ -294,12 +318,13 @@ class AdminSearchRegistry implements EventSubscriberInterface
      *
      * @throws Exception
      *
-     * @return array<string, string>
+     * @return array{array<string, string>, array<string, int>}
      */
     private function createIndices(array $entities): array
     {
         $indexTasks = [];
         $indices = [];
+        $counts = [];
         foreach ($entities as $entityName) {
             $indexer = $this->getIndexer($entityName);
             $alias = $this->adminEsHelper->getIndex($indexer->getName());
@@ -313,18 +338,18 @@ class AdminSearchRegistry implements EventSubscriberInterface
 
             $this->create($indexer, $index, $alias);
 
-            $iterator = $indexer->getIterator();
+            $counts[$entityName] = $indexer->getIterator()->fetchCount();
             $indexTasks[] = [
                 'id' => Uuid::randomBytes(),
                 '`entity`' => $indexer->getEntity(),
                 '`index`' => $index,
                 '`alias`' => $alias,
-                '`doc_count`' => $iterator->fetchCount(),
+                '`doc_count`' => $counts[$entityName],
             ];
         }
 
         if ($indices === []) {
-            return $indices;
+            return [$indices, $counts];
         }
 
         $this->connection->executeStatement(
@@ -337,7 +362,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             $this->connection->insert('admin_elasticsearch_index_task', $task);
         }
 
-        return $indices;
+        return [$indices, $counts];
     }
 
     private function refreshIndices(): void

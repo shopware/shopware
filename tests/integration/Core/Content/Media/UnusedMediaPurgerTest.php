@@ -14,9 +14,13 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\FilesystemBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
@@ -26,7 +30,10 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 #[Package('discovery')]
 class UnusedMediaPurgerTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use BasicTestDataBehaviour;
+    use DatabaseTransactionBehaviour;
+    use FilesystemBehaviour;
+    use KernelTestBehaviour;
     use MediaFixtures;
     use QueueTestBehaviour;
 
@@ -201,6 +208,23 @@ class UnusedMediaPurgerTest extends TestCase
         $batches = iterator_to_array($purger->getNotUsedMedia(offset: 0, gracePeriodDays: 1), false);
 
         static::assertSame([[]], $batches);
+    }
+
+    public function testDeleteNotUsedMediaWithGracePeriodDeletesOldMediaWithoutFile(): void
+    {
+        $this->setFixtureContext($this->context);
+        $media = $this->getEmptyMedia();
+
+        $connection = static::getContainer()->get(Connection::class);
+        static::assertInstanceOf(Connection::class, $connection);
+
+        (new UnusedMediaPurger($this->mediaRepo, $connection, new EventDispatcher(), new NativeClock()))
+            ->deleteNotUsedMedia(gracePeriodDays: 1);
+        static::assertNotNull($this->mediaRepo->search(new Criteria([$media->getId()]), $this->context)->getEntities()->get($media->getId()));
+
+        (new UnusedMediaPurger($this->mediaRepo, $connection, new EventDispatcher(), new MockClock('+2 days')))
+            ->deleteNotUsedMedia(gracePeriodDays: 1);
+        static::assertNull($this->mediaRepo->search(new Criteria([$media->getId()]), $this->context)->getEntities()->get($media->getId()));
     }
 
     public function testGetNotUsedMediaWithOffsetPastEndDoesNotCrash(): void

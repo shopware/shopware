@@ -11,6 +11,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsCollection;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductFeatureSet\ProductFeatureSetEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerEntity;
@@ -48,6 +49,8 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?string $parentId = null;
 
+    protected ?string $parentVersionId = null;
+
     protected int $childCount = 0;
 
     protected int $autoIncrement;
@@ -55,6 +58,8 @@ class ProductEntity extends Entity implements \Stringable
     protected ?string $taxId = null;
 
     protected ?string $manufacturerId = null;
+
+    protected ?string $productManufacturerVersionId = null;
 
     protected ?string $unitId = null;
 
@@ -194,6 +199,8 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?string $cmsPageId = null;
 
+    protected ?string $cmsPageVersionId = null;
+
     protected ?CmsPageEntity $cmsPage = null;
 
     /**
@@ -220,6 +227,8 @@ class ProductEntity extends Entity implements \Stringable
     protected ?CategoryCollection $categoriesRo = null;
 
     protected ?string $coverId = null;
+
+    protected ?string $productMediaVersionId = null;
 
     protected ?ProductVisibilityCollection $visibilities = null;
 
@@ -262,11 +271,15 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?string $canonicalProductId = null;
 
+    protected ?string $canonicalProductVersionId = null;
+
     protected ?ProductEntity $canonicalProduct = null;
 
     protected ?ProductStreamCollection $streams = null;
 
     protected ?ProductDownloadCollection $downloads = null;
+
+    protected ?ProductDocumentCollection $documents = null;
 
     protected ?string $openGraphMediaId = null;
 
@@ -309,6 +322,16 @@ class ProductEntity extends Entity implements \Stringable
         $this->parentId = $parentId;
     }
 
+    public function getParentVersionId(): ?string
+    {
+        return $this->parentVersionId;
+    }
+
+    public function setParentVersionId(?string $parentVersionId): void
+    {
+        $this->parentVersionId = $parentVersionId;
+    }
+
     public function getTaxId(): ?string
     {
         return $this->taxId;
@@ -327,6 +350,16 @@ class ProductEntity extends Entity implements \Stringable
     public function setManufacturerId(?string $manufacturerId): void
     {
         $this->manufacturerId = $manufacturerId;
+    }
+
+    public function getProductManufacturerVersionId(): ?string
+    {
+        return $this->productManufacturerVersionId;
+    }
+
+    public function setProductManufacturerVersionId(?string $productManufacturerVersionId): void
+    {
+        $this->productManufacturerVersionId = $productManufacturerVersionId;
     }
 
     public function getUnitId(): ?string
@@ -852,6 +885,16 @@ class ProductEntity extends Entity implements \Stringable
         $this->cmsPageId = $cmsPageId;
     }
 
+    public function getCmsPageVersionId(): ?string
+    {
+        return $this->cmsPageVersionId;
+    }
+
+    public function setCmsPageVersionId(?string $cmsPageVersionId): void
+    {
+        $this->cmsPageVersionId = $cmsPageVersionId;
+    }
+
     /**
      * @return array<string, array<string, array<string, mixed>>|null>|null
      */
@@ -1006,6 +1049,16 @@ class ProductEntity extends Entity implements \Stringable
     public function setCoverId(string $coverId): void
     {
         $this->coverId = $coverId;
+    }
+
+    public function getProductMediaVersionId(): ?string
+    {
+        return $this->productMediaVersionId;
+    }
+
+    public function setProductMediaVersionId(?string $productMediaVersionId): void
+    {
+        $this->productMediaVersionId = $productMediaVersionId;
     }
 
     public function getVisibilities(): ?ProductVisibilityCollection
@@ -1282,6 +1335,16 @@ class ProductEntity extends Entity implements \Stringable
         $this->canonicalProductId = $canonicalProductId;
     }
 
+    public function getCanonicalProductVersionId(): ?string
+    {
+        return $this->canonicalProductVersionId;
+    }
+
+    public function setCanonicalProductVersionId(?string $canonicalProductVersionId): void
+    {
+        $this->canonicalProductVersionId = $canonicalProductVersionId;
+    }
+
     public function getCanonicalProduct(): ?ProductEntity
     {
         return $this->canonicalProduct;
@@ -1326,6 +1389,16 @@ class ProductEntity extends Entity implements \Stringable
     public function setDownloads(ProductDownloadCollection $downloads): void
     {
         $this->downloads = $downloads;
+    }
+
+    public function getDocuments(): ?ProductDocumentCollection
+    {
+        return $this->documents;
+    }
+
+    public function setDocuments(ProductDocumentCollection $documents): void
+    {
+        $this->documents = $documents;
     }
 
     /**

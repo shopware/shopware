@@ -95,6 +95,11 @@ describe('src/app/component/form/select/base/sw-select-result', () => {
         wrapper.unmount();
     });
 
+    /**
+     * A resting mouse pointer stole the keyboard highlight in select result lists.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17961
+     */
     it('should only take over the active item when the mouse moves over it', async () => {
         const setActiveItemIndex = jest.fn();
         const result = mount(await wrapTestComponent('sw-select-result', { sync: true }), {
@@ -112,11 +117,9 @@ describe('src/app/component/form/select/base/sw-select-result', () => {
     });
 
     it('should react on $parent.$parent event', async () => {
-        const swSelectResultWrapper = wrapper.findComponent('.sw-select-result').vm;
         expect(swSelectResult.methods.checkIfSelected).toHaveBeenCalledTimes(0);
 
         wrapper.vm.emitSelectItemByKeyboard();
-        await swSelectResultWrapper.$nextTick();
         await flushPromises();
 
         expect(swSelectResult.methods.checkIfSelected).toHaveBeenCalledTimes(1);

@@ -63,6 +63,23 @@ describe('src/app/component/structure/sw-admin-menu', () => {
         expect(wrapper.vm.shopName).toBe('Shopware');
     });
 
+    it('should not load the shop name without the system config read privilege', async () => {
+        const getValues = jest.fn(() => Promise.resolve({ 'core.basicInformation.shopName': 'My Shop' }));
+
+        wrapper = await createWrapper({
+            provide: {
+                acl: {
+                    can: (privilege) => privilege !== 'system_config:read',
+                },
+                systemConfigApiService: { getValues },
+            },
+        });
+        await flushPromises();
+
+        expect(getValues).not.toHaveBeenCalled();
+        expect(wrapper.find('.sw-admin-menu__shop-name').text()).toBe('Shopware');
+    });
+
     it('should keep the branch with the active child open when another branch is opened', async () => {
         const branches = wrapper.vm.mainMenuEntries.filter((entry) => (entry.children?.length ?? 0) > 0);
         expect(branches.length).toBeGreaterThanOrEqual(2);
@@ -144,7 +161,7 @@ describe('src/app/component/structure/sw-admin-menu', () => {
             aclRoles: [],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const userTitle = wrapper.find('.sw-admin-menu__user-type');
 
@@ -157,7 +174,7 @@ describe('src/app/component/structure/sw-admin-menu', () => {
             title: 'Master of something',
             aclRoles: [],
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const userTitle = wrapper.find('.sw-admin-menu__user-type');
 
@@ -170,7 +187,7 @@ describe('src/app/component/structure/sw-admin-menu', () => {
             title: null,
             aclRoles: [],
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const userTitle = wrapper.find('.sw-admin-menu__user-type');
 
@@ -184,7 +201,7 @@ describe('src/app/component/structure/sw-admin-menu', () => {
             aclRoles: [{ name: 'Copyreader' }],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const userTitle = wrapper.find('.sw-admin-menu__user-type');
 
@@ -195,12 +212,12 @@ describe('src/app/component/structure/sw-admin-menu', () => {
         jest.useFakeTimers();
 
         wrapper.vm.onViewportResize();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('aside.sw-admin-menu').classes()).toContain('is--viewport-resizing');
 
         jest.advanceTimersByTime(200);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('aside.sw-admin-menu').classes()).not.toContain('is--viewport-resizing');
 
@@ -216,12 +233,12 @@ describe('src/app/component/structure/sw-admin-menu', () => {
         expect(isInert()).toBe(false);
 
         wrapper.vm.viewportWidth = 1280;
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(isInert()).toBe(true);
 
         wrapper.vm.onToggleCanvas(true);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(isInert()).toBe(false);
     });
@@ -375,12 +392,12 @@ describe('src/app/component/structure/sw-admin-menu', () => {
     it('should close the open off-canvas menu when the viewport grows past the breakpoint', async () => {
         wrapper.vm.viewportWidth = 1280;
         wrapper.vm.onToggleCanvas(true);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.isOffCanvasShown).toBe(true);
 
         wrapper.vm.viewportWidth = 1920;
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.isOffCanvasShown).toBe(false);
     });

@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Rule\RuleConfig;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
 use Shopware\Tests\Unit\Core\Checkout\Customer\Rule\TestRuleScope;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
@@ -100,7 +101,7 @@ class LineItemDimensionWidthRuleTest extends TestCase
         yield 'match / operator greater than equals / higher width' => [Rule::OPERATOR_GTE, 100, 200, true];
         // OPERATOR_LT
         yield 'match / operator lower than / lower width' => [Rule::OPERATOR_LT, 100, 50, true];
-        yield 'no match / operator lower  than / same width' => [Rule::OPERATOR_LT, 100, 100, false];
+        yield 'no match / operator lower than / same width' => [Rule::OPERATOR_LT, 100, 100, false];
         yield 'no match / operator lower than / higher width' => [Rule::OPERATOR_LT, 100, 200, false];
         // OPERATOR_LTE
         yield 'match / operator lower than equals / lower width' => [Rule::OPERATOR_LTE, 100, 50, true];
@@ -324,7 +325,7 @@ class LineItemDimensionWidthRuleTest extends TestCase
             'lineItemAmount2' => 120,
             'expected' => true,
         ];
-        yield 'no match / operator lower  than / same width' => [
+        yield 'no match / operator lower than / same width' => [
             'operator' => Rule::OPERATOR_LT,
             'amount' => 100,
             'lineItemAmount1' => 100,
@@ -555,7 +556,7 @@ class LineItemDimensionWidthRuleTest extends TestCase
         static::assertArrayHasKey('amount', $ruleConstraints, 'Constraint amount not found in Rule');
         $amount = $ruleConstraints['amount'];
         static::assertEquals(new NotBlank(), $amount[0]);
-        static::assertEquals(new Type('numeric'), $amount[1]);
+        static::assertEquals(new AtLeastOneOf([new Type('float'), new Type('int')]), $amount[1]);
     }
 
     public function testMatchWithUnsupportedScopeShouldReturnFalse(): void

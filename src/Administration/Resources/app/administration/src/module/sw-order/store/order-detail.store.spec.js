@@ -140,6 +140,33 @@ describe('src/module/sw-order/state/order-detail.store', () => {
         expect(state.orderAddressIds).toEqual([]);
     });
 
+    it('should keep the selections of shipments that share an order address apart', () => {
+        const firstShipmentSelection = {
+            orderAddressId: 'order-address',
+            customerAddressId: 'customer-address-1',
+            type: 'shipping',
+            edited: false,
+            deliveryId: 'first-shipment',
+        };
+        const secondShipmentSelection = {
+            ...firstShipmentSelection,
+            customerAddressId: 'customer-address-2',
+            deliveryId: 'second-shipment',
+        };
+
+        state.setOrderAddressIds(firstShipmentSelection);
+        state.setOrderAddressIds(secondShipmentSelection);
+
+        expect(state.orderAddressIds).toEqual([
+            firstShipmentSelection,
+            secondShipmentSelection,
+        ]);
+
+        state.setOrderAddressIds({ ...secondShipmentSelection, customerAddressId: 'order-address' });
+
+        expect(state.orderAddressIds).toEqual([firstShipmentSelection]);
+    });
+
     describe('loadCustomer', () => {
         const customerId = '0190d9275a6a72ae8b536849a4a02d85';
 
@@ -158,6 +185,11 @@ describe('src/module/sw-order/state/order-detail.store', () => {
             expect(Object.keys(associations.addresses.associations)).toEqual(['country']);
         });
 
+        /**
+         * Each address selection loaded its own customer, so edited addresses did not sync across them.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20211
+         */
         it('should share one customer between concurrent callers instead of requesting it per address selection', async () => {
             const customer = { id: customerId };
             const get = jest.fn(() => Promise.resolve(customer));
@@ -185,6 +217,11 @@ describe('src/module/sw-order/state/order-detail.store', () => {
             expect(get).toHaveBeenCalledTimes(1);
         });
 
+        /**
+         * A saved order address did not show up in the other address selections until page reload.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20211
+         */
         it('should request the customer again when reloading it after an address was saved', async () => {
             const initial = { id: customerId, addresses: [] };
             const reloaded = { id: customerId, addresses: [{ id: 'newCustomerAddressId' }] };

@@ -24,9 +24,7 @@ use Symfony\Component\Filesystem\Filesystem;
 #[CoversClass(PluginCreateCommand::class)]
 class PluginCreateCommandTest extends TestCase
 {
-    private string $projectDir;
-
-    private Filesystem $projectFilesystem;
+    private const PROJECT_DIR = __DIR__ . '/_fixtures/project';
 
     private string|false $previousColumns;
 
@@ -35,16 +33,10 @@ class PluginCreateCommandTest extends TestCase
         // Keep Symfony's error blocks from wrapping the directory path in the middle of a word.
         $this->previousColumns = getenv('COLUMNS');
         putenv('COLUMNS=200');
-
-        $this->projectFilesystem = new Filesystem();
-        $this->projectDir = sys_get_temp_dir() . '/sw-pc-' . bin2hex(random_bytes(4));
-        $this->projectFilesystem->mkdir($this->projectDir . '/custom/plugins');
     }
 
     protected function tearDown(): void
     {
-        $this->projectFilesystem->remove($this->projectDir);
-
         if ($this->previousColumns === false) {
             putenv('COLUMNS');
         } else {
@@ -54,7 +46,7 @@ class PluginCreateCommandTest extends TestCase
 
     public function testCreatesPluginFromArguments(): void
     {
-        $directory = $this->projectDir . '/custom/plugins/TestPlugin';
+        $directory = self::PROJECT_DIR . '/custom/plugins/TestPlugin';
         $tester = $this->commandTester(writer: $this->writerExpectingPlugin($directory));
 
         $status = $tester->execute([
@@ -71,7 +63,7 @@ class PluginCreateCommandTest extends TestCase
 
     public function testCreatesPluginInStaticPluginsDirectory(): void
     {
-        $directory = $this->projectDir . '/custom/static-plugins/TestPlugin';
+        $directory = self::PROJECT_DIR . '/custom/static-plugins/TestPlugin';
         $tester = $this->commandTester(writer: $this->writerExpectingPlugin($directory));
 
         $status = $tester->execute([
@@ -81,6 +73,69 @@ class PluginCreateCommandTest extends TestCase
         ], $this->consoleOptions(interactive: false));
 
         static::assertSame(Command::SUCCESS, $status);
+    }
+
+    #[DataProvider('nestedNamespaceProvider')]
+    public function testCreatesPluginWithNestedNamespace(string $namespace, bool $interactive): void
+    {
+        $directory = self::PROJECT_DIR . '/custom/plugins/TestPlugin';
+        $tester = $this->commandTester(writer: $this->writerExpectingPlugin($directory, $namespace));
+        $arguments = ['plugin-name' => 'TestPlugin'];
+
+        if ($interactive) {
+            $tester->setInputs([$namespace, 'y']);
+            $arguments['--no-scaffold'] = true;
+        } else {
+            $arguments['plugin-namespace'] = $namespace;
+        }
+
+        $status = $tester->execute($arguments, $this->consoleOptions(interactive: $interactive));
+
+        static::assertSame(Command::SUCCESS, $status);
+    }
+
+    public static function nestedNamespaceProvider(): \Generator
+    {
+        yield 'vendor and plugin namespace from arguments' => ['Swkweb\\Events', false];
+        yield 'vendor and plugin namespace from prompt' => ['Swkweb\\Events', true];
+        yield 'multiple namespace segments from arguments' => ['Vendor2\\Plugin\\Events', false];
+        yield 'multiple namespace segments from prompt' => ['Vendor2\\Plugin\\Events', true];
+    }
+
+    #[DataProvider('invalidNestedNamespaceProvider')]
+    public function testRejectsInvalidNestedNamespace(string $namespace): void
+    {
+        $tester = $this->commandTester();
+
+        $status = $tester->execute([
+            'plugin-name' => 'TestPlugin',
+            'plugin-namespace' => $namespace,
+        ], $this->consoleOptions(interactive: false));
+
+        static::assertSame(Command::FAILURE, $status);
+        static::assertStringContainsString('Invalid plugin namespace provided.', $this->display($tester));
+    }
+
+    #[DataProvider('invalidNestedNamespaceProvider')]
+    public function testRejectsInvalidNestedNamespaceFromPrompt(string $namespace): void
+    {
+        $tester = $this->commandTester();
+        $tester->setInputs(['TestPlugin', $namespace]);
+
+        $status = $tester->execute([], $this->consoleOptions());
+
+        static::assertSame(Command::FAILURE, $status);
+        static::assertStringContainsString('The plugin namespace must be in PascalCase.', $this->display($tester));
+    }
+
+    public static function invalidNestedNamespaceProvider(): \Generator
+    {
+        yield 'leading separator' => ['\\Vendor\\Events'];
+        yield 'trailing separator' => ['Vendor\\Events\\'];
+        yield 'empty segment' => ['Vendor\\\\Events'];
+        yield 'lowercase segment' => ['Vendor\\events'];
+        yield 'segment starting with a digit' => ['Vendor\\2Events'];
+        yield 'invalid character in segment' => ['Vendor\\My-Events'];
     }
 
     public function testNoScaffoldSkipsOptionalGenerators(): void
@@ -196,15 +251,16 @@ class PluginCreateCommandTest extends TestCase
         ], $this->consoleOptions(interactive: false));
 
         static::assertSame(Command::FAILURE, $status);
+        // SymfonyStyle wraps error blocks at 120 characters, which splits the fixture path mid-word.
         static::assertStringContainsString(
-            'Plugin directory ' . $this->projectDir . '/custom/plugins/TestPlugin already exists',
-            $this->display($tester),
+            str_replace(' ', '', 'Plugin directory ' . self::PROJECT_DIR . '/custom/plugins/TestPlugin already exists'),
+            str_replace(' ', '', $this->display($tester)),
         );
     }
 
     public function testRejectsRunOutsideAShopwareProject(): void
     {
-        $tester = $this->commandTester(projectDir: $this->projectDir . '/missing');
+        $tester = $this->commandTester(projectDir: self::PROJECT_DIR . '/missing');
 
         $status = $tester->execute([
             'plugin-name' => 'TestPlugin',
@@ -220,7 +276,7 @@ class PluginCreateCommandTest extends TestCase
 
     public function testRemovesDirectoryWhenWritingFails(): void
     {
-        $directory = $this->projectDir . '/custom/plugins/TestPlugin';
+        $directory = self::PROJECT_DIR . '/custom/plugins/TestPlugin';
 
         $filesystem = $this->createMock(Filesystem::class);
         $filesystem->method('exists')->willReturnOnConsecutiveCalls(false, true);
@@ -242,7 +298,7 @@ class PluginCreateCommandTest extends TestCase
 
     public function testPromptsForMissingNameAndNamespace(): void
     {
-        $directory = $this->projectDir . '/custom/plugins/TestPlugin';
+        $directory = self::PROJECT_DIR . '/custom/plugins/TestPlugin';
         $tester = $this->commandTester(writer: $this->writerExpectingPlugin($directory));
         $tester->setInputs(['TestPlugin', 'Test', 'n', 'y']);
 
@@ -410,7 +466,7 @@ class PluginCreateCommandTest extends TestCase
         ?string $projectDir = null,
     ): CommandTester {
         $command = new PluginCreateCommand(
-            $projectDir ?? $this->projectDir,
+            $projectDir ?? self::PROJECT_DIR,
             static::createStub(ScaffoldingCollector::class),
             $writer ?? static::createStub(ScaffoldingWriter::class),
             $filesystem ?? $this->filesystemThatDoesNotFindPlugin(),
@@ -428,16 +484,16 @@ class PluginCreateCommandTest extends TestCase
         return $filesystem;
     }
 
-    private function writerExpectingPlugin(string $directory): ScaffoldingWriter&MockObject
+    private function writerExpectingPlugin(string $directory, string $namespace = 'Test'): ScaffoldingWriter&MockObject
     {
         $writer = $this->createMock(ScaffoldingWriter::class);
         $writer->expects($this->once())
             ->method('write')
             ->with(
                 static::anything(),
-                static::callback(static function (PluginScaffoldConfiguration $configuration) use ($directory): bool {
+                static::callback(static function (PluginScaffoldConfiguration $configuration) use ($directory, $namespace): bool {
                     return $configuration->name === 'TestPlugin'
-                        && $configuration->namespace === 'Test'
+                        && $configuration->namespace === $namespace
                         && $configuration->directory === $directory;
                 }),
             );

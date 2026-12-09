@@ -35,11 +35,14 @@ use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRoute;
 use Shopware\Core\Checkout\Payment\PaymentProcessor;
 use Shopware\Core\Checkout\Payment\SalesChannel\HandlePaymentMethodRoute;
+use Shopware\Core\Content\Breadcrumb\SalesChannel\BreadcrumbRoute;
 use Shopware\Core\Content\Category\SalesChannel\CategoryRoute;
 use Shopware\Core\Content\Category\Service\CategoryUrlGenerator;
 use Shopware\Core\Content\Cms\SalesChannel\CmsRoute;
 use Shopware\Core\Content\ContactForm\SalesChannel\ContactFormRoute;
 use Shopware\Core\Content\Cookie\SalesChannel\CookieRoute;
+use Shopware\Core\Content\Media\MediaService;
+use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterConfirmRoute;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterSubscribeRoute;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterUnsubscribeRoute;
@@ -67,6 +70,7 @@ use Shopware\Storefront\Checkout\Cart\SalesChannel\StorefrontCartFacade;
 use Shopware\Storefront\Controller\AccountOrderController;
 use Shopware\Storefront\Controller\AccountProfileController;
 use Shopware\Storefront\Controller\AddressController;
+use Shopware\Storefront\Controller\AnalyticsController;
 use Shopware\Storefront\Controller\Api\CaptchaController as ApiCaptchaController;
 use Shopware\Storefront\Controller\AppController;
 use Shopware\Storefront\Controller\AuthController;
@@ -94,6 +98,7 @@ use Shopware\Storefront\Controller\SearchController;
 use Shopware\Storefront\Controller\SitemapController;
 use Shopware\Storefront\Controller\StorybookController;
 use Shopware\Storefront\Controller\VerificationHashController;
+use Shopware\Storefront\Controller\VideoCaptionController;
 use Shopware\Storefront\Controller\WellKnownController;
 use Shopware\Storefront\Controller\WishlistController;
 use Shopware\Storefront\Framework\Captcha\BasicCaptcha;
@@ -137,6 +142,7 @@ use Shopware\Storefront\Pagelet\Menu\Offcanvas\MenuOffcanvasPageletLoader;
 use Shopware\Storefront\Pagelet\Newsletter\Account\NewsletterAccountPageletLoader;
 use Shopware\Storefront\Pagelet\Wishlist\GuestWishlistPageletLoader;
 use Shopware\Storefront\Storybook\StorybookService;
+use Shopware\Storefront\System\SalesChannel\SalesChannelAnalyticsLoader;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -197,6 +203,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DeleteAddressRoute::class),
             service(ContextSwitchRoute::class),
             service(SalesChannelContextService::class),
+            service(ChangeCustomerProfileRoute::class),
         ])
         ->call('setContainer', [service('service_container')]);
 
@@ -255,6 +262,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->call('setContainer', [service('service_container')]);
 
+    $services->set(AnalyticsController::class)
+        ->args([
+            service(BreadcrumbRoute::class),
+            service(SalesChannelAnalyticsLoader::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
+
     $services->set(CookieController::class)
         ->args([
             service(CookieRoute::class),
@@ -289,6 +303,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContextSwitchRoute::class),
             service('request_stack'),
             service('router.default'),
+            service(SeoUrlPlaceholderHandlerInterface::class),
         ])
         ->call('setContainer', [service('service_container')]);
 
@@ -400,6 +415,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(DocumentRoute::class),
             service(LogoutRoute::class),
+            param('shopware.security.private_media_csp'),
         ])
         ->call('setContainer', [service('service_container')]);
 
@@ -450,11 +466,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->call('setContainer', [service('service_container')]);
 
+    $services->set(VideoCaptionController::class)
+        ->public()
+        ->args([
+            service(VideoCaptionService::class),
+            service(MediaService::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
+
     $services->set(StorybookController::class)
         ->public()
         ->args([
             service('twig'),
+            service('ux.twig_component.component_factory'),
             service(StorybookService::class),
+            service(HtmlSanitizer::class),
         ])
         ->call('setContainer', [service('service_container')]);
 };

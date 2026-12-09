@@ -76,6 +76,14 @@ blocks
     sw_promotion_v2_detail_header
     sw_promotion_v2_detail_language_switch
 
+position-ids
+  sw-promotion-detail  tabs  host=sw-tabs>mt-tabs  block=sw_promotion_v2_detail_content_tabs  [until v6.8.0]
+  sw-promotion-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_promotion_v2_detail_content_tabs  [until v6.8.0]
+  sw-promotion-detail  tabs  host=mt-tabs  block=sw_promotion_v2_detail_content_mt_tabs  [from v6.8.0]
+
+data-sets
+  sw-promotion-detail__promotion  path=promotion
+
 notes
   unresolved computed ...mapPageErrors(errorConfig)
 ```

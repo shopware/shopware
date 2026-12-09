@@ -21,6 +21,14 @@ blocks
       sw_import_export_view_export_activity_title  [deprecated tag:v6.8.0] [private]
     sw_import_export_view_export_exporter  [private]
 
+position-ids
+  sw-import-export-view-export  card  host=mt-card  block=sw_import_export_view_export_exporter  [public]
+  sw-import-export-view-export-activity  card  host=mt-card  block=sw_import_export_view_export_activity  [public]
+  sw-import-export-view-export-activity__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_view_export_activity  [public]
+  sw-import-export-view-export-activity__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_view_export_activity  [public]
+  sw-import-export-view-export__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_view_export_exporter  [public]
+  sw-import-export-view-export__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_view_export_exporter  [public]
+
 refs
   activityGrid  -> sw-import-export-activity  block=sw_import_export_view_export_activity_grid  [private]
 ```

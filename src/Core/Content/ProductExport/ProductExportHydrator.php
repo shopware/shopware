@@ -12,11 +12,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('inventory')]
 class ProductExportHydrator extends EntityHydrator
 {
-    /**
-     * @param array<string> $row
-     *
-     * @throws \Exception
-     */
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
     {
         if (isset($row[$root . '.id'])) {
@@ -49,10 +44,10 @@ class ProductExportHydrator extends EntityHydrator
         if (isset($row[$root . '.fileFormat'])) {
             $entity->fileFormat = $row[$root . '.fileFormat'];
         }
-        if (\array_key_exists($root . '.provider', $row)) {
+        if (isset($row[$root . '.provider'])) {
             $entity->provider = $row[$root . '.provider'];
         }
-        if (\array_key_exists($root . '.feedLabel', $row)) {
+        if (isset($row[$root . '.feedLabel'])) {
             $entity->feedLabel = $row[$root . '.feedLabel'];
         }
         if (isset($row[$root . '.includeVariants'])) {
@@ -60,9 +55,6 @@ class ProductExportHydrator extends EntityHydrator
         }
         if (isset($row[$root . '.generateByCronjob'])) {
             $entity->generateByCronjob = (bool) $row[$root . '.generateByCronjob'];
-        }
-        if (isset($row[$root . '.isRunning'])) {
-            $entity->isRunning = (bool) $row[$root . '.isRunning'];
         }
         if (isset($row[$root . '.generatedAt'])) {
             $entity->generatedAt = new \DateTimeImmutable($row[$root . '.generatedAt']);
@@ -85,6 +77,9 @@ class ProductExportHydrator extends EntityHydrator
         if (isset($row[$root . '.pausedSchedule'])) {
             $entity->pausedSchedule = (bool) $row[$root . '.pausedSchedule'];
         }
+        if (isset($row[$root . '.isRunning'])) {
+            $entity->isRunning = (bool) $row[$root . '.isRunning'];
+        }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
         }
@@ -97,8 +92,7 @@ class ProductExportHydrator extends EntityHydrator
         $entity->salesChannelDomain = $this->manyToOne($row, $root, $definition->getField('salesChannelDomain'), $context);
         $entity->currency = $this->manyToOne($row, $root, $definition->getField('currency'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

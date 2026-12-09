@@ -79,7 +79,7 @@ generated `<name>.lock.yml`, and run `gh aw compile`. Setup and the version pin
 live in [`.github/aw/README.md`](aw/README.md).
 
 Locally: `composer lint:actions` runs the workflow linters,
-`cd .github/bin/js && node --test` runs the automation-script tests,
+`cd .github/bin/js && npm ci && node --test` runs the automation-script tests,
 `composer lint:github-scripts` lints and format-checks every TypeScript/JavaScript file under `.github`.
 
 ## Every workflow also runs in shopware-private
@@ -174,7 +174,7 @@ grows a branch worth getting wrong, move it out:
 
 - `composer lint:actions` — mandatory for any file under `.github/workflows/` or
   `.github/actions/`. `composer lint:actions:fix` applies the formatting.
-- `cd .github/bin/js && node --test` when you touched a script there.
+- `cd .github/bin/js && npm ci && node --test` when you touched a script there.
 - `composer lint:github-scripts` when you touched a TypeScript/JavaScript file under `.github`.
   `composer lint:github-scripts:fix` applies ESLint fixes and the Prettier formatting.
 - **Prove it ran.** Link a real run — `workflow_dispatch`, a draft PR, or a

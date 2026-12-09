@@ -72,4 +72,9 @@ blocks
     sw_order_create_smart_bar_header
       sw_order_create_smart_bar_header_title
         sw_order_create_smart_bar_header_title_text
+
+position-ids
+  sw-order-create  tabs  host=sw-tabs>mt-tabs  block=sw_order_create_content_tabs  [until v6.8.0]
+  sw-order-create  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_create_content_tabs  [until v6.8.0]
+  sw-order-create  tabs  host=mt-tabs  block=sw_order_create_content_mt_tabs  [from v6.8.0]
 ```

@@ -24,8 +24,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\UsageData\Services\EntityDeleteEventHelper;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\_fixtures\NonStorageAwareField;
 use Shopware\Tests\Unit\Core\System\UsageData\Subscriber\DeletedEvent;
-use Shopware\Tests\Unit\Core\System\UsageData\Subscriber\NonStorageAwareField;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**

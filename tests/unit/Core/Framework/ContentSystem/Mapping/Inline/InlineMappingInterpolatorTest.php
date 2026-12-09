@@ -314,6 +314,25 @@ class InlineMappingInterpolatorTest extends TestCase
         $this->interpolator()->interpolate(self::NAME_PATH, $ambient, 'product', $this->element(), cacheContext: new RenderingCacheContext(), loaderValues: [], budget: new InlineMappingExpansionBudget());
     }
 
+    /**
+     * The script is removed, so the empty replacement alone would leave the whole allowance for the next token.
+     */
+    public function testChargesTheSourceSizeOfAValueThatSanitizingShrinks(): void
+    {
+        $source = '<script>alert(1)</script>';
+        $ambient = ['product' => new StubPathStruct(name: $source)];
+        $budget = new InlineMappingExpansionBudget();
+        // Leaves room for one charge of the source, but not for two
+        $budget->consume(InlineMappingExpansionBudget::MAX_PROPERTY_BYTES - 2 * \strlen($source) + 1);
+        $interpolate = fn (): ?string => $this->interpolator()->interpolate(self::NAME_PATH, $ambient, 'product', $this->element(), cacheContext: new RenderingCacheContext(), loaderValues: [], budget: $budget);
+
+        static::assertSame('', $interpolate());
+
+        $this->expectExceptionObject(ContentSystemException::inlineMappingExpansionTooLarge(1048576, 'property'));
+
+        $interpolate();
+    }
+
     public function testRejectsAnOversizedEscapedReplacementWhenTheHtmlSanitizerIsDisabled(): void
     {
         $ambient = ['product' => new StubPathStruct(name: str_repeat('"', 174763))];

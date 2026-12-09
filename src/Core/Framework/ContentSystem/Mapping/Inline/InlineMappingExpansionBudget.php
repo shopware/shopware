@@ -7,7 +7,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Bounds inline output per property and across one render, checking before sanitizing, escaping or appending.
- * Exceeding either allowance aborts rendering through normal error handling.
+ * Exceeding either allowance aborts rendering through normal error handling. The interpolator charges a replacement
+ * at least the size of its source, so the allowances also bound the work of the sanitizer.
  *
  * @internal
  */

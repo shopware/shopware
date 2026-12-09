@@ -259,6 +259,23 @@ class InlineMappingExpanderTest extends TestCase
         );
     }
 
+    /**
+     * Sanitizing removes the script, so only the source size bounds the sanitizer work of tokens repeating it.
+     */
+    public function testCountsTheSourceOfARepeatedValueThatSanitizingRemovesAgainstThePropertyLimit(): void
+    {
+        $element = $this->element(['text' => StoredValue::ofString(str_repeat('{{map:product.name}}', 3))]);
+
+        $this->expectExceptionObject(ContentSystemException::inlineMappingExpansionTooLarge(1048576, 'property'));
+
+        $this->expandPrepared(
+            $this->expander(),
+            [$element],
+            ['product' => new StubPathStruct(name: '<script>' . str_repeat('x', 400000) . '</script>')],
+            'product',
+        );
+    }
+
     public function testSharesTheRenderBudgetAcrossPropertiesRootsAndChildrenAndStopsResolving(): void
     {
         $candidate = new MappingCandidate('product.name', 'Name', '', 'basic', 'string');

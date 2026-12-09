@@ -93,6 +93,11 @@ final class InlineMappingInterpolator
         $html = $this->toHtml($text);
         $budget->assertFits(\strlen($html));
 
+        // The caller charges the replacement. Sanitizing can shrink a value, so the source bytes the replacement does
+        // not cover are charged here: a render sanitizes no more than its allowance, however often tokens repeat a
+        // large source.
+        $budget->consume(max(0, \strlen($text) - \strlen($html)));
+
         return $html;
     }
 

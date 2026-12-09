@@ -99,9 +99,10 @@ In code:
 ## Resource limits and cache dependencies apply throughout mapping
 
 The 256 KiB authored-input cap, 1 MiB expanded-property limit, and 4 MiB render-output limit bound different work.
-One expansion budget includes literal text and sanitized or escaped replacements across the entire forest. Output
-exhaustion aborts rendering; it is not a successful partial result or an `invalid_mapping` finding. Parser-engine
-faults also propagate. All mappings use the caller's cache context, including uncached renders and rejected attempts.
+One expansion budget includes literal text and sanitized or escaped replacements across the entire forest. A
+replacement counts at least the size of its source, so the budget also bounds sanitizer work. Output exhaustion aborts
+rendering; it is not a successful partial result or an `invalid_mapping` finding. Parser-engine faults also
+propagate. All mappings use the caller's cache context, including uncached renders and rejected attempts.
 
 Why: Output limits do not bound parsing, and a fallback cache context would lose dependencies. Metadata changes must
 invalidate pages using the affected mapping feature without invalidating unrelated layouts. Custom-field metadata
@@ -110,6 +111,7 @@ therefore uses a shared dependency only for renders attempting custom-field mapp
 In code:
 
 - `InlineMappingExpansionBudgetTest` and `ContentPipelineTest` pin the shared limits and failure behavior.
+- `InlineMappingInterpolatorTest::testChargesTheSourceSizeOfAValueThatSanitizingShrinks` pins the source charge.
 - `ElementLoweringTest` pins the caller-owned context; custom-field cache integration tests pin invalidation scope.
 - See [mapping limits](../../Mapping/README.md#stored-mappings-and-rendering) and [cache invalidation](../../Cache/README.md#invalidation).
 

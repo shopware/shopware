@@ -382,3 +382,18 @@ test('a sweep that finds no open item fails', async () => {
 
     await assert.rejects(sweepNeedsTriage(toolkit), /found no open issue or pull request/);
 });
+
+test('a dry run of the sweep reports the changes without touching a label', async () => {
+    const { toolkit, calls } = sweepToolkit({
+        issues: [
+            [
+                { number: 1, title: 'Bug', labels: ['domain/checkout', NEEDS_TRIAGE_LABEL] },
+                { number: 2, title: 'Bug', labels: [] },
+            ],
+        ],
+        pullRequests: [],
+    });
+
+    assert.deepEqual(await sweepNeedsTriage({ ...toolkit, dryRun: true }), { added: [2], removed: [1] });
+    assert.deepEqual(calls, []);
+});

@@ -299,11 +299,14 @@ export async function sweepNeedsTriage({
     core,
     context,
     keepNeedsTriage = loadKeepNeedsTriage(),
+    dryRun = false,
 }: {
     github: SweepClient;
     core: Logger;
     context: Pick<NeedsTriageContext, 'repo'>;
     keepNeedsTriage?: string[];
+    /** Report what would change without touching a label. */
+    dryRun?: boolean;
 }): Promise<{ added: number[]; removed: number[] }> {
     const added: number[] = [];
     const removed: number[] = [];
@@ -323,7 +326,9 @@ export async function sweepNeedsTriage({
                     isPullRequest: connection === 'pullRequests',
                     keepNeedsTriage,
                 });
-                await applyVerdict(github, { ...context.repo, issue_number: node.number }, verdict);
+                if (!dryRun) {
+                    await applyVerdict(github, { ...context.repo, issue_number: node.number }, verdict);
+                }
                 if (verdict.action === 'add') {
                     added.push(node.number);
                 } else if (verdict.action === 'remove') {
@@ -339,9 +344,14 @@ export async function sweepNeedsTriage({
         throw new Error('The sweep found no open issue or pull request.');
     }
 
-    core.info(`Checked ${seen} open items.`);
-    core.info(`Added ${NEEDS_TRIAGE_LABEL} to ${added.length} items: ${added.join(', ') || '-'}`);
-    core.info(`Removed ${NEEDS_TRIAGE_LABEL} from ${removed.length} items: ${removed.join(', ') || '-'}`);
+    const verb = dryRun ? 'Would have ' : '';
+    core.info(`Checked ${seen} open items${dryRun ? ' (dry run)' : ''}.`);
+    core.info(
+        `${verb}${dryRun ? 'added' : 'Added'} ${NEEDS_TRIAGE_LABEL} to ${added.length} items: ${added.join(', ') || '-'}`,
+    );
+    core.info(
+        `${verb}${dryRun ? 'removed' : 'Removed'} ${NEEDS_TRIAGE_LABEL} from ${removed.length} items: ${removed.join(', ') || '-'}`,
+    );
 
     return { added, removed };
 }

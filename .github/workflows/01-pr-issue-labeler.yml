@@ -4,6 +4,12 @@ on:
   pull_request:
   issues:
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only report which open items would gain or lose needs-triage
+        required: false
+        default: true
+        type: boolean
   schedule:
     - cron: "0 1 * * *"
 
@@ -40,12 +46,17 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/bin/js
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          # The schedule applies; a manual run is a dry run unless unticked.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
         with:
           retries: 3
           script: |
             const { sweepNeedsTriage } = await import('${{ github.workspace }}/.github/bin/js/needs-triage.ts')
-            const { added, removed } = await sweepNeedsTriage({ github, core, context })
-            await core.summary.addRaw(`needs-triage: added to ${added.length}, removed from ${removed.length} open items`).write()
+            const dryRun = process.env.DRY_RUN === 'true'
+            const { added, removed } = await sweepNeedsTriage({ github, core, context, dryRun })
+            const prefix = dryRun ? 'Dry run, would have ' : ''
+            await core.summary.addRaw(`needs-triage: ${prefix}added to ${added.length} (${added.join(', ') || '-'}), removed from ${removed.length} (${removed.join(', ') || '-'})`).write()
 
   apply-team-label:
     runs-on: ubuntu-24.04

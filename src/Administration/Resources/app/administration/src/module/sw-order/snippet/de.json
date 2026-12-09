@@ -451,7 +451,7 @@
       "labelDocumentDate": "Datum",
       "labelDeliveryDate": "Lieferdatum",
       "labelDocumentNumber": "Nummer",
-      "hintTestOrderDocumentNumber": "Testbestellungen erhalten TEST-Nummern, die aus der Bestellnummer abgeleitet werden.",
+      "hintTestOrderDocumentNumber": "Dokumente von Testbestellungen erhalten TEST-Nummern, die aus der Bestellnummer abgeleitet werden.",
       "labelDocumentStornoNumber": "Stornonummer",
       "labelInvoiceNumber": "Rechnung",
       "selectInvoiceNumber": "Rechnung wählen",

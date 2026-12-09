@@ -21,8 +21,10 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * Keeps the `readOnlyHint` annotation of an MCP tool and its `#[McpToolRequires]` privileges consistent:
  *
- * - A tool whose declared privileges are all `:read` privileges must set `readOnlyHint: true`.
+ * - A tool whose declared privileges are all `:read` privileges must state `readOnlyHint`.
  *   Without it, clients assume the tool may change data and ask the user before every call.
+ *   `readOnlyHint: true` is the usual answer; an explicit `readOnlyHint: false` is accepted for a tool that changes
+ *   session state or other data no privilege covers, such as a cart, which is not a DAL entity and has no privilege.
  * - A tool with `readOnlyHint: true` must not declare a privilege that is not a `:read` privilege.
  *   Clients skip the confirmation for a read-only tool, so the hint must not promise more than the privileges allow.
  *
@@ -47,6 +49,8 @@ class McpToolReadOnlyAnnotationRule implements Rule
     private const READ_ONLY = 'read-only';
 
     private const NOT_READ_ONLY = 'not-read-only';
+
+    private const MISSING = 'missing';
 
     private const UNREADABLE = 'unreadable';
 
@@ -101,14 +105,14 @@ class McpToolReadOnlyAnnotationRule implements Rule
             ];
         }
 
-        if ($readOnly === self::NOT_READ_ONLY && $writePrivileges === []) {
+        if ($readOnly === self::MISSING && $writePrivileges === []) {
             return [
                 RuleErrorBuilder::message(\sprintf(
-                    'MCP tool %s declares only read privileges, so it must be annotated readOnlyHint: true. Add annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false) to #[McpTool].',
+                    'MCP tool %s declares only read privileges but no readOnlyHint. Set readOnlyHint: true in the annotations of #[McpTool] when the tool changes nothing, or readOnlyHint: false explicitly when it changes session state or other data no privilege covers.',
                     $className,
                 ))
                     ->identifier(self::IDENTIFIER)
-                    ->tip('Clients ask the user before calling a tool that is not marked read-only. See src/Core/Framework/Mcp/Tool/AGENTS.md, "Tool annotations".')
+                    ->tip('Clients ask the user before every call of a tool that is not marked read-only. See src/Core/Framework/Mcp/Tool/AGENTS.md, "Tool annotations".')
                     ->line($tool->getStartLine())
                     ->build(),
             ];
@@ -145,15 +149,15 @@ class McpToolReadOnlyAnnotationRule implements Rule
     }
 
     /**
-     * `readOnlyHint: false`, `readOnlyHint: null` and no hint at all all leave the tool not read-only for a client.
+     * `readOnlyHint: null` sends no hint, so it counts as missing, like a tool without the argument or the annotations.
      *
-     * @return self::READ_ONLY|self::NOT_READ_ONLY|self::UNREADABLE
+     * @return self::READ_ONLY|self::NOT_READ_ONLY|self::MISSING|self::UNREADABLE
      */
     private function readOnlyHint(Attribute $tool): string
     {
         $annotations = $this->argument($tool->args, 'annotations', null);
         if ($annotations === null) {
-            return self::NOT_READ_ONLY;
+            return self::MISSING;
         }
 
         $new = $annotations->value;
@@ -163,7 +167,7 @@ class McpToolReadOnlyAnnotationRule implements Rule
 
         $hint = $this->argument($new->args, 'readOnlyHint', self::READ_ONLY_HINT_POSITION);
         if ($hint === null) {
-            return self::NOT_READ_ONLY;
+            return self::MISSING;
         }
 
         if (!$hint->value instanceof ConstFetch) {
@@ -172,7 +176,8 @@ class McpToolReadOnlyAnnotationRule implements Rule
 
         return match ($hint->value->name->toLowerString()) {
             'true' => self::READ_ONLY,
-            'false', 'null' => self::NOT_READ_ONLY,
+            'false' => self::NOT_READ_ONLY,
+            'null' => self::MISSING,
             default => self::UNREADABLE,
         };
     }

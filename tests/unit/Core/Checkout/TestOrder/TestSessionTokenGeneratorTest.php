@@ -51,6 +51,31 @@ class TestSessionTokenGeneratorTest extends TestCase
         $this->generator($issuedAt->modify('+16 minutes'), 'PT15M')->verify($created['token'], self::SALES_CHANNEL_ID);
     }
 
+    /**
+     * The time constraint of the shop's JWT configuration skips the times a token lacks, so the expiry has to be required separately.
+     */
+    public function testATokenWithoutExpiryIsRejected(): void
+    {
+        $now = new \DateTimeImmutable();
+        $key = InMemory::plainText(str_repeat('test-secret-', 6));
+        // signature only: a token without expiry passes the shop's time constraint as well
+        $configuration = Configuration::forSymmetricSigner(new Sha256(), $key)->withValidationConstraints(new SignedWith(new Sha256(), $key));
+
+        $token = $configuration->builder()
+            ->issuedAt($now)
+            ->canOnlyBeUsedAfter($now)
+            ->relatedTo(TestSessionTokenGenerator::SUBJECT)
+            ->withClaim('salesChannelId', self::SALES_CHANNEL_ID)
+            ->getToken($configuration->signer(), $configuration->signingKey())
+            ->toString();
+
+        $generator = new TestSessionTokenGenerator($configuration, new DataValidator(Validation::createValidator()), 'PT15M');
+
+        $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
+
+        $generator->verify($token, self::SALES_CHANNEL_ID);
+    }
+
     public function testATokenOfAnotherSalesChannelIsRejected(): void
     {
         $generator = $this->generator(new \DateTimeImmutable());

@@ -426,6 +426,39 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         expect(wrapper.vm.validationWarnings).toHaveLength(2);
     });
 
+    it('should populate and reset missingElements when validating a product page layout', async () => {
+        localStorage.removeItem('cmsMissingElementDontRemind');
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const makePage = (slots) => ({
+            type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
+            name: 'Product page',
+            sections: [{ blocks: [{ slots }], visibility: [{ mobile: true, tablet: true, desktop: true }] }],
+        });
+
+        await wrapper.setData({ page: makePage([{ type: 'buy-box' }]) });
+
+        expect(wrapper.vm.pageIsValid()).toBe(true);
+        expect(wrapper.vm.showMissingElementModal).toBe(true);
+        expect(wrapper.vm.missingElements).toEqual(['productDescriptionReviews', 'crossSelling']);
+
+        // Re-validating resets missingElements instead of duplicating entries
+        expect(wrapper.vm.pageIsValid()).toBe(true);
+        expect(wrapper.vm.missingElements).toEqual(['productDescriptionReviews', 'crossSelling']);
+
+        await wrapper.setData({
+            page: makePage([
+                { type: 'buy-box' },
+                { type: 'product-description-reviews' },
+                { type: 'cross-selling' },
+            ]),
+        });
+
+        expect(wrapper.vm.pageIsValid()).toBe(true);
+        expect(wrapper.vm.missingElements).toEqual([]);
+    });
+
     it('should not show layout assignment when saving', async () => {
         global.activeAclRoles = ['cms.editor'];
 

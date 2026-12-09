@@ -56,6 +56,27 @@ class ConfigReaderTest extends TestCase
         $this->configReader->read(__DIR__ . '/_fixtures/invalid_config.xml');
     }
 
+    #[DataProvider('duplicateFieldNameProvider')]
+    public function testConfigReaderRejectsADuplicateInputFieldName(string $fixture): void
+    {
+        $file = __DIR__ . '/_fixtures/' . $fixture;
+
+        // libxml appends the location of the duplicate to this message, the exception message only has to start with it
+        $this->expectExceptionObject(UtilException::xmlParsingException(
+            $file,
+            '[ERROR 1877] Element \'name\': Duplicate key-sequence [\'email\'] in unique identity-constraint \'uniqueInputFieldName\'.'
+        ));
+
+        $this->configReader->read($file);
+    }
+
+    public static function duplicateFieldNameProvider(): \Generator
+    {
+        yield 'same name in two cards' => ['duplicate_field_name_in_cards.xml'];
+        yield 'same name in cards of two tabs' => ['duplicate_field_name_in_tabs.xml'];
+        yield 'same name in a card and in a card of a tab' => ['duplicate_field_name_in_card_and_tab.xml'];
+    }
+
     #[TestDox('Resolves a bundle config name with or without the xml suffix, and the default without a name')]
     #[DataProvider('bundleConfigNameProvider')]
     public function testGetConfigFromBundleResolvesTheConfigName(?string $bundleConfigName): void

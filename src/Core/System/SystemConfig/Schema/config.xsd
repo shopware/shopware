@@ -8,7 +8,7 @@
             </xs:choice>
         </xs:complexType>
         <xs:unique name="uniqueInputFieldName">
-            <xs:selector xpath="card/input-field/name"/>
+            <xs:selector xpath="card/input-field/name|tab/card/input-field/name"/>
             <xs:field xpath="."/>
         </xs:unique>
     </xs:element>

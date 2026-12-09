@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<config>
+
+    <card>
+        <title>First card</title>
+        <input-field>
+            <name>email</name>
+        </input-field>
+    </card>
+
+    <card>
+        <title>Second card</title>
+        <input-field>
+            <name>email</name>
+        </input-field>
+    </card>
+
+</config>

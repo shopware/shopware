@@ -285,6 +285,14 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Unique input field names are validated inside configuration tabs
+
+`config.xsd` now also rejects a `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside.
+Before, only cards directly under `<config>` were checked, so such a duplicate passed validation and both fields shared one configuration value.
+Installing, updating or uninstalling a plugin or app with such a duplicate now fails with an XML parsing error.
+For an extension that is already installed, its configuration page in the Administration fails to load with the same error.
+Give each input field a unique name to fix it.
+
 ## API
 
 ### Sales channel short name validation

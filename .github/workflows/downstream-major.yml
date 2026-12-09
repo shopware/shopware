@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   commercial-major:
-    name: Commercial (major)
+    name: Commercial (major, ${{ matrix.workflow }})
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [integration-major.yaml, php-major.yaml]
     if: >-
       (github.repository == 'shopware/shopware' || github.repository == 'shopware/shopware-private') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'major-tests')) && (github.event.action != 'labeled' || github.event.label.name == 'major-tests')
     permissions:
@@ -31,7 +35,7 @@ jobs:
           NEW_LOGIC: 1
         with:
           repo: shopware/SwagCommercial
-          workflow: integration-major.yaml
+          workflow: ${{ matrix.workflow }}
           ref: .auto
           timeout: 60m
           poll_interval: 1m

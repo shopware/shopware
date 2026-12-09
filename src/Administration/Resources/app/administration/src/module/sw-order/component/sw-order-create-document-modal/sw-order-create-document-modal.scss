@@ -11,6 +11,10 @@
         gap: var(--scale-size-24) var(--scale-size-16);
         margin-bottom: var(--scale-size-24);
 
+        &--two-columns {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
         .mt-field {
             min-width: 0;
             margin-bottom: 0;

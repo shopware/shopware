@@ -52,7 +52,10 @@
             v-else-if="!isModalLoading"
             class="sw-order-create-document-modal__content"
         >
-            <div class="sw-order-create-document-modal__type-specific-fields">
+            <div
+                class="sw-order-create-document-modal__type-specific-fields"
+                :class="{ 'sw-order-create-document-modal__type-specific-fields--two-columns': shipmentOptions.length > 0 }"
+            >
                 <mt-text-field
                     v-model="documentConfig.documentNumber"
                     class="sw-order-create-document-modal__document-number"

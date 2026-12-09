@@ -31,7 +31,7 @@ The core already has the pieces a cleaner version needs: states on the sales cha
 A test order is a property of the order, not of the request.
 `order.isTest` becomes a persisted boolean, API aware, written by the order converter in the same write as the order.
 No custom field, no second write.
-The field is write-protected to the system scope, so the Admin API, the Sync API and imports can flip it in neither direction: a test order never becomes a live one, and a live order never hides as a test order.
+The field is write-protected to the system scope, so the Admin API and the Sync API can flip it in neither direction: through them, a test order never becomes a live one, and a live order never hides as a test order.
 
 The converter does not look at the request.
 It reads a `test-mode` state on the sales channel context, and so do payment handlers and the templates of uncached pages.

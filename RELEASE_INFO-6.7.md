@@ -508,7 +508,7 @@ The variants table of the product detail page (`sw-product-variants-overview`) a
 Both wrap the search field and the filter button in a new Twig block: `sw_product_variants_overview_option_list_toolbar_search` and `sw_product_variant_modal_toolbar_search`.
 The filter menus apply a checked option right away, close on a click outside of them and show the number of applied filters on the filter button.
 Their apply button was removed.
-The empty blocks `sw_product_variants_overview_option_list_toolbar_container_button_update_list` and `sw_product_variant_modal_option_list_toolbar_container_button_update_list` are deprecated and will be removed, see `UPGRADE-6.8.md`.
+The blocks `sw_product_variants_overview_option_list_toolbar_container_button_update_list` and `sw_product_variant_modal_option_list_toolbar_container_button_update_list` stay as empty blocks.
 
 The variant names in `sw-product-variants-overview` and its bulk edit modal no longer have a link icon in front of them and are underlined on hover.
 `.sw-product-variants-overview__variation-link-icon` was removed.

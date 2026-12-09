@@ -144,7 +144,7 @@ blocks
             sw_product_variants_overview_option_list_toolbar_container_filter_context_menu
               sw_product_variants_overview_option_list_toolbar_container_filter_buttons
                 sw_product_variants_overview_option_list_toolbar_container_button_filter_reset
-                sw_product_variants_overview_option_list_toolbar_container_button_update_list  [deprecated tag:v6.8.0]
+                sw_product_variants_overview_option_list_toolbar_container_button_update_list
               sw_product_variants_overview_option_list_toolbar_container_filter_tree
             sw_product_variants_overview_option_list_toolbar_container_filter_list_button
           sw_product_variants_overview_option_list_toolbar_container_search_field

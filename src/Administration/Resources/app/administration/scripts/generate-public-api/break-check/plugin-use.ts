@@ -7,7 +7,7 @@
  * plugin that uses one of its members.
  */
 import type { PluginExample } from './finding';
-import { PLURAL_COUNT_PLACEHOLDERS, positionKind, routeParameters } from '../model/members';
+import { CALLABLE_KINDS, PLURAL_COUNT_PLACEHOLDERS, positionKind, routeParameters } from '../model/members';
 import type { Member, MemberKind, SharedNameKind } from '../model/members';
 
 /**
@@ -199,30 +199,39 @@ export function componentUse(name: string): PluginUse {
     };
 }
 
-const CALLED: readonly MemberKind[] = ['method', 'action'];
-
-/** Plugin code calls a method of the object and reads every other member of it. */
-function objectMemberExample<Kind extends MemberKind>(unit: string, used: UsedMember<Kind>): PluginExample {
-    const { kind, name } = used.member;
-
-    return script([CALLED.includes(kind) ? `${unit}.${name}(${argumentsOf(used)});` : `const value = ${unit}.${name};`], 0);
+function isCalled(kind: MemberKind): boolean {
+    return (CALLABLE_KINDS as readonly MemberKind[]).includes(kind);
 }
 
-/** The wording for an object that plugin code gets from the accessor `unit` and calls from outside. */
-function objectUse(unit: string): Omit<PluginUse, 'withoutUnit'> {
-    const member = (memberName: string): string => `${unit}.${memberName}`;
+/** Plugin code calls a callable member of the object and reads every other member of it. */
+function objectMemberExample<Kind extends MemberKind>(
+    accessed: (member: string) => string,
+    used: UsedMember<Kind>,
+): PluginExample {
+    const { kind, name } = used.member;
 
+    return script([isCalled(kind) ? `${accessed(name)}(${argumentsOf(used)});` : `const value = ${accessed(name)};`], 0);
+}
+
+/**
+ * The wording for an object that plugin code gets from the accessor `unit` and calls from outside. `accessed` is
+ * how plugin code reaches a member, `<unit>.<member>` unless the unit says otherwise.
+ */
+function objectUse(
+    unit: string,
+    accessed: (member: string) => string = (member) => `${unit}.${member}`,
+): Omit<PluginUse, 'withoutUnit'> {
     return {
         unit,
-        withoutMethod: (method) => `plugin code that calls ${member(method)}() throws at runtime`,
-        withoutProperty: (property) => `plugin code that reads ${member(property)} gets undefined`,
-        gettingPromise: (method) => `plugin code that uses the return value of ${member(method)}() gets a Promise instead`,
-        losingPromise: (method) => `plugin code that chains a .then() on ${member(method)}() fails`,
-        calls: (method) => `plugin calls of ${member(method)}()`,
-        withoutParameter: (method) => `the value that plugin calls of ${member(method)}() pass for it is ignored`,
+        withoutMethod: (method) => `plugin code that calls ${accessed(method)}() throws at runtime`,
+        withoutProperty: (property) => `plugin code that reads ${accessed(property)} gets undefined`,
+        gettingPromise: (method) => `plugin code that uses the return value of ${accessed(method)}() gets a Promise instead`,
+        losingPromise: (method) => `plugin code that chains a .then() on ${accessed(method)}() fails`,
+        calls: (method) => `plugin calls of ${accessed(method)}()`,
+        withoutParameter: (method) => `the value that plugin calls of ${accessed(method)}() pass for it is ignored`,
         newOptionalParameter: null,
         unitExample: script([`const value = ${unit};`], 0),
-        memberExample: (used) => objectMemberExample(unit, used),
+        memberExample: (used) => objectMemberExample(accessed, used),
     };
 }
 
@@ -314,13 +323,45 @@ function snippetExample({ name, placeholders, forms, list }: Member<'snippet'>):
     return script([`const text = this.$t('${name}'${values}, count);`], 0);
 }
 
-/** How plugin code uses a name that all units share. It names no unit, so the example is the same in each of them. */
-const SHARED_NAME_EXAMPLES: { [Kind in SharedNameKind]: (member: Member<Kind>) => PluginExample } = {
+function filterAccess(name: string): string {
+    return `Shopware.Filter.getByName('${name}')`;
+}
+
+/** A plugin role that needs the privilege of core gets it as a dependency. */
+function privilegeExample({ name }: Member<'privilege'>): PluginExample {
+    return script(
+        [
+            "Shopware.Service('privileges').addPrivilegeMappingEntry({",
+            `${INDENT}category: 'permissions',`,
+            `${INDENT}parent: null,`,
+            `${INDENT}key: 'my_plugin',`,
+            `${INDENT}roles: {`,
+            `${INDENT}${INDENT}viewer: {`,
+            `${INDENT}${INDENT}${INDENT}privileges: ['my_plugin:read'],`,
+            `${INDENT}${INDENT}${INDENT}dependencies: ['${name}'],`,
+            `${INDENT}${INDENT}},`,
+            `${INDENT}},`,
+            '});',
+        ],
+        7,
+    );
+}
+
+/**
+ * How plugin code uses a name that all units share. It names no unit, so the example is the same in each of them.
+ * `parameters` are those of a callable member, see `UsedMember`.
+ */
+const SHARED_NAME_EXAMPLES: {
+    [Kind in SharedNameKind]: (member: Member<Kind>, parameters: UsedMember['parameters']) => PluginExample;
+} = {
     position: positionExample,
     dataset: ({ name }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
     route: routeExample,
     navigation: navigationExample,
     snippet: snippetExample,
+    filter: ({ name }, parameters) => script([`const text = ${filterAccess(name)}(${argumentsOf({ parameters })});`], 0),
+    directive: ({ name }) => template([`<div v-${name}="value"></div>`], 0),
+    privilege: privilegeExample,
 };
 
 /**
@@ -328,10 +369,16 @@ const SHARED_NAME_EXAMPLES: { [Kind in SharedNameKind]: (member: Member<Kind>) =
  *
  * Plugin code that uses the member by its name alone, `undefined` for a member that belongs to its unit.
  */
-export function sharedNameExample<Kind extends MemberKind>(member: Member<Kind>): PluginExample | undefined {
-    const examples: Partial<Record<MemberKind, (member: never) => PluginExample>> = SHARED_NAME_EXAMPLES;
+export function sharedNameExample<Kind extends MemberKind>({
+    member,
+    parameters,
+}: UsedMember<Kind>): PluginExample | undefined {
+    const examples: Partial<Record<MemberKind, (member: never, parameters: UsedMember['parameters']) => PluginExample>> =
+        SHARED_NAME_EXAMPLES;
 
-    return (examples[member.kind] as ((member: Member<Kind>) => PluginExample) | undefined)?.(member);
+    return (
+        examples[member.kind] as ((member: Member<Kind>, parameters: UsedMember['parameters']) => PluginExample) | undefined
+    )?.(member, parameters);
 }
 
 /**
@@ -348,10 +395,10 @@ export function moduleUse(id: string): PluginUse {
 
 /**
  * A unit that plugin code has no name for. It is never reported as a whole, so `withoutUnit` only completes the
- * type, and there is no code to show for it.
+ * type, and there is no code to show for it. `accessed` is how plugin code reaches a member without the unit.
  */
-function unnamedUse(unit: string): PluginUse {
-    const use = objectUse(unit);
+function unnamedUse(unit: string, accessed?: (member: string) => string): PluginUse {
+    const use = objectUse(unit, accessed);
 
     return {
         ...use,
@@ -370,11 +417,19 @@ export function classUse(name: string): PluginUse {
     return unnamedUse(`<instance of ${name}>`);
 }
 
-/**
- * @private
- *
- * Plugin code uses the keys of a snippet folder without the folder, see `unnamedUse` and `sharedNameExample`.
- */
-export function snippetFolderUse(name: string): PluginUse {
-    return unnamedUse(`<snippet folder ${name}>`);
+/** Plugin code uses what a folder holds or registers without the folder, see `unnamedUse` and `sharedNameExample`. */
+function folderUse(word: string, accessed?: (member: string) => string): (name: string) => PluginUse {
+    return (name) => unnamedUse(`<${word} folder ${name}>`, accessed);
 }
+
+/** @private */
+export const snippetFolderUse = folderUse('snippet');
+
+/** @private */
+export const filterFolderUse = folderUse('filter', filterAccess);
+
+/** @private */
+export const directiveFolderUse = folderUse('directive');
+
+/** @private */
+export const aclFolderUse = folderUse('ACL');

@@ -8,6 +8,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @internal
@@ -59,6 +60,25 @@ class WebhookHealthTick
             // Health maintenance must not stop the delivery worker.
             $this->logger->error('Webhook health tick failed', ['exception' => $e]);
         }
+    }
+
+    /**
+     * @return array{lastTickAt: ?string, stale: bool}
+     */
+    public function status(): array
+    {
+        // The storage may cache every value per process, and the heartbeat is written by a worker process.
+        if ($this->keyValueStorage instanceof ResetInterface) {
+            $this->keyValueStorage->reset();
+        }
+
+        $lastTickAt = $this->keyValueStorage->get(self::HEARTBEAT_STORAGE_KEY);
+        $lastTickAt = \is_string($lastTickAt) ? $lastTickAt : null;
+
+        return [
+            'lastTickAt' => $lastTickAt,
+            'stale' => $this->isStale($lastTickAt),
+        ];
     }
 
     /**

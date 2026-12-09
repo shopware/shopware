@@ -98,6 +98,7 @@ class TickPullsAWaitingRetryForwardTest extends TestCase
             $this->outboxStore,
             new HealthConfig([300, 600, 1200, 2400, 3600, 14400], self::DEGRADED_THRESHOLD, 3, 7),
             $this->clock,
+            static::getContainer()->get('event_dispatcher'),
             new NullLogger(),
         );
 

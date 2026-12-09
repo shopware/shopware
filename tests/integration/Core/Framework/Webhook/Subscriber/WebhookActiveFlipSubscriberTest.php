@@ -17,6 +17,9 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestIntegration;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Webhook\Event\WebhookActivatedEvent;
+use Shopware\Core\Framework\Webhook\Event\WebhookActivationTrigger;
+use Shopware\Core\Framework\Webhook\Event\WebhookDisabledEvent;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 use Shopware\Core\Framework\Webhook\Health\DisabledOrigin;
 use Shopware\Core\Framework\Webhook\Health\EndpointState;
@@ -26,6 +29,7 @@ use Shopware\Core\Framework\Webhook\Outbox\WebhookOutboxStore;
 use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
 use Shopware\Core\Framework\Webhook\WebhookException;
 use Shopware\Core\Test\Integration\Builder\Webhook\WebhookBuilder;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Tests\Integration\Core\Framework\App\AppFixture;
 use Shopware\Tests\Integration\Core\Framework\Webhook\Health\WebhookHealthFixtures;
@@ -40,6 +44,8 @@ class WebhookActiveFlipSubscriberTest extends TestCase
     use WebhookHealthFixtures;
 
     private const SUSPENDED_SINCE = '2026-06-01 12:00:00.000';
+
+    private const DISABLED_SINCE = '2026-06-02 12:00:00.000';
 
     private Connection $connection;
 
@@ -68,8 +74,10 @@ class WebhookActiveFlipSubscriberTest extends TestCase
     public function testDeactivatingHealthyWebhookDisablesItWithOperatorOriginAndDropsTheBacklog(): void
     {
         $this->seedWebhook('wh', active: true, errorCount: 0);
-        static::assertFalse($this->hasHealthRow('wh'));
+        $this->seedHealth('wh', EndpointState::Healthy);
         $this->seedOutboxRow('evt-queued', 'wh', held: false);
+
+        $events = $this->captureDisabledEvents();
 
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
             $this->webhookRepository->update(
@@ -85,6 +93,40 @@ class WebhookActiveFlipSubscriberTest extends TestCase
         static::assertSame(0, $this->fetchWebhookActive('wh'));
 
         $this->assertBacklogRowDropped('evt-queued');
+
+        $disabled = $events();
+        static::assertCount(1, $disabled);
+        static::assertSame($this->ids->get('wh'), $disabled[0]->webhookId);
+        static::assertSame(EndpointState::Healthy, $disabled[0]->fromState);
+        static::assertSame(DisabledOrigin::Operator, $disabled[0]->origin);
+    }
+
+    public function testDeactivatingDegradedWebhookDisablesItCancellingTheHeldBacklog(): void
+    {
+        $this->seedWebhook('wh', active: true, errorCount: 4);
+        $this->seedHealth('wh', EndpointState::Degraded, ctf: 4, cycle: 1, cooldownUntil: self::storageTime('+4 hours'));
+        $this->seedOutboxRow('evt-held', 'wh', held: true);
+
+        $events = $this->captureDisabledEvents();
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
+            $this->webhookRepository->update(
+                [['id' => $this->ids->get('wh'), 'active' => false]],
+                Context::createDefaultContext(),
+            );
+        });
+
+        $health = $this->fetchHealthRow('wh');
+        static::assertSame(EndpointState::Disabled->value, $health['endpoint_state']);
+        static::assertSame(DisabledOrigin::Operator->value, $health['disabled_origin']);
+        static::assertNull($health['cooldown_until']);
+
+        $this->assertBacklogRowDropped('evt-held');
+
+        $disabled = $events();
+        static::assertCount(1, $disabled);
+        static::assertSame(EndpointState::Degraded, $disabled[0]->fromState);
+        static::assertSame(DisabledOrigin::Operator, $disabled[0]->origin);
     }
 
     public function testDeactivatingSuspendedWebhookIsAnEchoAndChangesNothing(): void
@@ -98,6 +140,8 @@ class WebhookActiveFlipSubscriberTest extends TestCase
             suspendedSince: self::SUSPENDED_SINCE,
         );
         $this->seedOutboxRow('evt-held', 'wh', held: true);
+
+        $events = $this->captureDisabledEvents();
 
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
             $this->webhookRepository->update(
@@ -113,6 +157,31 @@ class WebhookActiveFlipSubscriberTest extends TestCase
         static::assertNull($health['disabled_since']);
 
         $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PAUSED);
+        static::assertCount(0, $events());
+    }
+
+    public function testDeactivatingEscalationDisabledWebhookKeepsTheEscalationOrigin(): void
+    {
+        $this->seedWebhook('wh', active: false, errorCount: 5);
+        $this->seedHealth('wh', EndpointState::Disabled, ctf: 5, disabledSince: self::DISABLED_SINCE, disabledOrigin: DisabledOrigin::Escalation);
+
+        $events = $this->captureDisabledEvents();
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
+            $this->webhookRepository->update(
+                [['id' => $this->ids->get('wh'), 'active' => false]],
+                Context::createDefaultContext(),
+            );
+        });
+
+        $health = $this->fetchHealthRow('wh');
+        static::assertSame(EndpointState::Disabled->value, $health['endpoint_state']);
+        static::assertSame(
+            DisabledOrigin::Escalation->value,
+            $health['disabled_origin'],
+        );
+        static::assertSame(self::DISABLED_SINCE, $health['disabled_since']);
+        static::assertCount(0, $events());
     }
 
     public function testDeactivatingWebhookWithNoHealthRowInsertsDisabledRow(): void
@@ -148,6 +217,8 @@ class WebhookActiveFlipSubscriberTest extends TestCase
     {
         $this->seedWebhook('wh', active: true, errorCount: 0);
 
+        $events = $this->captureDisabledEvents();
+
         Feature::withFeatureDisabled('WEBHOOKS_REWORK', function (): void {
             $this->webhookRepository->update(
                 [['id' => $this->ids->get('wh'), 'active' => false]],
@@ -157,6 +228,7 @@ class WebhookActiveFlipSubscriberTest extends TestCase
 
         static::assertSame(0, $this->fetchWebhookActive('wh'));
         static::assertFalse($this->hasHealthRow('wh'));
+        static::assertCount(0, $events());
     }
 
     public function testActivatingSuspendedWebhookHealsItUnderFlagOn(): void
@@ -172,6 +244,8 @@ class WebhookActiveFlipSubscriberTest extends TestCase
             suspendedSince: self::SUSPENDED_SINCE,
         );
         $this->seedOutboxRow('evt-held', 'wh', held: true);
+
+        $events = $this->captureActivatedEvents();
 
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
             $this->webhookRepository->update(
@@ -193,12 +267,24 @@ class WebhookActiveFlipSubscriberTest extends TestCase
         static::assertSame(0, $webhook['error_count']);
 
         $this->assertHeldRowResumed('evt-held');
+
+        $activated = $events();
+        static::assertCount(1, $activated);
+        static::assertSame($this->ids->get('wh'), $activated[0]->webhookId);
+        static::assertSame(EndpointState::Suspended, $activated[0]->fromState);
+        static::assertSame(WebhookActivationTrigger::Manual, $activated[0]->trigger);
+        static::assertSame(
+            self::SUSPENDED_SINCE,
+            $activated[0]->clearedSuspendedSince?->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        );
     }
 
     public function testActivatingOperatorDisabledWebhookRecoversIt(): void
     {
         $this->seedWebhook('wh', active: false, errorCount: 2);
         $this->seedHealth('wh', EndpointState::Disabled, ctf: 2, disabledSince: '2026-06-02 12:00:00.000', disabledOrigin: DisabledOrigin::Operator);
+
+        $events = $this->captureActivatedEvents();
 
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
             $this->webhookRepository->update(
@@ -212,7 +298,16 @@ class WebhookActiveFlipSubscriberTest extends TestCase
         static::assertSame(0, (int) $health['consecutive_transient_failures']);
         static::assertNull($health['disabled_since']);
         static::assertNull($health['disabled_origin']);
-        static::assertSame(['active' => 1, 'error_count' => 0], $this->fetchBcColumns('wh'));
+
+        $webhook = $this->fetchBcColumns('wh');
+        static::assertSame(1, $webhook['active']);
+        static::assertSame(0, $webhook['error_count']);
+
+        $activated = $events();
+        static::assertCount(1, $activated);
+        static::assertSame(EndpointState::Disabled, $activated[0]->fromState);
+        static::assertSame(WebhookActivationTrigger::Manual, $activated[0]->trigger);
+        static::assertNull($activated[0]->clearedSuspendedSince);
     }
 
     public function testActivatingDegradedWebhookIsAnEchoAndDoesNotResetTheBreaker(): void
@@ -221,6 +316,8 @@ class WebhookActiveFlipSubscriberTest extends TestCase
         $this->seedWebhook('wh', active: true, errorCount: 4);
         $this->seedHealth('wh', EndpointState::Degraded, ctf: 4, cycle: 1, cooldownUntil: $cooldown);
         $this->seedOutboxRow('held-event', 'wh', held: true);
+
+        $events = $this->captureActivatedEvents();
 
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
             $this->webhookRepository->update(
@@ -235,6 +332,96 @@ class WebhookActiveFlipSubscriberTest extends TestCase
         static::assertSame(1, (int) $health['degraded_cycle_count']);
         static::assertSame($cooldown, $health['cooldown_until']);
         $this->assertDeliveryStatus('held-event', 'paused');
+        static::assertCount(0, $events());
+    }
+
+    public function testActivatingAlreadyHealthyWebhookWritesNothing(): void
+    {
+        $this->seedWebhook('wh', active: false, errorCount: 3);
+        $this->seedHealth('wh', EndpointState::Healthy);
+        $this->seedOutboxRow('evt-stranded', 'wh', held: true);
+
+        $events = $this->captureActivatedEvents();
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', function (): void {
+            $this->webhookRepository->update(
+                [['id' => $this->ids->get('wh'), 'active' => true]],
+                Context::createDefaultContext(),
+            );
+        });
+
+        static::assertCount(0, $events());
+        static::assertSame(EndpointState::Healthy->value, (string) $this->fetchHealthRow('wh')['endpoint_state']);
+        static::assertNull($this->fetchHealthColumn('wh', 'updated_at'), 'a reactivation that changes nothing writes nothing');
+
+        $webhook = $this->fetchBcColumns('wh');
+        static::assertSame(1, $webhook['active'], 'the operator\'s own write switched the column on');
+        static::assertSame(3, $webhook['error_count'], 'a reactivation that changes nothing does not rewrite the synced columns');
+
+        $this->assertDeliveryStatus('evt-stranded', 'paused');
+    }
+
+    public function testActivationIsNoOpUnderFlagOff(): void
+    {
+        $this->seedWebhook('wh', active: false, errorCount: 4);
+        $this->seedHealth('wh', EndpointState::Suspended, cnf: 3, suspendedSince: self::SUSPENDED_SINCE);
+        $this->seedOutboxRow('evt-held', 'wh', held: true);
+
+        $events = $this->captureActivatedEvents();
+
+        Feature::withFeatureDisabled('WEBHOOKS_REWORK', function (): void {
+            $this->webhookRepository->update(
+                [['id' => $this->ids->get('wh'), 'active' => true]],
+                Context::createDefaultContext(),
+            );
+        });
+
+        static::assertCount(0, $events());
+        static::assertSame(
+            EndpointState::Suspended->value,
+            (string) $this->fetchHealthRow('wh')['endpoint_state'],
+        );
+        $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PAUSED);
+    }
+
+    /**
+     * @return \Closure(): list<WebhookDisabledEvent>
+     */
+    private function captureDisabledEvents(): \Closure
+    {
+        /** @var \ArrayObject<int, WebhookDisabledEvent> $captured */
+        $captured = new \ArrayObject();
+        $listener = static function (WebhookDisabledEvent $event) use ($captured): void {
+            $captured->append($event);
+        };
+        $hooks = EventHookDispatcher::fromContainer(static::getContainer());
+        $hooks->on(WebhookDisabledEvent::class, $listener);
+
+        return static function () use ($captured, $listener, $hooks): array {
+            $hooks->off(WebhookDisabledEvent::class, $listener);
+
+            return array_values($captured->getArrayCopy());
+        };
+    }
+
+    /**
+     * @return \Closure(): list<WebhookActivatedEvent>
+     */
+    private function captureActivatedEvents(): \Closure
+    {
+        /** @var \ArrayObject<int, WebhookActivatedEvent> $captured */
+        $captured = new \ArrayObject();
+        $listener = static function (WebhookActivatedEvent $event) use ($captured): void {
+            $captured->append($event);
+        };
+        $hooks = EventHookDispatcher::fromContainer(static::getContainer());
+        $hooks->on(WebhookActivatedEvent::class, $listener);
+
+        return static function () use ($captured, $listener, $hooks): array {
+            $hooks->off(WebhookActivatedEvent::class, $listener);
+
+            return array_values($captured->getArrayCopy());
+        };
     }
 
     public function testAWriteThatRepeatsTheStoredValueWritesNoHealthRow(): void
@@ -441,7 +628,6 @@ class WebhookActiveFlipSubscriberTest extends TestCase
                 'SELECT 1 FROM webhook_delivery WHERE webhook_event_log_id = :id',
                 ['id' => $this->ids->getBytes($eventKey)],
             ),
-            'the undelivered row must be deleted',
         );
 
         $log = $this->connection->fetchAssociative(
@@ -453,7 +639,6 @@ class WebhookActiveFlipSubscriberTest extends TestCase
         static::assertSame(
             WebhookOutboxStore::DROP_REASON_DISABLED,
             $log['failure_reason'],
-            'the failure reason must identify a disabled webhook',
         );
     }
 

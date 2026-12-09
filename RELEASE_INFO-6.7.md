@@ -287,9 +287,12 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 ### Experimental webhook endpoint health
 
-With `WEBHOOKS_REWORK` enabled, transient delivery failures now move a webhook from `HEALTHY` to `DEGRADED`. Regular deliveries are held until a scheduled trial succeeds.
+With `WEBHOOKS_REWORK` enabled, endpoint failures can move each webhook from `HEALTHY` to `DEGRADED` or `SUSPENDED`. Scheduled trials recover it one state at a time; prolonged suspension ends in `DISABLED`.
 
 Operators can configure the transition threshold and trial cooldowns through `shopware.webhook.health.degraded_threshold_count` and `shopware.webhook.health.cooldown_schedule_seconds`. Existing webhook behavior is unchanged while the feature flag is disabled.
+
+Apps can inspect and reactivate their webhooks through `GET /api/app-system/webhook/state` and `POST /api/app-system/webhook/reactivate`. They can also subscribe to `webhook.health.activated`, `webhook.health.degraded`, `webhook.health.suspended`, and `webhook.health.disabled`. Admin users can inspect the health tick through `GET /api/_action/webhook/health-status` and disable a webhook through `POST /api/_action/webhook/{webhookId}/deactivate`.
+Only an admin user with the `system.plugin_maintain` privilege can switch a webhook that an operator switched off back on; any other Admin API write that sets its `active` field to `true` is refused with the error code `FRAMEWORK__WEBHOOK_OPERATOR_DISABLED`.
 
 ## API
 

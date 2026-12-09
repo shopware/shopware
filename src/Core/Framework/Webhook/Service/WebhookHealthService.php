@@ -5,12 +5,17 @@ namespace Shopware\Core\Framework\Webhook\Service;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Webhook\Event\WebhookActivatedEvent;
 use Shopware\Core\Framework\Webhook\Event\WebhookActivationTrigger;
+use Shopware\Core\Framework\Webhook\Event\WebhookDegradedEvent;
+use Shopware\Core\Framework\Webhook\Event\WebhookDisabledEvent;
+use Shopware\Core\Framework\Webhook\Event\WebhookSuspendedEvent;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 use Shopware\Core\Framework\Webhook\Health\DisabledOrigin;
 use Shopware\Core\Framework\Webhook\Health\EndpointState;
@@ -18,6 +23,8 @@ use Shopware\Core\Framework\Webhook\Health\ErrorClassification;
 use Shopware\Core\Framework\Webhook\Health\HealthChange;
 use Shopware\Core\Framework\Webhook\Health\HealthConfig;
 use Shopware\Core\Framework\Webhook\Health\HealthRow;
+use Shopware\Core\Framework\Webhook\Health\ReactivationOutcome;
+use Shopware\Core\Framework\Webhook\Health\SuspensionCause;
 use Shopware\Core\Framework\Webhook\Health\WebhookDispatchDecision;
 use Shopware\Core\Framework\Webhook\Outbox\OutboxEntry;
 use Shopware\Core\Framework\Webhook\Outbox\WebhookOutboxStore;
@@ -39,6 +46,7 @@ class WebhookHealthService
         private readonly WebhookOutboxStore $outboxStore,
         private readonly HealthConfig $config,
         private readonly ClockInterface $clock,
+        private readonly EventDispatcherInterface $eventDispatcher,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -67,27 +75,41 @@ class WebhookHealthService
      * With $entry it runs before the success is written to the delivery row, so no worker sees the attempt finished
      * while the health row still waits for its result; a stale attempt changes no health, and a webhook without a
      * health row is left to clearRowlessErrorCount() after the row is written.
+     *
+     * $writeRow writes the successful attempt. It runs exactly once: after a state change is committed and before
+     * its lifecycle event, so a listener finds the success written, or before this method returns when no state
+     * changed.
+     *
+     * @param (\Closure(): void)|null $writeRow
      */
-    public function recordSuccess(string $webhookId, ?OutboxEntry $entry = null): void
+    public function recordSuccess(string $webhookId, ?OutboxEntry $entry = null, ?\Closure $writeRow = null): void
     {
+        $written = false;
+        $write = static function () use ($writeRow, &$written): void {
+            $written = true;
+            if ($writeRow !== null) {
+                $writeRow();
+            }
+        };
+
         $row = $this->fetchRow($webhookId);
         if ($row === null) {
             if ($entry === null) {
                 $this->clearErrorCount($webhookId);
             }
-
-            return;
+        } elseif ($row->state !== EndpointState::Healthy || $row->consecutiveTransientFailures !== 0 || $row->consecutiveNonTransientFailures !== 0) {
+            $this->transition(
+                $webhookId,
+                // The ownership lock is only safe to take after the health row's, never before.
+                fn (HealthRow $row): ?HealthRow => $entry === null || $this->outboxStore->ownsRunningAttempt($entry) ? $this->decideSuccess($row) : null,
+                trigger: WebhookActivationTrigger::Trial,
+                beforeEmit: $write,
+            );
         }
 
-        if ($row->state === EndpointState::Healthy && $row->consecutiveTransientFailures === 0 && $row->consecutiveNonTransientFailures === 0) {
-            return;
+        if (!$written) {
+            $write();
         }
-
-        $this->transition(
-            $webhookId,
-            // The ownership lock is only safe to take after the health row's, never before.
-            fn (HealthRow $row): ?HealthRow => $entry === null || $this->outboxStore->ownsRunningAttempt($entry) ? $this->decideSuccess($row) : null,
-        );
     }
 
     /**
@@ -102,13 +124,30 @@ class WebhookHealthService
     }
 
     /**
+     * $placeFailedRow writes the failed attempt with the resulting state. It runs after the state change is
+     * committed and the backlog flipped, and before the lifecycle event, so a listener finds the failure written.
+     * A stale failure places nothing.
+     *
+     * @param (\Closure(EndpointState): void)|null $placeFailedRow
+     *
      * @return EndpointState|null null when $entry no longer owns its delivery row, so the failure is stale evidence
      */
-    public function recordFailure(string $webhookId, ErrorClassification $classification, OutboxEntry $entry): ?EndpointState
+    public function recordFailure(string $webhookId, ErrorClassification $classification, OutboxEntry $entry, ?\Closure $placeFailedRow = null): ?EndpointState
     {
+        $placed = false;
+        $place = static function (EndpointState $state) use ($placeFailedRow, &$placed): void {
+            $placed = true;
+            if ($placeFailedRow !== null) {
+                $placeFailedRow($state);
+            }
+        };
+
         // A payload-specific failure is this message's problem, not the endpoint's.
         if ($classification === ErrorClassification::NonTransientPayload) {
-            return $this->fetchRow($webhookId)->state ?? EndpointState::Healthy;
+            $state = $this->fetchRow($webhookId)->state ?? EndpointState::Healthy;
+            $place($state);
+
+            return $state;
         }
 
         $stale = false;
@@ -121,13 +160,18 @@ class WebhookHealthService
             }
 
             return $this->decideFailure($row, $classification, $row->trialDeliveryId === $entry->sequence);
-        });
+        }, beforeEmit: $place);
 
         if ($stale) {
             return null;
         }
 
-        return $change->to->state ?? EndpointState::Healthy;
+        $state = $change->to->state ?? EndpointState::Healthy;
+        if (!$placed) {
+            $place($state);
+        }
+
+        return $state;
     }
 
     /**
@@ -283,7 +327,7 @@ class WebhookHealthService
     /**
      * @param bool|null $activeBefore webhook.active before the write that reports this change; a missing health row is created from it
      */
-    public function reactivate(string $webhookId, WebhookActivationTrigger $trigger, ?bool $activeBefore = null): bool
+    public function reactivate(string $webhookId, WebhookActivationTrigger $trigger, ?bool $activeBefore = null): ReactivationOutcome
     {
         $change = $this->transition($webhookId, function (HealthRow $row) use ($trigger): ?HealthRow {
             // The app update no longer writes the active column itself, so an app reset writes a HEALTHY row
@@ -298,9 +342,21 @@ class WebhookHealthService
             }
 
             return $row->toHealthy(keepStreaks: false);
-        }, activeBefore: $activeBefore);
+        }, trigger: $trigger, activeBefore: $activeBefore);
 
-        return $change !== null && $change->changedState();
+        if ($change === null) {
+            return ReactivationOutcome::Unchanged;
+        }
+
+        if ($change->changedState()) {
+            return ReactivationOutcome::Reactivated;
+        }
+
+        $refused = $change->from->state === EndpointState::Disabled
+            && $change->from->disabledOrigin === DisabledOrigin::Operator
+            && !$this->reactivationAllows($trigger, $change->from);
+
+        return $refused ? ReactivationOutcome::RefusedOperatorDisabled : ReactivationOutcome::Unchanged;
     }
 
     public function reactivateForApp(string $appId): void
@@ -362,7 +418,7 @@ class WebhookHealthService
                 }
 
                 return null;
-            });
+            }, trigger: WebhookActivationTrigger::Manual);
 
             if ($change !== null && $change->changedState() && $change->to->state === EndpointState::Disabled) {
                 $this->logger->warning('Webhook endpoint disabled to match its active column', ['webhookId' => $webhookId]);
@@ -374,8 +430,10 @@ class WebhookHealthService
      * The operator's off switch works in every state and turns an escalation disable into an operator kill.
      *
      * @param bool|null $activeBefore webhook.active before the write that reports this change; a missing health row is created from it
+     *
+     * @return bool|null true when this call switched the webhook off, null when the webhook no longer exists
      */
-    public function disableByOperator(string $webhookId, ?bool $activeBefore = null): bool
+    public function disableByOperator(string $webhookId, ?bool $activeBefore = null): ?bool
     {
         $change = $this->transition($webhookId, function (HealthRow $row): ?HealthRow {
             if ($row->state !== EndpointState::Disabled) {
@@ -392,13 +450,16 @@ class WebhookHealthService
             return $next;
         }, activeBefore: $activeBefore);
 
-        if ($change === null || !$change->changedState()) {
-            return false;
+        if ($change === null) {
+            return null;
         }
 
-        $this->logger->warning('Webhook endpoint disabled by operator', ['webhookId' => $webhookId]);
+        // Switching a webhook off and taking over an automatic disable are both the operator's act.
+        if ($change->from->disabledOrigin !== DisabledOrigin::Operator && $change->to->disabledOrigin === DisabledOrigin::Operator) {
+            $this->logger->warning('Webhook endpoint disabled by operator', ['webhookId' => $webhookId]);
+        }
 
-        return true;
+        return $change->changedState();
     }
 
     /**
@@ -478,10 +539,11 @@ class WebhookHealthService
         }
         $trips = $classification === ErrorClassification::NonTransientEndpoint
             || ($classification === ErrorClassification::NonTransientAuth && $next->consecutiveNonTransientFailures >= $this->config->nonTransientThreshold);
+        $tripCause = $classification === ErrorClassification::NonTransientEndpoint ? SuspensionCause::Gone : SuspensionCause::AuthStreak;
 
         if ($row->state === EndpointState::Healthy) {
             if ($trips) {
-                return $this->suspend($next, entryTier: 0);
+                return $this->suspend($next, entryTier: 0, cause: $tripCause);
             }
 
             if ($classification->isTransient()) {
@@ -497,7 +559,7 @@ class WebhookHealthService
         }
 
         if ($trips && $row->state === EndpointState::Degraded) {
-            return $this->suspend($next, entryTier: 0);
+            return $this->suspend($next, entryTier: 0, cause: $tripCause);
         }
 
         // Only the row the tick released as the trial moves the ladder. Any other result is a straggler,
@@ -509,7 +571,7 @@ class WebhookHealthService
         $nextTier = $row->degradedCycleCount + 1;
         if ($row->state === EndpointState::Degraded && $nextTier > $this->topTier()) {
             // The DEGRADED budget is the schedule's length; an exhausted ladder keeps backing off at the top tier.
-            return $this->suspend($next, entryTier: $this->topTier());
+            return $this->suspend($next, entryTier: $this->topTier(), cause: SuspensionCause::ScheduleExhausted);
         }
 
         $next->degradedCycleCount = min($nextTier, $this->topTier());
@@ -519,12 +581,16 @@ class WebhookHealthService
     }
 
     /**
-     * `suspended_since` is written once per incident and survives a re-suspension.
+     * `suspended_since` is written once per incident and survives a re-suspension. The start of the suspension is
+     * kept apart from it, because a deactivated app moves `suspended_since` forward.
      */
-    private function suspend(HealthRow $next, int $entryTier): HealthRow
+    private function suspend(HealthRow $next, int $entryTier, SuspensionCause $cause): HealthRow
     {
         $next->state = EndpointState::Suspended;
-        $next->suspendedSince ??= $this->now();
+        $next->suspensionCause = $cause;
+        if ($next->suspendedSince === null) {
+            $next->suspendedSince = $next->suspensionStartedAt = $this->now();
+        }
         $next->degradedCycleCount = $entryTier;
         $next->cooldownUntil = $this->cooldownAt($entryTier);
 
@@ -539,7 +605,8 @@ class WebhookHealthService
     {
         return match ($trigger) {
             WebhookActivationTrigger::Manual => $row->state === EndpointState::Suspended || $row->state === EndpointState::Disabled,
-            WebhookActivationTrigger::AppReset => !($row->state === EndpointState::Disabled && $row->disabledOrigin === DisabledOrigin::Operator),
+            WebhookActivationTrigger::AppReset,
+            WebhookActivationTrigger::AppReactivateApi => !($row->state === EndpointState::Disabled && $row->disabledOrigin === DisabledOrigin::Operator),
             WebhookActivationTrigger::Trial,
             WebhookActivationTrigger::Idle => false,
         };
@@ -678,7 +745,7 @@ class WebhookHealthService
 
                 // Nothing held, nothing in flight: idle promotion. Unproven streaks stay.
                 return $row->toHealthy(keepStreaks: true);
-            });
+            }, trigger: WebhookActivationTrigger::Idle);
         }
     }
 
@@ -709,12 +776,14 @@ class WebhookHealthService
                 return $row->toDisabled(DisabledOrigin::Escalation, $this->now());
             });
 
-            if ($change !== null && $change->changedState()) {
-                $this->logger->warning('Webhook endpoint disabled after exceeding the suspension bound', [
-                    'webhookId' => $webhookId,
-                    'maxSuspendedDays' => $this->config->maxSuspendedDays,
-                ]);
+            if ($change === null || !$change->changedState()) {
+                continue;
             }
+
+            $this->logger->warning('Webhook endpoint disabled after exceeding the suspension bound', [
+                'webhookId' => $webhookId,
+                'maxSuspendedDays' => $this->config->maxSuspendedDays,
+            ]);
         }
     }
 
@@ -769,18 +838,20 @@ class WebhookHealthService
 
     /**
      * The one write path: lock the row, let $decide compute the next row, store it, mirror the legacy
-     * columns and flip the backlog. $decide returns null to leave the row untouched.
+     * columns, flip the backlog and emit the lifecycle event. $decide returns null to leave the row untouched.
      *
      * @param \Closure(HealthRow): ?HealthRow $decide
+     * @param WebhookActivationTrigger|null $trigger required when $decide can move the webhook into HEALTHY; on HEALTHY → HEALTHY it also resumes the held backlog, so failure counting passes none
      * @param bool|null $activeBefore webhook.active before the write that brought the caller here; a missing row is created from it instead of the column
+     * @param (\Closure(EndpointState): void)|null $beforeEmit runs only when the state changed, after the backlog flip
      *
      * @return HealthChange|null the rows before and after, or null when the webhook no longer exists
      */
-    private function transition(string $webhookId, \Closure $decide, ?bool $activeBefore = null): ?HealthChange
+    private function transition(string $webhookId, \Closure $decide, ?WebhookActivationTrigger $trigger = null, ?bool $activeBefore = null, ?\Closure $beforeEmit = null): ?HealthChange
     {
         $id = Uuid::fromHexToBytes($webhookId);
 
-        $change = RetryableTransaction::retryable($this->connection, function () use ($id, $webhookId, $decide, $activeBefore): ?HealthChange {
+        $change = RetryableTransaction::retryable($this->connection, function () use ($id, $webhookId, $decide, $trigger, $activeBefore): ?HealthChange {
             // Lock first: the upsert S-locks the webhook row and writeRow upgrades it, so two transitions would deadlock.
             $row = $this->fetchRow($webhookId, forUpdate: true);
             if ($row === null) {
@@ -819,7 +890,8 @@ class WebhookHealthService
             $this->writeRow($id, $next);
 
             // Held rows re-enter under the same lock, so a concurrent gate never sees HEALTHY with a paused backlog.
-            if ($next->state === EndpointState::Healthy) {
+            // HEALTHY → HEALTHY resumes only with an activation trigger; the tick heals other stranded holds.
+            if ($next->state === EndpointState::Healthy && ($row->state !== EndpointState::Healthy || $trigger !== null)) {
                 $this->outboxStore->resumeHeldRows($webhookId);
             }
 
@@ -838,6 +910,12 @@ class WebhookHealthService
         } elseif ($this->entersHold($change->from->state, $change->to->state)) {
             $this->pauseDeliveriesForWebhook($webhookId);
         }
+
+        if ($beforeEmit !== null) {
+            $beforeEmit($change->to->state);
+        }
+
+        $this->emit($webhookId, $change, $trigger);
 
         return $change;
     }
@@ -884,13 +962,63 @@ class WebhookHealthService
         });
     }
 
+    /**
+     * Every state entry emits one best-effort lifecycle event after the transition has committed.
+     */
+    private function emit(string $webhookId, HealthChange $change, ?WebhookActivationTrigger $trigger): void
+    {
+        $ref = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(app_id)) AS app_id, name, event_name FROM webhook WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($webhookId)]
+        );
+        $appId = \is_array($ref) && \is_string($ref['app_id']) ? $ref['app_id'] : null;
+        $name = \is_array($ref) && \is_string($ref['name']) ? $ref['name'] : null;
+        $eventName = \is_array($ref) && \is_string($ref['event_name']) ? $ref['event_name'] : null;
+
+        $from = $change->from;
+        $to = $change->to;
+        $now = $this->clock->now();
+
+        if ($to->state === EndpointState::Healthy) {
+            \assert($trigger !== null);
+            $event = new WebhookActivatedEvent(
+                $webhookId,
+                $appId,
+                $from->state,
+                $trigger,
+                $name,
+                $eventName,
+                $now,
+                $from->suspendedSince === null ? null : new \DateTimeImmutable($from->suspendedSince),
+            );
+        } elseif ($to->state === EndpointState::Degraded) {
+            $event = new WebhookDegradedEvent($webhookId, $appId, $from->state, $name, $eventName, $now);
+        } elseif ($to->state === EndpointState::Suspended) {
+            \assert($to->suspensionCause !== null && $to->suspendedSince !== null);
+            $event = new WebhookSuspendedEvent($webhookId, $appId, $from->state, new \DateTimeImmutable($to->suspendedSince), $to->suspensionCause, $name, $eventName, $now);
+        } else {
+            \assert($to->disabledOrigin !== null);
+            $event = new WebhookDisabledEvent($webhookId, $appId, $from->state, $to->disabledOrigin, $name, $eventName, $now);
+        }
+
+        try {
+            $this->eventDispatcher->dispatch($event);
+        } catch (\Throwable $e) {
+            // Lifecycle events are advisory; the committed transition is the truth.
+            $this->logger->warning('Webhook lifecycle event listener failed', [
+                'event' => $event::class,
+                'exception' => $e::class,
+            ]);
+        }
+    }
+
     private function fetchRow(string $webhookId, bool $forUpdate = false): ?HealthRow
     {
         $row = $this->connection->fetchAssociative(
             \sprintf(
                 'SELECT endpoint_state, consecutive_transient_failures, consecutive_non_transient_failures,
                         degraded_cycle_count, cooldown_until, suspended_since, disabled_since, disabled_origin,
-                        trial_delivery_id
+                        trial_delivery_id, suspension_started_at
                  FROM webhook_health WHERE webhook_id = :id%s',
                 $forUpdate ? ' FOR UPDATE' : ''
             ),
@@ -914,6 +1042,7 @@ class WebhookHealthService
                  wh.disabled_since = :disabled,
                  wh.disabled_origin = :origin,
                  wh.trial_delivery_id = :trialDeliveryId,
+                 wh.suspension_started_at = :suspensionStartedAt,
                  wh.updated_at = :now,
                  w.active = :active,
                  w.error_count = :errorCount
@@ -928,6 +1057,7 @@ class WebhookHealthService
                 'disabled' => $row->disabledSince,
                 'origin' => $row->disabledOrigin?->value,
                 'trialDeliveryId' => $row->trialDeliveryId,
+                'suspensionStartedAt' => $row->suspensionStartedAt,
                 'now' => $this->now(),
                 'active' => (int) \in_array($row->state, [EndpointState::Healthy, EndpointState::Degraded], true),
                 'errorCount' => $row->state === EndpointState::Healthy ? 0 : max($row->consecutiveTransientFailures, $row->consecutiveNonTransientFailures),

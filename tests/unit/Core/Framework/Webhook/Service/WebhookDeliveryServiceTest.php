@@ -508,9 +508,10 @@ class WebhookDeliveryServiceTest extends TestCase
                 return true;
             });
         $this->webhookHealthService->expects($this->once())->method('recordSuccess')
-            ->with($message->getWebhookId(), $entry)
-            ->willReturnCallback(static function () use (&$calls): void {
+            ->with($message->getWebhookId(), $entry, static::isInstanceOf(\Closure::class))
+            ->willReturnCallback(static function (string $webhookId, OutboxEntry $entry, \Closure $writeRow) use (&$calls): void {
                 $calls[] = 'recordSuccess';
+                $writeRow();
             });
         $this->webhookHealthService->expects($this->once())->method('clearRowlessErrorCount')
             ->with($message->getWebhookId())
@@ -529,7 +530,9 @@ class WebhookDeliveryServiceTest extends TestCase
     {
         [$message, $entry] = $this->prepareDelivery(new Response(204));
 
-        $this->webhookHealthService->expects($this->once())->method('recordSuccess')->with($message->getWebhookId(), $entry);
+        $this->webhookHealthService->expects($this->once())->method('recordSuccess')
+            ->with($message->getWebhookId(), $entry, static::isInstanceOf(\Closure::class))
+            ->willReturnCallback(self::writingTheRow());
         $this->webhookOutboxStore->expects($this->once())->method('markSuccess')->willReturn(false);
         $this->webhookHealthService->expects($this->never())->method('clearRowlessErrorCount');
         $this->logger->expects($this->once())->method('warning');
@@ -557,7 +560,8 @@ class WebhookDeliveryServiceTest extends TestCase
             ->with($entry, static::isInstanceOf(DeliveryResponse::class))
             ->willReturn(true);
         $this->webhookHealthService->expects($this->once())->method('recordSuccess')
-            ->with($message->getWebhookId(), $entry);
+            ->with($message->getWebhookId(), $entry, static::isInstanceOf(\Closure::class))
+            ->willReturnCallback(self::writingTheRow());
         $this->webhookHealthService->expects($this->never())->method('recordFailure');
         $this->webhookOutboxStore->expects($this->never())->method('markFailed');
         $this->logger->expects($this->never())->method('error');
@@ -571,7 +575,7 @@ class WebhookDeliveryServiceTest extends TestCase
 
         $this->webhookHealthService->expects($this->once())->method('recordFailure')
             ->with($message->getWebhookId(), ErrorClassification::Transient, $entry)
-            ->willReturn(EndpointState::Degraded);
+            ->willReturnCallback(self::placingAs(EndpointState::Degraded));
         $this->webhookOutboxStore->expects($this->once())->method('markPaused')
             ->with($entry, static::isInstanceOf(DeliveryResponse::class));
         $this->webhookOutboxStore->expects($this->never())->method('markPendingRetry');
@@ -616,7 +620,7 @@ class WebhookDeliveryServiceTest extends TestCase
         $calls = [];
         $this->webhookHealthService->expects($this->once())->method('recordFailure')
             ->with($message->getWebhookId(), ErrorClassification::NonTransientPayload, $entry)
-            ->willReturn(EndpointState::Degraded);
+            ->willReturnCallback(self::placingAs(EndpointState::Degraded));
         $this->webhookOutboxStore->expects($this->once())->method('markFailed')
             ->with($entry, static::isInstanceOf(DeliveryResponse::class))
             ->willReturnCallback(static function () use (&$calls): bool {
@@ -640,7 +644,7 @@ class WebhookDeliveryServiceTest extends TestCase
     {
         [$message] = $this->prepareDelivery(new Response(400));
 
-        $this->webhookHealthService->expects($this->once())->method('recordFailure')->willReturn(EndpointState::Healthy);
+        $this->webhookHealthService->expects($this->once())->method('recordFailure')->willReturnCallback(self::placingAs(EndpointState::Healthy));
         $this->webhookOutboxStore->expects($this->once())->method('markFailed')->willReturn(true);
         $this->webhookHealthService->expects($this->never())->method('releaseNextTrialAfter');
         $this->logger->expects($this->never())->method('error');
@@ -652,7 +656,7 @@ class WebhookDeliveryServiceTest extends TestCase
     {
         [$message] = $this->prepareDelivery(new Response(400));
 
-        $this->webhookHealthService->expects($this->once())->method('recordFailure')->willReturn(EndpointState::Degraded);
+        $this->webhookHealthService->expects($this->once())->method('recordFailure')->willReturnCallback(self::placingAs(EndpointState::Degraded));
         $this->webhookOutboxStore->expects($this->once())->method('markFailed')->willReturn(false);
         $this->webhookHealthService->expects($this->never())->method('releaseNextTrialAfter');
         $this->logger->expects($this->never())->method('error');
@@ -667,7 +671,7 @@ class WebhookDeliveryServiceTest extends TestCase
 
         $this->webhookHealthService->expects($this->once())->method('recordFailure')
             ->with($message->getWebhookId(), $classification, $entry)
-            ->willReturn(EndpointState::Healthy);
+            ->willReturnCallback(self::placingAs(EndpointState::Healthy));
         $this->webhookOutboxStore->expects($this->once())->method($placement)->willReturn(true);
         $this->logger->expects($this->never())->method('error');
 
@@ -686,7 +690,7 @@ class WebhookDeliveryServiceTest extends TestCase
 
         $this->webhookHealthService->expects($this->once())->method('recordFailure')
             ->with($message->getWebhookId(), $classification, $entry)
-            ->willReturn($resultingState);
+            ->willReturnCallback(self::placingAs($resultingState));
         $this->webhookHealthService->expects($this->never())->method('recordLegacyFailure');
         $this->webhookHealthService->expects($this->never())->method('recordSuccess');
 
@@ -747,7 +751,7 @@ class WebhookDeliveryServiceTest extends TestCase
     {
         [$message] = $this->prepareDelivery($response);
 
-        $this->webhookHealthService->expects($this->once())->method('recordFailure')->willReturn(EndpointState::Healthy);
+        $this->webhookHealthService->expects($this->once())->method('recordFailure')->willReturnCallback(self::placingAs(EndpointState::Healthy));
         $this->logger->expects($this->never())->method('error');
         $this->webhookOutboxStore->expects($this->once())->method('markPendingRetry')
             ->with(static::isInstanceOf(OutboxEntry::class), $this->clock->now()->modify(\sprintf('+%d seconds', $expectedDelay)), static::anything())
@@ -763,6 +767,28 @@ class WebhookDeliveryServiceTest extends TestCase
     {
         yield 'rate-limit header is case-insensitive' => [new Response(429, ['retry-after' => '120']), 120];
         yield 'non-rate-limit uses the retry schedule' => [new Response(503, ['Retry-After' => '120']), 5];
+    }
+
+    /**
+     * @return \Closure(string, ErrorClassification, OutboxEntry, \Closure(EndpointState): void): EndpointState
+     */
+    private static function placingAs(EndpointState $state): \Closure
+    {
+        return static function (string $webhookId, ErrorClassification $classification, OutboxEntry $entry, \Closure $placeFailedRow) use ($state): EndpointState {
+            $placeFailedRow($state);
+
+            return $state;
+        };
+    }
+
+    /**
+     * @return \Closure(string, OutboxEntry, \Closure(): void): void
+     */
+    private static function writingTheRow(): \Closure
+    {
+        return static function (string $webhookId, OutboxEntry $entry, \Closure $writeRow): void {
+            $writeRow();
+        };
     }
 
     private function queueGuzzleResponse(Response|\Exception $response): void

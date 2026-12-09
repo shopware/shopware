@@ -107,6 +107,7 @@ class CheapestPriceContainerHydrationTest extends TestCase
         static::assertSame($source->getDefault(), $restored->getDefault());
         static::assertSame($source->getRuleIds(), $restored->getRuleIds());
         static::assertEquals($source->jsonSerialize(), $restored->jsonSerialize());
+        $restored->assign([]);
 
         $clone = clone $copy;
         $clone->assign([]);

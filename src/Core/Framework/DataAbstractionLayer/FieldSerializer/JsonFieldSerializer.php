@@ -80,7 +80,11 @@ class JsonFieldSerializer extends AbstractFieldSerializer
             if (!isset($raw[$key])) {
                 continue;
             }
-            $embedded->compile($this->definitionRegistry);
+            // decode() runs per embedded property for every hydrated row; compile() only assigns
+            // the (singleton) registry and is idempotent, so skip it once the field is compiled.
+            if (!$embedded->isCompiled()) {
+                $embedded->compile($this->definitionRegistry);
+            }
             $serializer = $embedded->getSerializer();
             // Performance: the outer JSON decode already produced this nested value.
             // Without a property mapping, the standard JSON serializer would only encode and decode it again.

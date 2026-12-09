@@ -24,6 +24,26 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
+
+`dal:migration:create` has three new options:
+
+- `--plugin` (`-p`) takes a plugin name, or a unique prefix of it, instead of `--bundle` and `--namespace`, like `database:create-migration`.
+- `--auto-translation` also creates migrations for the translation definitions of the given entities.
+- `--auto-mapping` also creates migrations for the mapping definitions of their many-to-many associations.
+
+The additional migrations get later timestamps, so they run after the tables they reference.
+Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
+
+```bash
+bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
+```
+
+### Extension field classes in migration generation
+
+`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
+Such fields now use the column type of their closest registered parent, so the command generates the migration.
+
 ### Check a criteria for any filter type by field
 
 `Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.

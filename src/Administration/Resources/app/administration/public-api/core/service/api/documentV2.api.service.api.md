@@ -28,6 +28,6 @@ methods
   getDocument(documentId: string, format?: any = 'pdf'): Promise<DocumentFileResponse>  [private]
   getDocumentArchive(documentIds: string[]): Promise<DocumentFileResponse>  [private]
   getNumberRangePatternCollisions(numberRangeTypeId: string, pattern: string, numberRangeId?: string | null = null): Promise<NumberRangePatternCollisionsResponse>  [private]
-  previewDocument(orderId: string, documentTypeName: string, format: string, documentNumber: string, documentDate: string, documentComment?: any = '', additionalHeaders?: Record<string, string> = {}): Promise<DocumentFileResponse>  [private]
+  previewDocument(orderId: string, documentTypeName: string, format: string, documentNumber: string, documentDate: string, documentComment?: any = '', referencedDocumentId?: string | null = null, additionalHeaders?: Record<string, string> = {}): Promise<DocumentFileResponse>  [private]
   uploadDocument(orderId: string, orderVersionId: string, documentTypeName: string, format: string, documentNumber: string, mediaId?: string | null = null, file?: File | null = null, additionalHeaders?: Record<string, string> = {}): Promise<DocumentCreateResponse>  [private]
 ```

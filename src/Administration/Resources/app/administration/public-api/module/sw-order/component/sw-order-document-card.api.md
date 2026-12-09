@@ -107,7 +107,7 @@ methods
   onMarkDocumentAsUnsent(id: any): any
   onOpenDocument(id: any, deepLink: any, fileType: any): any
   onPrepareDocument(): any  [deprecated tag:v6.9.0]
-  onPreview(params: any, fileType: any): Promise<any>
+  onPreview(params: any, fileType: any, referencedDocumentId?: any = null): Promise<any>
   onSearchTermChange(searchTerm: any): any
   onSendDocument(id: any): any
   onShowDeleteDocumentModal(id: any): any
@@ -115,7 +115,7 @@ methods
   onShowUploadDocumentModal(): any
   onUploadDocument(params: any, additionalAction: any, file?: any = null): Promise<any>
   openDocument(documentId: any, documentDeepLink: any, fileType: any): any  [deprecated tag:v6.9.0]
-  previewDocumentV2(params: any, fileType: any): any
+  previewDocumentV2(params: any, fileType: any, referencedDocumentId: any): any
   resolveDownloadFileType(document: any): any
   resolveOpenFileType(document: any): any
   sendDocumentAction(documentId: any): Promise<any>

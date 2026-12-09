@@ -162,6 +162,7 @@ export default class DocumentV2ApiService extends ApiService {
         documentNumber: string,
         documentDate: string,
         documentComment = '',
+        referencedDocumentId: string | null = null,
         additionalHeaders: Record<string, string> = {},
     ): Promise<DocumentFileResponse> {
         const headers = this.getBasicHeaders(additionalHeaders);
@@ -173,6 +174,10 @@ export default class DocumentV2ApiService extends ApiService {
             documentDate,
             documentComment,
         };
+
+        if (referencedDocumentId) {
+            payload.referencedDocumentId = referencedDocumentId;
+        }
 
         return this.httpClient
             .post<Blob>('/_action/order/document-v2/preview', payload, {

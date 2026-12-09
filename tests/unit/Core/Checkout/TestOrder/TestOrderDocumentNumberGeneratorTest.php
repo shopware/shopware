@@ -25,7 +25,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 #[CoversClass(TestOrderDocumentNumberGenerator::class)]
 class TestOrderDocumentNumberGeneratorTest extends TestCase
 {
-    public function testTheFirstDocumentOfATypeTakesTheOrderNumber(): void
+    public function testTheFirstDocumentOfTheOrderTakesTheOrderNumber(): void
     {
         $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()]));
 

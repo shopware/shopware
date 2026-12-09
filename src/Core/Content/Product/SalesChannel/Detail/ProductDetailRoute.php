@@ -208,7 +208,7 @@ class ProductDetailRoute extends AbstractProductDetailRoute
 
     private function loadProductTranslations(SalesChannelProductEntity $product, SalesChannelContext $context): ?ProductTranslationCollection
     {
-        $productIds = array_filter([$product->getParentId(), $product->getId()]);
+        $productIds = array_values(array_filter([$product->getParentId(), $product->getId()]));
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('productId', $productIds));

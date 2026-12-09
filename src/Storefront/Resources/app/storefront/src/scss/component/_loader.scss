@@ -10,7 +10,7 @@ Defines the loader icon
     @extend .spinner-border;
     --#{$prefix}text-opacity: 1;
     --#{$prefix}spinner-border-width: 3px;
-    color: rgba(var(--bs-primary-rgb), var(--bs-text-opacity));
+    color: rgba(var(--#{$prefix}primary-rgb), var(--#{$prefix}text-opacity));
 }
 
 /*
@@ -154,11 +154,11 @@ Can be shown before or after the button text or replace it.
         @keyframes slide-in {
             0% {
                 opacity: 0;
-                margin-bottom: -30px;
+                translate: 0 30px;
             }
             100% {
                 opacity: 1;
-                margin-bottom: 0;
+                translate: 0 0;
             }
         }
 

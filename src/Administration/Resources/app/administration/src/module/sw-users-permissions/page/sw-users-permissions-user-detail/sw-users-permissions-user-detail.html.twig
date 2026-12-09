@@ -85,7 +85,9 @@
                             name="sw-field--user-email"
                             class="sw-settings-user-detail__grid-eMail"
                             :error="userEmailError"
-                            :disabled="!acl.can('users_and_permissions.editor') || undefined"
+                            :disabled="!canEditCredentials || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditCredentials
+                                ? $t('sw-users-permissions.users.user-detail.credentialsOwnershipHelpText') : undefined"
                             required
                             :label="$t('sw-users-permissions.users.user-detail.labelEmail')"
                         />
@@ -98,7 +100,9 @@
                             class="sw-settings-user-detail__grid-username"
                             :error-message="isUsernameUsed ? $t('sw-users-permissions.users.user-detail.errorUsernameUsed') : ''"
                             :error="userUsernameError"
-                            :disabled="!acl.can('users_and_permissions.editor') || undefined"
+                            :disabled="!canEditUserAccess || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditUserAccess
+                                ? $t('sw-users-permissions.users.user-detail.adminUsernameHelpText') : undefined"
                             required
                             :label="$t('sw-users-permissions.users.user-detail.labelUsername')"
                             @update:model-value="checkUsername"
@@ -110,7 +114,9 @@
                             class="sw-settings-user-detail__grid-password"
                             :model-value="user.password"
                             name="sw-field--user-password"
-                            :disabled="!acl.can('users_and_permissions.editor') || undefined"
+                            :disabled="!canEditCredentials || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditCredentials
+                                ? $t('sw-users-permissions.users.user-detail.credentialsOwnershipHelpText') : undefined"
                             :label="$t('sw-users-permissions.users.user-detail.labelPassword')"
                             :error="userPasswordError"
                             autocomplete="new-password"
@@ -124,7 +130,9 @@
                             name="sw-field--user-active"
                             class="sw-settings-user-detail__grid-active"
                             :label="$t('sw-users-permissions.users.user-detail.labelActive')"
-                            :disabled="isCurrentUser || !acl.can('users_and_permissions.editor') || undefined"
+                            :disabled="isCurrentUser || !canEditUserAccess || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditUserAccess
+                                ? $t('sw-users-permissions.users.user-detail.adminActiveHelpText') : undefined"
                         />
                         {% endblock %}
 
@@ -181,14 +189,14 @@
 
                         {% block sw_settings_user_detail_grid_content_timezone %}
                         <sw-single-select
-                            v-model:value="user.timeZone"
+                            :value="user.timeZone || 'UTC'"
                             name="sw-field--user-timeZone"
                             class="sw-settings-user-detail__grid-timezone"
                             :options="timezoneOptions"
-                            required
                             :label="$t('sw-users-permissions.users.user-detail.labelTimezone')"
                             :is-loading="timezoneOptions.length <= 0"
-                            :disabled="!acl.can('user.update_profile') || undefined"
+                            :disabled="!acl.can('users_and_permissions.editor') || undefined"
+                            @update:value="user.timeZone = $event || 'UTC'"
                         />
                         {% endblock %}
 
@@ -280,9 +288,16 @@
                     <template #headerRight>
                         {% block sw_settings_user_detail_grid_add_key %}
                         <mt-button
+                            v-tooltip="{
+                                message: $route.params.id
+                                    ? $t('sw-users-permissions.users.user-detail.accessKeyOwnershipHelpText')
+                                    : $t('sw-users-permissions.users.user-detail.accessKeySaveUserHelpText'),
+                                disabled: canManageAccessKeys,
+                                showOnDisabledElements: true
+                            }"
                             variant="secondary"
                             size="small"
-                            :disabled="!$route.params.id || !acl.can('users_and_permissions.editor') || undefined"
+                            :disabled="!canManageAccessKeys || undefined"
                             @click="addAccessKey"
                         >
                             {{ $t('sw-users-permissions.users.user-detail.addAccessKey') }}
@@ -307,7 +322,7 @@
                                 {% block sw_settings_user_detail_grid_columns_actions_edit %}
                                 <sw-context-menu-item
                                     class="sw-settings-user-detail__grid-context-menu-edit sw-product-list__edit-action"
-                                    :disabled="!acl.can('users_and_permissions.editor') || undefined"
+                                    :disabled="!canManageAccessKeys || undefined"
                                     @click="onShowDetailModal(item.id)"
                                 >
                                     {{ $t('sw-users-permissions.users.user-detail.contextMenuEdit') }}
@@ -317,7 +332,7 @@
                                 {% block sw_settings_user_detail_grid_columns_actions_delete %}
                                 <sw-context-menu-item
                                     class="sw-settings-user-detail__grid-context-menu-delete"
-                                    :disabled="!acl.can('users_and_permissions.editor') || undefined"
+                                    :disabled="!canManageAccessKeys || undefined"
                                     variant="danger"
                                     @click="showDeleteModal = item.id"
                                 >
@@ -343,7 +358,7 @@
 
                 {% block sw_setting_user_detail_card_mcp_allowlist %}
                 <mt-card
-                    v-if="user"
+                    v-if="user && acl.can('integration_mcp.editor')"
                     :title="$t('sw-users-permissions.users.user-detail.mcpAllowlistTitle')"
                     position-identifier="sw-users-permissions-user-detail-mcp-allowlist"
                 >
@@ -406,6 +421,7 @@
                 <mt-button
                     size="small"
                     variant="critical"
+                    :disabled="!canManageAccessKeys || undefined"
                     @click="onConfirmDelete(showDeleteModal)"
                 >
                     {{ $t('global.default.delete') }}
@@ -464,6 +480,7 @@
                 v-if="!showSecretAccessKey"
                 class="sw-settings-user-detail__secret-help-text-button sw-field"
                 variant="critical"
+                :disabled="!canManageAccessKeys || undefined"
                 :block="true"
                 @click="addAccessKey"
             >
@@ -509,7 +526,7 @@
                 <mt-button
                     size="small"
                     class="sw-settings-user-detail__save-action"
-                    :disabled="isModalLoading && !!currentIntegration.label || undefined"
+                    :disabled="!canManageAccessKeys || isModalLoading && !!currentIntegration.label || undefined"
                     variant="primary"
                     @click="onSaveIntegration"
                 >

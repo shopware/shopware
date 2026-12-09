@@ -6,7 +6,6 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
-use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
 use Shopware\Core\Content\Property\PropertyGroupDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
@@ -36,8 +35,6 @@ class CacheInvalidationSubscriberTest extends TestCase
 
     private IdsCollection $ids;
 
-    private CacheInvalidationSubscriber $cacheInvalidationSubscriber;
-
     private LoggerInterface&MockObject $logger;
 
     private BacktraceCollector&MockObject $backtraceCollector;
@@ -45,36 +42,11 @@ class CacheInvalidationSubscriberTest extends TestCase
     protected function setUp(): void
     {
         $this->ids = new IdsCollection();
-        $this->logger = $this->createMock(LoggerInterface::class);
-
-        $this->backtraceCollector = $this
-            ->getMockBuilder(BacktraceCollector::class)
-            ->onlyMethods(['collectDebugBacktrace'])
-            ->getMock();
-
-        $cacheInvalidator = new CacheInvalidator(
-            [static::createStub(TagAwareAdapterInterface::class)],
-            static::createStub(RedisInvalidatorStorage::class),
-            new EventDispatcher(),
-            $this->logger,
-            new RequestStack([new Request()]),
-            static::createStub(TagAwareAdapterInterface::class),
-            false,
-            false,
-            true,
-            $this->backtraceCollector,
-            new NativeClock(),
-        );
-
-        $this->cacheInvalidationSubscriber = new CacheInvalidationSubscriber(
-            $cacheInvalidator,
-            static::getContainer()->get(Connection::class),
-            true,
-        );
     }
 
     public function testItInvalidatesCacheIfPropertyIsDeleted(): void
     {
+        $subscriber = $this->createSubscriber();
         $this->insertDefaultPropertyGroup();
 
         $productPropertyRepository = static::getContainer()->get('product_property.repository');
@@ -110,11 +82,12 @@ class CacheInvalidationSubscriberTest extends TestCase
                 })
             );
 
-        $this->cacheInvalidationSubscriber->invalidatePropertyFilters($event);
+        $subscriber->invalidatePropertyFilters($event);
     }
 
     public function testItDoesNotInvalidateCacheIfNoPropertyIsDeleted(): void
     {
+        $subscriber = $this->createSubscriber();
         $this->backtraceCollector->expects($this->never())->method(static::anything());
 
         $this->insertDefaultPropertyGroup();
@@ -128,7 +101,7 @@ class CacheInvalidationSubscriberTest extends TestCase
         ], Context::createDefaultContext());
 
         $this->logger->expects($this->never())->method('log');
-        $this->cacheInvalidationSubscriber->invalidatePropertyFilters($event);
+        $subscriber->invalidatePropertyFilters($event);
     }
 
     public function testInvalidateMediaClearsTheDetailPagesOfTheProductsWhoseDocumentsUseTheFile(): void
@@ -165,6 +138,36 @@ class CacheInvalidationSubscriberTest extends TestCase
         static::assertSame([$this->productTag('drill')], $this->invalidatedProductTags('blue-sheet'));
     }
 
+    private function createSubscriber(): CacheInvalidationSubscriber
+    {
+        $this->logger = $this->createMock(LoggerInterface::class);
+
+        $this->backtraceCollector = $this
+            ->getMockBuilder(BacktraceCollector::class)
+            ->onlyMethods(['collectDebugBacktrace'])
+            ->getMock();
+
+        $cacheInvalidator = new CacheInvalidator(
+            [static::createStub(TagAwareAdapterInterface::class)],
+            static::createStub(RedisInvalidatorStorage::class),
+            new EventDispatcher(),
+            $this->logger,
+            new RequestStack([new Request()]),
+            static::createStub(TagAwareAdapterInterface::class),
+            false,
+            false,
+            true,
+            $this->backtraceCollector,
+            new NativeClock(),
+        );
+
+        return new CacheInvalidationSubscriber(
+            $cacheInvalidator,
+            static::getContainer()->get(Connection::class),
+            true,
+        );
+    }
+
     private function productTag(string $product): string
     {
         return ProductDetailRoute::buildName($this->ids->get($product));
@@ -182,7 +185,10 @@ class CacheInvalidationSubscriberTest extends TestCase
         });
 
         $subscriber = new CacheInvalidationSubscriber($cacheInvalidator, static::getContainer()->get(Connection::class), productStreamIndexerEnabled: true);
-        $subscriber->invalidateMedia(new MediaIndexerEvent([$this->ids->get($file)], Context::createDefaultContext(), []));
+        $event = static::getContainer()->get('media.repository')->update([
+            ['id' => $this->ids->get($file), 'fileName' => $file . '-updated'],
+        ], Context::createDefaultContext());
+        $subscriber->onMediaWritten($event);
 
         return array_values(array_filter($tags, static fn (string $tag): bool => str_starts_with($tag, 'product-')));
     }

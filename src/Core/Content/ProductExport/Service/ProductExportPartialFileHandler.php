@@ -23,7 +23,7 @@ final readonly class ProductExportPartialFileHandler
     public function writeBatch(string $partialFilePath, int $offset, string $content): void
     {
         if ($offset === 0) {
-            $this->removeBatches($partialFilePath);
+            $this->removePartialExport($partialFilePath);
         }
 
         $this->fileSystem->write(\sprintf('%s/%020d', $this->getBatchDirectory($partialFilePath), $offset), $content);
@@ -61,7 +61,7 @@ final readonly class ProductExportPartialFileHandler
             fclose($content);
         }
 
-        $this->removeBatches($partialFilePath);
+        $this->removePartialExport($partialFilePath);
     }
 
     /**
@@ -83,7 +83,7 @@ final readonly class ProductExportPartialFileHandler
         return $batchFilePaths;
     }
 
-    private function removeBatches(string $partialFilePath): void
+    private function removePartialExport(string $partialFilePath): void
     {
         $this->fileSystem->delete($partialFilePath);
         $this->fileSystem->deleteDirectory($this->getBatchDirectory($partialFilePath));

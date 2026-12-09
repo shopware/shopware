@@ -131,7 +131,7 @@ class HealthCheckControllerTest extends TestCase
             new RecordedResult(new Result('ShopId', Status::OK, 'Shop identity unchanged', true), new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC'))),
         ]);
 
-        $response = $controller->latestSystemCheckResults(new Request());
+        $response = $controller->latestSystemCheckResults();
 
         static::assertJsonStringEqualsJsonString(
             json_encode([
@@ -148,7 +148,7 @@ class HealthCheckControllerTest extends TestCase
         $this->systemChecker->expects($this->once())->method('checks')->with(['ShopId'])->willReturn([]);
         $this->systemChecker->expects($this->once())->method('latestResults')->with(['ShopId'])->willReturn([]);
 
-        $controller->latestSystemCheckResults(new Request(['checks' => ['ShopId']]));
+        $controller->latestSystemCheckResults(['ShopId']);
     }
 
     public function testRunSystemChecksQueuesTheNamedChecks(): void

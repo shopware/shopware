@@ -15,6 +15,7 @@ use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -68,16 +69,23 @@ class HealthCheckController
     }
 
     /**
+     * @param list<string>|null $checks
+     *
      * @internal
      */
-    #[Route(path: '/api/_info/system-check/latest-results', name: 'api.info.system-check.latest-results', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['GET'])]
-    public function latestSystemCheckResults(Request $request): JsonResponse
-    {
-        $names = $request->query->has('checks') ? array_values(array_map(strval(...), $request->query->all('checks'))) : null;
-
+    #[Route(
+        path: '/api/_info/system-check/latest-results',
+        name: 'api.info.system-check.latest-results',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']],
+        methods: ['GET'],
+    )]
+    public function latestSystemCheckResults(
+        #[MapQueryParameter]
+        ?array $checks = null,
+    ): JsonResponse {
         return new JsonResponse([
-            'checks' => $this->systemChecker->checks($names),
-            'results' => $this->systemChecker->latestResults($names),
+            'checks' => $this->systemChecker->checks($checks),
+            'results' => $this->systemChecker->latestResults($checks),
         ]);
     }
 
@@ -87,7 +95,12 @@ class HealthCheckController
      *
      * @internal
      */
-    #[Route(path: '/api/_action/system-check/run', name: 'api.action.system-check.run', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['POST'])]
+    #[Route(
+        path: '/api/_action/system-check/run',
+        name: 'api.action.system-check.run',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']],
+        methods: ['POST'],
+    )]
     public function runSystemChecks(Request $request): Response
     {
         $names = $request->request->has('checks') ? array_values(array_map(strval(...), $request->request->all('checks'))) : null;

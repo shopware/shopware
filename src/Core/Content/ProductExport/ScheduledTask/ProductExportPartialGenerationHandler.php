@@ -9,6 +9,7 @@ use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
+use Shopware\Core\Content\ProductExport\Service\ProductExportPartialFileHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRendererInterface;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Content\ProductExport\Struct\ProductExportResult;
@@ -44,6 +45,7 @@ final readonly class ProductExportPartialGenerationHandler
         private AbstractSalesChannelContextFactory $salesChannelContextFactory,
         private EntityRepository $productExportRepository,
         private ProductExportFileHandlerInterface $productExportFileHandler,
+        private ProductExportPartialFileHandler $partialFileHandler,
         private MessageBusInterface $messageBus,
         private ProductExportRendererInterface $productExportRender,
         private AbstractTranslator $translator,
@@ -75,11 +77,7 @@ final readonly class ProductExportPartialGenerationHandler
             return;
         }
 
-        $this->productExportFileHandler->writeProductExportContent(
-            $exportResult->getContent(),
-            $filePath,
-            $offset > 0
-        );
+        $this->partialFileHandler->writeBatch($filePath, $offset, $exportResult->getContent());
 
         if ($exportResult->hasNextBatch()) {
             $this->messageBus->dispatch(
@@ -195,18 +193,9 @@ final readonly class ProductExportPartialGenerationHandler
 
         $this->translator->resetInjection();
 
-        $writeProductExportSuccessful = $this->productExportFileHandler->finalizePartialProductExport(
-            $filePath,
-            $finalFilePath,
-            $headerContent,
-            $footerContent
-        );
+        $this->partialFileHandler->finalize($filePath, $finalFilePath, $headerContent, $footerContent);
 
         $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
-
-        if (!$writeProductExportSuccessful) {
-            return;
-        }
 
         $this->productExportRepository->update(
             [

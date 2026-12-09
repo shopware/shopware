@@ -21,6 +21,7 @@ use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenera
 use Shopware\Core\Content\ProductExport\Service\ProductExporter;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGenerator;
+use Shopware\Core\Content\ProductExport\Service\ProductExportPartialFileHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRenderer;
 use Shopware\Core\Content\ProductExport\Service\ProductExportValidator;
 use Shopware\Core\Content\ProductExport\Subscriber\AgenticCommerceProductExportProviderContextSubscriber;
@@ -84,6 +85,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
         ]);
 
+    $services->set(ProductExportPartialFileHandler::class)
+        ->args([
+            service('shopware.filesystem.private'),
+        ]);
+
     $services->set(ProductExportGenerator::class)
         ->public()
         ->args([
@@ -135,6 +141,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SalesChannelContextFactory::class),
             service('product_export.repository'),
             service(ProductExportFileHandler::class),
+            service(ProductExportPartialFileHandler::class),
             service('messenger.default_bus'),
             service(ProductExportRenderer::class),
             service(Translator::class),

@@ -19,6 +19,7 @@ inject
   repositoryFactory
 
 props
+  companyNamesRequired?: boolean  default=true
   customer: object
   editMode?: boolean  default=false
   isLoading?: boolean  default=false
@@ -35,8 +36,10 @@ data
 
 computed
   accountTypeOptions: any
+  avatarName: any
   canUseConvertCustomer: any
   canUseCustomerImitation: any
+  contactPersonRequired: any
   currentUser: any
   customerImitationWarning: any
   emailIdnFilter: any

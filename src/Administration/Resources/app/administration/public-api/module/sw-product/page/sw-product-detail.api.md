@@ -66,7 +66,7 @@ computed
   isLoading: any
   isUploadedFileRequired: any
   language: any
-  languageCriteria: any
+  languageCriteria: any  [deprecated tag:v6.8.0]
   languageRepository: any
   lengthUnit: any
   localMode: any
@@ -74,6 +74,8 @@ computed
   mediaRepository: any
   modeSettings: any
   parentProduct: any
+  parentProductBackLabel: any
+  parentProductRoute: any
   product: any
   productApiContext: any
   productCriteria: any
@@ -110,7 +112,7 @@ methods
   getAdvancedModeDefaultSetting(): any  [deprecated tag:v6.8.0]
   getAdvancedModeSetting(): Promise<any>  [deprecated tag:v6.8.0]
   getCmsPageOverrides(): any  [deprecated tag:v6.8.0]
-  getDefaultPurchasePrices(): any
+  getDefaultPurchasePrices(): any  [deprecated tag:v6.8.0]
   getDefaultSalesChannels(): Promise<any>
   getDefaultTaxRate(): any
   getDocumentVariantsSaver(): any  [private]
@@ -123,7 +125,7 @@ methods
   loadAttributeSet(): Promise<any>
   loadCurrencies(): Promise<any>
   loadDefaultFeatureSet(): Promise<any>
-  loadLanguage(newLanguageId: any): Promise<any>
+  loadLanguage(newLanguageId: any): Promise<any>  [deprecated tag:v6.8.0]
   loadParentProduct(): Promise<any>
   loadProduct(): Promise<any>
   loadState(): any
@@ -146,7 +148,7 @@ methods
   saveOnLanguageChange(): any
   savePreferenceUnits(): any
   saveProduct(): Promise<any>
-  syncVariantPriceInheritance(): any
+  syncVariantPriceInheritance(): any  [deprecated tag:v6.8.0]
   trackProductSaveEvents(productType: any, productIsNew: any, productWasActivated: any): any
   validatePrices(priceLabel: any, prices: any): any
   validateProductPrices(): any

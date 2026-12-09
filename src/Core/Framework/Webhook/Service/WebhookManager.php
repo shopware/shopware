@@ -301,7 +301,7 @@ class WebhookManager implements ResetInterface
             return $payload;
         }
 
-        return array_filter($payload, static function ($writeResult) {
+        return array_filter($payload, static function (array $writeResult) {
             return isset($writeResult['versionId']) && $writeResult['versionId'] === Defaults::LIVE_VERSION;
         });
     }

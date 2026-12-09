@@ -42,7 +42,7 @@ class ProductSortingEntity extends Entity
 
         $fields = $this->fields;
 
-        usort($fields, static fn ($a, $b) => $b['priority'] <=> $a['priority']);
+        usort($fields, static fn (array $a, array $b) => $b['priority'] <=> $a['priority']);
 
         foreach ($fields as $field) {
             $direction = mb_strtoupper((string) $field['order']) === FieldSorting::ASCENDING

@@ -83,7 +83,7 @@ class CategoryIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function (array $message) {
             return $message['caller']['name'] === 'CategoryIndexer.php';
         });
 
@@ -111,7 +111,7 @@ class CategoryIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function (array $message) {
             return $message['caller']['name'] === 'CategoryIndexer.php';
         });
 

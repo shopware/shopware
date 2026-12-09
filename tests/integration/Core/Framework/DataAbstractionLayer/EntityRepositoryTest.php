@@ -1174,7 +1174,7 @@ class EntityRepositoryTest extends TestCase
             ['id' => Uuid::fromHexToBytes($id)]
         );
         static::assertCount(7, $conditions);
-        $withParent = array_filter($conditions, static fn ($condition) => $condition['parent_id'] !== null);
+        $withParent = array_filter($conditions, static fn (array $condition) => $condition['parent_id'] !== null);
         static::assertCount(6, $withParent);
 
         $newId = Uuid::randomHex();

@@ -66,7 +66,7 @@ class RemoveCustomerTagActionTest extends TestCase
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->once())
             ->method('delete')
-            ->with(array_map(static fn ($id) => [
+            ->with(array_map(static fn (array $id) => [
                 CustomerAware::CUSTOMER_ID => $customerId,
                 'tagId' => $id['id'],
             ], $expected));

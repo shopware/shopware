@@ -50,6 +50,7 @@ In code:
 - `MapProperty` takes the scope from the `map-property` request, and `MapPropertyTest` pins that an item-scoped request is judged only against the item catalogue.
 - `InlineMappingTokenParser` reads the scope from the `item@` marker, and `InlineMappingTokenParserTest` pins that the marker changes the meaning of no token that was valid without it.
 - `StoredMappingInspectorTest` pins that an item token is judged against the item source, with or without a root source, and reported outside every repeated slot.
+- `MutationPipeline` rejects an edit that takes an element reading the current item, as `StoredMappingInspector::readsCurrentItem()` tells, out of its item source, and `MutationPipelineTest` pins which edits it rejects and admits ([item bindings](../../Mutation/docs/runners.md#item-bindings)).
 - `InlineMappableTypeValidatorTest` and `MappingConsumersTest` pin declaration exclusivity and classification.
 - See [type declarations](../../Layout/Type/docs/custom-types.md#mappable).
 

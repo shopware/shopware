@@ -80,6 +80,7 @@ class ContentSystemException extends HttpException
     public const MUTATION_PROPERTY_VALUE_REJECTED = 'CONTENT_SYSTEM__MUTATION_PROPERTY_VALUE_REJECTED';
     public const MUTATION_PROPERTY_LANGUAGE_KEY_INVALID = 'CONTENT_SYSTEM__MUTATION_PROPERTY_LANGUAGE_KEY_INVALID';
     public const MUTATION_PROPERTY_NOT_TRANSLATABLE = 'CONTENT_SYSTEM__MUTATION_PROPERTY_NOT_TRANSLATABLE';
+    public const MUTATION_ITEM_BINDING_DETACHED = 'CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED';
 
     public const LAYOUT_VERSION_CONFLICT = 'CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT';
     public const INVALID_REVISION_ID = 'CONTENT_SYSTEM__INVALID_REVISION_ID';
@@ -883,6 +884,27 @@ class ContentSystemException extends HttpException
             self::MUTATION_INVALID_WRAP_TARGETS,
             'Cannot wrap the given elements: {{ reason }}',
             ['reason' => $reason]
+        );
+    }
+
+    /**
+     * An edit would take an existing element that reads the current item out of its item source, or place new such
+     * content outside every repeated slot. Like {@see mutationCycle()}, a structural mutation error.
+     *
+     * @param string|null $itemSource null for an element the edit adds to the tree
+     * @param string|null $targetItemSource null when the edit places the element outside every repeated slot
+     */
+    public static function mutationItemBindingDetached(string $elementId, ?string $itemSource, ?string $targetItemSource): self
+    {
+        $target = $targetItemSource === null
+            ? 'outside every repeated slot'
+            : \sprintf('into a repeated slot whose current item is a "%s"', $targetItemSource);
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MUTATION_ITEM_BINDING_DETACHED,
+            'Element "{{ elementId }}" reads the current item of a repeated slot and cannot be placed {{ target }}.',
+            ['elementId' => $elementId, 'itemSource' => $itemSource, 'targetItemSource' => $targetItemSource, 'target' => $target]
         );
     }
 

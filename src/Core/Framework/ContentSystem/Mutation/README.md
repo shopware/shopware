@@ -26,7 +26,7 @@ routes decode the request draft upstream through the shared `Api/DraftLayoutDeco
 config-defective element with a `400`, so callers never see a serializer `500`.
 The pipeline itself is agnostic to whether the tree came from a request draft or a loaded `content_layout`:
 
-1. **Apply** the operation to the decoded tree.
+1. **Apply** the operation to the decoded tree, and reject an edit that takes an element reading the current item out of its repeated slot's item source ([item bindings](docs/runners.md#item-bindings)).
 2. **Scaffold** the declared default content into every empty slot of the explicit `freshlyScaffolded()` IDs via `SlotDefaultContentSeeder`, so a freshly inserted product listing brings its product card.
    The seeded elements join the fresh scaffolds and the affected set.
 3. **Seed** compatible default mappings onto the fresh scaffolds, item-scoped inside a repeated slot whose item source offers them.

@@ -231,6 +231,44 @@ final class StoredMappingInspector
         return $candidate;
     }
 
+    /**
+     * Whether the element reads the current item of a repeated slot: through an item-scoped mapping, or through an
+     * item token in an inline-mappable property, in any language entry. A malformed item token counts too, because
+     * the author still meant the current item.
+     */
+    public function readsCurrentItem(StoredElement $element): bool
+    {
+        foreach ($element->contextDefinitions->getAllConsumers() as $consumer) {
+            if ($this->mappingConsumers->isItemMapping($consumer)) {
+                return true;
+            }
+        }
+
+        if (!$this->typeRegistry->has($element->component)) {
+            return false;
+        }
+
+        $declared = $this->typeRegistry->get($element->component)->properties();
+
+        foreach ($element->properties() as $key => $value) {
+            $property = $declared[(string) $key] ?? null;
+
+            if ($property === null || !$property->inlineMappable()) {
+                continue;
+            }
+
+            foreach ($property->type()->texts($value) as ['text' => $text]) {
+                foreach ($this->tokenParser->parse($text) as $token) {
+                    if ($token->scope === ConsumerScope::Item) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     public function isInlineMappable(string $component, string $propertyKey): bool
     {
         if (!$this->typeRegistry->has($component)) {

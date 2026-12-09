@@ -1208,6 +1208,7 @@
         "addElement": "Add element",
         "addElementToSlot": "Add element to {slot}",
         "addElementNoTypeAvailable": "No registered element type is available for insertion.",
+        "itemBindingMoveBlocked": "This element shows values of the current item, so it can only be moved within a section that repeats over the same items.",
         "addElementSlotFull": "This slot holds {count} element at most. | This slot holds {count} elements at most.",
         "addElementNotAllowed": "This element cannot be inserted into the selected slot.",
         "childElementCount": "1 element | {count} elements",
@@ -1315,6 +1316,7 @@
         "unknownElementType": "This element type is no longer available. Choose an available element type.",
         "invalidStructure": "This change is not valid for the current layout structure. Review the selected elements and their positions.",
         "bindingRootSourceNotScoped": "This element is not available for this layout type. Choose a different element or preset.",
+        "itemBindingDetached": "This edit would take content that shows values of the current item out of the section that repeats over these items. Keep such content within its repeating section.",
         "generic": "The layout edit could not be applied. Review your changes or contact your administrator."
       },
       "messageSaved": "Content layout saved successfully.",

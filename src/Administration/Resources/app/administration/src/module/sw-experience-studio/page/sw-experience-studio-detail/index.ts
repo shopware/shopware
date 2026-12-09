@@ -59,7 +59,13 @@ import 'src/module/sw-experience-studio/store/experience-studio-mapping-candidat
 import 'src/module/sw-experience-studio/store/experience-studio-style-option.store';
 import { translateContentSystemText } from '../../util/content-system-translation.util';
 import { getLayoutTranslationFields, type LayoutTranslationField } from '../../util/layout-translation.util';
-import { findEnclosingItemSource, type MappingScope } from '../../util/element-mapping.util';
+import {
+    detachesItemBindings,
+    findEnclosingItemSource,
+    findSlotItemSource,
+    type MappingScope,
+} from '../../util/element-mapping.util';
+import { sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
 import template from './sw-experience-studio-detail.html.twig';
 import './sw-experience-studio-detail.scss';
 
@@ -81,6 +87,7 @@ const MUTATION_ERROR_SNIPPETS: Record<string, string> = {
     CONTENT_SYSTEM__MUTATION_CYCLE: 'sw-experience-studio.detail.mutationErrors.invalidStructure',
     CONTENT_SYSTEM__MUTATION_SLOT_REQUIRED: 'sw-experience-studio.detail.mutationErrors.invalidStructure',
     CONTENT_SYSTEM__MUTATION_INVALID_WRAP_TARGETS: 'sw-experience-studio.detail.mutationErrors.invalidStructure',
+    CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED: 'sw-experience-studio.detail.mutationErrors.itemBindingDetached',
     CONTENT_SYSTEM__INVALID_LAYOUT_STRUCTURE: 'sw-experience-studio.detail.mutationErrors.invalidStructure',
     CONTENT_SYSTEM__BINDING_ROOT_SOURCE_NOT_SCOPED: 'sw-experience-studio.detail.mutationErrors.bindingRootSourceNotScoped',
 };
@@ -2444,6 +2451,8 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         validateMoveTarget(payload: MoveElementPayload): boolean {
+            sidebarTreeDragState.dropBlockedReason = null;
+
             if (!this.layout) {
                 return false;
             }
@@ -2457,7 +2466,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             if (payload.newParentElementId === null) {
-                return true;
+                return !this.moveDetachesItemBindings(draggedElement, null, null);
             }
 
             if (!payload.newSlotName) {
@@ -2477,13 +2486,37 @@ export default Shopware.Component.wrapComponentConfig({
                 return false;
             }
 
-            return this.canInsertIntoSlot(
-                targetParentElement.component,
-                payload.newSlotName,
-                draggedElement.component,
-                targetParentElement,
-                payload.elementId,
+            return (
+                this.canInsertIntoSlot(
+                    targetParentElement.component,
+                    payload.newSlotName,
+                    draggedElement.component,
+                    targetParentElement,
+                    payload.elementId,
+                ) && !this.moveDetachesItemBindings(draggedElement, targetParentElement, payload.newSlotName)
             );
+        },
+
+        /** Also names the reason to the sidebar tree, which shows it while the drag hovers the blocked target. */
+        moveDetachesItemBindings(
+            draggedElement: ContentElementNode,
+            targetParentElement: ContentElementNode | null,
+            targetSlotName: string | null,
+        ): boolean {
+            const layoutElements = this.layout?.layout ?? [];
+            const getElementType = (component: string) => this.elementTypeStore.getByName(component);
+            const detaches = detachesItemBindings(
+                draggedElement,
+                findEnclosingItemSource(layoutElements, draggedElement.id, getElementType),
+                findSlotItemSource(layoutElements, targetParentElement, targetSlotName, getElementType),
+                getElementType,
+            );
+
+            if (detaches) {
+                sidebarTreeDragState.dropBlockedReason = 'sw-experience-studio.detail.sidebarTree.itemBindingMoveBlocked';
+            }
+
+            return detaches;
         },
 
         onElementSettingsChange(payload: { elementId: string; propertyKey: string; value: unknown }): void {

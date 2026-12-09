@@ -52,6 +52,10 @@ const mutationErrorCases: [string, string][] = [
         'sw-experience-studio.detail.mutationErrors.invalidStructure',
     ],
     [
+        'CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED',
+        'sw-experience-studio.detail.mutationErrors.itemBindingDetached',
+    ],
+    [
         'CONTENT_SYSTEM__INVALID_LAYOUT_STRUCTURE',
         'sw-experience-studio.detail.mutationErrors.invalidStructure',
     ],

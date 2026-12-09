@@ -232,6 +232,133 @@ export function findEnclosingItemSource(
 }
 
 /**
+ * Mirrors the item marker of the server's `InlineMappingTokenParser::TOKEN_PATTERN`. The editor otherwise takes a
+ * token's scope from the server's parse result, which exists only for the text being edited. This scan also counts
+ * tokens the parser ignores, such as tokens inside markup, so it may block a move the server would allow, never the
+ * reverse.
+ */
+const INLINE_ITEM_TOKEN_PATTERN = /\{\{\s*map:item@[^{}]*?\s*\}\}/;
+
+function containsInlineItemToken(value: unknown): boolean {
+    if (typeof value === 'string') {
+        return INLINE_ITEM_TOKEN_PATTERN.test(value);
+    }
+
+    // A translatable property stores its text per language ID.
+    if (typeof value === 'object' && value !== null) {
+        return Object.values(value).some((text) => typeof text === 'string' && INLINE_ITEM_TOKEN_PATTERN.test(text));
+    }
+
+    return false;
+}
+
+/**
+ * Whether the element itself, not its subtree, resolves anything against the current item of its repeated slot:
+ * an item-scoped mapping, or an item token in an inline-mappable property.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function hasItemBinding(
+    element: ContentElementNode,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): boolean {
+    if (
+        Object.values(element.acceptsContext ?? {}).some(
+            (consumer) => isMappingConsumer(consumer) && consumer.scope === 'item',
+        )
+    ) {
+        return true;
+    }
+
+    const declaredProperties = getElementType(element.component)?.properties ?? {};
+
+    return Object.entries(element.properties ?? {}).some(
+        ([
+            propertyKey,
+            value,
+        ]) => {
+            const property = declaredProperties[propertyKey];
+
+            return property !== undefined && isInlineMappableProperty(property) && containsInlineItemToken(value);
+        },
+    );
+}
+
+// SYNC-WITH: src/Core/Framework/ContentSystem/Mutation/MutationPipeline.php rejectDetachedItemBindings() rejects such a move with CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED.
+/**
+ * Whether moving `movedElement` from `currentItemSource` into a slot offering `targetItemSource` takes an item binding
+ * in its subtree away from the item source it resolves against: the binding's element would then sit in no repeated
+ * slot or in one repeating other items. A binding outside any repeated slot is not detached, as it resolves nothing
+ * yet, and a repeated slot inside the moved subtree keeps offering its own items.
+ *
+ * @param currentItemSource the item source of the slot the element sits in, see `findEnclosingItemSource`
+ * @param targetItemSource the item source of the target slot, see `findSlotItemSource`
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function detachesItemBindings(
+    movedElement: ContentElementNode,
+    currentItemSource: string | null,
+    targetItemSource: string | null,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): boolean {
+    if (
+        currentItemSource !== null &&
+        currentItemSource !== targetItemSource &&
+        hasItemBinding(movedElement, getElementType)
+    ) {
+        return true;
+    }
+
+    const declaredSlots = getElementType(movedElement.component)?.slots ?? [];
+
+    return Object.entries(movedElement.slots ?? {}).some(
+        ([
+            slotName,
+            children,
+        ]) => {
+            const repeatedItemSource = declaredSlots.find((slot) => slot.name === slotName)?.repeat?.as;
+
+            return children.some((child) =>
+                detachesItemBindings(
+                    child,
+                    repeatedItemSource ?? currentItemSource,
+                    repeatedItemSource ?? targetItemSource,
+                    getElementType,
+                ),
+            );
+        },
+    );
+}
+
+/**
+ * Names the item source an element placed into `slotName` of `parentElement` would see: the slot's own `repeat.as`,
+ * else the item source enclosing the parent.
+ *
+ * @returns null for the layout root, which a null `parentElement` stands for, and outside any repeated slot
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function findSlotItemSource(
+    roots: ContentElementNode[],
+    parentElement: ContentElementNode | null,
+    slotName: string | null,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): string | null {
+    if (parentElement === null) {
+        return null;
+    }
+
+    const repeatedItemSource = getElementType(parentElement.component)?.slots.find((slot) => slot.name === slotName)?.repeat
+        ?.as;
+
+    return repeatedItemSource ?? findEnclosingItemSource(roots, parentElement.id, getElementType);
+}
+
+/**
  * Narrows the catalogue to the candidates whose value can fill `property`.
  *
  * `contextTypes` and `compatibleTypes` are supplied by the server. The latter is computed by the same compatibility

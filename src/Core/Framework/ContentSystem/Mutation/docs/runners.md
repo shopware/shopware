@@ -9,7 +9,7 @@ The things that run an operation: `MutationPipeline`, the stateless runner over 
 
 `run(LayoutMutation $mutation, StoredTree $tree, ?array $rootContext): MutationResult` operates on an already-decoded tree:
 
-1. Apply the mutation.
+1. Apply the mutation, then reject an edit that takes an element reading the current item out of its item source ([item bindings](#item-bindings)).
 2. Seed the declared default content into the empty slots of its explicit `freshlyScaffolded()` IDs ([default slot content](#default-slot-content)).
 3. Seed compatible default mappings on those IDs and on every element step 2 seeded.
 4. Diagnose the whole new tree, passing the source from `StoredTree::$rootSource`.
@@ -24,6 +24,18 @@ no consumer, so the common case stays at one analysis pass. A response never car
 mirroring.
 
 `$rootContext` is the bound source's root context (`list<ProvidedContext>`). `null` skips ordinary binding checks; explicit inline tokens can still report a missing bound source. See [mapping checks](../../Diagnostics/README.md#mapping-checks).
+
+### Item bindings
+
+An element reads the current item when it carries an item-scoped mapping or an item token in an inline-mappable text, as `StoredMappingInspector::readsCurrentItem()` decides.
+After the edit, every such element must still sit in a repeated slot with the item source it had before, as `RepeatedSlotResolver::itemSources()` names it.
+An element new to the tree, such as attached content, had no item source before and must only land inside some repeated slot.
+Attaching it into a repeated slot with a different item source, or with bindings the target's item catalogue does not offer, is left to diagnostics and the write gate.
+An element that already sat outside every repeated slot is exempt, so an edit can bring it back; a duplicate of it is new and is rejected.
+Otherwise the pipeline throws `mutationItemBindingDetached` (`CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED`, 400) before any seeding, so no edit takes an existing binding out of its item source.
+`ReplaceElement` drops the item-scoped mappings its type swap breaks before this check runs ([replace-element](replace-element.md)), so only an item token in its kept subtree can still reject a replace.
+The Administration blocks the same drops in the sidebar tree, see `util/element-mapping.util.ts`.
+`MutationPipelineTest` pins the rejected and the admitted edits.
 
 ## PersistedLayoutMutator
 

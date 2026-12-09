@@ -36,6 +36,7 @@ Carried descendants keep their root-scoped mapping consumers, and their problems
 A carried descendant loses an item-scoped mapping that is no longer valid, because the new type may repeat other slots than the old one, so the item source above the descendant can change or vanish; each such key is reported as dropped wiring like a key of the replacement.
 `droppedWiring()` lists keys only, de-duplicated across elements, so such a key names no element: it may belong to the replacement or to any kept descendant, and a caller re-wiring it has to find the element by its mappings.
 A finding is removed only from the element it names, so a descendant's finding never removes a same-named consumer from the replacement.
+An item token in a carried descendant stays authored text, and the pipeline rejects a replace that would take it out of its item source ([item bindings](runners.md#item-bindings)).
 
 ## The default overlay
 

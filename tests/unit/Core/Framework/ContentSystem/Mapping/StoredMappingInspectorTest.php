@@ -513,6 +513,45 @@ class StoredMappingInspectorTest extends TestCase
         static::assertSame('element-1', $problems[0]->elementId);
     }
 
+    #[DataProvider('currentItemReaderProvider')]
+    #[TestDox('tells $_dataName')]
+    public function testReadsCurrentItem(StoredElement $element, ContentSystemElementTypeSpecification $type, bool $expected): void
+    {
+        static::assertSame($expected, $this->inspector($type)->readsCurrentItem($element));
+    }
+
+    /**
+     * @return iterable<string, array{StoredElement, ContentSystemElementTypeSpecification, bool}>
+     */
+    public static function currentItemReaderProvider(): iterable
+    {
+        $inlineText = ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
+            ->primitive('text', 'string', translatable: true, inlineMappable: true)
+            ->build();
+        $literalText = ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
+            ->primitive('text', 'string')
+            ->build();
+        $mapped = static fn (ConsumerScope $scope): StoredElement => new StoredElement(
+            id: 'element-1',
+            component: 'Sw:Content:Text',
+            contextDefinitions: new ContextDefinitions(consumers: [
+                'text' => new ContextConsumer(type: ContextType::Single, required: false, scope: $scope, source: MappingSourceReference::fromRootPath(self::CATEGORY_NAME_PATH)),
+            ]),
+        );
+        $texts = static fn (mixed $text, string $component = 'Sw:Content:Text'): StoredElement => new StoredElement(
+            id: 'element-1',
+            component: $component,
+            properties: ['text' => \is_array($text) ? StoredValue::ofMap(array_map(StoredValue::ofString(...), $text)) : StoredValue::ofString($text), 'undeclared' => StoredValue::ofString('{{map:item@product.name}}')],
+        );
+
+        yield 'an item-scoped mapping as a reader of the current item' => [$mapped(ConsumerScope::Item), $literalText, true];
+        yield 'a root-scoped mapping as no reader of the current item' => [$mapped(ConsumerScope::Root), $literalText, false];
+        yield 'an item token in a foreign language entry as a reader of the current item' => [$texts([Defaults::LANGUAGE_SYSTEM => 'Buy {{map:category.name}}', 'b7d2554b0ce847cd82f3ac9bd1c0dfca' => 'Kauf {{map:item@product.name}}']), $inlineText, true];
+        yield 'a root token as no reader of the current item' => [$texts('Buy {{map:category.name}}'), $inlineText, false];
+        yield 'item token text in a property without inline mapping as literal text' => [$texts('{{map:item@product.name}}'), $literalText, false];
+        yield 'an unregistered component as no reader of the current item' => [$texts('{{map:item@product.name}}', 'Sw:Unknown'), $inlineText, false];
+    }
+
     public function testRejectsAnItemMappingTheItemSourceDoesNotOffer(): void
     {
         $listing = $this->listing('card', [$this->elementMapping('category.missing', onto: 'text', scope: ConsumerScope::Item)]);

@@ -7,7 +7,7 @@ import { getInlineMappingLabel } from '../../util/element-mapping.util';
 import { countPendingMovesInto, type PendingElementOperation } from '../../util/pending-element-operation.util';
 import { getRepeatedSlotCollectionTitle, translateContentSystemText } from '../../util/content-system-translation.util';
 import { walkContentElements } from '../../util/content-element.util';
-import { announceHoveredDropZones, sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
+import { announceHoveredDropZones, clearDropTarget, sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
 import type { ExperienceStudioElementTypeStore } from '../../store/experience-studio-element-type.store';
 
 import template from './sw-experience-studio-sidebar-tree-node.html.twig';
@@ -515,7 +515,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.cancelDragHoverExpand();
             sidebarTreeDragState.isActive = false;
             sidebarTreeDragState.draggedElementId = null;
-            sidebarTreeDragState.isOverTargetWithoutEffect = false;
+            clearDropTarget();
         },
 
         dragConfig() {
@@ -582,7 +582,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         onDragLeaveTarget(): void {
             this.cancelDragHoverExpand();
-            sidebarTreeDragState.isOverTargetWithoutEffect = false;
+            clearDropTarget();
         },
 
         movesWithoutEffect(dragData: { elementId: string }, dropData: Omit<MoveElementPayload, 'elementId'>): boolean {

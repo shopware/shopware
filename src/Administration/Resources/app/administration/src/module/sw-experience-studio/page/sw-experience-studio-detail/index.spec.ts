@@ -458,6 +458,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
                 ],
             },
             canInsertIntoSlot: () => true,
+            moveDetachesItemBindings: () => false,
         };
 
         expect(

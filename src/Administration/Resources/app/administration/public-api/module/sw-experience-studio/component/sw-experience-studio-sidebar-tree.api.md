@@ -35,6 +35,7 @@ emits
 
 computed
   allowEdit: boolean  [private]
+  dropBlockedReason: string  [private]
   hasElements: boolean  [private]
   isOverDropTargetWithoutEffect: boolean  [private]
   layoutElements: ContentElementNode[]  [private]
@@ -57,5 +58,6 @@ blocks
     sw_experience_studio_sidebar_tree_content  [private]
       sw_experience_studio_sidebar_tree_nodes  [private]
       sw_experience_studio_sidebar_tree_root_drop_zone  [private]
+    sw_experience_studio_sidebar_tree_drop_blocked_reason  [private]
     sw_experience_studio_sidebar_tree_header  [private]
 ```

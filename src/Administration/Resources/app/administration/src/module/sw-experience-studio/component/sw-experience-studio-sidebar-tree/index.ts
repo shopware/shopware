@@ -112,6 +112,10 @@ export default Shopware.Component.wrapComponentConfig({
         isOverDropTargetWithoutEffect(): boolean {
             return sidebarTreeDragState.isOverTargetWithoutEffect;
         },
+
+        dropBlockedReason(): string {
+            return sidebarTreeDragState.dropBlockedReason ? this.$t(sidebarTreeDragState.dropBlockedReason) : '';
+        },
     },
 
     methods: {

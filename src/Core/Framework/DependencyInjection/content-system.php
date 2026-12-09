@@ -976,6 +976,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContextConsumerMirror::class),
             service(DefaultMappingSeeder::class),
             service(SlotDefaultContentSeeder::class),
+            service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
     $services->set(SlotDefaultContentSeeder::class)
         ->args([

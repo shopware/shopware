@@ -79,6 +79,29 @@ class ContentSystemExceptionTest extends TestCase
         static::assertFalse(ContentSystemException::isClientDefect($exception));
     }
 
+    #[TestDox('rejects an edit taking an item binding out of its item source as a 400 naming the target')]
+    public function testMutationItemBindingDetached(): void
+    {
+        $outside = ContentSystemException::mutationItemBindingDetached('card', 'product', null);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $outside->getStatusCode());
+        static::assertSame(ContentSystemException::MUTATION_ITEM_BINDING_DETACHED, $outside->getErrorCode());
+        static::assertSame(
+            'Element "card" reads the current item of a repeated slot and cannot be placed outside every repeated slot.',
+            $outside->getMessage(),
+        );
+        static::assertSame('product', $outside->getParameters()['itemSource']);
+        static::assertNull($outside->getParameters()['targetItemSource']);
+        static::assertFalse(ContentSystemException::isClientDefect($outside));
+
+        $elsewhere = ContentSystemException::mutationItemBindingDetached('card', 'product', 'category');
+
+        static::assertSame(
+            'Element "card" reads the current item of a repeated slot and cannot be placed into a repeated slot whose current item is a "category".',
+            $elsewhere->getMessage(),
+        );
+    }
+
     #[TestDox('renders the declared type and the actual shape into the whole translation-shape message')]
     public function testTranslationShapeInvalidRendersTheWholeMessage(): void
     {

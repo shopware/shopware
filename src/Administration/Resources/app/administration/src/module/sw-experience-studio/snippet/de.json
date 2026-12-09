@@ -1208,6 +1208,7 @@
         "addElement": "Element hinzufügen",
         "addElementToSlot": "Element zu {slot} hinzufügen",
         "addElementNoTypeAvailable": "Es ist kein registrierter Elementtyp zum Einfügen verfügbar.",
+        "itemBindingMoveBlocked": "Dieses Element zeigt Werte des aktuellen Eintrags, daher kannst Du es nur innerhalb eines Bereichs verschieben, der sich über dieselben Einträge wiederholt.",
         "addElementSlotFull": "In diesen Slot passt höchstens {count} Element. | In diesen Slot passen höchstens {count} Elemente.",
         "addElementNotAllowed": "Dieses Element kann nicht in den ausgewählten Slot eingefügt werden.",
         "childElementCount": "1 Element | {count} Elemente",
@@ -1315,6 +1316,7 @@
         "unknownElementType": "Dieser Elementtyp ist nicht mehr verfügbar. Wähle einen verfügbaren Elementtyp.",
         "invalidStructure": "Diese Änderung ist für die aktuelle Layout-Struktur nicht gültig. Prüfe die gewählten Elemente und ihre Positionen.",
         "bindingRootSourceNotScoped": "Dieses Element ist für diesen Layout-Typ nicht verfügbar. Wähle ein anderes Element oder eine andere Vorlage.",
+        "itemBindingDetached": "Diese Änderung würde Inhalte, die Werte des aktuellen Eintrags zeigen, aus dem Bereich nehmen, der sich über diese Einträge wiederholt. Lass solche Inhalte in ihrem sich wiederholenden Bereich.",
         "generic": "Die Layout-Änderung konnte nicht angewendet werden. Prüfe Deine Änderungen oder wende Dich an Deine Administration."
       },
       "messageSaved": "Inhaltslayout erfolgreich gespeichert.",

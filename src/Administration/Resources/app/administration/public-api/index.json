@@ -5506,6 +5506,7 @@
             "blocks": [
                 "sw_experience_studio_sidebar_tree",
                 "sw_experience_studio_sidebar_tree_content",
+                "sw_experience_studio_sidebar_tree_drop_blocked_reason",
                 "sw_experience_studio_sidebar_tree_header",
                 "sw_experience_studio_sidebar_tree_nodes",
                 "sw_experience_studio_sidebar_tree_root_drop_zone"

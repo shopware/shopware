@@ -179,6 +179,7 @@ methods
   loadMappingCandidates(): Promise<void>  [private]
   loadPreviewLanguageContext(salesChannelId: string | null): Promise<ExperienceStudioDetailState['previewLanguageContext']>  [private]
   loadStyleOptions(): Promise<void>  [private]
+  moveDetachesItemBindings(draggedElement: ContentElementNode, targetParentElement: ContentElementNode | null, targetSlotName: string | null): boolean  [private]
   normalizeMoveIndex(layout: ContentElementNode[], payload: MoveElementPayload): number | null  [private]
   notifyMutationError(codes: string[]): void  [private]
   notifyWorkspaceSaveError(): void  [private]

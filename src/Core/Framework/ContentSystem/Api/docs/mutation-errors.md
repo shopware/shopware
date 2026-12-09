@@ -15,6 +15,7 @@ A resolvability problem (an unresolved required property, a broken context chain
 | Inline token scanning or path validation fails in the regular-expression engine | 500 | `inlineMappingParsingFailed` (`CONTENT_SYSTEM__INLINE_MAPPING_PARSING_FAILED`); the request aborts instead of returning incomplete diagnostics |
 | A referenced element id is not in the layout                                                             | 400  | `mutationTargetNotFound`                          |
 | Moving an element into itself or a descendant                                                            | 400  | `mutationCycle`                                   |
+| An edit would take an element that reads the current item (an item-scoped mapping or an item token) out of every repeated slot or into one repeating another item source, or would place new such content outside every repeated slot | 400 | `mutationItemBindingDetached` (`CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED`), see [item bindings](../../Mutation/docs/runners.md#item-bindings) |
 | Inserting into a parent, moving under a different parent, or wrapping, without naming the target slot    | 400  | `mutationSlotRequired`                            |
 | Wrap targets are empty, or not in one container (must be siblings in a single slot, or all root-level)   | 400  | `mutationInvalidWrapTargets`                      |
 | `type` / `newType` / `containerType` is not a registered element type                                    | 400  | `mutationUnknownType`                             |
@@ -39,4 +40,4 @@ The authored-input limit above is an actual throwing validation failure. Runtime
 
 Runtime definition failures also include invalid filenames and binding canonicalization/type errors (500 with their specific codes). Preset-loading operations additionally expose preset load and validation errors. See [definition-load errors](../../docs/definition-load-errors.md) for the code/status mapping and app-install distinction.
 
-The mutation-structural codes above (`mutationTargetNotFound`, `mutationCycle`, `mutationSlotRequired`, `mutationInvalidWrapTargets`, `mutationUnknownType`) and the `mutationProperty*` codes are not client defects. See [Client-Defect Error Codes](../../docs/client-defect-codes.md).
+The mutation-structural codes above (`mutationTargetNotFound`, `mutationCycle`, `mutationItemBindingDetached`, `mutationSlotRequired`, `mutationInvalidWrapTargets`, `mutationUnknownType`) and the `mutationProperty*` codes are not client defects. See [Client-Defect Error Codes](../../docs/client-defect-codes.md).

@@ -37,6 +37,8 @@ slot; a move under a different parent requires `$newSlot` (`mutationSlotRequired
 counts the siblings that remain after removal, not their original positions. `spliceList` then clamps a
 null/negative/out-of-range index to append.
 
+A move that takes an element reading the current item out of its repeated slot's item source is rejected by the pipeline with `mutationItemBindingDetached`, see [item bindings](runners.md#item-bindings).
+
 ## ReplaceElement
 
 Swaps an element's component to a new type, keeping the same id. Carry-over rules, the default overlay, and its
@@ -71,6 +73,7 @@ data requirement keys plus accepted-context keys, de-duplicated, via `droppedWir
 The container's provided context is not in that set, so it is never a `droppedWiring` entry.
 A hoisted descendant that depended on it gets a `ViolationCode::BrokenRequiredChain` binding violation when a source
 is bound.
+Unwrapping a repeating container whose content reads the current item is rejected by the pipeline with `mutationItemBindingDetached`, see [item bindings](runners.md#item-bindings).
 
 ## AttachElement
 
@@ -86,6 +89,7 @@ No caller-supplied id is placed.
 The server-issued ids come back in `affected = subtreeIds($clone)`, and `created` carries the same full new-id set: every node in the spliced subtree is new to the layout.
 Placement mirrors `Op/InsertElement` (slot required with a parent → `mutationSlotRequired`; parent must exist → `mutationTargetNotFound`).
 Detaches nothing: `orphaned`/`droppedWiring`/`droppedProperties` stay empty.
+Attached content that reads the current item must land inside a repeated slot, else the pipeline rejects it with `mutationItemBindingDetached` ([item bindings](runners.md#item-bindings)).
 
 Ordinary attachment preserves authored mapping state, including a selected entity and deliberate unmapping. New IDs appear in `created()` but not `freshlyScaffolded()`, so mapping defaults and mirrored consumers are not recreated. Preset insertion passes the internal `isNewScaffold: true` option to initialize newly inserted content.
 

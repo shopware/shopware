@@ -12,7 +12,20 @@ export const sidebarTreeDragState = reactive({
     draggedElementId: null as string | null,
     /** The hovered drop target would leave the dragged element where it is, so it shows neither as valid nor as forbidden. */
     isOverTargetWithoutEffect: false,
+    /** Snippet key explaining why the hovered drop target rejects the drop, when the page's move validation names one. */
+    dropBlockedReason: null as string | null,
 });
+
+/**
+ * Forgets what was known about the drop target the drag hovered.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function clearDropTarget(): void {
+    sidebarTreeDragState.isOverTargetWithoutEffect = false;
+    sidebarTreeDragState.dropBlockedReason = null;
+}
 
 /**
  * Announces the drop zone the pointer already rests on when a drag starts. The drag directive learns of a drop zone

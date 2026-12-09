@@ -45,4 +45,9 @@ blocks
     sw_settings_state_machine_state_list_grid
       sw_settings_state_machine_state_list_grid_actions
         sw_settings_state_machine_state_list_grid_actions_edit  [scope: item]
+
+position-ids
+  sw-settings-state-machine-state-list  card  host=mt-card  block=sw_settings_state_machine_state_list
+  sw-settings-state-machine-state-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_state_list
+  sw-settings-state-machine-state-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_state_list
 ```

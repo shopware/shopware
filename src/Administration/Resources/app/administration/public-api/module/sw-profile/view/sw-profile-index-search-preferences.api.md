@@ -52,4 +52,15 @@ blocks
           sw_profile_index_search_preferences_searchable_elements_button_deselect
           sw_profile_index_search_preferences_searchable_elements_button_reset
           sw_profile_index_search_preferences_searchable_elements_button_select
+
+position-ids
+  sw-card-elasticsearch-enabled  card  host=mt-card  block=sw_profile_index_search_preferences
+  sw-card-elasticsearch-enabled__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_search_preferences
+  sw-card-elasticsearch-enabled__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_search_preferences
+  sw-profile-index-search-preferences  card  host=mt-card  block=sw_profile_index_search_preferences_searchable_elements
+  sw-profile-index-search-preferences-search-behavior  card  host=mt-card  block=sw_profile_index_search_preferences_search_behavior
+  sw-profile-index-search-preferences-search-behavior__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_search_preferences_search_behavior
+  sw-profile-index-search-preferences-search-behavior__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_search_preferences_search_behavior
+  sw-profile-index-search-preferences__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_search_preferences_searchable_elements
+  sw-profile-index-search-preferences__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_search_preferences_searchable_elements
 ```

@@ -829,6 +829,36 @@ class SearchCasesTest extends TestCase
         static::assertSame('phrase', $ids->getKey($firstId), print_r($result->getData(), true));
     }
 
+    #[DataProvider('phraseWithSplitWordProvider')]
+    public function testPhraseBoostAppliesWhenAQueryWordSplitsIntoDroppedParts(string $term, string $phraseName, string $scatteredName): void
+    {
+        $ids = new IdsCollection();
+
+        $this->clearElasticsearch();
+        static::getContainer()->get(Connection::class)->executeStatement('DELETE FROM product');
+        static::getContainer()->get('product.repository')->create([
+            self::product($ids, 'phrase', 'DE-SPLIT-1', $phraseName),
+            self::product($ids, 'scattered', 'DE-SPLIT-2', $scatteredName),
+        ], Context::createDefaultContext());
+
+        $this->setSearchConfiguration(true, ['name']);
+        $this->setSearchScores(['name' => 700]);
+
+        $this->indexElasticSearch();
+
+        $scores = $this->scoresByKey($ids, $term);
+
+        static::assertArrayHasKey('phrase', $scores, print_r($scores, true));
+        static::assertArrayHasKey('scattered', $scores, print_r($scores, true));
+        static::assertGreaterThan($scores['scattered'], $scores['phrase'], print_r($scores, true));
+    }
+
+    public static function phraseWithSplitWordProvider(): \Generator
+    {
+        yield 'word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
+        yield 'word with a stop-word part' => ['and/or switch', 'Relay and/or Switch Box', 'Switch Relay Box and/or'];
+    }
+
     protected function getDiContainer(): ContainerInterface
     {
         return static::getContainer();

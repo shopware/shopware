@@ -781,10 +781,9 @@ class InvoiceRendererTest extends TestCase
         );
 
         $content = $rendered->getSuccess()[$orderId]->getContent();
-        $usesShippingAddress = Feature::isActive('v6.8.0.0');
-        $shouldDisplayVatId = $usesShippingAddress
-            ? $shippingCompanyTaxEnabled && $shippingCountryIsEu
-            : $billingCompanyTaxEnabled && $billingCountryIsConfigured;
+        $isIntraCommunityDelivery = $shippingCompanyTaxEnabled && $shippingCountryIsEu;
+        $shouldDisplayVatId = $isIntraCommunityDelivery
+            || (!Feature::isActive('v6.8.0.0') && $billingCompanyTaxEnabled && $billingCountryIsConfigured);
 
         if ($shouldDisplayVatId) {
             static::assertStringContainsString('VAT Reg.No: NL123456789B01', $content);
@@ -925,13 +924,8 @@ class InvoiceRendererTest extends TestCase
 
         if ($shouldDisplay) {
             static::assertStringContainsString('Intra-community delivery (EU)', $data[$orderId]->getContent());
-            if (Feature::isActive('v6.8.0.0')) {
-                static::assertStringContainsString("VAT Reg.No: $vatNumber", $data[$orderId]->getContent());
-                static::assertStringNotContainsString('Incl. VAT', $data[$orderId]->getContent());
-            } else {
-                static::assertStringNotContainsString('VAT Reg.No:', $data[$orderId]->getContent());
-                static::assertStringNotContainsString('Incl. VAT', $data[$orderId]->getContent());
-            }
+            static::assertStringContainsString("VAT Reg.No: $vatNumber", $data[$orderId]->getContent());
+            static::assertStringNotContainsString('Incl. VAT', $data[$orderId]->getContent());
         } else {
             static::assertStringNotContainsString('Intra-community delivery (EU)', $data[$orderId]->getContent());
             static::assertStringNotContainsString('VAT Reg.No:', $data[$orderId]->getContent());

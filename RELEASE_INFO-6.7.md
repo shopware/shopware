@@ -198,7 +198,7 @@ For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
 - A VAT ID of any other EU member state is exempt.
 - A delivery within the shop owner's country is never exempt.
 - A customer with a VAT ID of the shop owner's country is not exempt and is taxed with the tax rules of the shop owner's country instead of the delivery country.
-- Invoices, cancellation invoices and credit notes print the intra-community delivery note for exactly the orders the cart exempted.
+- Invoices, cancellation invoices and credit notes print the intra-community delivery note for exactly the orders the cart exempted, together with the customer's VAT ID, also with *Display customer VAT ID* off.
 - Their ZUGFeRD and XRechnung XML uses VAT category `K` with the exemption reason code `VATEX-EU-IC` and the text "Intra-community supply", and contains the customer's VAT ID and the delivery address, also with the *"intra-Community delivery" label* setting off.
   The XML keeps VAT category `Z` as before if the document settings have no *VAT-ID*, if none of the VAT IDs saved on the order is a VAT ID of an EU member state with its country code in front, or if the shipping address has no zip code.
 

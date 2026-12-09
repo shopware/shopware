@@ -17,22 +17,16 @@ use Shopware\Core\Framework\Util\Hasher;
  * @internal
  *
  * Avoids repeatedly unserializing identical opted-in payloads within entity reads.
- *
- * The first decode creates a pristine template and returns an independent hydration
- * copy. Later decodes reuse the template while earlier copies still own callbacks
- * bound to its entry. Returning independent wrappers preserves mutation isolation;
- * sharing array storage through PHP's copy-on-write handling avoids eager deep copies.
- *
- * The lookup stores payload hashes, byte lengths and weak entries rather than full
- * serialized strings or strong template references. Entries remove themselves when
- * their last owning callback is discarded, avoiding entry limits, lazy pruning and
- * request-reset state. Values that do not opt in, or decline copying, are unserialized
- * normally. A lookup hit whose copy is declined must also return a fresh value.
+ * Returns independent wrappers whose template lifetime is driven by hydrated copies.
  */
 #[Package('framework')]
 class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
 {
     /**
+     * Payload hashes avoid retaining full serialized strings as keys. Weak entries
+     * remove themselves when their final owning callback is discarded, avoiding
+     * entry limits, periodic pruning and request-reset state.
+     *
      * @var array<string, \WeakReference<HydrationCacheEntry>>
      */
     private array $memoized = [];
@@ -61,6 +55,7 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
 
         $entry = ($this->memoized[$key] ?? null)?->get();
         if ($entry !== null && $entry->bytes === $bytes) {
+            // A declined copy must fall back to a fresh value, never the mutable template.
             return $entry->copy() ?? $this->unserialize($value);
         }
 
@@ -69,6 +64,8 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
             return $decoded;
         }
 
+        // Keep the first decoded object pristine; independent wrappers can share its array
+        // storage through copy-on-write while earlier copies still own the entry's callbacks.
         $entry = new HydrationCacheEntry($decoded, $bytes, $this->memoized, $key);
 
         return $entry->copy() ?? $decoded;

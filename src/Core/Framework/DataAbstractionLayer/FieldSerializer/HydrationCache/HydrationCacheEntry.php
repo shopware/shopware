@@ -7,23 +7,17 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * Owns one pristine template for as long as hydrated copies still need it.
- *
- * The serializer's lookup contains only WeakReferences to entries. Each copy owns
- * a callback bound to this entry, which strongly owns the deserialized source.
- * When the final copy releases or destroys its callback, this entry is destroyed
- * and removes its lookup slot immediately. There is no strong reference cycle,
- * so cleanup does not need garbage collection, periodic pruning or request resets.
- *
- * The lookup array is retained by reference, not the serializer service itself;
- * copies may outlive that service without retaining it. Destructor cleanup checks
- * the exact WeakReference identity so an older entry cannot remove a newer entry
- * that has replaced it under the same key.
+ * Owns a pristine template for as long as hydrated copies need it.
+ * Copy ownership drives template lifetime and immediate lookup cleanup.
  */
 #[Package('framework')]
 final class HydrationCacheEntry
 {
     /**
+     * Retain the lookup array by reference rather than the serializer service, so
+     * copies can outlive that service without retaining it. Entries are weakly held
+     * by this array, avoiding a strong reference cycle back to this entry.
+     *
      * @var array<string, \WeakReference<self>>
      */
     private array $memoized;
@@ -49,6 +43,7 @@ final class HydrationCacheEntry
 
     public function __destruct()
     {
+        // An older entry must not remove a replacement stored under the same key.
         if (($this->memoized[$this->key] ?? null) === $this->reference) {
             unset($this->memoized[$this->key]);
         }
@@ -56,6 +51,8 @@ final class HydrationCacheEntry
 
     public function copy(): ?HydrationCopyInterface
     {
+        // Each bound callback strongly owns this entry and its template. Discarding
+        // the final callback destroys the entry without GC, pruning or request resets.
         return $this->source->copyForHydration($this->release(...));
     }
 

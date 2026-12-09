@@ -9,34 +9,16 @@ use Symfony\Component\VarExporter\Hydrator;
 /**
  * @internal
  *
- * Creates independent struct wrappers around a pristine hydration template.
- * Assigning array properties to a new wrapper shares their storage through PHP's
- * copy-on-write handling: writing to one wrapper separates the affected arrays,
- * while read-only wrappers continue sharing their underlying data.
- * Using Struct's normal deep clone here would eagerly copy those arrays instead.
- *
- * This contract requires scalar, enum or array state. PHP does not copy mutable
- * objects nested inside arrays on write, so those arrays must not contain mutable
- * objects. The standard Struct extensions are the exception: they are deep-cloned
- * for each wrapper. Other object-valued properties cause copying to be declined.
- * Explicit references to mutable values inside arrays also bypass copy-on-write
- * isolation and must not be used by implementations of this contract.
- * Nested arrays are not scanned on every copy; their contents are part of the opt-in contract.
- *
- * The callback keeps the cache entry and its pristine template alive while copies
- * use their data. Every assign()/assignRecursive() discards that ownership before
- * mutation, allowing the last modified copy to free the pristine template instead
- * of retaining both its old data and its modified data for the rest of its lifetime.
- * Custom mutators must call releaseHydrationSource() before changing state too.
- *
- * Copying bypasses constructors, setters and clone hooks, while preserving concrete
- * types and private/readonly properties. Descendants inherit this contract and can
- * override copyForHydration() to return null when their state needs different handling.
+ * Creates independent hydration wrappers that share array data through PHP's copy-on-write handling.
+ * Owns the lifecycle hooks that release pristine templates when copies no longer need them.
  */
 #[Package('framework')]
 abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterface
 {
     /**
+     * The bound callback keeps the cache entry and pristine template alive while
+     * this copy uses shared data; the serializer's lookup itself is weak.
+     *
      * @var \Closure(HydrationCopyInterface): void|null
      */
     private ?\Closure $releaseHydrationSource = null;
@@ -67,21 +49,26 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
     }
 
     /**
-     * Copy native property state rather than a subclass's custom serialized format.
-     * Hydration preserves private and readonly properties without constructors or
-     * the deep-clone hooks that would defeat array sharing.
+     * Requires scalar, enum or array state, with Struct extensions handled separately.
+     * Descendants inherit this contract and can return null if their state needs different handling.
      */
     public function copyForHydration(\Closure $releaseHydrationSource): ?static
     {
+        // Use native property state, not a descendant's custom serialized representation.
         $properties = self::__serialize();
+        // Sharing object-valued properties would share mutations; enums are immutable.
+        // Nested arrays must also avoid mutable objects/references by contract, rather than a scan on every copy.
         foreach ($properties as $value) {
             if (\is_object($value) && !$value instanceof \UnitEnum) {
                 return null;
             }
         }
 
+        // Bypass constructors and deep-clone hooks, while preserving private/readonly state.
+        // Property assignment shares array storage until a write separates the affected arrays.
         $copy = (new \ReflectionClass($this))->newInstanceWithoutConstructor();
         Hydrator::hydrate($copy, $properties);
+        // Extensions contain mutable objects, so they need Struct's normal deep-clone behavior.
         foreach ($this->extensions as $name => $extension) {
             $copy->extensions[$name] = clone $extension;
         }
@@ -92,6 +79,8 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
 
     public function assign(array $options)
     {
+        // Any assignment may replace shared data. Release ownership so the last copy
+        // can free the pristine template instead of retaining both old and modified state.
         $this->releaseHydrationSource();
 
         return parent::assign($options);
@@ -99,12 +88,15 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
 
     public function assignRecursive(array $options): static
     {
+        // Nested writes can detach shared arrays too. Release ownership before assignment
+        // so the last copy does not keep the pristine template beside its modified state.
         $this->releaseHydrationSource();
 
         return parent::assignRecursive($options);
     }
 
     /**
+     * Custom mutators must call this before changing state, just like assign()/assignRecursive().
      * Clear ownership before invoking user code, making release idempotent even
      * when a callback re-enters a mutator on this copy.
      */

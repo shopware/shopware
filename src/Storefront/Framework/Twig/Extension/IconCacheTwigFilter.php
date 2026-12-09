@@ -17,6 +17,9 @@ class IconCacheTwigFilter extends AbstractExtension
      */
     protected static array $iconCache = [];
 
+    /**
+     * @return TwigFilter[]
+     */
     public function getFilters(): array
     {
         return [
@@ -24,6 +27,9 @@ class IconCacheTwigFilter extends AbstractExtension
         ];
     }
 
+    /**
+     * @return TwigFunction[]
+     */
     public function getFunctions(): array
     {
         return [

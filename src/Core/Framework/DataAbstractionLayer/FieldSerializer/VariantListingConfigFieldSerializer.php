@@ -70,6 +70,9 @@ class VariantListingConfigFieldSerializer extends AbstractFieldSerializer
         );
     }
 
+    /**
+     * @return Collection[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

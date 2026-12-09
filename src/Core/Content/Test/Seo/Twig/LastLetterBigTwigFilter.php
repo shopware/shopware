@@ -10,6 +10,9 @@ use Twig\TwigFilter;
  */
 class LastLetterBigTwigFilter extends AbstractExtension
 {
+    /**
+     * @return TwigFilter[]
+     */
     public function getFilters(): array
     {
         return [

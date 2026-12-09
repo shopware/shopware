@@ -16,6 +16,9 @@ class IconExtension extends AbstractExtension
     {
     }
 
+    /**
+     * @return IconTokenParser[]
+     */
     public function getTokenParsers(): array
     {
         return [

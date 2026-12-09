@@ -62,6 +62,9 @@ class FlowTemplateConfigFieldSerializer extends JsonFieldSerializer
         yield $field->getStorageName() => Json::encode($value);
     }
 
+    /**
+     * @return Collection[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

@@ -22,6 +22,9 @@ class MeasurementConvertUnitTwigFilter extends AbstractExtension
     ) {
     }
 
+    /**
+     * @return TwigFilter[]
+     */
     public function getFilters(): array
     {
         return [

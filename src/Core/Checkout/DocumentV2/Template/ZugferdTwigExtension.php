@@ -24,6 +24,9 @@ final class ZugferdTwigExtension extends AbstractExtension
 {
     final public const ZUGFERD_DATE_FORMAT = 'Ymd';
 
+    /**
+     * @return TwigFilter[]
+     */
     public function getFilters(): array
     {
         return [

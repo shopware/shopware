@@ -15,6 +15,9 @@ use Twig\TwigFunction;
 #[Package('framework')]
 class ComparisonExtension extends AbstractExtension
 {
+    /**
+     * @return TwigFunction[]
+     */
     public function getFunctions(): array
     {
         return [

@@ -60,6 +60,9 @@ class ListFieldSerializer extends AbstractFieldSerializer
         return array_values(json_decode((string) $value, true, 512, \JSON_THROW_ON_ERROR));
     }
 
+    /**
+     * @return Type[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [new Type('array')];

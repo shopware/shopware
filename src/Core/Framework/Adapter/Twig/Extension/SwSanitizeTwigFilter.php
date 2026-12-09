@@ -26,6 +26,9 @@ class SwSanitizeTwigFilter extends AbstractExtension implements ResetInterface
     {
     }
 
+    /**
+     * @return TwigFilter[]
+     */
     public function getFilters(): array
     {
         return [

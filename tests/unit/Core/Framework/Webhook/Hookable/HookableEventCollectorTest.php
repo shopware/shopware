@@ -316,6 +316,9 @@ class TestHookableEventDescriber implements HookableEventDescriber
         return [];
     }
 
+    /**
+     * @return HookableEventDescription[]
+     */
     public function describeForValidation(Manifest $manifest): array
     {
         return [

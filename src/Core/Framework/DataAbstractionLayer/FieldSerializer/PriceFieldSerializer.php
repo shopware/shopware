@@ -173,6 +173,9 @@ class PriceFieldSerializer extends AbstractFieldSerializer
         return $collection;
     }
 
+    /**
+     * @return Collection[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

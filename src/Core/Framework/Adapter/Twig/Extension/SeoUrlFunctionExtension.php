@@ -22,6 +22,9 @@ class SeoUrlFunctionExtension extends AbstractExtension
     ) {
     }
 
+    /**
+     * @return TwigFunction[]
+     */
     public function getFunctions(): array
     {
         return [

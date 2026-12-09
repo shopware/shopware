@@ -51,6 +51,9 @@ class PhpSyntaxExtension extends AbstractExtension
         ];
     }
 
+    /**
+     * @return MacroCallNodeVisitor[]
+     */
     public function getNodeVisitors(): array
     {
         return [new MacroCallNodeVisitor()];
@@ -137,6 +140,9 @@ class PhpSyntaxExtension extends AbstractExtension
         return new ArrayFacade($array);
     }
 
+    /**
+     * @return TwigTest[]
+     */
     public function getTests(): array
     {
         return [

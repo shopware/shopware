@@ -18,6 +18,9 @@ class ThumbnailExtension extends AbstractExtension
     {
     }
 
+    /**
+     * @return ThumbnailTokenParser[]
+     */
     public function getTokenParsers(): array
     {
         return [

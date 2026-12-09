@@ -1,9 +1,10 @@
 /**
  * @sw-package framework
  *
- * Child-process runner for the live probes. Wraps `execFile` so a failed run
- * (non-zero exit or timeout) resolves into a structured {@link CommandResult}
- * instead of a rejected promise every caller would have to unwrap.
+ * Child-process runner for the live probes and the upgrade codemods. Wraps
+ * `execFile` so a failed run (non-zero exit or timeout) resolves into a
+ * structured {@link CommandResult} instead of a rejected promise every caller
+ * would have to unwrap.
  */
 
 import { execFile } from 'child_process';
@@ -35,14 +36,20 @@ function joinCommandOutput(stdout: string | undefined, stderr: string | undefine
     return `${stdout ?? ''}${stderr ? `\n${stderr}` : ''}`.trim();
 }
 
-export async function runCommand(command: string, args: string[], cwd: string): Promise<CommandResult> {
+/** `timeoutMs: 0` waits without a time limit. */
+export async function runCommand(
+    command: string,
+    args: string[],
+    cwd: string,
+    { timeoutMs = PROCESS_TIMEOUT_MS, maxBuffer = MAX_BUFFER }: { timeoutMs?: number; maxBuffer?: number } = {},
+): Promise<CommandResult> {
     const startedAt = Date.now();
 
     try {
         const { stdout, stderr } = await execFileAsync(command, args, {
             cwd,
-            timeout: PROCESS_TIMEOUT_MS,
-            maxBuffer: MAX_BUFFER,
+            timeout: timeoutMs,
+            maxBuffer,
         });
 
         return {

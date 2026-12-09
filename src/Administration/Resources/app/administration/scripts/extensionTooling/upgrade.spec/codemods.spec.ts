@@ -10,7 +10,7 @@ import path from 'path';
 import { upgradeExtensions } from '../upgrade';
 import { CodemodSelectionError } from '../upgrade-codemods';
 import { cleanupTempProject, writeFile, writePluginsConfig } from '../test-helpers';
-import { PLUGIN, SOURCE, commitAll, createUpgradeProject, readSource } from './fixtures';
+import { PLUGIN, SOURCE, commitAll, createUpgradeProject, readSource, writePlugin } from './fixtures';
 
 jest.setTimeout(120_000);
 
@@ -137,6 +137,61 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
         expect(extension.codemods.find((report) => report.codemod.id === 'tc-translation')).toMatchObject({
             changes: 1,
         });
+    });
+
+    /** @characterization */
+    it('upgrades every extension of a run and reports them in discovery order', async () => {
+        const plugins = [
+            'AcmeUpgrade',
+            'AcmeFifth',
+            'AcmeFourth',
+            'AcmeSecond',
+            'AcmeThird',
+        ];
+        const template = (name: string) =>
+            fs.readFileSync(
+                path.join(
+                    projectRoot,
+                    `custom/plugins/${name}/src/Resources/app/administration/src/page/acme-list/acme-list.html.twig`,
+                ),
+                'utf8',
+            );
+
+        for (const name of plugins.slice(1)) {
+            writePlugin(projectRoot, `custom/plugins/${name}`);
+            commitAll(path.join(projectRoot, `custom/plugins/${name}`));
+        }
+
+        writePluginsConfig(
+            projectRoot,
+            plugins.map((name) => ({
+                technicalName: name,
+                basePath: `custom/plugins/${name}/src`,
+                administrationPath: 'Resources/app/administration/src',
+            })),
+        );
+
+        const result = await upgradeExtensions({ projectRoot, administrationRoot, write: true });
+        const reports = result.extensions.map(({ changedFiles, codemods }) => ({
+            changedFiles,
+            codemods: codemods.map((report) => [
+                report.codemod.id,
+                report.changes,
+                report.manual.length,
+            ]),
+        }));
+
+        expect(result.exitCode).toBe(0);
+        expect(result.extensions.map((extension) => extension.name)).toEqual([
+            'AcmeFifth',
+            'AcmeFourth',
+            'AcmeSecond',
+            'AcmeThird',
+            'AcmeUpgrade',
+        ]);
+        expect(reports[0].changedFiles.length).toBeGreaterThan(0);
+        reports.slice(1).forEach((report) => expect(report).toEqual(reports[0]));
+        plugins.slice(1).forEach((name) => expect(template(name)).toBe(template('AcmeUpgrade')));
     });
 
     it('leaves a codemod out for the extension that provides what it marks', async () => {

@@ -86,7 +86,7 @@ methods
   openMediaModal(): any
   resetGeneralData(): any
   saveFinish(): Promise<any>
-  saveMinSearchTermLength(): any
+  saveMinSearchTermLength(): Promise<any>
   saveUser(context: any): any
   saveUserModuleIconColors(): Promise<any>
   saveUserSearchPreferences(): Promise<any>

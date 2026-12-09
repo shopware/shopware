@@ -204,7 +204,8 @@ class IterateEntitiesQueryBuilder
             return $queryBuilder;
         }
 
-        // the callers add unqualified columns to the query, so the order is looked up in a subquery instead of a join
+        // the conditions of the operation and of the live version use unqualified columns like created_at,
+        // which a join would make ambiguous, so the order is looked up in a subquery instead
         $testOrder = $this->createQueryBuilder();
         $testOrder->select('1');
 

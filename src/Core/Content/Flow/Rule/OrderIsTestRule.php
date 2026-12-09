@@ -9,8 +9,6 @@ use Shopware\Core\Framework\Rule\RuleConstraints;
 use Shopware\Core\Framework\Rule\RuleScope;
 
 /**
- * Matches test orders, so flows can treat them differently from live orders.
- *
  * @final
  */
 #[Package('fundamentals@after-sales')]

@@ -22,7 +22,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validation;
@@ -109,14 +108,14 @@ class StateMachineStateFieldSerializerTest extends TestCase
         $id = Uuid::randomHex();
         $queue = $this->createQueueWith($commandClass, $sameEntity ? $id : Uuid::randomHex());
 
-        $this->expectException(WriteConstraintViolationException::class);
-
-        $this->withScope(Context::USER_SCOPE, fn (WriteParameterBag $parameters) => iterator_to_array($this->serializer->encode(
-            $this->createField(),
-            $this->createExistence($id),
-            new KeyValuePair('stateId', Uuid::randomHex(), true),
-            $parameters
-        )), $queue);
+        $this->withScope(Context::USER_SCOPE, function (WriteParameterBag $parameters) use ($id): void {
+            WriteViolations::assertRejectedAt(['/stateId' => null], fn () => iterator_to_array($this->serializer->encode(
+                $this->createField(),
+                $this->createExistence($id),
+                new KeyValuePair('stateId', Uuid::randomHex(), true),
+                $parameters
+            )));
+        }, $queue);
     }
 
     public static function queuedCommandsWithoutInsertOfTheEntity(): \Generator

@@ -24,6 +24,13 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Guest customers get their own HTTP cache hash
+
+With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.
+Guest customers now receive their own cache permutation.
+The `logged-in` part of `HttpCacheCookieEvent` is `guest` for them, next to `logged-in` and `not-logged-in`.
+Subscribers that compare this part against `logged-in` need to handle `guest` as well.
+
 ### Ignore own tables in `dal:validate`
 
 `dal:validate` reports every database table without an entity definition.

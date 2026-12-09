@@ -9461,6 +9461,7 @@
             "visibility": "public",
             "extends": "sw-order-document-settings-modal",
             "blocks": [
+                "sw_order_document_settings_delivery_note_modal_shipment",
                 "sw_order_document_settings_modal",
                 "sw_order_document_settings_modal_form_additional_content",
                 "sw_order_document_settings_modal_form_document_comment",

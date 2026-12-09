@@ -31,7 +31,7 @@ class FileCollection extends Collection
      */
     public function getFilepaths(): array
     {
-        return $this->map(static fn (File $element) => $element->getFilepath());
+        return $this->map(static fn (File $element): string => $element->getFilepath());
     }
 
     /**

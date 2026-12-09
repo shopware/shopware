@@ -24,6 +24,11 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Return types on arrow functions returning calls
+
+Arrow functions in the core that return a method, static method or native function call, a typed property or a `throw` have native return types.
+Static analysis of extensions may infer narrower types for the values these arrow functions return.
+
 ### Guest customers get their own HTTP cache hash
 
 With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.

@@ -76,7 +76,7 @@ class CartServiceCompilerPass implements CompilerPassInterface
 
         foreach ($services as $serviceId => $info) {
             $decorators = $decoratedByIndex[$serviceId] ?? [];
-            usort($decorators, static function ($a, $b) {
+            usort($decorators, static function ($a, $b): int {
                 return $b['priority'] <=> $a['priority'];
             });
 

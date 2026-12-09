@@ -111,20 +111,18 @@ interface ResolvedProjectModes {
 export async function probeExtensionModes(context: {
     projects: ExtensionToolingProject[];
     projectRoot: string;
-    toolingAdministrationRoot: string;
+    administrationRoot: string;
     eslintBaseArguments: string[];
     maxWorkers: number;
     limit: Limiter;
 }): Promise<{ resolvedTargets: ProbedTarget[]; resolvedModes: ResolvedProjectModes[] }> {
-    const { projects, projectRoot, toolingAdministrationRoot, eslintBaseArguments, maxWorkers, limit } = context;
+    const { projects, projectRoot, administrationRoot, eslintBaseArguments, maxWorkers, limit } = context;
     const modeJobs = projects.flatMap((project) =>
         project.targets.map((target) => async (): Promise<ProbedTarget> => {
             const sampleFile = findFirstSourceFile(projectRoot, [target.sourcePath]);
             const [tsResolution, eslintResolution] = await Promise.all([
-                limit(() => probeTsMode(target, projectRoot, toolingAdministrationRoot)),
-                limit(() =>
-                    probeEslintMode(target, projectRoot, toolingAdministrationRoot, eslintBaseArguments, sampleFile),
-                ),
+                limit(() => probeTsMode(target, projectRoot, administrationRoot)),
+                limit(() => probeEslintMode(target, projectRoot, administrationRoot, eslintBaseArguments, sampleFile)),
             ]);
 
             return { projectName: project.name, target, tsResolution, eslintResolution };

@@ -27,8 +27,6 @@ describe('scripts/extensionTooling/setup runSetupCli', () => {
         administrationRoot = createSkeletonAdmin(projectRoot);
         fs.mkdirSync(path.join(administrationRoot, 'src'), { recursive: true });
         writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
-        // --administration-root names the Administration to check against, whose surface starts here.
-        writeFile(path.join(administrationRoot, 'src', 'global.types.ts'), 'export {};');
         writeZeroConfigPlugin({ projectRoot, pluginPath: 'custom/plugins/ZeroConfig' });
         writePluginsConfig(projectRoot, [
             {

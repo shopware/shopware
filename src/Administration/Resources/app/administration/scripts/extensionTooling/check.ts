@@ -96,9 +96,12 @@ export function selectedSetupWarnings(
 export async function checkExtensions(options: CheckExtensionsOptions): Promise<CheckExtensionsResult> {
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
-    const toolingAdministrationRoot = path.resolve(options.toolingAdministrationRoot ?? administrationRoot);
     const commands = resolveToolingCommands(projectRoot, administrationRoot);
-    const setupResult = setupExtensionTooling({ projectRoot, administrationRoot, toolingAdministrationRoot });
+    const setupResult = setupExtensionTooling({
+        projectRoot,
+        administrationRoot,
+        checkedAdministrationRoot: options.checkedAdministrationRoot,
+    });
     const fatalDiagnostics = collectSetupDiagnostics(setupResult, commands);
     const selected = normalizeSelection(options.only);
     const selection = filterSelectedProjects(setupResult.manifest.projects, selected);
@@ -110,14 +113,14 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
     }
 
     const eslintBaseArguments =
-        readEslintMajorVersion(toolingAdministrationRoot) < 10 ? ['--flag', 'v10_config_lookup_from_file'] : [];
+        readEslintMajorVersion(administrationRoot) < 10 ? ['--flag', 'v10_config_lookup_from_file'] : [];
     const maxWorkers = options.maxWorkers ?? Math.max(1, Math.min(4, os.cpus().length - 1));
     const limit = createLimiter(maxWorkers);
-    const vueTscPath = path.join(toolingAdministrationRoot, 'node_modules', 'vue-tsc', 'bin', 'vue-tsc.js');
-    const eslintPath = path.join(toolingAdministrationRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
+    const vueTscPath = path.join(administrationRoot, 'node_modules', 'vue-tsc', 'bin', 'vue-tsc.js');
+    const eslintPath = path.join(administrationRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
 
     if (projects.length > 0 && !fs.existsSync(vueTscPath)) {
-        const administrationRelative = relativePosix(projectRoot, toolingAdministrationRoot);
+        const administrationRelative = relativePosix(projectRoot, administrationRoot);
         // In a Composer/Flex install the Administration lives under vendor/ and
         // its node_modules are not shipped — the monorepo `composer init:js`
         // does not apply there, so point the developer at `npm ci` instead.
@@ -133,7 +136,7 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
     const { resolvedModes } = await probeExtensionModes({
         projects,
         projectRoot,
-        toolingAdministrationRoot,
+        administrationRoot,
         eslintBaseArguments,
         maxWorkers,
         limit,
@@ -228,10 +231,16 @@ const CHECK_COMMAND: CommandSpec = {
             name: '--administration-root',
             value: 'required',
             valueName: '<path>',
+            description: 'Administration app root (defaults to the installed one running this script).',
+        },
+        {
+            name: '--check-against',
+            value: 'required',
+            valueName: '<path>',
             description:
-                'Administration whose types the extensions are checked against, for example an older Shopware ' +
-                'version (defaults to the installed one running this script). vue-tsc and ESLint always come from ' +
-                'the Administration running this script.',
+                'Administration of another Shopware version, for example the lowest one an extension supports, ' +
+                'whose types and entity schema the extensions are type-checked against. vue-tsc, ESLint and ' +
+                'the presets still come from the Administration app root.',
         },
     ],
 };
@@ -306,7 +315,7 @@ export async function runCheckCli(argv: string[]): Promise<number> {
     const check = await checkExtensions({
         projectRoot,
         administrationRoot,
-        toolingAdministrationRoot: path.resolve(__dirname, '../..'),
+        checkedAdministrationRoot: parsed.values['--check-against'],
         only: selection.only,
         strictVendor: parsed.flags.has('--strict-vendor'),
         maxWorkers,

@@ -55,14 +55,14 @@ export function selectEslintErrorLine(output: string): string {
 export async function probeTsMode(
     target: AdministrationTarget,
     projectRoot: string,
-    toolingAdministrationRoot: string,
+    administrationRoot: string,
 ): Promise<OwnedConfig | null> {
     if (!target.tsconfig) {
         return target.tsconfig;
     }
 
     const relativePath = target.tsconfig.path;
-    const tscPath = path.join(toolingAdministrationRoot, 'node_modules', 'typescript', 'bin', 'tsc');
+    const tscPath = path.join(administrationRoot, 'node_modules', 'typescript', 'bin', 'tsc');
     const tsconfigPath = path.resolve(projectRoot, relativePath);
     const probe = await runCommand(
         process.execPath,
@@ -106,7 +106,7 @@ export async function probeTsMode(
 export async function probeEslintMode(
     target: AdministrationTarget,
     projectRoot: string,
-    toolingAdministrationRoot: string,
+    administrationRoot: string,
     eslintBaseArguments: string[],
     sampleFile: string | null,
 ): Promise<OwnedConfig | null> {
@@ -120,7 +120,7 @@ export async function probeEslintMode(
         return { path: relativePath, composes: true };
     }
 
-    const eslintPath = path.join(toolingAdministrationRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
+    const eslintPath = path.join(administrationRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
     const probe = await runCommand(
         process.execPath,
         [

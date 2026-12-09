@@ -20,11 +20,9 @@ export interface TypeSurface {
 
 export interface GeneratorContext {
     projectRoot: string;
-    /** The Administration whose types and entity schema extensions are checked against. */
     administrationRoot: string;
-    /** The Administration running the tooling: its node_modules provide TypeScript, vue-tsc and ESLint. */
-    toolingAdministrationRoot: string;
-    /** The extension-tooling folder of the Administration running the tooling. */
+    /** The Administration whose types and entity schema extensions are checked against, by default `administrationRoot`. */
+    checkedAdministrationRoot: string;
     toolingRoot: string;
     typeSurface: TypeSurface;
     dryRun: boolean;

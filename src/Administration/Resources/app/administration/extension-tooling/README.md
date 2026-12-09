@@ -425,16 +425,18 @@ promise; the annotations plus these rules are the communication channel.
 
 ### Checking against another Shopware version
 
-`--administration-root` points setup and check at the Administration of another Shopware version, for example the lowest one your extension supports.
+`--check-against` type-checks extensions against the Administration of another Shopware version, for example the lowest one your extension supports.
 The types and the entity schema come from that Administration; TypeScript, vue-tsc, ESLint and the presets come from the installed one that runs the command.
 
 ```bash
-composer admin:check-extensions -- --only=MyPlugin --administration-root=/path/to/shopware-6.7.0.0/src/Administration/Resources/app/administration
+composer admin:check-extensions -- --only=MyPlugin --check-against=/path/to/shopware-6.7.0.0/src/Administration/Resources/app/administration
 ```
 
 The other Administration needs its Node dependencies (`npm ci`) and its generated `src/entity-schema-definition.d.ts`.
+In a platform checkout of that version, `composer admin:generate-entity-schema-types` generates it.
 It does not need an `extension-tooling/` folder: setup generates the preset and the type entry for it into `var/admin-extension-tooling/type-surface/`.
-Shopware 6.7.0.0 and later are supported.
+The bridges keep pointing at that surface, also for your editor, until setup runs again without `--check-against`.
+It was tested with Shopware 6.7.0.0 and later.
 
 ## Work items
 

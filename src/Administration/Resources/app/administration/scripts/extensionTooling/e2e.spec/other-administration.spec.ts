@@ -1,10 +1,9 @@
 /**
  * @sw-package framework
  *
- * End-to-end check against an Administration other than the one running the
- * tooling, standing in for an older Shopware version: it has no
- * extension-tooling/ folder, and its global.types.ts declares a global the
- * running Administration does not have.
+ * End-to-end check against the Administration of another Shopware version.
+ * The stand-in has no extension-tooling/ folder, and its global.types.ts
+ * declares a global the running Administration does not have.
  */
 
 import fs from 'fs';
@@ -33,12 +32,12 @@ describe('extension tooling against another Administration (e2e)', () => {
         'type-checks with the types of the checked Administration and the tools of the running one',
         async () => {
             const projectRoot = createTempProject('sw-tooling-other-admin-');
-            const administrationRoot = createVendorAdmin(projectRoot, { entitySchema: 'real' });
+            const checkedAdministrationRoot = createVendorAdmin(projectRoot, { entitySchema: 'real' });
 
             try {
-                fs.rmSync(path.join(administrationRoot, 'extension-tooling'), { recursive: true });
+                fs.rmSync(path.join(checkedAdministrationRoot, 'extension-tooling'), { recursive: true });
                 fs.appendFileSync(
-                    path.join(administrationRoot, 'src', 'global.types.ts'),
+                    path.join(checkedAdministrationRoot, 'src', 'global.types.ts'),
                     '\ndeclare global {\n    interface Window {\n        swCheckedAdministrationProbe: string;\n    }\n}\n',
                 );
                 writeFile(path.join(projectRoot, 'custom/plugins/Plug/composer.json'), '{}\n');
@@ -55,8 +54,8 @@ describe('extension tooling against another Administration (e2e)', () => {
 
                 const check = await checkExtensions({
                     projectRoot,
-                    administrationRoot,
-                    toolingAdministrationRoot: realAdministrationRoot,
+                    administrationRoot: realAdministrationRoot,
+                    checkedAdministrationRoot,
                     only: 'Plug',
                 });
 

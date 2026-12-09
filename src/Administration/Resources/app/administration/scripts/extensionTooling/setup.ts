@@ -59,10 +59,9 @@ export { discoverProjects };
 
 export interface SetupExtensionToolingOptions {
     projectRoot: string;
-    /** The Administration whose types extensions are checked against. */
     administrationRoot: string;
-    /** The Administration providing the tools and presets. Defaults to `administrationRoot`. */
-    toolingAdministrationRoot?: string;
+    /** The Administration whose types and entity schema extensions are checked against. Defaults to `administrationRoot`. */
+    checkedAdministrationRoot?: string;
     /**
      * Bridge one extension beside the package-level config in this directory
      * (relative to the extension root) instead of beside each of its owned
@@ -110,15 +109,14 @@ function loadHostModules(context: GeneratorContext): Record<string, string> {
 export function setupExtensionTooling(options: SetupExtensionToolingOptions): SetupExtensionToolingResult {
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
-    const toolingAdministrationRoot = path.resolve(options.toolingAdministrationRoot ?? administrationRoot);
-    const toolingRoot = path.join(toolingAdministrationRoot, 'extension-tooling');
+    const toolingRoot = path.join(administrationRoot, 'extension-tooling');
     const bundleDumpPath = pluginsConfigPath(projectRoot);
     const context: GeneratorContext = {
         projectRoot,
         administrationRoot,
-        toolingAdministrationRoot,
+        checkedAdministrationRoot: path.resolve(options.checkedAdministrationRoot ?? administrationRoot),
         toolingRoot,
-        // Replaced below, once the entity schema the surface includes exists.
+        // Replaced below by resolveTypeSurface, which needs the context to book its writes.
         typeSurface: ownTypeSurface(toolingRoot),
         dryRun: options.checkOnly === true,
         commands: resolveToolingCommands(projectRoot, administrationRoot),
@@ -129,8 +127,8 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
     };
 
     const hostModules = loadHostModules(context);
-    const entitySchemaAvailable = ensureEntitySchema(context);
     context.typeSurface = resolveTypeSurface(context);
+    const entitySchemaAvailable = ensureEntitySchema(context);
     const previousManifest = readPreviousManifest(projectRoot);
 
     let discovered = discoverProjects(projectRoot, administrationRoot, bundleDumpPath);
@@ -165,11 +163,7 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
     const rootTsconfigState = createRootTsconfig(context, discovered);
     const rootEslintState = createRootEslintConfig(context, discovered);
     const adminRelative = relativePosix(projectRoot, administrationRoot);
-    const ideBootstraps = createIdeBootstraps(
-        context,
-        relativePosix(projectRoot, toolingAdministrationRoot),
-        readEslintMajorVersion(toolingAdministrationRoot),
-    );
+    const ideBootstraps = createIdeBootstraps(context, adminRelative, readEslintMajorVersion(administrationRoot));
     const gitignore = ensureGitignoreBlock(
         context,
         previousManifest?.gitignore?.optedOut === true,
@@ -257,10 +251,16 @@ const SETUP_COMMAND: CommandSpec = {
             name: '--administration-root',
             value: 'required',
             valueName: '<path>',
+            description: 'Administration app root (defaults to the installed one running this script).',
+        },
+        {
+            name: '--check-against',
+            value: 'required',
+            valueName: '<path>',
             description:
-                'Administration whose types the extensions are checked against, for example an older Shopware ' +
-                'version (defaults to the installed one running this script). The tools always come from the ' +
-                'Administration running this script.',
+                'Administration of another Shopware version, for example the lowest one an extension supports, ' +
+                'whose types and entity schema the extensions are type-checked against. TypeScript, ESLint and ' +
+                'the presets still come from the Administration app root.',
         },
     ],
 };
@@ -342,7 +342,7 @@ export function runSetupCli(argv: string[]): number {
         const result = setupExtensionTooling({
             projectRoot,
             administrationRoot,
-            toolingAdministrationRoot: path.resolve(__dirname, '../..'),
+            checkedAdministrationRoot: parsed.values['--check-against'],
             rootConfig,
             checkOnly: checkFlag,
             noGitignore: parsed.flags.has('--no-gitignore'),

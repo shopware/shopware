@@ -13,6 +13,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import ts from 'typescript';
 import { record, warn } from './setup-context';
 import type { GeneratorContext } from './setup-context';
 import { SPEC_FILE_SUFFIXES, scaffoldExtensionConfigs } from './setup-configs';
@@ -54,8 +55,8 @@ function buildShimPaths(
 
     const shimTsconfigPath = path.join(shimDir, 'tsconfig.json');
     const presetPath = context.typeSurface.preset;
-    // A generated preset starts with a `//` marker line, which tsconfig allows and JSON.parse does not.
-    const preset = JSON.parse(fs.readFileSync(presetPath, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as {
+    // A generated preset starts with a comment line, so it is read as tsconfig and not as JSON.
+    const preset = ts.parseConfigFileTextToJson(presetPath, fs.readFileSync(presetPath, 'utf8')).config as {
         compilerOptions?: { paths?: Record<string, string[]> };
     };
     const presetDir = path.dirname(presetPath);
@@ -118,9 +119,9 @@ function writeBridge(
     const shimDir = path.join(bridgeParent, SHIM_DIR_NAME);
     const basePreset = context.typeSurface.preset;
     const adminTypes = context.typeSurface.entry;
-    const specTypes = path.join(context.toolingRoot, 'spec-types.d.ts');
-    const factoryPath = path.join(context.toolingRoot, 'eslint.mjs');
-    const jestFactoryPath = path.join(context.toolingRoot, 'jest.mjs');
+    const specTypes = path.join(context.administrationRoot, 'extension-tooling', 'spec-types.d.ts');
+    const factoryPath = path.join(context.administrationRoot, 'extension-tooling', 'eslint.mjs');
+    const jestFactoryPath = path.join(context.administrationRoot, 'extension-tooling', 'jest.mjs');
     const shimTsconfigPath = path.join(shimDir, 'tsconfig.json');
     const shimSpecTsconfigPath = path.join(shimDir, 'tsconfig.specs.json');
     const shimEslintPath = path.join(shimDir, 'eslint.mjs');
@@ -161,7 +162,7 @@ function writeBridge(
                         typeRoots: [
                             asRelativeSpecifier(
                                 shimSpecTsconfigPath,
-                                path.join(context.toolingAdministrationRoot, 'node_modules', '@types'),
+                                path.join(context.administrationRoot, 'node_modules', '@types'),
                             ),
                         ],
                     },

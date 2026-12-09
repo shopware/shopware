@@ -30,7 +30,10 @@
                 {% endblock %}
 
                 {% block sw_product_variant_modal_option_list_toolbar_container_filter_list %}
-                <div class="sw-product-variant-modal__filter-list-button">
+                <div
+                    ref="filterList"
+                    class="sw-product-variant-modal__filter-list-button"
+                >
 
                     {% block sw_product_variant_modal_option_list_toolbar_container_filter_list_button %}
                     <mt-button
@@ -99,13 +102,8 @@
                                 </mt-button>
                                 {% endblock %}
 
+                                {# @deprecated tag:v6.8.0 - Will be removed. #}
                                 {% block sw_product_variant_modal_option_list_toolbar_container_button_update_list %}
-                                <mt-button
-                                    variant="primary"
-                                    @click="fetchProductVariants"
-                                >
-                                    {{ $t('sw-product.variations.overview.filter') }}
-                                </mt-button>
                                 {% endblock %}
                             </div>
                             {% endblock %}

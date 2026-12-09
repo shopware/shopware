@@ -2852,6 +2852,12 @@ The computed property `gridPreSelection` and the method `selectInGrid()` of the 
 The modal selects layouts with a Meteor radio group in both views and no longer uses the data grid's selection column.
 Set `selectedPageObject` through `selectItem(page)` or `onSelectPage(pageId)` instead.
 
+## Removed the apply button blocks of the product variants filter menus
+
+The filter menus of `sw-product-variants-overview` and `sw-product-variant-modal` apply a checked option right away and have no apply button anymore.
+The empty Twig blocks `sw_product_variants_overview_option_list_toolbar_container_button_update_list` and `sw_product_variant_modal_option_list_toolbar_container_button_update_list` were removed.
+Move content you added to these blocks to `sw_product_variants_overview_option_list_toolbar_container_filter_buttons` or `sw_product_variant_modal_option_list_toolbar_container_filter_buttons`.
+
 # Storefront
 
 <details>

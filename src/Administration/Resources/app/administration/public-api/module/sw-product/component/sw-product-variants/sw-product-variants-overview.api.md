@@ -65,6 +65,7 @@ computed
 methods
   buildSearchQuery(criteria: any): any
   canVariantBeDeleted(): Promise<any>
+  closeFilterMenuOnOutsideClick(event: any): any
   createdComponent(): Promise<any>
   filterOptionChecked(option: any): any
   getDefaultPriceForVariant(variant: any): any
@@ -142,7 +143,7 @@ blocks
             sw_product_variants_overview_option_list_toolbar_container_filter_context_menu
               sw_product_variants_overview_option_list_toolbar_container_filter_buttons
                 sw_product_variants_overview_option_list_toolbar_container_button_filter_reset
-                sw_product_variants_overview_option_list_toolbar_container_button_update_list
+                sw_product_variants_overview_option_list_toolbar_container_button_update_list  [deprecated tag:v6.8.0]
               sw_product_variants_overview_option_list_toolbar_container_filter_tree
             sw_product_variants_overview_option_list_toolbar_container_filter_list_button
           sw_product_variants_overview_option_list_toolbar_container_search_field
@@ -153,5 +154,6 @@ crossings
   v-if  sw_product_variants_overview_data_grid_column_stock_inline_edit_field -> sw_product_variants_overview_data_grid_column_stock_preview
 
 refs
+  filterList  -> div  block=sw_product_variants_overview_option_list_toolbar_container_filter_list
   variantGrid  -> sw-data-grid  block=sw_product_variants_overview_data_grid
 ```

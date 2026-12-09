@@ -249,7 +249,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         });
     });
 
-    it('should show the number of applied filters on the filter button', async () => {
+    it('should apply a checked filter option right away and show the number of applied filters', async () => {
         Shopware.Store.get('swProductDetail').product.configuratorSettings = [
             {
                 isDeleted: false,
@@ -281,16 +281,24 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         await wrapper.find('[data-item-id="group-color"] .sw-tree-item__toggle').trigger('click');
         await wrapper.find('[data-item-id="option-red"] .sw-tree-item__selection input').setValue(true);
         await flushPromises();
-
-        expect(findBadge().exists()).toBe(false);
-
-        await findMenuButton('sw-product.variations.overview.filter').trigger('click');
-        await flushPromises();
         expect(findBadge().text()).toBe('1');
 
         await findMenuButton('sw-product.variations.overview.filterReset').trigger('click');
         await flushPromises();
         expect(findBadge().exists()).toBe(false);
+    });
+
+    it('should close the filter menu on a click outside of it', async () => {
+        const wrapper = await createWrapper();
+        const menu = wrapper.find('.sw-product-variants-overview__filter-list-button .sw-context-menu');
+
+        await wrapper.find('.sw-product-variants-overview__filter-button').trigger('click');
+        expect(menu.attributes('style')).toBeFalsy();
+
+        document.body.click();
+        await flushPromises();
+
+        expect(menu.attributes('style')).toBe('display: none;');
     });
 
     it('should have an disabled generate variants button', async () => {

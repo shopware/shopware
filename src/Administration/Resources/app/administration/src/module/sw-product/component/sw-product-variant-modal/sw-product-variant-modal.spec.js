@@ -521,7 +521,7 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         expect(wrapper.findAll('.sw-tree-item')).toHaveLength(6);
     });
 
-    it('should apply the selected option when filtering variants', async () => {
+    it('should apply a checked option right away when filtering variants', async () => {
         const productRepository = {
             search: jest.fn().mockResolvedValue(getVariants()),
         };
@@ -533,9 +533,6 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         const treeItemSelect = wrapper.findAll('.sw-tree-item').at(3);
         await treeItemSelect.find('input').setChecked();
         await treeItemSelect.trigger('change');
-        await wrapper
-            .find('.sw-product-variant-modal__filter-buttons button:not(.sw-product-variant-modal__reset-filter)')
-            .trigger('click');
         await flushPromises();
 
         const criteria = productRepository.search.mock.calls.at(-1)[0];
@@ -558,9 +555,6 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         const treeItemSelect = wrapper.findAll('.sw-tree-item').at(4);
         await treeItemSelect.find('input').setChecked();
         await treeItemSelect.trigger('change');
-        await wrapper
-            .find('.sw-product-variant-modal__filter-buttons button:not(.sw-product-variant-modal__reset-filter)')
-            .trigger('click');
         await flushPromises();
 
         expect(productRepository.search.mock.calls.at(-1)[0].filters).toContainEqual(
@@ -589,18 +583,24 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         await wrapper.find('.sw-product-variant-modal__button-filter').trigger('click');
         await checkOption(3);
         await checkOption(4);
-
-        expect(findBadge().exists()).toBe(false);
-
-        await wrapper
-            .find('.sw-product-variant-modal__filter-buttons button:not(.sw-product-variant-modal__reset-filter)')
-            .trigger('click');
         await flushPromises();
         expect(findBadge().text()).toBe('2');
 
         await wrapper.find('.sw-product-variant-modal__reset-filter').trigger('click');
         await flushPromises();
         expect(findBadge().exists()).toBe(false);
+    });
+
+    it('should close the filter menu on a click outside of it', async () => {
+        const filterContextMenu = wrapper.find('.sw-product-variant-modal__filter-context-menu');
+
+        await wrapper.find('.sw-product-variant-modal__button-filter').trigger('click');
+        expect(filterContextMenu.attributes().style).toBeFalsy();
+
+        document.body.click();
+        await flushPromises();
+
+        expect(filterContextMenu.attributes().style).toBe('display: none;');
     });
 
     it('should load media for the parent product', async () => {

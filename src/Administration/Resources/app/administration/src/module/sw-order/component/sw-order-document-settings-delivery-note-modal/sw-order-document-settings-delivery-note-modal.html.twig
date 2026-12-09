@@ -1,8 +1,8 @@
 {# @deprecated tag:v6.9.0 - Removed with document generation v1. #}
 {% block sw_order_document_settings_modal_form_first_row %}
 <sw-container
-    columns="1fr 1fr 1fr"
-    gap="0 14px"
+    :columns="shipmentOptions.length > 0 ? '1fr 1fr' : '1fr 1fr 1fr'"
+    gap="22px 14px"
 >
     {% block sw_order_document_settings_modal_form_document_number %}
     <mt-text-field
@@ -35,6 +35,17 @@
         hide-hint
         :label="$t('sw-order.documentModal.labelDeliveryDate')"
         :placeholder="$t('sw-datepicker.date.placeholder')"
+    />
+    {% endblock %}
+
+    {% block sw_order_document_settings_delivery_note_modal_shipment %}
+    <mt-select
+        v-if="shipmentOptions.length > 0"
+        v-model="orderDeliveryId"
+        class="sw-order-document-settings-delivery-note-modal__shipment"
+        :label="$t('sw-order.documentModal.labelShipment')"
+        :options="shipmentOptions"
+        hide-clearable-button
     />
     {% endblock %}
 </sw-container>

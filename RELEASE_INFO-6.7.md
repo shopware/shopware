@@ -638,6 +638,13 @@ The `listing` mixin, the `term` data property and the `getList()` method of `sw-
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
+### Delivery notes of one shipment in 6.8
+
+With the major feature flag `v6.8.0.0`, the delivery note dialog of the order documents offers "Whole order" or one of the shipments when the order has more than one shipment.
+The shipments are numbered like the delivery cards of the details tab.
+The note of one shipment lists only its items, like a note generated with `orderDeliveryId`.
+Orders with one shipment see no change.
+
 ### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.

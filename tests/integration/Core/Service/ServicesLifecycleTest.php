@@ -91,16 +91,6 @@ class ServicesLifecycleTest extends TestCase
 
     private FixtureServiceSourceResolver $sources;
 
-    /**
-     * @var array<class-string<AppChangedEvent>, list<list<string>|null>>
-     */
-    private array $rolePrivilegesAt = [];
-
-    /**
-     * @var list<list<string>>
-     */
-    private array $permissionUpdates = [];
-
     protected function setUp(): void
     {
         $this->bootKernelWithServicesEnabled();
@@ -441,11 +431,12 @@ class ServicesLifecycleTest extends TestCase
     public function testInstallingAServiceWithoutConsentKeepsItsPrivilegesWithheld(): void
     {
         $this->logIntoShopwareAccount();
-        $this->recordRolePrivilegesAt(self::TWO, AppInstalledEvent::class, AppActivatedEvent::class);
+        $rolePrivilegesAt = [];
+        $this->recordRolePrivilegesAt($rolePrivilegesAt, self::TWO, AppInstalledEvent::class, AppActivatedEvent::class);
 
         $this->manager->reconcile($this->context);
 
-        static::assertSame([AppInstalledEvent::class => [[]], AppActivatedEvent::class => [[]]], $this->rolePrivilegesAt);
+        static::assertSame([AppInstalledEvent::class => [[]], AppActivatedEvent::class => [[]]], $rolePrivilegesAt);
         $installed = $this->assertInstalled(self::TWO, '1.2.0');
         static::assertSame([], $installed->privileges);
         static::assertEqualsCanonicalizing(['product:read', 'order:read'], $installed->requestedPrivileges);
@@ -471,13 +462,15 @@ class ServicesLifecycleTest extends TestCase
         static::assertSame([], $revoked->privileges);
 
         $this->publishRevisionReadingCustomers();
-        $this->recordRolePrivilegesAt(self::TWO, AppUpdatedEvent::class);
-        $this->recordPermissionUpdatesOf($revoked->id);
+        $rolePrivilegesAt = [];
+        $this->recordRolePrivilegesAt($rolePrivilegesAt, self::TWO, AppUpdatedEvent::class);
+        $permissionUpdates = [];
+        $this->recordPermissionUpdatesOf($permissionUpdates, $revoked->id);
 
         $this->handleUpdateMessage(self::TWO);
 
-        static::assertSame([AppUpdatedEvent::class => [[]]], $this->rolePrivilegesAt);
-        static::assertSame([[]], $this->permissionUpdates);
+        static::assertSame([AppUpdatedEvent::class => [[]]], $rolePrivilegesAt);
+        static::assertSame([[]], $permissionUpdates);
         $updated = $this->assertInstalled(self::TWO, '1.3.0');
         static::assertSame([], $updated->privileges);
         static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $updated->requestedPrivileges);
@@ -502,15 +495,17 @@ class ServicesLifecycleTest extends TestCase
         $installed = $this->assertInstalled(self::TWO, '1.2.0');
 
         $this->publishRevisionReadingCustomers();
-        $this->recordRolePrivilegesAt(self::TWO, AppUpdatedEvent::class);
-        $this->recordPermissionUpdatesOf($installed->id);
+        $rolePrivilegesAt = [];
+        $this->recordRolePrivilegesAt($rolePrivilegesAt, self::TWO, AppUpdatedEvent::class);
+        $permissionUpdates = [];
+        $this->recordPermissionUpdatesOf($permissionUpdates, $installed->id);
 
         $this->handleUpdateMessage(self::TWO);
 
         $privileges = ['product:read', 'order:read', 'customer:read'];
-        static::assertSame([AppUpdatedEvent::class], array_keys($this->rolePrivilegesAt));
-        static::assertEqualsCanonicalizing([$privileges], $this->rolePrivilegesAt[AppUpdatedEvent::class]);
-        static::assertEqualsCanonicalizing([$privileges], $this->permissionUpdates);
+        static::assertSame([AppUpdatedEvent::class], array_keys($rolePrivilegesAt));
+        static::assertEqualsCanonicalizing([$privileges], $rolePrivilegesAt[AppUpdatedEvent::class]);
+        static::assertEqualsCanonicalizing([$privileges], $permissionUpdates);
         $updated = $this->assertInstalled(self::TWO, '1.3.0');
         static::assertEqualsCanonicalizing($privileges, $updated->privileges);
         static::assertSame([], $updated->requestedPrivileges);
@@ -574,26 +569,30 @@ class ServicesLifecycleTest extends TestCase
     }
 
     /**
+     * @param array<class-string<AppChangedEvent>, list<list<string>|null>> $rolePrivilegesAt
      * @param class-string<AppChangedEvent> ...$eventClasses
      */
-    private function recordRolePrivilegesAt(string $appName, string ...$eventClasses): void
+    private function recordRolePrivilegesAt(array &$rolePrivilegesAt, string $appName, string ...$eventClasses): void
     {
         $dispatcher = EventHookDispatcher::fromContainer(static::getContainer());
         foreach ($eventClasses as $eventClass) {
-            $dispatcher->on($eventClass, function (AppChangedEvent $event) use ($appName): void {
+            $dispatcher->on($eventClass, function (AppChangedEvent $event) use (&$rolePrivilegesAt, $appName): void {
                 if ($event->getApp()->getName() === $appName) {
-                    $this->rolePrivilegesAt[$event::class][] = $this->storage->findByName($appName, $this->context)?->privileges;
+                    $rolePrivilegesAt[$event::class][] = $this->storage->findByName($appName, $this->context)?->privileges;
                 }
             });
         }
     }
 
-    private function recordPermissionUpdatesOf(string $appId): void
+    /**
+     * @param list<list<string>> $permissionUpdates
+     */
+    private function recordPermissionUpdatesOf(array &$permissionUpdates, string $appId): void
     {
         $dispatcher = EventHookDispatcher::fromContainer(static::getContainer());
-        $dispatcher->on(AppPermissionsUpdated::class, function (AppPermissionsUpdated $event) use ($appId): void {
+        $dispatcher->on(AppPermissionsUpdated::class, static function (AppPermissionsUpdated $event) use (&$permissionUpdates, $appId): void {
             if ($event->appId === $appId) {
-                $this->permissionUpdates[] = array_values($event->permissions);
+                $permissionUpdates[] = array_values($event->permissions);
             }
         });
     }

@@ -1259,9 +1259,10 @@ class ContentSystemException extends HttpException
         );
     }
 
-    // A token inside an HTML tag rather than in text content. A sanitized or escaped value is safe in text context
-    // only; in attribute context it can still terminate a quoted attribute, and supporting that properly would mean
-    // HTML-aware interpolation rather than string substitution.
+    // A token inside an HTML tag or inside a script, style, textarea or title element, rather than in text content.
+    // A sanitized or escaped value is safe in text context only; in attribute context it can still terminate a
+    // quoted attribute, and supporting that properly would mean HTML-aware interpolation rather than string
+    // substitution.
     public static function inlineMappingTokenInMarkup(string $path, string $propertyKey): self
     {
         return new self(

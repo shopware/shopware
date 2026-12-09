@@ -80,7 +80,7 @@ function nestKeys(settings: Record<string, unknown>): Record<string, unknown> {
 }
 
 export function ensureEntitySchema(context: GeneratorContext): boolean {
-    const entitySchemaPath = path.join(context.administrationRoot, 'src', 'entity-schema-definition.d.ts');
+    const entitySchemaPath = path.join(context.checkedAdministrationRoot, 'src', 'entity-schema-definition.d.ts');
 
     if (fs.existsSync(entitySchemaPath)) {
         return !isGeneratedContent(fs.readFileSync(entitySchemaPath, 'utf8'));
@@ -125,16 +125,8 @@ export function createRootTsconfig(context: GeneratorContext, projects: Extensio
     const globs = (extensions: string[]): string[] =>
         uncovered.flatMap((target) => extensions.map((extension) => `${target.sourcePath}/**/*.${extension}`));
     const projection = {
-        extends: asRelativeSpecifier(
-            rootTsconfigPath,
-            path.join(context.administrationRoot, 'extension-tooling', 'tsconfig.base.json'),
-        ),
-        files: [
-            asRelativeSpecifier(
-                rootTsconfigPath,
-                path.join(context.administrationRoot, 'extension-tooling', 'admin-types.d.ts'),
-            ),
-        ],
+        extends: asRelativeSpecifier(rootTsconfigPath, context.typeSurface.preset),
+        files: [asRelativeSpecifier(rootTsconfigPath, context.typeSurface.entry)],
         include: globs(SOURCE_EXTENSIONS),
         exclude: globs(SPEC_FILE_SUFFIXES),
     };

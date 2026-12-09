@@ -13,6 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import { toPosix } from './shared';
+import { discoverTypeSurfaceFiles } from './setup-type-surface';
 
 const adminRoot = path.resolve(__dirname, '../..');
 const srcDir = path.join(adminRoot, 'src');
@@ -52,5 +53,22 @@ describe('extension-tooling type surface', () => {
         const adminTypes = fs.readFileSync(adminTypesPath, 'utf8');
 
         expect(adminTypes).toContain("'../src/shopware-virtual-modules'");
+    });
+
+    /**
+     * The surface generated for another Administration finds its files instead of
+     * reading this list, so both must name the same files for this Administration.
+     * @characterization
+     */
+    it('names the same files as the surface generated for another Administration', () => {
+        const committed = [...fs.readFileSync(adminTypesPath, 'utf8').matchAll(/^import '(.+)';$/gm)].map((match) =>
+            path.resolve(path.dirname(adminTypesPath), match[1]),
+        );
+        // The entity schema is generated per installation and may be absent here.
+        const discovered = discoverTypeSurfaceFiles(adminRoot).map((file) => file.replace(/(\/index)?(\.d)?\.ts$/, ''));
+        const withoutSchema = (files: string[]): string[] =>
+            files.filter((file) => !file.endsWith('entity-schema-definition')).sort();
+
+        expect(withoutSchema(discovered)).toEqual(withoutSchema(committed));
     });
 });

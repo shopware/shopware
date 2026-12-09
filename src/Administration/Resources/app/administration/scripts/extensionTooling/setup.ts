@@ -52,6 +52,7 @@ import { discoverProjects } from './setup-discovery';
 import { createIdeBootstraps, createRootEslintConfig, createRootTsconfig, ensureEntitySchema } from './setup-configs';
 import { createBridges } from './setup-bridge';
 import { ensureGitignoreBlock } from './setup-gitignore';
+import { ownTypeSurface, resolveTypeSurface } from './setup-type-surface';
 
 // Barrel: discovery moved to setup-discovery but stays importable from ./setup.
 export { discoverProjects };
@@ -59,6 +60,8 @@ export { discoverProjects };
 export interface SetupExtensionToolingOptions {
     projectRoot: string;
     administrationRoot: string;
+    /** The Administration whose types and entity schema extensions are checked against. Defaults to `administrationRoot`. */
+    checkedAdministrationRoot?: string;
     /**
      * Bridge one extension beside the package-level config in this directory
      * (relative to the extension root) instead of beside each of its owned
@@ -106,11 +109,15 @@ function loadHostModules(context: GeneratorContext): Record<string, string> {
 export function setupExtensionTooling(options: SetupExtensionToolingOptions): SetupExtensionToolingResult {
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
+    const toolingRoot = path.join(administrationRoot, 'extension-tooling');
     const bundleDumpPath = pluginsConfigPath(projectRoot);
     const context: GeneratorContext = {
         projectRoot,
         administrationRoot,
-        toolingRoot: path.join(administrationRoot, 'extension-tooling'),
+        checkedAdministrationRoot: path.resolve(options.checkedAdministrationRoot ?? administrationRoot),
+        toolingRoot,
+        // Replaced below by resolveTypeSurface, which needs the context to book its writes.
+        typeSurface: ownTypeSurface(toolingRoot),
         dryRun: options.checkOnly === true,
         commands: resolveToolingCommands(projectRoot, administrationRoot),
         writes: [],
@@ -120,6 +127,7 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
     };
 
     const hostModules = loadHostModules(context);
+    context.typeSurface = resolveTypeSurface(context);
     const entitySchemaAvailable = ensureEntitySchema(context);
     const previousManifest = readPreviousManifest(projectRoot);
 
@@ -245,6 +253,15 @@ const SETUP_COMMAND: CommandSpec = {
             valueName: '<path>',
             description: 'Administration app root (defaults to the installed one running this script).',
         },
+        {
+            name: '--check-against',
+            value: 'required',
+            valueName: '<path>',
+            description:
+                'Administration of another Shopware version, for example the lowest one an extension supports, ' +
+                'whose types and entity schema the extensions are type-checked against. TypeScript, ESLint and ' +
+                'the presets still come from the Administration app root.',
+        },
     ],
 };
 
@@ -325,6 +342,7 @@ export function runSetupCli(argv: string[]): number {
         const result = setupExtensionTooling({
             projectRoot,
             administrationRoot,
+            checkedAdministrationRoot: parsed.values['--check-against'],
             rootConfig,
             checkOnly: checkFlag,
             noGitignore: parsed.flags.has('--no-gitignore'),

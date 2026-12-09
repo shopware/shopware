@@ -97,7 +97,11 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
     const commands = resolveToolingCommands(projectRoot, administrationRoot);
-    const setupResult = setupExtensionTooling({ projectRoot, administrationRoot });
+    const setupResult = setupExtensionTooling({
+        projectRoot,
+        administrationRoot,
+        checkedAdministrationRoot: options.checkedAdministrationRoot,
+    });
     const fatalDiagnostics = collectSetupDiagnostics(setupResult, commands);
     const selected = normalizeSelection(options.only);
     const selection = filterSelectedProjects(setupResult.manifest.projects, selected);
@@ -229,6 +233,15 @@ const CHECK_COMMAND: CommandSpec = {
             valueName: '<path>',
             description: 'Administration app root (defaults to the installed one running this script).',
         },
+        {
+            name: '--check-against',
+            value: 'required',
+            valueName: '<path>',
+            description:
+                'Administration of another Shopware version, for example the lowest one an extension supports, ' +
+                'whose types and entity schema the extensions are type-checked against. vue-tsc, ESLint and ' +
+                'the presets still come from the Administration app root.',
+        },
     ],
 };
 
@@ -302,6 +315,7 @@ export async function runCheckCli(argv: string[]): Promise<number> {
     const check = await checkExtensions({
         projectRoot,
         administrationRoot,
+        checkedAdministrationRoot: parsed.values['--check-against'],
         only: selection.only,
         strictVendor: parsed.flags.has('--strict-vendor'),
         maxWorkers,

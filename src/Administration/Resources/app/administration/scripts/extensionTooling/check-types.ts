@@ -125,6 +125,8 @@ export interface ExtensionCheckResult {
 export interface CheckExtensionsOptions {
     projectRoot: string;
     administrationRoot: string;
+    /** The Administration whose types and entity schema extensions are checked against. Defaults to `administrationRoot`. */
+    checkedAdministrationRoot?: string;
     only?: string | string[];
     strictVendor?: boolean;
     maxWorkers?: number;

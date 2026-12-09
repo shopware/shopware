@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\Rule;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -144,13 +145,7 @@ class RuleValidatorTest extends TestCase
         Feature::skipTestIfActive('v6.8.0.0', $this);
 
         $ruleId = $this->createRuleWithFloatCondition(LineItemTotalPriceRule::RULE_NAME, field: 'amount', value: '12.5', additionalValues: []);
-        $rule = $this->ruleRepository->search(new Criteria([$ruleId]), $this->context)->getEntities()->get($ruleId);
-        static::assertInstanceOf(RuleEntity::class, $rule);
-
-        $payload = $rule->getPayload();
-        static::assertInstanceOf(AndRule::class, $payload);
-        $condition = $payload->getRules()[0] ?? null;
-        static::assertInstanceOf(LineItemTotalPriceRule::class, $condition);
+        $condition = $this->loadLineItemTotalPriceCondition($ruleId);
 
         $values = $condition->getVars();
         static::assertArrayHasKey('amount', $values);
@@ -159,6 +154,22 @@ class RuleValidatorTest extends TestCase
         $lineItem = CartRuleFixture::createLineItemWithPrice(type: LineItem::PRODUCT_LINE_ITEM_TYPE, price: 12.5);
         $scope = new LineItemScope($lineItem, static::createStub(SalesChannelContext::class));
         static::assertFalse($condition->match($scope));
+    }
+
+    #[TestWith([12], 'integer amount')]
+    #[TestWith([12.5], 'float amount')]
+    public function testNumericAmountLoadsAndMatches(int|float $amount): void
+    {
+        $ruleId = $this->createRuleWithFloatCondition(LineItemTotalPriceRule::RULE_NAME, field: 'amount', value: $amount, additionalValues: []);
+        $condition = $this->loadLineItemTotalPriceCondition($ruleId);
+
+        $values = $condition->getVars();
+        static::assertArrayHasKey('amount', $values);
+        static::assertSame((float) $amount, $values['amount']);
+
+        $lineItem = CartRuleFixture::createLineItemWithPrice(type: LineItem::PRODUCT_LINE_ITEM_TYPE, price: $amount);
+        $scope = new LineItemScope($lineItem, static::createStub(SalesChannelContext::class));
+        static::assertTrue($condition->match($scope));
     }
 
     /**
@@ -595,5 +606,18 @@ class RuleValidatorTest extends TestCase
         ]], $this->context);
 
         return $ruleId;
+    }
+
+    private function loadLineItemTotalPriceCondition(string $ruleId): LineItemTotalPriceRule
+    {
+        $rule = $this->ruleRepository->search(new Criteria([$ruleId]), $this->context)->getEntities()->get($ruleId);
+        static::assertInstanceOf(RuleEntity::class, $rule);
+
+        $payload = $rule->getPayload();
+        static::assertInstanceOf(AndRule::class, $payload);
+        $condition = $payload->getRules()[0] ?? null;
+        static::assertInstanceOf(LineItemTotalPriceRule::class, $condition);
+
+        return $condition;
     }
 }

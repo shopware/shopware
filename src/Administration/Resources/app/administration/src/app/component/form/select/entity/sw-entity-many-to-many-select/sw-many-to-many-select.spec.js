@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  */
-import { mount } from '@vue/test-utils';
+import { mount, DOMWrapper } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import utils from 'src/core/service/util.service';
@@ -38,6 +38,7 @@ const createSelect = async (
                     'sw-loader': await wrapTestComponent('sw-loader'),
                     'sw-select-result-list': await wrapTestComponent('sw-select-result-list'),
                     'sw-popover': await wrapTestComponent('sw-popover'),
+                    'sw-popover-deprecated': await wrapTestComponent('sw-popover-deprecated', { sync: true }),
                     'sw-select-result': await wrapTestComponent('sw-select-result'),
                     'sw-highlight-text': await wrapTestComponent('sw-highlight-text'),
                     'sw-ai-copilot-badge': true,
@@ -168,7 +169,7 @@ describe('components/sw-entity-many-to-many-select', () => {
             );
             await flushPromises();
 
-            const results = wrapper.findAll('.sw-select-result-list__item-list li');
+            const results = new DOMWrapper(document.body).findAll('.sw-select-result-list__item-list li');
             expect(results).toHaveLength(1);
             expect(results.at(0).find('.sw-select-result__result-item-text').text()).toBe('newer entry');
             expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(false);
@@ -244,7 +245,7 @@ describe('components/sw-entity-many-to-many-select', () => {
             pendingAssignmentLookups[1]({ data: [] });
             await flushPromises();
 
-            const results = wrapper.findAll('.sw-select-result-list__item-list li');
+            const results = new DOMWrapper(document.body).findAll('.sw-select-result-list__item-list li');
             expect(results).toHaveLength(1);
             expect(results.at(0).find('.sw-select-result__result-item-text').text()).toBe('newer entry');
             expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(false);
@@ -296,7 +297,7 @@ describe('components/sw-entity-many-to-many-select', () => {
             pendingSearches[0](getPage('page one'));
             await flushPromises();
 
-            const listContent = wrapper.find('.sw-select-result-list__content');
+            const listContent = new DOMWrapper(document.body).find('.sw-select-result-list__content');
             await listContent.trigger('scroll');
             await listContent.trigger('scroll');
 
@@ -305,7 +306,7 @@ describe('components/sw-entity-many-to-many-select', () => {
             pendingSearches[2](getPage('page three'));
             await flushPromises();
 
-            const results = wrapper.findAll('.sw-select-result__result-item-text');
+            const results = new DOMWrapper(document.body).findAll('.sw-select-result__result-item-text');
             expect(results.map((result) => result.text())).toEqual(['page one', 'page two', 'page three']);
         },
     );

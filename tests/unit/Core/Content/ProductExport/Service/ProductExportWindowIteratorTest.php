@@ -43,7 +43,7 @@ class ProductExportWindowIteratorTest extends TestCase
             },
         ], offset: 0, lastAutoIncrement: 2500);
 
-        static::assertSame([$product], array_values($iterator->fetch()?->getElements() ?? []));
+        static::assertSame([$product], array_values($iterator->fetch()?->getEntities()->getElements() ?? []));
         static::assertSame([[0, 1000]], $this->windows);
         static::assertSame(1000, $iterator->getOffset());
     }
@@ -59,7 +59,7 @@ class ProductExportWindowIteratorTest extends TestCase
             fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$product]),
         ], offset: 0, lastAutoIncrement: 2500);
 
-        static::assertSame([$product], array_values($iterator->fetch()?->getElements() ?? []));
+        static::assertSame([$product], array_values($iterator->fetch()?->getEntities()->getElements() ?? []));
         static::assertSame([[0, 1000], [1000, 2000]], $this->windows);
         static::assertSame(2000, $iterator->getOffset());
     }

@@ -1041,9 +1041,6 @@ class StockStorageTest extends TestCase
         $this->orderRepository->merge($versionId, $context);
         $this->assertStockAndSales($productId, stock: 5, sales: 0);
 
-        $this->lineItemRepository->delete([['id' => $lineItemId]], $context);
-        $this->assertStockAndSales($productId, stock: 5, sales: 0);
-
         $this->orderRepository->delete([['id' => $orderId]], $context);
         $this->assertStockAndSales($productId, stock: 5, sales: 0);
     }

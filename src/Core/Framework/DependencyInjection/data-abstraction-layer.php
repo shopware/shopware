@@ -240,6 +240,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(Connection::class),
+            param('shopware.dal.validation.ignored_tables'),
         ]);
 
     $services->set(Tokenizer::class)

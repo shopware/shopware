@@ -40,6 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterfa
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\Util\InMemoryUtilFilesystem;
@@ -345,6 +346,41 @@ EOF;
         static::assertInstanceOf(MediaHydrator::class, $container->get($registry->get(MediaDefinition::class)->getHydratorClass()));
     }
 
+    public function testGeneratedHydratorIncludesSalesChannelFields(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [HydratorCommandTestDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+        $salesChannelDefinition = new SalesChannelHydratorCommandTestDefinition();
+        $salesChannelDefinition->compile($registry);
+        $salesChannelRegistry = static::createStub(SalesChannelDefinitionInstanceRegistry::class);
+        $salesChannelRegistry->method('getDefinitions')->willReturn([$salesChannelDefinition]);
+        $tester = new CommandTester(new CreateHydratorCommand($registry, $this->filesystem, $this->rootDir, $salesChannelRegistry));
+
+        $tester->execute(['whitelist' => ['hydrator_command_test']]);
+
+        $tester->assertCommandIsSuccessful();
+        require $this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/HydratorCommandTestHydrator.php';
+        $hydratorClass = __NAMESPACE__ . '\\HydratorCommandTestHydrator';
+        static::assertTrue(is_subclass_of($hydratorClass, EntityHydrator::class));
+        $container = new ContainerBuilder();
+        $hydrator = new $hydratorClass($container);
+        $container->set(EntityHydrator::class, $hydrator);
+
+        $entities = $hydrator->hydrate(new EntityCollection(), $salesChannelDefinition->getEntityClass(), $salesChannelDefinition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.name' => 'base field',
+            'test.salesChannelValue' => 'sales-channel field',
+        ]], 'test', Context::createDefaultContext());
+
+        $entity = $entities->first();
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+        static::assertSame('base field', $entity->get('name'));
+        static::assertSame('sales-channel field', $entity->get('salesChannelValue'));
+    }
+
     public function testDryRunReportsMissingFilesWithoutWriting(): void
     {
         $tester = new CommandTester(new CreateHydratorCommand($this->createCustomFieldRegistry(), $this->filesystem, $this->rootDir));
@@ -460,6 +496,20 @@ class HydratorCommandTestDefinition extends EntityDefinition
             new StringField('name', 'name'),
             (new StringField('projected', 'projected'))->addFlags(new Computed(), new Projected('test.projection')),
         ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class SalesChannelHydratorCommandTestDefinition extends HydratorCommandTestDefinition
+{
+    protected function defineFields(): FieldCollection
+    {
+        $fields = parent::defineFields();
+        $fields->add(new StringField('sales_channel_value', 'salesChannelValue'));
+
+        return $fields;
     }
 }
 

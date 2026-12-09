@@ -197,6 +197,9 @@ class ProductHydrator extends EntityHydrator
                 $entity->states = $decoded;
             }
         }
+        if (\array_key_exists($root . '.cheapestPrice', $row)) {
+            $entity->cheapestPrice = $definition->decode('cheapestPrice', self::value($row, $root, 'cheapestPrice'));
+        }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
         }

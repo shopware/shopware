@@ -33,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -58,7 +59,8 @@ class CreateHydratorCommand extends Command
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
         private readonly Filesystem $filesystem,
-        string $rootDir
+        string $rootDir,
+        private readonly ?SalesChannelDefinitionInstanceRegistry $salesChannelRegistry = null,
     ) {
         parent::__construct();
         $this->dir = $rootDir . '/src';
@@ -81,6 +83,10 @@ class CreateHydratorCommand extends Command
         }
 
         $entities = $this->registry->getDefinitions();
+        $salesChannelDefinitions = [];
+        foreach ($this->salesChannelRegistry?->getDefinitions() ?? [] as $definition) {
+            $salesChannelDefinitions[$definition->getEntityName()] = $definition;
+        }
         $classes = [];
         $services = [];
         $uses = [];
@@ -111,7 +117,7 @@ class CreateHydratorCommand extends Command
             if ($entity instanceof MappingEntityDefinition) {
                 continue;
             }
-            $classes[$this->getFile($entity)] = $this->generate($entity);
+            $classes[$this->getFile($entity)] = $this->generate($entity, $salesChannelDefinitions[$entity->getEntityName()] ?? $entity);
 
             $content = $this->updateDefinition($entity);
             if ($content !== null) {
@@ -240,15 +246,15 @@ EOF;
         return str_replace('#class#', $this->getClass($definition), $template);
     }
 
-    private function generate(EntityDefinition $definition): string
+    private function generate(EntityDefinition $definition, EntityDefinition $fieldDefinition): string
     {
         $order = array_merge(
-            $definition->getFields()->filterInstance(StorageAware::class)->getElements(),
-            $definition->getFields()->filterInstance(TranslatedField::class)->getElements(),
-            $definition->getFields()->filterInstance(ManyToOneAssociationField::class)->getElements(),
-            $definition->getFields()->filterInstance(OneToOneAssociationField::class)->getElements(),
-            $definition->getFields()->filterInstance(ManyToManyAssociationField::class)->getElements(),
-            $definition->getFields()->getElements(),
+            $fieldDefinition->getFields()->filterInstance(StorageAware::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(TranslatedField::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(ManyToOneAssociationField::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(OneToOneAssociationField::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(ManyToManyAssociationField::class)->getElements(),
+            $fieldDefinition->getFields()->getElements(),
         );
 
         $fields = [];
@@ -261,14 +267,14 @@ EOF;
                 continue;
             }
 
-            if (!$this->hasProperty($definition, $field)) {
+            if (!$this->hasProperty($fieldDefinition, $field)) {
                 continue;
             }
 
             $handled[] = $field->getPropertyName();
 
             if ($field instanceof TranslatedField) {
-                $typed = EntityDefinitionQueryHelper::getTranslatedField($definition, $field);
+                $typed = EntityDefinitionQueryHelper::getTranslatedField($fieldDefinition, $field);
 
                 if ($typed instanceof CustomFields) {
                     $customFields[] = $field->getPropertyName();
@@ -304,7 +310,7 @@ EOF;
                 continue;
             }
 
-            $fields[] = $this->renderField($field, $definition->getEntityClass());
+            $fields[] = $this->renderField($field, $fieldDefinition->getEntityClass());
         }
 
         return $this->renderClass(

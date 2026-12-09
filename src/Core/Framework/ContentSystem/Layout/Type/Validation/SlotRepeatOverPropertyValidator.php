@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Validation;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\ElementTypeSpecificationDto;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
@@ -30,14 +31,57 @@ final class SlotRepeatOverPropertyValidator extends ConstraintValidator
             $over = $slot->repeat?->over;
 
             // WHY: SlotRepeatSpecificationDto already reports a blank or dotted `over`, so each defect reports once.
-            if ($over === null || $over === '' || str_contains($over, '.') || \array_key_exists($over, $value->properties)) {
+            if ($over === null || $over === '' || str_contains($over, '.')) {
                 continue;
             }
 
-            $this->context->buildViolation($constraint->undeclaredMessage)
+            $property = $value->properties[$over] ?? null;
+
+            if ($property === null) {
+                $this->context->buildViolation($constraint->undeclaredMessage)
+                    ->setParameter('{{ over }}', $over)
+                    ->atPath(\sprintf('slots[%d].repeat.over', $index))
+                    ->addViolation();
+
+                continue;
+            }
+
+            if ($this->canHoldCollection($property->type)) {
+                continue;
+            }
+
+            $this->context->buildViolation($constraint->notCollectionMessage)
                 ->setParameter('{{ over }}', $over)
+                ->setParameter('{{ type }}', \is_array($property->type) ? implode('|', $property->type) : $property->type)
                 ->atPath(\sprintf('slots[%d].repeat.over', $index))
                 ->addViolation();
         }
+    }
+
+    /**
+     * Mirrors what the item loop of `ContextDeliveryResolver` iterates: an array, an `EntitySearchResult` through its
+     * entities, which stays a collection even once it is no longer `Traversable` itself, or any other `Traversable`.
+     * A structured `object` declares named members, not items, and an unknown class cannot be checked, so neither
+     * counts.
+     *
+     * @param string|list<string> $type
+     */
+    private function canHoldCollection(string|array $type): bool
+    {
+        foreach ((array) $type as $member) {
+            if ($member === 'array') {
+                return true;
+            }
+
+            if (!class_exists($member) && !interface_exists($member)) {
+                continue;
+            }
+
+            if (is_a($member, EntitySearchResult::class, true) || is_a($member, \Traversable::class, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeSpecificationSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\CopilotSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\ElementTypeSpecificationDto;
@@ -401,7 +402,7 @@ class ElementTypeSpecificationSerializerTest extends TestCase
     {
         $dto = $this->serializer->denormalize([
             'meta' => $this->buildMinimalMeta(),
-            'properties' => ['listing' => ['type' => 'string', 'title' => 'Listing', 'description' => 'Entries.']],
+            'properties' => ['listing' => ['type' => ProductListingResult::class, 'title' => 'Listing', 'description' => 'Entries.']],
             'slots' => [['name' => 'entry', 'repeat' => $repeat]],
         ]);
         $violations = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($dto);

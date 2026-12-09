@@ -17,7 +17,7 @@ It states a fact about the template, wires nothing and declares no consumer.
 In code:
 
 - `PropertySpecificationDto` has no wiring field.
-- `SlotRepeatSpecification` carries only `over` and `as`, and `SlotRepeatOverPropertyValidator` admits only an `over` that names a top-level property of the same type.
+- `SlotRepeatSpecification` carries only `over` and `as`, and `SlotRepeatOverPropertyValidator` admits only an `over` that names a top-level property of the same type whose declared type can hold a collection.
 - `ContextDistributor` reads each element's own `contextDefinitions`.
 - `SlotDefaultContentValidatorTest` pins the shape of a slot's `defaultContent`, `SlotDefaultContentReferenceValidatorTest` and `ContentSystemElementTypeRegistryTest` what it may name, and `SlotDefaultContentSeederTest` that only fresh scaffolds receive it.
 - See [output-schema.md](../../Layout/Type/docs/output-schema.md).

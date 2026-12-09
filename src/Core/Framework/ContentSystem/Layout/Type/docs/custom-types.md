@@ -158,7 +158,8 @@ slots:
       as: product
 ```
 
-`over` names a top-level property of the same type that holds the collection.
+`over` names a top-level property of the same type that holds the collection, and its declared type must be able to hold one: `array`, an `EntitySearchResult`, or a class implementing `Traversable`.
+The type fails to load otherwise.
 The element may receive that value as context, as `Sw:Product:Listing` receives its `listing` from the page, or load it through the property's own `resolvedBy` loader, as `Sw:Product:Slider` loads its `products`.
 `as` names the item source inside the slot: the source whose [mapping catalogue](../../../Mapping/README.md#item-mappings) applies to the current item, such as `product` for the candidates `ProductMappingCandidateProvider` offers.
 An `as` for which no provider offers candidates offers nothing inside the slot; it is not a load error.

@@ -593,6 +593,11 @@ Remove references to the `http_cache` service from your project.
 Move custom rule container initialization from `__wakeup()` into `__unserialize(array $data): void` and call `parent::__unserialize($data)` before running it.
 Remove the old `__wakeup()` implementation to avoid duplicate initialization when supporting earlier Shopware versions that provide the compatibility call.
 
+## Rule conditions with a float constraint require numbers
+
+Acceptance of numeric strings in fields validated by `RuleConstraints::float()` was removed.
+When creating or updating affected rule conditions, pass an integer or float in PHP and a JSON number in API requests.
+
 ## Invalid price definition exceptions
 
 `PriceDefinitionFieldSerializer` now throws `DataAbstractionLayerException` for invalid price-definition types instead of the removed `InvalidPriceFieldTypeException`. Update exception catches and use `DataAbstractionLayerException::invalidPriceFieldType()` to construct this error. Its error code, status, and message remain unchanged.

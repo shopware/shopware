@@ -11,10 +11,24 @@ import type { ComponentUnit } from '../../model/model';
 import { blockStructureFactsOf } from './block-facts';
 import type { BlockStructureFacts } from './block-facts';
 import { memberFactsOf } from './member-facts';
-import type { MemberFacts } from './member-facts';
+import type { MemberFacts, MembersByKind } from './member-facts';
 
-/** @private */
-export type UnitFacts = BlockStructureFacts & MemberFacts;
+/**
+ * @private
+ *
+ * What a unit holds by itself.
+ */
+export type OwnFacts = BlockStructureFacts & MemberFacts;
+
+/**
+ * @private
+ *
+ * What a rule compares: the facts of the unit, and in `reachable` where a plugin finds a name of each kind at the
+ * commit. That is the unit itself, and for a kind whose names all units share also every unit that holds the name
+ * only at this commit. A unit that drops such a name has not removed it when another unit picks it up. For a unit
+ * that the commit does not have, it is every unit.
+ */
+export type UnitFacts = OwnFacts & { reachable: MembersByKind };
 
 /**
  * @private
@@ -28,7 +42,7 @@ export type FactSource = UnitMembers & Partial<Pick<ComponentUnit, 'blocks' | 'c
  *
  * The facts of the unit in each flag state.
  */
-export function factsOf({ blocks = [], crossings = [], ...members }: FactSource): Record<FlagState, UnitFacts> {
+export function factsOf({ blocks = [], crossings = [], ...members }: FactSource): Record<FlagState, OwnFacts> {
     return perState((state) => ({
         ...blockStructureFactsOf({ blocks, crossings }, state),
         ...memberFactsOf(members, state),

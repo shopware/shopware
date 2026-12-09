@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * The findings about a unit as a whole: one that is gone, one that is new, and one that became private. The
- * rules in `rules/` compare the elements of a unit that both commits have.
+ * rules in `rules/` compare the elements of a unit.
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import { FLAG_STATES } from '../model/flag-states';
@@ -25,7 +25,7 @@ import {
     scriptComment,
 } from './rules/texts';
 import { UNIT_KINDS } from './units';
-import type { CheckedUnit } from './units';
+import type { CheckedUnit, Units } from './units';
 
 /**
  * One unit at both commits. `base` or `head` is missing when the commit does not have the unit. `heldAt` is
@@ -159,8 +159,6 @@ const WHOLE_CHANGES: readonly ((comparison: Comparison) => WholeChange[])[] = [
     newUnit,
     unitBecamePrivate,
 ];
-
-type Units = ReadonlyMap<string, CheckedUnit>;
 
 /** The member that holds the unit in a commit, in every flag state that has it, with the unit that has the member. */
 function holderOf({ heldBy }: CheckedUnit, units: Units): { unit: CheckedUnit | undefined; members: Member[] } {

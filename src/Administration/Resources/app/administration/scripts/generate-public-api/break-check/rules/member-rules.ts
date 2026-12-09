@@ -7,16 +7,25 @@
  * where a component and a service differ.
  */
 import type { BcChangeKind, Marker } from '../../../../eslint-rules/deprecation-rules/utils/api-markers';
+import { byCodePoint } from '../../helpers/code-point-order';
 import type { FlagContext } from '../../model/flag-states';
 import {
     CALLABLE_KINDS,
+    goesOnFromHostPath,
+    isKind,
+    isSdkKind,
     isTemplateMember,
     KINDS,
+    lastHost,
     MEMBER_KINDS,
     memberId,
     namePath,
     parameterId,
+    positionKind,
     propType,
+    renderingHostPath,
+    rendersAtIdentifier,
+    startsWithHostPath,
 } from '../../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../../model/members';
 import type { SourceLine } from '../../model/source-line';
@@ -53,9 +62,10 @@ interface Kept<Kind extends MemberKind = MemberKind> {
     now: Member<Kind>;
 }
 
+/** A member the unit had and a plugin still finds: in the unit, or for a name all units share in one that took it over. */
 function inBoth<Kind extends MemberKind>(base: UnitFacts, head: UnitFacts, kind: Kind): Kept<Kind>[] {
     return membersOf(base, kind).flatMap((was) => {
-        const [now] = head.members[kind].get(was.name) ?? [];
+        const [now] = head.reachable[kind].get(was.name) ?? [];
 
         return now === undefined ? [] : [{ was, now }];
     });
@@ -81,20 +91,50 @@ function withoutNestedKeys<Item>(changed: Item[], memberOf: (item: Item) => { ki
 
 function onlyIn<Kind extends MemberKind>(facts: UnitFacts, other: UnitFacts, kind: Kind): Member<Kind>[] {
     return withoutNestedKeys(
-        membersOf(facts, kind).filter(({ name }) => !other.members[kind].has(name)),
+        membersOf(facts, kind).filter(({ name }) => !other.reachable[kind].has(name)),
         ({ name }) => ({ kind, name }),
     );
 }
 
+function ownParameters({ parameters }: Pick<Member, 'kind'> & { parameters?: Parameter[] | null }): Parameter[] | null {
+    return parameters ?? null;
+}
+
 /** How plugin code uses the member, a method with the parameters that the source names for it. */
-function usageOf({
-    kind,
-    name,
-    parameters,
-}: Pick<Member, 'kind' | 'name'> & { parameters?: Parameter[] | null }): ElementExample {
+function usageOf<Kind extends MemberKind>(
+    member: Member<Kind>,
+    parameters: Parameter[] | null = ownParameters(member),
+): ElementExample {
     const named = parameters?.map((parameter) => `${parameter.rest ? '...' : ''}${parameterId(parameter)}`) ?? null;
 
-    return (use) => use.memberExample({ kind, name, parameters: named });
+    return (use) => use.memberExample({ member, parameters: named });
+}
+
+function samePlace(a: Member<'position'>, b: Member<'position'>): boolean {
+    return a.block === b.block && a.at.file === b.at.file && a.at.line === b.at.line;
+}
+
+/**
+ * What plugin code uses of a member. An extension uses a position on a host that renders nothing at the identifier
+ * through a position that the host renders from it, which the unit has at the same place.
+ */
+function exampleOf(member: Member, facts: UnitFacts): ElementExample {
+    if (!isKind('position')(member) || rendersAtIdentifier(member.host)) {
+        return usageOf(member);
+    }
+
+    const [rendered] = [...facts.members.position.values()]
+        .flat()
+        .filter(
+            (other) =>
+                other.name.startsWith(member.name) &&
+                goesOnFromHostPath(other.host, member.host) &&
+                rendersAtIdentifier(other.host) &&
+                samePlace(member, other),
+        )
+        .sort((a, b) => byCodePoint(a.name, b.name));
+
+    return usageOf(rendered ?? member);
 }
 
 /** The member as the element of a change, or something `below` it such as `/param:item`. */
@@ -102,7 +142,15 @@ function memberElement<Kind extends MemberKind>(member: Member<Kind>, below = ''
     const { name, at, isPrivate } = member;
     const kind: Kind = member.kind;
 
-    return { element: `${memberId({ kind, name })}${below}`, at, isPrivate, kind, name, example: usageOf(member) };
+    return {
+        element: `${memberId({ kind, name })}${below}`,
+        at,
+        isPrivate,
+        isPublicInPrivateUnit: isSdkKind(kind),
+        kind,
+        name,
+        example: usageOf(member),
+    };
 }
 
 /**
@@ -130,15 +178,21 @@ function serialized(marker: Marker): string {
     return JSON.stringify(marker);
 }
 
+/** The deprecations of a place in the hosts that render it, see `relayed-positions.ts`. */
+function hostDeprecationsOf(place: Member): Marker[] {
+    return isKind('position')(place) ? place.hostDeprecations : [];
+}
+
 /**
  * A slot or a ref carries no comment of its own. It goes away with a deprecated block around it, when it does so
- * in every place.
+ * in every place. A position that a host renders also goes away with a deprecated block around it in the host.
  */
 function enclosingDeprecations({ kind, name }: Pick<Member, 'kind' | 'name'>, facts: UnitFacts): Marker[] {
     return coveringDeprecation(
-        (facts.members[kind].get(name) ?? [])
-            .filter(isTemplateMember)
-            .map(({ block }) => (block === null ? [] : (facts.blocks.get(block)?.deprecations ?? []))),
+        (facts.members[kind].get(name) ?? []).filter(isTemplateMember).map((place) => [
+            ...(place.block === null ? [] : (facts.blocks.get(place.block)?.deprecations ?? [])),
+            ...hostDeprecationsOf(place),
+        ]),
     );
 }
 
@@ -146,15 +200,28 @@ function label(kind: MemberKind): string {
     return MEMBER_KINDS[kind].label;
 }
 
+/**
+ * What a removal policy reads about a removed member besides its name. `renderedBy` are the hosts that stop
+ * rendering a position although the unit still renders them as before, see `relayed-positions.ts`.
+ */
+interface RemovalContext {
+    renderedBy?: string[];
+}
+
+/** A removed member as a finding words it. */
+type Removed = RemovalContext & { kind: MemberKind; name: string; rename: string | undefined };
+
 /** What a finding about a removed member says, besides what a plugin notices of it, and what announces it. */
 interface RemovalPolicy {
     markers: (member: Pick<Member, 'kind' | 'name'>, facts: UnitFacts) => Marker[];
+    /** What the texts need to know of the member, which only the base commit has, and of the head commit. */
+    context?: (member: Pick<Member, 'name'>, base: UnitFacts, head: UnitFacts) => RemovalContext;
     /** How the finding says that the member is gone. */
-    gone: (kind: MemberKind, name: string) => string;
+    gone: (removed: Removed) => string;
     /** The comment that the fix adds, as the source of the member writes it. */
     marker: (rename: string | undefined, flags: FlagContext) => string;
     /** `marker` is that comment. */
-    fix: (removed: { kind: MemberKind; name: string; rename: string | undefined }, marker: string) => string;
+    fix: (removed: Removed, marker: string) => string;
     /** What the author of a new member of the kind can do about it being public. */
     additionFix?: string;
 }
@@ -162,20 +229,72 @@ interface RemovalPolicy {
 /** A member of the options object can stay beside its replacement, with a marker that announces its removal. */
 const IN_SCRIPT: RemovalPolicy = {
     markers: announcingMarkers,
-    gone: (kind) => `The ${label(kind)} is gone`,
+    gone: ({ kind }) => `The ${label(kind)} is gone`,
     marker: (rename, flags) => scriptComment(rename === undefined ? removalTag(flags) : renameTag(rename, flags)),
     fix: ({ kind, name, rename }, marker) =>
         rename === undefined ? removalFix(label(kind), marker) : `pattern "Rename". Keep ${name} and mark it ${marker}.`,
     additionFix: ADDITION_FIX,
 };
 
+function goneByName({ kind, name }: Removed): string {
+    return `The ${label(kind)} ${name} is gone`;
+}
+
 /** The line of a finding about a member of the template is that of a block, so the finding names the member. */
 const IN_TEMPLATE: RemovalPolicy = {
     markers: enclosingDeprecations,
-    gone: (kind, name) => `The ${label(kind)} ${name} is gone`,
+    gone: goneByName,
     marker: (_rename, flags) => twigComment(removalTag(flags)),
     fix: ({ kind }, marker) =>
         `keep the ${label(kind)}, or remove it with the block around it once that block is marked ${marker}.`,
+};
+
+/**
+ * A call inside a method can stay, with a marker in the comment above it. The line of a finding about it is the
+ * start of the script, so the finding names the member.
+ */
+const IN_CALL: RemovalPolicy = { ...IN_SCRIPT, gone: goneByName };
+
+/**
+ * The hosts that stop rendering a place of a position although the unit still gives them its identifier, or still
+ * renders them without one. A unit that takes the identifier away or gives it to another host removes the position
+ * itself.
+ */
+function renderersOf(position: string, base: UnitFacts, head: UnitFacts): string[] {
+    const headPlaces = [...head.members.position.values()].flat();
+    const stillGiven = (identifier: string | null, hostPath: string) =>
+        headPlaces.some((place) => place.identifier === identifier && startsWithHostPath(place.host, hostPath));
+    const renderers = (base.members.position.get(position) ?? []).flatMap(({ identifier, host }) => {
+        const hostPath = renderingHostPath(host);
+
+        return hostPath !== undefined && stillGiven(identifier, hostPath) ? [lastHost(hostPath)] : [];
+    });
+
+    return [...new Set(renderers)].sort(byCodePoint);
+}
+
+/**
+ * A position that a host renders goes away in the template of that host. Every unit that puts an identifier on the
+ * host reports it, so the finding names the host, where the change and its marker belong. A position that the unit
+ * removes itself is worded as any member of the template.
+ */
+const IN_HOST_TEMPLATE: RemovalPolicy = {
+    ...IN_TEMPLATE,
+    context: ({ name }, base, head) => ({ renderedBy: renderersOf(name, base, head) }),
+    gone: (removed) => {
+        const { kind, name, renderedBy = [] } = removed;
+
+        return renderedBy.length === 0
+            ? goneByName(removed)
+            : `The ${label(kind)} ${name} that ${renderedBy.join(' or ')} renders is gone`;
+    },
+    fix: (removed, marker) => {
+        const { kind, renderedBy = [] } = removed;
+
+        return renderedBy.length === 0
+            ? IN_TEMPLATE.fix(removed, marker)
+            : `keep the ${label(kind)} in ${renderedBy.join(' and ')}, or remove it with the block around it there once that block is marked ${marker}.`;
+    },
 };
 
 /**
@@ -252,6 +371,16 @@ const COMING_AND_GOING: Record<
         removal: IN_SCRIPT,
         isAddition: true,
     },
+    position: {
+        effect: (name) => `what extensions add at ${name} through the Extension SDK is no longer rendered`,
+        removal: IN_HOST_TEMPLATE,
+        isAddition: true,
+    },
+    dataset: {
+        effect: (name) => `extensions that get, subscribe to or update ${name} through the Extension SDK receive no data`,
+        removal: IN_CALL,
+        isAddition: true,
+    },
     ref: {
         effect: (name) => `plugin overrides that read this.$refs.${name} get undefined`,
         removal: IN_TEMPLATE,
@@ -259,9 +388,9 @@ const COMING_AND_GOING: Record<
     },
 };
 
-/** Everything of a member besides its name and where it stands. */
+/** Everything of a member besides its name and where it stands. The identifier of a position follows its name. */
 function shapeOf(member: Member): string {
-    return JSON.stringify({ ...member, name: null, at: null, markers: null, states: null });
+    return JSON.stringify({ ...member, name: null, identifier: null, at: null, markers: null, states: null });
 }
 
 /** A new member of the same kind that looks the same is probably the removed one under a new name. */
@@ -296,21 +425,25 @@ function memberMissing(kind: MemberKind): Rule {
     return rule({
         id: `${kind}_missing`,
         group: 'Break',
+        acrossUnits: isSdkKind(kind),
         changes: (base, head) =>
             onlyIn(base, head, kind).map((removed) => ({
                 ...memberElement(removed),
+                example: exampleOf(removed, base),
                 at: lineOfRemoved(removed, base, head),
                 atBase: removed.at,
                 isGone: true as const,
                 rename: possibleRename(removed, base, head),
+                context: removal.context?.(removed, base, head) ?? {},
             })),
-        texts: ({ name, rename }, { flags, states, use }) => {
+        texts: ({ name, rename, context }, { flags, states, use }) => {
             const marker = removal.marker(rename, flags);
+            const removed = { ...context, kind, name, rename };
 
             return {
                 headline: `The ${label(kind)} ${name} is gone${inMajorState(states)}`,
-                explanation: `${removal.gone(kind, name)}${inMajorState(states)}, so ${effect(name, use)}.`,
-                fix: removal.fix({ kind, name, rename }, marker),
+                explanation: `${removal.gone(removed)}${inMajorState(states)}, so ${effect(name, use)}.`,
+                fix: removal.fix(removed, marker),
                 marker,
                 ...(rename === undefined ? {} : { possibleRename: rename }),
             };
@@ -331,6 +464,7 @@ function memberAdded(kind: MemberKind): Rule {
     return rule({
         id: `${kind}_added`,
         group: 'Addition',
+        acrossUnits: isSdkKind(kind),
         changes: (base, head) => onlyIn(head, base, kind).map((added) => memberElement(added)),
         texts: () => ({
             explanation: additionText(label(kind)),
@@ -738,7 +872,7 @@ function parameterElement(method: Kept<CallableKind>, parameter: Parameter) {
 function callWithout({ was }: Kept<CallableKind>, parameter: Parameter): ElementExample {
     const parameters = was.parameters ?? [];
 
-    return usageOf({ ...was, parameters: parameters.slice(0, parameters.indexOf(parameter)) });
+    return usageOf(was, parameters.slice(0, parameters.indexOf(parameter)));
 }
 
 /** A change to how a method is called or what it returns, which every call notices. */
@@ -955,6 +1089,59 @@ const refTargetChanged = rule({
     }),
 });
 
+/** The elements that carry a position identifier in `places`. */
+function hostsOf(places: Member<'position'>[] = []): string[] {
+    return [...new Set(places.map(({ host }) => host))].sort();
+}
+
+/**
+ * The hosts that render something for an extension, of a kind that none of `others` has. A migration renames a
+ * host without changing its kind.
+ */
+function hostsOfOtherKinds(hosts: string[], others: string[]): string[] {
+    const kinds = new Set<string>(others.map(positionKind)).add('attribute');
+
+    return hosts.filter((host) => !kinds.has(positionKind(host)));
+}
+
+/**
+ * The hosts of `from` that render something at the identifier itself, of a kind that none of `to` has. A card
+ * renders only the positions that follow from the identifier, which `position_missing` guards by their own names.
+ */
+function lostHosts(from: string[], to: string[]): string[] {
+    return hostsOfOtherKinds(from, to).filter(rendersAtIdentifier);
+}
+
+/**
+ * A position identifier that only gains a kind of element still renders what extensions add for the others. A
+ * unit answers for the hosts it had itself, which may live on in a unit that took the name over.
+ */
+const positionKindChanged = rule({
+    id: 'position_kind_changed',
+    group: 'Break',
+    acrossUnits: true,
+    changes: (base, head) =>
+        inBoth(base, head, 'position')
+            .map((position) => {
+                const from = hostsOf(base.members.position.get(position.was.name));
+                const to = hostsOf(head.reachable.position.get(position.now.name));
+
+                return {
+                    ...keptElement(position),
+                    example: exampleOf(position.was, base),
+                    lost: lostHosts(from, to).join(' or '),
+                    added: hostsOfOtherKinds(to, from).join(' or '),
+                    to: to.join(' or '),
+                };
+            })
+            .filter(({ lost }) => lost !== ''),
+    texts: ({ name, lost, added, to }) => ({
+        headline: `The position identifier ${name} no longer sits on ${lost}`,
+        explanation: `The position identifier ${name} now sits on ${to} and no longer on ${lost}, so what extensions add there for ${lost} is no longer rendered.`,
+        fix: `pattern "Rename". Keep the position identifier ${name} on ${lost}${added === '' ? '' : ` and give ${added} another one`}.`,
+    }),
+});
+
 function markerText(marker: Marker): string {
     return marker.tag === 'deprecated'
         ? `@deprecated tag:${marker.version}`
@@ -1005,8 +1192,9 @@ function markerAdded(id: string, tag: Marker['tag'], announces: string): Rule {
 export const MEMBER_RULES: readonly Rule[] = [
     ...KINDS.map(memberMissing),
     ...KINDS.filter((kind) => COMING_AND_GOING[kind].isAddition).map(memberAdded),
-    // A member of the template carries no comment of its own, so it cannot become @private.
-    ...KINDS.filter((kind) => !MEMBER_KINDS[kind].fromTemplate).map(memberBecamePrivate),
+    // A member of the template carries no comment of its own, so it cannot become @private. Neither can a member
+    // that extensions reach through the Extension SDK, which is public whatever its comment says.
+    ...KINDS.filter((kind) => !MEMBER_KINDS[kind].fromTemplate && !isSdkKind(kind)).map(memberBecamePrivate),
     propNowRequired,
     propDefaultChanged,
     ...TYPED_KINDS.map(retyped),
@@ -1018,6 +1206,7 @@ export const MEMBER_RULES: readonly Rule[] = [
     paramAdded,
     methodParamRenamed,
     refTargetChanged,
+    positionKindChanged,
     markerAdded('deprecation_added', 'deprecated', 'its removal'),
     markerAdded('bc_change_added', 'bc-change', 'this change'),
 ];

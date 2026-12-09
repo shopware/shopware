@@ -52,4 +52,9 @@ blocks
         sw_settings_custom_fields_set_list_empty_message
     sw_settings_custom_field_set_list_header
     sw_settings_custom_field_set_list_search_bar
+
+position-ids
+  sw-settings-custom-field-set-list  card  host=mt-card  block=sw_settings_custom_field_set_list_content_inner
+  sw-settings-custom-field-set-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_custom_field_set_list_content_inner
+  sw-settings-custom-field-set-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_custom_field_set_list_content_inner
 ```

@@ -144,6 +144,16 @@ describe('fixtureTests views', () => {
             ['component-members', 'complete'],
         ],
         [
+            'a position identifier in the report',
+            withFile('app/component/base/sw-example-card.api.md', 'card  host=mt-card', 'tabs  host=mt-tabs'),
+            ['component-members', 'complete'],
+        ],
+        [
+            'a data set in the report',
+            withFile('app/component/base/sw-example-card.api.md', 'path=item', 'path=items'),
+            ['component-members', 'complete'],
+        ],
+        [
             'the emits in the contract',
             withFile('app/component/base/sw-example-card.d.ts', 'emits: {};', 'emits: { change: [] };'),
             ['member-contract', 'complete'],

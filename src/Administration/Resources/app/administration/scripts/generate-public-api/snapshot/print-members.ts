@@ -16,7 +16,7 @@ import {
     positionKind,
     propType,
 } from '../model/members';
-import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../model/members';
+import type { CallableKind, DefaultValue, Member, MemberKind, Parameter, RoleItem } from '../model/members';
 import { flagStateMarker, line, markerLabels } from './report-outline';
 import type { Line, Section } from './report-outline';
 
@@ -134,6 +134,9 @@ const MEMBER_TEXTS: { [Kind in MemberKind]: (member: Member<Kind>) => string } =
     route: routeText,
     navigation: ({ name, path, parent, privilege }) => [name, ...optionTexts({ path, parent, privilege })].join('  '),
     snippet: snippetText,
+    filter: callableText,
+    directive: ({ name }) => name,
+    privilege: ({ name, category, parent }) => [name, ...optionTexts({ category, parent })].join('  '),
     position: ({ name, host, block }) => `${name}  ${positionKind(host)}  host=${host}  block=${blockLabel(block)}`,
     dataset: ({ name, path }) => (path === null ? name : `${name}  path=${path}`),
     ref: ({ name, target, list, block }) => `${name}  -> ${target}${list ? '  list' : ''}  block=${blockLabel(block)}`,
@@ -181,6 +184,32 @@ function memberLine<Kind extends MemberKind>(member: Member<Kind>, flags: FlagCo
     };
 }
 
+function roleItemLines(label: string, items: RoleItem[]): Line[] {
+    return [...items]
+        .sort((a, b) => byCodePoint(a.name, b.name))
+        .map(({ name, markers }) => ({
+            ...line(`    ${label}  ${name}`, ...markerLabels(markers)),
+            privateUnitMarkers: [],
+        }));
+}
+
+/** The lines below the line of a member, one per item that a role selects or grants. */
+const MEMBER_DETAILS: { [Kind in MemberKind]?: (member: Member<Kind>) => Line[] } = {
+    privilege: ({ dependencies, privileges }) => [
+        ...roleItemLines('dependency', dependencies),
+        ...roleItemLines('privilege', privileges),
+    ],
+};
+
+function memberLines<Kind extends MemberKind>(member: Member<Kind>, flags: FlagContext): Line[] {
+    const details = MEMBER_DETAILS[member.kind] as ((member: Member<Kind>) => Line[]) | undefined;
+
+    return [
+        memberLine(member, flags),
+        ...(details?.(member) ?? []),
+    ];
+}
+
 /** The mixins of a component are one line, in the order the component applies them. */
 function mixinLines(mixins: Member<'mixin'>[]): Line[] {
     return mixins.length === 0 ? [] : [line(`  ${mixins.map(({ name }) => name).join(', ')}`)];
@@ -200,7 +229,7 @@ export function memberSections(members: Member[], kinds: readonly MemberKind[], 
             lines:
                 kind === 'mixin'
                     ? mixinLines(members.filter(isKind('mixin')))
-                    : [...ofKind].sort(inSectionOrder).map((member) => memberLine(member, flags)),
+                    : [...ofKind].sort(inSectionOrder).flatMap((member) => memberLines(member, flags)),
         };
     });
 }

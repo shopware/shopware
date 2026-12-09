@@ -3,9 +3,9 @@
  *
  * The members of a unit: what the options object of a component declares, what its template offers to
  * `this.$refs`, to slots and to apps, the data sets its script publishes, what the object behind a service
- * holds, the routes and navigation entries of a module, and the keys of a snippet folder. Every kind is a list
- * of named members, so the printers and the rules of the break check treat them alike and only differ in the
- * details of a kind.
+ * holds, the routes and navigation entries of a module, the keys of a snippet folder, and the filters,
+ * directives and ACL privileges that the files of a folder register. Every kind is a list of named members, so
+ * the printers and the rules of the break check treat them alike and only differ in the details of a kind.
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagStates } from './flag-states';
@@ -185,7 +185,42 @@ export const PLURAL_COUNT_PLACEHOLDERS = [
     'n',
 ];
 
-type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails & ModuleDetails & SnippetDetails;
+/**
+ * What core registers into a registry of the Administration, by the name plugin code uses it with.
+ *
+ * - `filter`: a filter of `Shopware.Filter.register`, which plugin code calls like a method.
+ * - `directive`: a directive of `Shopware.Directive.register`, which plugin templates use as `v-<name>`.
+ * - `privilege`: a role of `addPrivilegeMappingEntry`, named `<key>.<role>`. `category` and `parent` decide
+ *   where the role editor shows it, `null` when the entry has no plain string for them. `dependencies` are the
+ *   roles it selects with it, and `privileges` what it grants, a call of `getPrivileges` named
+ *   `getPrivileges(<role>)`. Both keep the order of the source, which the privileges service resolves them in,
+ *   and hold each name once.
+ */
+interface RegistryDetails {
+    filter: OptionDetails['method'];
+    directive: object;
+    privilege: { category: string | null; parent: string | null; dependencies: RoleItem[]; privileges: RoleItem[] };
+}
+
+/**
+ * @private
+ *
+ * A dependency or a privilege of a role, with the markers of the comment above it. `grantsOf` is the role whose
+ * privileges a `getPrivileges` call grants, `null` for every other item.
+ */
+export interface RoleItem {
+    name: string;
+    markers: Marker[];
+    grantsOf: string | null;
+}
+
+type MemberDetails = OptionDetails &
+    ObjectDetails &
+    TemplateDetails &
+    PublishedDetails &
+    ModuleDetails &
+    SnippetDetails &
+    RegistryDetails;
 
 /** @private */
 export type OptionKind = keyof OptionDetails;
@@ -203,7 +238,8 @@ export type MemberKind =
     | TemplateKind
     | PublishedKind
     | keyof ModuleDetails
-    | keyof SnippetDetails;
+    | keyof SnippetDetails
+    | keyof RegistryDetails;
 
 /**
  * @private
@@ -311,6 +347,27 @@ export const MEMBER_KINDS: {
         fromTemplate: false,
         inheritedWhenRead: false,
     },
+    filter: {
+        heading: 'signatures',
+        label: 'filter',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    directive: {
+        heading: 'names',
+        label: 'directive',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    privilege: {
+        heading: 'privileges',
+        label: 'privilege',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
     position: {
         heading: 'position-ids',
         label: 'position identifier',
@@ -339,6 +396,7 @@ export const KINDS = Object.keys(MEMBER_KINDS) as MemberKind[];
 export const CALLABLE_KINDS = [
     'method',
     'action',
+    'filter',
 ] as const satisfies readonly MemberKind[];
 
 /** @private */
@@ -359,6 +417,9 @@ export const SHARED_NAMES = {
     route: { indexKey: 'routes', throughSdk: false },
     navigation: { indexKey: 'navigation', throughSdk: false },
     snippet: { indexKey: 'snippets', throughSdk: false },
+    filter: { indexKey: 'filters', throughSdk: false },
+    directive: { indexKey: 'directives', throughSdk: false },
+    privilege: { indexKey: 'privileges', throughSdk: false },
 } as const satisfies Partial<Record<MemberKind, { indexKey: string; throughSdk: boolean }>>;
 
 /** @private */
@@ -578,8 +639,8 @@ export function memberId({ kind, name }: Pick<Member, 'kind' | 'name'>): string 
  * The members of a unit with what the generator could not read. A note is a line of the `notes` section of the
  * report, so a member the snapshot misses is visible there. `sections` holds the line of the place that declares
  * the members of a kind, where a finding about a removed member points to: an option of a component, the class
- * or object behind a service, the script that publishes the data sets, the registration of a module, or the
- * English snippets of a folder.
+ * or object behind a service, the script that publishes the data sets, the registration of a module, the
+ * English snippets of a folder, or the first registration of a folder of filters, directives or privileges.
  */
 export interface UnitMembers {
     members: Member[];

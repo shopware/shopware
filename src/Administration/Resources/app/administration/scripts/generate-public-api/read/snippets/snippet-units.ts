@@ -9,10 +9,13 @@ import { parseMarkers } from '../../../../eslint-rules/deprecation-rules/utils/a
 import type { Marker } from '../../../../eslint-rules/deprecation-rules/utils/api-markers';
 import { ENGLISH_SNIPPET_FILES, SNIPPET_MARKER_FILE, snippetFolderOf } from '../../../public-api-source-files';
 import { byCodePoint } from '../../helpers/code-point-order';
+import { groupBy } from '../../helpers/group-by';
 import { BOTH_STATES } from '../../model/flag-states';
 import type { Member } from '../../model/members';
-import type { SnippetUnit } from '../../model/model';
+import type { FolderUnit } from '../../model/model';
 import type { SourceTree } from '../../source/source-tree';
+import { folderUnits } from '../folder-units';
+import type { FolderParts } from '../folder-units';
 import { markersIn } from '../member-reading';
 import { snippetSignature } from './snippet-signature';
 import type { SnippetSignature } from './snippet-signature';
@@ -113,12 +116,7 @@ function markersOf(files: string[], tree: SourceTree): Map<string, Marker[]> {
     return markers;
 }
 
-/** `src/module/sw-order/snippet` is named `sw-order`, `src/app/snippet` is named `app`. */
-function unitName(folder: string): string {
-    return folder.split('/').at(-2) ?? folder;
-}
-
-function snippetUnit(folder: string, files: string[], tree: SourceTree): SnippetUnit {
+function snippetParts(folder: string, files: string[], tree: SourceTree): FolderParts {
     const sources = ENGLISH_SNIPPET_FILES.flatMap((name) =>
         files.filter((file) => fileName(file) === name).sort(byCodePoint),
     );
@@ -162,12 +160,7 @@ function snippetUnit(folder: string, files: string[], tree: SourceTree): Snippet
     });
 
     return {
-        name: unitName(folder),
-        folder,
         sources,
-        file: folder.replace(/^src\//, ''),
-        visibility: 'public',
-        states: BOTH_STATES,
         members: [...members.values()],
         notes,
         sections: sources.length === 0 ? {} : { snippet: { file: sources[0], line: 1 } },
@@ -182,7 +175,7 @@ function signatureText({ placeholders, forms, list }: Member<'snippet'>): string
  * The server merges all folders into one set of keys, in an order no snippet file decides. A key that two folders
  * define with different signatures has whichever signature wins there.
  */
-function assertOneSignaturePerKey(units: SnippetUnit[]): void {
+function assertOneSignaturePerKey(units: FolderUnit[]): void {
     const firsts = new Map<string, { folder: string; signature: string }>();
 
     units.forEach(({ folder, members }) =>
@@ -205,41 +198,16 @@ function assertOneSignaturePerKey(units: SnippetUnit[]): void {
     );
 }
 
-function assertUniqueNames(units: SnippetUnit[]): void {
-    const folders = new Map<string, string>();
-
-    units.forEach(({ name, folder }) => {
-        const first = folders.get(name);
-
-        if (first !== undefined) {
-            throw new Error(`The snippet folders ${first} and ${folder} would both be named ${name}.`);
-        }
-
-        folders.set(name, folder);
-    });
-}
-
 /**
  * @private
  *
  * The snippet folders of the tree, sorted by name.
  */
-export function snippetUnits(tree: SourceTree): SnippetUnit[] {
-    const filesByFolder = new Map<string, string[]>();
+export function snippetUnits(tree: SourceTree): FolderUnit[] {
+    const units = folderUnits('snippet', groupBy(tree.files, snippetFolderOf), (folder, files) =>
+        snippetParts(folder, files, tree),
+    );
 
-    tree.files.forEach((file) => {
-        const folder = snippetFolderOf(file);
-
-        if (folder !== null) {
-            filesByFolder.set(folder, [...(filesByFolder.get(folder) ?? []), file]);
-        }
-    });
-
-    const units = [...filesByFolder]
-        .map(([folder, files]) => snippetUnit(folder, files, tree))
-        .sort((a, b) => byCodePoint(a.name, b.name));
-
-    assertUniqueNames(units);
     assertOneSignaturePerKey(units);
 
     return units;

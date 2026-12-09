@@ -18524,6 +18524,317 @@
             ]
         }
     },
+    "filterFiles": {
+        "app": {
+            "file": "app/filter",
+            "sources": [
+                "src/app/filter/asset.filter.ts",
+                "src/app/filter/breadcrumb.filter.ts",
+                "src/app/filter/currency.filter.ts",
+                "src/app/filter/date.filter.ts",
+                "src/app/filter/decode-idn-email.filter.ts",
+                "src/app/filter/file-size.filter.ts",
+                "src/app/filter/media-name.filter.ts",
+                "src/app/filter/salutation.filter.ts",
+                "src/app/filter/stock-color-variant.filter.ts",
+                "src/app/filter/striphtml.filter.ts",
+                "src/app/filter/thumbnail-size.filter.ts",
+                "src/app/filter/truncate.filter.ts",
+                "src/app/filter/unicode-uri.ts"
+            ]
+        }
+    },
+    "directiveFiles": {
+        "app": {
+            "file": "app/directive",
+            "sources": [
+                "src/app/directive/autofocus.directive.ts",
+                "src/app/directive/click-outside.directive.ts",
+                "src/app/directive/dragdrop.directive.ts",
+                "src/app/directive/popover.directive.ts",
+                "src/app/directive/responsive.directive.ts",
+                "src/app/directive/tooltip.directive.ts"
+            ]
+        }
+    },
+    "aclFiles": {
+        "sw-category": {
+            "file": "module/sw-category/acl",
+            "sources": [
+                "src/module/sw-category/acl/index.js"
+            ]
+        },
+        "sw-cms": {
+            "file": "module/sw-cms/acl",
+            "sources": [
+                "src/module/sw-cms/acl/index.ts"
+            ]
+        },
+        "sw-customer": {
+            "file": "module/sw-customer/acl",
+            "sources": [
+                "src/module/sw-customer/acl/index.js"
+            ]
+        },
+        "sw-extension": {
+            "file": "module/sw-extension/acl",
+            "sources": [
+                "src/module/sw-extension/acl/index.js"
+            ]
+        },
+        "sw-flow": {
+            "file": "module/sw-flow/acl",
+            "sources": [
+                "src/module/sw-flow/acl/index.js"
+            ]
+        },
+        "sw-import-export": {
+            "file": "module/sw-import-export/acl",
+            "sources": [
+                "src/module/sw-import-export/acl/index.js"
+            ]
+        },
+        "sw-integration": {
+            "file": "module/sw-integration/acl",
+            "sources": [
+                "src/module/sw-integration/acl/index.js"
+            ]
+        },
+        "sw-mail-template": {
+            "file": "module/sw-mail-template/acl",
+            "sources": [
+                "src/module/sw-mail-template/acl/index.js"
+            ]
+        },
+        "sw-manufacturer": {
+            "file": "module/sw-manufacturer/acl",
+            "sources": [
+                "src/module/sw-manufacturer/acl/index.js"
+            ]
+        },
+        "sw-media": {
+            "file": "module/sw-media/acl",
+            "sources": [
+                "src/module/sw-media/acl/index.js"
+            ]
+        },
+        "sw-newsletter-recipient": {
+            "file": "module/sw-newsletter-recipient/acl",
+            "sources": [
+                "src/module/sw-newsletter-recipient/acl/index.js"
+            ]
+        },
+        "sw-order": {
+            "file": "module/sw-order/acl",
+            "sources": [
+                "src/module/sw-order/acl/index.js"
+            ]
+        },
+        "sw-payments": {
+            "file": "module/sw-payments/acl",
+            "sources": [
+                "src/module/sw-payments/acl/index.ts"
+            ]
+        },
+        "sw-product": {
+            "file": "module/sw-product/acl",
+            "sources": [
+                "src/module/sw-product/acl/index.js"
+            ]
+        },
+        "sw-product-stream": {
+            "file": "module/sw-product-stream/acl",
+            "sources": [
+                "src/module/sw-product-stream/acl/index.js"
+            ]
+        },
+        "sw-profile": {
+            "file": "module/sw-profile/acl",
+            "sources": [
+                "src/module/sw-profile/acl/index.js"
+            ]
+        },
+        "sw-promotion-v2": {
+            "file": "module/sw-promotion-v2/acl",
+            "sources": [
+                "src/module/sw-promotion-v2/acl/index.js"
+            ]
+        },
+        "sw-property": {
+            "file": "module/sw-property/acl",
+            "sources": [
+                "src/module/sw-property/acl/index.js"
+            ]
+        },
+        "sw-review": {
+            "file": "module/sw-review/acl",
+            "sources": [
+                "src/module/sw-review/acl/index.js"
+            ]
+        },
+        "sw-sales-channel": {
+            "file": "module/sw-sales-channel/acl",
+            "sources": [
+                "src/module/sw-sales-channel/acl/index.js"
+            ]
+        },
+        "sw-settings": {
+            "file": "module/sw-settings/acl",
+            "sources": [
+                "src/module/sw-settings/acl/index.js"
+            ]
+        },
+        "sw-settings-cache": {
+            "file": "module/sw-settings-cache/acl",
+            "sources": [
+                "src/module/sw-settings-cache/acl/index.js"
+            ]
+        },
+        "sw-settings-country": {
+            "file": "module/sw-settings-country/acl",
+            "sources": [
+                "src/module/sw-settings-country/acl/index.js"
+            ]
+        },
+        "sw-settings-currency": {
+            "file": "module/sw-settings-currency/acl",
+            "sources": [
+                "src/module/sw-settings-currency/acl/index.js"
+            ]
+        },
+        "sw-settings-custom-field": {
+            "file": "module/sw-settings-custom-field/acl",
+            "sources": [
+                "src/module/sw-settings-custom-field/acl/index.js"
+            ]
+        },
+        "sw-settings-customer-group": {
+            "file": "module/sw-settings-customer-group/acl",
+            "sources": [
+                "src/module/sw-settings-customer-group/acl/index.js"
+            ]
+        },
+        "sw-settings-delivery-times": {
+            "file": "module/sw-settings-delivery-times/acl",
+            "sources": [
+                "src/module/sw-settings-delivery-times/acl/index.js"
+            ]
+        },
+        "sw-settings-document": {
+            "file": "module/sw-settings-document/acl",
+            "sources": [
+                "src/module/sw-settings-document/acl/index.js"
+            ]
+        },
+        "sw-settings-language": {
+            "file": "module/sw-settings-language/acl",
+            "sources": [
+                "src/module/sw-settings-language/acl/index.js"
+            ]
+        },
+        "sw-settings-logging": {
+            "file": "module/sw-settings-logging/acl",
+            "sources": [
+                "src/module/sw-settings-logging/acl/index.js"
+            ]
+        },
+        "sw-settings-measurement": {
+            "file": "module/sw-settings-measurement/acl",
+            "sources": [
+                "src/module/sw-settings-measurement/acl/index.js"
+            ]
+        },
+        "sw-settings-number-range": {
+            "file": "module/sw-settings-number-range/acl",
+            "sources": [
+                "src/module/sw-settings-number-range/acl/index.js"
+            ]
+        },
+        "sw-settings-payment": {
+            "file": "module/sw-settings-payment/acl",
+            "sources": [
+                "src/module/sw-settings-payment/acl/index.js"
+            ]
+        },
+        "sw-settings-product-feature-sets": {
+            "file": "module/sw-settings-product-feature-sets/acl",
+            "sources": [
+                "src/module/sw-settings-product-feature-sets/acl/index.js"
+            ]
+        },
+        "sw-settings-rule": {
+            "file": "module/sw-settings-rule/acl",
+            "sources": [
+                "src/module/sw-settings-rule/acl/index.js"
+            ]
+        },
+        "sw-settings-salutation": {
+            "file": "module/sw-settings-salutation/acl",
+            "sources": [
+                "src/module/sw-settings-salutation/acl/index.js"
+            ]
+        },
+        "sw-settings-search": {
+            "file": "module/sw-settings-search/acl",
+            "sources": [
+                "src/module/sw-settings-search/acl/index.js"
+            ]
+        },
+        "sw-settings-shipping": {
+            "file": "module/sw-settings-shipping/acl",
+            "sources": [
+                "src/module/sw-settings-shipping/acl/index.js"
+            ]
+        },
+        "sw-settings-shopware-updates": {
+            "file": "module/sw-settings-shopware-updates/acl",
+            "sources": [
+                "src/module/sw-settings-shopware-updates/acl/index.js"
+            ]
+        },
+        "sw-settings-snippet": {
+            "file": "module/sw-settings-snippet/acl",
+            "sources": [
+                "src/module/sw-settings-snippet/acl/index.js"
+            ]
+        },
+        "sw-settings-state-machine": {
+            "file": "module/sw-settings-state-machine/acl",
+            "sources": [
+                "src/module/sw-settings-state-machine/acl/index.js"
+            ]
+        },
+        "sw-settings-tag": {
+            "file": "module/sw-settings-tag/acl",
+            "sources": [
+                "src/module/sw-settings-tag/acl/index.js"
+            ]
+        },
+        "sw-settings-tax": {
+            "file": "module/sw-settings-tax/acl",
+            "sources": [
+                "src/module/sw-settings-tax/acl/index.js"
+            ]
+        },
+        "sw-settings-units": {
+            "file": "module/sw-settings-units/acl",
+            "sources": [
+                "src/module/sw-settings-units/acl/index.js"
+            ]
+        },
+        "sw-settings-webhook": {
+            "file": "module/sw-settings-webhook/acl",
+            "sources": [
+                "src/module/sw-settings-webhook/acl/index.ts"
+            ]
+        },
+        "sw-users-permissions": {
+            "file": "module/sw-users-permissions/acl",
+            "sources": [
+                "src/module/sw-users-permissions/acl/index.js"
+            ]
+        }
+    },
     "positionIdentifiers": {
         "`sw-generic-custom-entity-detail-tab-${card.name}`": [
             "sw-generic-custom-entity-detail"
@@ -46501,6 +46812,567 @@
         ],
         "sw-wizard.nextButton": [
             "app"
+        ]
+    },
+    "filters": {
+        "asset": [
+            "app"
+        ],
+        "breadcrumb": [
+            "app"
+        ],
+        "date": [
+            "app"
+        ],
+        "mediaName": [
+            "app"
+        ],
+        "salutation": [
+            "app"
+        ],
+        "stockColorVariant": [
+            "app"
+        ],
+        "striphtml": [
+            "app"
+        ],
+        "thumbnailSize": [
+            "app"
+        ]
+    },
+    "directives": {
+        "autofocus": [
+            "app"
+        ],
+        "click-outside": [
+            "app"
+        ],
+        "draggable": [
+            "app"
+        ],
+        "droppable": [
+            "app"
+        ],
+        "popover": [
+            "app"
+        ],
+        "tooltip": [
+            "app"
+        ]
+    },
+    "privileges": {
+        "category.creator": [
+            "sw-category"
+        ],
+        "category.deleter": [
+            "sw-category"
+        ],
+        "category.editor": [
+            "sw-category"
+        ],
+        "category.viewer": [
+            "sw-category"
+        ],
+        "cms.creator": [
+            "sw-cms"
+        ],
+        "cms.deleter": [
+            "sw-cms"
+        ],
+        "cms.editor": [
+            "sw-cms"
+        ],
+        "cms.viewer": [
+            "sw-cms"
+        ],
+        "country.creator": [
+            "sw-settings-country"
+        ],
+        "country.deleter": [
+            "sw-settings-country"
+        ],
+        "country.editor": [
+            "sw-settings-country"
+        ],
+        "country.viewer": [
+            "sw-settings-country"
+        ],
+        "currencies.creator": [
+            "sw-settings-currency"
+        ],
+        "currencies.deleter": [
+            "sw-settings-currency"
+        ],
+        "currencies.editor": [
+            "sw-settings-currency"
+        ],
+        "currencies.viewer": [
+            "sw-settings-currency"
+        ],
+        "custom_field.creator": [
+            "sw-settings-custom-field"
+        ],
+        "custom_field.deleter": [
+            "sw-settings-custom-field"
+        ],
+        "custom_field.editor": [
+            "sw-settings-custom-field"
+        ],
+        "custom_field.viewer": [
+            "sw-settings-custom-field"
+        ],
+        "customer.creator": [
+            "sw-customer"
+        ],
+        "customer.deleter": [
+            "sw-customer"
+        ],
+        "customer.editor": [
+            "sw-customer"
+        ],
+        "customer.viewer": [
+            "sw-customer"
+        ],
+        "customer_groups.creator": [
+            "sw-settings-customer-group"
+        ],
+        "customer_groups.deleter": [
+            "sw-settings-customer-group"
+        ],
+        "customer_groups.editor": [
+            "sw-settings-customer-group"
+        ],
+        "customer_groups.viewer": [
+            "sw-settings-customer-group"
+        ],
+        "delivery_times.creator": [
+            "sw-settings-delivery-times"
+        ],
+        "delivery_times.deleter": [
+            "sw-settings-delivery-times"
+        ],
+        "delivery_times.editor": [
+            "sw-settings-delivery-times"
+        ],
+        "delivery_times.viewer": [
+            "sw-settings-delivery-times"
+        ],
+        "document.creator": [
+            "sw-settings-document"
+        ],
+        "document.deleter": [
+            "sw-settings-document"
+        ],
+        "document.editor": [
+            "sw-settings-document"
+        ],
+        "document.viewer": [
+            "sw-settings-document"
+        ],
+        "flow.creator": [
+            "sw-flow"
+        ],
+        "flow.deleter": [
+            "sw-flow"
+        ],
+        "flow.editor": [
+            "sw-flow"
+        ],
+        "flow.viewer": [
+            "sw-flow"
+        ],
+        "integration.creator": [
+            "sw-integration"
+        ],
+        "integration.deleter": [
+            "sw-integration"
+        ],
+        "integration.editor": [
+            "sw-integration"
+        ],
+        "integration.viewer": [
+            "sw-integration"
+        ],
+        "integration_mcp.editor": [
+            "sw-integration"
+        ],
+        "landing_page.creator": [
+            "sw-category"
+        ],
+        "landing_page.deleter": [
+            "sw-category"
+        ],
+        "landing_page.editor": [
+            "sw-category"
+        ],
+        "landing_page.viewer": [
+            "sw-category"
+        ],
+        "language.creator": [
+            "sw-settings-language"
+        ],
+        "language.deleter": [
+            "sw-settings-language"
+        ],
+        "language.editor": [
+            "sw-settings-language"
+        ],
+        "language.viewer": [
+            "sw-settings-language"
+        ],
+        "mail_templates.creator": [
+            "sw-mail-template"
+        ],
+        "mail_templates.deleter": [
+            "sw-mail-template"
+        ],
+        "mail_templates.editor": [
+            "sw-mail-template"
+        ],
+        "mail_templates.viewer": [
+            "sw-mail-template"
+        ],
+        "measurement.creator": [
+            "sw-settings-measurement"
+        ],
+        "measurement.deleter": [
+            "sw-settings-measurement"
+        ],
+        "measurement.editor": [
+            "sw-settings-measurement"
+        ],
+        "measurement.viewer": [
+            "sw-settings-measurement"
+        ],
+        "media.creator": [
+            "sw-media"
+        ],
+        "media.deleter": [
+            "sw-media"
+        ],
+        "media.editor": [
+            "sw-media"
+        ],
+        "media.viewer": [
+            "sw-media"
+        ],
+        "newsletter_recipient.creator": [
+            "sw-newsletter-recipient"
+        ],
+        "newsletter_recipient.deleter": [
+            "sw-newsletter-recipient"
+        ],
+        "newsletter_recipient.editor": [
+            "sw-newsletter-recipient"
+        ],
+        "newsletter_recipient.viewer": [
+            "sw-newsletter-recipient"
+        ],
+        "number_ranges.creator": [
+            "sw-settings-number-range"
+        ],
+        "number_ranges.deleter": [
+            "sw-settings-number-range"
+        ],
+        "number_ranges.editor": [
+            "sw-settings-number-range"
+        ],
+        "number_ranges.viewer": [
+            "sw-settings-number-range"
+        ],
+        "order.creator": [
+            "sw-order"
+        ],
+        "order.deleter": [
+            "sw-order"
+        ],
+        "order.editor": [
+            "sw-order"
+        ],
+        "order.viewer": [
+            "sw-order"
+        ],
+        "order_refund.creator": [
+            "sw-order"
+        ],
+        "order_refund.deleter": [
+            "sw-order"
+        ],
+        "order_refund.editor": [
+            "sw-order"
+        ],
+        "order_refund.viewer": [
+            "sw-order"
+        ],
+        "orders.create_discounts": [
+            "sw-order"
+        ],
+        "payment.creator": [
+            "sw-settings-payment"
+        ],
+        "payment.deleter": [
+            "sw-settings-payment"
+        ],
+        "payment.editor": [
+            "sw-settings-payment"
+        ],
+        "payment.viewer": [
+            "sw-settings-payment"
+        ],
+        "product.creator": [
+            "sw-product"
+        ],
+        "product.deleter": [
+            "sw-product"
+        ],
+        "product.editor": [
+            "sw-product"
+        ],
+        "product.viewer": [
+            "sw-product"
+        ],
+        "product_feature_sets.creator": [
+            "sw-settings-product-feature-sets"
+        ],
+        "product_feature_sets.deleter": [
+            "sw-settings-product-feature-sets"
+        ],
+        "product_feature_sets.editor": [
+            "sw-settings-product-feature-sets"
+        ],
+        "product_feature_sets.viewer": [
+            "sw-settings-product-feature-sets"
+        ],
+        "product_manufacturer.creator": [
+            "sw-manufacturer"
+        ],
+        "product_manufacturer.deleter": [
+            "sw-manufacturer"
+        ],
+        "product_manufacturer.editor": [
+            "sw-manufacturer"
+        ],
+        "product_manufacturer.viewer": [
+            "sw-manufacturer"
+        ],
+        "product_search_config.creator": [
+            "sw-settings-search"
+        ],
+        "product_search_config.deleter": [
+            "sw-settings-search"
+        ],
+        "product_search_config.editor": [
+            "sw-settings-search"
+        ],
+        "product_search_config.viewer": [
+            "sw-settings-search"
+        ],
+        "product_stream.creator": [
+            "sw-product-stream"
+        ],
+        "product_stream.deleter": [
+            "sw-product-stream"
+        ],
+        "product_stream.editor": [
+            "sw-product-stream"
+        ],
+        "product_stream.viewer": [
+            "sw-product-stream"
+        ],
+        "promotion.creator": [
+            "sw-promotion-v2"
+        ],
+        "promotion.deleter": [
+            "sw-promotion-v2"
+        ],
+        "promotion.editor": [
+            "sw-promotion-v2"
+        ],
+        "promotion.viewer": [
+            "sw-promotion-v2"
+        ],
+        "property.creator": [
+            "sw-property"
+        ],
+        "property.deleter": [
+            "sw-property"
+        ],
+        "property.editor": [
+            "sw-property"
+        ],
+        "property.viewer": [
+            "sw-property"
+        ],
+        "review.creator": [
+            "sw-review"
+        ],
+        "review.deleter": [
+            "sw-review"
+        ],
+        "review.editor": [
+            "sw-review"
+        ],
+        "review.viewer": [
+            "sw-review"
+        ],
+        "rule.creator": [
+            "sw-settings-rule"
+        ],
+        "rule.deleter": [
+            "sw-settings-rule"
+        ],
+        "rule.editor": [
+            "sw-settings-rule"
+        ],
+        "rule.viewer": [
+            "sw-settings-rule"
+        ],
+        "sales_channel.creator": [
+            "sw-sales-channel"
+        ],
+        "sales_channel.deleter": [
+            "sw-sales-channel"
+        ],
+        "sales_channel.editor": [
+            "sw-sales-channel"
+        ],
+        "sales_channel.viewer": [
+            "sw-sales-channel"
+        ],
+        "salutation.creator": [
+            "sw-settings-salutation"
+        ],
+        "salutation.deleter": [
+            "sw-settings-salutation"
+        ],
+        "salutation.editor": [
+            "sw-settings-salutation"
+        ],
+        "salutation.viewer": [
+            "sw-settings-salutation"
+        ],
+        "scale_unit.creator": [
+            "sw-settings-units"
+        ],
+        "scale_unit.deleter": [
+            "sw-settings-units"
+        ],
+        "scale_unit.editor": [
+            "sw-settings-units"
+        ],
+        "scale_unit.viewer": [
+            "sw-settings-units"
+        ],
+        "shipping.creator": [
+            "sw-settings-shipping"
+        ],
+        "shipping.deleter": [
+            "sw-settings-shipping"
+        ],
+        "shipping.editor": [
+            "sw-settings-shipping"
+        ],
+        "shipping.viewer": [
+            "sw-settings-shipping"
+        ],
+        "snippet.creator": [
+            "sw-settings-snippet"
+        ],
+        "snippet.deleter": [
+            "sw-settings-snippet"
+        ],
+        "snippet.editor": [
+            "sw-settings-snippet"
+        ],
+        "snippet.viewer": [
+            "sw-settings-snippet"
+        ],
+        "state_machine.editor": [
+            "sw-settings-state-machine"
+        ],
+        "state_machine.viewer": [
+            "sw-settings-state-machine"
+        ],
+        "sw-payments.creator": [
+            "sw-payments"
+        ],
+        "sw-payments.editor": [
+            "sw-payments"
+        ],
+        "sw-payments.viewer": [
+            "sw-payments"
+        ],
+        "system.clear_cache": [
+            "sw-settings-cache"
+        ],
+        "system.core_update": [
+            "sw-settings-shopware-updates"
+        ],
+        "system.extension_store": [
+            "sw-extension"
+        ],
+        "system.import_export": [
+            "sw-import-export"
+        ],
+        "system.logging": [
+            "sw-settings-logging"
+        ],
+        "system.plugin_maintain": [
+            "sw-settings-shopware-updates"
+        ],
+        "system.plugin_upload": [
+            "sw-settings-shopware-updates"
+        ],
+        "system.system_config": [
+            "sw-settings"
+        ],
+        "tag.creator": [
+            "sw-settings-tag"
+        ],
+        "tag.deleter": [
+            "sw-settings-tag"
+        ],
+        "tag.editor": [
+            "sw-settings-tag"
+        ],
+        "tag.viewer": [
+            "sw-settings-tag"
+        ],
+        "tax.creator": [
+            "sw-settings-tax"
+        ],
+        "tax.deleter": [
+            "sw-settings-tax"
+        ],
+        "tax.editor": [
+            "sw-settings-tax"
+        ],
+        "tax.viewer": [
+            "sw-settings-tax"
+        ],
+        "user.update_profile": [
+            "sw-profile"
+        ],
+        "users_and_permissions.creator": [
+            "sw-users-permissions"
+        ],
+        "users_and_permissions.deleter": [
+            "sw-users-permissions"
+        ],
+        "users_and_permissions.editor": [
+            "sw-users-permissions"
+        ],
+        "users_and_permissions.viewer": [
+            "sw-users-permissions"
+        ],
+        "webhook.deleter": [
+            "sw-settings-webhook"
+        ],
+        "webhook.editor": [
+            "sw-settings-webhook"
+        ],
+        "webhook.viewer": [
+            "sw-settings-webhook"
         ]
     }
 }

@@ -59,29 +59,20 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                 'index.json',
                 REPORT,
             ]);
-            expect(JSON.parse(files['index.json'])).toEqual({
-                components: {
-                    'sw-example-card': {
-                        file: 'module/sw-example/component/sw-example-card',
-                        visibility: 'public',
-                        extends: null,
-                        blocks: [
-                            'sw_example_card',
-                            'sw_example_card_title',
-                        ],
-                    },
+            const { components, ...others } = JSON.parse(files['index.json']) as Record<string, object>;
+
+            expect(components).toEqual({
+                'sw-example-card': {
+                    file: 'module/sw-example/component/sw-example-card',
+                    visibility: 'public',
+                    extends: null,
+                    blocks: [
+                        'sw_example_card',
+                        'sw_example_card_title',
+                    ],
                 },
-                services: {},
-                stores: {},
-                globals: {},
-                modules: {},
-                snippetFiles: {},
-                positionIdentifiers: {},
-                dataSets: {},
-                routes: {},
-                navigation: {},
-                snippets: {},
             });
+            expect(Object.entries(others).filter(([, entries]) => Object.keys(entries).length > 0)).toEqual([]);
         });
 
         it('nests every block under its parent in the report', () => {

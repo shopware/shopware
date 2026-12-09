@@ -22,6 +22,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[Package('framework')]
 class CacheHeadersService
 {
+    public const LOGGED_IN_STATE_LOGGED_IN = 'logged-in';
+    public const LOGGED_IN_STATE_GUEST = 'guest';
+    public const LOGGED_IN_STATE_NOT_LOGGED_IN = 'not-logged-in';
+
     /**
      * @param array<string> $cookies
      *
@@ -101,9 +105,9 @@ class CacheHeadersService
             HttpCacheCookieEvent::CURRENCY_ID => $context->getCurrencyId(),
             HttpCacheCookieEvent::TAX_STATE => $context->getTaxState(),
             HttpCacheCookieEvent::LOGGED_IN_STATE => match (true) {
-                $customer === null => 'not-logged-in',
-                $customer->getGuest() => 'guest',
-                default => 'logged-in',
+                $customer === null => self::LOGGED_IN_STATE_NOT_LOGGED_IN,
+                $customer->getGuest() => self::LOGGED_IN_STATE_GUEST,
+                default => self::LOGGED_IN_STATE_LOGGED_IN,
             },
             HttpCacheCookieEvent::LANGUAGE_ID => $context->getLanguageId(),
         ];

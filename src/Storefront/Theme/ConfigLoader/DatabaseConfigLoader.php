@@ -119,10 +119,10 @@ class DatabaseConfigLoader extends AbstractConfigLoader
      *
      * @return array<string, ThemeEntity>
      */
-    private function getParentThemeIds(ThemeCollection $themes, ThemeEntity $mainTheme, array $parentThemes = [], bool $isAncestor = false): array
+    private function getParentThemeIds(ThemeCollection $themes, ThemeEntity $theme, array $parentThemes = [], bool $isAncestor = false): array
     {
         // add configured parent themes
-        foreach ($this->getConfigInheritance($mainTheme) as $parentThemeName) {
+        foreach ($this->getConfigInheritance($theme) as $parentThemeName) {
             // The base theme is merged first anyway, from an ancestor's list it would be merged again over the themes listed before.
             if ($isAncestor && $parentThemeName === '@' . $this->baseTheme) {
                 continue;
@@ -141,12 +141,12 @@ class DatabaseConfigLoader extends AbstractConfigLoader
             $parentThemes = $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);
         }
 
-        if ($mainTheme->getParentThemeId() === null) {
+        if ($theme->getParentThemeId() === null) {
             return $parentThemes;
         }
 
         // add database defined parent theme
-        $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $mainTheme->getParentThemeId())->first();
+        $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $theme->getParentThemeId())->first();
 
         if (!$parentTheme instanceof ThemeEntity) {
             return $parentThemes;

@@ -281,9 +281,9 @@ class ThemeMergedConfigBuilder
      *
      * @return array<string, ThemeEntity>
      */
-    private function getParentThemes(ThemeCollection $themes, ThemeEntity $mainTheme, array $parentThemes = [], bool $isAncestor = false): array
+    private function getParentThemes(ThemeCollection $themes, ThemeEntity $theme, array $parentThemes = [], bool $isAncestor = false): array
     {
-        foreach ($this->getConfigInheritance($mainTheme) as $parentThemeName) {
+        foreach ($this->getConfigInheritance($theme) as $parentThemeName) {
             // The base theme is merged first anyway, from an ancestor's list it would be merged again over the themes listed before.
             if ($isAncestor && $parentThemeName === '@' . StorefrontPluginRegistry::BASE_THEME_NAME) {
                 continue;
@@ -296,8 +296,8 @@ class ThemeMergedConfigBuilder
             }
         }
 
-        if ($mainTheme->getParentThemeId()) {
-            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $mainTheme->getParentThemeId())->first();
+        if ($theme->getParentThemeId()) {
+            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $theme->getParentThemeId())->first();
 
             if ($parentTheme instanceof ThemeEntity && !\array_key_exists($parentTheme->getId(), $parentThemes)) {
                 $parentThemes = $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);

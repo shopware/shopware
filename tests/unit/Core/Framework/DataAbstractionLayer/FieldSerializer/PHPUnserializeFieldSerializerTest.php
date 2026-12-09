@@ -108,6 +108,22 @@ class PHPUnserializeFieldSerializerTest extends TestCase
         static::assertNotSame($first[0], $second[0]);
     }
 
+    public function testCopiesDoNotKeepTheSerializerAlive(): void
+    {
+        $serializer = new PHPUnserializeFieldSerializer();
+        $reference = \WeakReference::create($serializer);
+        $copy = $serializer->decode($this->field, serialize(new HydrationCopyStub(['amount' => 10])));
+        static::assertInstanceOf(HydrationCopyStub::class, $copy);
+        $source = HydrationCopyStub::$lastSource;
+        static::assertNotNull($source);
+        unset($serializer);
+
+        static::assertNull($reference->get());
+        static::assertSame(['amount' => 10], $copy->data);
+        $copy->replaceData([]);
+        static::assertNull($source->get());
+    }
+
     public function testAnObjectCanDeclineCopying(): void
     {
         $payload = serialize(new DecliningHydrationCopyStub());

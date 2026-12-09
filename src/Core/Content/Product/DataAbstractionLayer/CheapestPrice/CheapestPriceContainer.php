@@ -58,6 +58,12 @@ class CheapestPriceContainer extends Struct implements HydrationCopyInterface
         $this->value = $value;
     }
 
+    public function __clone()
+    {
+        $this->releaseHydrationSource = null;
+        parent::__clone();
+    }
+
     /**
      * @return array<string, mixed>
      */

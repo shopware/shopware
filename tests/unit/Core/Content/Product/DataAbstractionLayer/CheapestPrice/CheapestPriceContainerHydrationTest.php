@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceField;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCacheEntry;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCopyInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PHPUnserializeFieldSerializer;
 use Shopware\Core\Framework\Log\Package;
@@ -135,6 +136,21 @@ class CheapestPriceContainerHydrationTest extends TestCase
         static::assertInstanceOf(ExtendedPriceContainer::class, $decoded);
         static::assertSame('preserved', $decoded->getMarker());
         static::assertSame(['variant' => []], $decoded->getValue());
+    }
+
+    public function testACloneDoesNotKeepThePristineTemplateAlive(): void
+    {
+        $memoized = [];
+        $values = ['variant' => ['default' => ['gross' => 10]]];
+        $entry = new HydrationCacheEntry(new CheapestPriceContainer($values), 100, $memoized, 'family');
+        $copy = $entry->copy();
+        static::assertInstanceOf(CheapestPriceContainer::class, $copy);
+        $clone = clone $copy;
+
+        unset($entry, $copy);
+
+        static::assertCount(0, $memoized);
+        static::assertSame($values, $clone->getValue());
     }
 }
 

@@ -6,6 +6,8 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\App\AppEntity;
+use Shopware\Core\Framework\App\Event\AppActivatedEvent;
+use Shopware\Core\Framework\App\Event\AppChangedEvent;
 use Shopware\Core\Framework\App\Event\AppInstalledEvent;
 use Shopware\Core\Framework\App\Event\AppPermissionsUpdated;
 use Shopware\Core\Framework\App\Event\AppUpdatedEvent;
@@ -16,7 +18,6 @@ use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Filesystem;
-use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Service\AppInfo;
 use Shopware\Core\Service\DTO\Service;
 use Shopware\Core\Service\LifecycleManager;
@@ -91,9 +92,14 @@ class ServicesLifecycleTest extends TestCase
     private FixtureServiceSourceResolver $sources;
 
     /**
-     * @var list<array{event: string, granted: list<string>, dispatched: list<string>|null}>
+     * @var array<class-string<AppChangedEvent>, list<list<string>|null>>
      */
-    private array $observedPrivileges = [];
+    private array $rolePrivilegesAt = [];
+
+    /**
+     * @var list<list<string>>
+     */
+    private array $permissionUpdates = [];
 
     protected function setUp(): void
     {
@@ -429,27 +435,20 @@ class ServicesLifecycleTest extends TestCase
      * 2. Reconcile against a registry listing both services.
      *
      * Expected:
-     * - The consent-bound service is installed, but its ACL role holds no privilege whenever its privileges are written
-     *   or the app is installed, and no permissions update grants one.
+     * - The consent-bound service is installed and activated while its ACL role holds no privilege.
      * - Its privileges are only requested.
      */
     public function testInstallingAServiceWithoutConsentKeepsItsPrivilegesWithheld(): void
     {
         $this->logIntoShopwareAccount();
-        $this->observePrivilegesOf(self::TWO);
+        $this->recordRolePrivilegesAt(self::TWO, AppInstalledEvent::class, AppActivatedEvent::class);
 
         $this->manager->reconcile($this->context);
 
+        static::assertSame([AppInstalledEvent::class => [[]], AppActivatedEvent::class => [[]]], $this->rolePrivilegesAt);
         $installed = $this->assertInstalled(self::TWO, '1.2.0');
         static::assertSame([], $installed->privileges);
         static::assertEqualsCanonicalizing(['product:read', 'order:read'], $installed->requestedPrivileges);
-        $observedEvents = array_column($this->observedPrivileges, 'event');
-        static::assertContains(AppInstalledEvent::class, $observedEvents);
-        static::assertContains(AppPermissionsUpdated::class, $observedEvents);
-        foreach ($this->observedPrivileges as $observation) {
-            static::assertSame([], $observation['granted'], $observation['event']);
-            static::assertSame([], $observation['dispatched'] ?? [], $observation['event']);
-        }
     }
 
     /**
@@ -459,8 +458,7 @@ class ServicesLifecycleTest extends TestCase
      * 3. Handle its update message.
      *
      * Expected:
-     * - Its ACL role holds no privilege whenever its privileges are written or the app is updated, and no permissions
-     *   update grants one.
+     * - It is updated while its ACL role holds no privilege, and the only permissions update announces none.
      * - The new revision's privileges, the new one included, are only requested.
      */
     public function testUpdatingAServiceWithoutConsentKeepsItsPrivilegesWithheld(): void
@@ -473,20 +471,16 @@ class ServicesLifecycleTest extends TestCase
         static::assertSame([], $revoked->privileges);
 
         $this->publishRevisionReadingCustomers();
-        $this->observePrivilegesOf(self::TWO);
+        $this->recordRolePrivilegesAt(self::TWO, AppUpdatedEvent::class);
+        $this->recordPermissionUpdatesOf($revoked->id);
 
         $this->handleUpdateMessage(self::TWO);
 
+        static::assertSame([AppUpdatedEvent::class => [[]]], $this->rolePrivilegesAt);
+        static::assertSame([[]], $this->permissionUpdates);
         $updated = $this->assertInstalled(self::TWO, '1.3.0');
         static::assertSame([], $updated->privileges);
         static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $updated->requestedPrivileges);
-        $observedEvents = array_column($this->observedPrivileges, 'event');
-        static::assertContains(AppUpdatedEvent::class, $observedEvents);
-        static::assertContains(AppPermissionsUpdated::class, $observedEvents);
-        foreach ($this->observedPrivileges as $observation) {
-            static::assertSame([], $observation['granted'], $observation['event']);
-            static::assertSame([], $observation['dispatched'] ?? [], $observation['event']);
-        }
     }
 
     /**
@@ -496,31 +490,30 @@ class ServicesLifecycleTest extends TestCase
      * 3. Handle its update message.
      *
      * Expected:
-     * - The update itself grants the new privilege and announces it, nothing is left requested.
+     * - It is updated while its ACL role holds all its privileges, the new one included, and a single permissions update
+     *   announces them.
+     * - Nothing is left requested.
      */
     public function testUpdatingAServiceWithConsentGrantsItsNewPrivilegesRightAway(): void
     {
         $this->logIntoShopwareAccount();
         $this->grantConsent();
         $this->manager->reconcile($this->context);
-        $this->assertInstalled(self::TWO, '1.2.0');
+        $installed = $this->assertInstalled(self::TWO, '1.2.0');
 
         $this->publishRevisionReadingCustomers();
-        $this->observePrivilegesOf(self::TWO);
+        $this->recordRolePrivilegesAt(self::TWO, AppUpdatedEvent::class);
+        $this->recordPermissionUpdatesOf($installed->id);
 
         $this->handleUpdateMessage(self::TWO);
 
+        $privileges = ['product:read', 'order:read', 'customer:read'];
+        static::assertSame([AppUpdatedEvent::class], array_keys($this->rolePrivilegesAt));
+        static::assertEqualsCanonicalizing([$privileges], $this->rolePrivilegesAt[AppUpdatedEvent::class]);
+        static::assertEqualsCanonicalizing([$privileges], $this->permissionUpdates);
         $updated = $this->assertInstalled(self::TWO, '1.3.0');
-        static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $updated->privileges);
+        static::assertEqualsCanonicalizing($privileges, $updated->privileges);
         static::assertSame([], $updated->requestedPrivileges);
-
-        $atUpdate = $this->observationsOf(AppUpdatedEvent::class);
-        static::assertCount(1, $atUpdate);
-        static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $atUpdate[0]['granted']);
-
-        $announced = $this->observationsOf(AppPermissionsUpdated::class);
-        static::assertCount(1, $announced);
-        static::assertEqualsCanonicalizing(['product:read', 'order:read', 'customer:read'], $announced[0]['dispatched'] ?? []);
     }
 
     /**
@@ -580,49 +573,29 @@ class ServicesLifecycleTest extends TestCase
         $this->sources->serveVariant(self::TWO, 'variants/reading-customers');
     }
 
-    private function observePrivilegesOf(string $name): void
+    /**
+     * @param class-string<AppChangedEvent> ...$eventClasses
+     */
+    private function recordRolePrivilegesAt(string $appName, string ...$eventClasses): void
     {
-        /** @param list<string>|null $dispatched */
-        $record = function (string $event, string $appId, ?array $dispatched): void {
-            $granted = $this->connection->fetchOne(
-                'SELECT r.privileges FROM `acl_role` r INNER JOIN `app` a ON a.acl_role_id = r.id WHERE a.id = :id',
-                ['id' => Uuid::fromHexToBytes($appId)]
-            );
-            $this->observedPrivileges[] = [
-                'event' => $event,
-                'granted' => json_decode((string) $granted, true, flags: \JSON_THROW_ON_ERROR),
-                'dispatched' => $dispatched,
-            ];
-        };
-        $isService = fn (string $appId): bool => $this->connection->fetchOne(
-            'SELECT name FROM `app` WHERE id = :id',
-            ['id' => Uuid::fromHexToBytes($appId)]
-        ) === $name;
-
         $dispatcher = EventHookDispatcher::fromContainer(static::getContainer());
-        $dispatcher->on(AppPermissionsUpdated::class, static function (AppPermissionsUpdated $event) use ($isService, $record): void {
-            if ($isService($event->appId)) {
-                $record(AppPermissionsUpdated::class, $event->appId, array_values($event->permissions));
-            }
-        });
-        foreach ([AppInstalledEvent::class, AppUpdatedEvent::class] as $appEvent) {
-            $dispatcher->on($appEvent, static function (AppInstalledEvent|AppUpdatedEvent $event) use ($name, $record): void {
-                if ($event->getApp()->getName() === $name) {
-                    $record($event::class, $event->getApp()->getId(), null);
+        foreach ($eventClasses as $eventClass) {
+            $dispatcher->on($eventClass, function (AppChangedEvent $event) use ($appName): void {
+                if ($event->getApp()->getName() === $appName) {
+                    $this->rolePrivilegesAt[$event::class][] = $this->storage->findByName($appName, $this->context)?->privileges;
                 }
             });
         }
     }
 
-    /**
-     * @return list<array{event: string, granted: list<string>, dispatched: list<string>|null}>
-     */
-    private function observationsOf(string $event): array
+    private function recordPermissionUpdatesOf(string $appId): void
     {
-        return array_values(array_filter(
-            $this->observedPrivileges,
-            static fn (array $observation): bool => $observation['event'] === $event
-        ));
+        $dispatcher = EventHookDispatcher::fromContainer(static::getContainer());
+        $dispatcher->on(AppPermissionsUpdated::class, function (AppPermissionsUpdated $event) use ($appId): void {
+            if ($event->appId === $appId) {
+                $this->permissionUpdates[] = array_values($event->permissions);
+            }
+        });
     }
 
     private function handleUpdateMessage(string $name): void

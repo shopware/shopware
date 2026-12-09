@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Adapter\Kernel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Kernel\EsiDecoration;
 use Shopware\Core\Framework\Adapter\Kernel\HttpCacheKernel;
@@ -13,7 +14,10 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpCache\Store;
+use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
+use Symfony\Component\HttpKernel\HttpCache\SurrogateInterface;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
@@ -37,6 +41,26 @@ class HttpCacheKernelTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove($this->cacheDir);
+    }
+
+    #[TestDox('Returns the store it was built with')]
+    public function testReturnsTheStoreItWasBuiltWith(): void
+    {
+        $store = static::createStub(StoreInterface::class);
+
+        static::assertSame($store, $this->createKernel($store)->getStore());
+    }
+
+    #[TestDox('Releases its store when it is no longer used')]
+    public function testReleasesItsStoreWhenItIsNoLongerUsed(): void
+    {
+        $store = static::createStub(StoreInterface::class);
+        $reference = \WeakReference::create($store);
+
+        $kernel = $this->createKernel($store);
+        unset($kernel, $store);
+
+        static::assertNull($reference->get(), 'the shutdown function of the HTTP cache must not keep the store alive');
     }
 
     public function testVisitorRequestsAreServedFromCache(): void
@@ -120,5 +144,17 @@ class HttpCacheKernelTest extends TestCase
         $esi = new EsiDecoration();
 
         return new HttpCacheKernel($inner, new Store($this->cacheDir), $esi, [], new EventDispatcher(), false);
+    }
+
+    private function createKernel(StoreInterface $store): HttpCacheKernel
+    {
+        return new HttpCacheKernel(
+            static::createStub(HttpKernelInterface::class),
+            $store,
+            static::createStub(SurrogateInterface::class),
+            [],
+            static::createStub(EventDispatcherInterface::class),
+            false,
+        );
     }
 }

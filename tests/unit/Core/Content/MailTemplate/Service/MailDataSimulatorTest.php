@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\EmailField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
@@ -420,6 +421,44 @@ class MailDataSimulatorTest extends TestCase
             $result['testEntity']->get('firstAttribute')->get('name'),
             $result['testEntity']->get('secondAttribute')->get('name')
         );
+    }
+
+    public function testGetTemplateDataStoresRequestedExtensionAssociationsAsExtensions(): void
+    {
+        $definition = new TestMailTemplateEntityDefinition(new FieldCollection([
+            (new OneToManyAssociationField('children', TestMappingDefinition::class, 'test_mail_template_entity_id'))->addFlags(new Extension()),
+            (new OneToManyAssociationField('otherChildren', TestMappingDefinition::class, 'other_test_mail_template_entity_id'))->addFlags(new Extension()),
+        ]));
+
+        $provider = new TestMailTemplateProvider(
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(ContainerInterface::class),
+            ['children'],
+        );
+
+        $simulator = $this->createSimulator(
+            [
+                'testEntity' => [
+                    'type' => EntityType::TYPE,
+                    'entityClass' => TestMailTemplateEntityDefinition::ENTITY_NAME,
+                ],
+            ],
+            $definition,
+            dataProviders: [TestMailTemplateEntityDefinition::ENTITY_NAME => $provider],
+            additionalDefinitions: [new TestMappingDefinition()],
+        );
+
+        $result = $simulator->getTemplateData('test.flow', Context::createDefaultContext());
+
+        $entity = $result['testEntity'];
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+
+        $children = $entity->getExtension('children');
+        static::assertInstanceOf(EntityCollection::class, $children);
+        static::assertCount(1, $children);
+        static::assertFalse($entity->has('children'));
+        static::assertFalse($entity->hasExtension('otherChildren'));
+        static::assertFalse($entity->has('otherChildren'));
     }
 
     public function testMappingDefinitionDoesNotThrowException(): void

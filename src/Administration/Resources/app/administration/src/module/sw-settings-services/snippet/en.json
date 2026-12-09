@@ -4,10 +4,13 @@
       "title": "Shopware Services",
       "description": "Manage the services that are available in your Shopware instance.",
       "activate": "Activate",
-      "deactivate": "Deactivate"
+      "deactivate": "Deactivate",
+      "sync": "Sync"
     },
     "exception": {
-      "service-list": "Error loading services"
+      "service-list": "Error loading services",
+      "service-registry": "Some Shopware Services information could not be loaded. You can continue managing your installed services.",
+      "retry": "Retry"
     },
     "sw-settings-services-hero": {
       "title": "Future proof your store with Shopware Services",
@@ -29,7 +32,23 @@
       "label-documentation-link": "Documentation",
       "label-tos-link": "Terms & Conditions",
       "installing-services-title": "Installing Shopware Services",
-      "installing-services-description": "This might take a while. You will be notified as soon as the installations are complete. In the meantime you can freely use your Shopware administration."
+      "installing-services-description": "This might take a while. You will be notified as soon as the installations are complete. In the meantime you can freely use your Shopware administration.",
+      "installing-services-progress": "{installed} of {total} services installed",
+      "turned-off": {
+        "title": "Shopware Services are turned off for this installation",
+        "reason-auto": "Services are configured with {enableServices}, which only turns them on when the shop runs with {requiredAppEnv}. This shop runs with {appEnv}.",
+        "reason-disabled": "Services are turned off with {enableServices}.",
+        "installed-keep-running": "Services that are already installed keep running, but no new ones are installed.",
+        "options-intro": "To use Shopware Services, change the environment on your server, for example in your .env.local file:",
+        "option-enable": "Set {enableServices} to specifically enable them",
+        "option-prod": "Or run the shop with {requiredAppEnv}",
+        "install-hint": "Afterwards, run {command} to install the services right away."
+      },
+      "installation-stalled": {
+        "title": "Not all Shopware Services are installed yet",
+        "description": "Missing services are installed in the background, which can take a while. Sync to start their installation now."
+      },
+      "no-services-available": "There are no Shopware Services available for this shop at the moment."
     },
     "service-card": {
       "status-active": "Active",
@@ -63,6 +82,12 @@
       "p-2": "This deactivates only services that use general Services consent. Services connected to Shopware Account remain active.",
       "p-3": "The following services are connected to Shopware Account and will remain active:",
       "label-feedback-link": "Give feedback"
+    },
+    "sync-modal": {
+      "title": "Sync Shopware Services",
+      "description": "This installs missing services and updates installed ones in the background. It can take a few minutes.",
+      "sync-started-title": "Sync started",
+      "sync-started": "Shopware Services are synced in the background."
     },
     "dashboard-banner": {
       "title": "Introducing Shopware Services",

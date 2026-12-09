@@ -14,8 +14,8 @@
         />
 
         <sw-settings-services-hero
-            :documentation-link="currentRevision.links['docs-url']"
-            :feedback-link="currentRevision.links['feedback-url']"
+            :documentation-link="currentRevision?.links['docs-url']"
+            :feedback-link="currentRevision?.links['feedback-url']"
         />
 
         <sw-extension-component-section
@@ -23,13 +23,88 @@
         />
 
         <div class="sw-settings-services-index__content">
+            <mt-banner
+                v-if="!servicesEnabled"
+                class="sw-settings-services-index__services-turned-off-banner"
+                variant="attention"
+            >
+                <p><b>{{ $t('sw-settings-services.index.turned-off.title') }}</b></p>
+
+                <i18n-t
+                    v-if="servicesAutoEnabled"
+                    keypath="sw-settings-services.index.turned-off.reason-auto"
+                    tag="p"
+                >
+                    <template #enableServices>
+                        <code>ENABLE_SERVICES=auto</code>
+                    </template>
+
+                    <template #requiredAppEnv>
+                        <code>APP_ENV=prod</code>
+                    </template>
+
+                    <template #appEnv>
+                        <code>APP_ENV={{ appEnv }}</code>
+                    </template>
+                </i18n-t>
+
+                <i18n-t
+                    v-else
+                    keypath="sw-settings-services.index.turned-off.reason-disabled"
+                    tag="p"
+                >
+                    <template #enableServices>
+                        <code>ENABLE_SERVICES={{ servicesSetting }}</code>
+                    </template>
+                </i18n-t>
+
+                <p
+                    v-if="services.length > 0"
+                    class="sw-settings-services-index__installed-keep-running"
+                >
+                    {{ $t('sw-settings-services.index.turned-off.installed-keep-running') }}
+                </p>
+
+                <p>{{ $t('sw-settings-services.index.turned-off.options-intro') }}</p>
+
+                <ul class="sw-settings-services-index__debug-options">
+                    <i18n-t
+                        keypath="sw-settings-services.index.turned-off.option-enable"
+                        tag="li"
+                    >
+                        <template #enableServices>
+                            <code>ENABLE_SERVICES=true</code>
+                        </template>
+                    </i18n-t>
+
+                    <i18n-t
+                        v-if="servicesAutoEnabled"
+                        keypath="sw-settings-services.index.turned-off.option-prod"
+                        tag="li"
+                    >
+                        <template #requiredAppEnv>
+                            <code>APP_ENV=prod</code>
+                        </template>
+                    </i18n-t>
+                </ul>
+
+                <i18n-t
+                    keypath="sw-settings-services.index.turned-off.install-hint"
+                    tag="p"
+                >
+                    <template #command>
+                        <code>bin/console services:install</code>
+                    </template>
+                </i18n-t>
+            </mt-banner>
+
             <sw-settings-services-grant-permissions-card
-                v-if="!consentGiven && !config.disabled && services.length > 0"
+                v-if="currentRevision && !consentGiven && !config.disabled && services.length > 0"
                 :docs-link="currentRevision.links['docs-url']"
             />
 
             <div class="sw-settings-services__listing-section">
-                <h3>
+                <h3 v-if="servicesEnabled || services.length > 0">
                     {{ $t('sw-settings-services.index.available-services') }}
                 </h3>
 
@@ -43,7 +118,24 @@
                 </mt-banner>
 
                 <mt-banner
-                    v-if="config.disabled"
+                    v-if="registryError"
+                    class="sw-settings-services-index__registry-error-banner"
+                    variant="attention"
+                >
+                    <p>{{ $t('sw-settings-services.exception.service-registry') }}</p>
+
+                    <mt-button
+                        variant="secondary"
+                        size="small"
+                        :is-loading="isRetryingRegistry"
+                        @click="retryRegistry"
+                    >
+                        {{ $t('sw-settings-services.exception.retry') }}
+                    </mt-button>
+                </mt-banner>
+
+                <mt-banner
+                    v-if="servicesEnabled && config.disabled"
                     class="sw-settings-services-index__services-deactivated-banner"
                     variant="attention"
                 >
@@ -54,6 +146,7 @@
                     <mt-button
                         variant="primary"
                         size="small"
+                        :is-loading="isActivatingServices"
                         @click="activateServices"
                     >
                         {{ $t('sw-settings-services.index.services-are-disabled-button-label') }}
@@ -61,22 +154,63 @@
                 </mt-banner>
 
                 <div
-                    v-if="!config.disabled && services.length === 0"
+                    v-if="installing"
                     class="sw-settings-services-index__installing-card"
+                    :class="{ 'sw-settings-services-index__installing-card--stalled': installationStalled }"
                 >
-                    <div class="sw-settings-services-index__installing-card-loader">
-                        <mt-loader size="var(--scale-size-32)" />
+                    <div
+                        v-if="!installationStalled"
+                        class="sw-settings-services-index__installing-card-loader"
+                    >
+                        <mt-loader
+                            size="32px"
+                            :backdrop="false"
+                        />
                     </div>
 
                     <p class="sw-settings-services-index__installing-card-title">
-                        {{ $t('sw-settings-services.index.installing-services-title') }}
+                        <template v-if="installationStalled">
+                            {{ $t('sw-settings-services.index.installation-stalled.title') }}
+                        </template>
+
+                        <template v-else>
+                            {{ $t('sw-settings-services.index.installing-services-title') }}
+                        </template>
                     </p>
 
-                    <p>{{ $t('sw-settings-services.index.installing-services-description') }}</p>
+                    <p
+                        v-if="availableServices !== null"
+                        class="sw-settings-services-index__installing-card-progress"
+                    >
+                        {{ $t('sw-settings-services.index.installing-services-progress', { installed: installedServicesCount, total: availableServices.length }) }}
+                    </p>
+
+                    <template v-if="installationStalled">
+                        <p>{{ $t('sw-settings-services.index.installation-stalled.description') }}</p>
+
+                        <div class="sw-settings-services-index__installing-card-actions">
+                            <sw-settings-services-sync-modal
+                                as-button
+                                @sync-started="startInstallationPolling"
+                            />
+                        </div>
+                    </template>
+
+                    <p v-else>
+                        {{ $t('sw-settings-services.index.installing-services-description') }}
+                    </p>
                 </div>
 
+                <mt-banner
+                    v-if="noServicesAvailable"
+                    class="sw-settings-services-index__no-services-available-banner"
+                    variant="info"
+                >
+                    {{ $t('sw-settings-services.index.no-services-available') }}
+                </mt-banner>
+
                 <ul
-                    v-else-if="services.length > 0"
+                    v-if="services.length > 0"
                     class="sw-settings-services__available-services"
                 >
                     <sw-settings-services-service-card
@@ -88,31 +222,38 @@
             </div>
 
             <div class="sw-settings-services__footer">
-                <a
-                    class="mt-link--external"
-                    :href="currentRevision.links['docs-url']"
-                    target="_blank"
-                >
-                    {{ $t('sw-settings-services.index.label-documentation-link') }}
-                </a>
+                <template v-if="currentRevision">
+                    <a
+                        class="mt-link--external"
+                        :href="currentRevision.links['docs-url']"
+                        target="_blank"
+                    >
+                        {{ $t('sw-settings-services.index.label-documentation-link') }}
+                    </a>
 
-                <a
-                    class="mt-link--external"
-                    :href="currentRevision.links['tos-url']"
-                    target="_blank"
-                >
-                    {{ $t('sw-settings-services.index.label-tos-link') }}
-                </a>
+                    <a
+                        class="mt-link--external"
+                        :href="currentRevision.links['tos-url']"
+                        target="_blank"
+                    >
+                        {{ $t('sw-settings-services.index.label-tos-link') }}
+                    </a>
+                </template>
 
                 <sw-settings-services-revoke-permissions-modal
                     v-if="!config.disabled && config.permissionsConsent"
                     :services-with-account-requirement="servicesWithAccountRequirement"
                 />
 
+                <sw-settings-services-sync-modal
+                    v-if="servicesEnabled && !config.disabled"
+                    @sync-started="startInstallationPolling"
+                />
+
                 <sw-settings-services-deactivate-modal
-                    v-if="!config.disabled"
+                    v-if="!config.disabled && (servicesEnabled || services.length > 0)"
                     :services-with-account-requirement="servicesWithAccountRequirement"
-                    :feedback-link="currentRevision.links['feedback-url']"
+                    :feedback-link="currentRevision?.links['feedback-url']"
                 />
             </div>
         </div>

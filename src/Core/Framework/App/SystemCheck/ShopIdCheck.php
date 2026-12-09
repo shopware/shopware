@@ -12,6 +12,7 @@ use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\Util\TimeUnit;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -76,7 +77,7 @@ class ShopIdCheck extends BaseCheck
 
     public function ttl(): int
     {
-        return 900;
+        return 15 * TimeUnit::MINUTE_IN_SECONDS;
     }
 
     public function tags(): array

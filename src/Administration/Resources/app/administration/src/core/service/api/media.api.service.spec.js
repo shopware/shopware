@@ -337,6 +337,63 @@ describe('storeService', () => {
         expect(mediaApiService.maxConcurrentUploads).toBe(5);
     });
 
+    /** @characterization */
+    it('converts a SubRip caption file via API route', async () => {
+        const mediaApiService = getMediaApiService();
+        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({
+            data: { mediaId: 'web-vtt-id' },
+        });
+
+        const response = await mediaApiService.convertCaptionFile('srt-id');
+
+        expect(response).toEqual({ mediaId: 'web-vtt-id' });
+        expect(httpClientPostSpy).toHaveBeenCalledWith(
+            '/_action/media/srt-id/convert-caption-file',
+            null,
+            expect.objectContaining({
+                headers: expect.objectContaining({ Authorization: expect.any(String) }),
+            }),
+        );
+    });
+
+    /** @characterization */
+    it('reads the text of a caption file via API route', async () => {
+        const mediaApiService = getMediaApiService();
+        const httpClientGetSpy = jest.spyOn(mediaApiService.httpClient, 'get').mockResolvedValue({
+            data: 'WEBVTT',
+        });
+
+        const content = await mediaApiService.getVideoCaptionFile('caption-id');
+
+        expect(content).toBe('WEBVTT');
+        expect(httpClientGetSpy).toHaveBeenCalledWith(
+            '/_action/media/caption-id/video-caption-file',
+            expect.objectContaining({
+                responseType: 'text',
+                headers: expect.objectContaining({ Authorization: expect.any(String) }),
+            }),
+        );
+    });
+
+    /** @characterization */
+    it('assigns video captions via API route', async () => {
+        const mediaApiService = getMediaApiService();
+        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({
+            data: null,
+        });
+        const captions = [{ mediaId: 'caption-id', language: 'en', label: null, default: true }];
+
+        await mediaApiService.assignVideoCaptions('media-id', captions);
+
+        expect(httpClientPostSpy).toHaveBeenCalledWith(
+            '/_action/media/media-id/video-captions',
+            JSON.stringify({ captions }),
+            expect.objectContaining({
+                headers: expect.objectContaining({ Authorization: expect.any(String) }),
+            }),
+        );
+    });
+
     it('assigns video cover via API route', async () => {
         const mediaApiService = getMediaApiService();
         const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({

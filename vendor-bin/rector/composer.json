@@ -1,7 +1,7 @@
 {
     "require-dev": {
         "frosh/shopware-rector": "0.7.2",
-        "rector/rector": "2.9.2"
+        "rector/rector": "2.9.3"
     },
     "replace": {
         "phpstan/phpstan": "*"

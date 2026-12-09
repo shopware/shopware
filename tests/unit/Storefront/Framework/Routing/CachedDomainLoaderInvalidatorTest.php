@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Storefront\Framework\Routing;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
@@ -14,7 +15,6 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Storefront\Framework\Routing\CachedDomainLoader;
 use Shopware\Storefront\Framework\Routing\CachedDomainLoaderInvalidator;
 use Shopware\Storefront\Theme\Aggregate\ThemeSalesChannelDefinition;
-use Shopware\Tests\Unit\Storefront\Theme\MockedCacheInvalidator;
 
 /**
  * @internal
@@ -41,18 +41,13 @@ class CachedDomainLoaderInvalidatorTest extends TestCase
             []
         );
 
-        $mockedInvalidator = new MockedCacheInvalidator();
-
-        $invalidationSubscriber = new CachedDomainLoaderInvalidator(
-            $mockedInvalidator
-        );
-
-        $invalidationSubscriber->invalidate($event);
-
-        static::assertSame(
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->once())->method('invalidate')->with(
             [CachedDomainLoader::CACHE_KEY, CachedDomainLoader::DOMAIN_COLLECTION_CACHE_KEY],
-            $mockedInvalidator->getForceInvalidatedTags()
+            true,
         );
+
+        (new CachedDomainLoaderInvalidator($cacheInvalidator))->invalidate($event);
     }
 
     public function testInvalidateIsCalledForThemeSalesChannelWrittenEvent(): void
@@ -65,18 +60,13 @@ class CachedDomainLoaderInvalidatorTest extends TestCase
             []
         );
 
-        $mockedInvalidator = new MockedCacheInvalidator();
-
-        $invalidationSubscriber = new CachedDomainLoaderInvalidator(
-            $mockedInvalidator
-        );
-
-        $invalidationSubscriber->invalidate($event);
-
-        static::assertSame(
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->once())->method('invalidate')->with(
             [CachedDomainLoader::CACHE_KEY, CachedDomainLoader::DOMAIN_COLLECTION_CACHE_KEY],
-            $mockedInvalidator->getForceInvalidatedTags()
+            true,
         );
+
+        (new CachedDomainLoaderInvalidator($cacheInvalidator))->invalidate($event);
     }
 
     public function testInvalidateIsNotCalledForNonSalesChannelWrites(): void
@@ -89,14 +79,9 @@ class CachedDomainLoaderInvalidatorTest extends TestCase
             []
         );
 
-        $mockedInvalidator = new MockedCacheInvalidator();
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->never())->method('invalidate');
 
-        $invalidationSubscriber = new CachedDomainLoaderInvalidator(
-            $mockedInvalidator
-        );
-
-        $invalidationSubscriber->invalidate($event);
-
-        static::assertSame([], $mockedInvalidator->getForceInvalidatedTags());
+        (new CachedDomainLoaderInvalidator($cacheInvalidator))->invalidate($event);
     }
 }

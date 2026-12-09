@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Integration\Core\Checkout\Cart\Order;
 
 use Faker\Factory;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
@@ -158,12 +157,12 @@ class OrderPersisterTest extends TestCase
         return $customer;
     }
 
-    private function getSalesChannelContext(): MockObject&SalesChannelContext
+    private function getSalesChannelContext(): SalesChannelContext
     {
         $customer = $this->getCustomer();
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setLanguageId(Defaults::LANGUAGE_SYSTEM);
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getCustomer')->willReturn($customer);
 
         $context = Context::createDefaultContext();

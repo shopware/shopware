@@ -50,7 +50,10 @@ const repositoryMockFactory = (entity) => {
     throw new Error(`Repository for ${entity} is not implemented`);
 };
 
-export async function createWrapper(activeTab = 'sorting', { featureActive = false } = {}) {
+export async function createWrapper(
+    activeTab = 'sorting',
+    { featureActive = false, availableSortings = {}, productSortingRepository = productSortingRepositoryMock } = {},
+) {
     return mount(
         await wrapTestComponent('sw-cms-el-config-product-listing', {
             sync: true,
@@ -128,7 +131,8 @@ export async function createWrapper(activeTab = 'sorting', { featureActive = fal
                     },
                     cmsService: Shopware.Service('cmsService'),
                     repositoryFactory: {
-                        create: (entity) => repositoryMockFactory(entity),
+                        create: (entity) =>
+                            entity === 'product_sorting' ? productSortingRepository : repositoryMockFactory(entity),
                     },
                 },
                 mocks: {
@@ -156,7 +160,7 @@ export async function createWrapper(activeTab = 'sorting', { featureActive = fal
                             value: {},
                         },
                         availableSortings: {
-                            value: {},
+                            value: availableSortings,
                         },
                         showSorting: {
                             value: true,

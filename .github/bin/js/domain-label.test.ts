@@ -132,10 +132,49 @@ test('a change to how Shopware is set up adds dx-tooling-impact next to the doma
 
 test('ignored files, unknown keys and keys without a label do not vote', () => {
     assert.equal(voteOf({ path: 'changelog/_unreleased/a.md', packageKey: null }, config), null);
-    assert.equal(voteOf({ path: `${ADMIN}/app/snippet/en.json`, packageKey: null }, config), null);
+    assert.equal(
+        voteOf({ path: 'src/Administration/Resources/app/administration/package.json', packageKey: null }, config),
+        null,
+    );
     assert.equal(voteOf({ path: 'src/Core/A.php', packageKey: 'innovation' }, config), null);
     assert.equal(voteOf({ path: 'src/Core/A.php', packageKey: 'unknown' }, config), null);
     assert.equal(voteOf({ path: 'src/Core/A.php', packageKey: null }, config), null);
+});
+
+test('translation files vote for discovery, weakly, so they only decide a translation-only change', () => {
+    for (const path of [
+        'src/Storefront/Resources/snippet/storefront.de.json',
+        'src/Core/Framework/Resources/snippet/messages.de.base.json',
+        `${ADMIN}/module/sw-product/snippet/de.json`,
+        `${ADMIN}/app/snippet/en.json`,
+    ]) {
+        assert.deepEqual(voteOf({ path, packageKey: null }, config), { path, label: 'domain/discovery', weight: 0.5 }, path);
+    }
+    assert.deepEqual(
+        predictLabels([{ path: 'src/Core/Framework/Resources/snippet/messages.de.base.json', packageKey: null }], config, '')
+            .verdict,
+        'label',
+    );
+    const feature = labelsOf([
+        { path: `${ADMIN}/module/sw-product/page/sw-product-detail/index.ts`, packageKey: 'inventory' },
+        { path: `${ADMIN}/module/sw-product/snippet/en.json`, packageKey: null },
+        { path: `${ADMIN}/module/sw-product/snippet/de.json`, packageKey: null },
+    ]);
+    assert.equal(feature.includes('domain/discovery'), false);
+});
+
+test('the content system, the new canvas, belongs to discovery although it is marked framework', () => {
+    for (const path of [
+        'src/Core/Framework/ContentSystem/Mapping/Inline/InlineMappingInterpolator.php',
+        'tests/integration/Core/Framework/ContentSystem/Mapping/ProductLayoutDataMappingTest.php',
+        'src/Core/Framework/DependencyInjection/content-system.php',
+    ]) {
+        assert.equal(voteOf({ path, packageKey: 'framework' }, config)?.label, 'domain/discovery', path);
+    }
+    assert.equal(
+        voteOf({ path: 'src/Core/Framework/Util/HtmlSanitizer.php', packageKey: 'framework' }, config)?.label,
+        'domain/framework',
+    );
 });
 
 test('tests and tooling weigh less than product code', () => {

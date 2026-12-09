@@ -4,7 +4,8 @@
  * The rules live in `.github/domains.json`; `.agents/skills/sw-triage/references/DOMAINS.md` explains them.
  * Each changed file votes for one domain label:
  *
- * 1. Files matching `ignore` (changelog, Markdown, JSON) do not vote.
+ * 1. Files matching `ignore` (changelog, Markdown, JSON) do not vote, unless a path rule with `includeIgnored`
+ *    claims them: translation files vote for discovery with half a test file's weight.
  * 2. The package marker of the file wins: `#[Package('<key>')]` in PHP, `@sw-package <key>` in JS/TS.
  *    An Administration module file without a marker uses the marker of its module's `index.{ts,js}`.
  * 3. A file without a usable marker, or with a marker listed in the rule's `overridesPackages` (`*` for any), takes the
@@ -37,7 +38,14 @@ import { readFileSync } from 'node:fs';
 
 import { isDomainLabel } from './needs-triage.ts';
 
-export type PathRule = { paths: string[]; label: string; overridesPackages?: string[]; weight?: number };
+export type PathRule = {
+    paths: string[];
+    label: string;
+    overridesPackages?: string[];
+    weight?: number;
+    /** The rule also claims files `ignore` would skip, such as the translation JSON files. */
+    includeIgnored?: boolean;
+};
 export type ComponentRule = { paths: string[]; component: string };
 
 export type DomainConfig = {
@@ -143,8 +151,16 @@ export type ChangedFile = { path: string; packageKey: string | null };
 
 export type Vote = { path: string; label: string; weight: number };
 
+/** Skipped by the vote: matches `ignore` and no path rule with `includeIgnored` claims it. */
+export function isIgnored(path: string, config: DomainConfig): boolean {
+    return (
+        matchesAny(path, config.ignore) &&
+        !config.pathRules.some((rule) => rule.includeIgnored === true && matchesAny(path, rule.paths))
+    );
+}
+
 export function voteOf({ path, packageKey }: ChangedFile, config: DomainConfig): Vote | null {
-    if (matchesAny(path, config.ignore)) {
+    if (isIgnored(path, config)) {
         return null;
     }
 
@@ -386,6 +402,10 @@ export async function labelPullRequestDomain({ github, core, context, apply, con
     const files: ChangedFile[] = [];
     for (const file of changed) {
         if (matchesAny(file.filename, domainConfig.ignore)) {
+            // Ignored file types carry no marker; one a path rule still claims votes by its path alone.
+            if (!isIgnored(file.filename, domainConfig)) {
+                files.push({ path: file.filename, packageKey: null });
+            }
             continue;
         }
 

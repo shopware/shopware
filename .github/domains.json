@@ -45,6 +45,29 @@
     "pathRules": [
         {
             "paths": [
+                "src/**/Resources/snippet/**",
+                "src/**/Resources/app/administration/src/**/snippet/**"
+            ],
+            "label": "domain/discovery",
+            "weight": 0.5,
+            "includeIgnored": true,
+            "overridesPackages": [
+                "*"
+            ]
+        },
+        {
+            "paths": [
+                "src/**/ContentSystem/**",
+                "tests/**/ContentSystem/**",
+                "src/Core/Framework/DependencyInjection/content-system.php"
+            ],
+            "label": "domain/discovery",
+            "overridesPackages": [
+                "framework"
+            ]
+        },
+        {
+            "paths": [
                 "tests/acceptance/**"
             ],
             "label": "domain/quality-ops",

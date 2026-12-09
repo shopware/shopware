@@ -116,6 +116,8 @@ Includes `Api/`, `Demodata/`, `Sso/`, `Notification/`, `Mcp/`, `Telemetry/`, `Up
 
 **Storefront resources** (`src/Storefront/Resources/**`: Twig, SCSS, JS plugins) belong to `domain/discovery`, even where the file is marked `framework`.
 The customer account pages (`views/storefront/page/account/**`, `views/storefront/component/account/**`) belong to `domain/checkout`.
+The content system (`src/**/ContentSystem/**`, the new canvas) belongs to `domain/discovery`, even where the file is marked `framework`.
+Translations (the snippet files) belong to `domain/discovery`.
 A Storefront resource marked with another domain keeps that domain, and Storefront PHP outside `Resources/` follows its marker.
 
 The technical layer (Twig infra, Bootstrap, SCSS, Webpack, JS plugins, theme compilation, core admin components, services, helpers, build tooling) is `framework`. Feature subdirectories follow the feature's domain — **always grep the `@sw-package` JSDoc tag (JS/TS) or `#[Package(...)]` attribute (PHP) on the touched file before deciding**, the marker is more reliable than this list.
@@ -188,7 +190,7 @@ These labels exist on `shopware/shopware` but have no `#[Package(...)]` counterp
 
 **Conflict resolution rules:**
 
-1. If the touched file carries a `#[Package(...)]` or `@sw-package` marker → that wins, except for `framework` markers on Storefront resources (see above).
+1. If the touched file carries a `#[Package(...)]` or `@sw-package` marker → that wins, except for `framework` markers on Storefront resources and the content system (see above).
 2. If multiple touched files carry different markers → label both (max 2).
 3. If no file marker is available (Twig, SCSS, YAML, MD, frontend without `@sw-package`) → use the path table above.
 4. If still ambiguous → pick the **deeper layer** (DAL / framework over UI).

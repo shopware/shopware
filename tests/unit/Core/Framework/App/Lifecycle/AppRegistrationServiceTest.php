@@ -27,6 +27,9 @@ use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\App\Url\AppUrlVerifier;
+use Shopware\Core\Framework\App\Url\VerificationState;
+use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -58,9 +61,12 @@ class AppRegistrationServiceTest extends TestCase
 
     private AppEntity $testApp;
 
+    private AppUrlVerifier&Stub $appUrlVerifier;
+
     protected function setUp(): void
     {
         $this->handshakeFactoryMock = $this->createMock(HandshakeFactory::class);
+        $this->appUrlVerifier = static::createStub(AppUrlVerifier::class);
 
         $this->mockHandler = new MockHandler([]);
         $this->appRepositoryMock = static::createStub(EntityRepository::class);
@@ -584,6 +590,21 @@ class AppRegistrationServiceTest extends TestCase
             ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
     }
 
+    public function testFailsTheRegistrationWhenAppUrlReachesAnotherShop(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $exception = AppException::appUrlFailedVerification(new VerificationState('https://shopware.swag', VerificationStatus::HARD_FAIL, 1, new \DateTimeImmutable(), info: null, statusCode: 409));
+        $this->appUrlVerifier->method('verifyForRegistration')->willThrowException($exception);
+
+        $this->handshakeFactoryMock->expects($this->never())->method('create');
+
+        $this->expectExceptionObject($exception);
+
+        $this->appRegistrationService
+            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
     public function testFailsTheRegistrationWhenTheShopIdChangeIsSuggested(): void
     {
         $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
@@ -636,6 +657,7 @@ class AppRegistrationServiceTest extends TestCase
             new NativeClock(),
             new NullLogger(),
             $appSecretStore ?? static::createStub(AppSecretStore::class),
+            $this->appUrlVerifier,
         );
     }
 

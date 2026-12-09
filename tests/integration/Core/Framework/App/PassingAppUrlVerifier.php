@@ -27,4 +27,8 @@ class PassingAppUrlVerifier extends AppUrlVerifier
     {
         return true;
     }
+
+    public function verifyForRegistration(): void
+    {
+    }
 }

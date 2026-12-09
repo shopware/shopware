@@ -71,7 +71,7 @@ class VerifyShopControllerTest extends TestCase
         ];
     }
 
-    public function testFailedVerificationReturnsBadRequestAndKeepsTheRateLimitCount(): void
+    public function testFailedVerificationReturnsConflictAndKeepsTheRateLimitCount(): void
     {
         $appUrlVerifier = static::createMock(AppUrlVerifier::class);
         $appUrlVerifier->expects($this->once())
@@ -89,7 +89,7 @@ class VerifyShopControllerTest extends TestCase
 
         $response = $controller->verify(new VerifyShop('some-run-id', 'some-token'), $request);
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        static::assertSame(Response::HTTP_CONFLICT, $response->getStatusCode());
     }
 
     public function testSuccessfulVerificationReturnsNoContentAndResetsTheRateLimit(): void

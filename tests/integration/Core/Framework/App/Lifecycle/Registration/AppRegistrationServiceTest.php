@@ -22,6 +22,7 @@ use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -243,6 +244,7 @@ class AppRegistrationServiceTest extends TestCase
             new NativeClock(),
             new NullLogger(),
             static::getContainer()->get(AppSecretStore::class),
+            static::getContainer()->get(AppUrlVerifier::class),
         );
 
         static::expectException(AppRegistrationException::class);

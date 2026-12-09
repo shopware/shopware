@@ -19,6 +19,7 @@ use Shopware\Core\Framework\App\Recovery\AppSecret;
 use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -52,6 +53,7 @@ class AppRegistrationService
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
         private readonly AppSecretStore $appSecretStore,
+        private readonly AppUrlVerifier $appUrlVerifier,
     ) {
     }
 
@@ -92,6 +94,7 @@ class AppRegistrationService
 
         $app = $this->fetchApp($id, $context);
         $shopId = $this->fetchShopId($app);
+        $this->appUrlVerifier->verifyForRegistration();
 
         $currentSecret = $appHeldSecret ?? $app->getAppSecret();
         $logContext = ['appId' => $app->getId(), 'appName' => $app->getName()];

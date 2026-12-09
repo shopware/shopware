@@ -14,6 +14,7 @@ interface Index {
     dataSets: Record<string, string[]>;
     routes: Record<string, string[]>;
     navigation: Record<string, string[]>;
+    snippets: Record<string, string[]>;
 }
 
 /** The names that extensions use without naming a component, so the test names every one that is gone. */
@@ -47,6 +48,12 @@ const NAMES: { names: string; of: (index: Index) => string[]; goneFrom: string; 
         of: ({ navigation }) => Object.keys(navigation),
         goneFrom: 'the modules',
         consequence: 'plugin navigation entries below them lose their place in the main menu',
+    },
+    {
+        names: 'snippet keys',
+        of: ({ snippets }) => Object.keys(snippets),
+        goneFrom: 'the English snippet files',
+        consequence: 'plugin code that translates them shows the key instead of a text',
     },
 ];
 

@@ -7,6 +7,7 @@
  * where a component and a service differ.
  */
 import type { BcChangeKind, Marker } from '../../../../eslint-rules/deprecation-rules/utils/api-markers';
+import { SNIPPET_MARKER_FILE } from '../../../public-api-source-files';
 import { byCodePoint } from '../../helpers/code-point-order';
 import type { FlagContext } from '../../model/flag-states';
 import {
@@ -23,6 +24,7 @@ import {
     memberId,
     namePath,
     parameterId,
+    PLURAL_COUNT_PLACEHOLDERS,
     positionKind,
     propType,
     renderingHostPath,
@@ -216,7 +218,7 @@ interface RemovalContext {
     renderedBy?: string[];
 }
 
-/** A removed member as a finding words it. */
+/** A member that is gone, the new member that probably replaces it, and what its policy reads about it. */
 type Removed = RemovalContext & { kind: MemberKind; name: string; rename: string | undefined };
 
 /** What a finding about a removed member says, besides what a plugin notices of it, and what announces it. */
@@ -227,7 +229,7 @@ interface RemovalPolicy {
     /** How the finding says that the member is gone. */
     gone: (removed: Removed) => string;
     /** The comment that the fix adds, as the source of the member writes it. */
-    marker: (rename: string | undefined, flags: FlagContext) => string;
+    marker: (removed: Removed, flags: FlagContext) => string;
     /** `marker` is that comment. */
     fix: (removed: Removed, marker: string) => string;
     /** What the author of a new member of the kind can do about it being public. */
@@ -238,7 +240,7 @@ interface RemovalPolicy {
 const IN_SCRIPT: RemovalPolicy = {
     markers: announcingMarkers,
     gone: ({ kind }) => `The ${label(kind)} is gone`,
-    marker: (rename, flags) => scriptComment(rename === undefined ? removalTag(flags) : renameTag(rename, flags)),
+    marker: ({ rename }, flags) => scriptComment(rename === undefined ? removalTag(flags) : renameTag(rename, flags)),
     fix: ({ kind, name, rename }, marker) =>
         rename === undefined ? removalFix(label(kind), marker) : `pattern "Rename". Keep ${name} and mark it ${marker}.`,
     additionFix: ADDITION_FIX,
@@ -252,7 +254,7 @@ function goneByName({ kind, name }: Removed): string {
 const IN_TEMPLATE: RemovalPolicy = {
     markers: enclosingDeprecations,
     gone: goneByName,
-    marker: (_rename, flags) => twigComment(removalTag(flags)),
+    marker: (_removed, flags) => twigComment(removalTag(flags)),
     fix: ({ kind }, marker) =>
         `keep the ${label(kind)}, or remove it with the block around it once that block is marked ${marker}.`,
 };
@@ -304,6 +306,23 @@ const IN_HOST_TEMPLATE: RemovalPolicy = {
             ? IN_TEMPLATE.fix(removed, marker)
             : `keep the ${label(kind)} in ${renderedBy.join(' and ')}, or remove it with the block around it there once that block is marked ${marker}.`;
     },
+};
+
+const MARKER_FILE = `${SNIPPET_MARKER_FILE} in its snippet folder`;
+
+/**
+ * A snippet key has no comment, so `deprecated.json` beside its English snippets holds its marker. A plugin
+ * cannot hide a key either, so its addition has no fix.
+ */
+const IN_SNIPPET_FOLDER: RemovalPolicy = {
+    markers: announcingMarkers,
+    gone: goneByName,
+    marker: ({ name, rename }, flags) =>
+        `"${name}": "${rename === undefined ? removalTag(flags) : renameTag(rename, flags)}"`,
+    fix: ({ name, rename }, marker) =>
+        rename === undefined
+            ? `pattern "Removal". Keep the snippet key and add ${marker} to ${MARKER_FILE}.`
+            : `pattern "Rename". Keep ${name} and add ${marker} to ${MARKER_FILE}.`,
 };
 
 /**
@@ -390,6 +409,11 @@ const COMING_AND_GOING: Record<
         removal: NAMED_IN_SCRIPT,
         isAddition: true,
     },
+    snippet: {
+        effect: (name) => `plugin code that translates ${name} shows the key instead of a text`,
+        removal: IN_SNIPPET_FOLDER,
+        isAddition: true,
+    },
     position: {
         effect: (name) => `what extensions add at ${name} through the Extension SDK is no longer rendered`,
         removal: IN_HOST_TEMPLATE,
@@ -456,8 +480,8 @@ function memberMissing(kind: MemberKind): Rule {
                 context: removal.context?.(removed, base, head) ?? {},
             })),
         texts: ({ name, rename, context }, { flags, states, use }) => {
-            const marker = removal.marker(rename, flags);
             const removed = { ...context, kind, name, rename };
+            const marker = removal.marker(removed, flags);
 
             return {
                 headline: `The ${label(kind)} ${name} is gone${inMajorState(states)}`,
@@ -1161,47 +1185,51 @@ const positionKindChanged = rule({
     }),
 });
 
-type RouteChange<Detail> = (was: Member<'route'>, now: Member<'route'>) => Detail | null;
-
-function parentOf({ ancestors }: Member<'route'>): string | null {
-    return ancestors.at(-1) ?? null;
-}
+type KeptChange<Kind extends MemberKind, Detail> = (was: Member<Kind>, now: Member<Kind>) => Detail | null;
 
 /**
- * A rule about a route that both commits have, in whatever module. `change` reads what the texts need from the
- * route at both commits, `null` when the rule has nothing to say about it.
+ * A rule about a member of the kind that both commits have, for a name that all units share in whatever unit.
+ * `change` reads what the texts need from the member at both commits, `null` when the rule has nothing to say
+ * about it.
  *
- * The path of a child builds on the path of its parent, so a change to the parent's path changes the child's
- * too. `beyondParent` keeps what the change of a child adds to the change of its parent, `null` for nothing,
- * so that the parent's finding covers the routes below it.
+ * The path of a child route builds on the path of its parent, so a change to the parent's path changes the
+ * child's too. `beyondParent` keeps what the change of a member adds to the change of the member it stands in,
+ * `null` for nothing, so that the finding of the parent covers the members below it.
  */
-function routeRule<Detail extends object, Group extends 'Break' | 'Info'>({
-    change,
-    beyondParent = (child) => child,
-    ...definition
-}: Pick<RuleDefinition<Detail & { name: string }, Group>, 'id' | 'group' | 'texts'> & {
-    change: RouteChange<Detail>;
-    beyondParent?: (child: Detail, parent: Detail) => Detail | null;
-}): Rule {
+function keptMemberRule<Kind extends MemberKind, Detail extends object, Group extends 'Break' | 'Info'>(
+    kind: Kind,
+    {
+        change,
+        beyondParent = (child) => child,
+        ...definition
+    }: Pick<RuleDefinition<Detail & { name: string }, Group>, 'id' | 'group' | 'texts'> & {
+        change: KeptChange<Kind, Detail>;
+        beyondParent?: (child: Detail, parent: Detail) => Detail | null;
+    },
+): Rule {
     return rule({
         ...definition,
-        acrossUnits: true,
+        acrossUnits: hasSharedNames(kind),
         changes: (base, head) => {
-            const changed = inBoth(base, head, 'route').flatMap((route) => {
-                const detail = change(route.was, route.now);
+            const changed = inBoth(base, head, kind).flatMap((member) => {
+                const detail = change(member.was, member.now);
 
-                return detail === null ? [] : [{ route, detail }];
+                return detail === null ? [] : [{ member, detail }];
             });
-            const details = new Map(changed.map(({ route, detail }) => [route.was.name, detail]));
+            const details = new Map(changed.map(({ member, detail }) => [member.was.name, detail]));
 
-            return changed.flatMap(({ route, detail }) => {
-                const parent = details.get(parentOf(route.was) ?? '');
+            return changed.flatMap(({ member, detail }) => {
+                const parent = details.get(enclosingNames(member.was).at(-1) ?? '');
                 const own = parent === undefined ? detail : beyondParent(detail, parent);
 
-                return own === null ? [] : [{ ...keptElement(route), ...own }];
+                return own === null ? [] : [{ ...keptElement(member), ...own }];
             });
         },
     });
+}
+
+function parentOf({ ancestors }: Member<'route'>): string | null {
+    return ancestors.at(-1) ?? null;
 }
 
 /** The names of `parameters` that `others` does not have. */
@@ -1246,7 +1274,7 @@ const PARAMETER_CHANGES: readonly ParameterChange[] = [
 
 /** A Break about the parameters of a path, which a child reports only beyond those of its parent. */
 function parameterRule({ id, changed, texts }: ParameterChange): Rule {
-    return routeRule({
+    return keptMemberRule('route', {
         id,
         group: 'Break',
         change: (was, now) => {
@@ -1273,7 +1301,7 @@ function changesParameters(was: string, now: string): boolean {
 }
 
 /** Only a top-level route passes the `routeMiddleware` of a plugin, and a child renders inside its parent. */
-const routeParentChanged = routeRule({
+const routeParentChanged = keptMemberRule('route', {
     id: 'route_parent_changed',
     group: 'Break',
     change: (was, now) => {
@@ -1297,7 +1325,7 @@ const routeParentChanged = routeRule({
 });
 
 /** A path whose parameters changed is the business of the rules about parameters. */
-const routePathChanged = routeRule({
+const routePathChanged = keptMemberRule('route', {
     id: 'route_path_changed',
     group: 'Info',
     change: (was, now) =>
@@ -1313,13 +1341,106 @@ const routePathChanged = routeRule({
     }),
 });
 
-const routeComponentChanged = routeRule({
+const routeComponentChanged = keptMemberRule('route', {
     id: 'route_component_changed',
     group: 'Info',
     change: (was, now) =>
         was.component === now.component || was.component === null ? null : { from: was.component, to: now.component },
     texts: ({ name, from, to }) => ({
         explanation: `The route ${name} now renders ${to ?? 'no component'} instead of ${from}, so plugin overrides of ${from} no longer apply to this page.`,
+    }),
+});
+
+/** How a text names the placeholders, and how it refers back to them. */
+function placeholderWords(placeholders: string[]): { list: string; them: string } {
+    const written = placeholders.map((placeholder) => `{${placeholder}}`).join(', ');
+
+    return placeholders.length === 1
+        ? { list: `the placeholder ${written}`, them: 'it' }
+        : { list: `the placeholders ${written}`, them: 'them' };
+}
+
+/** Callers of a key cannot follow a change to what they pass or get, so the text moves to a new key. */
+function newKeyFix(name: string, flags: FlagContext): string {
+    return `pattern "Rename". Keep ${name} as it was, add the new text under a new key, and add ${IN_SNIPPET_FOLDER.marker({ kind: 'snippet', name, rename: '<new key>' }, flags)} to ${MARKER_FILE}.`;
+}
+
+/**
+ * A placeholder of the text at the head that callers have to pass a value for, which they did not before. Callers
+ * pass a plural count already when the text had plural forms, which fills `{count}` and `{n}`.
+ */
+const snippetParamAdded = keptMemberRule('snippet', {
+    id: 'snippet_param_added',
+    group: 'Break',
+    change: (was, now) => {
+        const known = new Set([...was.placeholders, ...(was.forms > 1 ? PLURAL_COUNT_PLACEHOLDERS : [])]);
+        const added = now.placeholders.filter((placeholder) => !known.has(placeholder));
+
+        return added.length === 0 ? null : { added };
+    },
+    texts: ({ name, added }, { flags }) => {
+        const { list, them } = placeholderWords(added);
+
+        return {
+            headline: `The snippet key ${name} has ${list} now`,
+            explanation: `The English text of ${name} now has ${list}, so plugin code that translates ${name} passes no value for ${them} and shows the text with a gap.`,
+            fix: newKeyFix(name, flags),
+        };
+    },
+});
+
+/** `$t` shows the key of a list instead of a text, and `$tm` returns a text instead of a list. */
+const snippetListChanged = keptMemberRule('snippet', {
+    id: 'snippet_list_changed',
+    group: 'Break',
+    change: (was, now) => (was.list === now.list ? null : { list: now.list }),
+    texts: ({ name, list }, { flags }) => ({
+        headline: `The snippet key ${name} is ${list ? 'a list of texts' : 'a single text'} now`,
+        explanation: list
+            ? `The English text of ${name} is a list of texts now, so plugin code that translates ${name} with $t shows the key instead of a text.`
+            : `The English list of ${name} is a single text now, so plugin code that reads ${name} with $tm gets a text instead of a list.`,
+        fix: newKeyFix(name, flags),
+    }),
+});
+
+/** Callers pass a value that the text ignores, which only matters to plugin texts that override the key. */
+const snippetParamMissing = keptMemberRule('snippet', {
+    id: 'snippet_param_missing',
+    group: 'Info',
+    change: (was, now) => {
+        const lost = was.placeholders.filter((placeholder) => !now.placeholders.includes(placeholder));
+
+        return lost.length === 0 ? null : { lost };
+    },
+    texts: ({ name, lost }) => {
+        const { list, them } = placeholderWords(lost);
+
+        return {
+            explanation: `The English text of ${name} no longer has ${list}, so plugin texts that override ${name} and use ${them} show nothing for ${them}.`,
+        };
+    },
+});
+
+/** `2 plural forms instead of 3`, or `no plural forms instead of 2`. */
+function formsChangeText(from: number, to: number): string {
+    return `${to === 1 ? 'no plural forms' : `${to} plural forms`} instead of ${from === 1 ? 'none' : from}`;
+}
+
+/**
+ * vue-i18n picks a form by the plural count whatever their number is. Callers of a text that had no plural forms
+ * pass no count, so they get its first form.
+ */
+const snippetPluralFormsChanged = keptMemberRule('snippet', {
+    id: 'snippet_plural_forms_changed',
+    group: 'Info',
+    change: (was, now) => (was.forms === now.forms ? null : { from: was.forms, to: now.forms }),
+    texts: ({ name, from, to }) => ({
+        explanation:
+            `The English text of ${name} now has ${formsChangeText(from, to)}, ` +
+            (from === 1
+                ? `so plugin code that translates ${name} without a plural count shows its first form`
+                : 'so a count can select another form than before') +
+            `, and plugin texts that override ${name} no longer have the same forms.`,
     }),
 });
 
@@ -1392,6 +1513,10 @@ export const MEMBER_RULES: readonly Rule[] = [
     ...PARAMETER_CHANGES.map(parameterRule),
     routePathChanged,
     routeComponentChanged,
+    snippetParamAdded,
+    snippetListChanged,
+    snippetParamMissing,
+    snippetPluralFormsChanged,
     markerAdded('deprecation_added', 'deprecated', 'its removal'),
     markerAdded('bc_change_added', 'bc-change', 'this change'),
 ];

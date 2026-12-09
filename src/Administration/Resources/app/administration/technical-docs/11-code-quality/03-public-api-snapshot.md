@@ -15,7 +15,8 @@ A component also lists what extensions reach through the Extension SDK: the posi
 It also lists every service that core registers, with the properties and methods of the object behind it, and every store with its state, getters and actions.
 The global `Shopware` object is listed with the objects below it.
 Every module that core registers is listed with its routes and its navigation entries.
-A pull request that adds, renames, moves or removes a block, a prop, a method, a service, a store or a route therefore shows that change in its diff.
+The keys of the English snippets are listed with their placeholders and plural forms.
+A pull request that adds, renames, moves or removes a block, a prop, a method, a service, a store, a route or a snippet key therefore shows that change in its diff.
 
 Regenerate it after such a change and commit the result:
 
@@ -24,7 +25,7 @@ composer admin:generate-public-api
 ```
 
 `scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` fails while the committed files differ from the sources.
-When a block, a position identifier, a data set, a route or a navigation id of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
+When a block, a position identifier, a data set, a route, a navigation id or a snippet key of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
 Regenerating the snapshot makes both tests pass, because they compare files and judge no change.
 The break check judges a change, see "Break check".
 It runs on every pull request as a report and blocks nothing so far.
@@ -39,11 +40,12 @@ The services of a source file share one report, named after that file without th
 The stores of a source file share one report in the same way.
 The `Shopware` object and the objects below it share the report of the file that builds it, `public-api/core/shopware.api.md`.
 A module has the report `module.api.md` in its folder: `src/module/sw-order/index.js` gives `public-api/module/sw-order/module.api.md`.
+A snippet folder has the report `snippet.api.md` in place of the folder: `src/module/sw-order/snippet` gives `public-api/module/sw-order/snippet.api.md`.
 
 | File | Content |
 |---|---|
 | `<name>.api.md` | The report for reviewers, which merges both flag states |
-| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores, the objects of the `Shopware` object and the modules with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it, and `routes` and `navigation` every route name and navigation id to the module that holds it, without those that are marked `@private` themselves |
+| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores, the objects of the `Shopware` object and the modules with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it, and `routes` and `navigation` every route name and navigation id to the module that holds it, without those that are marked `@private` themselves. `snippetFiles` lists the snippet folders with their report and their English files, and `snippets` maps every snippet key to the folders that define it |
 
 The `.d.ts` contracts follow once they can be type-checked, see "Not covered yet".
 All files are marked as generated, so GitHub collapses them in a diff.
@@ -478,6 +480,52 @@ A value that changes in the next major version is written as `Shopware.Feature.i
 A path cannot be decided that way on its own, so a check of the major flag decides between two sets of routes or children instead.
 A route that a major flag decides is therefore written as a conditional expression in the manifest, not added by a function.
 
+### Snippet keys
+
+Plugin code translates a core text by its key, as in `this.$t('sw-order.detail.title')`, and passes a value for every placeholder of the text.
+A plugin also overrides a core text with the same key in its own snippet files.
+Both depend on the key, and plugin code also on the placeholders.
+
+The snapshot reads the folders that `src/Administration/Snippet/SnippetFinder.php` loads for the Administration: `src/app/snippet`, `src/module/*/snippet` and `src/app/component/*/*/snippet`, each with the folders below it.
+`SNIPPET_FOLDERS` in `scripts/public-api-source-files.ts` lists them, and `scripts/public-api-source-files.spec.ts` compares that list with the `SnippetFinder`.
+The Administration has 73 of them: `src/app/snippet`, 71 modules and `sw-error-summary`.
+
+```text
+snippets sw-example
+  source src/module/sw-example/snippet/en.json
+
+keys
+  sw-example.detail.messageSaveSuccess  {name}
+  sw-example.list.columnName  [deprecated tag:v6.8.0]
+  sw-example.list.productsCount  {count}  plural/2
+  sw-example.list.steps  {page}  list
+  sw-example.list.title
+```
+
+- The folder is named after the folder above `snippet`, and `src/app/snippet` is named `app`.
+- Only the English snippets count, because the other languages translate the same keys.
+  The server merges `en.json` and then `en-GB.json` into the snippets of `en-GB`, so a key of `en-GB.json` wins.
+  6.7.0.0 shipped `en-GB.json` files only, so the snapshot of an older commit reads those.
+- A key has its levels joined by dots, as plugin code writes it.
+- The text itself is never listed, only its named and positional placeholders, sorted, and `plural/<forms>` when `|` splits it into more than one plural form.
+  The generator reads the text with the message parser of vue-i18n, so a literal such as `{'@'}` is no placeholder.
+- An array of texts, which plugin code reads with `$tm`, is marked `list` and has the placeholders of all its texts.
+- A value that is no text, or a text that vue-i18n cannot parse, is a line under `notes`, `no-text <key>` or `invalid-text <key> <error>`, and the key is not listed.
+  The Administration has none of these notes today.
+- A key that two folders define is listed in both, as `global.sw-admin-menu.textShopwareAdmin` is in `app` and `sw-login`.
+- Every snippet key is public API, because a key has no comment that could say `@private`.
+
+JSON has no comments either, so a key gets its marker from the file `deprecated.json` in its folder:
+
+```json
+{
+    "sw-example.list.columnName": "@deprecated tag:v6.8.0 - Use {@link sw-example.list.columnTitle} instead."
+}
+```
+
+The value has the grammar of a marker in a comment, see "Markers".
+The server does not load `deprecated.json`, because its name is no locale, and neither the snippet validation nor the ESLint rules for snippet files report it.
+
 ### The Shopware object
 
 The global `Shopware` object is `ShopwareInstance` in `src/core/shopware.ts`, an instance of `ShopwareClass`.
@@ -592,6 +640,10 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A changed `privilege`, `parentPath`, `redirect` or `alias` of a route shows in the report and is no finding.
   The same holds for the `path`, the `parent` and the `privilege` of a navigation entry.
 - `@bc-change` has no kind that announces `route_parent_changed`, `route_param_missing` or `route_param_required`.
+- The snippets that the Storefront bundle and plugins add to the Administration are not listed.
+- A text that changes and keeps its placeholders and plural forms is no finding, and neither is a key that only another language loses.
+- `deprecated.json` takes `@deprecated` only, so a new placeholder cannot be announced for the same key.
+  `sw-deprecation-rules/valid-api-markers` does not check it, the generator does.
 - The members of a core `Component.override` are missing.
 - The keys of `data()` have no types.
 - A decorator or a middleware that core adds to a service changes its members at runtime and is not read.
@@ -620,6 +672,10 @@ The generator stops with an error when it cannot read something:
 - a store id that is registered twice
 - a module registration without a literal id, or with a manifest that is no object literal of the same file
 - a module id that is registered twice
+- a snippet file that is no valid JSON, which the server would skip
+- a snippet key that two folders define with different placeholders or plural forms, because the server merges all folders in an order that no file decides
+- a `deprecated.json` that is no object, gives a key no valid marker, or marks a key that its folder does not define
+- two snippet folders with the same name
 - a `src/core/shopware.ts` that no longer exports `ShopwareInstance` as an instance of a class
 
 ## Markers
@@ -880,6 +936,27 @@ Plugin code names a route and a navigation id without the module, so the break c
 - A removed route or navigation entry points to the registration of the module.
 - The id of a module is `module:<id>`, and a route or a navigation entry stands below it, as in `module:sw-order/route:sw.order.detail` and `module:sw-order/navigation:sw-order`.
 
+### Rules for snippet keys
+
+Plugin code names a snippet key without its folder, so the break check looks for a key in all folders, as it does for a route in all modules.
+A folder that comes or goes is no finding of its own.
+
+| Rule | Group | Reported when | A plugin notices |
+|---|---|---|---|
+| `snippet_missing` | Break | No folder has the key any more | `$t` shows the key instead of a text |
+| `snippet_added` | Addition | A new key | Nothing, plugins can rely on it from now on |
+| `snippet_param_added` | Break | The English text has a placeholder it did not have | Plugin code passes no value for it, and the text has a gap |
+| `snippet_param_missing` | Info | The English text lost a placeholder | A plugin text that overrides the key and uses the placeholder shows nothing for it |
+| `snippet_list_changed` | Break | A text became a list of texts, or a list a text | `$t` shows the key of a list, and `$tm` returns a text instead of a list |
+| `snippet_plural_forms_changed` | Info | The text has another number of plural forms | A count can select another form, a caller without a count gets the first form, and a plugin text that overrides the key has other forms |
+
+- `{count}` and `{n}` are no new placeholder in a text that had plural forms before, because `$t` fills them with the plural count that its callers pass.
+- A key that moves to another folder is no finding, and it is compared with what it is there.
+- A `@deprecated` marker in `deprecated.json` announces `snippet_missing`.
+  Callers cannot know a new placeholder, so the fix of `snippet_param_added` keeps the old key with its text and adds the new text under a new key.
+- A removed key points to the first English file of its folder in the head commit.
+- The id of a folder is `snippets:<name>`, and a key stands below it, as in `snippets:sw-order/snippet:sw-order.detail.title`.
+
 ### Groups
 
 The rule of a finding names the change, and its group says what the change counts as.
@@ -892,11 +969,12 @@ The rule of a finding names the change, and its group says what the change count
 | `Private` | A change to a component, service, store, module or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
 | `Info` | A change that a reviewer may want to look at |
 
-A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, or in the comment directly above the member:
+A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, in the comment directly above the member, or for a snippet key in `deprecated.json`:
 
 | Marker | Announces | Rule of the finding |
 |---|---|---|
 | `@deprecated tag:vX.Y.Z` | `block_missing`, `<kind>_missing` | `deprecated_removal` |
+| `@deprecated tag:vX.Y.Z` for the key in `deprecated.json` | `snippet_missing` | `deprecated_removal` |
 | `@deprecated tag:vX.Y.Z` on a block, for the blocks inside it and for a slot or a ref inside it in every place | `block_missing`, `slot_missing`, `ref_missing` | `deprecated_removal` |
 | `@bc-change BlockMoved` with the new `parent` | `block_moved_parent` | `announced_change` |
 | `@bc-change ScopeVariableRemoval` with the `variable` | `block_scope_missing` | `announced_change` |
@@ -1008,7 +1086,7 @@ The members have three unit kinds:
 | `member-contract` | The members of a component besides its blocks in the `.d.ts` contracts |
 | `member-findings` | The findings on props, computed properties, methods, position identifiers, data sets and refs |
 
-A service, a store, an object of the `Shopware` object and a module have two unit kinds each:
+A service, a store, an object of the `Shopware` object, a module and a snippet folder have two unit kinds each:
 
 | Unit kind | Compares |
 |---|---|
@@ -1020,8 +1098,10 @@ A service, a store, an object of the `Shopware` object and a module have two uni
 | `global-members` | The sections `properties` and `methods` of such an object in the reports, and the findings on its properties and methods |
 | `module-units` | The header of a module in the reports, its entry in the index, and the findings about the module as a whole |
 | `module-members` | The sections `routes` and `navigation` of a module in the reports, and the findings on its routes and navigation entries |
+| `snippet-units` | The header of a snippet folder in the reports and its entry in the index |
+| `snippet-members` | The section `keys` of a snippet folder in the reports, and the findings on its keys |
 
-A unit kind belongs to components, to services, to stores, to the objects of the `Shopware` object or to modules, and it only reads the outlines, index entries and findings of those.
+A unit kind belongs to components, to services, to stores, to the objects of the `Shopware` object, to modules or to snippet folders, and it only reads the outlines, index entries and findings of those.
 The `methods` section of a service is therefore no part of `component-members`.
 
 A unit kind can only list a part that some case expects.

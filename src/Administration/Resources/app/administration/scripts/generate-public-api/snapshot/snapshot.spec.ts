@@ -75,10 +75,12 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                 stores: {},
                 globals: {},
                 modules: {},
+                snippetFiles: {},
                 positionIdentifiers: {},
                 dataSets: {},
                 routes: {},
                 navigation: {},
+                snippets: {},
             });
         });
 

@@ -3,8 +3,9 @@
  *
  * The members of a unit: what the options object of a component declares, what its template offers to
  * `this.$refs`, to slots and to apps, the data sets its script publishes, what the object behind a service
- * holds, and the routes and navigation entries of a module. Every kind is a list of named members, so the
- * printers and the rules of the break check treat them alike and only differ in the details of a kind.
+ * holds, the routes and navigation entries of a module, and the keys of a snippet folder. Every kind is a list
+ * of named members, so the printers and the rules of the break check treat them alike and only differ in the
+ * details of a kind.
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagStates } from './flag-states';
@@ -103,7 +104,10 @@ export interface TemplatePlace {
     block: string | null;
 }
 
-/** What extensions reach through the Extension SDK has no component that could hide it, see `isSdkKind`. */
+/**
+ * What extensions reach through the Extension SDK has no component that could hide it, see `isSdkKind`, and a
+ * snippet key has no comment that could.
+ */
 interface AlwaysPublic {
     isPrivate: false;
 }
@@ -162,7 +166,26 @@ interface ModuleDetails {
     navigation: { path: string | null; parent: string | null; privilege: string | null };
 }
 
-type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails & ModuleDetails;
+/**
+ * What a snippet folder defines. `snippet` is a key of its English snippets, flattened with dots. `placeholders`
+ * are the names of its placeholders, `{0}` named `0`, and `forms` the number of its plural forms. `list` says that
+ * the value is an array of texts, whose placeholders are those of all of them. The text itself is no API.
+ */
+interface SnippetDetails {
+    snippet: AlwaysPublic & { placeholders: string[]; forms: number; list: boolean };
+}
+
+/**
+ * @private
+ *
+ * The placeholders of a text with plural forms that vue-i18n fills from the plural count of `$t`.
+ */
+export const PLURAL_COUNT_PLACEHOLDERS = [
+    'count',
+    'n',
+];
+
+type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails & ModuleDetails & SnippetDetails;
 
 /** @private */
 export type OptionKind = keyof OptionDetails;
@@ -174,7 +197,13 @@ export type TemplateKind = keyof TemplateDetails;
 export type PublishedKind = keyof PublishedDetails;
 
 /** @private */
-export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind | PublishedKind | keyof ModuleDetails;
+export type MemberKind =
+    | OptionKind
+    | keyof ObjectDetails
+    | TemplateKind
+    | PublishedKind
+    | keyof ModuleDetails
+    | keyof SnippetDetails;
 
 /**
  * @private
@@ -275,6 +304,13 @@ export const MEMBER_KINDS: {
         fromTemplate: false,
         inheritedWhenRead: false,
     },
+    snippet: {
+        heading: 'keys',
+        label: 'snippet key',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
     position: {
         heading: 'position-ids',
         label: 'position identifier',
@@ -322,6 +358,7 @@ export const SHARED_NAMES = {
     dataset: { indexKey: 'dataSets', throughSdk: true },
     route: { indexKey: 'routes', throughSdk: false },
     navigation: { indexKey: 'navigation', throughSdk: false },
+    snippet: { indexKey: 'snippets', throughSdk: false },
 } as const satisfies Partial<Record<MemberKind, { indexKey: string; throughSdk: boolean }>>;
 
 /** @private */
@@ -541,7 +578,8 @@ export function memberId({ kind, name }: Pick<Member, 'kind' | 'name'>): string 
  * The members of a unit with what the generator could not read. A note is a line of the `notes` section of the
  * report, so a member the snapshot misses is visible there. `sections` holds the line of the place that declares
  * the members of a kind, where a finding about a removed member points to: an option of a component, the class
- * or object behind a service, the script that publishes the data sets, or the registration of a module.
+ * or object behind a service, the script that publishes the data sets, the registration of a module, or the
+ * English snippets of a folder.
  */
 export interface UnitMembers {
     members: Member[];

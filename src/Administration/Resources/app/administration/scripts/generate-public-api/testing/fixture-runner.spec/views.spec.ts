@@ -15,6 +15,7 @@ import {
     MEMBER_FINDINGS,
     NO_FAILURES,
     SERVICE_FINDING,
+    SNIPPET_FINDING,
     SERVICE_METHOD_FINDING,
     STORE_ACTION_FINDING,
     STORE_FINDING,
@@ -134,6 +135,8 @@ describe('fixtureTests views', () => {
                 'global-members',
                 'module-units',
                 'module-members',
+                'snippet-units',
+                'snippet-members',
                 'complete',
             ],
         ],
@@ -256,6 +259,26 @@ describe('fixtureTests views', () => {
             'a finding on a route of a module',
             withFinding(MODULE_ROUTE_FINDING, { group: 'Private' }),
             ['module-members', 'complete'],
+        ],
+        [
+            'the source of a snippet folder in the report',
+            withFile('module/sw-example/snippet.api.md', 'snippet/en.json', 'snippet/en-GB.json'),
+            ['snippet-units', 'complete'],
+        ],
+        [
+            'the signature of a snippet key in the report',
+            withFile('module/sw-example/snippet.api.md', 'plural/2', 'plural/3'),
+            ['snippet-members', 'complete'],
+        ],
+        [
+            'a snippet folder in the index',
+            withFile('index.json', '"module/sw-example/snippet"', '"module/sw-other/snippet"'),
+            ['snippet-units', 'complete'],
+        ],
+        [
+            'a finding on a snippet key',
+            withFinding(SNIPPET_FINDING, { group: 'Allowed' }),
+            ['snippet-members', 'complete'],
         ],
     ])('fails only the views that cover a difference in %s', (_, output, expectedFailingViews) => {
         expect(failingViews(output)).toEqual(expectedFailingViews);

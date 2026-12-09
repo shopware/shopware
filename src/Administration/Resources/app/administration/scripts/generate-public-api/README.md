@@ -18,11 +18,11 @@ A spec also imports from `testing/` and from the step it observes the result thr
 | `helpers/` | Small pure functions that every step may use, such as the code point order. It imports from no other folder |
 | `source/` | Lists and reads the source files, from a checkout or from a commit in git, and knows where this checkout is |
 | `model/` | The public API as data: the types every later step works on, without a parser and without file access |
-| `read/` | Turns the sources into the model, with `template/` for Twig and Vue templates, `options/` for the options object of a component, `services/` for the registered services, `stores/` for the registered stores, `globals/` for the `Shopware` object and `admin-modules/` for the registered modules |
+| `read/` | Turns the sources into the model, with `template/` for Twig and Vue templates, `options/` for the options object of a component, `services/` for the registered services, `stores/` for the registered stores, `globals/` for the `Shopware` object, `admin-modules/` for the registered modules and `snippets/` for the snippet folders |
 | `snapshot/` | Prints the model into the files of `public-api/` |
 | `break-check/` | Compares two models, with `facts/` for what the rules compare about a unit and `rules/` for the rules |
 | `compare-page/` | The page that shows the stored reports of the pipeline, or runs the break check in the browser, and its Worker. See "Compare page" |
-| `testing/` | The fixture cases, their runner, and the example components, services, stores, `Shopware` objects and modules the specs share |
+| `testing/` | The fixture cases, their runner, and the example components, services, stores, `Shopware` objects, modules and snippet folders the specs share |
 
 `generate.ts` and `check.ts` are the two commands, and `compare-page/build.ts` builds the page.
 `snapshot/` and `break-check/` take one thing from `read/`: `buildModel` with its options, which they call to get a model.
@@ -44,7 +44,7 @@ flowchart TD
         options["options/component-options.ts, options/option-members.ts<br/>find the options object and read the members it declares"]
         dataSets["data-sets.ts<br/>reads the data sets the script of a component publishes"]
         flags["flag-conditions.ts<br/>current state, major state or both"]
-        services["services/, stores/, globals/, admin-modules/<br/>find the registered services, stores and modules and the objects of the Shopware object, and read what is behind each one"]
+        services["services/, stores/, globals/, admin-modules/, snippets/<br/>find the registered services, stores and modules, the objects of the Shopware object and the snippet folders, and read what is behind each one"]
         relayed["template/relayed-positions.ts<br/>adds the positions that the host of a position identifier renders from it"]
         build["build-model.ts<br/>puts one unit per component together and adds the other units"]
     end
@@ -121,6 +121,7 @@ The readers of the stores and of the `Shopware` object use `resolved-object.ts` 
 A service has the member kinds `property` and `method`, so the printers and the rules for a method are those of a component.
 `read/stores/store-registry.ts` finds the `Store.register` calls, `store-members.ts` reads the state, getters and actions of an options store and of a setup store, and `store-units.ts` puts the units together.
 `read/admin-modules/module-registry.ts` finds the `Module.register` calls, `routes.ts` reads the routes and the navigation of a manifest with the names and paths that `src/core/factory/module.factory.ts` gives them, and `module-units.ts` puts the units together.
+`read/snippets/snippet-units.ts` reads the English files and the `deprecated.json` of every folder that `SNIPPET_FOLDERS` in `scripts/public-api-source-files.ts` names, and `snippet-signature.ts` reads the placeholders and plural forms of a text with the message parser of vue-i18n.
 An action is a callable kind like a method, see `CALLABLE_KINDS` in `model/members.ts`, so the rules for a method run on it.
 `read/registered-units.ts` builds what a service and a store share: the files, the visibility and the markers of a unit that a script declares.
 `unitOf` builds a unit from its parts, which the `Shopware` object uses too, and `objectDoc` reads the comments about an object for a service and for the `Shopware` object alike.
@@ -142,7 +143,7 @@ flowchart TD
     subgraph check["break-check/"]
         command["check-command.ts<br/>reads the arguments of check.ts and decides the exit code"]
         commits["commit-check.ts<br/>builds the models of two commits"]
-        units["units.ts<br/>the components, services, stores, Shopware objects and modules of a model as units, and what the check knows per kind"]
+        units["units.ts<br/>the components, services, stores, Shopware objects, modules and snippet folders of a model as units, and what the check knows per kind"]
         compared["compared-units.ts<br/>puts every unit beside itself at the other commit, with what all units share under a name and the names that moved between units"]
         facts["facts/<br/>what the rules compare about a unit in one flag state"]
         rules["rules/<br/>what a rule is made of, the rules per kind of change, and the list of all rules"]
@@ -167,14 +168,14 @@ flowchart TD
 `classifyChanges` in `break-check/break-check.ts` takes the models of two commits and returns findings, without touching git or the disk.
 A rule knows nothing about flag states, markers or visibility.
 It gets the facts of one unit in one state at the base and at the head, and returns the changes with the element each one is about.
-`units.ts` turns the components, the services, the stores and the modules of a model into units, so the rules run on all of them.
+`units.ts` turns the components, the services, the stores, the modules and the snippet folders of a model into units, so the rules run on all of them.
 It also makes a unit of each class that services are instances of, which only reports a change that several of its services share.
 A service or a store has no template, so its facts hold no blocks and the block rules find nothing.
 `compared-units.ts` puts every unit beside itself at the other commit, and beside nothing when that commit does not have it.
 Most rules skip a unit, or a flag state of it, that only one commit has.
-A rule with `acrossUnits` does not: it is about a name that all units share, as the rules for position identifiers, data sets, routes and navigation entries are.
+A rule with `acrossUnits` does not: it is about a name that all units share, as the rules for position identifiers, data sets, routes, navigation entries and snippet keys are.
 `reachable` in the facts says where a plugin finds a name at the commit: in the unit, and for those kinds also in other units that have it as public API.
-For a route or a navigation entry, that is every unit, so such a rule sees that another unit took a name over.
+For a route, a navigation entry or a snippet key, that is every unit, so such a rule sees that another unit took a name over.
 For a position identifier or a data set it is every unit that holds the name at this commit only, or every unit when the commit does not have the unit.
 So a component that drops a name that another one kept still reports it.
 A unit that is gone took its elements with it, so `break-check.ts` lets the marker that announced its removal announce theirs too.
@@ -334,6 +335,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `read/admin-modules/module-units.spec.ts` | How the snapshot shows a module, its routes and its navigation entries, and the registrations the generator rejects |
 | `read/admin-modules/route-flag-states.spec.ts` | How the snapshot shows a route, its options and its children when a check of a major flag decides them, and what it notes when it cannot follow the check |
 | `read/admin-modules/runtime-routes.spec/` | The routes and navigation ids of the snapshot against the registry of the real module factory, with every module of the checkout registered, once per flag state, and no `unresolved` note in any module |
+| `read/snippets/snippet-units.spec.ts` | How the snapshot shows the keys of a snippet folder, which folders and files it reads, and the files the generator rejects |
 | `read/globals/global-units.spec.ts` | How the snapshot shows the `Shopware` object and the objects below it, with their visibility |
 | `break-check/break-check.spec/block-rules.spec.ts` | What each rule of the break check reports for a change to the blocks |
 | `break-check/break-check.spec/member-rules.spec.ts` | What each rule of the break check reports for a change to the members |
@@ -345,6 +347,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `break-check/break-check.spec/global-rules.spec.ts` | What the break check reports for the members of the `Shopware` object, and for an object below it that comes, goes or becomes private |
 | `break-check/break-check.spec/store-rules.spec.ts` | What the break check reports for a store that is gone, new or private, and for a change to its state, getters and actions |
 | `break-check/break-check.spec/module-rules.spec.ts` | What the break check reports for a module that is gone, new or private, and for a change to its routes and navigation entries |
+| `break-check/break-check.spec/snippet-rules.spec.ts` | What the break check reports for a snippet key that is gone, new, announced or moved, and for a change to its placeholders and plural forms |
 | `break-check/break-check.spec/verdict.spec.ts` | What the break check reports as announced, private or inherited by an extend child |
 | `break-check/break-check.spec/finding-details.spec.ts` | What the break check says about a finding beyond the summary: the headline, the line at the base commit, the comment of the fix and the plugin code |
 | `break-check/finding-code.spec.ts` | The changed code for findings of two example trees |
@@ -355,9 +358,10 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `compare-page/view/compare-page.spec/`, `compare-page/content-cache.spec.ts`, `compare-page/browser-report-store.spec.ts` | The page from the address or the field to the stored, computed or kept report and the detail of a break, and the caches. `page.ts` mounts the page for the specs there |
 | `compare-page/worker/worker.spec.ts` | What the Worker answers, and that it reads nothing else from the bucket |
 | `snapshot/committed-snapshot.spec.ts` | The real Administration: the committed snapshot is up to date and holds nothing machine-specific |
+| `../public-api-source-files.spec.ts` | The files the snapshot reads, and its snippet folders against those that `src/Administration/Snippet/SnippetFinder.php` loads |
 | `testing/fixture-runner.spec/`, `break-check/print-findings.spec.ts` | The fixture comparison and the summary of the break check |
 
-`testing/example-components.ts`, `testing/example-services.ts`, `testing/example-stores.ts`, `testing/example-globals.ts` and `testing/example-modules.ts` build the small source trees that the specs share, and `testing/example-repository.ts` the git repository for the specs that compare commits.
+`testing/example-components.ts`, `testing/example-services.ts`, `testing/example-stores.ts`, `testing/example-globals.ts`, `testing/example-modules.ts` and `testing/example-snippets.ts` build the small source trees that the specs share, and `testing/example-repository.ts` the git repository for the specs that compare commits.
 
 Run them in the Administration folder:
 

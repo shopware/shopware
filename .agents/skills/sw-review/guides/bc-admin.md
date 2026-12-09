@@ -45,7 +45,7 @@ Plugins and apps extend the Administration by using base components, overriding 
 - The Composition API override hooks (`createExtendableSetup`, `overrideComponentSetup`, `attachOverrides`, `registerOverrideComponent`, `getOverrideComponents`): they are `@private`.
 - New optional props with defaults, new slots, blocks, events and methods.
 - Test code and Jest specs.
-- Changes behind the next major flag on trunk (`v6.X.0.0`) whose flag-off path behaves like the previous release and which carry a deprecation. Flag ids, flag nesting, the deletable legacy branch, flag tests and blocks, position identifiers, data sets, module routes or navigation ids removed from the snapshot below `public-api/` belong to the admin-bc-and-flags guide.
+- Changes behind the next major flag on trunk (`v6.X.0.0`) whose flag-off path behaves like the previous release and which carry a deprecation. Flag ids, flag nesting, the deletable legacy branch, flag tests and blocks, position identifiers, data sets, module routes, navigation ids or snippet keys removed from the snapshot below `public-api/` belong to the admin-bc-and-flags guide.
 - Components and modules marked `@experimental` (their shape may change without deprecation; removing the whole feature in a minor is still a finding, see [Flags and experimental](../../../../coding-guidelines/core/backward-compatibility.md#flags-and-experimental)).
 
 ## Severity

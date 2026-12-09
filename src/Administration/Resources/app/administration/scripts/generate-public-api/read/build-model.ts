@@ -3,7 +3,8 @@
  *
  * Builds the model of a source tree: finds the registered components, merges their templates along the extend
  * chains, and reads the blocks and members of each one. The services come from `services/service-units.ts`
- * the stores from `stores/store-units.ts`, and the units of the `Shopware` object from `globals/global-units.ts`.
+ * the stores from `stores/store-units.ts`, the units of the `Shopware` object from `globals/global-units.ts`,
+ * the modules from `admin-modules/module-units.ts`, and the snippet folders from `snippets/snippet-units.ts`.
  */
 import { isTemplateSourceFile } from '../../public-api-source-files';
 import { byCodePoint } from '../helpers/code-point-order';
@@ -23,6 +24,7 @@ import { readOptionMembers } from './options/option-members';
 import { readStructure } from './template/block-structure';
 import { listBlocks } from './template/block-tree';
 import { serviceUnits } from './services/service-units';
+import { snippetUnits } from './snippets/snippet-units';
 import { storeUnits } from './stores/store-units';
 import { resolveTemplates } from './template/extend-chain';
 import type { ComponentTemplate, OverrideTemplate, ResolvedTemplate, TemplateSource } from './template/extend-chain';
@@ -222,6 +224,7 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
         stores: storeUnits(tree, declarations, flags),
         globals: globalUnits(declarations),
         modules: moduleUnits(tree, declarations, flags),
+        snippets: snippetUnits(tree),
         droppedBlocks,
         unusedBlocks: unusedBlocks(calls, templates),
     };

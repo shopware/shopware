@@ -279,7 +279,8 @@ Orders have a new field `isTest`, which only the system scope can write: the Adm
 Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
 `OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
 Plugins with their own document renderers get test document numbers from `Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator::generate()`.
-The new flow rule `orderIsTest` (`OrderIsTestRule`) checks the flag, and mails whose template data contains a test order get the subject prefix `[TEST] `.
+Mails whose template data contains a test order get the subject prefix `[TEST] `.
+The new flow rule `orderIsTest` (`Shopware\Core\Content\Flow\Rule\OrderIsTestRule`) matches orders by their `isTest` flag.
 
 ### Cache values are read in the format they were written
 

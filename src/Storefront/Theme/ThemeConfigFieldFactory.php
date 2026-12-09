@@ -9,6 +9,9 @@ use Shopware\Storefront\Theme\Exception\InvalidThemeConfigException;
 #[Package('discovery')]
 class ThemeConfigFieldFactory
 {
+    /**
+     * @param array<string, mixed> $configFieldArray
+     */
     public function create(string $name, array $configFieldArray): ThemeConfigField
     {
         $configField = new ThemeConfigField();

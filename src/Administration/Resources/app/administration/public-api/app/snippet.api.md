@@ -286,6 +286,7 @@ keys
   global.notification.notificationSaveSuccessMessage  {entityName}
   global.notification.unspecifiedSaveErrorMessage
   global.sw-admin-menu.administrator
+  global.sw-admin-menu.firstRoleAndMore  {role}
   global.sw-admin-menu.linkCloseMenu
   global.sw-admin-menu.linkExpandMenu
   global.sw-admin-menu.linkLogout

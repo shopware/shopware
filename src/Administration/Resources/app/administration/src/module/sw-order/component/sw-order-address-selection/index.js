@@ -174,19 +174,6 @@ export default {
             immediate: true,
         },
 
-        'orderCustomer.customerId': {
-            handler(customerId, previousCustomerId) {
-                if (!customerId) {
-                    Store.get('swOrderDetail').resetCustomer();
-                    return;
-                }
-
-                if (customerId !== previousCustomerId || this.customer?.id !== customerId) {
-                    this.getCustomer(true);
-                }
-            },
-        },
-
         currentAddress(newValue, oldValue) {
             if (newValue || !oldValue) {
                 return;
@@ -274,6 +261,9 @@ export default {
 
             this.customer.addresses.push(address);
 
+            // Defaults are only collected while the modal is open, so a canceled draft never reaches the shared customer.
+            Object.assign(this.customer, this.pendingDefaultAddressIds);
+
             const customerId = this.customer.id;
 
             return this.customerRepository
@@ -350,36 +340,18 @@ export default {
         },
 
         onChangeDefaultAddress(data) {
-            if (!data.value) {
-                if (this.defaultShippingAddressId) {
-                    this.customer.defaultShippingAddressId = this.defaultShippingAddressId;
-                }
-
-                if (this.defaultBillingAddressId) {
-                    this.customer.defaultBillingAddressId = this.defaultBillingAddressId;
-                }
-
-                this.pendingDefaultAddressIds = {};
-                return;
-            }
-
             const preFix = this.createPrefix(data.name, '-address');
             const name = `default${preFix}AddressId`;
 
-            if (!Object.prototype.hasOwnProperty.call(this.pendingDefaultAddressIds, name)) {
-                this.pendingDefaultAddressIds[name] = this.customer[name];
+            if (!data.value) {
+                delete this.pendingDefaultAddressIds[name];
+                return;
             }
 
-            this[name] = this.customer[name];
-            this.customer[name] = data.id;
+            this.pendingDefaultAddressIds[name] = data.id;
         },
 
         onCancelAddress() {
-            Object.entries(this.pendingDefaultAddressIds).forEach(([name, addressId]) => {
-                this.customer[name] = addressId;
-                delete this[name];
-            });
-
             this.pendingDefaultAddressIds = {};
             this.currentAddress = null;
         },
@@ -399,14 +371,12 @@ export default {
             });
         },
 
-        getCustomer(forceReload = false) {
+        getCustomer() {
             if (!this.orderCustomer.customerId) {
-                Store.get('swOrderDetail').resetCustomer();
-
                 return Promise.reject();
             }
 
-            return Store.get('swOrderDetail').loadCustomer(this.orderCustomer.customerId, forceReload);
+            return Store.get('swOrderDetail').loadCustomer(this.orderCustomer.customerId);
         },
 
         getCustomFieldSet() {

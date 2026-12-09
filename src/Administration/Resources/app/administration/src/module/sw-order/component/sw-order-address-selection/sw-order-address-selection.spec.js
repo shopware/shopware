@@ -395,23 +395,81 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         );
     });
 
-    it('should restore pending default address changes when canceling the address modal', async () => {
+    it('should not touch the default addresses of the shared customer when canceling the address modal', async () => {
         await flushPromises();
 
-        const originalDefaultBillingAddressId = 'original-billing-address';
-        wrapper.vm.customer.defaultBillingAddressId = originalDefaultBillingAddressId;
-        wrapper.vm.currentAddress = {};
+        wrapper.vm.customer.defaultBillingAddressId = 'original-billing-address';
+        wrapper.vm.createNewCustomerAddress();
 
         wrapper.vm.onChangeDefaultAddress({
             value: true,
             name: 'billing-address',
-            id: 'draft-billing-address',
+            id: wrapper.vm.currentAddress.id,
         });
+
+        expect(wrapper.vm.customer.defaultBillingAddressId).toBe('original-billing-address');
 
         wrapper.vm.onCancelAddress();
 
-        expect(wrapper.vm.customer.defaultBillingAddressId).toBe(originalDefaultBillingAddressId);
+        expect(wrapper.vm.customer.defaultBillingAddressId).toBe('original-billing-address');
+        expect(wrapper.vm.pendingDefaultAddressIds).toEqual({});
         expect(wrapper.vm.currentAddress).toBeNull();
+    });
+
+    it('should only assign the selected default addresses right before saving the customer', async () => {
+        await flushPromises();
+
+        const customer = wrapper.vm.customer;
+        customer.defaultBillingAddressId = 'original-billing-address';
+        customer.defaultShippingAddressId = 'original-shipping-address';
+
+        const savedDefaultAddressIds = [];
+        wrapper.vm.customerRepository.save = jest.fn((savedCustomer) => {
+            savedDefaultAddressIds.push([savedCustomer.defaultBillingAddressId, savedCustomer.defaultShippingAddressId]);
+
+            return Promise.resolve();
+        });
+
+        wrapper.vm.createNewCustomerAddress();
+        wrapper.vm.currentAddress.id = 'newCustomerAddressId';
+        wrapper.vm.isValidAddress = jest.fn(() => true);
+
+        wrapper.vm.onChangeDefaultAddress({ value: true, name: 'billing-address', id: 'newCustomerAddressId' });
+        wrapper.vm.onChangeDefaultAddress({ value: true, name: 'shipping-address', id: 'newCustomerAddressId' });
+        wrapper.vm.onChangeDefaultAddress({ value: false, name: 'shipping-address', id: 'newCustomerAddressId' });
+
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+
+        await wrapper.vm.onSaveAddress();
+
+        expect(savedDefaultAddressIds).toEqual([['newCustomerAddressId', 'original-shipping-address']]);
+        expect(wrapper.vm.pendingDefaultAddressIds).toEqual({});
+    });
+
+    it('should not turn an order address into a default address of the customer', async () => {
+        await flushPromises();
+
+        const customer = wrapper.vm.customer;
+        customer.defaultBillingAddressId = 'original-billing-address';
+
+        wrapper.vm.orderRepository.save = jest.fn(() => Promise.resolve());
+        wrapper.vm.customerRepository.save = jest.fn(() => Promise.resolve());
+        wrapper.vm.isValidAddress = jest.fn(() => true);
+
+        wrapper.vm.onEditAddress('38e8895864a649a1b2ec806dad02ab87');
+
+        wrapper.vm.onChangeDefaultAddress({
+            value: true,
+            name: 'billing-address',
+            id: '38e8895864a649a1b2ec806dad02ab87',
+        });
+
+        await wrapper.vm.onSaveAddress();
+
+        expect(wrapper.vm.orderRepository.save).toHaveBeenCalledTimes(1);
+        expect(wrapper.vm.customerRepository.save).not.toHaveBeenCalled();
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+        expect(wrapper.vm.pendingDefaultAddressIds).toEqual({});
     });
 
     it('should keep addresses with different hashes even when their contents match', async () => {

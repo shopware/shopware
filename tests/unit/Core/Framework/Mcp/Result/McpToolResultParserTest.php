@@ -102,6 +102,15 @@ class McpToolResultParserTest extends TestCase
         static::assertSame([], $result->meta);
     }
 
+    public function testParsesTheDetailsOfAStringError(): void
+    {
+        $result = (new McpToolResultParser())->parse('{"success":false,"error":"Missing privilege: tax:update","code":"missing_privilege","details":{"privileges":["tax:update"]}}');
+
+        static::assertNotNull($result);
+        static::assertEquals(new McpToolError('Missing privilege: tax:update', McpToolError::MISSING_PRIVILEGE, ['privileges' => ['tax:update']]), $result->error);
+        static::assertSame([], $result->meta, 'the details belong to the error, not the metadata');
+    }
+
     public function testAStringErrorWithoutCodeGetsTheGenericCode(): void
     {
         $result = (new McpToolResultParser())->parse('{"success":false,"error":"Entity \"x\" not found."}');

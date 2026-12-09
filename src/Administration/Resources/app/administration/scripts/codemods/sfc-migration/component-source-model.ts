@@ -14,7 +14,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { parse, type ParserPlugin } from '@babel/parser';
-import { traverseFast } from '@babel/types';
+import { traverseFast, VISITOR_KEYS } from '@babel/types';
 import type * as t from '@babel/types';
 import { globSync } from 'glob';
 import { keyName, unwrapExpression, unwrapOptions } from './ast';
@@ -45,12 +45,20 @@ type RegistrationReference = {
     resolvedDir?: string;
     file: string;
     range: SourceRange;
+    /** The call carries the component's options itself (`Component.register('name', { … })`) instead of loading them. */
     inline: boolean;
+    /** For an inline call that is a top-level statement of its own: that statement, and the options argument in it. */
+    inlineStatement?: { range: SourceRange; options: SourceRange };
 };
 
-type InlineOverride = {
+/** An inline registration that owns no component directory, carried by call site instead. */
+type InlineRegistration = {
     file: string;
+    line: number;
+    kind: RegistrationKind;
     name: string;
+    /** Why it owns no component directory. */
+    reason: string;
 };
 
 /** Where a component's Twig template lives, and the import statement that has to be removed. */
@@ -61,9 +69,20 @@ type TemplateBinding = {
 
 type ComponentSource = {
     file: string;
+    /**
+     * The file's source. For an inline registration, its call is rewritten in place into an
+     * `export default` of the options, with every offset kept, so the conversion reads it like any
+     * other component.
+     */
     source: string;
     template: TemplateBinding | null;
     diagnostics: SourceDiagnostic[];
+    /**
+     * Set when the options come from an inline registration rather than from a default export.
+     * `bootCode` names what else in the file runs at plugin boot, which a lazy registration would
+     * delay until the component is first used.
+     */
+    inlineRegistration?: { bootCode: string | null };
 };
 
 type ComponentSourceIndex = {
@@ -73,7 +92,7 @@ type ComponentSourceIndex = {
     registrationsByFile: Map<string, RegistrationReference[]>;
     registrationsByDir: Map<string, RegistrationReference[]>;
     duplicateNames: Set<string>;
-    inlineOverrides: InlineOverride[];
+    inlineRegistrations: InlineRegistration[];
     diagnostics: SourceDiagnostic[];
 };
 
@@ -105,6 +124,31 @@ const EXCLUDED_DIRECTORY_NAMES = new Set([
     'technical-docs',
 ]);
 const SPEC_OR_TEST_FILE = /(?:\.spec|\.test)\.[jt]s$/;
+const INDEX_FILE = /^index\.[jt]s$/;
+const STYLESHEET = /\.(?:s?css|less)$/;
+const TYPE_DECLARATIONS = new Set([
+    'TSTypeAliasDeclaration',
+    'TSInterfaceDeclaration',
+    'TSEnumDeclaration',
+    'TSDeclareFunction',
+    'TSModuleDeclaration',
+]);
+/**
+ * Calls a declaration may make at plugin boot, Shopware lookups and pure built-ins: they register
+ * nothing, so delaying them changes nothing. `new` counts as a call of its constructor.
+ */
+const INERT_CALLS = new Set([
+    'Component.getComponentHelper',
+    'Component.getComponentRegistry',
+    'Application.getContainer',
+    'Service',
+    'Mixin.getByName',
+    'Filter.getByName',
+    'Store.get',
+    'Object.freeze',
+    'Set',
+    'Map',
+]);
 
 function isContained(root: string, candidate: string): boolean {
     const relative = path.relative(path.resolve(root), path.resolve(candidate));
@@ -335,14 +379,199 @@ function findTemplateBinding(
     };
 }
 
+/** The top-level statements that consist of one expression, by that expression: `x(…);` and `export default x(…);`. */
+function topLevelExpressionStatements(ast: t.File): Map<t.Node, t.Statement> {
+    const statements = new Map<t.Node, t.Statement>();
+
+    for (const statement of ast.program.body) {
+        if (statement.type === 'ExpressionStatement') {
+            statements.set(unwrapExpression(statement.expression), statement);
+        } else if (statement.type === 'ExportDefaultDeclaration') {
+            statements.set(unwrapExpression(statement.declaration), statement);
+        }
+    }
+
+    return statements;
+}
+
+/**
+ * Rewrites an inline registration statement into an `export default` of its options. The rest of
+ * the statement is blanked rather than removed, so every offset into the file stays valid — the
+ * Twig import range included.
+ */
+function inlineOptionsAsDefaultExport(source: string, statement: { range: SourceRange; options: SourceRange }): string {
+    const { range, options } = statement;
+
+    return [
+        source.slice(0, range.start),
+        'export default'.padEnd(options.start - range.start),
+        source.slice(options.start, options.end),
+        ' '.repeat(range.end - options.end),
+        source.slice(range.end),
+    ].join('');
+}
+
+/** `a.b.c` for a callee written as a plain member chain, without a leading `Shopware.`. */
+function calleePath(callee: t.Node): string | null {
+    if (callee.type === 'Identifier') {
+        return callee.name;
+    }
+
+    if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') {
+        return null;
+    }
+
+    const object = calleePath(callee.object);
+
+    if (object === null) {
+        return null;
+    }
+
+    return object === 'Shopware' ? callee.property.name : `${object}.${callee.property.name}`;
+}
+
+/**
+ * Whether evaluating a declaration runs code: a call or `new` not in {@link INERT_CALLS}, an
+ * assignment, and the like. Function bodies and instance members only run once called, so they are
+ * not searched.
+ */
+function runsCode(node: t.Node): boolean {
+    switch (node.type) {
+        case 'FunctionDeclaration':
+        case 'FunctionExpression':
+        case 'ArrowFunctionExpression':
+        case 'ObjectMethod':
+        case 'ClassMethod':
+        case 'ClassPrivateMethod':
+            return false;
+        case 'ClassProperty':
+        case 'ClassPrivateProperty':
+        case 'ClassAccessorProperty':
+            if (!node.static) {
+                return false;
+            }
+            break;
+        case 'CallExpression':
+        case 'OptionalCallExpression':
+        case 'NewExpression': {
+            const callee = calleePath(node.callee);
+
+            if (callee === null || !INERT_CALLS.has(callee)) {
+                return true;
+            }
+            break;
+        }
+        case 'TaggedTemplateExpression':
+        case 'ImportExpression':
+        case 'AssignmentExpression':
+        case 'UpdateExpression':
+        case 'AwaitExpression':
+        case 'YieldExpression':
+            return true;
+        default:
+            break;
+    }
+
+    return (VISITOR_KEYS[node.type] ?? []).some((key) => {
+        const child: unknown = Reflect.get(node, key);
+        const children = Array.isArray(child) ? child : [child];
+
+        return children.some((entry) => isNode(entry) && runsCode(entry));
+    });
+}
+
+function isNode(value: unknown): value is t.Node {
+    return typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
+}
+
+/**
+ * What in a file runs at plugin boot besides its inline registration. A lazy registration moves the
+ * whole module into the `.vue`, which only loads when the component is first used: imports with
+ * bindings, stylesheets, and declarations that call nothing but {@link INERT_CALLS} are fine to delay,
+ * everything else is named. An import with bindings is taken to register nothing when it loads.
+ */
+function bootCode(ast: t.File, file: string, registrationStatement: SourceRange): string | null {
+    const fileName = path.basename(file);
+
+    for (const statement of ast.program.body) {
+        const isRegistration = statement.start === registrationStatement.start;
+
+        if (
+            statement.type === 'ExportNamedDeclaration' ||
+            statement.type === 'ExportAllDeclaration' ||
+            statement.type === 'ExportDefaultDeclaration'
+        ) {
+            return `${fileName} has exports other modules may import`;
+        }
+
+        if (isRegistration) {
+            continue;
+        }
+
+        if (statement.type === 'ImportDeclaration') {
+            if (statement.specifiers.length === 0 && !STYLESHEET.test(statement.source.value)) {
+                return `${fileName} imports '${statement.source.value}' for its side effects at plugin boot`;
+            }
+
+            continue;
+        }
+
+        if (
+            statement.type === 'FunctionDeclaration' ||
+            statement.type === 'EmptyStatement' ||
+            TYPE_DECLARATIONS.has(statement.type)
+        ) {
+            continue;
+        }
+
+        if ((statement.type !== 'VariableDeclaration' && statement.type !== 'ClassDeclaration') || runsCode(statement)) {
+            return `${fileName} runs code besides the registration at plugin boot`;
+        }
+    }
+
+    return null;
+}
+
+/** Why an inline registration owns no component directory, or null when it does. */
+function inlineOwnershipBlocker(
+    registration: RegistrationReference,
+    exportDefault: t.ExportDefaultDeclaration | undefined,
+): string | null {
+    if (registration.kind === 'override') {
+        return "Component.override config (patches another component's template)";
+    }
+
+    if (!INDEX_FILE.test(path.basename(registration.file))) {
+        return 'not in an index.js or index.ts';
+    }
+
+    if (!registration.inlineStatement) {
+        return 'not a top-level statement';
+    }
+
+    // `export default Component.register(…)` is the registration itself, not a second component.
+    if (exportDefault && exportDefault.start !== registration.inlineStatement.range.start) {
+        return 'its file has a default export of its own';
+    }
+
+    return null;
+}
+
 function extractRegistrations(
     ast: t.File,
     file: string,
     scanRoot: string,
     adminSrc: string,
-): { registrations: RegistrationReference[]; diagnostics: SourceDiagnostic[] } {
+): {
+    registrations: RegistrationReference[];
+    diagnostics: SourceDiagnostic[];
+    /** The options object of each inline registration, for the template binding read off the same AST. */
+    inlineOptions: Map<RegistrationReference, t.ObjectExpression>;
+} {
     const registrations: RegistrationReference[] = [];
     const diagnostics: SourceDiagnostic[] = [];
+    const inlineOptions = new Map<RegistrationReference, t.ObjectExpression>();
+    const topLevelStatements = topLevelExpressionStatements(ast);
 
     traverseFast(ast, (node) => {
         if (node.type !== 'CallExpression') {
@@ -364,12 +593,14 @@ function extractRegistrations(
         const parent = kind === 'extend' ? (stringValue(node.arguments[1]) ?? undefined) : undefined;
         const loader = node.arguments[kind === 'extend' ? 2 : 1];
         const specifier = importSpecifier(loader);
-        const inline = kind === 'override' && loader?.type === 'ObjectExpression';
+        const options = !specifier && loader ? unwrapOptions(loader) : null;
+        const inline = options !== null;
 
         if (!specifier && !inline) {
             return;
         }
 
+        const statement = inline ? topLevelStatements.get(node) : undefined;
         const reference: RegistrationReference = {
             kind,
             name,
@@ -378,7 +609,12 @@ function extractRegistrations(
             file,
             range: rangeOf(node),
             inline,
+            ...(statement ? { inlineStatement: { range: rangeOf(statement), options: rangeOf(loader) } } : {}),
         };
+
+        if (options) {
+            inlineOptions.set(reference, options);
+        }
 
         if (specifier) {
             const resolved = resolveModuleDir(specifier, file, scanRoot, adminSrc);
@@ -399,7 +635,7 @@ function extractRegistrations(
         registrations.push(reference);
     });
 
-    return { registrations, diagnostics };
+    return { registrations, diagnostics, inlineOptions };
 }
 
 /** Reads and parses one file, mapping every failure to a diagnostic rather than an exception. */
@@ -458,7 +694,7 @@ function collectComponentSourceIndex(scanRoot: string, options: ComponentSourceI
         registrationsByFile: new Map(),
         registrationsByDir: new Map(),
         duplicateNames: new Set(),
-        inlineOverrides: [],
+        inlineRegistrations: [],
         diagnostics: [],
     };
     const dirsByName = new Map<string, Set<string>>();
@@ -487,8 +723,32 @@ function collectComponentSourceIndex(scanRoot: string, options: ComponentSourceI
         const exportDefault = parsed.ast.program.body.find(
             (statement): statement is t.ExportDefaultDeclaration => statement.type === 'ExportDefaultDeclaration',
         );
-        // Files without a default export are registries or barrels, not components.
-        const componentOptions = exportDefault ? unwrapOptions(exportDefault.declaration) : null;
+        const inlineComponents: RegistrationReference[] = [];
+
+        for (const registration of extracted.registrations.filter((candidate) => candidate.inline)) {
+            const blocker = inlineOwnershipBlocker(registration, exportDefault);
+
+            if (blocker !== null) {
+                index.inlineRegistrations.push({
+                    file,
+                    line: parsed.source.slice(0, registration.range.start).split('\n').length,
+                    kind: registration.kind,
+                    name: registration.name,
+                    reason: blocker,
+                });
+                continue;
+            }
+
+            // The call holds the component itself, so the directory of its index file is the one registered.
+            registration.resolvedDir = path.dirname(file);
+            inlineComponents.push(registration);
+        }
+
+        // A file's component is its one inline registration or its default export. Files with neither
+        // are registries or barrels; several inline registrations make the directory ambiguous.
+        const inlineComponent = inlineComponents.length === 1 ? inlineComponents[0] : undefined;
+        const exportOptions = exportDefault ? unwrapOptions(exportDefault.declaration) : null;
+        const componentOptions = inlineComponent ? (extracted.inlineOptions.get(inlineComponent) ?? null) : exportOptions;
         const template = componentOptions
             ? findTemplateBinding(file, componentOptions, parsed.ast)
             : { binding: null, diagnostics: [] };
@@ -497,7 +757,15 @@ function collectComponentSourceIndex(scanRoot: string, options: ComponentSourceI
         index.diagnostics.push(...diagnostics);
         index.registrationsByFile.set(file, extracted.registrations);
 
-        if (exportDefault) {
+        if (inlineComponent?.inlineStatement) {
+            index.components.set(file, {
+                file,
+                source: inlineOptionsAsDefaultExport(parsed.source, inlineComponent.inlineStatement),
+                template: template.binding,
+                diagnostics,
+                inlineRegistration: { bootCode: bootCode(parsed.ast, file, inlineComponent.inlineStatement.range) },
+            });
+        } else if (exportDefault || inlineComponents.length > 0) {
             index.components.set(file, {
                 file,
                 source: parsed.source,
@@ -507,10 +775,6 @@ function collectComponentSourceIndex(scanRoot: string, options: ComponentSourceI
         }
 
         for (const registration of extracted.registrations) {
-            if (registration.inline && registration.kind === 'override') {
-                index.inlineOverrides.push({ file: registration.file, name: registration.name });
-            }
-
             if (!registration.resolvedDir) {
                 continue;
             }
@@ -552,7 +816,7 @@ export {
     type ComponentSource,
     type ComponentSourceIndex,
     type ComponentSourceIndexOptions,
-    type InlineOverride,
+    type InlineRegistration,
     type RegistrationKind,
     type RegistrationReference,
     type SourceDiagnostic,

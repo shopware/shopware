@@ -191,6 +191,8 @@ export default class DocumentV2Service {
                 [FILE_FORMATS.ZUGFERD_EMBEDDED_PDF]:
                     'sw-order.components.createDocumentModal.fileFormats.zugferdEmbeddedPdf',
                 [FILE_FORMATS.ZUGFERD_XML]: 'sw-order.components.createDocumentModal.fileFormats.zugferdXml',
+                // @deprecated tag:v6.9.0 - Will be removed with the legacy ZUGFeRD xml format after the migration to document v2.
+                xml: 'sw-order.components.createDocumentModal.fileFormats.zugferdXml',
             } as Record<string, string>
         )[format];
 

@@ -57,6 +57,13 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 
 # Changed Functionality
 
+## UUID cursors for entity indexing
+
+Indexing iterators switched from row offsets to hex UUID cursors for entities whose only primary key is `id` and which have no auto-increment field.
+The cursor returned by `IterableQuery::getOffset()` and carried by `EntityIndexingMessage`, `IterateEntityIndexerMessage` and `IndexerOffset` can contain a string as well as an integer.
+Update custom `EntityIndexer::iterate()` implementations and cursor consumers to accept `array{offset: int|string|null}|null` and pass the cursor through unchanged instead of casting or incrementing it.
+Update all indexing workers before starting new indexing runs.
+
 <details>
 
 ## Reorder form line item blocks removed
@@ -1780,6 +1787,12 @@ Use `'sha256'` directly if you computed the imitation token hash yourself.
 Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscriptions by these IDs when you need their schedule.
 
 # Administration
+
+## Rebuild Admin OpenSearch indexes for insertion-order sorting
+
+The product, customer and order Admin OpenSearch indexes gained the numeric `autoIncrement` field.
+If `ENABLE_OPENSEARCH_FOR_ADMIN_API` is enabled, rebuild the Admin OpenSearch indexes with `bin/console es:admin:index` after upgrading to 6.8 or enabling `v6.8.0.0`.
+Custom decorators that replace index mappings or documents must include this field to support insertion-order sorting.
 
 ## Administration path fixed to `/admin`
 

@@ -169,6 +169,7 @@ export default class DocumentV2ApiService extends ApiService {
         documentNumber: string,
         documentDate: string,
         documentComment = '',
+        referencedDocumentId: string | null = null,
         deliveryDate: string | null = null,
         orderDeliveryId: string | null = null,
         additionalHeaders: Record<string, string> = {},
@@ -182,6 +183,10 @@ export default class DocumentV2ApiService extends ApiService {
             documentDate,
             documentComment,
         };
+
+        if (referencedDocumentId) {
+            payload.referencedDocumentId = referencedDocumentId;
+        }
 
         if (documentTypeName === DOCUMENT_TYPES.DELIVERY_NOTE && deliveryDate) {
             payload.deliveryDate = deliveryDate;

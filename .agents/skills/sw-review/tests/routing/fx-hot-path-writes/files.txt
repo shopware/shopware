@@ -1,0 +1,2 @@
+src/Core/Content/Product/DataAbstractionLayer/CheapestPriceUpdater.php
+tests/integration/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceUpdaterTest.php

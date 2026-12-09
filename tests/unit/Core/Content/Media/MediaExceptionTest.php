@@ -445,6 +445,26 @@ class MediaExceptionTest extends TestCase
         static::assertSame(['parameter' => $parameterName], $exception->getParameters());
     }
 
+    public function testVideoCaptionAlreadyLinked(): void
+    {
+        $exception = MediaException::videoCaptionAlreadyLinked('caption-file-id');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(MediaException::MEDIA_VIDEO_CAPTION_ALREADY_LINKED, $exception->getErrorCode());
+        static::assertSame('The caption file with id caption-file-id is already linked to a video.', $exception->getMessage());
+        static::assertSame(['mediaId' => 'caption-file-id'], $exception->getParameters());
+    }
+
+    public function testDuplicateVideoCaptionLanguage(): void
+    {
+        $exception = MediaException::duplicateVideoCaptionLanguage('de');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(MediaException::MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE, $exception->getErrorCode());
+        static::assertSame('A video can only have one caption file per language, "de" was given more than once.', $exception->getMessage());
+        static::assertSame(['language' => 'de'], $exception->getParameters());
+    }
+
     public function testEmptyMediaPath(): void
     {
         $mediaId = 'media-id-123';

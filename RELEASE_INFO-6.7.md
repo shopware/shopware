@@ -24,6 +24,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Check a criteria for any filter type by field
+
+`Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.
+Filters nested in a `MultiFilter` and post filters are not checked.
+`Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
@@ -94,6 +100,12 @@ Reindexing or updating media shared by many products uses bounded batches to red
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
+### Covering index for media ID scans
+
+The migration adds a secondary index on `media(id)` for DAL indexing jobs.
+Allow time and disk space for the online index build on large catalogs.
+For non-versioned entities iterated by a single UUID `id`, extensions can pass the name of an ID-only secondary index to `new PrimaryKey(iterationIndex: 'idx_example_id')`.
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
@@ -115,6 +127,14 @@ Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL med
 The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
 During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
 On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
+
+### UUID cursor pagination for entity indexing
+
+With either the `v6.8.0.0` or `PERFORMANCE_TWEAKS` feature flag enabled, indexing iterators use UUID cursors for entities whose only primary key is `id`, avoiding increasing row offsets during large rebuilds such as the Administration media search index.
+This becomes the default in Shopware 6.8.
+Extensions consuming `IterableQuery::getOffset()` or entity indexing messages must treat the offset as an opaque cursor that can contain a hex UUID string as well as an integer.
+Previously queued row-offset cursors remain supported.
+Update all indexing workers before starting new indexing runs that produce UUID cursors.
 
 ### Search config cache is kept per language
 
@@ -267,9 +287,30 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 ## API
 
+### Sales channel short name validation
+
+Sales channel writes now return a field-level validation error when `shortName` exceeds 45 characters, before the write reaches the database.
+
+### Store API can return explicit `null` values
+
+Store API responses can now include `null` for `addressFormat`, `customerTax`, and `companyTax` on countries and `hreflangActive` on sales channels.
+Clients that check for missing keys should also handle explicit `null` values.
+
+### Required boolean fields reject `null`
+
+Admin API writes that send `null` for a required boolean field, now return HTTP 400 with a validation error that identifies the field.
+Send `true` or `false` when setting these fields.
+
 ### Payment change of orders with payment-bound promotions
 
 `POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association
+
+### Changing an immutable field reports its own error code and a JSON pointer
+
+A write that changes an immutable field, for example `private` of a media or `productId` of a product document, is still rejected with status 400.
+The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`.
+Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
+Adjust clients that match this error by the old code or pointer.
 
 ### Guest order lookup and document downloads accept internationalized email domains
 
@@ -308,6 +349,28 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Caption files can be linked to videos
+
+`POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
+Each entry of `captions` takes the `mediaId` of a `.vtt` media file, its `language` as a language tag, an optional `label` and whether it is the `default`.
+An empty list removes all captions.
+At most one caption is the default, without a default players start with captions switched off.
+A caption file belongs to one video, and a video has one caption file per language.
+The video and every newly linked caption file have to be readable for the caller, so a private file cannot be linked through the Admin API.
+
+The captions are stored under `metaData.video.captions` of the video.
+Loaded videos also carry the extension `videoCaptions` in JSON responses and in Twig, where every entry holds `mediaId`, `language`, `label`, `default` and the caption file as `media` with its `url`.
+A private caption file stays linked, its entry has no `media` outside of the system scope.
+Deleting a caption file removes it from its video.
+`media:delete-unused` keeps caption files that are linked to a video.
+
+`POST /api/_action/media/{mediaId}/convert-caption-file` stores a WebVTT copy of a SubRip file (`.srt`) as a new media entity in the same folder and returns its `mediaId`.
+The SubRip file stays unchanged, and the copy of a private file is private as well.
+The SubRip file has to be UTF-8 encoded, files in another encoding like Windows-1252 are rejected.
+The route requires the privileges `media:read` and `media:create`.
+
+`GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
+
 ## App System
 
 ### Deprecated the old shop ID format
@@ -326,6 +389,14 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### Captions for videos in the Media module
+
+A video in `Content > Media` has a new `Captions` section in its sidebar, where caption files (WebVTT) from the media library are linked with a language, an optional label and a default.
+A caption file shows its text as preview and the video it is linked to.
+The video player of the sidebar preview offers the linked captions.
+`sw-media-quickinfo`, `sw-media-media-item`, `sw-media-modal-delete` and `sw-media-preview-v2` got new Twig blocks for these parts.
+SubRip files can be linked as well, after a confirmation they are converted to a WebVTT copy.
+`mediaService.assignVideoCaptions(videoId, captions)`, `mediaService.getVideoCaptionFile(captionMediaId)` and `mediaService.convertCaptionFile(subRipMediaId)` call the new API routes.
 ### Custom Administration paths are deprecated
 
 Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
@@ -406,6 +477,32 @@ Extensions have to be adjusted:
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
+### Admin OpenSearch insertion-order sorting in 6.8
+
+With the `v6.8.0.0` and `ENABLE_OPENSEARCH_FOR_ADMIN_API` flags enabled, the product, customer and order Admin OpenSearch indexes include `autoIncrement` for insertion-order sorting.
+Rebuild these indexes with `bin/console es:admin:index` when enabling 6.8; see `UPGRADE-6.8.md`.
+
+### Product listing count index
+
+Added `idx.product.parent_type` on `product(parent_id, parent_version_id, type)` to accelerate exact counts in the default product list.
+The migration requires online index creation using `ALGORITHM=INPLACE, LOCK=NONE`.
+On large installations, create this index before the update to keep the update's migration step short:
+
+```sql
+ALTER TABLE `product`
+    ADD INDEX `idx.product.parent_type` (`parent_id`, `parent_version_id`, `type`),
+    ALGORITHM=INPLACE,
+    LOCK=NONE;
+```
+
+The migration detects the existing index and leaves the Administration pagination unchanged.
+
+### Faster default sorting for products, customers and orders
+
+Product, customer and order lists now default to newest database entries first using their indexed insertion order.
+Imported records with historical creation or order dates can appear ahead of records with newer dates.
+Select a date column to restore chronological ordering.
+
 ### Modules can declare child entities
 
 A module manifest can now list entities that belong to its `entity` and have no module of their own in `childEntities`.
@@ -428,6 +525,11 @@ The warning about it is only logged in development builds.
 `sw-order-detail` no longer passes the deprecated `isSaveSuccessful` prop to the routed tabs, such as `sw-order-detail-general` and `sw-order-detail-details`.
 Overrides of these tabs that read the prop get its default `false`.
 The prop is removed in 6.8 without replacement.
+
+### Vite 8 follows the 6.8 major flag
+
+Enabling `V6_8_0_0=1` also activates the Vite 8 toolchain for Administration and extension builds.
+Set `ADMIN_VITE_8=0` explicitly to keep using Vite 6 while testing other 6.8 changes.
 
 ### `createdComponent()` and `updateCriteria()` of the customer list stay
 
@@ -520,6 +622,17 @@ Orders with one shipment see no change.
 
 ## Storefront
 
+### Videos render their caption tracks
+
+Videos with linked caption files render one `<track kind="captions">` per caption, in the CMS video element and wherever `utilities/video.html.twig` is used.
+Videos without player controls render no tracks, because shoppers could not switch the captions off there.
+The track of the default caption carries the `default` attribute, so browsers show it when the video starts.
+The tracks come from the new template `utilities/video-captions.html.twig`, with the new blocks `video_utility_captions` and `element_video_media_captions` around it.
+If you overwrite `video_utility_video` or `element_video_media`, include the template to keep the captions.
+
+The tracks load their file from the new Storefront route `frontend.video.caption` (`/video-caption/{videoId}/{mediaId}`) instead of the media URL, because browsers skip caption tracks from another origin like a CDN.
+Its response carries an `ETag`, so browsers that already have the file get a `304 Not Modified`.
+The route serves the text of every caption file that is linked to a video, also of a private file.
 ### Stable JSON-LD identifiers
 
 With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.

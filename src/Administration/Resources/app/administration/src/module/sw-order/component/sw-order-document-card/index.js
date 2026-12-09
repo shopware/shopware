@@ -662,7 +662,7 @@ export default {
             );
         },
 
-        previewDocumentV2(params, fileType) {
+        previewDocumentV2(params, fileType, referencedDocumentId) {
             return this.documentV2ApiService.previewDocument(
                 this.order.id,
                 this.currentDocumentType.technicalName,
@@ -670,6 +670,7 @@ export default {
                 params.documentNumber,
                 params.documentDate,
                 params.documentComment,
+                referencedDocumentId,
                 params.deliveryDate,
                 params.orderDeliveryId,
             );
@@ -834,11 +835,11 @@ export default {
             this.isLoadingDocument = false;
         },
 
-        onPreview(params, fileType) {
+        onPreview(params, fileType, referencedDocumentId = null) {
             this.isLoadingPreview = true;
 
             if (this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
-                return this.previewDocumentV2(params, fileType)
+                return this.previewDocumentV2(params, fileType, referencedDocumentId)
                     .then((documentFileResponse) => {
                         const link = document.createElement('a');
                         link.href = URL.createObjectURL(documentFileResponse.file);

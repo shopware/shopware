@@ -12,6 +12,7 @@ use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\Util\TimeUnit;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Framework\Seo\SeoUrlRoute\ProductPageSeoUrlRoute;
@@ -66,7 +67,7 @@ class ProductDetailReadinessCheck extends BaseCheck
 
     public function ttl(): int
     {
-        return 86400;
+        return TimeUnit::DAY_IN_SECONDS;
     }
 
     protected function allowedSystemCheckExecutionContexts(): array

@@ -45,6 +45,7 @@ class SystemCheckResultStorage implements CacheClearerInterface
 
             $queue->execute();
         } catch (\Throwable) {
+            // storing is a side effect, the checks have to keep answering without it (e.g. the db is down)
         }
     }
 

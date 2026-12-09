@@ -107,6 +107,19 @@ describe('src/core/helper/ai-origin.helper', () => {
     });
 
     /** @characterization */
+    it('resolves to null when the C2PA SDK cannot start, and starts it again with the next call', async () => {
+        await jest.isolateModulesAsync(async () => {
+            const { startC2pa } = await import('./ai-origin.helper');
+            const { createC2pa } = await import('@contentauth/c2pa-web');
+            jest.mocked(createC2pa).mockClear().mockRejectedValueOnce(new Error('WebAssembly is not supported'));
+
+            expect(await startC2pa()).toBeNull();
+            expect(await startC2pa()).toEqual({});
+            expect(createC2pa).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    /** @characterization */
     it('loads the WebAssembly binary of the C2PA SDK from the asset path of the Administration', async () => {
         Shopware.Context.api.assetsPath = 'https://assets.example.com/shop/bundles/';
 

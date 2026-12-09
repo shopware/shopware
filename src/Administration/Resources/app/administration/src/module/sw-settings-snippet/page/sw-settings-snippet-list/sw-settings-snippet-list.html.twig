@@ -45,7 +45,7 @@
             :disabled="isLoading || !acl.can('snippet.creator') || undefined"
             variant="primary"
             size="default"
-            @click="$router.push({ name: 'sw.settings.snippet.create', query: { ids: queryIds, limit, page } })"
+            @click="$router.push({ name: 'sw.settings.snippet.create', query: { ids: queryIds, limit, page, term, sortBy, sortDirection } })"
         >
             {{ $t('sw-settings-snippet.list.buttonAdd') }}
         </mt-button>
@@ -94,7 +94,7 @@
                             :to="{
                                 name: 'sw.settings.snippet.detail',
                                 params: { key: item[metaId].translationKey, origin: item[metaId].translationKey },
-                                query: { ids: queryIds, limit, page }
+                                query: { ids: queryIds, limit, page, term, sortBy, sortDirection }
                             }"
                         >
                             {{ item.id }}
@@ -136,7 +136,7 @@
                         :router-link="{
                             name: 'sw.settings.snippet.detail',
                             params: { key: item[metaId].translationKey, origin: item[metaId].translationKey },
-                            query: { ids: queryIds, limit, page }
+                            query: { ids: queryIds, limit, page, term, sortBy, sortDirection }
                         }"
                     >
                         {{ contextMenuEditSnippet }}

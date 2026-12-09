@@ -67,6 +67,12 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
         jest.restoreAllMocks();
     });
 
+    const routerLinkStub = {
+        name: 'router-link',
+        props: ['to'],
+        template: '<a><slot></slot></a>',
+    };
+
     async function createWrapper(
         privileges = [],
         query = {},
@@ -149,7 +155,7 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
                         'sw-context-menu': await wrapTestComponent('sw-context-menu'),
                         'sw-context-button': await wrapTestComponent('sw-context-button'),
                         'sw-data-grid-settings': true,
-                        'router-link': true,
+                        'router-link': routerLinkStub,
                         'mt-floating-ui': true,
                         'sw-search-bar': true,
                         'sw-text-field': true,
@@ -241,5 +247,34 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
         const createSnippetButton = wrapper.findByText('button', 'sw-settings-snippet.list.buttonAdd');
 
         expect(createSnippetButton.attributes('disabled') !== undefined).toBe(state);
+    });
+
+    /**
+     * The search of the snippet list was lost when opening a snippet and going back.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23931
+     */
+    it('should pass the search and sorting to the snippet detail', async () => {
+        const wrapper = await createWrapper(['snippet.viewer', 'snippet.editor'], {
+            term: 'account',
+            sortBy: 'value',
+            sortDirection: 'DESC',
+        });
+
+        await flushPromises();
+
+        await wrapper.find('.sw-data-grid__row--0 .sw-context-button__button').trigger('click');
+        await flushPromises();
+
+        const editLink = wrapper
+            .findAllComponents(routerLinkStub)
+            .find((link) => link.classes().includes('sw-settings-snippet-list__edit-action'));
+
+        expect(editLink.props('to')).toEqual(
+            expect.objectContaining({
+                name: 'sw.settings.snippet.detail',
+                query: expect.objectContaining({ term: 'account', sortBy: 'value', sortDirection: 'DESC' }),
+            }),
+        );
     });
 });

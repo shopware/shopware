@@ -6,8 +6,16 @@ import { shallowMount, type VueWrapper } from '@vue/test-utils';
 const swPageStub = {
     name: 'sw-page',
     props: ['backRoute', 'backLabel'],
-    template: '<div></div>',
+    template: '<div><slot name="smart-bar-actions"></slot></div>',
 };
+
+const swButtonProcessStub = {
+    name: 'sw-button-process',
+    emits: ['update:process-success'],
+    template: '<button></button>',
+};
+
+const routerPush = jest.fn();
 
 const snippetSets = new Map([
     ['de-set-id', { id: 'de-set-id', name: 'BASE de-DE' }],
@@ -22,9 +30,10 @@ function searchSnippetSets(setsLoaded: boolean) {
 async function createWrapper(query: Record<string, unknown>, { setsLoaded = true } = {}) {
     const wrapper = shallowMount(await wrapTestComponent('sw-settings-snippet-detail', { sync: true }), {
         global: {
-            stubs: { 'sw-page': swPageStub },
+            stubs: { 'sw-page': swPageStub, 'sw-button-process': swButtonProcessStub },
             mocks: {
                 $route: { meta: {}, query, params: { key: 'account.addressCreateBtn' } },
+                $router: { push: routerPush },
             },
             provide: {
                 repositoryFactory: { create: () => ({ search: () => searchSnippetSets(setsLoaded) }) },
@@ -56,6 +65,7 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-detail back button
 
     afterEach(() => {
         wrapper?.unmount();
+        routerPush.mockClear();
     });
 
     it.each([
@@ -88,6 +98,54 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-detail back button
         expect(backButton(wrapper)).toEqual({
             route: { name: 'sw.settings.snippet.index' },
             label: 'sw-settings-snippet.general.mainMenuItemGeneral',
+        });
+    });
+
+    describe('with a search and sorting in the snippet list', () => {
+        const listQuery = { ids: ['de-set-id'], page: 1, limit: 25, term: 'wishlist', sortBy: 'value', sortDirection: 'DESC' };
+        const listRoute = { name: 'sw.settings.snippet.list', query: listQuery };
+
+        /**
+         * The search of the snippet list was lost when leaving a snippet through the back button.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/23931
+         */
+        it('keeps the search and sorting in the back route', async () => {
+            wrapper = await createWrapper(listQuery);
+
+            expect(backButton(wrapper).route).toEqual(listRoute);
+        });
+
+        /**
+         * The search of the snippet list was lost when leaving a snippet through Cancel.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/23931
+         */
+        it('keeps the search and sorting when cancelling', async () => {
+            wrapper = await createWrapper(listQuery);
+
+            const cancelButton: VueWrapper = wrapper.findComponent({ name: 'mt-button' });
+            cancelButton.vm.$emit('click');
+
+            expect(routerPush).toHaveBeenCalledWith(listRoute);
+        });
+
+        /**
+         * The search of the snippet list was lost after saving a snippet.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/23931
+         */
+        it('keeps the search and sorting after saving', async () => {
+            wrapper = await createWrapper(listQuery);
+
+            const saveButton: VueWrapper = wrapper.findComponent(swButtonProcessStub);
+            saveButton.vm.$emit('update:process-success');
+
+            const [[route]] = routerPush.mock.calls as [[{ name: string; query: Record<string, unknown> }]];
+            expect(route.name).toBe('sw.settings.snippet.detail');
+            expect(route.query).toEqual(
+                expect.objectContaining({ term: 'wishlist', sortBy: 'value', sortDirection: 'DESC' }),
+            );
         });
     });
 });

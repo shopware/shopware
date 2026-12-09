@@ -738,6 +738,13 @@ The format of the files in `public-api/` can still change while the snapshot is 
 
 ## Storefront
 
+### Theme configuration errors use `ThemeException`
+
+`ThemeConfigFieldFactory` throws through the new `ThemeException::invalidThemeConfig()` with the error code `THEME__INVALID_THEME_CONFIG`.
+Until 6.8 the thrown exception is still the deprecated `InvalidThemeConfigException`, which will be removed with 6.8.
+`StaticFileAvailableThemeProvider` throws `ThemeException::themeIndexNotFound()` with the error code `THEME__THEME_INDEX_NOT_FOUND` instead of a plain `\RuntimeException`.
+It still extends `\RuntimeException`, so existing catch blocks keep working.
+
 ### Videos render their caption tracks
 
 Videos with linked caption files render one `<track kind="captions">` per caption, in the CMS video element and wherever `utilities/video.html.twig` is used.

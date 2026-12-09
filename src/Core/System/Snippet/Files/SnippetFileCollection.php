@@ -83,7 +83,7 @@ class SnippetFileCollection extends Collection
      */
     public function getFilesArray(bool $isBase = true): array
     {
-        return array_filter($this->toArray(), static fn (array $file) => $file['isBase'] === $isBase);
+        return array_filter($this->toArray(), static fn (array $file): bool => $file['isBase'] === $isBase);
     }
 
     /**

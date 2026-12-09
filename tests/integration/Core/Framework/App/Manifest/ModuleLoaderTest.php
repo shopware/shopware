@@ -275,7 +275,7 @@ class ModuleLoaderTest extends TestCase
     {
         $modules = $this->moduleLoader->loadModules($this->context);
 
-        usort($modules, static fn (array $a, array $b) => $a['name'] <=> $b['name']);
+        usort($modules, static fn (array $a, array $b): int => $a['name'] <=> $b['name']);
 
         return $modules;
     }

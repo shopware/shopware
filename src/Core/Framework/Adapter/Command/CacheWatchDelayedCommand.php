@@ -147,7 +147,7 @@ class CacheWatchDelayedCommand extends Command implements SignalableCommandInter
     private function render(Table $table, array $rows): void
     {
         $table->setHeaders(['Tags at: ' . date('Y-m-d H:i:s')]);
-        $table->setRows(array_map(static fn (string $tag) => [$tag], $rows));
+        $table->setRows(array_map(static fn (string $tag): array => [$tag], $rows));
         $table->render();
     }
 }

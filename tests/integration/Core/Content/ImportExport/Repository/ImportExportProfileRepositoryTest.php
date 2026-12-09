@@ -164,7 +164,7 @@ class ImportExportProfileRepositoryTest extends TestCase
                 }
             }
 
-            $missingPropertyPaths = array_map(static fn (string $property) => '/' . $property, $requiredProperties);
+            $missingPropertyPaths = array_map(static fn (string $property): string => '/' . $property, $requiredProperties);
 
             static::assertSame($missingPropertyPaths, $foundViolations);
         }

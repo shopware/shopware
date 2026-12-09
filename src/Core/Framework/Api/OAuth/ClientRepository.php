@@ -88,7 +88,7 @@ class ClientRepository implements ClientRepositoryInterface
         $accessKey = $this->getByAccessKey($clientIdentifier);
 
         if ($accessKey === null) {
-            // Prevent client enumeration via timing attacks by always running password_verify().
+            /** @phpstan-ignore function.resultUnused (Prevent client enumeration via timing attacks by always running password_verify().) */
             password_verify('invalid-secret-will-always-fail', self::PLACEHOLDER_CLIENT_SECRET_HASH);
 
             return null;

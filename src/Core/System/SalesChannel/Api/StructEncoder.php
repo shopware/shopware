@@ -145,9 +145,7 @@ class StructEncoder implements ResetInterface
         foreach ($data as $property => $value) {
             if ($property === 'customFields' && $value === []) {
                 $data[$property] = $value = new \stdClass();
-            }
-
-            if ($property === 'extensions') {
+            } elseif ($property === 'extensions') {
                 $data[$property] = $this->encodeExtensions($struct, $fields, $value);
 
                 if ($data[$property] === []) {

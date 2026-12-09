@@ -96,6 +96,11 @@ class OrderSerializer extends EntitySerializer
             $overrides['shippingCosts'] = $entity['shippingCosts']->getTotalPrice();
         }
 
+        $runtimeExtensions = array_diff_key($entity['extensions'] ?? [], $definition->getExtensionFields());
+        if ($runtimeExtensions !== []) {
+            $overrides['extensions'] = $runtimeExtensions;
+        }
+
         yield from $overrides;
     }
 }

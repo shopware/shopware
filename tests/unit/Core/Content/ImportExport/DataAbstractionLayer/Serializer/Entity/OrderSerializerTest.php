@@ -30,7 +30,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Struct\Struct;
+use Shopware\Core\Framework\Util\ArrayNormalizer;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\Test\TestDefaults;
@@ -72,6 +74,22 @@ class OrderSerializerTest extends TestCase
         $result = iterator_to_array($this->serializer->serialize($config, $definition, $order));
 
         static::assertSame(['technicalName' => 'open'], $result['stateMachineState']);
+    }
+
+    public function testSerializeKeepsRuntimeExtensions(): void
+    {
+        $logEntity = new ImportExportLogEntity();
+        $logEntity->setId(Uuid::randomHex());
+        $config = Config::fromLog($logEntity);
+        $definition = new OrderDefinition();
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $order = self::createOrderEntity();
+        $order->addExtension('testExtension', new ArrayStruct(['customString' => 'custom value']));
+
+        $result = ArrayNormalizer::flatten($this->serializer->serialize($config, $definition, $order));
+
+        static::assertSame('custom value', $result['extensions.testExtension.customString'] ?? null);
     }
 
     /**

@@ -12,13 +12,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
-use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingToken;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
-use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolution;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolutionContext;
@@ -27,6 +25,7 @@ use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystem
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
+use Shopware\Core\Test\Stub\ContentSystem\MappingTestFactory;
 use Shopware\Core\Test\Stub\ContentSystem\StubPathStruct;
 use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 
@@ -131,12 +130,7 @@ class InlineMappingExpanderTest extends TestCase
         $expander = new InlineMappingExpander(
             $mappingInspector,
             new InlineMappingTokenParser(),
-            new InlineMappingInterpolator(
-                new MappingRuntimeResolver(
-                    $candidates,
-                    $mappingInspector,
-                ),
-            ),
+            MappingTestFactory::interpolator($candidates, $mappingInspector),
         );
         $element = $this->element(['text' => StoredValue::ofString('Currency: {{map:plugin:example.message}}')]);
 
@@ -251,7 +245,7 @@ class InlineMappingExpanderTest extends TestCase
         static::assertSame('<p>' . $source . '</p>', $expanded[0]->property('text')?->asString());
     }
 
-    public function testCountsEscapingAgainstThePropertyLimit(): void
+    public function testCountsSanitizedOutputAgainstThePropertyLimit(): void
     {
         $element = $this->element(['text' => StoredValue::ofString('{{map:product.name}}')]);
 
@@ -260,7 +254,24 @@ class InlineMappingExpanderTest extends TestCase
         $this->expandPrepared(
             $this->expander(),
             [$element],
-            ['product' => new StubPathStruct(name: str_repeat('"', 174763))],
+            ['product' => new StubPathStruct(name: str_repeat('&', 209716))],
+            'product',
+        );
+    }
+
+    /**
+     * Sanitizing removes the script, so only the source size bounds the sanitizer work of tokens repeating it.
+     */
+    public function testCountsTheSourceOfARepeatedValueThatSanitizingRemovesAgainstThePropertyLimit(): void
+    {
+        $element = $this->element(['text' => StoredValue::ofString(str_repeat('{{map:product.name}}', 3))]);
+
+        $this->expectExceptionObject(ContentSystemException::inlineMappingExpansionTooLarge(1048576, 'property'));
+
+        $this->expandPrepared(
+            $this->expander(),
+            [$element],
+            ['product' => new StubPathStruct(name: '<script>' . str_repeat('x', 400000) . '</script>')],
             'product',
         );
     }
@@ -403,12 +414,7 @@ class InlineMappingExpanderTest extends TestCase
         return new InlineMappingExpander(
             $mappingInspector,
             new InlineMappingTokenParser(),
-            new InlineMappingInterpolator(
-                new MappingRuntimeResolver(
-                    $candidates,
-                    $mappingInspector,
-                ),
-            ),
+            MappingTestFactory::interpolator($candidates, $mappingInspector),
         );
     }
 

@@ -152,6 +152,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\RowLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
+use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\Language\LanguageLoader;
 use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
@@ -844,6 +845,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(InlineMappingInterpolator::class)
         ->args([
             service(MappingRuntimeResolver::class),
+            service(HtmlSanitizer::class),
         ]);
 
     $services->set(InlineMappingExpander::class)

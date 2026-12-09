@@ -48,6 +48,11 @@ MCP clients that use the handshake keep working without changes, and clients on 
 On `/api/_mcp`, a `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
 `/store-api/_mcp` publishes no notifications and refuses `subscriptions/listen`, so it holds no worker.
 
+A client that speaks both now gets the stateless revision: Claude Code, for example, asks `server/discover` first and stays there.
+The stateless revision has no `shopware-toolsets-list` and `shopware-toolset-enable`.
+A tool that is not advertised can still be called by name, but a client that calls only advertised tools, Claude Code among them, cannot reach it.
+For such a client, select the toolsets in the connector URL, for example `/api/_mcp?toolsets=entity,system-config`, or `?toolsets=all` for the whole allowed catalogue.
+
 To keep an endpoint on the handshake revisions only, set it back in `config/packages/shopware.yaml`:
 
 ```yaml

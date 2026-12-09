@@ -681,6 +681,14 @@ Orders with one shipment see no change.
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
 
+### Extension tooling checks against another Shopware version
+
+`admin:setup-extension-tooling` and `admin:check-extensions` can type-check extensions against the Administration of another Shopware version, for example the lowest one an extension supports.
+Pass its path with `--administration-root`; it needs its Node dependencies and its generated entity schema, but no `extension-tooling/` folder.
+Types and the entity schema come from that Administration; TypeScript, vue-tsc, ESLint and the presets come from the installed one.
+Shopware 6.7.0.0 and later are supported.
+See [`extension-tooling/README.md`](src/Administration/Resources/app/administration/extension-tooling/README.md#checking-against-another-shopware-version).
+
 ## Storefront
 
 ### Videos render their caption tracks

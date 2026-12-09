@@ -52,13 +52,17 @@ import { discoverProjects } from './setup-discovery';
 import { createIdeBootstraps, createRootEslintConfig, createRootTsconfig, ensureEntitySchema } from './setup-configs';
 import { createBridges } from './setup-bridge';
 import { ensureGitignoreBlock } from './setup-gitignore';
+import { ownTypeSurface, resolveTypeSurface } from './setup-type-surface';
 
 // Barrel: discovery moved to setup-discovery but stays importable from ./setup.
 export { discoverProjects };
 
 export interface SetupExtensionToolingOptions {
     projectRoot: string;
+    /** The Administration whose types extensions are checked against. */
     administrationRoot: string;
+    /** The Administration providing the tools and presets. Defaults to `administrationRoot`. */
+    toolingAdministrationRoot?: string;
     /**
      * Bridge one extension beside the package-level config in this directory
      * (relative to the extension root) instead of beside each of its owned
@@ -106,11 +110,16 @@ function loadHostModules(context: GeneratorContext): Record<string, string> {
 export function setupExtensionTooling(options: SetupExtensionToolingOptions): SetupExtensionToolingResult {
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
+    const toolingAdministrationRoot = path.resolve(options.toolingAdministrationRoot ?? administrationRoot);
+    const toolingRoot = path.join(toolingAdministrationRoot, 'extension-tooling');
     const bundleDumpPath = pluginsConfigPath(projectRoot);
     const context: GeneratorContext = {
         projectRoot,
         administrationRoot,
-        toolingRoot: path.join(administrationRoot, 'extension-tooling'),
+        toolingAdministrationRoot,
+        toolingRoot,
+        // Replaced below, once the entity schema the surface includes exists.
+        typeSurface: ownTypeSurface(toolingRoot),
         dryRun: options.checkOnly === true,
         commands: resolveToolingCommands(projectRoot, administrationRoot),
         writes: [],
@@ -121,6 +130,7 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
 
     const hostModules = loadHostModules(context);
     const entitySchemaAvailable = ensureEntitySchema(context);
+    context.typeSurface = resolveTypeSurface(context);
     const previousManifest = readPreviousManifest(projectRoot);
 
     let discovered = discoverProjects(projectRoot, administrationRoot, bundleDumpPath);
@@ -155,7 +165,11 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
     const rootTsconfigState = createRootTsconfig(context, discovered);
     const rootEslintState = createRootEslintConfig(context, discovered);
     const adminRelative = relativePosix(projectRoot, administrationRoot);
-    const ideBootstraps = createIdeBootstraps(context, adminRelative, readEslintMajorVersion(administrationRoot));
+    const ideBootstraps = createIdeBootstraps(
+        context,
+        relativePosix(projectRoot, toolingAdministrationRoot),
+        readEslintMajorVersion(toolingAdministrationRoot),
+    );
     const gitignore = ensureGitignoreBlock(
         context,
         previousManifest?.gitignore?.optedOut === true,
@@ -243,7 +257,10 @@ const SETUP_COMMAND: CommandSpec = {
             name: '--administration-root',
             value: 'required',
             valueName: '<path>',
-            description: 'Administration app root (defaults to the installed one running this script).',
+            description:
+                'Administration whose types the extensions are checked against, for example an older Shopware ' +
+                'version (defaults to the installed one running this script). The tools always come from the ' +
+                'Administration running this script.',
         },
     ],
 };
@@ -325,6 +342,7 @@ export function runSetupCli(argv: string[]): number {
         const result = setupExtensionTooling({
             projectRoot,
             administrationRoot,
+            toolingAdministrationRoot: path.resolve(__dirname, '../..'),
             rootConfig,
             checkOnly: checkFlag,
             noGitignore: parsed.flags.has('--no-gitignore'),

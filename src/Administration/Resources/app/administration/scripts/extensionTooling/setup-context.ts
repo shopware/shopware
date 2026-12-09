@@ -12,10 +12,21 @@ import path from 'path';
 import { relativePosix } from './shared';
 import type { ManagedFileState, ManifestFileState, SetupWarning, ToolingCommands, WriteResult } from './shared';
 
+/** The two files an extension program compiles against: the preset with the host paths and the type entry. */
+export interface TypeSurface {
+    preset: string;
+    entry: string;
+}
+
 export interface GeneratorContext {
     projectRoot: string;
+    /** The Administration whose types and entity schema extensions are checked against. */
     administrationRoot: string;
+    /** The Administration running the tooling: its node_modules provide TypeScript, vue-tsc and ESLint. */
+    toolingAdministrationRoot: string;
+    /** The extension-tooling folder of the Administration running the tooling. */
     toolingRoot: string;
+    typeSurface: TypeSurface;
     dryRun: boolean;
     /** Layout-aware invocations used in generated-file comments and printed guidance. */
     commands: ToolingCommands;

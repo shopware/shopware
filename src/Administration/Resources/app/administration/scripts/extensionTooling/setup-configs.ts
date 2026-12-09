@@ -125,16 +125,8 @@ export function createRootTsconfig(context: GeneratorContext, projects: Extensio
     const globs = (extensions: string[]): string[] =>
         uncovered.flatMap((target) => extensions.map((extension) => `${target.sourcePath}/**/*.${extension}`));
     const projection = {
-        extends: asRelativeSpecifier(
-            rootTsconfigPath,
-            path.join(context.administrationRoot, 'extension-tooling', 'tsconfig.base.json'),
-        ),
-        files: [
-            asRelativeSpecifier(
-                rootTsconfigPath,
-                path.join(context.administrationRoot, 'extension-tooling', 'admin-types.d.ts'),
-            ),
-        ],
+        extends: asRelativeSpecifier(rootTsconfigPath, context.typeSurface.preset),
+        files: [asRelativeSpecifier(rootTsconfigPath, context.typeSurface.entry)],
         include: globs(SOURCE_EXTENSIONS),
         exclude: globs(SPEC_FILE_SUFFIXES),
     };
@@ -171,7 +163,7 @@ export function createRootEslintConfig(context: GeneratorContext, projects: Exte
         return 'skipped';
     }
 
-    const factoryPath = path.join(context.administrationRoot, 'extension-tooling', 'eslint.mjs');
+    const factoryPath = path.join(context.toolingRoot, 'eslint.mjs');
     const factorySpecifier = asRelativeSpecifier(rootEslintPath, factoryPath);
     const content = [
         `// ${GENERATED_MARKER}`,
@@ -206,12 +198,12 @@ export function createRootEslintConfig(context: GeneratorContext, projects: Exte
 
 export function createIdeBootstraps(
     context: GeneratorContext,
-    adminRelative: string,
+    toolingRelative: string,
     eslintMajorVersion: number,
 ): Record<string, ManagedFileState> {
     const states: Record<string, ManagedFileState> = {};
-    const tsdk = `${adminRelative}/node_modules/typescript/lib`;
-    const nodePath = `${adminRelative}/node_modules`;
+    const tsdk = `${toolingRelative}/node_modules/typescript/lib`;
+    const nodePath = `${toolingRelative}/node_modules`;
     const flags = eslintMajorVersion < 10 ? ['v10_config_lookup_from_file'] : [];
     // One settings map per IDE is the single source for both the generated file
     // and the instructions printed when the file is user-owned — they cannot
@@ -276,9 +268,9 @@ export function createIdeBootstraps(
     context.instructions.push(
         [
             'PhpStorm (configure once, Settings → Languages & Frameworks):',
-            `    TypeScript → set "TypeScript" package to ${adminRelative}/node_modules/typescript`,
+            `    TypeScript → set "TypeScript" package to ${toolingRelative}/node_modules/typescript`,
             '    JavaScript → Code Quality Tools → ESLint → Manual configuration:',
-            `        ESLint package: ${adminRelative}/node_modules/eslint`,
+            `        ESLint package: ${toolingRelative}/node_modules/eslint`,
             ...(eslintMajorVersion < 10 ? ['        Extra eslint options: --flag v10_config_lookup_from_file'] : []),
         ].join('\n'),
     );

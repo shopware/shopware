@@ -124,7 +124,10 @@ export interface ExtensionCheckResult {
 
 export interface CheckExtensionsOptions {
     projectRoot: string;
+    /** The Administration whose types extensions are checked against. */
     administrationRoot: string;
+    /** The Administration providing vue-tsc, ESLint and the presets. Defaults to `administrationRoot`. */
+    toolingAdministrationRoot?: string;
     only?: string | string[];
     strictVendor?: boolean;
     maxWorkers?: number;

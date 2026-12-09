@@ -53,8 +53,9 @@ function buildShimPaths(
     }
 
     const shimTsconfigPath = path.join(shimDir, 'tsconfig.json');
-    const presetPath = path.join(context.toolingRoot, 'tsconfig.base.json');
-    const preset = JSON.parse(fs.readFileSync(presetPath, 'utf8')) as {
+    const presetPath = context.typeSurface.preset;
+    // A generated preset starts with a `//` marker line, which tsconfig allows and JSON.parse does not.
+    const preset = JSON.parse(fs.readFileSync(presetPath, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as {
         compilerOptions?: { paths?: Record<string, string[]> };
     };
     const presetDir = path.dirname(presetPath);
@@ -115,11 +116,11 @@ function writeBridge(
     sourcePaths: string[],
 ): void {
     const shimDir = path.join(bridgeParent, SHIM_DIR_NAME);
-    const basePreset = path.join(context.administrationRoot, 'extension-tooling', 'tsconfig.base.json');
-    const adminTypes = path.join(context.administrationRoot, 'extension-tooling', 'admin-types.d.ts');
-    const specTypes = path.join(context.administrationRoot, 'extension-tooling', 'spec-types.d.ts');
-    const factoryPath = path.join(context.administrationRoot, 'extension-tooling', 'eslint.mjs');
-    const jestFactoryPath = path.join(context.administrationRoot, 'extension-tooling', 'jest.mjs');
+    const basePreset = context.typeSurface.preset;
+    const adminTypes = context.typeSurface.entry;
+    const specTypes = path.join(context.toolingRoot, 'spec-types.d.ts');
+    const factoryPath = path.join(context.toolingRoot, 'eslint.mjs');
+    const jestFactoryPath = path.join(context.toolingRoot, 'jest.mjs');
     const shimTsconfigPath = path.join(shimDir, 'tsconfig.json');
     const shimSpecTsconfigPath = path.join(shimDir, 'tsconfig.specs.json');
     const shimEslintPath = path.join(shimDir, 'eslint.mjs');
@@ -160,7 +161,7 @@ function writeBridge(
                         typeRoots: [
                             asRelativeSpecifier(
                                 shimSpecTsconfigPath,
-                                path.join(context.administrationRoot, 'node_modules', '@types'),
+                                path.join(context.toolingAdministrationRoot, 'node_modules', '@types'),
                             ),
                         ],
                     },

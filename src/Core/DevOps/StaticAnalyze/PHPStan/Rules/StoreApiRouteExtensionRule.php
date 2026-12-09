@@ -54,7 +54,7 @@ class StoreApiRouteExtensionRule implements Rule
 
         $method = $node->getMethodReflection();
 
-        $routes = array_filter($method->getAttributes(), static fn (AttributeReflection $attribute) => $attribute->getName() === Route::class);
+        $routes = array_filter($method->getAttributes(), static fn (AttributeReflection $attribute): bool => $attribute->getName() === Route::class);
         if ($routes === []) {
             return [];
         }

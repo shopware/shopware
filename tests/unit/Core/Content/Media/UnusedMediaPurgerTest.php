@@ -530,9 +530,9 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static fn (Criteria $criteria, Context $context) => [$id1],
+                static fn (Criteria $criteria, Context $context): array => [$id1],
                 // the whole batch is referenced, so the remaining associations are not queried at all
-                static fn (Criteria $criteria, Context $context) => [],
+                static fn (Criteria $criteria, Context $context): array => [],
                 [],
             ],
             $mediaDefinition

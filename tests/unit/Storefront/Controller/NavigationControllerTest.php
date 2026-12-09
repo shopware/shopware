@@ -67,7 +67,7 @@ class NavigationControllerTest extends TestCase
 
         $this->seoUrlReplacer = static::createStub(SeoUrlPlaceholderHandlerInterface::class);
         $this->seoUrlReplacer->method('replace')
-            ->willReturnCallback(static fn (string $url) => $url);
+            ->willReturnCallback(static fn (string $url): string => $url);
 
         $entityRouteResolver = static::createStub(EntityRouteResolver::class);
         $entityRouteResolver->method('generateSeoUrlPlaceholder')

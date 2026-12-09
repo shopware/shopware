@@ -23,7 +23,7 @@ class StateMachineTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (StateMachineTranslationEntity $stateMachineTranslation) => $stateMachineTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (StateMachineTranslationEntity $stateMachineTranslation): bool => $stateMachineTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

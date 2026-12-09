@@ -23,7 +23,7 @@ class CountryStateTranslationCollection extends EntityCollection
 
     public function filterByCountryStateId(string $id): self
     {
-        return $this->filter(static fn (CountryStateTranslationEntity $countryStateTranslation) => $countryStateTranslation->getCountryStateId() === $id);
+        return $this->filter(static fn (CountryStateTranslationEntity $countryStateTranslation): bool => $countryStateTranslation->getCountryStateId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class CountryStateTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (CountryStateTranslationEntity $countryStateTranslation) => $countryStateTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (CountryStateTranslationEntity $countryStateTranslation): bool => $countryStateTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

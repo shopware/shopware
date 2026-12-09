@@ -146,7 +146,7 @@ class AllServiceInstaller
 
         return array_filter(
             $registryServices,
-            static fn (ServiceEntry $service) => !\in_array($service->name, $names, true)
+            static fn (ServiceEntry $service): bool => !\in_array($service->name, $names, true)
         );
     }
 }

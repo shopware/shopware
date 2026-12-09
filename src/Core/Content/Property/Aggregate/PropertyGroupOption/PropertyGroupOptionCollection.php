@@ -23,7 +23,7 @@ class PropertyGroupOptionCollection extends EntityCollection
 
     public function filterByGroupId(string $id): self
     {
-        return $this->filter(static fn (PropertyGroupOptionEntity $propertyGroupOption) => $propertyGroupOption->getGroupId() === $id);
+        return $this->filter(static fn (PropertyGroupOptionEntity $propertyGroupOption): bool => $propertyGroupOption->getGroupId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class PropertyGroupOptionCollection extends EntityCollection
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (PropertyGroupOptionEntity $propertyGroupOption) => $propertyGroupOption->getMediaId() === $id);
+        return $this->filter(static fn (PropertyGroupOptionEntity $propertyGroupOption): bool => $propertyGroupOption->getMediaId() === $id);
     }
 
     public function getGroups(): PropertyGroupCollection

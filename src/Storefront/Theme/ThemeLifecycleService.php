@@ -167,7 +167,7 @@ class ThemeLifecycleService
         $this->removeOldMedia($technicalName, $context);
         $this->runtimeConfigService->deleteByTechnicalName($technicalName);
         $this->snippetFileWriter->remove($technicalName);
-        $this->themeRepository->delete(array_map(static fn (string $id) => ['id' => $id], $ids), $context);
+        $this->themeRepository->delete(array_map(static fn (string $id): array => ['id' => $id], $ids), $context);
     }
 
     private function getThemeByTechnicalName(string $technicalName, Context $context): ?ThemeEntity

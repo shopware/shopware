@@ -23,7 +23,7 @@ class ContextGatewayCommandCollection extends Collection
      */
     public function getTokenCommands(): self
     {
-        return $this->filter(static fn (AbstractContextGatewayCommand $command) => $command instanceof LoginCustomerCommand || $command instanceof RegisterCustomerCommand);
+        return $this->filter(static fn (AbstractContextGatewayCommand $command): bool => $command instanceof LoginCustomerCommand || $command instanceof RegisterCustomerCommand);
     }
 
     /**

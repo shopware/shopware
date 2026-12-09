@@ -23,7 +23,7 @@ class OrderCustomerCollection extends EntityCollection
 
     public function filterByCustomerId(string $id): self
     {
-        return $this->filter(static fn (OrderCustomerEntity $orderCustomer) => $orderCustomer->getCustomerId() === $id);
+        return $this->filter(static fn (OrderCustomerEntity $orderCustomer): bool => $orderCustomer->getCustomerId() === $id);
     }
 
     public function getCustomers(): CustomerCollection

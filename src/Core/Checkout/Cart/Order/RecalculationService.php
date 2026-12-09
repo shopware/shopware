@@ -317,7 +317,7 @@ class RecalculationService
 
         if ($toDeleteIds !== []) {
             $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderLineItemRepository->delete(
-                \array_map(static fn (string $id) => ['id' => $id], $toDeleteIds),
+                \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
         }
@@ -340,17 +340,17 @@ class RecalculationService
         }
 
         $newIds = \array_column(
-            \array_filter($deliveries, static fn (array $delivery) => $delivery['shippingCosts']->getTotalPrice() < 0),
+            \array_filter($deliveries, static fn (array $delivery): bool => $delivery['shippingCosts']->getTotalPrice() < 0),
             'id',
         );
         $originalIds = $order->getDeliveries()?->filter(
-            static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() < 0,
+            static fn (OrderDeliveryEntity $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() < 0,
         )->getKeys() ?? [];
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
             $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderDeliveryRepository->delete(
-                \array_map(static fn (string $id) => ['id' => $id], $toDeleteIds),
+                \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
         }
@@ -497,7 +497,7 @@ class RecalculationService
             $validatedIds = $validatedCart->getErrors()->map(static fn (Error $error) => $error->getId());
 
             $validatedCart->addErrors(...$cart->getErrors()->filter(
-                static fn (Error $error) => !$error->isPersistent() && !\in_array($error->getId(), $validatedIds, true)
+                static fn (Error $error): bool => !$error->isPersistent() && !\in_array($error->getId(), $validatedIds, true)
             ));
 
             return $validatedCart;

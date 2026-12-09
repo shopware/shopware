@@ -28,7 +28,7 @@ class CustomerAddressCollection extends EntityCollection
 
     public function filterByCustomerId(string $id): self
     {
-        return $this->filter(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCustomerId() === $id);
+        return $this->filter(static fn (CustomerAddressEntity $customerAddress): bool => $customerAddress->getCustomerId() === $id);
     }
 
     /**
@@ -41,7 +41,7 @@ class CustomerAddressCollection extends EntityCollection
 
     public function filterByCountryId(string $id): self
     {
-        return $this->filter(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCountryId() === $id);
+        return $this->filter(static fn (CustomerAddressEntity $customerAddress): bool => $customerAddress->getCountryId() === $id);
     }
 
     /**
@@ -54,7 +54,7 @@ class CustomerAddressCollection extends EntityCollection
 
     public function filterByCountryStateId(string $id): self
     {
-        return $this->filter(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCountryStateId() === $id);
+        return $this->filter(static fn (CustomerAddressEntity $customerAddress): bool => $customerAddress->getCountryStateId() === $id);
     }
 
     public function getCountries(): CountryCollection

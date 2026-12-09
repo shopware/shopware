@@ -189,7 +189,7 @@ class MailTemplateService
 
         if ($parentVariablePath === null || $parentVariablePath === '') {
             return \array_map(
-                fn ($fieldName) => [
+                fn ($fieldName): array => [
                     'fieldName' => $fieldName,
                     'hasChildren' => \is_object($templateData[$fieldName])
                         || (\is_array($templateData[$fieldName]) && $templateData[$fieldName] !== []),
@@ -244,7 +244,7 @@ class MailTemplateService
         }
 
         return \array_map(
-            fn ($fieldName) => [
+            fn ($fieldName): array => [
                 'fieldName' => $fieldName,
                 'hasChildren' => \is_object($templateData[$fieldName])
                     || (\is_array($templateData[$fieldName]) && $templateData[$fieldName] !== []),

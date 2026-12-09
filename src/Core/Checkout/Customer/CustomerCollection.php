@@ -27,7 +27,7 @@ class CustomerCollection extends EntityCollection
 
     public function filterByGroupId(string $id): self
     {
-        return $this->filter(static fn (CustomerEntity $customer) => $customer->getGroupId() === $id);
+        return $this->filter(static fn (CustomerEntity $customer): bool => $customer->getGroupId() === $id);
     }
 
     /**
@@ -40,7 +40,7 @@ class CustomerCollection extends EntityCollection
 
     public function filterBySalesChannelId(string $id): self
     {
-        return $this->filter(static fn (CustomerEntity $customer) => $customer->getSalesChannelId() === $id);
+        return $this->filter(static fn (CustomerEntity $customer): bool => $customer->getSalesChannelId() === $id);
     }
 
     /**
@@ -61,7 +61,7 @@ class CustomerCollection extends EntityCollection
 
     public function filterByLastPaymentMethodId(string $id): self
     {
-        return $this->filter(static fn (CustomerEntity $customer) => $customer->getLastPaymentMethodId() === $id);
+        return $this->filter(static fn (CustomerEntity $customer): bool => $customer->getLastPaymentMethodId() === $id);
     }
 
     /**
@@ -74,7 +74,7 @@ class CustomerCollection extends EntityCollection
 
     public function filterByDefaultBillingAddressId(string $id): self
     {
-        return $this->filter(static fn (CustomerEntity $customer) => $customer->getDefaultBillingAddressId() === $id);
+        return $this->filter(static fn (CustomerEntity $customer): bool => $customer->getDefaultBillingAddressId() === $id);
     }
 
     /**
@@ -87,7 +87,7 @@ class CustomerCollection extends EntityCollection
 
     public function filterByDefaultShippingAddressId(string $id): self
     {
-        return $this->filter(static fn (CustomerEntity $customer) => $customer->getDefaultShippingAddressId() === $id);
+        return $this->filter(static fn (CustomerEntity $customer): bool => $customer->getDefaultShippingAddressId() === $id);
     }
 
     public function getGroups(): CustomerGroupCollection

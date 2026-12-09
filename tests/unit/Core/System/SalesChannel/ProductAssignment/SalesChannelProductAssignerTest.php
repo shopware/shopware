@@ -98,7 +98,7 @@ class SalesChannelProductAssignerTest extends TestCase
         static::assertEquals(new SalesChannelProductAssignmentResult(4, complete: true), $result);
         static::assertCount(3, $this->visibilityRepository->upserts);
         static::assertSame(
-            array_map(static fn (string $id) => [
+            array_map(static fn (string $id): array => [
                 'id' => Uuid::fromStringToHex($id . self::SALES_CHANNEL_ID),
                 'productId' => $id,
                 'salesChannelId' => self::SALES_CHANNEL_ID,

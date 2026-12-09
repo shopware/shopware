@@ -32,7 +32,7 @@ class MissingIntegrationTestInSplitSuite
 
         $addedTests = $pullRequestFiles
             ->filter(fn (File $file) => \in_array($file->status, [File::STATUS_ADDED, File::STATUS_MODIFIED, File::STATUS_RENAMED], true))
-            ->filter(fn (File $file) => self::root($file->name) !== null && str_ends_with($file->name, 'Test.php'));
+            ->filter(fn (File $file): bool => self::root($file->name) !== null && str_ends_with($file->name, 'Test.php'));
 
         if (\count($addedTests) === 0) {
             return;

@@ -1028,7 +1028,7 @@ class Configuration implements ConfigurationInterface
             ->end()
             ->end()
             ->validate()
-                ->ifTrue(static fn (array $v) => $v['increment_storage'] === 'redis' && ($v['config']['connection'] ?? null) === null)
+                ->ifTrue(static fn (array $v): bool => $v['increment_storage'] === 'redis' && ($v['config']['connection'] ?? null) === null)
                 ->thenInvalid('The "config.connection" option is required when "increment_storage" is set to "redis".')
             ->end();
 
@@ -1092,7 +1092,7 @@ class Configuration implements ConfigurationInterface
                     ->info('Largest file of a document, in bytes or with a unit, for example 20M. Default: 20M. Cannot be set from an environment variable.')
                     ->defaultValue(20 * 1024 * 1024)
                     ->validate()->always()->then(static fn ($value) => MemorySizeCalculator::convertToBytes((string) $value))->end()
-                    ->validate()->ifTrue(static fn (int $value) => $value < 1)->thenInvalid('The largest file of a document must be at least 1 byte, %s given.')->end()
+                    ->validate()->ifTrue(static fn (int $value): bool => $value < 1)->thenInvalid('The largest file of a document must be at least 1 byte, %s given.')->end()
                 ->end()
             ->end();
 
@@ -1390,9 +1390,9 @@ class Configuration implements ConfigurationInterface
             ->end()
             ->validate()
             ->ifFalse(
-                static fn (array $v) => array_filter(
+                static fn (array $v): bool => array_filter(
                     array_keys($v),
-                    static fn (string $key) => $key !== 'default' && !Uuid::isValid($key)
+                    static fn (string $key): bool => $key !== 'default' && !Uuid::isValid($key)
                 ) === []
             )
             ->thenInvalid('Key must be "default" or a valid UUID')

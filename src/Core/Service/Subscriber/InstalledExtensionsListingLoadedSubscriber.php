@@ -47,7 +47,7 @@ class InstalledExtensionsListingLoadedSubscriber implements EventSubscriberInter
         $names = array_values($existingServices->map(static fn (AppEntity $app) => $app->getName()));
 
         $event->extensionCollection = $event->extensionCollection->filter(
-            static fn (ExtensionStruct $ext) => !\in_array($ext->getName(), $names, true)
+            static fn (ExtensionStruct $ext): bool => !\in_array($ext->getName(), $names, true)
         );
     }
 }

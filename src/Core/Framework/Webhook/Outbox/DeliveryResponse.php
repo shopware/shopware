@@ -48,6 +48,6 @@ final readonly class DeliveryResponse
             'response_content' => $this->responseContent,
             'response_status_code' => $this->responseStatusCode,
             'response_reason_phrase' => $this->responseReasonPhrase,
-        ], static fn ($v) => $v !== null);
+        ], static fn ($v): bool => $v !== null);
     }
 }

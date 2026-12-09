@@ -198,7 +198,7 @@ abstract class AbstractCmsElementResolver implements CmsElementResolverInterface
         $referenceDefinition = $field->getReferenceDefinition();
 
         $manyToMany = $field->getToManyReferenceDefinition()->getFields()
-            ->firstWhere(static fn (Field $field) => $field instanceof ManyToManyAssociationField && $field->getReferenceDefinition() === $referenceDefinition);
+            ->firstWhere(static fn (Field $field): bool => $field instanceof ManyToManyAssociationField && $field->getReferenceDefinition() === $referenceDefinition);
 
         if (!$manyToMany instanceof ManyToManyAssociationField) {
             return null;
@@ -212,7 +212,7 @@ abstract class AbstractCmsElementResolver implements CmsElementResolverInterface
         $referenceDefinition = $field->getReferenceDefinition();
 
         $manyToOne = $field->getReferenceDefinition()->getFields()
-            ->firstWhere(static fn (Field $field) => $field instanceof ManyToOneAssociationField && $field->getReferenceDefinition() === $referenceDefinition);
+            ->firstWhere(static fn (Field $field): bool => $field instanceof ManyToOneAssociationField && $field->getReferenceDefinition() === $referenceDefinition);
 
         if (!$manyToOne instanceof ManyToOneAssociationField) {
             return null;

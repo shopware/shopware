@@ -46,7 +46,7 @@ class ConnectionProfiler extends DataCollector implements LateDataCollectorInter
     {
         $profilingMiddleware = current(array_filter(
             $this->connection->getConfiguration()->getMiddlewares(),
-            static fn (MiddlewareInterface $middleware) => $middleware instanceof ProfilingMiddleware
+            static fn (MiddlewareInterface $middleware): bool => $middleware instanceof ProfilingMiddleware
         ));
 
         if ($profilingMiddleware === false) {

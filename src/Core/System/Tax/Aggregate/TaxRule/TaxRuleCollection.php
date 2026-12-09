@@ -18,7 +18,7 @@ class TaxRuleCollection extends EntityCollection
 
     public function filterByTypePosition(int $position): TaxRuleCollection
     {
-        return $this->filter(static fn (TaxRuleEntity $taxRule) => $taxRule->getType()->getPosition() === $position);
+        return $this->filter(static fn (TaxRuleEntity $taxRule): bool => $taxRule->getType()->getPosition() === $position);
     }
 
     public function highestTypePosition(): ?TaxRuleEntity

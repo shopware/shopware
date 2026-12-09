@@ -24,7 +24,7 @@ class ProductConfiguratorSettingCollection extends EntityCollection
 
     public function filterByProductId(string $id): self
     {
-        return $this->filter(static fn (ProductConfiguratorSettingEntity $productConfigurator) => $productConfigurator->getProductId() === $id);
+        return $this->filter(static fn (ProductConfiguratorSettingEntity $productConfigurator): bool => $productConfigurator->getProductId() === $id);
     }
 
     /**
@@ -37,7 +37,7 @@ class ProductConfiguratorSettingCollection extends EntityCollection
 
     public function filterByOptionId(string $id): self
     {
-        return $this->filter(static fn (ProductConfiguratorSettingEntity $productConfigurator) => $productConfigurator->getOptionId() === $id);
+        return $this->filter(static fn (ProductConfiguratorSettingEntity $productConfigurator): bool => $productConfigurator->getOptionId() === $id);
     }
 
     public function getOptions(): PropertyGroupOptionCollection

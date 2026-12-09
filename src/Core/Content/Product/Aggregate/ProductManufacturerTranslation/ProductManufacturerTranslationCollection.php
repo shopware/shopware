@@ -23,7 +23,7 @@ class ProductManufacturerTranslationCollection extends EntityCollection
 
     public function filterByProductManufacturerId(string $id): self
     {
-        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation) => $productManufacturerTranslation->getProductManufacturerId() === $id);
+        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation): bool => $productManufacturerTranslation->getProductManufacturerId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class ProductManufacturerTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation) => $productManufacturerTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation): bool => $productManufacturerTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

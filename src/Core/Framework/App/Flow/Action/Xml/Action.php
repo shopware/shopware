@@ -51,7 +51,7 @@ class Action extends XmlElement
             'delayable' => $this->meta->getDelayable(),
             'parameters' => $this->normalizeParameters(),
             'config' => array_map(
-                static fn (InputField $config) => [...$config->jsonSerialize(), ...$config->toArray($defaultLocale)],
+                static fn (InputField $config): array => [...$config->jsonSerialize(), ...$config->toArray($defaultLocale)],
                 $this->config->getConfig()
             ),
             'headers' => array_map(static fn (Parameter $header) => $header->jsonSerialize(), $this->headers->getParameters()),

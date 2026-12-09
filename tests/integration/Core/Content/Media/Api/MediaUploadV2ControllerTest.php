@@ -63,7 +63,7 @@ class MediaUploadV2ControllerTest extends TestCase
         /** @var MockHttpClient $httpClient */
         $httpClient = static::getContainer()->get('shopware.media.upload.http_client');
         $httpClient->setResponseFactory(
-            static fn () => new MockResponse(
+            static fn (): MockResponse => new MockResponse(
                 '',
                 [
                     'http_code' => 200,

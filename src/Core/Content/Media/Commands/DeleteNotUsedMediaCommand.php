@@ -210,7 +210,7 @@ class DeleteNotUsedMediaCommand extends Command
             $io->table(
                 ['Filename', 'Title', 'Uploaded At', 'File Size'],
                 array_map(
-                    static fn (MediaEntity $media) => [
+                    static fn (MediaEntity $media): array => [
                         $media->getFileNameIncludingExtension(),
                         $media->getTitle(),
                         $media->getUploadedAt()?->format('F jS, Y'),

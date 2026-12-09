@@ -100,14 +100,14 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
         // Verify no default filter was added for the base field
         $defaultFilters = array_filter(
             $filters,
-            static fn ($f) => $f instanceof EqualsFilter && $f->getField() === $field
+            static fn ($f): bool => $f instanceof EqualsFilter && $f->getField() === $field
         );
         static::assertCount(0, $defaultFilters, "Default $field filter should not be added when API filter exists");
 
         // Verify user's prefixed filter is preserved with correct value
         $prefixedFilters = array_filter(
             $filters,
-            static fn ($f) => $f instanceof EqualsFilter && $f->getField() === $prefixedField
+            static fn ($f): bool => $f instanceof EqualsFilter && $f->getField() === $prefixedField
         );
         static::assertCount(1, $prefixedFilters, 'User API filter should be preserved');
 
@@ -137,7 +137,7 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
         // hasFilter() only checks top-level filters, so default is still added
         $topLevelFilters = array_filter(
             $criteria->getFilters(),
-            static fn ($filter) => $filter instanceof EqualsFilter && $filter->getField() === 'isCanonical'
+            static fn ($filter): bool => $filter instanceof EqualsFilter && $filter->getField() === 'isCanonical'
         );
 
         static::assertCount(1, $topLevelFilters, 'Default filter added when only nested filters exist');

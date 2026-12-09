@@ -379,7 +379,7 @@ class SearchKeywordUpdater implements ResetInterface
         foreach ($accessors as $accessor) {
             $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($definition, $accessor);
 
-            $fields = array_filter($fields, static fn (Field $field) => $field instanceof AssociationField);
+            $fields = array_filter($fields, static fn (Field $field): bool => $field instanceof AssociationField);
 
             if ($fields === []) {
                 continue;
@@ -508,7 +508,7 @@ class SearchKeywordUpdater implements ResetInterface
         /** @var list<ConfigField> $all */
         $all = $query->executeQuery()->fetchAllAssociative();
 
-        $fields = array_filter($all, static fn (array $field) => $field['language_id'] === $languageId);
+        $fields = array_filter($all, static fn (array $field): bool => $field['language_id'] === $languageId);
 
         if ($fields !== []) {
             $this->config[$languageId] = $fields;
@@ -516,7 +516,7 @@ class SearchKeywordUpdater implements ResetInterface
             return $fields;
         }
 
-        $fields = array_filter($all, static fn (array $field) => $field['language_id'] === Defaults::LANGUAGE_SYSTEM);
+        $fields = array_filter($all, static fn (array $field): bool => $field['language_id'] === Defaults::LANGUAGE_SYSTEM);
         $this->config[$languageId] = $fields;
 
         return $fields;
@@ -535,7 +535,7 @@ class SearchKeywordUpdater implements ResetInterface
         return array_filter(array_merge(
             [$defaultLanguage],
             $languages->filterByProperty('parentId', null)->getElements(),
-            $languages->filter(static fn (LanguageEntity $language) => $language->getParentId() !== null)->getElements()
+            $languages->filter(static fn (LanguageEntity $language): bool => $language->getParentId() !== null)->getElements()
         ));
     }
 }

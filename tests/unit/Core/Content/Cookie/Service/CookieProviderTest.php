@@ -184,7 +184,7 @@ class CookieProviderTest extends TestCase
         });
 
         $translator = static::createStub(TranslatorInterface::class);
-        $translator->method('trans')->willReturnCallback(static fn ($key) => 'Translated: ' . $key);
+        $translator->method('trans')->willReturnCallback(static fn ($key): string => 'Translated: ' . $key);
         $cookieGroups = (new CookieProvider(
             $eventDispatcher,
             $translator,

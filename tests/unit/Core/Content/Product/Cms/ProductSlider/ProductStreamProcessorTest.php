@@ -181,7 +181,7 @@ class ProductStreamProcessorTest extends TestCase
 
         $closeoutFilters = array_filter(
             $criteria->getFilters(),
-            static fn ($filter) => $filter instanceof ProductCloseoutFilter
+            static fn ($filter): bool => $filter instanceof ProductCloseoutFilter
         );
         static::assertCount(
             1,
@@ -213,7 +213,7 @@ class ProductStreamProcessorTest extends TestCase
 
         $closeoutFilters = array_filter(
             $criteria->getFilters(),
-            static fn ($filter) => $filter instanceof ProductCloseoutFilter
+            static fn ($filter): bool => $filter instanceof ProductCloseoutFilter
         );
         static::assertCount(0, $closeoutFilters);
     }

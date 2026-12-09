@@ -23,7 +23,7 @@ class PaymentMethodTranslationCollection extends EntityCollection
 
     public function filterByPaymentMethodId(string $id): self
     {
-        return $this->filter(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation) => $paymentMethodTranslation->getPaymentMethodId() === $id);
+        return $this->filter(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation): bool => $paymentMethodTranslation->getPaymentMethodId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class PaymentMethodTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation) => $paymentMethodTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation): bool => $paymentMethodTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

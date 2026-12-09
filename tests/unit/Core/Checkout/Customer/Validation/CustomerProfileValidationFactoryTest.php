@@ -244,7 +244,7 @@ class CustomerProfileValidationFactoryTest extends TestCase
         foreach (['title', 'firstName', 'lastName'] as $field) {
             static::assertArrayHasKey($field, $properties);
 
-            $noHtml = array_values(array_filter($properties[$field], static fn ($constraint) => $constraint instanceof NoHtml));
+            $noHtml = array_values(array_filter($properties[$field], static fn ($constraint): bool => $constraint instanceof NoHtml));
 
             static::assertCount(1, $noHtml, \sprintf('Expected exactly one NoHtml constraint on "%s".', $field));
             static::assertSame('VIOLATION::CONTAINS_HTML_ERROR', $noHtml[0]->getMessage());

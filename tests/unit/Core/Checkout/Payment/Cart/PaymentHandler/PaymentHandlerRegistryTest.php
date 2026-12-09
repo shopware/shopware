@@ -99,7 +99,7 @@ class PaymentHandlerRegistryTest extends TestCase
     {
         $registry = new PaymentHandlerRegistry(
             new ServiceLocator([
-                AbstractPaymentHandler::class => static fn () => new class {
+                AbstractPaymentHandler::class => static fn (): object => new class {
                 },
             ]),
             $this->connection,

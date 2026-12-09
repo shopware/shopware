@@ -174,7 +174,7 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
                 $creditNoteItemIds = $this->getPreviouslyCreditedIdsForInvoice($referencedInvoiceId);
 
                 $creditItems = $liveCreditItems->filter(
-                    static fn (OrderLineItemEntity $item) => !\in_array($item->getId(), $invoiceCreditIds, true)
+                    static fn (OrderLineItemEntity $item): bool => !\in_array($item->getId(), $invoiceCreditIds, true)
                         && !\in_array($item->getId(), $creditNoteItemIds, true)
                 );
 

@@ -113,7 +113,7 @@ class SnippetService
             $unusedThemes = Feature::silent('v6.8.0.0', fn (): array => $this->getUnusedThemes($usingThemes, $unusedThemes));
         }
 
-        $snippetCollection = $snippetFileCollection->filter(static fn (AbstractSnippetFile $snippetFile) => !\in_array($snippetFile->getTechnicalName(), $unusedThemes, true));
+        $snippetCollection = $snippetFileCollection->filter(static fn (AbstractSnippetFile $snippetFile): bool => !\in_array($snippetFile->getTechnicalName(), $unusedThemes, true));
 
         $fallbackSnippets = [];
 

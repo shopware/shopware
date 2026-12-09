@@ -80,7 +80,7 @@ class DeliveryCollection extends Collection
      */
     public function getShipments(): self
     {
-        return $this->filter(static fn (Delivery $delivery) => $delivery->getShippingCosts()->getTotalPrice() >= 0);
+        return $this->filter(static fn (Delivery $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() >= 0);
     }
 
     public function getAddresses(): CustomerAddressCollection
@@ -107,7 +107,7 @@ class DeliveryCollection extends Collection
             });
         }
 
-        return $delivery ?? $this->filter(static fn (Delivery $delivery) => $delivery->getShippingCosts()->getTotalPrice() >= 0)->first();
+        return $delivery ?? $this->filter(static fn (Delivery $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() >= 0)->first();
     }
 
     public function getApiAlias(): string

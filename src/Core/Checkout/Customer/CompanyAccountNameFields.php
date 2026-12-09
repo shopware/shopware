@@ -55,7 +55,7 @@ final class CompanyAccountNameFields
 
             $definition->set($property, ...array_values(array_filter(
                 $constraints,
-                static fn (Constraint $constraint) => !$constraint instanceof NotBlank
+                static fn (Constraint $constraint): bool => !$constraint instanceof NotBlank
             )));
         }
 

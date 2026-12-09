@@ -131,7 +131,7 @@ class DeliveryTransformer
             $deliveryData['shippingOrderAddressVersionId'] = $originalAddressVersionId;
         }
 
-        $deliveryData = array_filter($deliveryData, static fn ($item) => $item !== null);
+        $deliveryData = array_filter($deliveryData, static fn ($item): bool => $item !== null);
 
         foreach ($delivery->getPositions() as $position) {
             if (!isset($lineItems[$position->getIdentifier()])) {

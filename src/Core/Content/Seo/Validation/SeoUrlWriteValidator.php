@@ -95,7 +95,7 @@ class SeoUrlWriteValidator implements EventSubscriberInterface
         string $code
     ): ConstraintViolationInterface {
         return new ConstraintViolation(
-            \str_replace(\array_keys($parameters), \array_map(static fn ($value) => (string) $value, \array_values($parameters)), $messageTemplate),
+            \str_replace(\array_keys($parameters), \array_map(static fn ($value): string => (string) $value, \array_values($parameters)), $messageTemplate),
             $messageTemplate,
             $parameters,
             null,

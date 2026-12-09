@@ -163,7 +163,7 @@ class TranslationUpdaterTest extends TestCase
     {
         $loader = static::createStub(AbstractTranslationLoader::class);
         $loader->method('hasTranslationFiles')
-            ->willReturnCallback(static fn (string $locale) => $locale === 'es-ES');
+            ->willReturnCallback(static fn (string $locale): bool => $locale === 'es-ES');
 
         $store = $this->createMock(TranslationMetadataStore::class);
         $store->expects($this->never())->method('getUpdatedLocalMetadata');

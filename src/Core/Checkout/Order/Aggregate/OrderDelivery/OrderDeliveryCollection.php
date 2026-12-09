@@ -25,7 +25,7 @@ class OrderDeliveryCollection extends EntityCollection
 
     public function filterByOrderId(string $id): self
     {
-        return $this->filter(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getOrderId() === $id);
+        return $this->filter(static fn (OrderDeliveryEntity $orderDelivery): bool => $orderDelivery->getOrderId() === $id);
     }
 
     /**
@@ -38,7 +38,7 @@ class OrderDeliveryCollection extends EntityCollection
 
     public function filterByShippingAddressId(string $id): self
     {
-        return $this->filter(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingOrderAddressId() === $id);
+        return $this->filter(static fn (OrderDeliveryEntity $orderDelivery): bool => $orderDelivery->getShippingOrderAddressId() === $id);
     }
 
     /**
@@ -51,7 +51,7 @@ class OrderDeliveryCollection extends EntityCollection
 
     public function filterByShippingMethodId(string $id): self
     {
-        return $this->filter(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingMethodId() === $id);
+        return $this->filter(static fn (OrderDeliveryEntity $orderDelivery): bool => $orderDelivery->getShippingMethodId() === $id);
     }
 
     public function getShippingAddress(): OrderAddressCollection
@@ -74,8 +74,8 @@ class OrderDeliveryCollection extends EntityCollection
      */
     public function getShipments(?string $primaryOrderDeliveryId = null): self
     {
-        $shipments = $this->filter(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingCosts()->getTotalPrice() >= 0);
-        $shipments->sort(static fn (OrderDeliveryEntity $a, OrderDeliveryEntity $b) => [$a->getPosition(), $b->getId() === $primaryOrderDeliveryId, $b->getShippingCosts()->getUnitPrice(), $a->getId()]
+        $shipments = $this->filter(static fn (OrderDeliveryEntity $orderDelivery): bool => $orderDelivery->getShippingCosts()->getTotalPrice() >= 0);
+        $shipments->sort(static fn (OrderDeliveryEntity $a, OrderDeliveryEntity $b): int => [$a->getPosition(), $b->getId() === $primaryOrderDeliveryId, $b->getShippingCosts()->getUnitPrice(), $a->getId()]
             <=> [$b->getPosition(), $a->getId() === $primaryOrderDeliveryId, $a->getShippingCosts()->getUnitPrice(), $b->getId()]);
 
         return $shipments;

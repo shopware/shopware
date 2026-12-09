@@ -26,7 +26,7 @@ class SalesChannelCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getLanguageId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getLanguageId() === $id);
     }
 
     /**
@@ -39,7 +39,7 @@ class SalesChannelCollection extends EntityCollection
 
     public function filterByCurrencyId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getCurrencyId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getCurrencyId() === $id);
     }
 
     /**
@@ -52,7 +52,7 @@ class SalesChannelCollection extends EntityCollection
 
     public function filterByPaymentMethodId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getPaymentMethodId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getPaymentMethodId() === $id);
     }
 
     /**
@@ -65,7 +65,7 @@ class SalesChannelCollection extends EntityCollection
 
     public function filterByShippingMethodId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getShippingMethodId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getShippingMethodId() === $id);
     }
 
     /**
@@ -78,7 +78,7 @@ class SalesChannelCollection extends EntityCollection
 
     public function filterByCountryId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getCountryId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getCountryId() === $id);
     }
 
     /**
@@ -91,7 +91,7 @@ class SalesChannelCollection extends EntityCollection
 
     public function filterByTypeId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getTypeId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getTypeId() === $id);
     }
 
     public function getLanguages(): LanguageCollection

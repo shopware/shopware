@@ -37,7 +37,7 @@ class LocalesReadinessCheck extends BaseCheck
 
         $invalidLocales = array_filter(
             $locales,
-            static fn (string $locale) => !LocaleHelper::isLocale($locale)
+            static fn (string $locale): bool => !LocaleHelper::isLocale($locale)
         );
 
         $status = $invalidLocales === [] ? Status::OK : Status::WARNING;

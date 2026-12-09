@@ -73,7 +73,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
 
     public function testExistingExceptionMetadataRemainsCallableInMajorMode(): void
     {
-        $exceptions = Feature::fake([], static fn () => [
+        $exceptions = Feature::fake([], static fn (): array => [
             new LogNotWritableException(['id']),
             new MappingException(),
             new SalesChannelNotFoundException('id'),

@@ -23,7 +23,7 @@ class UnitTranslationCollection extends EntityCollection
 
     public function filterByUnitId(string $id): self
     {
-        return $this->filter(static fn (UnitTranslationEntity $unitTranslation) => $unitTranslation->getUnitId() === $id);
+        return $this->filter(static fn (UnitTranslationEntity $unitTranslation): bool => $unitTranslation->getUnitId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class UnitTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (UnitTranslationEntity $unitTranslation) => $unitTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (UnitTranslationEntity $unitTranslation): bool => $unitTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

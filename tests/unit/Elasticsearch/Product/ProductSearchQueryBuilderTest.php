@@ -763,7 +763,7 @@ class ProductSearchQueryBuilderTest extends TestCase
 
         return [
             'match' => [
-                $field => array_filter($payload, static fn ($value) => $value !== null),
+                $field => array_filter($payload, static fn ($value): bool => $value !== null),
             ],
         ];
     }

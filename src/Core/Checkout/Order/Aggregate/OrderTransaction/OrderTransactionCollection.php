@@ -15,12 +15,12 @@ class OrderTransactionCollection extends EntityCollection
 {
     public function filterByState(string $state): self
     {
-        return $this->filter(static fn (OrderTransactionEntity $transaction) => $transaction->getStateMachineState()?->getTechnicalName() === $state);
+        return $this->filter(static fn (OrderTransactionEntity $transaction): bool => $transaction->getStateMachineState()?->getTechnicalName() === $state);
     }
 
     public function filterByStateId(string $stateId): self
     {
-        return $this->filter(static fn (OrderTransactionEntity $transaction) => $transaction->getStateId() === $stateId);
+        return $this->filter(static fn (OrderTransactionEntity $transaction): bool => $transaction->getStateId() === $stateId);
     }
 
     /**
@@ -33,7 +33,7 @@ class OrderTransactionCollection extends EntityCollection
 
     public function filterByOrderId(string $id): self
     {
-        return $this->filter(static fn (OrderTransactionEntity $orderTransaction) => $orderTransaction->getOrderId() === $id);
+        return $this->filter(static fn (OrderTransactionEntity $orderTransaction): bool => $orderTransaction->getOrderId() === $id);
     }
 
     /**
@@ -46,7 +46,7 @@ class OrderTransactionCollection extends EntityCollection
 
     public function filterByPaymentMethodId(string $id): self
     {
-        return $this->filter(static fn (OrderTransactionEntity $orderTransaction) => $orderTransaction->getPaymentMethodId() === $id);
+        return $this->filter(static fn (OrderTransactionEntity $orderTransaction): bool => $orderTransaction->getPaymentMethodId() === $id);
     }
 
     public function getApiAlias(): string

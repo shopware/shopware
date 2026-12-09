@@ -258,7 +258,7 @@ class RequirementsValidator
     private function getComposerPackagesFromPlugins(): array
     {
         $packages = $this->shopwareProjectComposer->getRepositoryManager()->getLocalRepository()->getPackages();
-        $pluginPackages = array_filter($packages, static fn (PackageInterface $package) => $package->getType() === PluginFinder::COMPOSER_TYPE);
+        $pluginPackages = array_filter($packages, static fn (PackageInterface $package): bool => $package->getType() === PluginFinder::COMPOSER_TYPE);
 
         $pluginPackagesWithNameAsKey = [];
         foreach ($pluginPackages as $pluginPackage) {

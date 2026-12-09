@@ -197,13 +197,13 @@ class InheritanceUpdaterTest extends TestCase
     {
         return array_values(array_map(
             static fn (Field $field) => $field->getPropertyName(),
-            $this->inheritedAssociations()->filter(static fn (Field $field) => !$field instanceof ManyToOneAssociationField)->getElements()
+            $this->inheritedAssociations()->filter(static fn (Field $field): bool => !$field instanceof ManyToOneAssociationField)->getElements()
         ));
     }
 
     private function inheritedAssociations(): CompiledFieldCollection
     {
         return static::getContainer()->get(ProductDefinition::class)->getFields()
-            ->filter(static fn (Field $field) => $field instanceof AssociationField && $field->is(Inherited::class));
+            ->filter(static fn (Field $field): bool => $field instanceof AssociationField && $field->is(Inherited::class));
     }
 }

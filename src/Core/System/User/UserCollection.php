@@ -23,7 +23,7 @@ class UserCollection extends EntityCollection
 
     public function filterByLocaleId(string $id): self
     {
-        return $this->filter(static fn (UserEntity $user) => $user->getLocaleId() === $id);
+        return $this->filter(static fn (UserEntity $user): bool => $user->getLocaleId() === $id);
     }
 
     public function getApiAlias(): string

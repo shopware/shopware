@@ -23,7 +23,7 @@ class ShippingMethodPriceCollection extends EntityCollection
 
     public function filterByShippingMethodId(string $id): self
     {
-        return $this->filter(static fn (ShippingMethodPriceEntity $shippingMethodPrice) => $shippingMethodPrice->getShippingMethodId() === $id);
+        return $this->filter(static fn (ShippingMethodPriceEntity $shippingMethodPrice): bool => $shippingMethodPrice->getShippingMethodId() === $id);
     }
 
     public function getApiAlias(): string

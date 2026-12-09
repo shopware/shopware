@@ -490,7 +490,7 @@ class ShippingMethodValidatorTest extends TestCase
     private function deletePrices(array $priceKeys): ?WriteException
     {
         return $this->write(fn () => $this->shippingMethodPriceRepository->delete(
-            array_map(fn (string $key) => ['id' => $this->ids->get($key)], $priceKeys),
+            array_map(fn (string $key): array => ['id' => $this->ids->get($key)], $priceKeys),
             $this->context
         ));
     }

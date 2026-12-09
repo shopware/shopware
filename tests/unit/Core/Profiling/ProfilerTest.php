@@ -60,7 +60,7 @@ class ProfilerTest extends TestCase
     {
         $this->createProfiler('test-trace', 'shopware', []);
 
-        $result = Profiler::trace('test-trace', static fn () => 'test-result');
+        $result = Profiler::trace('test-trace', static fn (): string => 'test-result');
 
         static::assertSame('test-result', $result);
     }
@@ -114,7 +114,7 @@ class ProfilerTest extends TestCase
 
         new Profiler(new \ArrayIterator(['profiler1' => $profilerMock1, 'profiler2' => $profilerMock2]), ['profiler1', 'profiler2']);
 
-        Profiler::trace('test-trace', static fn () => 'result');
+        Profiler::trace('test-trace', static fn (): string => 'result');
     }
 
     public function testAddTag(): void

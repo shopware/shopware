@@ -105,7 +105,7 @@ class SalesChannelListCommand extends Command
                 $language?->getName() ?? 'n/a',
                 $languages->map(static fn (LanguageEntity $language) => $language->getName()),
                 $currency?->getName() ?? 'n/a',
-                $currencies->map(static fn (CurrencyEntity $currency) => (string) $currency->getName()),
+                $currencies->map(static fn (CurrencyEntity $currency): string => (string) $currency->getName()),
                 $domains->map(static fn (SalesChannelDomainEntity $domain) => $domain->getUrl()),
             ];
         }

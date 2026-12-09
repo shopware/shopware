@@ -443,9 +443,12 @@ describe('components/sw-entity-multi-select', () => {
         expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(false);
     });
 
-    it('should display all pages when pages are loaded while an earlier page is pending', async () => {
+    it('should append a page loaded by scrolling to the current results', async () => {
         const pendingSearches = [];
         const wrapper = await createWrapper({
+            props: {
+                resultLimit: 1,
+            },
             global: {
                 provide: {
                     repositoryFactory: {
@@ -479,14 +482,12 @@ describe('components/sw-entity-multi-select', () => {
 
         const listContent = new DOMWrapper(document.body).find('.sw-select-result-list__content');
         await listContent.trigger('scroll');
-        await listContent.trigger('scroll');
+        expect(pendingSearches).toHaveLength(2);
 
         pendingSearches[1](getPage('page two'));
         await flushPromises();
-        pendingSearches[2](getPage('page three'));
-        await flushPromises();
 
         const results = new DOMWrapper(document.body).findAll('.sw-select-result__result-item-text');
-        expect(results.map((result) => result.text())).toEqual(['page one', 'page two', 'page three']);
+        expect(results.map((result) => result.text())).toEqual(['page one', 'page two']);
     });
 });

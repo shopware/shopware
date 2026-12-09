@@ -776,7 +776,7 @@ class ConfigurationServiceTest extends TestCase
         static::assertSame('core.basicInformation.address', $elements[$position + 1]->name ?? null);
     }
 
-    public function testTheSellerCountrySelectExplainsThatTheNewEuRulesNeedIt(): void
+    public function testTheSellerCountrySelectExplainsThatTheEuRulesNeedAnEuCountry(): void
     {
         $configuration = $this->createConfigurationService([])->getSystemConfigDefinition(
             'core.basicInformation',
@@ -790,7 +790,7 @@ class ConfigurationServiceTest extends TestCase
         ))[0] ?? null;
 
         static::assertSame(
-            'Tax-free (B2B) uses the new EU rules for intra-community deliveries only when a country is selected here.',
+            'Tax-free (B2B) uses the EU rules for intra-community deliveries only when an EU country is selected here.',
             $sellerCountry?->config['helpText']['en-GB'] ?? null
         );
     }

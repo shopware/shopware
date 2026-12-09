@@ -50,8 +50,8 @@
             <label lang="de-DE">Shopbetreiber-Land</label>
             <placeholder>Select a country...</placeholder>
             <placeholder lang="de-DE">Land auswählen ...</placeholder>
-            <helpText>Tax-free (B2B) uses the new EU rules for intra-community deliveries only when a country is selected here.</helpText>
-            <helpText lang="de-DE">Steuerfrei (B2B) wendet die neuen EU-Regeln für innergemeinschaftliche Lieferungen nur an, wenn hier ein Land ausgewählt ist.</helpText>
+            <helpText>Tax-free (B2B) uses the EU rules for intra-community deliveries only when an EU country is selected here.</helpText>
+            <helpText lang="de-DE">Steuerfrei (B2B) wendet die EU-Regeln für innergemeinschaftliche Lieferungen nur an, wenn hier ein EU-Land ausgewählt ist.</helpText>
         </component>
 
         <input-field type="text-editor">

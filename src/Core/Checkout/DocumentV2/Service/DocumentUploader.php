@@ -36,7 +36,7 @@ final readonly class DocumentUploader
         private EntityRepository $documentRepository,
         private EntityRepository $mediaRepository,
         private DocumentMediaGuard $documentMediaGuard,
-        private TestOrderDocumentNumberGenerator $testOrderDocumentNumbers,
+        private TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
 
@@ -65,7 +65,7 @@ final readonly class DocumentUploader
                 orderVersionId: $uploadRequest->orderVersionId,
                 documentType: $uploadRequest->documentType,
                 format: $uploadRequest->format,
-                documentNumber: $this->testOrderDocumentNumbers->generate($order, $context),
+                documentNumber: $this->testOrderDocumentNumberGenerator->generate($order, $context),
                 mediaId: $uploadRequest->mediaId,
                 fileName: $uploadRequest->fileName,
                 referencedDocumentId: $uploadRequest->referencedDocumentId,

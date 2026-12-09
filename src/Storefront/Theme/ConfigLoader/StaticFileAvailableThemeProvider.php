@@ -25,6 +25,9 @@ class StaticFileAvailableThemeProvider extends AbstractAvailableThemeProvider
         throw new DecorationPatternException(self::class);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function load(Context $context, bool $activeOnly): array
     {
         if (!$this->filesystem->fileExists(self::THEME_INDEX)) {

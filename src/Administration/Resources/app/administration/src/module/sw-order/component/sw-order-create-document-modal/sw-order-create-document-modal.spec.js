@@ -63,6 +63,8 @@ async function createWrapper(props = {}) {
                     sortFileFormats: (formats) => formats,
                     getFileFormatSnippet: (format) => `${format}--snippet`,
                     getDocumentTypeLabel: (technicalName) => `${technicalName}--type-snippet`,
+                    filterDocumentsByTypes: (documents, types) =>
+                        documents.filter((document) => types.includes(document.type)),
                     getDocumentNumbersByTypes: (documents, types) =>
                         documents
                             .filter((document) => types.some((type) => document.type === type))
@@ -75,6 +77,34 @@ async function createWrapper(props = {}) {
             },
         },
     });
+}
+
+async function previewCancellationInvoiceOf(wrapper, invoiceNumber) {
+    await wrapper.find('.sw-order-create-document-modal__document-type .mt-select-selection-list__input').trigger('click');
+    await flushPromises();
+
+    await wrapper.find('.sw-order-create-document-modal__document-type .mt-select-option--storno').trigger('click');
+    await flushPromises();
+
+    await wrapper.find('.sw-order-create-document-modal__file-formats .mt-select-selection-list__input').trigger('click');
+    await flushPromises();
+
+    await wrapper.find('.sw-order-create-document-modal__file-formats .mt-select-option--pdf').trigger('click');
+    await flushPromises();
+
+    await wrapper
+        .find('.sw-order-create-document-modal__referenced-document-number .mt-select-selection-list__input')
+        .trigger('click');
+    await flushPromises();
+
+    await wrapper
+        .find(
+            `.sw-order-create-document-modal__referenced-document-number .mt-select-result-list .mt-select-option--${invoiceNumber}`,
+        )
+        .trigger('click');
+    await flushPromises();
+
+    await wrapper.find('.sw-order-create-document-modal__preview-button').trigger('click');
 }
 
 describe('src/module/sw-order/component/sw-order-create-document-modal', () => {
@@ -467,6 +497,52 @@ describe('src/module/sw-order/component/sw-order-create-document-modal', () => {
         });
 
         expect(wrapper.emitted()['preview-show'][0][1]).toBe('pdf');
+    });
+
+    /**
+     * Credit note and cancellation previews rendered against the latest invoice of the order,
+     * because the referenced invoice was not sent.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23894
+     */
+    it('emits the selected invoice when previewing a cancellation invoice', async () => {
+        const wrapper = await createWrapper({
+            order: {
+                ...orderFixture,
+                documents: [
+                    { id: 'older-invoice-id', documentNumber: '1000', type: 'invoice', number: '1000' },
+                    { id: 'latest-invoice-id', documentNumber: '1001', type: 'invoice', number: '1001' },
+                ],
+            },
+        });
+        await flushPromises();
+
+        await previewCancellationInvoiceOf(wrapper, '1000');
+
+        expect(wrapper.emitted('preview-show')[0][2]).toBe('older-invoice-id');
+    });
+
+    /**
+     * The invoice was looked up by its number among all documents of the order,
+     * so a delivery note with the same number was sent as the referenced invoice.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23894
+     */
+    it('emits the invoice, not a delivery note with the same number, when previewing a cancellation invoice', async () => {
+        const wrapper = await createWrapper({
+            order: {
+                ...orderFixture,
+                documents: [
+                    { id: 'delivery-note-id', documentNumber: '1000', type: 'delivery_note', number: '1000' },
+                    { id: 'invoice-id', documentNumber: '1000', type: 'invoice', number: '1000' },
+                ],
+            },
+        });
+        await flushPromises();
+
+        await previewCancellationInvoiceOf(wrapper, '1000');
+
+        expect(wrapper.emitted('preview-show')[0][2]).toBe('invoice-id');
     });
 
     it('should clear the selected referenced document when switching between document types', async () => {

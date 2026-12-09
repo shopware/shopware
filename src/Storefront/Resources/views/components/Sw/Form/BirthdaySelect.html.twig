@@ -38,12 +38,8 @@
 {% set monthOptions = range(1, 12)|map(monthValue => { value: monthValue, label: monthValue }) %}
 {% set yearOptions = range(currentYear, startYear)|map(yearValue => { value: yearValue, label: yearValue }) %}
 
-{% set groupCVA = cva({
-    base: 'sw-form-birthday-select',
-}) %}
-
 {% set attributeDefaults = {
-    class: groupCVA.apply({}),
+    class: 'sw-form-birthday-select',
 } %}
 
 <fieldset {{ attributes.defaults(attributeDefaults) }}>

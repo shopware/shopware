@@ -9,10 +9,6 @@
     active = false,
 %}
 
-{% set navItemCVA = cva({
-    base: 'sw-tabs__nav-item nav-item',
-}) %}
-
 {% set navLinkCVA = cva({
     base: 'sw-tabs__nav-link nav-link',
     variants: {
@@ -23,7 +19,7 @@
 }) %}
 
 {% set attributeDefaults = {
-    class: navItemCVA.apply({}),
+    class: 'sw-tabs__nav-item nav-item',
     role: 'presentation',
 } %}
 

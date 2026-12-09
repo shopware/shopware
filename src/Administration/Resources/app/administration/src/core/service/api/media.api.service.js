@@ -326,6 +326,49 @@ class MediaApiService extends ApiService {
             });
     }
 
+    convertCaptionFile(subRipMediaId) {
+        const apiRoute = `/_action/${this.getApiBasePath(subRipMediaId)}/convert-caption-file`;
+
+        return this.httpClient
+            .post(apiRoute, null, {
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    getVideoCaptionFile(captionMediaId) {
+        const apiRoute = `/_action/${this.getApiBasePath(captionMediaId)}/video-caption-file`;
+
+        return this.httpClient
+            .get(apiRoute, {
+                responseType: 'text',
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    assignVideoCaptions(videoId, captions) {
+        const apiRoute = `/_action/${this.getApiBasePath(videoId)}/video-captions`;
+
+        return this.httpClient
+            .post(
+                apiRoute,
+                JSON.stringify({
+                    captions,
+                }),
+                {
+                    headers: this.getBasicHeaders(),
+                },
+            )
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
     async getDefaultFolderId(entity) {
         const { Criteria } = Shopware.Data;
 

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection\CompilerPass;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DbalException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Loader\YamlStyleOptionLoader;
@@ -115,13 +116,13 @@ class ContentSystemStyleOptionCompilerPassTest extends TestCase
         static::assertSame([], array_values($appDirs));
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('does nothing when the YAML loader service is absent')]
     public function testSkipsWhenLoaderAbsent(): void
     {
         $container = new ContainerBuilder();
         $container->setParameter('kernel.environment', 'prod');
 
-        $this->expectNotToPerformAssertions();
         $this->pass->process($container);
     }
 

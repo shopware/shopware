@@ -22,7 +22,7 @@ Keep general Administration structure, tech stack, docs links, and scripts in `s
 - Do not introduce public API breaks without prior discussion.
 - Model new code on the reference implementations listed in `src/Administration/Resources/app/administration/AGENTS.md`, not on the code next to it.
 - For Admin UI that reads or persists DAL entities or associations, update matching ACL privilege mapping and migrations for existing roles when needed.
-- After adding, renaming, moving or removing a block, or registering a component, run `composer admin:generate-public-api` and commit the updated files in `src/Administration/Resources/app/administration/public-api/`.
+- After adding, renaming, moving or removing a block, registering a component, or changing a prop, a method, a service, a store or a member of the `Shopware` object, run `composer admin:generate-public-api` and commit the updated files in `src/Administration/Resources/app/administration/public-api/`.
   `scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` fails with "The snapshot in public-api/ is stale" otherwise, and Jest runs limited to the changed module do not catch it.
 
 ## Tests
@@ -31,9 +31,11 @@ Keep general Administration structure, tech stack, docs links, and scripts in `s
 - For snippet-only changes or new translations using an existing error-rendering path, run snippet linting instead of adding tests that only assert translated text.
 - Keep tests next to the code under test with `.spec.ts` when adding new TypeScript tests.
 - Split very large specs into a `.spec/` directory by behavior group.
+- Tag every new test with `@regression`, `@behavior` or `@characterization` in a doc comment; the first two link their source with `@see`.
+  Read `src/Administration/Resources/app/administration/technical-docs/11-code-quality/04-test-annotations.md` before tagging.
 
 ## Detailed Guidelines
 
 - Read `coding-guidelines/administration/architecture.md` when changing Admin architecture, component registration, services, state, or module patterns.
 - Read `coding-guidelines/administration/testing.md` when adding or restructuring Administration Jest tests.
-- Read `coding-guidelines/administration/feature-flags-and-deprecations.md` when touching Admin feature flags, deprecations, or BC behavior.
+- Read `coding-guidelines/administration/feature-flags-and-deprecations.md` when touching Admin feature flags, deprecations, or BC behavior, including markup changes inside the blocks of a public component template.

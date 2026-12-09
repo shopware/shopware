@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Type\Validation;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -19,14 +20,13 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(ElementTypeCollisionDetector::class)]
 class ElementTypeCollisionDetectorTest extends TestCase
 {
+    #[DoesNotPerformAssertions]
     #[TestDox('accepts proposed names when no collision exists')]
     public function testValidatePassesWhenNamesDoNotConflict(): void
     {
         $detector = new ElementTypeCollisionDetector(
             $this->buildRegistry(['Sw:Existing' => 'core']),
         );
-
-        $this->expectNotToPerformAssertions();
 
         $detector->validate(
             ['App:New' => 'app:MyApp'],
@@ -35,14 +35,13 @@ class ElementTypeCollisionDetectorTest extends TestCase
         );
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('skips collision when the registered type source matches excludeSource')]
     public function testValidatePassesWhenRegisteredSourceMatchesExcludeSource(): void
     {
         $detector = new ElementTypeCollisionDetector(
             $this->buildRegistry(['App:Hero' => 'app:MyApp']),
         );
-
-        $this->expectNotToPerformAssertions();
 
         $detector->validate(
             ['App:Hero' => 'app:MyApp'],
@@ -51,14 +50,13 @@ class ElementTypeCollisionDetectorTest extends TestCase
         );
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('accepts empty proposed map without checking registry')]
     public function testValidatePassesWhenProposedMapIsEmpty(): void
     {
         $detector = new ElementTypeCollisionDetector(
             $this->buildRegistry(['Sw:Hero' => 'core']),
         );
-
-        $this->expectNotToPerformAssertions();
 
         $detector->validate(
             [],

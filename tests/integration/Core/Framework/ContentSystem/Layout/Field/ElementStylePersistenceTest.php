@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Shopware\Core\Test\Stub\ContentSystem\TestStyleOptionLoader;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -149,17 +150,12 @@ class ElementStylePersistenceTest extends TestCase
         $context = Context::createDefaultContext();
         $layoutId = $this->ids->get('layout');
 
-        try {
-            // The decode gate runs before the constraint pass judges the tree; without the throw the write
-            // would succeed with the unknown breakpoint silently stripped.
-            $this->repository()->create([$this->layout($layoutId, ['test-responsive-integer' => ['bogus-breakpoint' => 6]])], $context);
-            static::fail('Expected the decode gate to reject the unknown breakpoint key.');
-        } catch (WriteException $exception) {
-            static::assertSame(
-                ContentSystemException::INVALID_MAP_KEY,
-                iterator_to_array($exception->getErrors(), false)[0]['code'],
-            );
-        }
+        // The decode gate runs before the constraint pass judges the tree; without the rejection the write
+        // would succeed with the unknown breakpoint silently stripped.
+        WriteViolations::assertRejected(
+            [ContentSystemException::INVALID_MAP_KEY],
+            fn () => $this->repository()->create([$this->layout($layoutId, ['test-responsive-integer' => ['bogus-breakpoint' => 6]])], $context),
+        );
 
         static::assertNull($this->repository()->searchIds(new Criteria([$layoutId]), $context)->firstId());
     }

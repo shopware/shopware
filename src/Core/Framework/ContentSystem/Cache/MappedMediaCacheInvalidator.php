@@ -3,7 +3,7 @@
 namespace Shopware\Core\Framework\ContentSystem\Cache;
 
 use Shopware\Core\Content\Media\Aggregate\MediaTranslation\MediaTranslationDefinition;
-use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
+use Shopware\Core\Content\Media\Event\ThumbnailGeneratedEvent;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -12,7 +12,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Invalidates only Content System renders that recorded a dependency on the changed media.
- * DAL events also cover translations and writes that do not run the media indexer.
+ * DAL events also cover translations and writes that generate no thumbnail.
  *
  * @internal
  */
@@ -35,7 +35,7 @@ class MappedMediaCacheInvalidator implements EventSubscriberInterface
     {
         return [
             EntityWrittenContainerEvent::class => 'invalidateWritten',
-            MediaIndexerEvent::class => 'invalidateIndexed',
+            ThumbnailGeneratedEvent::class => 'invalidateThumbnailGenerated',
         ];
     }
 
@@ -55,9 +55,9 @@ class MappedMediaCacheInvalidator implements EventSubscriberInterface
         $this->invalidate($mediaIds);
     }
 
-    public function invalidateIndexed(MediaIndexerEvent $event): void
+    public function invalidateThumbnailGenerated(ThumbnailGeneratedEvent $event): void
     {
-        $this->invalidate($event->getIds());
+        $this->invalidate([$event->getMediaId()]);
     }
 
     /**

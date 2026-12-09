@@ -266,6 +266,51 @@
             <directory>tests/integration/Core/Framework/Webhook</directory>
         </testsuite>
 
+        <!-- Checkout and Content are split in sub suites like Framework -->
+        <testsuite name="core-checkout-batch1">
+            <file>tests/integration/Core/Checkout/BasicOrderProductTest.php</file>
+            <directory>tests/integration/Core/Checkout/Cart</directory>
+            <directory>tests/integration/Core/Checkout/Gateway</directory>
+            <directory>tests/integration/Core/Checkout/Order</directory>
+            <directory>tests/integration/Core/Checkout/Payment</directory>
+            <directory>tests/integration/Core/Checkout/Promotion</directory>
+            <directory>tests/integration/Core/Checkout/Rule</directory>
+            <directory>tests/integration/Core/Checkout/Shipping</directory>
+            <directory>tests/integration/Core/Checkout/Validation</directory>
+        </testsuite>
+
+        <testsuite name="core-checkout-batch2">
+            <directory>tests/integration/Core/Checkout/Customer</directory>
+            <directory>tests/integration/Core/Checkout/Document</directory>
+            <directory>tests/integration/Core/Checkout/DocumentV2</directory>
+        </testsuite>
+
+        <testsuite name="core-content-batch1">
+            <directory>tests/integration/Core/Content/Category</directory>
+            <directory>tests/integration/Core/Content/Cms</directory>
+            <directory>tests/integration/Core/Content/ContactForm</directory>
+            <directory>tests/integration/Core/Content/Cookie</directory>
+            <directory>tests/integration/Core/Content/Flow</directory>
+            <directory>tests/integration/Core/Content/ImportExport</directory>
+            <directory>tests/integration/Core/Content/LandingPage</directory>
+            <directory>tests/integration/Core/Content/LegalGuaranteeNotice</directory>
+            <directory>tests/integration/Core/Content/Mail</directory>
+            <directory>tests/integration/Core/Content/MailTemplate</directory>
+            <directory>tests/integration/Core/Content/MeasurementSystem</directory>
+            <directory>tests/integration/Core/Content/Newsletter</directory>
+            <directory>tests/integration/Core/Content/ProductExport</directory>
+            <directory>tests/integration/Core/Content/ProductStream</directory>
+            <directory>tests/integration/Core/Content/RevocationRequest</directory>
+            <directory>tests/integration/Core/Content/Rule</directory>
+            <directory>tests/integration/Core/Content/Seo</directory>
+            <directory>tests/integration/Core/Content/Sitemap</directory>
+        </testsuite>
+
+        <testsuite name="core-content-batch2">
+            <directory>tests/integration/Core/Content/Media</directory>
+            <directory>tests/integration/Core/Content/Product</directory>
+        </testsuite>
+
         <testsuite name="devops">
             <directory>tests/devops</directory>
         </testsuite>

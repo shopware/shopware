@@ -12,7 +12,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: ['repositoryFactory'],
+    inject: ['repositoryFactory', 'feature'],
 
     emits: ['grid-channel-add', 'grid-detail-open'],
 
@@ -88,13 +88,34 @@ export default {
             return salesChannelTypeId === Defaults.agenticCommerceTypeId;
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerceSalesChannelType`
+         *
+         * Calls `isAgenticCommerceSalesChannelType` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedIsAgenticCommerceSalesChannelType(salesChannelTypeId) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.isAgenticCommerceSalesChannelType(salesChannelTypeId));
+        },
+
         isProductComparisonSalesChannelType(salesChannelTypeId) {
             return salesChannelTypeId === Defaults.productComparisonTypeId;
         },
 
         getTooltip(item) {
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return {
+                    message: this.$t('sw-sales-channel.modal.messageNoProductStreams'),
+                    showOnDisabledElements: true,
+                    disabled: !this.isDisabled(item),
+                };
+            }
+
             const isDisabledAgenticCommerceType =
-                !this.showAgenticCommerceType() && this.isAgenticCommerceSalesChannelType(item.id);
+                !Shopware.Feature.silence('V6_8_0_0', () => this.showAgenticCommerceType()) &&
+                Shopware.Feature.silence('V6_8_0_0', () => this.isAgenticCommerceSalesChannelType(item.id));
             const messageKey = isDisabledAgenticCommerceType
                 ? 'sw-sales-channel.modal.messageAgenticCommerce'
                 : 'sw-sales-channel.modal.messageNoProductStreams';
@@ -107,9 +128,15 @@ export default {
         },
 
         isDisabled(item) {
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.addChannelAction.disabled(item.id);
+            }
+
             return (
                 this.addChannelAction.disabled(item.id) ||
-                (!this.showAgenticCommerceType() && this.isAgenticCommerceSalesChannelType(item.id))
+                (!Shopware.Feature.silence('V6_8_0_0', () => this.showAgenticCommerceType()) &&
+                    Shopware.Feature.silence('V6_8_0_0', () => this.isAgenticCommerceSalesChannelType(item.id)))
             );
         },
 

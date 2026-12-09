@@ -222,22 +222,22 @@ class TelemetryTest extends TestCase
 
         $telemetry = new Telemetry($meter, 'prod');
 
+        $exception = new \RuntimeException('instrumented callback error');
+        $this->expectExceptionObject($exception);
+
         try {
             $telemetry->instrument(
-                callback: static fn (): string => throw new \RuntimeException('instrumented callback error'),
+                callback: static fn (): string => throw $exception,
                 metric: new DurationMetric('op.duration', labels: static fn (?string $result, ?\Throwable $e): array => [
                     'result_value' => $result ?? 'none',
                     'error' => $e instanceof \RuntimeException ? $e->getMessage() : 'none',
                 ]),
             );
-            static::fail('the callback exception must propagate');
-        } catch (\RuntimeException $e) {
-            static::assertSame('instrumented callback error', $e->getMessage());
+        } finally {
+            static::assertNotNull($emitted);
+            static::assertInstanceOf(\Closure::class, $emitted->labels);
+            static::assertSame(['result_value' => 'none', 'error' => 'instrumented callback error'], ($emitted->labels)());
         }
-
-        static::assertNotNull($emitted);
-        static::assertInstanceOf(\Closure::class, $emitted->labels);
-        static::assertSame(['result_value' => 'none', 'error' => 'instrumented callback error'], ($emitted->labels)());
     }
 
     public function testInstrumentWithoutMetricOrSpanThrowsInDev(): void

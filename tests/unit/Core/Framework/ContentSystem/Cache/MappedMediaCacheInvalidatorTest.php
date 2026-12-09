@@ -2,10 +2,11 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Cache;
 
+use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
+use Shopware\Core\Content\Media\Event\ThumbnailGeneratedEvent;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\ContentSystem\Cache\MappedMediaCacheInvalidator;
 use Shopware\Core\Framework\Context;
@@ -74,19 +75,31 @@ class MappedMediaCacheInvalidatorTest extends TestCase
         (new MappedMediaCacheInvalidator($cache))->invalidateWritten($event);
     }
 
-    public function testIndexingInvalidatesOnlyItsMediaIds(): void
+    public function testThumbnailGenerationInvalidatesOnlyItsMedia(): void
     {
         $cache = $this->createMock(CacheInvalidator::class);
         $cache->expects($this->once())->method('invalidate')->with([MappedMediaCacheInvalidator::buildName('media-a')]);
 
-        (new MappedMediaCacheInvalidator($cache))->invalidateIndexed(new MediaIndexerEvent(['media-a', 'media-a'], Context::createDefaultContext()));
+        (new MappedMediaCacheInvalidator($cache))->invalidateThumbnailGenerated($this->thumbnailGenerated('media-a'));
     }
 
-    public function testEmptyIndexingDoesNotInvalidateAnything(): void
+    public function testThumbnailGenerationIsSubscribedWithoutTheDeprecatedMediaIndexer(): void
     {
-        $cache = $this->createMock(CacheInvalidator::class);
-        $cache->expects($this->never())->method('invalidate');
+        static::assertSame([
+            EntityWrittenContainerEvent::class => 'invalidateWritten',
+            ThumbnailGeneratedEvent::class => 'invalidateThumbnailGenerated',
+        ], MappedMediaCacheInvalidator::getSubscribedEvents());
+    }
 
-        (new MappedMediaCacheInvalidator($cache))->invalidateIndexed(new MediaIndexerEvent([], Context::createDefaultContext()));
+    private function thumbnailGenerated(string $mediaId): ThumbnailGeneratedEvent
+    {
+        return new ThumbnailGeneratedEvent(
+            $mediaId,
+            'thumbnail-id',
+            'media/' . $mediaId . '.png',
+            'image/png',
+            static::createStub(FilesystemOperator::class),
+            Context::createDefaultContext(),
+        );
     }
 }

@@ -15,10 +15,6 @@
 {% set currentSorting = listing.sorting %}
 {% set availableSortings = listing.availableSortings %}
 
-{% set listingCVA = cva({
-    base: 'sw-product-listing',
-}) %}
-
 {% set elementId = attributes.all()['data-element-id'] ?? null %}
 
 {# elementId prunes the content render to this element only; path() folds it into the base-path-safe URL. #}
@@ -31,7 +27,7 @@
 } %}
 
 {% set attributeDefaults = {
-    class: listingCVA.apply({}),
+    class: 'sw-product-listing',
     'data-component': 'Sw:Product:Listing',
     'data-component-options': listingOptions|json_encode,
 } %}

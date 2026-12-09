@@ -2,9 +2,12 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
-use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Schema\TableEditor;
 use Doctrine\DBAL\Types\Types;
 use Shopware\Core\Content\Cms\DataAbstractionLayer\Field\SlotConfigField;
 use Shopware\Core\Content\Flow\DataAbstractionLayer\Field\FlowTemplateConfigField;
@@ -37,6 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\EnumField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RestrictDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
@@ -97,11 +101,11 @@ class SchemaBuilder
         UpdatedByField::class => Types::BINARY,
         StateMachineStateField::class => Types::BINARY,
 
-        CreatedAtField::class => Types::DATETIME_MUTABLE,
-        UpdatedAtField::class => Types::DATETIME_MUTABLE,
-        DateTimeField::class => Types::DATETIME_MUTABLE,
+        CreatedAtField::class => Types::DATETIME_IMMUTABLE,
+        UpdatedAtField::class => Types::DATETIME_IMMUTABLE,
+        DateTimeField::class => Types::DATETIME_IMMUTABLE,
 
-        DateField::class => Types::DATE_MUTABLE,
+        DateField::class => Types::DATE_IMMUTABLE,
         SerializedField::class => Types::JSON,
         CartPriceField::class => Types::JSON,
         CalculatedPriceField::class => Types::JSON,
@@ -168,12 +172,12 @@ class SchemaBuilder
 
     public function buildSchemaOfDefinition(EntityDefinition $definition): Table
     {
-        $table = (new Schema())->createTable($definition->getEntityName());
-        $table->addOption('charset', 'utf8mb4');
-        $table->addOption('collate', 'utf8mb4_unicode_ci');
+        $table = Table::editor()
+            ->setUnquotedName($definition->getEntityName())
+            ->setOptions(['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci']);
 
         foreach ($definition->getFields() as $field) {
-            if ($field->is(Runtime::class)) {
+            if ($field->isAny([Runtime::class, Projected::class])) {
                 continue;
             }
 
@@ -189,13 +193,7 @@ class SchemaBuilder
                 continue;
             }
 
-            $fieldType = $this->getFieldType($field);
-
-            $table->addColumn(
-                $field->getStorageName(),
-                $fieldType,
-                $this->getFieldOptions($field, $fieldType, $definition)
-            );
+            $table->addColumn($this->buildColumn($field, $definition));
         }
 
         /** @var array<non-empty-string> $primaryKeys */
@@ -210,12 +208,12 @@ class SchemaBuilder
         if ($primaryKeys) {
             $pk = PrimaryKeyConstraint::editor();
             $pk->setUnquotedColumnNames(...array_values($primaryKeys));
-            $table->addPrimaryKeyConstraint($pk->create());
+            $table->setPrimaryKeyConstraint($pk->create());
         }
 
         $this->addForeignKeys($table, $definition);
 
-        return $table;
+        return $table->create();
     }
 
     /**
@@ -236,41 +234,41 @@ class SchemaBuilder
         throw DataAbstractionLayerException::fieldHasNoType($field->getPropertyName());
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function getFieldOptions(Field $field, string $type, EntityDefinition $definition): array
+    private function buildColumn(Field&StorageAware $field, EntityDefinition $definition): Column
     {
+        $type = $this->getFieldType($field);
         $options = self::$options[$type] ?? [];
+        $storageName = $field->getStorageName();
+        \assert($storageName !== '');
 
-        $options['notnull'] = false;
-
-        if ($field->is(Required::class) && !$field instanceof UpdatedAtField && !$field instanceof ReferenceVersionField) {
-            $options['notnull'] = true;
-        }
+        $column = Column::editor()
+            ->setUnquotedName($storageName)
+            ->setTypeName($type)
+            ->setFixed($options['fixed'] ?? false)
+            ->setLength($options['length'] ?? null)
+            ->setDefaultValue($options['default'] ?? null)
+            ->setNotNull($field->is(Required::class) && !$field instanceof UpdatedAtField && !$field instanceof ReferenceVersionField);
 
         if (\array_key_exists($field->getPropertyName(), $definition->getDefaults())) {
-            $options['default'] = $definition->getDefaults()[$field->getPropertyName()];
+            $column->setDefaultValue($definition->getDefaults()[$field->getPropertyName()]);
         }
 
         if ($field instanceof StringField) {
-            $options['length'] = $field->getMaxLength();
+            $column->setLength($field->getMaxLength());
         }
 
         if ($field instanceof AutoIncrementField) {
-            $options['autoincrement'] = true;
-            $options['notnull'] = true;
+            $column->setAutoincrement(true)->setNotNull(true);
         }
 
         if ($field instanceof FloatField) {
-            $options['precision'] = 10;
-            $options['scale'] = 2;
+            $column->setPrecision(10)->setScale(2);
         }
 
-        return $options;
+        return $column->create();
     }
 
-    private function addForeignKeys(Table $table, EntityDefinition $definition): void
+    private function addForeignKeys(TableEditor $table, EntityDefinition $definition): void
     {
         $fields = $definition->getFields()->filter(
             static function (Field $field) {
@@ -308,13 +306,15 @@ class SchemaBuilder
                 continue;
             }
 
-            $columns = [
-                $field->getStorageName(),
-            ];
-
-            $referenceColumns = [
-                $field->getReferenceField(),
-            ];
+            $storageName = $field->getStorageName();
+            $referenceField = $field->getReferenceField();
+            \assert($storageName !== '' && $referenceField !== '');
+            $foreignKey = ForeignKeyConstraint::editor()
+                ->setUnquotedName(\substr(\sprintf('fk__%s__%s', $definition->getEntityName(), $storageName), 0, 64))
+                ->setUnquotedReferencingColumnNames($storageName)
+                ->setUnquotedReferencedTableName($reference->getEntityName())
+                ->setUnquotedReferencedColumnNames($referenceField)
+                ->setOnUpdateAction(ReferentialAction::CASCADE);
 
             if ($reference->isVersionAware()) {
                 $versionField = null;
@@ -331,41 +331,32 @@ class SchemaBuilder
                 }
 
                 if ($field instanceof ParentAssociationField) {
-                    $columns[] = 'version_id';
+                    $versionColumn = 'version_id';
                 } else {
                     if ($versionField === null) {
                         throw DataAbstractionLayerException::versionFieldNotFound($field->getPropertyName());
                     }
 
-                    $columns[] = $versionField->getStorageName();
+                    $versionColumn = $versionField->getStorageName();
+                    \assert($versionColumn !== '');
                 }
 
-                $referenceColumns[] = 'version_id';
+                $foreignKey->addUnquotedReferencingColumnName($versionColumn)
+                    ->addUnquotedReferencedColumnName('version_id');
             }
-
-            $update = 'CASCADE';
 
             if ($field->is(CascadeDelete::class)) {
-                $delete = 'CASCADE';
+                $delete = ReferentialAction::CASCADE;
             } elseif ($field->is(RestrictDelete::class)) {
-                $delete = 'RESTRICT';
+                $delete = ReferentialAction::RESTRICT;
             } elseif ($definition instanceof EntityTranslationDefinition) {
                 // When a foreign key is used in a translation definition, cascade deletion should be applied so that related records are deleted when the main entity is removed, including translations.
-                $delete = 'CASCADE';
+                $delete = ReferentialAction::CASCADE;
             } else {
-                $delete = 'SET NULL';
+                $delete = ReferentialAction::SET_NULL;
             }
 
-            $table->addForeignKeyConstraint(
-                $reference->getEntityName(),
-                $columns,
-                $referenceColumns,
-                [
-                    'onUpdate' => $update,
-                    'onDelete' => $delete,
-                ],
-                \substr(\sprintf('fk__%s__%s', $definition->getEntityName(), $field->getStorageName()), 0, 64)
-            );
+            $table->addForeignKeyConstraint($foreignKey->setOnDeleteAction($delete)->create());
         }
     }
 }

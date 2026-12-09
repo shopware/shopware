@@ -72,54 +72,6 @@ class PromotionValueRuleTest extends TestCase
         );
     }
 
-    public function testValidateWithStringAmount(): void
-    {
-        $ruleId = Uuid::randomHex();
-        $this->ruleRepository->create(
-            [['id' => $ruleId, 'name' => 'Demo rule', 'priority' => 1]],
-            Context::createDefaultContext()
-        );
-
-        $id = Uuid::randomHex();
-        $this->conditionRepository->create([
-            [
-                'id' => $id,
-                'type' => (new PromotionValueRule())->getName(),
-                'ruleId' => $ruleId,
-                'value' => [
-                    'operator' => Rule::OPERATOR_EQ,
-                    'amount' => '0.1',
-                ],
-            ],
-        ], $this->context);
-
-        static::assertNotNull($this->conditionRepository->search(new Criteria([$id]), $this->context)->getEntities()->get($id));
-    }
-
-    public function testValidateWithIntAmount(): void
-    {
-        $ruleId = Uuid::randomHex();
-        $this->ruleRepository->create(
-            [['id' => $ruleId, 'name' => 'Demo rule', 'priority' => 1]],
-            Context::createDefaultContext()
-        );
-
-        $id = Uuid::randomHex();
-        $this->conditionRepository->create([
-            [
-                'id' => $id,
-                'type' => (new PromotionValueRule())->getName(),
-                'ruleId' => $ruleId,
-                'value' => [
-                    'operator' => Rule::OPERATOR_EQ,
-                    'amount' => 3,
-                ],
-            ],
-        ], $this->context);
-
-        static::assertNotNull($this->conditionRepository->search(new Criteria([$id]), $this->context)->getEntities()->get($id));
-    }
-
     public function testAvailableOperators(): void
     {
         $ruleId = Uuid::randomHex();

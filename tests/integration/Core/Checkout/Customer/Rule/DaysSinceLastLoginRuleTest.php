@@ -6,10 +6,12 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Rule\DaysSinceLastLoginRule;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
@@ -51,7 +53,7 @@ class DaysSinceLastLoginRuleTest extends TestCase
         WriteViolations::assertRejectedAt(
             [
                 '/0/value/operator' => Choice::NO_SUCH_CHOICE_ERROR,
-                '/0/value/daysPassed' => [NotBlank::IS_BLANK_ERROR, Type::INVALID_TYPE_ERROR],
+                '/0/value/daysPassed' => [NotBlank::IS_BLANK_ERROR, Feature::isActive('v6.8.0.0') ? AtLeastOneOf::AT_LEAST_ONE_OF_ERROR : Type::INVALID_TYPE_ERROR],
             ],
             fn () => static::getContainer()->get('rule_condition.repository')->create([
                 [

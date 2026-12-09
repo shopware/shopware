@@ -13,6 +13,7 @@ use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -21,6 +22,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\Traits\OrderFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
 
@@ -73,7 +75,7 @@ class DaysSinceLastOrderRuleTest extends TestCase
     public function testValidateWithInvalidValue(): void
     {
         WriteViolations::assertRejectedAt(
-            ['/0/value/daysPassed' => [NotBlank::IS_BLANK_ERROR, Type::INVALID_TYPE_ERROR]],
+            ['/0/value/daysPassed' => [NotBlank::IS_BLANK_ERROR, Feature::isActive('v6.8.0.0') ? AtLeastOneOf::AT_LEAST_ONE_OF_ERROR : Type::INVALID_TYPE_ERROR]],
             fn () => $this->conditionRepository->create([
                 [
                     'type' => (new DaysSinceLastOrderRule())->getName(),

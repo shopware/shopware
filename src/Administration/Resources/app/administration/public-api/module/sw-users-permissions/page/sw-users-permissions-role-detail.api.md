@@ -61,4 +61,13 @@ blocks
       sw_users_permissions_role_detail_smart_bar_actions_button_save
     sw_users_permissions_role_detail_smart_bar_header
       sw_users_permissions_role_detail_smart_bar_header_title
+
+position-ids
+  sw-users-permissions-role-detail-content  tabs  host=sw-tabs>mt-tabs  block=sw_users_permissions_role_detail_content_card_view_tabs  [until v6.8.0]
+  sw-users-permissions-role-detail-content  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_users_permissions_role_detail_content_card_view_tabs  [until v6.8.0]
+  sw-users-permissions-role-detail-content  tabs  host=mt-tabs  block=sw_users_permissions_role_detail_content_card_view_mt_tabs  [from v6.8.0]
+
+data-sets
+  sw-users-permissions-role-detail__detailedPrivileges  path=detailedPrivileges
+  sw-users-permissions-role-detail__role  path=role
 ```

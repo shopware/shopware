@@ -7,7 +7,8 @@
  * plugin that uses one of its members.
  */
 import type { PluginExample } from './finding';
-import type { MemberKind } from '../model/members';
+import { positionKind } from '../model/members';
+import type { Member, MemberKind } from '../model/members';
 
 /**
  * @private
@@ -15,9 +16,8 @@ import type { MemberKind } from '../model/members';
  * The member a plugin uses in an example. `parameters` are those the source names for a method at the base
  * commit, `null` for every other member.
  */
-export interface UsedMember {
-    kind: MemberKind;
-    name: string;
+export interface UsedMember<Kind extends MemberKind = MemberKind> {
+    member: Member<Kind>;
     parameters: string[] | null;
 }
 
@@ -46,7 +46,7 @@ export interface PluginUse {
     /** Plugin code that uses the unit as a whole, when plugin code names it. */
     unitExample?: PluginExample;
     /** Plugin code that uses the member, when there is a usual way to. */
-    memberExample: (member: UsedMember) => PluginExample | undefined;
+    memberExample: <Kind extends MemberKind>(used: UsedMember<Kind>) => PluginExample | undefined;
 }
 
 const INDENT = '    ';
@@ -96,18 +96,53 @@ function readInOverride(component: string, expression: string): PluginExample {
     return componentOverride(component, 'methods', ['onPluginAction() {', `${INDENT}return ${expression};`, '},'], 1);
 }
 
-function argumentsOf({ parameters }: UsedMember): string {
+function argumentsOf({ parameters }: Pick<UsedMember, 'parameters'>): string {
     return parameters?.join(', ') ?? '...args';
 }
 
+const SDK = '@shopware-ag/meteor-admin-sdk';
+
+/** Code of an extension that calls the Extension SDK. `broken` is the index of the line in `call`. */
+function sdkCall(module: 'ui' | 'data', call: string[], broken: number): PluginExample {
+    return script([`import { ${module} } from '${SDK}';`, '', ...call], broken + 2);
+}
+
+/** An extension adds a tab to tabs, and a component section to every other host. */
+function positionExample({ name, host }: Member<'position'>): PluginExample {
+    if (positionKind(host) === 'tabs') {
+        return sdkCall(
+            'ui',
+            [
+                `ui.tabs('${name}').addTabItem({`,
+                `${INDENT}label: 'My extension',`,
+                `${INDENT}componentSectionId: 'my-extension-tab',`,
+                '});',
+            ],
+            0,
+        );
+    }
+
+    return sdkCall(
+        'ui',
+        [
+            'ui.componentSection.add({',
+            `${INDENT}component: 'card',`,
+            `${INDENT}positionId: '${name}',`,
+            `${INDENT}props: { title: 'My extension', locationId: 'my-extension-card' },`,
+            '});',
+        ],
+        2,
+    );
+}
+
 /** How a plugin uses each kind of member of a component. A mixin has members of its own, so it has no one way. */
-const COMPONENT_EXAMPLES: Partial<Record<MemberKind, (component: string, member: UsedMember) => PluginExample>> = {
-    inject: (component, { name }) => readInOverride(component, `this.${name}`),
-    provide: (_component, { name }) =>
+const COMPONENT_EXAMPLES: { [Kind in MemberKind]?: (component: string, used: UsedMember<Kind>) => PluginExample } = {
+    inject: (component, { member: { name } }) => readInOverride(component, `this.${name}`),
+    provide: (_component, { member: { name } }) =>
         script(["Shopware.Component.register('my-plugin-component', {", `${INDENT}inject: ['${name}'],`, '});'], 1),
-    prop: (component, { name }) => template([`<${component} :${name}="value" />`], 0),
-    emit: (component, { name }) => template([`<${component} @${name}="onPluginAction" />`], 0),
-    slot: (component, { name }) =>
+    prop: (component, { member: { name } }) => template([`<${component} :${name}="value" />`], 0),
+    emit: (component, { member: { name } }) => template([`<${component} @${name}="onPluginAction" />`], 0),
+    slot: (component, { member: { name } }) =>
         template(
             [
                 `<${component}>`,
@@ -118,22 +153,32 @@ const COMPONENT_EXAMPLES: Partial<Record<MemberKind, (component: string, member:
             ],
             1,
         ),
-    data: (component, { name }) => readInOverride(component, `this.${name}`),
-    computed: (component, { name }) =>
+    data: (component, { member: { name } }) => readInOverride(component, `this.${name}`),
+    computed: (component, { member: { name } }) =>
         componentOverride(component, 'computed', [`${name}() {`, `${INDENT}return this.$super('${name}');`, '},'], 1),
-    method: (component, member) =>
+    method: (component, used) =>
         componentOverride(
             component,
             'methods',
             [
-                `${member.name}(${argumentsOf(member)}) {`,
-                `${INDENT}return this.$super(${[`'${member.name}'`, argumentsOf(member)].filter(Boolean).join(', ')});`,
+                `${used.member.name}(${argumentsOf(used)}) {`,
+                `${INDENT}return this.$super(${[`'${used.member.name}'`, argumentsOf(used)].filter(Boolean).join(', ')});`,
                 '},',
             ],
             1,
         ),
-    ref: (component, { name }) => readInOverride(component, `this.$refs.${name}`),
+    position: (_component, { member }) => positionExample(member),
+    dataset: (_component, { member: { name } }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
+    ref: (component, { member: { name } }) => readInOverride(component, `this.$refs.${name}`),
 };
+
+function componentMemberExample<Kind extends MemberKind>(component: string, used: UsedMember<Kind>) {
+    const example = COMPONENT_EXAMPLES[used.member.kind] as
+        | ((component: string, used: UsedMember<Kind>) => PluginExample)
+        | undefined;
+
+    return example?.(component, used);
+}
 
 const COMPONENT_MEMBERS: Omit<PluginUse, 'unit' | 'withoutUnit' | 'memberExample'> = {
     withoutMethod: (method) => `plugin overrides that call $super('${method}') throw at runtime`,
@@ -152,22 +197,17 @@ export function componentUse(name: string): PluginUse {
         withoutUnit: `plugin templates that render ${name} fail to resolve it`,
         ...COMPONENT_MEMBERS,
         unitExample: template([`<${name} />`], 0),
-        memberExample: (member) => COMPONENT_EXAMPLES[member.kind]?.(name, member),
+        memberExample: (used) => componentMemberExample(name, used),
     };
 }
 
 const CALLED: readonly MemberKind[] = ['method', 'action'];
 
 /** Plugin code calls a method of the object and reads every other member of it. */
-function objectMemberExample(unit: string, member: UsedMember): PluginExample {
-    return script(
-        [
-            CALLED.includes(member.kind)
-                ? `${unit}.${member.name}(${argumentsOf(member)});`
-                : `const value = ${unit}.${member.name};`,
-        ],
-        0,
-    );
+function objectMemberExample<Kind extends MemberKind>(unit: string, used: UsedMember<Kind>): PluginExample {
+    const { kind, name } = used.member;
+
+    return script([CALLED.includes(kind) ? `${unit}.${name}(${argumentsOf(used)});` : `const value = ${unit}.${name};`], 0);
 }
 
 /** The wording for an object that plugin code gets from the accessor `unit` and calls from outside. */

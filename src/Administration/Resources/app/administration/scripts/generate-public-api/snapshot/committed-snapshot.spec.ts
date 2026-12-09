@@ -8,10 +8,36 @@ import { ADMINISTRATION_ROOT } from '../source/checkout';
 import { generateCurrentSnapshot, readCommittedSnapshot } from './committed-snapshot';
 import { GENERATE_COMMAND } from './report-outline';
 
-function blockNames(files: Record<string, string>): Set<string> {
-    const { components } = JSON.parse(files['index.json']) as { components: Record<string, { blocks: string[] }> };
+interface Index {
+    components: Record<string, { blocks: string[] }>;
+    positionIdentifiers: Record<string, string[]>;
+    dataSets: Record<string, string[]>;
+}
 
-    return new Set(Object.values(components).flatMap(({ blocks }) => blocks));
+/** The names that extensions use without naming a component, so the test names every one that is gone. */
+const NAMES: { names: string; of: (index: Index) => string[]; goneFrom: string; consequence: string }[] = [
+    {
+        names: 'blocks',
+        of: ({ components }) => Object.values(components).flatMap(({ blocks }) => blocks),
+        goneFrom: 'the templates',
+        consequence: 'extensions that override them stop rendering',
+    },
+    {
+        names: 'position identifiers',
+        of: ({ positionIdentifiers }) => Object.keys(positionIdentifiers),
+        goneFrom: 'the templates',
+        consequence: 'what extensions add there through the Extension SDK is no longer rendered',
+    },
+    {
+        names: 'data sets',
+        of: ({ dataSets }) => Object.keys(dataSets),
+        goneFrom: 'the scripts',
+        consequence: 'extensions that read them through the Extension SDK receive no data',
+    },
+];
+
+function indexOf(files: Record<string, string>): Index {
+    return JSON.parse(files['index.json']) as Index;
 }
 
 describe('scripts/generate-public-api/snapshot/committed-snapshot', () => {
@@ -23,14 +49,14 @@ describe('scripts/generate-public-api/snapshot/committed-snapshot', () => {
         committed = readCommittedSnapshot().files;
     });
 
-    it('still has every block of the committed snapshot', () => {
-        const blocks = blockNames(files);
-        const removed = [...blockNames(committed)].filter((block) => !blocks.has(block)).sort();
+    it.each(NAMES)('still has all $names of the committed snapshot', ({ names, of, goneFrom, consequence }) => {
+        const current = new Set(of(indexOf(files)));
+        const removed = [...new Set(of(indexOf(committed)))].filter((name) => !current.has(name)).sort();
 
         expect(
             removed,
-            'Breaking change detected! These blocks are gone from the templates, so extensions that override them ' +
-                `stop rendering. Keep them, or deprecate them first. Regenerating the snapshot with \`${GENERATE_COMMAND}\` ` +
+            `Breaking change detected! These ${names} are gone from ${goneFrom}, so ${consequence}. ` +
+                `Keep them, or deprecate them first. Regenerating the snapshot with \`${GENERATE_COMMAND}\` ` +
                 'only silences this test.',
         ).toEqual([]);
     });

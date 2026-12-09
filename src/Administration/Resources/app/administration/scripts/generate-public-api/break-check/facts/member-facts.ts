@@ -4,8 +4,8 @@
  * What the break check compares about the members of a unit in one flag state.
  */
 import type { FlagState } from '../../model/flag-states';
-import { isKind, isTemplateMember, KINDS, memberId, namePath } from '../../model/members';
-import type { UnitMembers, Member, MemberKind } from '../../model/members';
+import { isKind, isTemplateMember, KINDS, MEMBER_KINDS, memberId, namePath, SDK_KINDS } from '../../model/members';
+import type { UnitMembers, Member, MemberKind, SdkKind } from '../../model/members';
 import type { ComponentUnit } from '../../model/model';
 import type { SourceLine } from '../../model/source-line';
 
@@ -16,6 +16,19 @@ import type { SourceLine } from '../../model/source-line';
  * one entry with all of them.
  */
 export type MembersByKind = { [Kind in MemberKind]: ReadonlyMap<string, Member<Kind>[]> };
+
+/**
+ * @private
+ *
+ * The members of the kinds whose names all units share, with their places in several units.
+ */
+export type SharedMembers = Pick<MembersByKind, SdkKind>;
+
+const SHARED_KINDS = Object.keys(SDK_KINDS) as SdkKind[];
+
+function perSharedKind(build: (kind: SdkKind) => ReadonlyMap<string, Member[]>): SharedMembers {
+    return Object.fromEntries(SHARED_KINDS.map((kind) => [kind, build(kind)])) as SharedMembers;
+}
 
 /**
  * @private
@@ -64,6 +77,42 @@ export function memberFactsOf(unit: UnitMembers, state: FlagState): MemberFacts 
     };
 }
 
+/**
+ * @private
+ *
+ * The places of the shared names that a unit holds at one commit, `here`, and does not hold at the other, `there`.
+ * Without `there`, all of them.
+ */
+export function sharedPlaces(units: { here: MemberFacts; there?: MemberFacts }[]): SharedMembers {
+    const members = units.flatMap(({ here, there }) =>
+        SHARED_KINDS.flatMap((kind): Member[] =>
+            [...here.members[kind]].flatMap(([name, places]): Member[] => (there?.members[kind].has(name) ? [] : places)),
+        ),
+    );
+
+    return perSharedKind((kind) => placesOf(members, kind));
+}
+
+function joinedPlaces<Kind extends MemberKind>(
+    own: ReadonlyMap<string, Member<Kind>[]>,
+    others: ReadonlyMap<string, Member<Kind>[]>,
+): ReadonlyMap<string, Member<Kind>[]> {
+    const places = new Map(own);
+
+    others.forEach((members, name) => places.set(name, [...new Set([...(own.get(name) ?? []), ...members])]));
+
+    return places;
+}
+
+/**
+ * @private
+ *
+ * The members of a unit, and for the shared kinds also the places of `others`. The places of the unit come first.
+ */
+export function withSharedPlaces(members: MembersByKind, others: SharedMembers): MembersByKind {
+    return { ...members, ...perSharedKind((kind) => joinedPlaces<MemberKind>(members[kind], others[kind])) };
+}
+
 /** A data key is overridden as a whole: a child that declares `pagination` drops every `pagination.*` it inherits. */
 function overrideId(member: Member): string {
     return member.kind === 'data' ? memberId({ kind: 'data', name: namePath(member)[0] }) : memberId(member);
@@ -94,7 +143,7 @@ function runtimeMembers(
     }
 
     const fromParent = runtimeMembers(parent, components, new Set([...seen, parent.name])).filter(
-        (member) => !isTemplateMember(member),
+        (member) => !MEMBER_KINDS[member.kind].inheritedWhenRead,
     );
     const own = unit.members.map((member) => withParentResult(member, fromParent));
     const overridden = new Set(own.map(overrideId));
@@ -106,8 +155,8 @@ function runtimeMembers(
  * @private
  *
  * The component with the members it has at runtime. The options object of an extend child declares only what
- * the child overrides, the rest it inherits along its extend chain. Template members need no inheritance, they
- * are read from the merged template.
+ * the child overrides, the rest it inherits along its extend chain. The kinds that are `inheritedWhenRead` come
+ * with what the child inherits already.
  */
 export function withInheritedMembers(unit: ComponentUnit, components: ReadonlyMap<string, ComponentUnit>): ComponentUnit {
     return { ...unit, members: runtimeMembers(unit, components, new Set([unit.name])) };

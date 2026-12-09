@@ -13,6 +13,7 @@ import type { UnitMembers } from '../model/members';
 import type { ComponentUnit, Model, Registration, UnusedBlock } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
 import { componentCalls, markupOf } from './component-registry';
+import { readDataSets, withInheritedDataSets } from './data-sets';
 import { Declarations } from './declarations';
 import { globalUnits } from './globals/global-units';
 import type { ComponentCalls, Override } from './component-registry';
@@ -26,7 +27,9 @@ import { resolveTemplates } from './template/extend-chain';
 import type { ComponentTemplate, OverrideTemplate, ResolvedTemplate, TemplateSource } from './template/extend-chain';
 import { renderTemplate } from './template/rendered-template';
 import { templateTree } from './template/template-blocks';
+import { withRelayedPositions } from './template/relayed-positions';
 import { readTemplateMembers } from './template/template-members';
+import type { BareHost, Relay } from './template/template-members';
 
 /**
  * A component file is named after the component and sits beside the folder of the component:
@@ -152,23 +155,33 @@ function declaredMembers(registration: Registration, sources: SourceTree): UnitM
         : readOptionMembers(options);
 }
 
+/** The component, the relays of the position identifier that it takes, and the components it renders without one. */
 function componentUnit(
     registration: Registration,
     { tree, states }: ResolvedTemplate,
     sources: SourceTree,
     flags: FlagContext,
-): ComponentUnit {
+): { unit: ComponentUnit; relays: Relay[]; bare: BareHost[] } {
     const template = renderTemplate(tree);
     const { contexts, crossings } = readStructure(template);
-    const members = mergeMembers(declaredMembers(registration, sources), readTemplateMembers(template, flags));
+    const { relays, bare, ...templateMembers } = readTemplateMembers(template, flags);
+    const members = mergeMembers(
+        declaredMembers(registration, sources),
+        readDataSets(registration, sources),
+        templateMembers,
+    );
 
     return {
-        ...registration,
-        ...members,
-        file: snapshotFile(registration.name, registration.source),
-        blocks: existingIn(states, listBlocks(tree, contexts)),
-        crossings: existingIn(states, crossings),
-        members: existingIn(states, members.members),
+        unit: {
+            ...registration,
+            ...members,
+            file: snapshotFile(registration.name, registration.source),
+            blocks: existingIn(states, listBlocks(tree, contexts)),
+            crossings: existingIn(states, crossings),
+            members: existingIn(states, members.members),
+        },
+        relays: existingIn(states, relays),
+        bare: existingIn(states, bare),
     };
 }
 
@@ -195,9 +208,8 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
     assertEveryOverrideCoversItsComponent(calls, flags);
 
     const resolved = resolveTemplates(componentTemplates(calls, templates));
-    const components = registrations
-        .map((registration, index) => componentUnit(registration, resolved[index], tree, flags))
-        .sort((a, b) => byCodePoint(a.name, b.name));
+    const read = registrations.map((registration, index) => componentUnit(registration, resolved[index], tree, flags));
+    const components = withInheritedDataSets(withRelayedPositions(read)).sort((a, b) => byCodePoint(a.name, b.name));
     const droppedBlocks = resolved
         .flatMap(({ dropped }) => dropped)
         .sort((a, b) => byCodePoint(a.file, b.file) || byCodePoint(a.block, b.block));

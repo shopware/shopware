@@ -42,7 +42,6 @@ const SAVED_DOMAINS: DomainEntity[] = [
 ];
 
 type WrapperOptions = {
-    domainCount?: number;
     // the domains of the sales channel as edited in the detail page
     domains?: DomainEntity[];
     // the domains of the saved sales channel
@@ -55,8 +54,7 @@ type WrapperOptions = {
 };
 
 async function createWrapper({
-    domainCount = 2,
-    domains = SAVED_DOMAINS.slice(0, domainCount),
+    domains = SAVED_DOMAINS,
     savedDomains = domains,
     isSavedActive = true,
     isSavedInMaintenance = false,
@@ -387,8 +385,8 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     });
 
     /** @characterization */
-    it('shows a hint without creating a test session when the sales channel has no domain', async () => {
-        const { wrapper, create } = await createWrapper({ domainCount: 0 });
+    it('shows a hint without creating a test session while no domain of the sales channel is saved', async () => {
+        const { wrapper, create } = await createWrapper({ savedDomains: [] });
 
         expect(create).not.toHaveBeenCalled();
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').text()).toBe(
@@ -399,7 +397,7 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     });
 
     /** @characterization */
-    it('shows the no-domain hint when the sales channel has no saved domain', async () => {
+    it('shows the no-domain hint when the test session lists no domain', async () => {
         const { wrapper, create } = await createWrapper({
             create: jest.fn().mockResolvedValue(testSession({ domains: [] })),
         });

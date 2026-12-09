@@ -87,11 +87,12 @@ export default Shopware.Component.wrapComponentConfig({
             return !!this.salesChannel.getOrigin().maintenance;
         },
 
+        // The Storefront serves only saved domains
         hasDomains(): boolean {
-            return !!this.salesChannel.domains?.length;
+            return !!this.salesChannel.getOrigin().domains?.length;
         },
 
-        // A domain that is added but not saved yet counts here, while the session only lists saved domains
+        // The session lists only domains with a web URL
         showNoDomains(): boolean {
             return !this.isLoading && (!this.hasDomains || this.session?.domains.length === 0);
         },

@@ -18,14 +18,16 @@ function testSession(token: string, expiresAt: number): TestSession {
 async function createWrapper({
     privileges = ['orders.create_test_orders'],
     create = jest.fn().mockResolvedValue(testSession('test-session-token', Date.now() + FIFTEEN_MINUTES)),
+    // the domains as edited in the detail page, the saved sales channel always has one
+    domains = [{ id: 'domain-id' }],
 } = {}) {
     const wrapper = mount(await wrapTestComponent('sw-sales-channel-detail-test-mode', { sync: true }), {
         props: {
             salesChannel: {
                 id: 'sales-channel-id',
                 name: 'Storefront',
-                domains: [{ id: 'domain-id' }],
-                getOrigin: () => ({ active: true }),
+                domains,
+                getOrigin: () => ({ active: true, domains: [{ id: 'domain-id' }] }),
             } as unknown as Entity<'sales_channel'>,
         },
         global: {
@@ -124,6 +126,17 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-detail-test-mod
         await closeModal(wrapper);
 
         expect(wrapper.find('.sw-sales-channel-test-mode-modal').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('lists the saved domains in the modal while all domains are removed but not saved', async () => {
+        const { wrapper, create } = await createWrapper({ domains: [] });
+
+        await openModal(wrapper);
+
+        expect(create).toHaveBeenCalledWith('sales-channel-id');
+        expect(wrapper.findAll('.sw-sales-channel-test-mode-modal__domain')).toHaveLength(1);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(false);
     });
 
     /** @characterization */

@@ -3392,6 +3392,7 @@ For 6.8, it also migrates code affected by the Administration changes in this fi
 The computed property `gridPreSelection` and the method `selectInGrid()` of the Administration component `sw-cms-layout-modal` were deprecated and are removed.
 The modal selects layouts with a Meteor radio group in both views and no longer uses the data grid's selection column.
 Set `selectedPageObject` through `selectItem(page)` or `onSelectPage(pageId)` instead.
+
 ## Removed `sw-product-detail.loadLanguage()` and `languageCriteria`
 
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` were deprecated and are removed.

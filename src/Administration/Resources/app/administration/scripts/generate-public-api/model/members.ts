@@ -2,9 +2,9 @@
  * @sw-package framework
  *
  * The members of a unit: what the options object of a component declares, what its template offers to
- * `this.$refs`, to slots and to apps, the data sets its script publishes, and what the object behind a service
- * holds. Every kind is a list of named members, so the printers and the rules of the break check treat them
- * alike and only differ in the details of a kind.
+ * `this.$refs`, to slots and to apps, the data sets its script publishes, what the object behind a service
+ * holds, and the routes and navigation entries of a module. Every kind is a list of named members, so the
+ * printers and the rules of the break check treat them alike and only differ in the details of a kind.
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagStates } from './flag-states';
@@ -103,7 +103,7 @@ export interface TemplatePlace {
     block: string | null;
 }
 
-/** What extensions reach by a name alone has no component that could hide it, see `SDK_KINDS`. */
+/** What extensions reach through the Extension SDK has no component that could hide it, see `isSdkKind`. */
 interface AlwaysPublic {
     isPrivate: false;
 }
@@ -135,7 +135,34 @@ interface PublishedDetails {
     dataset: AlwaysPublic & { path: string | null; inMethods: string[] | null };
 }
 
-type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails;
+/**
+ * What a module registers besides itself.
+ *
+ * - `route`: a route by its full name, as `$router.push({ name })` takes it. `path` is the full path, with the
+ *   prefix of the module and the paths of the routes above it. `ancestors` are the names of those routes, the
+ *   outermost first, and none for a top-level route. `component` is the name of the component it renders,
+ *   `redirect` the name or the path it redirects to, and `hasPropsMapper` says that a function maps the route to
+ *   props. `privilege`, `parentPath` and `appSystemView` are what `meta` holds of them.
+ * - `navigation`: an entry of the main menu by its id, which plugins name as the `parent` of their own entries.
+ *   `path` is the name of the route it opens.
+ */
+interface ModuleDetails {
+    route: {
+        path: string;
+        ancestors: string[];
+        component: string | null;
+        redirect: string | null;
+        alias: string | null;
+        privilege: string | null;
+        parentPath: string | null;
+        appSystemView: string | null;
+        coreRoute: boolean;
+        hasPropsMapper: boolean;
+    };
+    navigation: { path: string | null; parent: string | null; privilege: string | null };
+}
+
+type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails & ModuleDetails;
 
 /** @private */
 export type OptionKind = keyof OptionDetails;
@@ -147,7 +174,7 @@ export type TemplateKind = keyof TemplateDetails;
 export type PublishedKind = keyof PublishedDetails;
 
 /** @private */
-export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind | PublishedKind;
+export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind | PublishedKind | keyof ModuleDetails;
 
 /**
  * @private
@@ -240,6 +267,14 @@ export const MEMBER_KINDS: {
         fromTemplate: false,
         inheritedWhenRead: false,
     },
+    route: { heading: 'routes', label: 'route', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    navigation: {
+        heading: 'navigation',
+        label: 'navigation entry',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
     position: {
         heading: 'position-ids',
         label: 'position identifier',
@@ -276,26 +311,43 @@ export type CallableKind = (typeof CALLABLE_KINDS)[number];
 /**
  * @private
  *
- * The kinds an extension reaches through the Extension SDK by a name alone, each with the key that holds its
- * names in `index.json`. The extension cannot see which component is behind the name. So a member of these kinds
- * is public API in every component, and the break check follows its name when it moves to another one.
+ * The kinds whose names all units of a commit share, each with the key that holds its names in `index.json`.
+ * Plugin code uses such a name without the unit that holds it, so a private unit does not hide it: only the
+ * comment of the member itself makes it private. `throughSdk` marks what an extension reaches through the
+ * Extension SDK, which has no such comment and is always public API, and whose name the break check follows when
+ * it moves to another component.
  */
-export const SDK_KINDS = {
-    position: 'positionIdentifiers',
-    dataset: 'dataSets',
-} as const satisfies Partial<Record<MemberKind, string>>;
+export const SHARED_NAMES = {
+    position: { indexKey: 'positionIdentifiers', throughSdk: true },
+    dataset: { indexKey: 'dataSets', throughSdk: true },
+    route: { indexKey: 'routes', throughSdk: false },
+    navigation: { indexKey: 'navigation', throughSdk: false },
+} as const satisfies Partial<Record<MemberKind, { indexKey: string; throughSdk: boolean }>>;
 
 /** @private */
-export type SdkKind = keyof typeof SDK_KINDS;
+export type SharedNameKind = keyof typeof SHARED_NAMES;
+
+/** @private */
+export const SHARED_NAME_KINDS = Object.keys(SHARED_NAMES) as SharedNameKind[];
+
+/** @private */
+export function hasSharedNames(kind: MemberKind): kind is SharedNameKind {
+    return Object.hasOwn(SHARED_NAMES, kind);
+}
+
+/** @private */
+export type SdkKind = {
+    [Kind in SharedNameKind]: (typeof SHARED_NAMES)[Kind]['throughSdk'] extends true ? Kind : never;
+}[SharedNameKind];
 
 /** @private */
 export function isSdkKind(kind: MemberKind): kind is SdkKind {
-    return Object.hasOwn(SDK_KINDS, kind);
+    return hasSharedNames(kind) && SHARED_NAMES[kind].throughSdk;
 }
 
 /** @private */
 export function isPublicApi({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>, unit: 'public' | 'private'): boolean {
-    return isSdkKind(kind) || (!isPrivate && unit === 'public');
+    return !isPrivate && (hasSharedNames(kind) || unit === 'public');
 }
 
 /**
@@ -332,6 +384,26 @@ export type Member<Kind extends MemberKind = MemberKind> = {
  */
 export function namePath({ kind, name }: Pick<Member, 'kind' | 'name'>): string[] {
     return kind === 'data' ? name.split('.') : [name];
+}
+
+/**
+ * @private
+ *
+ * The full names of the members that a member stands in, the outermost first: the objects of a data key, the
+ * routes above a route. A data key has them in its name, a route only with its `ancestors`.
+ */
+export function enclosingNames({
+    kind,
+    name,
+    ancestors,
+}: Pick<Member, 'kind' | 'name'> & Partial<Pick<Member<'route'>, 'ancestors'>>): string[] {
+    if (kind === 'route') {
+        return ancestors ?? [];
+    }
+
+    const path = namePath({ kind, name });
+
+    return path.slice(0, -1).map((_key, index) => path.slice(0, index + 1).join('.'));
 }
 
 /**
@@ -436,6 +508,19 @@ export function rendersAtIdentifier(host: string): boolean {
     ].includes(positionKind(host));
 }
 
+/**
+ * @private
+ *
+ * The parameters in the path of a route, `id` for `/sw/order/detail/:id?`. A parameter with the modifier `?` or
+ * `*`, also after a pattern as in `:id(\\d+)?`, is optional.
+ */
+export function routeParameters(path: string): { name: string; isRequired: boolean }[] {
+    return [...path.matchAll(/:([A-Za-z_]\w*)(?:\([^)]*\))?([?*+]?)/g)].map(([, name, modifier]) => ({
+        name,
+        isRequired: modifier !== '?' && modifier !== '*',
+    }));
+}
+
 /** @private */
 export function isTemplateMember(member: Member): member is Member<TemplateKind> {
     return MEMBER_KINDS[member.kind].fromTemplate;
@@ -456,7 +541,7 @@ export function memberId({ kind, name }: Pick<Member, 'kind' | 'name'>): string 
  * The members of a unit with what the generator could not read. A note is a line of the `notes` section of the
  * report, so a member the snapshot misses is visible there. `sections` holds the line of the place that declares
  * the members of a kind, where a finding about a removed member points to: an option of a component, the class
- * or object behind a service, or the script that publishes the data sets.
+ * or object behind a service, the script that publishes the data sets, or the registration of a module.
  */
 export interface UnitMembers {
     members: Member[];

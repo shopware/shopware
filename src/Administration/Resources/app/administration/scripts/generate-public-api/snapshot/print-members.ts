@@ -6,7 +6,16 @@
 import { byCodePoint } from '../helpers/code-point-order';
 import { blockLabel } from '../model/blocks';
 import type { FlagContext } from '../model/flag-states';
-import { isKind, isSdkKind, KINDS, MEMBER_KINDS, namePath, positionKind, propType } from '../model/members';
+import {
+    enclosingNames,
+    hasSharedNames,
+    isKind,
+    KINDS,
+    MEMBER_KINDS,
+    namePath,
+    positionKind,
+    propType,
+} from '../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../model/members';
 import { flagStateMarker, line, markerLabels } from './report-outline';
 import type { Line, Section } from './report-outline';
@@ -68,6 +77,35 @@ function callableText(callable: Member<CallableKind>): string {
     return `${callable.name}(${parametersText(callable.parameters)}): ${returnText(callable)}`;
 }
 
+/** What a line says about its member besides the name: `key=value` for a value that is set, the key for a flag. */
+function optionTexts(options: Record<string, string | boolean | null>): string[] {
+    return Object.entries(options).flatMap(([key, value]) => {
+        if (value === null || value === false) {
+            return [];
+        }
+
+        return [value === true ? key : `${key}=${value}`];
+    });
+}
+
+/** A child route is printed below the route above it, indented once per level. */
+function routeText({ name, path, ancestors, component, ...route }: Member<'route'>): string {
+    return [
+        `${'  '.repeat(ancestors.length)}${name}`,
+        path,
+        ...(component === null ? [] : [`-> ${component}`]),
+        ...optionTexts({
+            redirect: route.redirect,
+            alias: route.alias,
+            privilege: route.privilege,
+            parentPath: route.parentPath,
+            appSystemView: route.appSystemView,
+            coreRoute: route.coreRoute,
+            propsMapper: route.hasPropsMapper,
+        }),
+    ].join('  ');
+}
+
 const MEMBER_TEXTS: { [Kind in MemberKind]: (member: Member<Kind>) => string } = {
     mixin: ({ name }) => name,
     inject: ({ name, from }) => (from === name ? name : `${name} from ${from}`),
@@ -83,14 +121,21 @@ const MEMBER_TEXTS: { [Kind in MemberKind]: (member: Member<Kind>) => string } =
     property: valueText,
     method: callableText,
     action: callableText,
+    route: routeText,
+    navigation: ({ name, path, parent, privilege }) => [name, ...optionTexts({ path, parent, privilege })].join('  '),
     position: ({ name, host, block }) => `${name}  ${positionKind(host)}  host=${host}  block=${blockLabel(block)}`,
     dataset: ({ name, path }) => (path === null ? name : `${name}  path=${path}`),
     ref: ({ name, target, list, block }) => `${name}  -> ${target}${list ? '  list' : ''}  block=${blockLabel(block)}`,
 };
 
+/** The names a member is sorted by, the outermost first. */
+function sortPath(member: Member): string[] {
+    return [...enclosingNames(member), member.name];
+}
+
 function byName(a: Member, b: Member): number {
-    const pathA = namePath(a);
-    const pathB = namePath(b);
+    const pathA = sortPath(a);
+    const pathB = sortPath(b);
     const differs = pathA.findIndex((part, index) => part !== pathB[index]);
 
     return differs === -1 || differs >= pathB.length
@@ -99,16 +144,16 @@ function byName(a: Member, b: Member): number {
 }
 
 /**
- * By name, a nested data key directly below its parent. Of two places of one name, the one of the current state
- * comes first.
+ * By name, a nested data key and a child route directly below their parent. Of two places of one name, the one
+ * of the current state comes first.
  */
 function inSectionOrder(a: Member, b: Member): number {
     return byName(a, b) || Number(b.states.current) - Number(a.states.current);
 }
 
 /** What a private unit adds to the line of a member that is public API there. */
-function privateUnitMarkers({ kind }: Pick<Member, 'kind'>): Pick<Line, 'privateUnitMarkers'> {
-    return isSdkKind(kind) ? { privateUnitMarkers: ['public'] } : {};
+function privateUnitMarkers({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>): Pick<Line, 'privateUnitMarkers'> {
+    return hasSharedNames(kind) ? { privateUnitMarkers: isPrivate ? [] : ['public'] } : {};
 }
 
 function memberLine<Kind extends MemberKind>(member: Member<Kind>, flags: FlagContext): Line {

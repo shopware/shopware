@@ -11,7 +11,9 @@ import { byCodePoint } from '../../helpers/code-point-order';
 import type { FlagContext } from '../../model/flag-states';
 import {
     CALLABLE_KINDS,
+    enclosingNames,
     goesOnFromHostPath,
+    hasSharedNames,
     isKind,
     isSdkKind,
     isTemplateMember,
@@ -25,14 +27,17 @@ import {
     propType,
     renderingHostPath,
     rendersAtIdentifier,
+    routeParameters,
     startsWithHostPath,
 } from '../../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../../model/members';
 import type { SourceLine } from '../../model/source-line';
+import { announcesRemoval } from '../announcements';
 import { coveringDeprecation } from '../facts/block-facts';
 import type { BlockFacts } from '../facts/block-facts';
 import type { UnitFacts } from '../facts/unit-facts';
 import { sectionLine } from '../facts/member-facts';
+import { sharedNameExample } from '../plugin-use';
 import type { PluginUse } from '../plugin-use';
 import { rule, worded } from './rule';
 import {
@@ -107,7 +112,7 @@ function usageOf<Kind extends MemberKind>(
 ): ElementExample {
     const named = parameters?.map((parameter) => `${parameter.rest ? '...' : ''}${parameterId(parameter)}`) ?? null;
 
-    return (use) => use.memberExample({ member, parameters: named });
+    return (use) => sharedNameExample(member) ?? use.memberExample({ member, parameters: named });
 }
 
 function samePlace(a: Member<'position'>, b: Member<'position'>): boolean {
@@ -146,7 +151,7 @@ function memberElement<Kind extends MemberKind>(member: Member<Kind>, below = ''
         element: `${memberId({ kind, name })}${below}`,
         at,
         isPrivate,
-        isPublicInPrivateUnit: isSdkKind(kind),
+        isPublicInPrivateUnit: hasSharedNames(kind),
         kind,
         name,
         example: usageOf(member),
@@ -167,11 +172,14 @@ function ownMarkers({ kind, name }: Pick<Member, 'kind' | 'name'>, facts: UnitFa
     return facts.members[kind].get(name)?.flatMap(({ markers }) => markers) ?? [];
 }
 
-/** The markers that announce a change to a member: its own and, for a nested data key, those of its objects. */
+/**
+ * The markers that announce a change to a member: its own and those of the members it stands in. A change only
+ * carries the name, so the member is looked up in the facts, where a route has its ancestors.
+ */
 function announcingMarkers(member: Pick<Member, 'kind' | 'name'>, facts: UnitFacts): Marker[] {
-    return namePath(member).flatMap((_key, index, path) =>
-        ownMarkers({ kind: member.kind, name: path.slice(0, index + 1).join('.') }, facts),
-    );
+    const [place = member] = facts.members[member.kind].get(member.name) ?? [];
+
+    return [...enclosingNames(place), member.name].flatMap((name) => ownMarkers({ kind: member.kind, name }, facts));
 }
 
 function serialized(marker: Marker): string {
@@ -250,10 +258,11 @@ const IN_TEMPLATE: RemovalPolicy = {
 };
 
 /**
- * A call inside a method can stay, with a marker in the comment above it. The line of a finding about it is the
- * start of the script, so the finding names the member.
+ * A member of a script that has no option of its own kind around it: a call inside a method, or an entry of a
+ * module manifest. It can stay, with a marker in the comment above it. The line of a finding about it is that of
+ * the whole script or registration, so the finding names the member.
  */
-const IN_CALL: RemovalPolicy = { ...IN_SCRIPT, gone: goneByName };
+const NAMED_IN_SCRIPT: RemovalPolicy = { ...IN_SCRIPT, gone: goneByName };
 
 /**
  * The hosts that stop rendering a place of a position although the unit still gives them its identifier, or still
@@ -371,6 +380,16 @@ const COMING_AND_GOING: Record<
         removal: IN_SCRIPT,
         isAddition: true,
     },
+    route: {
+        effect: (name) => `plugin code that opens ${name}, links to it or names it as a parentPath finds no route`,
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
+    navigation: {
+        effect: (name) => `plugin navigation entries with the parent ${name} lose their place in the main menu`,
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
     position: {
         effect: (name) => `what extensions add at ${name} through the Extension SDK is no longer rendered`,
         removal: IN_HOST_TEMPLATE,
@@ -378,7 +397,7 @@ const COMING_AND_GOING: Record<
     },
     dataset: {
         effect: (name) => `extensions that get, subscribe to or update ${name} through the Extension SDK receive no data`,
-        removal: IN_CALL,
+        removal: NAMED_IN_SCRIPT,
         isAddition: true,
     },
     ref: {
@@ -425,7 +444,7 @@ function memberMissing(kind: MemberKind): Rule {
     return rule({
         id: `${kind}_missing`,
         group: 'Break',
-        acrossUnits: isSdkKind(kind),
+        acrossUnits: hasSharedNames(kind),
         changes: (base, head) =>
             onlyIn(base, head, kind).map((removed) => ({
                 ...memberElement(removed),
@@ -453,7 +472,7 @@ function memberMissing(kind: MemberKind): Rule {
             subject: `The ${label(kind)}`,
             // A lambda, so the type of the change is inferred from `changes` alone.
             markers: (change, facts) => removal.markers(change, facts),
-            matches: (_change, marker) => marker.tag === 'deprecated',
+            matches: (_change, marker) => announcesRemoval(marker),
         },
     });
 }
@@ -464,7 +483,7 @@ function memberAdded(kind: MemberKind): Rule {
     return rule({
         id: `${kind}_added`,
         group: 'Addition',
-        acrossUnits: isSdkKind(kind),
+        acrossUnits: hasSharedNames(kind),
         changes: (base, head) => onlyIn(head, base, kind).map((added) => memberElement(added)),
         texts: () => ({
             explanation: additionText(label(kind)),
@@ -1142,6 +1161,168 @@ const positionKindChanged = rule({
     }),
 });
 
+type RouteChange<Detail> = (was: Member<'route'>, now: Member<'route'>) => Detail | null;
+
+function parentOf({ ancestors }: Member<'route'>): string | null {
+    return ancestors.at(-1) ?? null;
+}
+
+/**
+ * A rule about a route that both commits have, in whatever module. `change` reads what the texts need from the
+ * route at both commits, `null` when the rule has nothing to say about it.
+ *
+ * The path of a child builds on the path of its parent, so a change to the parent's path changes the child's
+ * too. `beyondParent` keeps what the change of a child adds to the change of its parent, `null` for nothing,
+ * so that the parent's finding covers the routes below it.
+ */
+function routeRule<Detail extends object, Group extends 'Break' | 'Info'>({
+    change,
+    beyondParent = (child) => child,
+    ...definition
+}: Pick<RuleDefinition<Detail & { name: string }, Group>, 'id' | 'group' | 'texts'> & {
+    change: RouteChange<Detail>;
+    beyondParent?: (child: Detail, parent: Detail) => Detail | null;
+}): Rule {
+    return rule({
+        ...definition,
+        acrossUnits: true,
+        changes: (base, head) => {
+            const changed = inBoth(base, head, 'route').flatMap((route) => {
+                const detail = change(route.was, route.now);
+
+                return detail === null ? [] : [{ route, detail }];
+            });
+            const details = new Map(changed.map(({ route, detail }) => [route.was.name, detail]));
+
+            return changed.flatMap(({ route, detail }) => {
+                const parent = details.get(parentOf(route.was) ?? '');
+                const own = parent === undefined ? detail : beyondParent(detail, parent);
+
+                return own === null ? [] : [{ ...keptElement(route), ...own }];
+            });
+        },
+    });
+}
+
+/** The names of `parameters` that `others` does not have. */
+function namesMissingFrom(parameters: { name: string }[], others: { name: string }[]): string[] {
+    const known = new Set(others.map(({ name }) => name));
+
+    return parameters.map(({ name }) => name).filter((name) => !known.has(name));
+}
+
+function requiredIn(path: string): { name: string }[] {
+    return routeParameters(path).filter((parameter) => parameter.isRequired);
+}
+
+/** A change to the parameters of a path that `changed` names, from the path at both commits. */
+interface ParameterChange {
+    id: string;
+    changed: (was: string, now: string) => string[];
+    texts: (change: { name: string; parameters: string; to: string }) => BreakTexts;
+}
+
+const PARAMETER_CHANGES: readonly ParameterChange[] = [
+    {
+        id: 'route_param_missing',
+        changed: (was, now) => namesMissingFrom(routeParameters(was), routeParameters(now)),
+        texts: ({ name, parameters, to }) => ({
+            headline: `The route ${name} lost ${parameters}`,
+            explanation: `The path of the route ${name} is now ${to} and no longer has ${parameters}, so plugin code that opens the route with it passes a value that the route ignores.`,
+            fix: `keep ${parameters} in the path of the route.`,
+        }),
+    },
+    {
+        // A parameter that is new or lost its `?` or `*`, without which the router does not resolve the route.
+        id: 'route_param_required',
+        changed: (was, now) => namesMissingFrom(requiredIn(now), requiredIn(was)),
+        texts: ({ name, parameters, to }) => ({
+            headline: `The route ${name} now requires ${parameters}`,
+            explanation: `The path of the route ${name} is now ${to} and requires ${parameters}, so plugin code that opens the route without it fails with "Missing required param".`,
+            fix: `make ${parameters} optional with a ? after it.`,
+        }),
+    },
+];
+
+/** A Break about the parameters of a path, which a child reports only beyond those of its parent. */
+function parameterRule({ id, changed, texts }: ParameterChange): Rule {
+    return routeRule({
+        id,
+        group: 'Break',
+        change: (was, now) => {
+            const parameters = changed(was.path, now.path);
+
+            return parameters.length === 0 ? null : { parameters, to: now.path };
+        },
+        beyondParent: (child, parent) => {
+            const parameters = child.parameters.filter((parameter) => !parent.parameters.includes(parameter));
+
+            return parameters.length === 0 ? null : { ...child, parameters };
+        },
+        texts: ({ name, parameters, to }) =>
+            texts({
+                name,
+                parameters: `the ${parameters.length === 1 ? 'parameter' : 'parameters'} ${parameters.join(', ')}`,
+                to,
+            }),
+    });
+}
+
+function changesParameters(was: string, now: string): boolean {
+    return PARAMETER_CHANGES.some(({ changed }) => changed(was, now).length > 0);
+}
+
+/** Only a top-level route passes the `routeMiddleware` of a plugin, and a child renders inside its parent. */
+const routeParentChanged = routeRule({
+    id: 'route_parent_changed',
+    group: 'Break',
+    change: (was, now) => {
+        const from = parentOf(was);
+        const to = parentOf(now);
+
+        return (from === null) === (to === null) ? null : { from, to };
+    },
+    texts: ({ name, from, to }) =>
+        to === null
+            ? {
+                  headline: `The route ${name} is no longer a child of ${from}`,
+                  explanation: `The route ${name} is now a top-level route and no longer a child of ${from}, so it no longer renders inside the page of ${from}.`,
+                  fix: `keep the route ${name} below ${from}.`,
+              }
+            : {
+                  headline: `The route ${name} is now a child of ${to}`,
+                  explanation: `The route ${name} is now a child of ${to} and no longer a top-level route, so the routeMiddleware of a plugin no longer gets it and cannot add child routes to it.`,
+                  fix: `keep the route ${name} at the top level.`,
+              },
+});
+
+/** A path whose parameters changed is the business of the rules about parameters. */
+const routePathChanged = routeRule({
+    id: 'route_path_changed',
+    group: 'Info',
+    change: (was, now) =>
+        was.path === now.path || changesParameters(was.path, now.path) ? null : { from: was.path, to: now.path },
+    beyondParent: (child, parent) =>
+        child.from.startsWith(parent.from) &&
+        child.to.startsWith(parent.to) &&
+        child.from.slice(parent.from.length) === child.to.slice(parent.to.length)
+            ? null
+            : child,
+    texts: ({ name, from, to }) => ({
+        explanation: `The path of the route ${name} changed from ${from} to ${to}, so links and bookmarks with the old path no longer open it.`,
+    }),
+});
+
+const routeComponentChanged = routeRule({
+    id: 'route_component_changed',
+    group: 'Info',
+    change: (was, now) =>
+        was.component === now.component || was.component === null ? null : { from: was.component, to: now.component },
+    texts: ({ name, from, to }) => ({
+        explanation: `The route ${name} now renders ${to ?? 'no component'} instead of ${from}, so plugin overrides of ${from} no longer apply to this page.`,
+    }),
+});
+
 function markerText(marker: Marker): string {
     return marker.tag === 'deprecated'
         ? `@deprecated tag:${marker.version}`
@@ -1207,6 +1388,10 @@ export const MEMBER_RULES: readonly Rule[] = [
     methodParamRenamed,
     refTargetChanged,
     positionKindChanged,
+    routeParentChanged,
+    ...PARAMETER_CHANGES.map(parameterRule),
+    routePathChanged,
+    routeComponentChanged,
     markerAdded('deprecation_added', 'deprecated', 'its removal'),
     markerAdded('bc_change_added', 'bc-change', 'this change'),
 ];

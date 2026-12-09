@@ -670,6 +670,13 @@ The `listing` mixin, the `term` data property and the `getList()` method of `sw-
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
+### Modules and routes are part of the public API snapshot
+
+The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.
+It lists the routes of the module with the names and paths they have in the router, and the ids of its navigation entries.
+`public-api/index.json` lists the modules under `modules`, and the route names and navigation ids under `routes` and `navigation`, each with the module that holds it.
+A route or a navigation entry that is marked `@private` itself is left out, with the routes below such a route, while those of a `@private` module are listed.
+The format of the files in `public-api/` can still change while the snapshot is being built.
 ### Delivery notes of one shipment in 6.8
 
 With the major feature flag `v6.8.0.0`, the delivery note dialog of the order documents offers "Whole order" or one of the shipments when the order has more than one shipment.

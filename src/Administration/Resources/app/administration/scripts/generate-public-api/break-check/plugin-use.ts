@@ -7,8 +7,8 @@
  * plugin that uses one of its members.
  */
 import type { PluginExample } from './finding';
-import { positionKind } from '../model/members';
-import type { Member, MemberKind } from '../model/members';
+import { positionKind, routeParameters } from '../model/members';
+import type { Member, MemberKind, SharedNameKind } from '../model/members';
 
 /**
  * @private
@@ -167,8 +167,6 @@ const COMPONENT_EXAMPLES: { [Kind in MemberKind]?: (component: string, used: Use
             ],
             1,
         ),
-    position: (_component, { member }) => positionExample(member),
-    dataset: (_component, { member: { name } }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
     ref: (component, { member: { name } }) => readInOverride(component, `this.$refs.${name}`),
 };
 
@@ -253,6 +251,63 @@ export function storeUse(name: string): PluginUse {
     const use = objectUse(`Shopware.Store.get('${name}')`);
 
     return { ...use, withoutUnit: `plugin code that calls ${use.unit} throws at runtime` };
+}
+
+/** Plugin code opens a route by its name, with a value for every parameter of its path. */
+function routeExample({ name, path }: Member<'route'>): PluginExample {
+    const parameters = routeParameters(path).map(({ name: parameter }) => parameter);
+
+    return script(
+        [
+            `this.$router.push({ name: '${name}'${parameters.length === 0 ? '' : `, params: { ${parameters.join(', ')} }`} });`,
+        ],
+        0,
+    );
+}
+
+/** A plugin hangs its own entry of the main menu below a core entry. */
+function navigationExample({ name }: Member<'navigation'>): PluginExample {
+    return script(
+        [
+            "Shopware.Module.register('my-plugin', {",
+            `${INDENT}navigation: [`,
+            `${INDENT}${INDENT}{ id: 'my-plugin', label: 'my-plugin.title', path: 'my.plugin.index', parent: '${name}' },`,
+            `${INDENT}],`,
+            '});',
+        ],
+        2,
+    );
+}
+
+/** How plugin code uses a name that all units share. It names no unit, so the example is the same in each of them. */
+const SHARED_NAME_EXAMPLES: { [Kind in SharedNameKind]: (member: Member<Kind>) => PluginExample } = {
+    position: positionExample,
+    dataset: ({ name }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
+    route: routeExample,
+    navigation: navigationExample,
+};
+
+/**
+ * @private
+ *
+ * Plugin code that uses the member by its name alone, `undefined` for a member that belongs to its unit.
+ */
+export function sharedNameExample<Kind extends MemberKind>(member: Member<Kind>): PluginExample | undefined {
+    const examples: Partial<Record<MemberKind, (member: never) => PluginExample>> = SHARED_NAME_EXAMPLES;
+
+    return (examples[member.kind] as ((member: Member<Kind>) => PluginExample) | undefined)?.(member);
+}
+
+/**
+ * @private
+ *
+ * Plugin code names a module by its id in the module registry. Its routes and navigation entries are used
+ * without the module, see `sharedNameExample`.
+ */
+export function moduleUse(id: string): PluginUse {
+    const use = objectUse(`Shopware.Module.getModuleRegistry().get('${id}')`);
+
+    return { ...use, withoutUnit: `plugin code that reads ${use.unit} gets undefined` };
 }
 
 /**

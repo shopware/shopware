@@ -14,7 +14,8 @@ It lists every component that core registers, with the members its options objec
 A component also lists what extensions reach through the Extension SDK: the position identifiers of its template and the data sets its script publishes.
 It also lists every service that core registers, with the properties and methods of the object behind it, and every store with its state, getters and actions.
 The global `Shopware` object is listed with the objects below it.
-A pull request that adds, renames, moves or removes a block, a prop, a method, a service or a store therefore shows that change in its diff.
+Every module that core registers is listed with its routes and its navigation entries.
+A pull request that adds, renames, moves or removes a block, a prop, a method, a service, a store or a route therefore shows that change in its diff.
 
 Regenerate it after such a change and commit the result:
 
@@ -23,7 +24,7 @@ composer admin:generate-public-api
 ```
 
 `scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` fails while the committed files differ from the sources.
-When a block, a position identifier or a data set of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
+When a block, a position identifier, a data set, a route or a navigation id of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
 Regenerating the snapshot makes both tests pass, because they compare files and judge no change.
 The break check judges a change, see "Break check".
 It runs on every pull request as a report and blocks nothing so far.
@@ -37,11 +38,12 @@ The services of a source file share one report, named after that file without th
 `src/core/service/api/cache.api.service.js` gives `public-api/core/service/api/cache.api.service.api.md`.
 The stores of a source file share one report in the same way.
 The `Shopware` object and the objects below it share the report of the file that builds it, `public-api/core/shopware.api.md`.
+A module has the report `module.api.md` in its folder: `src/module/sw-order/index.js` gives `public-api/module/sw-order/module.api.md`.
 
 | File | Content |
 |---|---|
 | `<name>.api.md` | The report for reviewers, which merges both flag states |
-| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores and the objects of the `Shopware` object with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it |
+| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores, the objects of the `Shopware` object and the modules with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it, and `routes` and `navigation` every route name and navigation id to the module that holds it, without those that are marked `@private` themselves |
 
 The `.d.ts` contracts follow once they can be type-checked, see "Not covered yet".
 All files are marked as generated, so GitHub collapses them in a diff.
@@ -420,6 +422,62 @@ actions
 - An unreadable part is a line under `notes`: `unresolved state ...`, `unresolved getters ...`, `unresolved actions ...`, `unresolved members ...` for the object a setup store returns, and `unresolved store ...` for a definition the generator cannot follow.
   The Administration has none of these notes today.
 
+### Modules and routes
+
+A module is what `Shopware.Module.register('<id>', { ... })` registers.
+Plugin code opens a route by its name, links to it, names it as the `parentPath` of its own route, and hangs its navigation entries below the id of a core entry.
+None of that names the module.
+
+```text
+module sw-example  public  js  core
+  registered src/module/sw-example/index.js
+  source src/module/sw-example/index.js
+  entity example
+  title sw-example.general.mainMenuItemGeneral
+  routes sw.example.* -> /sw/example/*
+
+routes
+  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  redirect=sw.example.detail.base  privilege=example.viewer  parentPath=sw.example.index
+    sw.example.detail.base  /sw/example/detail/:id/base  -> sw-example-detail-base
+  sw.example.index  /sw/example/index  -> sw-example-list  privilege=example.viewer  appSystemView=list
+
+navigation
+  sw-example  path=sw.example.index  parent=sw-catalogue  privilege=example.viewer
+```
+
+- The header line names the module, its visibility, the language of its source and its `type`.
+  `entity` and `title` follow when the manifest sets them, and `routes` gives the prefix of the route names and of the paths.
+- A route has the name and the path it has in the router.
+  The generator builds both as `src/core/factory/module.factory.ts` does: from `routePrefixName` and `routePrefixPath`, or from the id of the module, and for a child from the name and the path of its parent.
+  A `coreRoute` keeps its path.
+- A child route stands below its parent, indented once per level.
+- After the path follows `-> <component>`, which is `component` or `components.default`.
+  `redirect`, `alias`, `privilege`, `parentPath` and `appSystemView` are listed when the route sets them, `coreRoute` for a core route and `propsMapper` for a route with `props`.
+- A value that a check of a major flag decides gives one line per flag state.
+  The path is the exception, because the paths of the children build on it: it is read as in the current state, with a note.
+- A check of a major flag can also decide between two sets of routes or children, and each route exists in the flag states of its set.
+  `undefined` stands for no routes.
+- The routes or the children that a function of the same file returns are read from the object it returns.
+- A navigation entry is listed by its `id`, with its `path`, `parent` and `privilege`.
+  An entry without an id is left out, because a plugin cannot name it.
+- An unreadable part is a line under `notes`, and the rest of the module is still listed: `unresolved routes ...`, `unresolved navigation ...`, or `unresolved module ...` for an option of the header that is no plain string.
+  A spread is noted too, and so is an option that an object takes over from a variable of the same name, because only what the manifest writes itself is read.
+  The Administration has no such note today.
+
+A module is private when the comment directly above its registration has an `@private` tag, and its report says so with the line `visibility-source registration`.
+Its routes and navigation entries stay public API, because plugin code names them without the module.
+Their lines in the report of a private module are marked `[public]`, as those of a position identifier in a private component are.
+A single route or navigation entry is private when the comment directly above it says so, and so are the routes below a private route, because a child renders inside its parent.
+Many core modules are private, among them `sw-dashboard`, `sw-flow` and `sw-extension`, and plugins open their routes all the same.
+
+`read/admin-modules/runtime-routes.spec/` registers every module of the checkout with the real module factory and compares the routes and navigation ids of the registry with the snapshot, in both directions.
+`current.spec.ts` registers the modules with the major flags off and `major.spec.ts` with them on, whatever flags the Jest run has, because a manifest decides its routes while its file loads.
+Both fail for an `unresolved` note of a module, so a route or a navigation id that the generator cannot read never goes missing unnoticed.
+To fix such a failure, write the route or the navigation entry as an object literal in the manifest, without a spread, an imported object or a function that changes it.
+A value that changes in the next major version is written as `Shopware.Feature.isActive('<major flag>') ? <new> : <old>`.
+A path cannot be decided that way on its own, so a check of the major flag decides between two sets of routes or children instead.
+A route that a major flag decides is therefore written as a conditional expression in the manifest, not added by a function.
+
 ### The Shopware object
 
 The global `Shopware` object is `ShopwareInstance` in `src/core/shopware.ts`, an instance of `ShopwareClass`.
@@ -529,6 +587,11 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A position identifier or a data set id that gets its value at runtime is not listed.
 - `index.json` lists no position identifier with a runtime value.
 - A changed `path` of a data set shows in the report and is no finding.
+- The routes that `src/app/route/index.js` registers without a module are not listed, and neither are the modules of the Storefront plugin and the routes that an app adds at runtime.
+- What a function does to a route besides returning it is not read, and `runtime-routes.spec/` fails for its note.
+- A changed `privilege`, `parentPath`, `redirect` or `alias` of a route shows in the report and is no finding.
+  The same holds for the `path`, the `parent` and the `privilege` of a navigation entry.
+- `@bc-change` has no kind that announces `route_parent_changed`, `route_param_missing` or `route_param_required`.
 - The members of a core `Component.override` are missing.
 - The keys of `data()` have no types.
 - A decorator or a middleware that core adds to a service changes its members at runtime and is not read.
@@ -555,6 +618,8 @@ The generator stops with an error when it cannot read something:
 - a service name that two registrations give to two different objects
 - a store registration without a literal id, outside `src/app/store/index.ts`, which implements `register`
 - a store id that is registered twice
+- a module registration without a literal id, or with a manifest that is no object literal of the same file
+- a module id that is registered twice
 - a `src/core/shopware.ts` that no longer exports `ShopwareInstance` as an instance of a class
 
 ## Markers
@@ -783,6 +848,38 @@ A finding says how plugin code reaches the member, `Shopware.Service('<name>').<
 - The id of a unit is `service:<name>`, `store:<id>` or `global:<path>`, and a member stands below it, as in `service:acl/method:can`, `store:notification/action:createNotification` and `global:Shopware.Component/method:register`.
 - A marker that a service or a store gets is not reported yet, while one on a member is `deprecation_added` or `bc_change_added`.
 
+### Rules for modules and routes
+
+A module is reported as a whole like a service or a store, with `module_missing`, `module_added` and `visibility_became_private`.
+Plugin code names a route and a navigation id without the module, so the break check looks for both in all modules.
+
+| Rule | Group | Reported when | A plugin notices |
+|---|---|---|---|
+| `route_missing` | Break | No module has a public route of that name any more | `$router.push({ name })`, a link or a `parentPath` with that name finds no route |
+| `route_added` | Addition | A new route | Nothing, plugins can rely on it from now on |
+| `route_parent_changed` | Break | A top-level route became a child, or a child a top-level route | A `routeMiddleware` only gets top-level routes, and a child renders inside its parent |
+| `route_param_missing` | Break | The path of a route lost a parameter, also by a rename | The value plugin code passes for it is ignored |
+| `route_param_required` | Break | The path of a route requires a parameter that is new, or that lost its `?` or `*` | `$router.push({ name })` without it fails with "Missing required param" |
+| `route_path_changed` | Info | The path changed, and no parameter got lost or newly required | Links and bookmarks with the old path no longer open the route |
+| `route_component_changed` | Info | The route renders another component | Overrides of the old component no longer apply to the page |
+| `navigation_missing` | Break | No module has a public navigation entry with that id any more | Its own entries with that `parent` lose their place in the main menu |
+| `navigation_added` | Addition | A new navigation id | Nothing, plugins can rely on it from now on |
+
+- A route or a navigation entry that moves to another module is no finding, and it is compared with what it is there.
+  That also holds for a private module, because its routes and navigation entries stay public API.
+- A module that is private in the base commit, and a new private one, are listed as `Private`.
+  Their routes and navigation entries are reported like those of a public module.
+- A route or a navigation entry that is `@private` itself is listed as `Private`, and one that becomes `@private` is `visibility_became_private`.
+- A module that is gone reports `module_missing` and every route and navigation entry it took with it.
+  A `@deprecated` marker on the module announces all of them.
+- A route that is gone takes the routes below it along, and a `@deprecated` marker on it announces theirs too.
+- The path of a child builds on the path of its parent, so a change to the path is reported once, on the route that makes it.
+  A route below it reports only what it changes beyond that, such as a parameter of its own.
+- The name of a child builds on the name of its parent too, so a route that moves between the top level and a child usually gets another name and reports `route_missing` and `route_added`.
+  `route_parent_changed` only sees a route that keeps its name on the way, for example a child `base` of `detail` that becomes the top-level route `'detail.base'`.
+- A removed route or navigation entry points to the registration of the module.
+- The id of a module is `module:<id>`, and a route or a navigation entry stands below it, as in `module:sw-order/route:sw.order.detail` and `module:sw-order/navigation:sw-order`.
+
 ### Groups
 
 The rule of a finding names the change, and its group says what the change counts as.
@@ -792,7 +889,7 @@ The rule of a finding names the change, and its group says what the change count
 | `Break` | An unannounced break. Only this group fails the check |
 | `Addition` | New public API |
 | `Allowed` | A change that a marker on the block or the member announced |
-| `Private` | A change to a component, service, store or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
+| `Private` | A change to a component, service, store, module or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
 | `Info` | A change that a reviewer may want to look at |
 
 A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, or in the comment directly above the member:
@@ -911,7 +1008,7 @@ The members have three unit kinds:
 | `member-contract` | The members of a component besides its blocks in the `.d.ts` contracts |
 | `member-findings` | The findings on props, computed properties, methods, position identifiers, data sets and refs |
 
-A service, a store and an object of the `Shopware` object have two unit kinds each:
+A service, a store, an object of the `Shopware` object and a module have two unit kinds each:
 
 | Unit kind | Compares |
 |---|---|
@@ -921,8 +1018,10 @@ A service, a store and an object of the `Shopware` object have two unit kinds ea
 | `store-members` | The sections `state`, `getters` and `actions` of a store in the reports, and the findings on those members |
 | `global-units` | The header of an object of the `Shopware` object in the reports, and its entry in the index |
 | `global-members` | The sections `properties` and `methods` of such an object in the reports, and the findings on its properties and methods |
+| `module-units` | The header of a module in the reports, its entry in the index, and the findings about the module as a whole |
+| `module-members` | The sections `routes` and `navigation` of a module in the reports, and the findings on its routes and navigation entries |
 
-A unit kind belongs to components, to services, to stores or to the objects of the `Shopware` object, and it only reads the outlines, index entries and findings of those.
+A unit kind belongs to components, to services, to stores, to the objects of the `Shopware` object or to modules, and it only reads the outlines, index entries and findings of those.
 The `methods` section of a service is therefore no part of `component-members`.
 
 A unit kind can only list a part that some case expects.

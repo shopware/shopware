@@ -17798,6 +17798,292 @@
             "visibility": "private"
         }
     },
+    "modules": {
+        "sw-bulk-edit": {
+            "file": "module/sw-bulk-edit/module",
+            "visibility": "public"
+        },
+        "sw-category": {
+            "file": "module/sw-category/module",
+            "visibility": "public"
+        },
+        "sw-cms": {
+            "file": "module/sw-cms/module",
+            "visibility": "public"
+        },
+        "sw-custom-entity": {
+            "file": "module/sw-custom-entity/module",
+            "visibility": "private"
+        },
+        "sw-customer": {
+            "file": "module/sw-customer/module",
+            "visibility": "public"
+        },
+        "sw-dashboard": {
+            "file": "module/sw-dashboard/module",
+            "visibility": "private"
+        },
+        "sw-export-channel-tracking": {
+            "file": "module/sw-export-channel-tracking/module",
+            "visibility": "public"
+        },
+        "sw-extension": {
+            "file": "module/sw-extension/module",
+            "visibility": "private"
+        },
+        "sw-extension-sdk": {
+            "file": "module/sw-extension-sdk/module",
+            "visibility": "public"
+        },
+        "sw-first-run-wizard": {
+            "file": "module/sw-first-run-wizard/module",
+            "visibility": "private"
+        },
+        "sw-flow": {
+            "file": "module/sw-flow/module",
+            "visibility": "private"
+        },
+        "sw-import-export": {
+            "file": "module/sw-import-export/module",
+            "visibility": "public"
+        },
+        "sw-inactivity-login": {
+            "file": "module/sw-inactivity-login/module",
+            "visibility": "private"
+        },
+        "sw-integration": {
+            "file": "module/sw-integration/module",
+            "visibility": "public"
+        },
+        "sw-landing-page": {
+            "file": "module/sw-landing-page/module",
+            "visibility": "public"
+        },
+        "sw-login": {
+            "file": "module/sw-login/module",
+            "visibility": "public"
+        },
+        "sw-mail-template": {
+            "file": "module/sw-mail-template/module",
+            "visibility": "public"
+        },
+        "sw-manufacturer": {
+            "file": "module/sw-manufacturer/module",
+            "visibility": "public"
+        },
+        "sw-media": {
+            "file": "module/sw-media/module",
+            "visibility": "public"
+        },
+        "sw-newsletter-recipient": {
+            "file": "module/sw-newsletter-recipient/module",
+            "visibility": "public"
+        },
+        "sw-oauth-authorize": {
+            "file": "module/sw-oauth-authorize/module",
+            "visibility": "private"
+        },
+        "sw-order": {
+            "file": "module/sw-order/module",
+            "visibility": "public"
+        },
+        "sw-payments": {
+            "file": "module/sw-payments/module",
+            "visibility": "public"
+        },
+        "sw-privilege-error": {
+            "file": "module/sw-privilege-error/module",
+            "visibility": "public"
+        },
+        "sw-product": {
+            "file": "module/sw-product/module",
+            "visibility": "public"
+        },
+        "sw-product-stream": {
+            "file": "module/sw-product-stream/module",
+            "visibility": "private"
+        },
+        "sw-profile": {
+            "file": "module/sw-profile/module",
+            "visibility": "public"
+        },
+        "sw-promotion-v2": {
+            "file": "module/sw-promotion-v2/module",
+            "visibility": "public"
+        },
+        "sw-property": {
+            "file": "module/sw-property/module",
+            "visibility": "public"
+        },
+        "sw-review": {
+            "file": "module/sw-review/module",
+            "visibility": "public"
+        },
+        "sw-sales-channel": {
+            "file": "module/sw-sales-channel/module",
+            "visibility": "public"
+        },
+        "sw-settings": {
+            "file": "module/sw-settings/module",
+            "visibility": "public"
+        },
+        "sw-settings-basic-information": {
+            "file": "module/sw-settings-basic-information/module",
+            "visibility": "public"
+        },
+        "sw-settings-cache": {
+            "file": "module/sw-settings-cache/module",
+            "visibility": "public"
+        },
+        "sw-settings-cart": {
+            "file": "module/sw-settings-cart/module",
+            "visibility": "public"
+        },
+        "sw-settings-country": {
+            "file": "module/sw-settings-country/module",
+            "visibility": "public"
+        },
+        "sw-settings-currency": {
+            "file": "module/sw-settings-currency/module",
+            "visibility": "public"
+        },
+        "sw-settings-custom-field": {
+            "file": "module/sw-settings-custom-field/module",
+            "visibility": "public"
+        },
+        "sw-settings-customer-group": {
+            "file": "module/sw-settings-customer-group/module",
+            "visibility": "public"
+        },
+        "sw-settings-delivery-time": {
+            "file": "module/sw-settings-delivery-times/module",
+            "visibility": "public"
+        },
+        "sw-settings-document": {
+            "file": "module/sw-settings-document/module",
+            "visibility": "public"
+        },
+        "sw-settings-language": {
+            "file": "module/sw-settings-language/module",
+            "visibility": "public"
+        },
+        "sw-settings-listing": {
+            "file": "module/sw-settings-listing/module",
+            "visibility": "public"
+        },
+        "sw-settings-logging": {
+            "file": "module/sw-settings-logging/module",
+            "visibility": "public"
+        },
+        "sw-settings-login-registration": {
+            "file": "module/sw-settings-login-registration/module",
+            "visibility": "public"
+        },
+        "sw-settings-mailer": {
+            "file": "module/sw-settings-mailer/module",
+            "visibility": "public"
+        },
+        "sw-settings-measurement": {
+            "file": "module/sw-settings-measurement/module",
+            "visibility": "public"
+        },
+        "sw-settings-media": {
+            "file": "module/sw-settings-media/module",
+            "visibility": "public"
+        },
+        "sw-settings-message-stats": {
+            "file": "module/sw-settings-message-stats/module",
+            "visibility": "public"
+        },
+        "sw-settings-newsletter": {
+            "file": "module/sw-settings-newsletter/module",
+            "visibility": "public"
+        },
+        "sw-settings-number-range": {
+            "file": "module/sw-settings-number-range/module",
+            "visibility": "public"
+        },
+        "sw-settings-payment": {
+            "file": "module/sw-settings-payment/module",
+            "visibility": "public"
+        },
+        "sw-settings-product-feature-sets": {
+            "file": "module/sw-settings-product-feature-sets/module",
+            "visibility": "public"
+        },
+        "sw-settings-rule": {
+            "file": "module/sw-settings-rule/module",
+            "visibility": "private"
+        },
+        "sw-settings-salutation": {
+            "file": "module/sw-settings-salutation/module",
+            "visibility": "public"
+        },
+        "sw-settings-search": {
+            "file": "module/sw-settings-search/module",
+            "visibility": "public"
+        },
+        "sw-settings-seo": {
+            "file": "module/sw-settings-seo/module",
+            "visibility": "public"
+        },
+        "sw-settings-services": {
+            "file": "module/sw-settings-services/module",
+            "visibility": "private"
+        },
+        "sw-settings-shipping": {
+            "file": "module/sw-settings-shipping/module",
+            "visibility": "public"
+        },
+        "sw-settings-shopware-updates": {
+            "file": "module/sw-settings-shopware-updates/module",
+            "visibility": "private"
+        },
+        "sw-settings-sitemap": {
+            "file": "module/sw-settings-sitemap/module",
+            "visibility": "public"
+        },
+        "sw-settings-snippet": {
+            "file": "module/sw-settings-snippet/module",
+            "visibility": "public"
+        },
+        "sw-settings-state-machine": {
+            "file": "module/sw-settings-state-machine/module",
+            "visibility": "public"
+        },
+        "sw-settings-store": {
+            "file": "module/sw-settings-store/module",
+            "visibility": "private"
+        },
+        "sw-settings-tag": {
+            "file": "module/sw-settings-tag/module",
+            "visibility": "public"
+        },
+        "sw-settings-tax": {
+            "file": "module/sw-settings-tax/module",
+            "visibility": "public"
+        },
+        "sw-settings-units": {
+            "file": "module/sw-settings-units/module",
+            "visibility": "public"
+        },
+        "sw-settings-usage-data": {
+            "file": "module/sw-settings-usage-data/module",
+            "visibility": "private"
+        },
+        "sw-settings-webhook": {
+            "file": "module/sw-settings-webhook/module",
+            "visibility": "private"
+        },
+        "sw-sso-error": {
+            "file": "module/sw-sso-error/module",
+            "visibility": "private"
+        },
+        "sw-users-permissions": {
+            "file": "module/sw-users-permissions/module",
+            "visibility": "public"
+        }
+    },
     "positionIdentifiers": {
         "`sw-generic-custom-entity-detail-tab-${card.name}`": [
             "sw-generic-custom-entity-detail"
@@ -20880,6 +21166,859 @@
         "sw-users-permissions-user-detail__user": [
             "sw-users-permissions-user-create",
             "sw-users-permissions-user-detail"
+        ]
+    },
+    "routes": {
+        "sw.bulk.edit.customer": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.customer.save": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.customer.save.confirm": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.customer.save.error": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.customer.save.process": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.customer.save.success": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.order": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.order.save": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.order.save.confirm": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.order.save.error": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.order.save.process": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.order.save.success": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.product": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.product.save": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.product.save.confirm": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.product.save.error": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.product.save.process": [
+            "sw-bulk-edit"
+        ],
+        "sw.bulk.edit.product.save.success": [
+            "sw-bulk-edit"
+        ],
+        "sw.category.detail": [
+            "sw-category"
+        ],
+        "sw.category.detail.base": [
+            "sw-category"
+        ],
+        "sw.category.detail.cms": [
+            "sw-category"
+        ],
+        "sw.category.detail.customEntity": [
+            "sw-category"
+        ],
+        "sw.category.detail.products": [
+            "sw-category"
+        ],
+        "sw.category.detail.seo": [
+            "sw-category"
+        ],
+        "sw.category.index": [
+            "sw-category"
+        ],
+        "sw.category.landingPageDetail": [
+            "sw-category"
+        ],
+        "sw.category.landingPageDetail.base": [
+            "sw-category"
+        ],
+        "sw.category.landingPageDetail.cms": [
+            "sw-category"
+        ],
+        "sw.cms.create": [
+            "sw-cms"
+        ],
+        "sw.cms.detail": [
+            "sw-cms"
+        ],
+        "sw.cms.index": [
+            "sw-cms"
+        ],
+        "sw.custom.entity.create": [
+            "sw-custom-entity"
+        ],
+        "sw.custom.entity.detail": [
+            "sw-custom-entity"
+        ],
+        "sw.custom.entity.index": [
+            "sw-custom-entity"
+        ],
+        "sw.customer.create": [
+            "sw-customer"
+        ],
+        "sw.customer.detail": [
+            "sw-customer"
+        ],
+        "sw.customer.detail.addresses": [
+            "sw-customer"
+        ],
+        "sw.customer.detail.base": [
+            "sw-customer"
+        ],
+        "sw.customer.detail.order": [
+            "sw-customer"
+        ],
+        "sw.customer.index": [
+            "sw-customer"
+        ],
+        "sw.dashboard.index": [
+            "sw-dashboard"
+        ],
+        "sw.extension.config": [
+            "sw-extension"
+        ],
+        "sw.extension.module": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.account": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.listing": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.listing.app": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.listing.theme": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.recommendation": [
+            "sw-extension"
+        ],
+        "sw.extension.sdk.index": [
+            "sw-extension-sdk"
+        ],
+        "sw.extension.store": [
+            "sw-extension"
+        ],
+        "sw.extension.store.landing-page": [
+            "sw-extension"
+        ],
+        "sw.first.run.wizard.index": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.data-import": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.defaults": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.finish": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer.local": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer.selection": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer.smtp": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal.credentials": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal.info": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal.install": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.plugins": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.shopware": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.shopware.account": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.shopware.domain": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.store": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.welcome": [
+            "sw-first-run-wizard"
+        ],
+        "sw.flow.create": [
+            "sw-flow"
+        ],
+        "sw.flow.create.flow": [
+            "sw-flow"
+        ],
+        "sw.flow.create.general": [
+            "sw-flow"
+        ],
+        "sw.flow.detail": [
+            "sw-flow"
+        ],
+        "sw.flow.detail.flow": [
+            "sw-flow"
+        ],
+        "sw.flow.detail.general": [
+            "sw-flow"
+        ],
+        "sw.flow.index": [
+            "sw-flow"
+        ],
+        "sw.flow.index.flows": [
+            "sw-flow"
+        ],
+        "sw.flow.index.templates": [
+            "sw-flow"
+        ],
+        "sw.import.export.index": [
+            "sw-import-export"
+        ],
+        "sw.import.export.index.export": [
+            "sw-import-export"
+        ],
+        "sw.import.export.index.import": [
+            "sw-import-export"
+        ],
+        "sw.import.export.index.profiles": [
+            "sw-import-export"
+        ],
+        "sw.inactivity.login.index": [
+            "sw-inactivity-login"
+        ],
+        "sw.integration.index": [
+            "sw-integration"
+        ],
+        "sw.landing.page.index": [
+            "sw-landing-page"
+        ],
+        "sw.login.index": [
+            "sw-login"
+        ],
+        "sw.login.index.login": [
+            "sw-login"
+        ],
+        "sw.login.index.recovery": [
+            "sw-login"
+        ],
+        "sw.login.index.recoveryInfo": [
+            "sw-login"
+        ],
+        "sw.login.index.userRecovery": [
+            "sw-login"
+        ],
+        "sw.mail.template.create": [
+            "sw-mail-template"
+        ],
+        "sw.mail.template.create_head_foot": [
+            "sw-mail-template"
+        ],
+        "sw.mail.template.detail": [
+            "sw-mail-template"
+        ],
+        "sw.mail.template.detail_head_foot": [
+            "sw-mail-template"
+        ],
+        "sw.mail.template.index": [
+            "sw-mail-template"
+        ],
+        "sw.mail.template.index.header_footer": [
+            "sw-mail-template"
+        ],
+        "sw.mail.template.index.templates": [
+            "sw-mail-template"
+        ],
+        "sw.manufacturer.create": [
+            "sw-manufacturer"
+        ],
+        "sw.manufacturer.detail": [
+            "sw-manufacturer"
+        ],
+        "sw.manufacturer.index": [
+            "sw-manufacturer"
+        ],
+        "sw.media.index": [
+            "sw-media"
+        ],
+        "sw.newsletter.recipient.detail": [
+            "sw-newsletter-recipient"
+        ],
+        "sw.newsletter.recipient.index": [
+            "sw-newsletter-recipient"
+        ],
+        "sw.oauth.authorize.index": [
+            "sw-oauth-authorize"
+        ],
+        "sw.order.create": [
+            "sw-order"
+        ],
+        "sw.order.create.details": [
+            "sw-order"
+        ],
+        "sw.order.create.general": [
+            "sw-order"
+        ],
+        "sw.order.create.initial": [
+            "sw-order"
+        ],
+        "sw.order.detail": [
+            "sw-order"
+        ],
+        "sw.order.detail.details": [
+            "sw-order"
+        ],
+        "sw.order.detail.documents": [
+            "sw-order"
+        ],
+        "sw.order.detail.general": [
+            "sw-order"
+        ],
+        "sw.order.index": [
+            "sw-order"
+        ],
+        "sw.payments.index": [
+            "sw-payments"
+        ],
+        "sw.privilege.error.index": [
+            "sw-privilege-error"
+        ],
+        "sw.product.create": [
+            "sw-product"
+        ],
+        "sw.product.create.base": [
+            "sw-product"
+        ],
+        "sw.product.detail": [
+            "sw-product"
+        ],
+        "sw.product.detail.base": [
+            "sw-product"
+        ],
+        "sw.product.detail.crossSelling": [
+            "sw-product"
+        ],
+        "sw.product.detail.layout": [
+            "sw-product"
+        ],
+        "sw.product.detail.prices": [
+            "sw-product"
+        ],
+        "sw.product.detail.reviews": [
+            "sw-product"
+        ],
+        "sw.product.detail.seo": [
+            "sw-product"
+        ],
+        "sw.product.detail.specifications": [
+            "sw-product"
+        ],
+        "sw.product.detail.variants": [
+            "sw-product"
+        ],
+        "sw.product.index": [
+            "sw-product"
+        ],
+        "sw.product.stream.create": [
+            "sw-product-stream"
+        ],
+        "sw.product.stream.detail": [
+            "sw-product-stream"
+        ],
+        "sw.product.stream.index": [
+            "sw-product-stream"
+        ],
+        "sw.profile.index": [
+            "sw-profile"
+        ],
+        "sw.profile.index.general": [
+            "sw-profile"
+        ],
+        "sw.profile.index.privacyPreferences": [
+            "sw-profile"
+        ],
+        "sw.profile.index.searchPreferences": [
+            "sw-profile"
+        ],
+        "sw.promotion.v2.create": [
+            "sw-promotion-v2"
+        ],
+        "sw.promotion.v2.create.base": [
+            "sw-promotion-v2"
+        ],
+        "sw.promotion.v2.detail": [
+            "sw-promotion-v2"
+        ],
+        "sw.promotion.v2.detail.base": [
+            "sw-promotion-v2"
+        ],
+        "sw.promotion.v2.detail.conditions": [
+            "sw-promotion-v2"
+        ],
+        "sw.promotion.v2.detail.discounts": [
+            "sw-promotion-v2"
+        ],
+        "sw.promotion.v2.index": [
+            "sw-promotion-v2"
+        ],
+        "sw.property.create": [
+            "sw-property"
+        ],
+        "sw.property.detail": [
+            "sw-property"
+        ],
+        "sw.property.index": [
+            "sw-property"
+        ],
+        "sw.property.option": [
+            "sw-property"
+        ],
+        "sw.review.detail": [
+            "sw-review"
+        ],
+        "sw.review.index": [
+            "sw-review"
+        ],
+        "sw.sales.channel.create": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.create.base": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.agenticCommerceIntegration": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.agenticFile": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.agenticFiles": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.analytics": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.base": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.productComparison": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.productExportInsights": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.detail.products": [
+            "sw-sales-channel"
+        ],
+        "sw.sales.channel.list": [
+            "sw-sales-channel"
+        ],
+        "sw.settings.basic.information.index": [
+            "sw-settings-basic-information"
+        ],
+        "sw.settings.cache.index": [
+            "sw-settings-cache"
+        ],
+        "sw.settings.cart.index": [
+            "sw-settings-cart"
+        ],
+        "sw.settings.country.create": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.create.address-handling": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.create.general": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.create.state": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.detail": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.detail.address-handling": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.detail.general": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.detail.state": [
+            "sw-settings-country"
+        ],
+        "sw.settings.country.index": [
+            "sw-settings-country"
+        ],
+        "sw.settings.currency.create": [
+            "sw-settings-currency"
+        ],
+        "sw.settings.currency.detail": [
+            "sw-settings-currency"
+        ],
+        "sw.settings.currency.index": [
+            "sw-settings-currency"
+        ],
+        "sw.settings.custom.field.create": [
+            "sw-settings-custom-field"
+        ],
+        "sw.settings.custom.field.detail": [
+            "sw-settings-custom-field"
+        ],
+        "sw.settings.custom.field.index": [
+            "sw-settings-custom-field"
+        ],
+        "sw.settings.customer.group.create": [
+            "sw-settings-customer-group"
+        ],
+        "sw.settings.customer.group.detail": [
+            "sw-settings-customer-group"
+        ],
+        "sw.settings.customer.group.index": [
+            "sw-settings-customer-group"
+        ],
+        "sw.settings.delivery.time.create": [
+            "sw-settings-delivery-time"
+        ],
+        "sw.settings.delivery.time.detail": [
+            "sw-settings-delivery-time"
+        ],
+        "sw.settings.delivery.time.index": [
+            "sw-settings-delivery-time"
+        ],
+        "sw.settings.document.create": [
+            "sw-settings-document"
+        ],
+        "sw.settings.document.detail": [
+            "sw-settings-document"
+        ],
+        "sw.settings.document.index": [
+            "sw-settings-document"
+        ],
+        "sw.settings.index": [
+            "sw-settings"
+        ],
+        "sw.settings.index.plugins": [
+            "sw-settings"
+        ],
+        "sw.settings.index.shop": [
+            "sw-settings"
+        ],
+        "sw.settings.index.system": [
+            "sw-settings"
+        ],
+        "sw.settings.language.create": [
+            "sw-settings-language"
+        ],
+        "sw.settings.language.detail": [
+            "sw-settings-language"
+        ],
+        "sw.settings.language.index": [
+            "sw-settings-language"
+        ],
+        "sw.settings.listing.create": [
+            "sw-settings-listing"
+        ],
+        "sw.settings.listing.edit": [
+            "sw-settings-listing"
+        ],
+        "sw.settings.listing.index": [
+            "sw-settings-listing"
+        ],
+        "sw.settings.logging.index": [
+            "sw-settings-logging"
+        ],
+        "sw.settings.login.registration.index": [
+            "sw-settings-login-registration"
+        ],
+        "sw.settings.mailer.index": [
+            "sw-settings-mailer"
+        ],
+        "sw.settings.measurement.index": [
+            "sw-settings-measurement"
+        ],
+        "sw.settings.media.index": [
+            "sw-settings-media"
+        ],
+        "sw.settings.message.stats.index": [
+            "sw-settings-message-stats"
+        ],
+        "sw.settings.newsletter.index": [
+            "sw-settings-newsletter"
+        ],
+        "sw.settings.number.range.create": [
+            "sw-settings-number-range"
+        ],
+        "sw.settings.number.range.detail": [
+            "sw-settings-number-range"
+        ],
+        "sw.settings.number.range.index": [
+            "sw-settings-number-range"
+        ],
+        "sw.settings.payment.create": [
+            "sw-settings-payment"
+        ],
+        "sw.settings.payment.detail": [
+            "sw-settings-payment"
+        ],
+        "sw.settings.payment.overview": [
+            "sw-settings-payment"
+        ],
+        "sw.settings.product.feature.sets.create": [
+            "sw-settings-product-feature-sets"
+        ],
+        "sw.settings.product.feature.sets.detail": [
+            "sw-settings-product-feature-sets"
+        ],
+        "sw.settings.product.feature.sets.index": [
+            "sw-settings-product-feature-sets"
+        ],
+        "sw.settings.rule.create": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.create.base": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.detail": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.detail.assignments": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.detail.base": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.index": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.salutation.create": [
+            "sw-settings-salutation"
+        ],
+        "sw.settings.salutation.detail": [
+            "sw-settings-salutation"
+        ],
+        "sw.settings.salutation.index": [
+            "sw-settings-salutation"
+        ],
+        "sw.settings.search.index": [
+            "sw-settings-search"
+        ],
+        "sw.settings.search.index.general": [
+            "sw-settings-search"
+        ],
+        "sw.settings.search.index.liveSearch": [
+            "sw-settings-search"
+        ],
+        "sw.settings.seo.index": [
+            "sw-settings-seo"
+        ],
+        "sw.settings.services.index": [
+            "sw-settings-services"
+        ],
+        "sw.settings.shipping.create": [
+            "sw-settings-shipping"
+        ],
+        "sw.settings.shipping.detail": [
+            "sw-settings-shipping"
+        ],
+        "sw.settings.shipping.index": [
+            "sw-settings-shipping"
+        ],
+        "sw.settings.shopware.updates.wizard": [
+            "sw-settings-shopware-updates"
+        ],
+        "sw.settings.sitemap.index": [
+            "sw-settings-sitemap"
+        ],
+        "sw.settings.snippet.create": [
+            "sw-settings-snippet"
+        ],
+        "sw.settings.snippet.detail": [
+            "sw-settings-snippet"
+        ],
+        "sw.settings.snippet.index": [
+            "sw-settings-snippet"
+        ],
+        "sw.settings.snippet.list": [
+            "sw-settings-snippet"
+        ],
+        "sw.settings.state.machine.detail": [
+            "sw-settings-state-machine"
+        ],
+        "sw.settings.state.machine.index": [
+            "sw-settings-state-machine"
+        ],
+        "sw.settings.store.index": [
+            "sw-settings-store"
+        ],
+        "sw.settings.tag.index": [
+            "sw-settings-tag"
+        ],
+        "sw.settings.tax.create": [
+            "sw-settings-tax"
+        ],
+        "sw.settings.tax.detail": [
+            "sw-settings-tax"
+        ],
+        "sw.settings.tax.index": [
+            "sw-settings-tax"
+        ],
+        "sw.settings.tax.tax_provider.detail": [
+            "sw-settings-tax"
+        ],
+        "sw.settings.units.create": [
+            "sw-settings-units"
+        ],
+        "sw.settings.units.detail": [
+            "sw-settings-units"
+        ],
+        "sw.settings.units.index": [
+            "sw-settings-units"
+        ],
+        "sw.settings.usage.data.index": [
+            "sw-settings-usage-data"
+        ],
+        "sw.settings.usage.data.index.general": [
+            "sw-settings-usage-data"
+        ],
+        "sw.settings.webhook.index": [
+            "sw-settings-webhook"
+        ],
+        "sw.sso.error.index": [
+            "sw-sso-error"
+        ],
+        "sw.users.permissions.index": [
+            "sw-users-permissions"
+        ],
+        "sw.users.permissions.role.detail": [
+            "sw-users-permissions"
+        ],
+        "sw.users.permissions.role.detail.detailed-privileges": [
+            "sw-users-permissions"
+        ],
+        "sw.users.permissions.role.detail.general": [
+            "sw-users-permissions"
+        ],
+        "sw.users.permissions.user.create": [
+            "sw-users-permissions"
+        ],
+        "sw.users.permissions.user.detail": [
+            "sw-users-permissions"
+        ],
+        "sw.users.permissions.user.sso.detail": [
+            "sw-users-permissions"
+        ]
+    },
+    "navigation": {
+        "sw-automation": [
+            "sw-settings-rule"
+        ],
+        "sw-catalogue": [
+            "sw-product"
+        ],
+        "sw-category": [
+            "sw-category"
+        ],
+        "sw-cms": [
+            "sw-cms"
+        ],
+        "sw-content": [
+            "sw-cms"
+        ],
+        "sw-customer": [
+            "sw-customer"
+        ],
+        "sw-dashboard": [
+            "sw-dashboard"
+        ],
+        "sw-extension": [
+            "sw-extension"
+        ],
+        "sw-extension-my-extensions": [
+            "sw-extension"
+        ],
+        "sw-extension-sdk": [
+            "sw-extension-sdk"
+        ],
+        "sw-extension-store": [
+            "sw-extension"
+        ],
+        "sw-flow": [
+            "sw-flow"
+        ],
+        "sw-manufacturer": [
+            "sw-manufacturer"
+        ],
+        "sw-marketing": [
+            "sw-promotion-v2"
+        ],
+        "sw-media": [
+            "sw-media"
+        ],
+        "sw-newsletter-recipient": [
+            "sw-newsletter-recipient"
+        ],
+        "sw-order": [
+            "sw-order"
+        ],
+        "sw-payments": [
+            "sw-payments"
+        ],
+        "sw-product": [
+            "sw-product"
+        ],
+        "sw-product-stream": [
+            "sw-product-stream"
+        ],
+        "sw-promotion-v2": [
+            "sw-promotion-v2"
+        ],
+        "sw-property": [
+            "sw-property"
+        ],
+        "sw-review": [
+            "sw-review"
+        ],
+        "sw-settings": [
+            "sw-settings"
+        ],
+        "sw-settings-rule": [
+            "sw-settings-rule"
         ]
     }
 }

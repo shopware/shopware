@@ -40,6 +40,26 @@ shopware:
 Plugins can ship the option in their own `Resources/config/packages/*.yaml`; the lists of all files are merged.
 The tables Shopware itself manages without the DAL, for example `cart` or `messenger_messages`, are now in the same list in Shopware's own `shopware.yaml`, so a project or plugin list adds to them and does not replace them.
 
+### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
+
+`dal:migration:create` has three new options:
+
+- `--plugin` (`-p`) takes a plugin name, or a unique prefix of it, instead of `--bundle` and `--namespace`, like `database:create-migration`.
+- `--auto-translation` also creates migrations for the translation definitions of the given entities.
+- `--auto-mapping` also creates migrations for the mapping definitions of their many-to-many associations.
+
+The additional migrations get later timestamps, so they run after the tables they reference.
+Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
+
+```bash
+bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
+```
+
+### Extension field classes in migration generation
+
+`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
+Such fields now use the column type of their closest registered parent, so the command generates the migration.
+
 ### Check a criteria for any filter type by field
 
 `Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.
@@ -116,6 +136,12 @@ Reindexing or updating media shared by many products uses bounded batches to red
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
+### Covering index for media ID scans
+
+The migration adds a secondary index on `media(id)` for DAL indexing jobs.
+Allow time and disk space for the online index build on large catalogs.
+For non-versioned entities iterated by a single UUID `id`, extensions can pass the name of an ID-only secondary index to `new PrimaryKey(iterationIndex: 'idx_example_id')`.
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
@@ -137,6 +163,14 @@ Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL med
 The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
 During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
 On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
+
+### UUID cursor pagination for entity indexing
+
+With either the `v6.8.0.0` or `PERFORMANCE_TWEAKS` feature flag enabled, indexing iterators use UUID cursors for entities whose only primary key is `id`, avoiding increasing row offsets during large rebuilds such as the Administration media search index.
+This becomes the default in Shopware 6.8.
+Extensions consuming `IterableQuery::getOffset()` or entity indexing messages must treat the offset as an opaque cursor that can contain a hex UUID string as well as an integer.
+Previously queued row-offset cursors remain supported.
+Update all indexing workers before starting new indexing runs that produce UUID cursors.
 
 ### Search config cache is kept per language
 
@@ -528,6 +562,11 @@ The warning about it is only logged in development builds.
 Overrides of these tabs that read the prop get its default `false`.
 The prop is removed in 6.8 without replacement.
 
+### Vite 8 follows the 6.8 major flag
+
+Enabling `V6_8_0_0=1` also activates the Vite 8 toolchain for Administration and extension builds.
+Set `ADMIN_VITE_8=0` explicitly to keep using Vite 6 while testing other 6.8 changes.
+
 ### `createdComponent()` and `updateCriteria()` of the customer list stay
 
 The methods `createdComponent()` and `updateCriteria()` of `sw-customer-list` are no longer deprecated and stay in 6.8.
@@ -609,6 +648,10 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
+
+### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
+
+The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
 
 ## Storefront
 

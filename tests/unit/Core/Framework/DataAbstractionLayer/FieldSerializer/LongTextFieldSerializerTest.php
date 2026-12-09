@@ -23,7 +23,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -107,51 +110,47 @@ class LongTextFieldSerializerTest extends TestCase
     /**
      * @param list<Flag> $flags
      */
-    #[DataProvider('validationProvider')]
-    public function testEncodeValidatesRequiredAndEmptyValues(bool|string|null $input, ?string $expected, bool $expectError, array $flags = []): void
+    #[DataProvider('acceptedValueProvider')]
+    public function testEncodeAcceptsTheValue(?string $input, ?string $expected, array $flags = []): void
     {
-        $field = new LongTextField('long_text', 'longText');
-        $field->addFlags(...$flags);
-        $keyPair = new KeyValuePair('longText', $input, false);
-        $bag = new WriteParameterBag(
-            new ProductDefinition(),
-            WriteContext::createFromContext(Context::createDefaultContext()),
-            '',
-            new WriteCommandQueue()
-        );
-
-        try {
-            $result = iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), $keyPair, $bag));
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertTrue($expectError);
-            static::assertSame('/longText', $exception->getViolations()->get(0)->getPropertyPath());
-
-            return;
-        }
-
-        static::assertFalse($expectError);
-        static::assertSame(['long_text' => $expected], $result);
+        static::assertSame(['long_text' => $expected], $this->encode($input, $flags));
     }
 
     /**
-     * @return iterable<string, array{bool|string|null, ?string, bool, 3?: list<Flag>}>
+     * @return \Generator<string, array{?string, ?string, 2?: list<Flag>}>
      */
-    public static function validationProvider(): iterable
+    public static function acceptedValueProvider(): \Generator
     {
-        yield 'required HTML-only content throws after tag stripping' => ['<test>', null, true, [new Required()]];
-        yield 'required null content throws' => [null, null, true, [new Required()]];
-        yield 'required empty content throws' => ['', null, true, [new Required()]];
-        yield 'wrong type throws' => [true, null, true, [new Required()]];
-        yield 'required and allow empty throws with null' => [null, null, true, [new Required(), new AllowEmptyString()]];
-        yield 'string values are passed through' => ['test12-B', 'test12-B', false, [new Required()]];
-        yield 'null is allowed without required flag' => [null, null, false];
-        yield 'sanitation can be turned off' => ['<test>', '<test>', false, [new Required(), new AllowHtml(false)]];
-        yield 'empty string is treated as null without allow empty flag' => ['', null, false];
-        yield 'empty string is passed through with allow empty flag' => ['', '', false, [new AllowEmptyString()]];
-        yield 'empty string is allowed with required and allow empty flags' => ['', '', false, [new Required(), new AllowEmptyString()]];
-        yield 'HTML content is sanitized' => ['<script></script>test12-B', 'test12-B', false, [new Required(), new AllowHtml()]];
-        yield 'a "<" that does not start a tag survives on a plain text field' => ['I <3 Kisses', 'I <3 Kisses', false, [new Required()]];
-        yield 'a "<" that does not start a tag survives across line breaks' => ["line one\nI <3 line two", "line one\nI <3 line two", false, [new Required()]];
+        yield 'string values are passed through' => ['test12-B', 'test12-B', [new Required()]];
+        yield 'null is allowed without required flag' => [null, null];
+        yield 'sanitation can be turned off' => ['<test>', '<test>', [new Required(), new AllowHtml(false)]];
+        yield 'empty string is treated as null without allow empty flag' => ['', null];
+        yield 'empty string is passed through with allow empty flag' => ['', '', [new AllowEmptyString()]];
+        yield 'empty string is allowed with required and allow empty flags' => ['', '', [new Required(), new AllowEmptyString()]];
+        yield 'HTML content is sanitized' => ['<script></script>test12-B', 'test12-B', [new Required(), new AllowHtml()]];
+        yield 'a "<" that does not start a tag survives on a plain text field' => ['I <3 Kisses', 'I <3 Kisses', [new Required()]];
+        yield 'a "<" that does not start a tag survives across line breaks' => ["line one\nI <3 line two", "line one\nI <3 line two", [new Required()]];
+    }
+
+    /**
+     * @param list<Flag> $flags
+     */
+    #[DataProvider('rejectedValueProvider')]
+    public function testEncodeRejectsTheValue(bool|string|null $input, string $expectedCode, array $flags): void
+    {
+        WriteViolations::assertRejectedAt(['/longText' => $expectedCode], fn () => $this->encode($input, $flags));
+    }
+
+    /**
+     * @return \Generator<string, array{bool|string|null, string, list<Flag>}>
+     */
+    public static function rejectedValueProvider(): \Generator
+    {
+        yield 'required HTML-only content after tag stripping' => ['<test>', NotBlank::IS_BLANK_ERROR, [new Required()]];
+        yield 'required null content' => [null, NotBlank::IS_BLANK_ERROR, [new Required()]];
+        yield 'required empty content' => ['', NotBlank::IS_BLANK_ERROR, [new Required()]];
+        yield 'wrong type' => [true, Type::INVALID_TYPE_ERROR, [new Required()]];
+        yield 'required and allow empty with null' => [null, NotNull::IS_NULL_ERROR, [new Required(), new AllowEmptyString()]];
     }
 
     public function testDecodeThrowExceptionOnWrongField(): void
@@ -189,6 +188,25 @@ class LongTextFieldSerializerTest extends TestCase
             'value' => 'Some text',
             'expectResult' => 'Some text',
         ];
+    }
+
+    /**
+     * @param list<Flag> $flags
+     *
+     * @return array<string, mixed>
+     */
+    private function encode(bool|string|null $input, array $flags): array
+    {
+        $field = new LongTextField('long_text', 'longText');
+        $field->addFlags(...$flags);
+        $bag = new WriteParameterBag(
+            new ProductDefinition(),
+            WriteContext::createFromContext(Context::createDefaultContext()),
+            '',
+            new WriteCommandQueue()
+        );
+
+        return iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), new KeyValuePair('longText', $input, false), $bag));
     }
 
     /**

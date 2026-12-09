@@ -623,9 +623,9 @@ class ImportExport
     }
 
     /**
-     * @param array<int|string, mixed> $data
+     * @param array<string, mixed> $data
      *
-     * @return array<int|string, mixed>
+     * @return array<string, mixed>
      */
     private function ensurePrimaryKeys(array $data): array
     {

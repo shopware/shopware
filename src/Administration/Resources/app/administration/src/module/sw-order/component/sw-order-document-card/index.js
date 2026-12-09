@@ -480,11 +480,22 @@ export default {
         },
 
         getDocumentFileFormats(document) {
-            const v2Formats = (document.documentFiles ?? []).map((documentFile) => documentFile.documentFormat);
+            const documentFiles = document.documentFiles ?? [];
+            const v2Formats = documentFiles.map((documentFile) => documentFile.documentFormat);
+            const v2MediaIds = documentFiles.map((documentFile) => documentFile.mediaId).filter((mediaId) => mediaId);
+
             const legacyFormats = [
-                document.documentMediaFile?.fileExtension,
-                document.documentA11yMediaFile?.fileExtension,
-            ].filter((fileType) => fileType);
+                {
+                    mediaId: document.documentMediaFileId ?? document.documentMediaFile?.id,
+                    fileType: document.documentMediaFile?.fileExtension,
+                },
+                {
+                    mediaId: document.documentA11yMediaFileId ?? document.documentA11yMediaFile?.id,
+                    fileType: document.documentA11yMediaFile?.fileExtension,
+                },
+            ]
+                .filter(({ mediaId, fileType }) => fileType && !v2MediaIds.includes(mediaId))
+                .map(({ fileType }) => fileType);
 
             return [...new Set([...v2Formats, ...legacyFormats])];
         },
@@ -658,10 +669,11 @@ export default {
                 params.documentComment,
                 params.deliveryDate,
                 referencedDocumentId,
+                params.orderDeliveryId,
             );
         },
 
-        previewDocumentV2(params, fileType) {
+        previewDocumentV2(params, fileType, referencedDocumentId) {
             return this.documentV2ApiService.previewDocument(
                 this.order.id,
                 this.currentDocumentType.technicalName,
@@ -669,6 +681,9 @@ export default {
                 params.documentNumber,
                 params.documentDate,
                 params.documentComment,
+                referencedDocumentId,
+                params.deliveryDate,
+                params.orderDeliveryId,
             );
         },
 
@@ -831,11 +846,11 @@ export default {
             this.isLoadingDocument = false;
         },
 
-        onPreview(params, fileType) {
+        onPreview(params, fileType, referencedDocumentId = null) {
             this.isLoadingPreview = true;
 
             if (this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
-                return this.previewDocumentV2(params, fileType)
+                return this.previewDocumentV2(params, fileType, referencedDocumentId)
                     .then((documentFileResponse) => {
                         const link = document.createElement('a');
                         link.href = URL.createObjectURL(documentFileResponse.file);

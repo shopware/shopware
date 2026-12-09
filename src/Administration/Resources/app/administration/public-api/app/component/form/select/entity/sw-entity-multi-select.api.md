@@ -65,6 +65,7 @@ data
   currentCollection: any  [private]
   isAdvancedSelectionModalVisible: any  [private]
   isLoading: any  [private]
+  latestRequestId: any  [private]
   limit: any  [private]
   resultCollection: any  [private]
   searchCriteria: any  [private]

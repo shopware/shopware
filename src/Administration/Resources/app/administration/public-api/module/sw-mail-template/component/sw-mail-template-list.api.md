@@ -46,4 +46,9 @@ blocks
     sw_mail_template_list_grid_empty_state
       sw_mail_template_list_grid_empty_state_button
     sw_mail_template_list_grid_empty_state_icon  [after v-if] [deprecated tag:v6.8.0]
+
+position-ids
+  sw-mail-template-list  card  host=mt-card  block=sw_mail_template_list_grid
+  sw-mail-template-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_list_grid
+  sw-mail-template-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_list_grid
 ```

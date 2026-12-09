@@ -180,8 +180,8 @@ class ProductCategoryDenormalizer
         }
 
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(product_id)), LOWER(HEX(category_id)) as category_id FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version',
-            ['ids' => Uuid::fromHexToBytesList(array_map(strval(...), $productIds)), 'version' => $versionId],
+            'SELECT LOWER(HEX(product_id)), LOWER(HEX(category_id)) as category_id FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version AND category_version_id = :live',
+            ['ids' => Uuid::fromHexToBytesList(array_map(strval(...), $productIds)), 'version' => $versionId, 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY]
         );
 
@@ -221,20 +221,28 @@ class ProductCategoryDenormalizer
     }
 
     /**
-     * `category_version_id` is intentionally not constrained: the inserts always write the live
-     * category version, so matching it against `$versionId` would never delete anything in a non
-     * live version context.
+     * Categories removed from the same products, like the old ancestors of a moved category, share one statement per chunk.
+     * The rows always reference the live category version, also in a non live version context.
      *
      * @param array<string, list<string>> $productIdsByDeletedCategory
      */
     private function deleteTree(array $productIdsByDeletedCategory, string $versionId): void
     {
+        $groups = [];
         foreach ($productIdsByDeletedCategory as $categoryId => $productIds) {
-            foreach (array_chunk($productIds, 250) as $chunk) {
+            $key = implode('', $productIds);
+            $groups[$key]['productIds'] = $productIds;
+            $groups[$key]['categoryIds'][] = Uuid::fromHexToBytes($categoryId);
+        }
+
+        $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+
+        foreach ($groups as $group) {
+            foreach (array_chunk($group['productIds'], 250) as $chunk) {
                 $this->connection->executeStatement(
-                    'DELETE FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version AND category_id = :category',
-                    ['ids' => $chunk, 'version' => $versionId, 'category' => Uuid::fromHexToBytes($categoryId)],
-                    ['ids' => ArrayParameterType::BINARY]
+                    'DELETE FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version AND category_id IN (:categories) AND category_version_id = :live',
+                    ['ids' => $chunk, 'version' => $versionId, 'categories' => $group['categoryIds'], 'live' => $liveVersionId],
+                    ['ids' => ArrayParameterType::BINARY, 'categories' => ArrayParameterType::BINARY]
                 );
             }
         }

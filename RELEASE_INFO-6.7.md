@@ -202,16 +202,17 @@ For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
 - Their ZUGFeRD and XRechnung XML uses VAT category `K` with the exemption reason code `VATEX-EU-IC` and the text "Intra-community supply", and contains the customer's VAT ID and the delivery address, also with the *"intra-Community delivery" label* setting off.
   The XML keeps VAT category `Z` as before if the document settings have no *VAT-ID*, if none of the VAT IDs saved on the order is a VAT ID of an EU member state with its country code in front, or if the shipping address has no zip code.
 
-*Tax-free (B2C)* is unaffected.
+*Tax-free (B2C)* is unaffected, except that a private customer's cart whose products are all digital reads it from the billing country.
 
 Digital products are not physically shipped.
-For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address of a business customer instead of the shipping address, if the shop owner's country is in the EU.
+For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address instead of the shipping address, if the shop owner's country is in the EU.
 A custom line item counts like a product: unless its `productType` payload is `digital`, it is shipped and the cart keeps the shipping address.
-Such a cart is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country, also if that country is outside the EU or has *Tax-free (B2B)* disabled.
+Such a cart of a business customer is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country, also if that country is outside the EU or has *Tax-free (B2B)* disabled.
+Such a cart of a private customer is taxed with the tax rules and the *Tax-free (B2C)* setting of the billing country.
 A tax-free shipping address never exempts it, because the order has no shipping address a document could state.
-All other carts keep the shipping address, also those of private customers.
+All other carts keep the shipping address.
 The order recalculation in the Administration decides such orders by the order's billing address.
-Invoices, cancellation invoices and credit notes of such an order print the note "Reverse charge" (German "Steuerschuldnerschaft des Leistungsempfängers") and the customer's VAT ID instead of the intra-community delivery note, if the cart exempted the order for an EU billing country.
+Invoices, cancellation invoices and credit notes of such an order of a business customer print the note "Reverse charge" (German "Steuerschuldnerschaft des Leistungsempfängers") and the customer's VAT ID instead of the intra-community delivery note, if the cart exempted the order for an EU billing country.
 The VAT ID is printed even with *Display customer VAT ID* off.
 The *"intra-Community delivery" label* document setting switches both notes.
 The ZUGFeRD and XRechnung XML of these documents uses VAT category `AE` with the exemption reason code `VATEX-EU-AE` and the text "Reverse charge", and contains the customer's VAT ID, also with the *"intra-Community delivery" label* setting off.
@@ -224,7 +225,6 @@ Limitations:
 - A VAT ID of the shop owner's country wins over every other VAT ID of the customer, because an order does not record which VAT ID the customer used.
 - The ZUGFeRD and XRechnung XML of tax-free orders that are neither intra-community deliveries nor reverse-charge orders of digital products, for example orders to third countries or of tax-free customer groups, keeps VAT category `Z`.
 - Apart from the billing address, digital products follow the same rules as goods.
-  The separate EU rules for them, for example for private customers in other member states, are not implemented yet.
 - A cart with physical and digital products is decided by the shipping address.
 - Product prices outside the cart, for example in listings and on detail pages, use the shipping address for digital products as well.
 
@@ -249,7 +249,7 @@ For extension developers:
 
   Both carry the sales channel id, the `taxCountry`, the customer and, for documents, the order.
   The `taxCountry` is the delivery country.
-  When a business customer's billing address is not the shipping address, both events are dispatched once more with the billing country as `taxCountry`.
+  When a customer's billing address is not the shipping address, `ResolveDispatchCountryExtension` is dispatched once more with the billing country as `taxCountry`, for a business customer `ResolveVatIdsExtension` as well.
   Only a cart whose products are all digital uses that result.
   Documents of a business customer's order whose products are all digital dispatch them with the order's billing country.
   The tax rules are fixed when the sales channel context is built, before there is a cart, so the cart content cannot decide the dispatch country.

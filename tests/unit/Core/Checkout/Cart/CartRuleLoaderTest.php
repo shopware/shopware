@@ -347,6 +347,47 @@ class CartRuleLoaderTest extends TestCase
         yield 'a new digital product switches once its type is known' => [new LineItem('e-book', LineItem::PRODUCT_LINE_ITEM_TYPE), ProductDefinition::TYPE_DIGITAL];
     }
 
+    #[DataProvider('billingTaxStateProvider')]
+    public function testTheBillingCountryDecidesTheTaxStateForTheAccountType(string $accountType, bool $customerTaxFree, bool $companyTaxFree, string $expectedTaxState): void
+    {
+        $context = $this->createContextWithBillingTaxes();
+        $customer = $context->getCustomer();
+        static::assertNotNull($customer);
+        $customer->setAccountType($accountType);
+        $billingCountry = $customer->getActiveBillingAddress()?->getCountry();
+        static::assertNotNull($billingCountry);
+        $billingCountry->setCustomerTax(new TaxFreeConfig($customerTaxFree));
+        $billingCountry->setCompanyTax(new TaxFreeConfig($companyTaxFree));
+        $taxDetector = static::createStub(TaxDetector::class);
+        $taxDetector->method('isCompanyTaxFree')->willReturn($companyTaxFree);
+        $cart = new Cart('test');
+        $cart->add(self::createProduct('e-book', ProductDefinition::TYPE_DIGITAL));
+
+        $taxStates = [];
+        $processor = static::createStub(Processor::class);
+        $processor->method('process')->willReturnCallback(static function (Cart $cart, SalesChannelContext $context) use (&$taxStates): Cart {
+            $taxStates[] = $context->getTaxState();
+
+            return $cart;
+        });
+
+        $this->createCartRuleLoader($processor, taxDetector: $taxDetector)->loadByCart($context, $cart, new CartBehavior());
+
+        static::assertSame($expectedTaxState, $taxStates[0]);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, bool, string}>
+     */
+    public static function billingTaxStateProvider(): iterable
+    {
+        yield 'a private customer billed in a country with Tax-free (B2C)' => [CustomerEntity::ACCOUNT_TYPE_PRIVATE, true, false, CartPrice::TAX_STATE_FREE];
+        yield 'a private customer billed in a country without Tax-free (B2C)' => [CustomerEntity::ACCOUNT_TYPE_PRIVATE, false, false, CartPrice::TAX_STATE_NET];
+        yield 'a private customer billed in a country with only Tax-free (B2B)' => [CustomerEntity::ACCOUNT_TYPE_PRIVATE, false, true, CartPrice::TAX_STATE_NET];
+        yield 'a business customer exempt in the billing country' => [CustomerEntity::ACCOUNT_TYPE_BUSINESS, false, true, CartPrice::TAX_STATE_FREE];
+        yield 'a business customer not exempt in the billing country, also with Tax-free (B2C)' => [CustomerEntity::ACCOUNT_TYPE_BUSINESS, true, false, CartPrice::TAX_STATE_NET];
+    }
+
     public function testFailedCalculationRestoresTheShippingTaxes(): void
     {
         $context = $this->createContextWithBillingTaxes();
@@ -480,7 +521,7 @@ class CartRuleLoaderTest extends TestCase
         return $taxRules;
     }
 
-    private function createCartRuleLoader(Processor $processor, RuleCollection $rules = new RuleCollection()): CartRuleLoader
+    private function createCartRuleLoader(Processor $processor, RuleCollection $rules = new RuleCollection(), ?TaxDetector $taxDetector = null): CartRuleLoader
     {
         $ruleLoader = static::createStub(RuleLoader::class);
         $ruleLoader->method('load')->willReturn($rules);
@@ -491,7 +532,7 @@ class CartRuleLoaderTest extends TestCase
             new NullLogger(),
             static::createStub(CacheInterface::class),
             $ruleLoader,
-            static::createStub(TaxDetector::class),
+            $taxDetector ?? static::createStub(TaxDetector::class),
             static::createStub(Connection::class),
             static::createStub(CartFactory::class),
             new ExtensionDispatcher(static::createStub(EventDispatcherInterface::class)),

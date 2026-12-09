@@ -300,11 +300,15 @@ class CartRuleLoader implements ResetInterface
 
     /**
      * Decided like TaxDetector::getTaxState() decides the one of the shipping country, so the rules match the billing tax state.
-     * Only business customers get billing taxes.
      */
     private function getBillingTaxState(SalesChannelContext $context): string
     {
-        if ($this->taxDetector->isCompanyTaxFree($context, $this->getBillingCountry($context))) {
+        $billingCountry = $this->getBillingCountry($context);
+        $isTaxFree = $context->getCustomer()?->getAccountType() === CustomerEntity::ACCOUNT_TYPE_BUSINESS
+            ? $this->taxDetector->isCompanyTaxFree($context, $billingCountry)
+            : $billingCountry->getCustomerTax()->getEnabled();
+
+        if ($isTaxFree) {
             return CartPrice::TAX_STATE_FREE;
         }
 

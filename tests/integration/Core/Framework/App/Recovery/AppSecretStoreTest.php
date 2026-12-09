@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Recovery\AppSecret;
 use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -16,7 +17,8 @@ use Symfony\Component\Clock\MockClock;
 #[Package('framework')]
 class AppSecretStoreTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     private Connection $connection;
 

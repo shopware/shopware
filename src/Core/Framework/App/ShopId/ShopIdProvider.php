@@ -169,7 +169,7 @@ class ShopIdProvider implements ResetInterface
         $expiresAt = $this->clock->now()->modify(self::APP_SECRET_RECOVERY_PERIOD);
         foreach ($this->connection->fetchAllKeyValue('SELECT name, app_secret FROM app WHERE app_secret IS NOT NULL') as $appName => $appSecret) {
             $unconfirmed = $this->appSecretStore->find(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, (string) $appName);
-            $secrets = [...array_map(static fn (AppSecret $secret): string => $secret->secret, $unconfirmed), (string) $appSecret];
+            $secrets = [(string) $appSecret, ...array_reverse(array_map(static fn (AppSecret $secret): string => $secret->secret, $unconfirmed))];
 
             foreach ($secrets as $secret) {
                 $this->appSecretStore->forget(self::APP_SECRET_TYPE_RECOVERY, (string) $appName, $secret);

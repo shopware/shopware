@@ -17,9 +17,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Input\StreamableInputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -50,23 +50,22 @@ class RecoverAppSecretsCommand extends Command
         parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this->addOption('list', null, InputOption::VALUE_NONE, 'On the copy: print every secret it holds, with ShopId and expiry. The output contains live app secrets.');
-        $this->addOption('start', null, InputOption::VALUE_NONE, 'On the copy: print the secrets the original shop needs, as JSON. The output contains live app secrets.');
-        $this->addOption('finish', null, InputOption::VALUE_NONE, 'On the original shop: read the JSON printed by --start from standard input and register with each app again');
-        $this->addOption('app', null, InputOption::VALUE_REQUIRED, 'With --list or --start: the name of the app');
-        $this->addOption('all', null, InputOption::VALUE_NONE, 'With --list or --start: all apps instead of one');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        $steps = array_values(array_filter(['list', 'start', 'finish'], static fn (string $step): bool => (bool) $input->getOption($step)));
+    public function __invoke(
+        InputInterface $input,
+        SymfonyStyle $io,
+        #[Option(description: 'On the copy: print every secret it holds, with ShopId and expiry. The output contains live app secrets.')]
+        bool $list = false,
+        #[Option(description: 'On the copy: print the secrets the original shop needs, as JSON. The output contains live app secrets.')]
+        bool $start = false,
+        #[Option(description: 'On the original shop: read the JSON printed by --start from standard input and register with each app again')]
+        bool $finish = false,
+        #[Option(description: 'With --list or --start: the name of the app')]
+        ?string $app = null,
+        #[Option(description: 'With --list or --start: all apps instead of one')]
+        bool $all = false,
+    ): int {
+        $steps = array_keys(array_filter(['list' => $list, 'start' => $start, 'finish' => $finish]));
         $step = \count($steps) === 1 ? $steps[0] : null;
-        $app = $input->getOption('app');
-        $all = (bool) $input->getOption('all');
 
         $error = $this->validateInput($step, $app !== null, $all);
         if ($error !== null) {
@@ -77,7 +76,7 @@ class RecoverAppSecretsCommand extends Command
 
         return match ($step) {
             'list' => $this->printSecrets($app, $io),
-            'start' => $this->printHandover($app, $io, $output),
+            'start' => $this->printHandover($app, $io),
             default => $this->recoverRegistrations($input, $io),
         };
     }
@@ -121,7 +120,7 @@ class RecoverAppSecretsCommand extends Command
         return self::SUCCESS;
     }
 
-    private function printHandover(?string $appName, SymfonyStyle $io, OutputInterface $output): int
+    private function printHandover(?string $appName, SymfonyStyle $io): int
     {
         $kept = $this->appSecretStore->find(ShopIdProvider::APP_SECRET_TYPE_RECOVERY, $appName);
         $appsWithKept = array_map(static fn (AppSecret $secret): string => $secret->appName, $kept);
@@ -141,7 +140,7 @@ class RecoverAppSecretsCommand extends Command
             return self::FAILURE;
         }
 
-        $output->writeln(json_encode($handover, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT), OutputInterface::OUTPUT_RAW);
+        $io->writeln(json_encode($handover, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT), OutputInterface::OUTPUT_RAW);
 
         return self::SUCCESS;
     }

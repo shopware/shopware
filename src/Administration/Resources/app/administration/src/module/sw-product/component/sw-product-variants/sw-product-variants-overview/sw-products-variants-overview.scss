@@ -76,7 +76,6 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
         display: inline;
 
         &::after {
-            // Spaces instead of margins keep the link underline continuous
             content: " - ";
         }
 
@@ -98,7 +97,6 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
             }
 
             .sw-tree__content {
-                // Keeps scrolled options off the inset focus ring of the tree
                 margin: var(--scale-size-2);
                 width: auto;
                 min-height: 0;
@@ -199,7 +197,6 @@ $base-size: calc(var(--scale-size-224) + var(--scale-size-56));
             display: inline;
 
             &::after {
-                // Spaces instead of margins keep the link underline continuous
                 content: " - ";
             }
 

@@ -294,12 +294,11 @@ return [
             ['default', 'NULL', '1', ['position']],
             ['default', var_export([], true), 'NULL', ['states']],
             ['property', 'array', null, ['states']],
-            ['property', 'float', null, ['unitPrice', 'totalPrice']],
             ['property', 'string', null, ['parentVersionId', 'productVersionId']],
         ]),
         $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity', [
-            ['default', var_export([], true), 'NULL', ['payload', 'validationData']],
-            ['property', 'array', null, ['payload', 'validationData']],
+            ['default', var_export([], true), 'NULL', ['validationData']],
+            ['property', 'array', null, ['validationData']],
         ]),
         $entityExclusions('Shopware\Core\Checkout\Promotion\PromotionEntity', [
             ['default', 'NULL', 'false', ['active', 'exclusive', 'useIndividualCodes']],

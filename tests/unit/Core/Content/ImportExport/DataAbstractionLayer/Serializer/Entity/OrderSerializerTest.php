@@ -223,7 +223,7 @@ class OrderSerializerTest extends TestCase
                     'validationData' => null,
                     'primaryOrder' => null,
                     'identifier' => null,
-                    'payload' => null,
+                    'payload' => [],
                 ],
             ]),
         ];
@@ -328,7 +328,7 @@ class OrderSerializerTest extends TestCase
                     'validationData' => null,
                     'primaryOrder' => null,
                     'identifier' => null,
-                    'payload' => null,
+                    'payload' => [],
                 ],
             ]),
         ];

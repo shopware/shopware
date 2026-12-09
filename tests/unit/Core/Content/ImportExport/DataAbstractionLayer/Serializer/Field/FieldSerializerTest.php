@@ -151,7 +151,7 @@ class FieldSerializerTest extends TestCase
             'versionId' => null,
             'translated' => [],
             'identifier' => null,
-            'payload' => null,
+            'payload' => '[]',
             'validationData' => null,
             'customFields' => null,
             'id' => $transactionId,

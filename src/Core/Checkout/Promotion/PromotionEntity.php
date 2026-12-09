@@ -16,7 +16,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
-use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
@@ -474,10 +473,8 @@ class PromotionEntity extends Entity
     /**
      * @return list<string>
      */
-    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?array')]
     public function getExclusionIds(): array
     {
-        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
         return $this->exclusionIds ?? [];
     }
 

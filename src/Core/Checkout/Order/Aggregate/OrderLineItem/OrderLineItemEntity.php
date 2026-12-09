@@ -41,9 +41,9 @@ class OrderLineItemEntity extends Entity
 
     protected int $quantity;
 
-    protected ?float $unitPrice = null;
+    protected float $unitPrice;
 
-    protected ?float $totalPrice = null;
+    protected float $totalPrice;
 
     protected string $label;
 
@@ -146,27 +146,21 @@ class OrderLineItemEntity extends Entity
         $this->quantity = $quantity;
     }
 
-    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?float')]
     public function getUnitPrice(): float
     {
-        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
-        return $this->unitPrice ?? $this->price?->getUnitPrice() ?? 0.0;
+        return $this->unitPrice;
     }
 
-    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'unitPrice', newType: '?float')]
     public function setUnitPrice(float $unitPrice): void
     {
         $this->unitPrice = $unitPrice;
     }
 
-    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?float')]
     public function getTotalPrice(): float
     {
-        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
-        return $this->totalPrice ?? $this->price?->getTotalPrice() ?? 0.0;
+        return $this->totalPrice;
     }
 
-    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'totalPrice', newType: '?float')]
     public function setTotalPrice(float $totalPrice): void
     {
         $this->totalPrice = $totalPrice;

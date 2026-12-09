@@ -29,6 +29,8 @@ export interface CommandResult {
     stderr: string;
     durationMs: number;
     timedOut: boolean;
+    /** False when a signal, the timeout or an overflowing output buffer ended the process; `status` is then 1. */
+    exited: boolean;
 }
 
 /** Trimmed stdout with stderr appended on its own line, the way every probe reports command output. */
@@ -59,6 +61,7 @@ export async function runCommand(
             stderr: stderr ?? '',
             durationMs: Date.now() - startedAt,
             timedOut: false,
+            exited: true,
         };
     } catch (error) {
         const failure = error as NodeJS.ErrnoException & {
@@ -75,6 +78,7 @@ export async function runCommand(
             stderr: failure.stderr ?? '',
             durationMs: Date.now() - startedAt,
             timedOut: failure.killed === true,
+            exited: typeof failure.code === 'number',
         };
     }
 }

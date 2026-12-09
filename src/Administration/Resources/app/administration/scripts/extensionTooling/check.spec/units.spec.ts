@@ -13,6 +13,7 @@ import {
     parseTypeScriptFindings,
 } from '../check-parsing';
 import { createLimiter, runPool } from '../check-pipeline';
+import { runCommand } from '../probe-command';
 import { appendFixHint, buildEslintArguments, computeExitCode, recordProjectBaseline } from '../check-run';
 import { relativizeToolOutput } from '../shared';
 import { buildVueTscArguments } from '../check-typescript-program';
@@ -91,6 +92,15 @@ describe('scripts/extensionTooling/check units', () => {
             1,
         ]);
         expect(finished).toEqual([0]);
+    });
+
+    /** @characterization */
+    it('tells a process that exited from one that was killed', async () => {
+        const exited = await runCommand(process.execPath, ['-e', 'process.exit(1)'], projectRoot);
+        const killed = await runCommand(process.execPath, ['-e', "process.kill(process.pid, 'SIGKILL')"], projectRoot);
+
+        expect(exited).toMatchObject({ status: 1, exited: true });
+        expect(killed).toMatchObject({ status: 1, exited: false });
     });
 
     it('bounds concurrent limited jobs and releases slots when a job rejects', async () => {

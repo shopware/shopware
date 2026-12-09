@@ -82,6 +82,8 @@ export interface UpgradeExtensionsOptions {
     write?: boolean;
     /** Write even when git cannot protect the extension. */
     skipGitCheck?: boolean;
+    /** Extensions upgraded at the same time. */
+    maxWorkers?: number;
 }
 
 export interface UpgradeExtensionsResult {
@@ -224,8 +226,8 @@ async function runEslint(options: {
         { timeoutMs: 0, maxBuffer: 256 * 1024 * 1024 },
     );
 
-    // ESLint exits 1 when it reports problems; any other non-zero exit means the run itself failed.
-    if (run.status !== 0 && run.status !== 1) {
+    // ESLint exits 1 when it reports problems; any other exit or an abort means the run itself failed.
+    if (!run.exited || (run.status !== 0 && run.status !== 1)) {
         return { error: `ESLint failed: ${(run.stderr || run.stdout || run.output).trim()}` };
     }
 
@@ -558,7 +560,7 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
                     (project) => () =>
                         upgradeExtension(project, { projectRoot, administrationRoot, codemods, optIns, write, configFor }),
                 ),
-                defaultWorkerCount(),
+                options.maxWorkers ?? defaultWorkerCount(),
             )),
         );
     } finally {

@@ -171,7 +171,7 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
             })),
         );
 
-        const result = await upgradeExtensions({ projectRoot, administrationRoot, write: true });
+        const result = await upgradeExtensions({ projectRoot, administrationRoot, write: true, maxWorkers: 4 });
         const reports = result.extensions.map(({ changedFiles, codemods }) => ({
             changedFiles,
             codemods: codemods.map((report) => [

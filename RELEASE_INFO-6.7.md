@@ -667,6 +667,12 @@ To change how the state is fetched, for example to send credentials, override th
 
 The option is experimental and becomes stable with 6.8.0.
 
+### Theme config merges the whole parent chain
+
+The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
+These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
+An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
+
 # 6.7.17.0
 
 ## Critical Fixes

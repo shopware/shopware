@@ -247,7 +247,7 @@ class ThemeMergedConfigBuilderTest extends TestCase
                 ],
             ],
         ]);
-        // A theme.json without "config" stores no base config, so the chain is only known by parent_theme_id.
+        // Stores no configInheritance, so only parent_theme_id links it to its parent.
         $parent = (new ThemeEntity())->assign([
             'id' => Uuid::randomHex(),
             'technicalName' => 'ParentTheme',
@@ -269,6 +269,60 @@ class ThemeMergedConfigBuilderTest extends TestCase
         static::assertSame('#ff0000', $configuration['fields']['grandparent-color']['value']);
         // The nearer parent overrides its own ancestor.
         static::assertSame('#0000ff', $configuration['fields']['overridden-color']['value']);
+    }
+
+    public function testGetPlainThemeConfigurationMergesTheAncestorsOfAThemeNamedInConfigInheritance(): void
+    {
+        $base = $this->createTheme(StorefrontPluginRegistry::BASE_THEME_NAME, [], ['overridden-color' => '#000000']);
+        $layoutBase = $this->createTheme('LayoutBase', ['@Storefront'], ['layout-base-color' => '#00ff00', 'overridden-color' => '#00ff00']);
+        $layoutTheme = $this->createTheme('LayoutTheme', ['@Storefront', '@LayoutBase'], ['overridden-color' => '#0000ff'], $layoutBase->getId());
+        $mainTheme = $this->createTheme('MyTheme', ['@Storefront', '@LayoutTheme'], [], $layoutTheme->getId());
+
+        $configuration = $this->getPlainThemeConfiguration($mainTheme, [$base, $layoutBase, $layoutTheme, $mainTheme]);
+
+        static::assertSame('#00ff00', $configuration['fields']['layout-base-color']['value']);
+        static::assertSame('#0000ff', $configuration['fields']['overridden-color']['value']);
+    }
+
+    public function testGetPlainThemeConfigurationDoesNotMergeTheBaseThemeAgainBetweenTheThemesOfAListWithoutIt(): void
+    {
+        $base = $this->createTheme(StorefrontPluginRegistry::BASE_THEME_NAME, [], ['sw-color-brand-primary' => '#000000']);
+        $colorTheme = $this->createTheme('ColorTheme', ['@Storefront'], ['sw-color-brand-primary' => '#ff0000']);
+        $layoutBase = $this->createTheme('LayoutBase', ['@Storefront'], ['layout-base-color' => '#00ff00']);
+        $layoutTheme = $this->createTheme('LayoutTheme', ['@Storefront', '@LayoutBase'], [], $layoutBase->getId());
+        $mainTheme = $this->createTheme('MyShop', ['@ColorTheme', '@LayoutTheme'], [], $layoutTheme->getId());
+
+        $configuration = $this->getPlainThemeConfiguration($mainTheme, [$base, $colorTheme, $layoutBase, $layoutTheme, $mainTheme]);
+
+        static::assertSame('#ff0000', $configuration['fields']['sw-color-brand-primary']['value']);
+        static::assertSame('#00ff00', $configuration['fields']['layout-base-color']['value']);
+    }
+
+    public function testGetPlainThemeConfigurationMergesAnAncestorBeforeItsDescendantWhateverTheListOrder(): void
+    {
+        $base = $this->createTheme(StorefrontPluginRegistry::BASE_THEME_NAME, [], ['overridden-color' => '#000000']);
+        $layoutBase = $this->createTheme('LayoutBase', ['@Storefront'], ['overridden-color' => '#00ff00']);
+        $layoutTheme = $this->createTheme('LayoutTheme', ['@Storefront', '@LayoutBase'], ['overridden-color' => '#0000ff'], $layoutBase->getId());
+        $mainTheme = $this->createTheme('MyTheme', ['@Storefront', '@LayoutTheme', '@LayoutBase'], [], $layoutTheme->getId());
+
+        $configuration = $this->getPlainThemeConfiguration($mainTheme, [$base, $layoutBase, $layoutTheme, $mainTheme]);
+
+        static::assertSame('#0000ff', $configuration['fields']['overridden-color']['value']);
+    }
+
+    public function testGetPlainThemeConfigurationStopsAtACycleInTheParentChain(): void
+    {
+        $base = $this->createTheme(StorefrontPluginRegistry::BASE_THEME_NAME, [], []);
+        $themeA = $this->createTheme('ThemeA', ['@Storefront'], ['a-color' => '#aa0000', 'shared-color' => '#aa0000']);
+        $themeB = $this->createTheme('ThemeB', ['@Storefront'], ['b-color' => '#bb0000', 'shared-color' => '#bb0000'], $themeA->getId());
+        $themeA->setParentThemeId($themeB->getId());
+        $mainTheme = $this->createTheme('ChildTheme', ['@Storefront'], [], $themeA->getId());
+
+        $configuration = $this->getPlainThemeConfiguration($mainTheme, [$base, $themeA, $themeB, $mainTheme]);
+
+        static::assertSame('#aa0000', $configuration['fields']['a-color']['value']);
+        static::assertSame('#bb0000', $configuration['fields']['b-color']['value']);
+        static::assertSame('#aa0000', $configuration['fields']['shared-color']['value']);
     }
 
     /**
@@ -442,5 +496,41 @@ class ThemeMergedConfigBuilderTest extends TestCase
                 );
             }
         );
+    }
+
+    /**
+     * @param list<string> $configInheritance
+     * @param array<string, string> $colors
+     */
+    private function createTheme(string $technicalName, array $configInheritance, array $colors, ?string $parentThemeId = null): ThemeEntity
+    {
+        $baseConfig = ['fields' => []];
+        foreach ($colors as $name => $value) {
+            $baseConfig['fields'][$name] = ['type' => 'color', 'value' => $value];
+        }
+
+        if ($configInheritance !== []) {
+            $baseConfig['configInheritance'] = $configInheritance;
+        }
+
+        return (new ThemeEntity())->assign([
+            'id' => Uuid::randomHex(),
+            'technicalName' => $technicalName,
+            'parentThemeId' => $parentThemeId,
+            'baseConfig' => $baseConfig,
+        ]);
+    }
+
+    /**
+     * @param list<ThemeEntity> $themes
+     *
+     * @return array<string, mixed>
+     */
+    private function getPlainThemeConfiguration(ThemeEntity $mainTheme, array $themes): array
+    {
+        $this->mockThemeRepositorySearch(new ThemeCollection($themes));
+        $this->storefrontPluginRegistryMock->method('getConfigurations')->willReturn(new StorefrontPluginConfigurationCollection());
+
+        return $this->mergedConfigBuilder->getPlainThemeConfiguration($mainTheme->getId(), $this->context);
     }
 }

@@ -8,10 +8,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Product\SearchKeyword\AnalyzedKeyword;
+use Shopware\Core\Content\Product\SearchKeyword\AnalyzedKeywordCollection;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchKeywordAnalyzer;
+use Shopware\Core\Content\Product\SearchKeyword\ProductSearchKeywordAnalyzerInterface;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -112,6 +117,125 @@ class SearchKeywordUpdaterTest extends TestCase
         $this->assertLanguageHasNoDictionary($this->getDeDeLanguageId());
     }
 
+    public function testRebuildingSharedKeywordPreservesEachProductsKeywordId(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'first'))->name('shared')->price(10)->build(),
+            (new ProductBuilder($ids, 'second'))->name('shared')->price(10)->build(),
+        ], $context);
+
+        $productIds = $ids->getList(['first', 'second']);
+        $updater = static::getContainer()->get(SearchKeywordUpdater::class);
+        $context = Context::createDefaultContext();
+        $updater->update($productIds, $context);
+
+        $sql = 'SELECT product_id, id FROM product_search_keyword WHERE language_id = :language AND keyword = :keyword ORDER BY product_id';
+        $params = ['language' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM), 'keyword' => 'shared'];
+        $before = $this->connection->fetchAllKeyValue($sql, $params);
+        static::assertCount(2, array_unique($before));
+
+        $this->connection->executeStatement('DELETE FROM product_search_keyword');
+        $updater->update($productIds, $context);
+
+        static::assertSame($before, $this->connection->fetchAllKeyValue($sql, $params));
+    }
+
+    public function testPreservesKeywordsWrittenBeforeTheProductLockIsAcquired(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([(new ProductBuilder($ids, 'concurrent'))->price(10)->build()], $context);
+
+        $keywordId = Uuid::randomBytes();
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturnCallback(function (ProductEntity $product, Context $context) use ($keywordId): AnalyzedKeywordCollection {
+            if ($context->getLanguageId() !== Defaults::LANGUAGE_SYSTEM) {
+                return new AnalyzedKeywordCollection();
+            }
+
+            // Another worker publishes the same result after the unlocked read.
+            $this->connection->insert('product_search_keyword', [
+                'id' => $keywordId,
+                'version_id' => Uuid::fromHexToBytes($context->getVersionId()),
+                'product_id' => Uuid::fromHexToBytes($product->getId()),
+                'product_version_id' => Uuid::fromHexToBytes($context->getVersionId()),
+                'language_id' => Uuid::fromHexToBytes($context->getLanguageId()),
+                'keyword' => 'concurrent',
+                'ranking' => 500,
+                'created_at' => '2026-01-01 00:00:00.000',
+            ]);
+
+            return new AnalyzedKeywordCollection([new AnalyzedKeyword('concurrent', 500)]);
+        });
+
+        $updater = new SearchKeywordUpdater(
+            $this->connection,
+            static::getContainer()->get('language.repository'),
+            $this->productRepository,
+            $analyzer,
+            new MockClock()
+        );
+        $updater->update([$ids->get('concurrent')], Context::createDefaultContext());
+
+        static::assertSame($keywordId, $this->connection->fetchOne(
+            'SELECT id FROM product_search_keyword WHERE product_id = ? AND language_id = ?',
+            [Uuid::fromHexToBytes($ids->get('concurrent')), Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+        ));
+        $this->assertDictionary(Defaults::LANGUAGE_SYSTEM, ['concurrent']);
+    }
+
+    public function testRollsBackKeywordDeletionWhenInsertionFails(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([(new ProductBuilder($ids, 'rollback'))->price(10)->build()], $context);
+        $this->createUpdaterWithKeywords(new AnalyzedKeywordCollection([new AnalyzedKeyword('before', 500)]))
+            ->update([$ids->get('rollback')], Context::createDefaultContext());
+
+        $before = $this->connection->fetchAllAssociative('SELECT * FROM product_search_keyword ORDER BY id');
+        static::assertCount(1, $before);
+
+        $failure = new \RuntimeException('Keyword insertion failed');
+        $connection = static::createStub(Connection::class);
+        $connection->method('createQueryBuilder')->willReturnCallback($this->connection->createQueryBuilder(...));
+        $connection->method('fetchAllAssociative')->willReturnCallback($this->connection->fetchAllAssociative(...));
+        $connection->method('fetchAllKeyValue')->willReturnCallback($this->connection->fetchAllKeyValue(...));
+        $connection->method('fetchFirstColumn')->willReturnCallback($this->connection->fetchFirstColumn(...));
+        $connection->method('getTransactionNestingLevel')->willReturnCallback($this->connection->getTransactionNestingLevel(...));
+        $connection->method('transactional')->willReturnCallback($this->connection->transactional(...));
+        $connection->method('executeStatement')->willReturnCallback(function (string $sql, array $params = [], array $types = []) use ($failure): int|string {
+            if (str_contains($sql, 'INTO `product_search_keyword`')) {
+                throw $failure;
+            }
+
+            return $this->connection->executeStatement($sql, $params, $types);
+        });
+
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([new AnalyzedKeyword('after', 750)]));
+        $updater = new SearchKeywordUpdater(
+            $connection,
+            static::getContainer()->get('language.repository'),
+            $this->productRepository,
+            $analyzer,
+            new MockClock()
+        );
+
+        try {
+            $updater->update([$ids->get('rollback')], Context::createDefaultContext());
+            static::fail('The keyword insert must fail.');
+        } catch (\RuntimeException $exception) {
+            static::assertSame($failure, $exception);
+        }
+
+        static::assertSame($before, $this->connection->fetchAllAssociative('SELECT * FROM product_search_keyword ORDER BY id'));
+    }
+
     public function testCustomFields(): void
     {
         $ids = new IdsCollection();
@@ -144,6 +268,105 @@ class SearchKeywordUpdaterTest extends TestCase
         // even when custom fields are configured but have no values
         $this->assertKeywords($ids->get('p1'), Defaults::LANGUAGE_SYSTEM, ['p1']);
         $this->assertKeywords($ids->get('p2'), Defaults::LANGUAGE_SYSTEM, ['p2']);
+    }
+
+    #[DataProvider('existingDictionaryEntriesProvider')]
+    public function testDictionaryPreservesExistingEntriesAcrossBatches(int $existingCount): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([(new ProductBuilder($ids, 'dictionary-batches'))->price(10)->build()], $context);
+
+        $languageId = Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM);
+        $otherLanguageId = Uuid::fromHexToBytes($this->getDeDeLanguageId());
+        $otherDictionaryId = Uuid::randomBytes();
+        $this->connection->insert('product_keyword_dictionary', [
+            'id' => $otherDictionaryId,
+            'language_id' => $otherLanguageId,
+            'keyword' => 'term0000',
+        ]);
+
+        $keywords = new AnalyzedKeywordCollection();
+        $expectedIds = [];
+        $queue = new MultiInsertQueryQueue($this->connection, 500);
+        for ($i = 0; $i < 1001; ++$i) {
+            $keyword = \sprintf('term%04d', $i);
+            $keywords->add(new AnalyzedKeyword($keyword, 100));
+            if ($i < $existingCount) {
+                $expectedIds[$keyword] = Uuid::randomBytes();
+                $queue->addInsert('product_keyword_dictionary', [
+                    'id' => $expectedIds[$keyword],
+                    'language_id' => $languageId,
+                    'keyword' => $keyword,
+                ]);
+            }
+        }
+        $queue->execute();
+
+        $updater = $this->createUpdaterWithKeywords($keywords);
+        $updater->update([$ids->get('dictionary-batches')], Context::createDefaultContext());
+
+        $dictionary = $this->connection->fetchAllKeyValue(
+            'SELECT keyword, id FROM product_keyword_dictionary WHERE language_id = :languageId ORDER BY keyword',
+            ['languageId' => $languageId]
+        );
+        static::assertCount(1001, $dictionary);
+        static::assertSame($expectedIds, array_intersect_key($dictionary, $expectedIds));
+        static::assertSame($otherDictionaryId, $this->connection->fetchOne(
+            'SELECT id FROM product_keyword_dictionary WHERE language_id = :languageId AND keyword = :keyword',
+            ['languageId' => $otherLanguageId, 'keyword' => 'term0000']
+        ));
+        $this->assertKeywords($ids->get('dictionary-batches'), Defaults::LANGUAGE_SYSTEM, array_keys($dictionary));
+
+        $updater->update([$ids->get('dictionary-batches')], Context::createDefaultContext());
+
+        static::assertSame($dictionary, $this->connection->fetchAllKeyValue(
+            'SELECT keyword, id FROM product_keyword_dictionary WHERE language_id = :languageId ORDER BY keyword',
+            ['languageId' => $languageId]
+        ));
+    }
+
+    public static function existingDictionaryEntriesProvider(): \Generator
+    {
+        yield 'all terms are missing' => [0];
+        yield 'existing and missing terms span batches' => [501];
+        yield 'all terms already exist' => [1001];
+    }
+
+    public function testDictionaryDeduplicatesCaseVariantsAcrossInsertBatches(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([(new ProductBuilder($ids, 'case-variants'))->price(10)->build()], $context);
+
+        // In binary order the two spellings fall on opposite sides of the 500-row boundary.
+        $keywords = new AnalyzedKeywordCollection([new AnalyzedKeyword('SKU', 1000)]);
+        for ($i = 0; $i < 499; ++$i) {
+            $keywords->add(new AnalyzedKeyword(\sprintf('aa%04d', $i), 100));
+        }
+        $keywords->add(new AnalyzedKeyword('sku', 700));
+
+        $updater = $this->createUpdaterWithKeywords($keywords);
+        $productIds = [$ids->get('case-variants')];
+        $context = Context::createDefaultContext();
+        $updater->update($productIds, $context);
+        $this->connection->executeStatement('DELETE FROM product_keyword_dictionary');
+
+        // Only the dictionary needs rebuilding. Count attempted inserts, including ignored duplicates.
+        $before = $this->sessionInsertCount();
+        $updater->update($productIds, $context);
+        static::assertSame($before + 1, $this->sessionInsertCount());
+        static::assertSame(500, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_keyword_dictionary'));
+
+        $updater->update($productIds, $context);
+        static::assertSame($before + 1, $this->sessionInsertCount());
+        $rankings = $this->connection->fetchAllKeyValue(
+            'SELECT keyword, ranking FROM product_search_keyword WHERE product_id = ? AND language_id = ? AND keyword = ? ORDER BY BINARY keyword',
+            [Uuid::fromHexToBytes($productIds[0]), Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM), 'sku']
+        );
+        static::assertSame(['SKU' => 1000.0, 'sku' => 700.0], array_map(floatval(...), $rankings));
     }
 
     /**
@@ -293,6 +516,88 @@ class SearchKeywordUpdaterTest extends TestCase
             ]
         );
         $this->assertKeywords($ids->get('1000'), $ids->get('language'), []);
+    }
+
+    public function testLongKeywordsCanBeWrittenThroughDal(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $keyword = str_repeat('ä', 499) . 'b';
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'product'))->price(10)->name('Product')->build(),
+        ], $context);
+
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+
+        static::getContainer()->get('product_search_keyword.repository')->create([[
+            'id' => $ids->get('keyword'),
+            'productId' => $ids->get('product'),
+            'languageId' => Defaults::LANGUAGE_SYSTEM,
+            'keyword' => $keyword,
+            'ranking' => 100,
+        ]], $context);
+
+        static::getContainer()->get('product_keyword_dictionary.repository')->create([[
+            'id' => $ids->get('dictionary'),
+            'languageId' => Defaults::LANGUAGE_SYSTEM,
+            'keyword' => $keyword,
+        ]], $context);
+
+        static::assertSame($keyword, $this->connection->fetchOne('SELECT keyword FROM product_search_keyword WHERE id = ?', [Uuid::fromHexToBytes($ids->get('keyword'))]));
+        $dictionary = static::getContainer()->get('product_keyword_dictionary.repository')->search(new Criteria([['id' => $ids->get('dictionary'), 'languageId' => Defaults::LANGUAGE_SYSTEM]]), $context)->getEntities()->first();
+        static::assertNotNull($dictionary);
+        static::assertSame($keyword, $dictionary->get('keyword'));
+        static::assertSame('b' . str_repeat('ä', 499), $dictionary->get('reversed'));
+    }
+
+    public function testReindexUsesFallbackAfterTranslationIsDeleted(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $productId = $ids->get('product');
+
+        $this->connection->executeStatement('UPDATE product_search_config_field SET searchable = 0 WHERE field <> ?', ['name']);
+        $germanId = $this->getDeDeLanguageId();
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'product'))->price(10)->name('English name')->translation($germanId, 'name', 'Deutscher name')->build(),
+        ], $context);
+
+        $updater = static::getContainer()->get(SearchKeywordUpdater::class);
+        $updater->reset();
+        $updater->update([$productId], $context);
+        $this->assertKeywords($productId, $germanId, ['deutscher', 'deutscher name', 'name']);
+
+        $translationRepository = static::getContainer()->get('product_translation.repository');
+        $translationRepository->delete([[
+            'productId' => $productId,
+            'productVersionId' => Defaults::LIVE_VERSION,
+            'languageId' => $germanId,
+        ]], $context);
+
+        $updater->update([$productId], $context);
+        $this->assertKeywords($productId, $germanId, ['english', 'english name', 'name']);
+    }
+
+    public function testReindexAfterProductDeletionLeavesNoKeywords(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $productId = $ids->get('product');
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'product'))->price(10)->name('Deleted product')->build(),
+        ], $context);
+
+        $updater = static::getContainer()->get(SearchKeywordUpdater::class);
+        $updater->update([$productId], $context);
+        static::assertGreaterThan(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($productId)]));
+
+        $this->productRepository->delete([['id' => $productId]], $context);
+        static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($productId)]));
+
+        $updater->update([$productId], $context);
+        static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($productId)]));
     }
 
     /**
@@ -508,6 +813,27 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $includedField = reset($customFieldFields);
         static::assertSame('customFields.' . $customFieldName, $includedField['field']);
+    }
+
+    private function sessionInsertCount(): int
+    {
+        return (int) $this->connection->fetchAllKeyValue('SHOW SESSION STATUS LIKE \'Com_insert\'')['Com_insert'];
+    }
+
+    private function createUpdaterWithKeywords(AnalyzedKeywordCollection $keywords): SearchKeywordUpdater
+    {
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturnCallback(
+            static fn (ProductEntity $product, Context $context): AnalyzedKeywordCollection => $context->getLanguageId() === Defaults::LANGUAGE_SYSTEM ? $keywords : new AnalyzedKeywordCollection()
+        );
+
+        return new SearchKeywordUpdater(
+            $this->connection,
+            static::getContainer()->get('language.repository'),
+            $this->productRepository,
+            $analyzer,
+            new MockClock()
+        );
     }
 
     /**

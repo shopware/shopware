@@ -420,11 +420,16 @@ The new public service `userVerificationService` verifies the current user befor
 `verify()` returns a promise that resolves with the API context carrying the verified token.
 It opens the verify user modal: a password session confirms its password, an SSO session signs in again at the identity provider in a separate window.
 The promise rejects with a `UserVerificationError` when the user closes the modal.
+Its `isCancelled` property tells that rejection apart from an error of the action itself.
 
 ```ts
 this.userVerificationService.verify()
     .then((context) => this.repository.save(this.entity, context))
-    .catch(() => {});
+    .catch((error) => {
+        if (!error.isCancelled) {
+            throw error;
+        }
+    });
 ```
 
 Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.

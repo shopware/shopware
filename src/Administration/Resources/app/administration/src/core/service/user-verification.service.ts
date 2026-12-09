@@ -20,7 +20,12 @@ const USER_VERIFIED_SCOPE = 'user-verified';
  * ```ts
  * this.userVerificationService.verify()
  *     .then((context) => this.repository.save(this.entity, context))
- *     .catch(() => {}); // cancelled, or the verification already told the user what went wrong
+ *     .catch((error) => {
+ *         // a closed modal is no failure, an error of the action itself is
+ *         if (!error.isCancelled) {
+ *             throw error;
+ *         }
+ *     });
  * ```
  *
  * @public

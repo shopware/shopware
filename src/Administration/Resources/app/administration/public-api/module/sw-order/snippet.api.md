@@ -358,6 +358,8 @@ keys
   sw-order.documentModal.labelNoItems
   sw-order.documentModal.labelPreview
   sw-order.documentModal.labelPreviewOnlyHtml
+  sw-order.documentModal.labelShipment
+  sw-order.documentModal.labelWholeOrder
   sw-order.documentModal.modalTitle
   sw-order.documentModal.selectInvoiceNumber
   sw-order.documentSendModal.errorMessage

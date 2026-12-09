@@ -23872,6 +23872,9 @@
         "global.sw-admin-menu.administrator": [
             "app"
         ],
+        "global.sw-admin-menu.firstRoleAndMore": [
+            "app"
+        ],
         "global.sw-admin-menu.linkCloseMenu": [
             "app"
         ],
@@ -34716,6 +34719,12 @@
             "sw-order"
         ],
         "sw-order.documentModal.labelPreviewOnlyHtml": [
+            "sw-order"
+        ],
+        "sw-order.documentModal.labelShipment": [
+            "sw-order"
+        ],
+        "sw-order.documentModal.labelWholeOrder": [
             "sw-order"
         ],
         "sw-order.documentModal.modalTitle": [

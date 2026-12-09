@@ -235,13 +235,15 @@ Pass the recipients as `mailStruct` together with the `salesChannelId`:
 ```json
 {
     "mailStruct": {
-        "recipients": { "customer@example.com": "Jane Doe" },
-        "bcc": "archive@example.com",
-        "cc": null
+        "recipients": { "customer@example.com": "Jane Doe" }
     },
     "salesChannelId": "<sales channel ID>"
 }
 ```
+
+The mail goes to these recipients when the "Send mail" action uses the recipient "Default".
+The Administration now offers this recipient for app events that are mail aware but not aware of a customer, order, user or customer group.
+The "Send mail" action does not use `bcc` and `cc` of `mailStruct`.
 
 ### Deprecated the old shop ID format
 

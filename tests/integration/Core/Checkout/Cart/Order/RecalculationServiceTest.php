@@ -1026,8 +1026,8 @@ class RecalculationServiceTest extends TestCase
         static::assertNotNull($deliveries);
         static::assertCount(2, $deliveries);
 
-        $shipping = $deliveries->filter(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() >= 0)->first();
-        $discount = $deliveries->filter(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() < 0)->first();
+        $shipping = $deliveries->filter(static fn (OrderDeliveryEntity $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() >= 0)->first();
+        $discount = $deliveries->filter(static fn (OrderDeliveryEntity $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() < 0)->first();
         static::assertNotNull($shipping);
         static::assertNotNull($discount);
 
@@ -1129,7 +1129,7 @@ class RecalculationServiceTest extends TestCase
         )->getEntities()->first()?->getDeliveries();
         static::assertNotNull($deliveries);
 
-        $discountDeliveries = $deliveries->filter(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingCosts()->getTotalPrice() < 0);
+        $discountDeliveries = $deliveries->filter(static fn (OrderDeliveryEntity $orderDelivery): bool => $orderDelivery->getShippingCosts()->getTotalPrice() < 0);
         static::assertNotCount(0, $discountDeliveries);
         foreach ($discountDeliveries as $discountDelivery) {
             $expectedStates[$discountDelivery->getId()] = OrderDeliveryStates::STATE_OPEN;
@@ -1391,7 +1391,7 @@ class RecalculationServiceTest extends TestCase
         static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItemWithInactiveProduct = $order->getLineItems()?->filter(
-            static fn (OrderLineItemEntity $lineItem) => $lineItem->getIdentifier() === $inactiveProductId
+            static fn (OrderLineItemEntity $lineItem): bool => $lineItem->getIdentifier() === $inactiveProductId
         )->first();
 
         static::assertNotNull($lineItemWithInactiveProduct);
@@ -1413,7 +1413,7 @@ class RecalculationServiceTest extends TestCase
         static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItemWithInactiveProduct = $order->getLineItems()?->filter(
-            static fn (OrderLineItemEntity $lineItem) => $lineItem->getIdentifier() === $inactiveProductId
+            static fn (OrderLineItemEntity $lineItem): bool => $lineItem->getIdentifier() === $inactiveProductId
         )->first();
 
         static::assertNull($lineItemWithInactiveProduct);
@@ -1724,7 +1724,7 @@ class RecalculationServiceTest extends TestCase
         static::assertSame($order->getLineItems()->count(), 2);
 
         // delete all line items
-        $ids = $order->getLineItems()->fmap(static fn (OrderLineItemEntity $lineItem) => ['id' => $lineItem->getId()]);
+        $ids = $order->getLineItems()->fmap(static fn (OrderLineItemEntity $lineItem): array => ['id' => $lineItem->getId()]);
         static::getContainer()->get('order_line_item.repository')->delete(array_values($ids), $versionContext);
 
         $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
@@ -2185,7 +2185,7 @@ class RecalculationServiceTest extends TestCase
         static::assertNotNull($order->getLineItems());
 
         $product = $order->getLineItems()->firstWhere(
-            static fn (OrderLineItemEntity $item) => $item->getIdentifier() === $productId,
+            static fn (OrderLineItemEntity $item): bool => $item->getIdentifier() === $productId,
         );
 
         static::assertNotNull($product);

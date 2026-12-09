@@ -614,7 +614,7 @@ class ProductExportGeneratorTest extends TestCase
         $this->productRepository->expects($this->exactly(2))
             ->method('search')
             ->willReturnCallback(function (Criteria $criteria) use (&$results): EntitySearchResult {
-                $parentIdFilters = array_filter($criteria->getFilters(), static fn ($f) => $f instanceof EqualsFilter && $f->getField() === 'parentId' && $f->getValue() === null);
+                $parentIdFilters = array_filter($criteria->getFilters(), static fn ($f): bool => $f instanceof EqualsFilter && $f->getField() === 'parentId' && $f->getValue() === null);
                 static::assertNotCount(0, $parentIdFilters, 'Criteria must contain a parentId = null filter when variants are excluded');
 
                 $next = array_shift($results);
@@ -654,7 +654,7 @@ class ProductExportGeneratorTest extends TestCase
         $this->productRepository->expects($this->exactly(2))
             ->method('search')
             ->willReturnCallback(function (Criteria $criteria) use (&$results): EntitySearchResult {
-                $orFilters = array_filter($criteria->getFilters(), static fn ($f) => $f instanceof OrFilter);
+                $orFilters = array_filter($criteria->getFilters(), static fn ($f): bool => $f instanceof OrFilter);
                 static::assertNotCount(0, $orFilters, 'Criteria must contain an OrFilter to exclude parent products when variants are included');
 
                 $next = array_shift($results);

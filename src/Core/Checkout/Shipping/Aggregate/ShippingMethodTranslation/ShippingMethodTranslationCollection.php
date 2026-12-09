@@ -23,7 +23,7 @@ class ShippingMethodTranslationCollection extends EntityCollection
 
     public function filterByShippingMethodId(string $id): self
     {
-        return $this->filter(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation) => $shippingMethodTranslation->getShippingMethodId() === $id);
+        return $this->filter(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation): bool => $shippingMethodTranslation->getShippingMethodId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class ShippingMethodTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation) => $shippingMethodTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation): bool => $shippingMethodTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

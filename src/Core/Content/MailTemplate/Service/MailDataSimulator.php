@@ -414,7 +414,7 @@ class MailDataSimulator
                     $mappingDefinition
                         ->getFields()
                         ->filter(
-                            fn (Field $field) => $field instanceof FkField && $field->getStorageName() === $associationField->getMappingReferenceColumn()
+                            fn (Field $field): bool => $field instanceof FkField && $field->getStorageName() === $associationField->getMappingReferenceColumn()
                         )
                         ->first();
                 \assert($fkField instanceof FkField);

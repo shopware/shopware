@@ -23,7 +23,7 @@ class CustomerGroupTranslationCollection extends EntityCollection
 
     public function filterByCustomerGroupId(string $id): self
     {
-        return $this->filter(static fn (CustomerGroupTranslationEntity $customerGroupTranslation) => $customerGroupTranslation->getCustomerGroupId() === $id);
+        return $this->filter(static fn (CustomerGroupTranslationEntity $customerGroupTranslation): bool => $customerGroupTranslation->getCustomerGroupId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class CustomerGroupTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (CustomerGroupTranslationEntity $customerGroupTranslation) => $customerGroupTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (CustomerGroupTranslationEntity $customerGroupTranslation): bool => $customerGroupTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

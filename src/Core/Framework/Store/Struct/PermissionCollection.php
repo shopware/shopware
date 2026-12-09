@@ -104,6 +104,6 @@ class PermissionCollection extends StoreCollection
      */
     private function hasNoPermissionStructElements(array $elements): bool
     {
-        return array_filter($elements, static fn ($element) => $element instanceof PermissionStruct) === [];
+        return array_filter($elements, static fn ($element): bool => $element instanceof PermissionStruct) === [];
     }
 }

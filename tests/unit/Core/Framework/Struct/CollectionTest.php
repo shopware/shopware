@@ -110,7 +110,7 @@ class CollectionTest extends TestCase
 
         $collection->add('a');
         $collection->add('b');
-        $result = $collection->map(static fn ($element) => $element . '_test');
+        $result = $collection->map(static fn ($element): string => $element . '_test');
         static::assertSame(['a_test', 'b_test'], $result);
     }
 
@@ -124,7 +124,7 @@ class CollectionTest extends TestCase
 
         $collection->add('a');
         $collection->add('b');
-        $filtered = $collection->fmap(static fn ($element) => $element === 'a' ? false : $element . '_test');
+        $filtered = $collection->fmap(static fn ($element): bool|string => $element === 'a' ? false : $element . '_test');
         static::assertSame([1 => 'b_test'], $filtered);
     }
 
@@ -233,7 +233,7 @@ class CollectionTest extends TestCase
         $collection->add('b');
         $collection->add('c');
 
-        $filtered = $collection->filter(static fn ($element) => $element !== 'b');
+        $filtered = $collection->filter(static fn ($element): bool => $element !== 'b');
         static::assertSame(['a', 'c'], array_values($filtered->getElements()));
     }
 
@@ -316,7 +316,7 @@ class CollectionTest extends TestCase
     public function testFirstWhereWithEmptyCollectionWillReturnNull(): void
     {
         $collection = new TestCollection();
-        static::assertNull($collection->firstWhere(static fn ($element) => $element === 'a'));
+        static::assertNull($collection->firstWhere(static fn ($element): bool => $element === 'a'));
     }
 
     public function testFirstWhereWithMatchingElementWillReturnFirstElement(): void

@@ -23,7 +23,7 @@ class SalesChannelTranslationCollection extends EntityCollection
 
     public function filterBySalesChannelId(string $id): self
     {
-        return $this->filter(static fn (SalesChannelTranslationEntity $salesChannelTranslation) => $salesChannelTranslation->getSalesChannelId() === $id);
+        return $this->filter(static fn (SalesChannelTranslationEntity $salesChannelTranslation): bool => $salesChannelTranslation->getSalesChannelId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class SalesChannelTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (SalesChannelTranslationEntity $salesChannelTranslation) => $salesChannelTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (SalesChannelTranslationEntity $salesChannelTranslation): bool => $salesChannelTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

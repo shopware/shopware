@@ -24,7 +24,7 @@ class LanguageCollection extends EntityCollection
 
     public function filterByParentId(string $id): LanguageCollection
     {
-        return $this->filter(static fn (LanguageEntity $language) => $language->getParentId() === $id);
+        return $this->filter(static fn (LanguageEntity $language): bool => $language->getParentId() === $id);
     }
 
     /**
@@ -37,7 +37,7 @@ class LanguageCollection extends EntityCollection
 
     public function filterByLocaleId(string $id): LanguageCollection
     {
-        return $this->filter(static fn (LanguageEntity $language) => $language->getLocaleId() === $id);
+        return $this->filter(static fn (LanguageEntity $language): bool => $language->getLocaleId() === $id);
     }
 
     public function getLocales(): LocaleCollection

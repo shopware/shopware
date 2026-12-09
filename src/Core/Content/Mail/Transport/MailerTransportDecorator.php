@@ -106,7 +106,7 @@ class MailerTransportDecorator implements \Stringable, TransportInterface
             return;
         }
 
-        $payload = array_map(static fn (string $documentId) => [
+        $payload = array_map(static fn (string $documentId): array => [
             'id' => $documentId,
             'sent' => true,
         ], $documentIds);

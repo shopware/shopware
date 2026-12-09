@@ -23,7 +23,7 @@ class DeliveryTimeTranslationCollection extends EntityCollection
 
     public function filterByDeliveryTimeId(string $id): self
     {
-        return $this->filter(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation) => $deliveryTimeTranslation->getDeliveryTimeId() === $id);
+        return $this->filter(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation): bool => $deliveryTimeTranslation->getDeliveryTimeId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class DeliveryTimeTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation) => $deliveryTimeTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation): bool => $deliveryTimeTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

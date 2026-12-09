@@ -327,7 +327,7 @@ class StoreClient
     public function listMyExtensions(ExtensionCollection $extensions, Context $context): ExtensionCollection
     {
         try {
-            $payload = ['plugins' => array_map(static fn (ExtensionStruct $e) => [
+            $payload = ['plugins' => array_map(static fn (ExtensionStruct $e): array => [
                 'name' => $e->getName(),
                 'version' => $e->getVersion(),
             ], $extensions->getElements())];

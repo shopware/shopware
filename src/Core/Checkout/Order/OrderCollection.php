@@ -27,7 +27,7 @@ class OrderCollection extends EntityCollection
 
     public function filterByCurrencyId(string $id): self
     {
-        return $this->filter(static fn (OrderEntity $order) => $order->getCurrencyId() === $id);
+        return $this->filter(static fn (OrderEntity $order): bool => $order->getCurrencyId() === $id);
     }
 
     /**
@@ -40,7 +40,7 @@ class OrderCollection extends EntityCollection
 
     public function filterBySalesChannelId(string $id): self
     {
-        return $this->filter(static fn (OrderEntity $order) => $order->getSalesChannelId() === $id);
+        return $this->filter(static fn (OrderEntity $order): bool => $order->getSalesChannelId() === $id);
     }
 
     public function getOrderCustomers(): OrderCustomerCollection

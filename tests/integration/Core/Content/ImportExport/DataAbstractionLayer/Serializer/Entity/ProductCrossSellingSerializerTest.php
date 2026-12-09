@@ -67,7 +67,7 @@ class ProductCrossSellingSerializerTest extends TestCase
 
         $assignedProducts = $crossSelling->getAssignedProducts();
         static::assertNotNull($assignedProducts);
-        $assignedProducts->sort(static fn (ProductCrossSellingAssignedProductsEntity $a, ProductCrossSellingAssignedProductsEntity $b) => $a->getPosition() <=> $b->getPosition());
+        $assignedProducts->sort(static fn (ProductCrossSellingAssignedProductsEntity $a, ProductCrossSellingAssignedProductsEntity $b): int => $a->getPosition() <=> $b->getPosition());
         $productsIds = $assignedProducts->map(static fn (ProductCrossSellingAssignedProductsEntity $assignedProductsEntity) => $assignedProductsEntity->getProductId());
 
         static::assertSame($crossSelling->getId(), $serialized['id']);

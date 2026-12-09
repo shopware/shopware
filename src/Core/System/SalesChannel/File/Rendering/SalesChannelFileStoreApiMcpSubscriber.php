@@ -68,7 +68,7 @@ final class SalesChannelFileStoreApiMcpSubscriber implements EventSubscriberInte
 
         if (!$domain instanceof SalesChannelDomainEntity) {
             $languageId = $extension->context->getLanguageId();
-            $domain = $domains->firstWhere(static fn (SalesChannelDomainEntity $domain) => $domain->getLanguageId() === $languageId)
+            $domain = $domains->firstWhere(static fn (SalesChannelDomainEntity $domain): bool => $domain->getLanguageId() === $languageId)
                 ?? $domains->first();
         }
 

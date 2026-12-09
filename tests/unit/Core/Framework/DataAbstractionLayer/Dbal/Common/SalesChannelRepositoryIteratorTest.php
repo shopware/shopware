@@ -51,7 +51,7 @@ class SalesChannelRepositoryIteratorTest extends TestCase
 
                 $ranges = array_values(array_filter(
                     $criteria->getFilters(),
-                    static fn ($filter) => $filter instanceof RangeFilter && $filter->getField() === 'autoIncrement'
+                    static fn ($filter): bool => $filter instanceof RangeFilter && $filter->getField() === 'autoIncrement'
                 ));
 
                 if ($calls === 0) {
@@ -94,7 +94,7 @@ class SalesChannelRepositoryIteratorTest extends TestCase
             ->willReturnCallback(function (Criteria $criteria) use ($context): EntitySearchResult {
                 $ranges = array_values(array_filter(
                     $criteria->getFilters(),
-                    static fn ($filter) => $filter instanceof RangeFilter && $filter->getField() === 'autoIncrement'
+                    static fn ($filter): bool => $filter instanceof RangeFilter && $filter->getField() === 'autoIncrement'
                 ));
                 static::assertCount(1, $ranges, 'A resumed iterator must seek past the provided cursor.');
                 static::assertSame(41, $ranges[0]->getParameter(RangeFilter::GT));
@@ -125,7 +125,7 @@ class SalesChannelRepositoryIteratorTest extends TestCase
             ->willReturnCallback(function (Criteria $criteria) use ($context): EntitySearchResult {
                 $ranges = array_filter(
                     $criteria->getFilters(),
-                    static fn ($filter) => $filter instanceof RangeFilter && $filter->getField() === 'autoIncrement'
+                    static fn ($filter): bool => $filter instanceof RangeFilter && $filter->getField() === 'autoIncrement'
                 );
                 static::assertSame([], $ranges, 'A criteria with its own sorting must not switch to keyset.');
 

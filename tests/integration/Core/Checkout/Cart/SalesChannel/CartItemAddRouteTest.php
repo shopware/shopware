@@ -352,12 +352,12 @@ class CartItemAddRouteTest extends TestCase
         static::assertCount(2, $shippingCostCalculatedTaxes = $shippingCost['calculatedTaxes']);
 
         // assert there is shipping cost calculated taxes for product and custom items in cart
-        $calculatedTaxForCustomItem = array_filter($shippingCostCalculatedTaxes, static fn ($tax) => $tax['taxRate'] === $taxForCustomItem);
+        $calculatedTaxForCustomItem = array_filter($shippingCostCalculatedTaxes, static fn ($tax): bool => $tax['taxRate'] === $taxForCustomItem);
 
         static::assertNotCount(0, $calculatedTaxForCustomItem);
         static::assertCount(1, $calculatedTaxForCustomItem);
 
-        $calculatedTaxForProductItem = array_filter($shippingCostCalculatedTaxes, static fn ($tax) => $tax['taxRate'] === $taxForProductItem);
+        $calculatedTaxForProductItem = array_filter($shippingCostCalculatedTaxes, static fn ($tax): bool => $tax['taxRate'] === $taxForProductItem);
 
         static::assertNotCount(0, $calculatedTaxForProductItem);
         static::assertCount(1, $calculatedTaxForProductItem);

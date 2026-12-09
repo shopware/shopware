@@ -25,7 +25,7 @@ class ProductMediaCollection extends EntityCollection
 
     public function filterByProductId(string $id): self
     {
-        return $this->filter(static fn (ProductMediaEntity $productMedia) => $productMedia->getProductId() === $id);
+        return $this->filter(static fn (ProductMediaEntity $productMedia): bool => $productMedia->getProductId() === $id);
     }
 
     /**
@@ -38,7 +38,7 @@ class ProductMediaCollection extends EntityCollection
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (ProductMediaEntity $productMedia) => $productMedia->getMediaId() === $id);
+        return $this->filter(static fn (ProductMediaEntity $productMedia): bool => $productMedia->getMediaId() === $id);
     }
 
     public function getMedia(): MediaCollection
@@ -55,7 +55,7 @@ class ProductMediaCollection extends EntityCollection
 
     public function hasSpatialObjects(): bool
     {
-        return $this->firstWhere(static fn (ProductMediaEntity $productMedia) => $productMedia->getMedia()?->getMediaType() instanceof SpatialObjectType) !== null;
+        return $this->firstWhere(static fn (ProductMediaEntity $productMedia): bool => $productMedia->getMedia()?->getMediaType() instanceof SpatialObjectType) !== null;
     }
 
     protected function getExpectedClass(): string

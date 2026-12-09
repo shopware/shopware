@@ -241,7 +241,7 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
         static::assertNotContains('1', $bucketValues, 'There should be no bucket for private media');
         static::assertContains('0', $bucketValues, 'There should be a bucket for public media');
 
-        $publicBucket = array_filter($buckets, static fn (Bucket $b) => $b->getKey() === '0');
+        $publicBucket = array_filter($buckets, static fn (Bucket $b): bool => $b->getKey() === '0');
         static::assertCount(1, $publicBucket, 'There should be exactly one public media bucket');
         $publicCount = $publicBucket[0];
         static::assertInstanceOf(Bucket::class, $publicCount);

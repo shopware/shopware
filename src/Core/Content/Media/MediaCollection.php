@@ -23,7 +23,7 @@ class MediaCollection extends EntityCollection
 
     public function filterByUserId(string $id): self
     {
-        return $this->filter(static fn (MediaEntity $media) => $media->getUserId() === $id);
+        return $this->filter(static fn (MediaEntity $media): bool => $media->getUserId() === $id);
     }
 
     public function getApiAlias(): string

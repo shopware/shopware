@@ -23,7 +23,7 @@ class CurrencyTranslationCollection extends EntityCollection
 
     public function filterByCurrencyId(string $id): self
     {
-        return $this->filter(static fn (CurrencyTranslationEntity $currencyTranslation) => $currencyTranslation->getCurrencyId() === $id);
+        return $this->filter(static fn (CurrencyTranslationEntity $currencyTranslation): bool => $currencyTranslation->getCurrencyId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class CurrencyTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (CurrencyTranslationEntity $currencyTranslation) => $currencyTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (CurrencyTranslationEntity $currencyTranslation): bool => $currencyTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

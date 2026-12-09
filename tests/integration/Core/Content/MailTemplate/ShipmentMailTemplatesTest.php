@@ -84,7 +84,7 @@ class ShipmentMailTemplatesTest extends TestCase
 
         if (str_starts_with($type, 'order_delivery.')) {
             $data['orderDelivery'] = $order->getDeliveries()?->firstWhere(
-                static fn ($delivery) => $delivery->getShippingOrderAddress()?->getStreet() === self::SECOND_STREET
+                static fn ($delivery): bool => $delivery->getShippingOrderAddress()?->getStreet() === self::SECOND_STREET
             );
         }
 
@@ -109,7 +109,7 @@ class ShipmentMailTemplatesTest extends TestCase
     private function asOnThePreviousVersion(OrderEntity $order): PreviousVersionEntity
     {
         $deliveries = ($order->getDeliveries() ?? new OrderDeliveryCollection())->map(
-            static fn (OrderDeliveryEntity $delivery) => new PreviousVersionEntity($delivery, missing: ['position'])
+            static fn (OrderDeliveryEntity $delivery): PreviousVersionEntity => new PreviousVersionEntity($delivery, missing: ['position'])
         );
 
         /** @extends Collection<PreviousVersionEntity> */

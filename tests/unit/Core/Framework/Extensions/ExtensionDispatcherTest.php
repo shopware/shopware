@@ -33,7 +33,7 @@ class ExtensionDispatcherTest extends TestCase
             }
         };
 
-        $function = static fn (string $param1, int $param2) => $param1 . $param2;
+        $function = static fn (string $param1, int $param2): string => $param1 . $param2;
 
         $extensionDispatcher = new ExtensionDispatcher($dispatcher);
         $result = $extensionDispatcher->publish('eventName', $extension, $function);
@@ -54,7 +54,7 @@ class ExtensionDispatcherTest extends TestCase
             }
         };
 
-        $function = static fn (string $param1, int $param2) => $param1 . $param2;
+        $function = static fn (string $param1, int $param2): string => $param1 . $param2;
 
         $extensionDispatcher = new ExtensionDispatcher($dispatcher);
         $result = $extensionDispatcher->publish('eventName', $extension, $function);
@@ -83,7 +83,7 @@ class ExtensionDispatcherTest extends TestCase
             }
         };
 
-        $function = static fn (string $param1, int $param2) => $param1 . $param2;
+        $function = static fn (string $param1, int $param2): string => $param1 . $param2;
 
         $extensionDispatcher = new ExtensionDispatcher($dispatcher);
         $result = $extensionDispatcher->publish('eventName', $extension, $function);

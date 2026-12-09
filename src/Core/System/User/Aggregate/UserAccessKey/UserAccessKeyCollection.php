@@ -23,7 +23,7 @@ class UserAccessKeyCollection extends EntityCollection
 
     public function filterByUserId(string $id): self
     {
-        return $this->filter(static fn (UserAccessKeyEntity $user) => $user->getUserId() === $id);
+        return $this->filter(static fn (UserAccessKeyEntity $user): bool => $user->getUserId() === $id);
     }
 
     public function getApiAlias(): string

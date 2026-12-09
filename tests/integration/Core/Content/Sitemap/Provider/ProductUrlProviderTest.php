@@ -138,7 +138,7 @@ class ProductUrlProviderTest extends TestCase
         $this->productRepository->create($products, $this->salesChannelContext->getContext());
 
         $urlResult = $this->getProductUrlProvider()->getUrls($this->salesChannelContext, 3);
-        $locations = array_map(static fn ($url) => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(), $urlResult->getUrls());
+        $locations = array_map(static fn ($url): string => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(), $urlResult->getUrls());
 
         foreach ($products as $product) {
             $urlGenerate = $this->getComparisonUrl($product['id']);
@@ -417,7 +417,7 @@ class ProductUrlProviderTest extends TestCase
     private function getLocations(int $limit): array
     {
         return array_map(
-            static fn ($url) => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(),
+            static fn ($url): string => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(),
             $this->getProductUrlProvider()->getUrls($this->salesChannelContext, $limit)->getUrls()
         );
     }

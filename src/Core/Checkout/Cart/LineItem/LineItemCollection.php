@@ -99,7 +99,7 @@ class LineItemCollection extends Collection
     public function filterType(string $type): LineItemCollection
     {
         return $this->filter(
-            static fn (LineItem $lineItem) => $lineItem->getType() === $type
+            static fn (LineItem $lineItem): bool => $lineItem->getType() === $type
         );
     }
 

@@ -354,7 +354,7 @@ class ExtensionLoader
         $translationLocales = $this->getLocalesCodesFromLanguageIds($languageIds);
 
         return array_map(
-            static fn ($translationLocale) => ['name' => $translationLocale],
+            static fn ($translationLocale): array => ['name' => $translationLocale],
             $translationLocales
         );
     }

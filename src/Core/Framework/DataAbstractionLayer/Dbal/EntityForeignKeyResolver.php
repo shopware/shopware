@@ -368,7 +368,7 @@ class EntityForeignKeyResolver implements ResetInterface
             if ($resolved !== []) {
                 $affected = array_values(array_filter(
                     $affected,
-                    static fn (array $row) => !isset($resolved[$row[$property]])
+                    static fn (array $row): bool => !isset($resolved[$row[$property]])
                 ));
             }
         }

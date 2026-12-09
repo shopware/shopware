@@ -1032,7 +1032,7 @@ class VersioningTest extends TestCase
         // Merge changelog belongs to the target version.
         $mergeChangelog = array_values(array_filter(
             $changelog,
-            static fn (array $row) => ($row['payload']['ean'] ?? null) === 'source-version'
+            static fn (array $row): bool => ($row['payload']['ean'] ?? null) === 'source-version'
         ));
 
         static::assertCount(1, $mergeChangelog);

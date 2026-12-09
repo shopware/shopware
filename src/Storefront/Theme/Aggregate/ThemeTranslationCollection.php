@@ -21,7 +21,7 @@ class ThemeTranslationCollection extends EntityCollection
 
     public function filterByThemeId(string $id): self
     {
-        return $this->filter(static fn (ThemeTranslationEntity $themeTranslation) => $themeTranslation->getThemeId() === $id);
+        return $this->filter(static fn (ThemeTranslationEntity $themeTranslation): bool => $themeTranslation->getThemeId() === $id);
     }
 
     /**
@@ -34,7 +34,7 @@ class ThemeTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (ThemeTranslationEntity $themeTranslation) => $themeTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (ThemeTranslationEntity $themeTranslation): bool => $themeTranslation->getLanguageId() === $id);
     }
 
     protected function getExpectedClass(): string

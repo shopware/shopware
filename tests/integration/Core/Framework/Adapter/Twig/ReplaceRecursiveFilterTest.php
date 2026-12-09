@@ -31,7 +31,7 @@ class ReplaceRecursiveFilterTest extends TestCase
 
     public function testIfFilterContainsReplaceRecursive(): void
     {
-        $replaceRecursiveFilter = array_filter($this->replaceRecursiveFilter->getFilters(), static fn ($filter) => $filter->getName() === 'replace_recursive');
+        $replaceRecursiveFilter = array_filter($this->replaceRecursiveFilter->getFilters(), static fn ($filter): bool => $filter->getName() === 'replace_recursive');
 
         static::assertCount(1, $replaceRecursiveFilter);
     }

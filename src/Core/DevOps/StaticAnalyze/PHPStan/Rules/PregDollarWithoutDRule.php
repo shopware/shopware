@@ -646,7 +646,7 @@ class PregDollarWithoutDRule implements Rule
      */
     private static function withoutPureRuntime(array $templates): array
     {
-        return array_values(array_filter($templates, static fn (string $template) => trim($template, self::RUNTIME) !== ''));
+        return array_values(array_filter($templates, static fn (string $template): bool => trim($template, self::RUNTIME) !== ''));
     }
 
     /**

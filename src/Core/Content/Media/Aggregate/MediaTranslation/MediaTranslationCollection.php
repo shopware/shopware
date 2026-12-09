@@ -23,7 +23,7 @@ class MediaTranslationCollection extends EntityCollection
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (MediaTranslationEntity $mediaTranslation) => $mediaTranslation->getMediaId() === $id);
+        return $this->filter(static fn (MediaTranslationEntity $mediaTranslation): bool => $mediaTranslation->getMediaId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class MediaTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (MediaTranslationEntity $mediaTranslation) => $mediaTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (MediaTranslationEntity $mediaTranslation): bool => $mediaTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

@@ -86,7 +86,7 @@ class SystemChecker
     private function skipChecks(array $checks, string $message): array
     {
         return array_map(
-            static fn (BaseCheck $check) => new Result($check->name(), Status::SKIPPED, $message),
+            static fn (BaseCheck $check): Result => new Result($check->name(), Status::SKIPPED, $message),
             $checks
         );
     }

@@ -51,7 +51,7 @@ class SalesChannelProductDefinitionTest extends TestCase
 
         $this->createDefinition()->processCriteria($criteria, static::createStub(SalesChannelContext::class));
 
-        $availableFilters = array_filter($criteria->getFilters(), static fn ($f) => $f instanceof ProductAvailableFilter);
+        $availableFilters = array_filter($criteria->getFilters(), static fn ($f): bool => $f instanceof ProductAvailableFilter);
         static::assertCount(1, $availableFilters);
 
         foreach (['prices', 'unit', 'deliveryTime', 'cover', 'tax'] as $association) {
@@ -66,7 +66,7 @@ class SalesChannelProductDefinitionTest extends TestCase
 
         $this->createDefinition()->processCriteria($criteria, static::createStub(SalesChannelContext::class));
 
-        $availableFilters = array_filter($criteria->getFilters(), static fn ($f) => $f instanceof ProductAvailableFilter);
+        $availableFilters = array_filter($criteria->getFilters(), static fn ($f): bool => $f instanceof ProductAvailableFilter);
         static::assertCount(1, $availableFilters);
     }
 

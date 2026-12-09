@@ -22,7 +22,7 @@ class CountryStateCollection extends EntityCollection
 
     public function filterByCountryId(string $id): self
     {
-        return $this->filter(static fn (CountryStateEntity $countryState) => $countryState->getCountryId() === $id);
+        return $this->filter(static fn (CountryStateEntity $countryState): bool => $countryState->getCountryId() === $id);
     }
 
     /**

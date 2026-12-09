@@ -465,7 +465,7 @@ class PromotionCalculatorTest extends TestCase
         $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
         $absolutePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static fn (float $price) => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
+            ->willReturnCallback(static fn (float $price): CalculatedPrice => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
         $calculator = new PromotionCalculator(
             static::createStub(AmountCalculator::class),
@@ -659,7 +659,7 @@ class PromotionCalculatorTest extends TestCase
         $rules = static::createStub(SetGroupScopeFilter::class);
         $rules->method('filter')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
         $priceCalculator = static::createStub(AbsolutePriceCalculator::class);
-        $priceCalculator->method('calculate')->willReturnCallback(static fn (float $price) => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        $priceCalculator->method('calculate')->willReturnCallback(static fn (float $price): CalculatedPrice => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
         return new PromotionCalculator(
             static::createStub(AmountCalculator::class),

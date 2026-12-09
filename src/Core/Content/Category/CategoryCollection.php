@@ -22,7 +22,7 @@ class CategoryCollection extends EntityCollection
 
     public function filterByParentId(string $id): self
     {
-        return $this->filter(static fn (CategoryEntity $category) => $category->getParentId() === $id);
+        return $this->filter(static fn (CategoryEntity $category): bool => $category->getParentId() === $id);
     }
 
     /**
@@ -35,7 +35,7 @@ class CategoryCollection extends EntityCollection
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (CategoryEntity $category) => $category->getMediaId() === $id);
+        return $this->filter(static fn (CategoryEntity $category): bool => $category->getMediaId() === $id);
     }
 
     public function sortByPosition(): self

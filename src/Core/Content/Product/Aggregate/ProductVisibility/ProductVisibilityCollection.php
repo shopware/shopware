@@ -23,12 +23,12 @@ class ProductVisibilityCollection extends EntityCollection
 
     public function filterByProductId(string $id): self
     {
-        return $this->filter(static fn (ProductVisibilityEntity $visibility) => $visibility->getProductId() === $id);
+        return $this->filter(static fn (ProductVisibilityEntity $visibility): bool => $visibility->getProductId() === $id);
     }
 
     public function filterBySalesChannelId(string $id): self
     {
-        return $this->filter(static fn (ProductVisibilityEntity $visibility) => $visibility->getSalesChannelId() === $id);
+        return $this->filter(static fn (ProductVisibilityEntity $visibility): bool => $visibility->getSalesChannelId() === $id);
     }
 
     public function getApiAlias(): string

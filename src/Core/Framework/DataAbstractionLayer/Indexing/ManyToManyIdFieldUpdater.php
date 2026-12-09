@@ -58,7 +58,7 @@ class ManyToManyIdFieldUpdater
         $fields = $definition->getFields()->filterInstance(ManyToManyIdField::class);
 
         if ($propertyName) {
-            $fields = $fields->filter(static fn (Field $field) => $field->getPropertyName() === $propertyName);
+            $fields = $fields->filter(static fn (Field $field): bool => $field->getPropertyName() === $propertyName);
         }
 
         if ($fields->count() <= 0) {

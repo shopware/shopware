@@ -24,7 +24,7 @@ class MailTemplateMediaCollection extends EntityCollection
 
     public function filterByMailTemplateId(string $id): self
     {
-        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMailTemplateId() === $id);
+        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia): bool => $mailTemplateMedia->getMailTemplateId() === $id);
     }
 
     /**
@@ -37,7 +37,7 @@ class MailTemplateMediaCollection extends EntityCollection
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMediaId() === $id);
+        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia): bool => $mailTemplateMedia->getMediaId() === $id);
     }
 
     public function getMedia(): MediaCollection

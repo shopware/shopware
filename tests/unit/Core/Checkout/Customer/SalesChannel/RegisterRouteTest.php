@@ -1087,7 +1087,7 @@ class RegisterRouteTest extends TestCase
         $definitionFactory = static::createStub(DataValidationFactoryInterface::class);
         $definitionFactory
             ->method('create')
-            ->willReturnCallback(static fn () => new DataValidationDefinition());
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
 
         $registerRoute = $this->createRegisterRoute(
             dataValidator: $dataValidator,
@@ -1776,7 +1776,7 @@ class RegisterRouteTest extends TestCase
             });
 
         $accountValidationFactory = static::createStub(DataValidationFactoryInterface::class);
-        $accountValidationFactory->method('create')->willReturnCallback(static fn () => new DataValidationDefinition());
+        $accountValidationFactory->method('create')->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
 
         $registerRoute = $this->createRegisterRoute(
             dataValidator: $dataValidator,

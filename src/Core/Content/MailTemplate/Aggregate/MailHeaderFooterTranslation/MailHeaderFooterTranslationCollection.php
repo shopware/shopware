@@ -23,7 +23,7 @@ class MailHeaderFooterTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (MailHeaderFooterTranslationEntity $mailTemplateTranslation) => $mailTemplateTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (MailHeaderFooterTranslationEntity $mailTemplateTranslation): bool => $mailTemplateTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

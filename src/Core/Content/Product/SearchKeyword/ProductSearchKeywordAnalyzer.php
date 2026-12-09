@@ -40,7 +40,7 @@ class ProductSearchKeywordAnalyzer implements ProductSearchKeywordAnalyzerInterf
             ksort($values);
 
             if ($isTokenize) {
-                $nonScalarValues = array_filter($values, static fn ($value) => !\is_scalar($value));
+                $nonScalarValues = array_filter($values, static fn ($value): bool => !\is_scalar($value));
 
                 if ($nonScalarValues !== []) {
                     continue;

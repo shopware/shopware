@@ -1258,7 +1258,7 @@ class AppManagerTest extends TestCase
         $webhooks = $this->connection->fetchAllAssociative('SELECT url, event_name FROM webhook WHERE app_id = ?', [Uuid::fromHexToBytes($appId)]);
 
         static::assertCount(3, $webhooks);
-        \usort($webhooks, static fn (array $a, array $b) => $a['url'] <=> $b['url']);
+        \usort($webhooks, static fn (array $a, array $b): int => $a['url'] <=> $b['url']);
 
         $firstWebhook = $webhooks[0];
         static::assertSame('https://test-flow.com', $firstWebhook['url']);

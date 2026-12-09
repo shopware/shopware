@@ -414,8 +414,8 @@ class ProductGeneratorTest extends TestCase
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllAssociative')
             ->willReturnCallback(static fn (string $sql): array => match (true) {
-                \str_contains($sql, 'sales_channel') => array_map(static fn (string $id) => ['id' => $id], $salesChannelIds),
-                \str_contains($sql, 'property_group_option') => array_map(static fn (string $id) => ['id' => $id, 'property_group_id' => $propertyGroupId], $optionIds),
+                \str_contains($sql, 'sales_channel') => array_map(static fn (string $id): array => ['id' => $id], $salesChannelIds),
+                \str_contains($sql, 'property_group_option') => array_map(static fn (string $id): array => ['id' => $id, 'property_group_id' => $propertyGroupId], $optionIds),
                 default => [],
             });
         $connection->method('fetchAllKeyValue')->willReturn($categoryUsage);

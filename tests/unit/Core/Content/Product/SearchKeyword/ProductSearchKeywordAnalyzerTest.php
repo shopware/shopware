@@ -46,7 +46,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
 
         $tokenizer = new Tokenizer(new HtmlSanitizer(cacheEnabled: false), 3, ['-', '_']);
         $tokenFilter = static::createStub(TokenFilter::class);
-        $tokenFilter->method('filter')->willReturnCallback(static fn (array $tokens) => $tokens);
+        $tokenFilter->method('filter')->willReturnCallback(static fn (array $tokens): array => $tokens);
 
         $configLoader = static::createStub(SearchConfigLoader::class);
         $configLoader->method('load')

@@ -26,7 +26,7 @@ class OrderAddressCollection extends EntityCollection
 
     public function filterByCountryId(string $id): self
     {
-        return $this->filter(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getCountryId() === $id);
+        return $this->filter(static fn (OrderAddressEntity $orderAddress): bool => $orderAddress->getCountryId() === $id);
     }
 
     /**
@@ -39,7 +39,7 @@ class OrderAddressCollection extends EntityCollection
 
     public function filterByCountryStateId(string $id): self
     {
-        return $this->filter(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getCountryStateId() === $id);
+        return $this->filter(static fn (OrderAddressEntity $orderAddress): bool => $orderAddress->getCountryStateId() === $id);
     }
 
     /**
@@ -67,7 +67,7 @@ class OrderAddressCollection extends EntityCollection
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
         );
 
-        return $this->filter(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getVatId() === $id);
+        return $this->filter(static fn (OrderAddressEntity $orderAddress): bool => $orderAddress->getVatId() === $id);
     }
 
     public function getCountries(): CountryCollection

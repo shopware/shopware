@@ -188,7 +188,7 @@ class MailServiceTest extends TestCase
 
         $templateRenderer = $this->createMock(StringTemplateRenderer::class);
         $templateRenderer->expects($this->exactly(4))->method('render')->willReturnCallback(
-            static fn (string $template) => $template === 'Your order {{ order.orderNumber }}' ? 'Your order 10001' : $template
+            static fn (string $template): string => $template === 'Your order {{ order.orderNumber }}' ? 'Your order 10001' : $template
         );
 
         $mailSentEvent = null;

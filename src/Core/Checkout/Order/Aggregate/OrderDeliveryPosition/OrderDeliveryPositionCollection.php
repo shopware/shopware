@@ -24,7 +24,7 @@ class OrderDeliveryPositionCollection extends EntityCollection
 
     public function filterByOrderDeliveryId(string $id): self
     {
-        return $this->filter(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition) => $orderDeliveryPosition->getOrderDeliveryId() === $id);
+        return $this->filter(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition): bool => $orderDeliveryPosition->getOrderDeliveryId() === $id);
     }
 
     /**
@@ -37,7 +37,7 @@ class OrderDeliveryPositionCollection extends EntityCollection
 
     public function filterByOrderLineItemId(string $id): self
     {
-        return $this->filter(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition) => $orderDeliveryPosition->getOrderLineItemId() === $id);
+        return $this->filter(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition): bool => $orderDeliveryPosition->getOrderLineItemId() === $id);
     }
 
     public function getOrderLineItems(): OrderLineItemCollection

@@ -25,7 +25,7 @@ class OrderLineItemCollection extends EntityCollection
 
     public function filterByOrderId(string $id): self
     {
-        return $this->filter(static fn (OrderLineItemEntity $orderLineItem) => $orderLineItem->getOrderId() === $id);
+        return $this->filter(static fn (OrderLineItemEntity $orderLineItem): bool => $orderLineItem->getOrderId() === $id);
     }
 
     public function sortByCreationDate(string $sortDirection = FieldSorting::ASCENDING): void
@@ -58,7 +58,7 @@ class OrderLineItemCollection extends EntityCollection
 
     public function filterByType(string $type): self
     {
-        return $this->filter(static fn (OrderLineItemEntity $lineItem) => $lineItem->getType() === $type);
+        return $this->filter(static fn (OrderLineItemEntity $lineItem): bool => $lineItem->getType() === $type);
     }
 
     /**

@@ -23,7 +23,7 @@ class MailTemplateTypeTranslationCollection extends EntityCollection
 
     public function filterByMailTemplateId(string $id): self
     {
-        return $this->filter(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation) => $mailTemplateTypeTranslation->getMailTemplateTypeId() === $id);
+        return $this->filter(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation): bool => $mailTemplateTypeTranslation->getMailTemplateTypeId() === $id);
     }
 
     /**
@@ -36,7 +36,7 @@ class MailTemplateTypeTranslationCollection extends EntityCollection
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation) => $mailTemplateTypeTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation): bool => $mailTemplateTypeTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

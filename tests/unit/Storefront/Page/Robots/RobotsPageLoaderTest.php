@@ -543,7 +543,7 @@ class RobotsPageLoaderTest extends TestCase
         static::assertCount(5, $directives); // We expect 5 directives: 1 Crawl-delay + 4 path directives
 
         // Check that Crawl-delay (non-path directive) is present
-        $crawlDelayDirectives = array_filter($directives, static fn ($d) => $d->type === RobotsDirectiveType::CRAWL_DELAY);
+        $crawlDelayDirectives = array_filter($directives, static fn ($d): bool => $d->type === RobotsDirectiveType::CRAWL_DELAY);
         static::assertCount(1, $crawlDelayDirectives);
 
         // Check that both domain's path directives are present with correct paths
@@ -788,7 +788,7 @@ class RobotsPageLoaderTest extends TestCase
     private function assertUserAgentBlocksHaveCorrectDirectiveTypes(array $globalBlocks): void
     {
         // Sort by directive count for consistent testing (both should have 2 directives)
-        usort($globalBlocks, static fn ($a, $b) => \count($a->directives) <=> \count($b->directives));
+        usort($globalBlocks, static fn ($a, $b): int => \count($a->directives) <=> \count($b->directives));
 
         $firstBlock = $globalBlocks[0];
         $secondBlock = $globalBlocks[1];
@@ -827,7 +827,7 @@ class RobotsPageLoaderTest extends TestCase
         }
 
         // Sort by enum value for consistent ordering
-        usort($allDirectiveTypes, static fn ($a, $b) => $a->value <=> $b->value);
+        usort($allDirectiveTypes, static fn ($a, $b): int => $a->value <=> $b->value);
 
         return $allDirectiveTypes;
     }
@@ -840,7 +840,7 @@ class RobotsPageLoaderTest extends TestCase
      */
     private function assertDirectivePaths(array $directives, RobotsDirectiveType $type, array $expectedPaths): void
     {
-        $filteredDirectives = array_filter($directives, static fn ($d) => $d->type === $type);
+        $filteredDirectives = array_filter($directives, static fn ($d): bool => $d->type === $type);
         $actualPaths = array_map(static fn ($d) => $d->value, array_values($filteredDirectives));
         sort($actualPaths);
         sort($expectedPaths);

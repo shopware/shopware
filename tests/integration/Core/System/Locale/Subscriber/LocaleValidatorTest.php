@@ -71,7 +71,7 @@ class LocaleValidatorTest extends TestCase
         $definition = $this->definitionInstanceRegistry->get(LocaleDefinition::class);
         $entityExistinceMock = static::createStub(EntityExistence::class);
 
-        $commands = array_map(static fn (LocaleEntity $locale) => new UpdateCommand(
+        $commands = array_map(static fn (LocaleEntity $locale): UpdateCommand => new UpdateCommand(
             $definition,
             ['code' => $locale->getCode()],
             ['id' => Uuid::fromHexToBytes($locale->getId())],

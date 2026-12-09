@@ -113,7 +113,7 @@ class ProductFeatureBuilder
             return [];
         }
 
-        usort($sortedFeatures, static fn (array $a, array $b) => $a['position'] <=> $b['position']);
+        usort($sortedFeatures, static fn (array $a, array $b): int => $a['position'] <=> $b['position']);
 
         $features = [];
         foreach ($sortedFeatures as $feature) {

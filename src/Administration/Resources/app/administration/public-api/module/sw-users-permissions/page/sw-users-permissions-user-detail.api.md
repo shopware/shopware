@@ -52,6 +52,9 @@ data
 computed
   aclRoleCriteria: any
   avatarMedia: any
+  canEditCredentials: any
+  canEditUserAccess: any
+  canManageAccessKeys: any
   disableConfirm: any
   fullName: any
   hasLanguage: any

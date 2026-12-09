@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\FieldAccessorBui
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\InvalidSortingDirectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\ParentAssociationCanNotBeFetched;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Projection;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\ApiProtectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\EntityRepositoryNotFoundException;
@@ -49,6 +50,7 @@ use Symfony\Component\Validator\Exception\ValidatorException;
 class DataAbstractionLayerException extends HttpException
 {
     public const INVALID_FIELD_SERIALIZER_CODE = 'FRAMEWORK__INVALID_FIELD_SERIALIZER';
+    public const INVALID_PROJECTION = 'FRAMEWORK__INVALID_PROJECTION';
     public const INVALID_CRON_INTERVAL_CODE = 'FRAMEWORK__INVALID_CRON_INTERVAL_FORMAT';
     public const INVALID_DATE_INTERVAL_CODE = 'FRAMEWORK__INVALID_DATE_INTERVAL_FORMAT';
     public const INVALID_CRITERIA_IDS = 'FRAMEWORK__INVALID_CRITERIA_IDS';
@@ -62,6 +64,7 @@ class DataAbstractionLayerException extends HttpException
     public const VERSION_NOT_EXISTS = 'FRAMEWORK__VERSION_NOT_EXISTS';
     public const ENTITY_NOT_VERSION_AWARE = 'FRAMEWORK__ENTITY_NOT_VERSION_AWARE';
     public const MIGRATION_STUB_NOT_FOUND = 'FRAMEWORK__MIGRATION_STUB_NOT_FOUND';
+    public const DAL_MIGRATION_PLUGIN_NOT_UNIQUE = 'FRAMEWORK__DAL_MIGRATION_PLUGIN_NOT_UNIQUE';
     /**
      * @deprecated tag:v6.8.0 - Will be removed with the next major as it is unused
      */
@@ -217,6 +220,16 @@ class DataAbstractionLayerException extends HttpException
             self::INVALID_FIELD_SERIALIZER_CODE,
             'Expected field of type "{{ expectedField }}" got "{{ field }}".',
             ['expectedField' => $expectedClass, 'field' => $field::class]
+        );
+    }
+
+    public static function invalidProjection(string $serviceId): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::INVALID_PROJECTION,
+            'Projection service "{{ serviceId }}" must implement the "{{ interface }}" interface and be tagged with "shopware.dal.projection".',
+            ['serviceId' => $serviceId, 'interface' => Projection::class],
         );
     }
 
@@ -434,6 +447,23 @@ class DataAbstractionLayerException extends HttpException
             self::MIGRATION_STUB_NOT_FOUND,
             'Unable to load stub file from: {{ path }}.',
             ['path' => $path]
+        );
+    }
+
+    /**
+     * @param list<string> $matchingPluginNames
+     */
+    public static function migrationPluginNotUnique(string $pluginName, array $matchingPluginNames): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::DAL_MIGRATION_PLUGIN_NOT_UNIQUE,
+            'Expected exactly one plugin matching "{{ pluginName }}", but found {{ count }}: {{ plugins }}',
+            [
+                'pluginName' => $pluginName,
+                'count' => \count($matchingPluginNames),
+                'plugins' => implode(';', $matchingPluginNames),
+            ],
         );
     }
 

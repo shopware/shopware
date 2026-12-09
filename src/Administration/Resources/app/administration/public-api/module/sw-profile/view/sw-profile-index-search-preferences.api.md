@@ -14,6 +14,7 @@ mixins
   notification
 
 inject
+  acl
   searchPreferencesService
   searchRankingService
 

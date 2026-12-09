@@ -78,7 +78,7 @@ What a test order changes, all keyed on `order.isTest`:
   The flag, the badge and the admin marking are the only distinction.
 * **Documents.** Allowed, because merchants need to test them.
   The number is derived from the order number, `TEST-{orderNumber}`, with a suffix when the order gets another document, of any type: `TEST-{orderNumber}-2`, `-3` and so on.
-  Counting across types keeps renderers unique that number a document for another type, such as the embedded e-invoices.
+  Counting across types also keeps the numbers unique for renderers that take their number from another type's renderer, such as the embedded e-invoices.
   Document number ranges stay untouched and the unique index on number and type still holds.
   Core prints no other marker; the number is the hint.
 * **Stock.** Stock and sales counters are not touched.
@@ -110,14 +110,14 @@ Deferred to later iterations: a sales channel setting that marks every order in 
 * The redemption and customer counters are counted in SQL, so each gets its own condition on the column.
   The promotion recount counts all redemptions as before and subtracts those of test orders, which a new index on the column finds; with 300,000 orders it takes about as long as the previous recount.
 * A new column with an index and a migration, a new ACL permission, an Admin API route that issues the token, storefront routes to start and end a test session, a Store API header, a config parameter for the token lifetime, and a session attribute in the storefront.
-* Commercial follows in a companion PR, which also absorbs a changed converter or persister constructor.
+* Commercial follows in companion PRs.
   The GMV collectors and the B2B budget subscriber skip flagged orders.
   Subscriptions inherit the flag through the stored converted order, so renewals are test orders too; the subscription gets a badge and a filter in the list, and a badge, a banner and a "TEST SUBSCRIPTION" stamp in the detail.
   Pending orders and quotes store the flag when they are requested, and the context restored to place them adds the state, like order assembly does.
 * The epic's acceptance criteria change in one point: test orders consume normal order numbers, only document numbers stay out of the productive ranges.
 * A test session on a shared browser marks orders as test orders until the session ends.
   The visible bar and "end test mode" limit that.
-* A forwarded link starts test sessions until its token expires.
+* A leaked token starts test sessions until it expires.
   The default lifetime of 15 minutes bounds that, and operators can shorten it.
 * Test document numbers cannot collide with real ones unless a merchant uses a `TEST-` pattern themselves.
   No store extension uses that prefix for number ranges or documents.

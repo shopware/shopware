@@ -16454,6 +16454,14 @@
             "extends": null,
             "blocks": []
         },
+        "sw-user-verification": {
+            "file": "app/component/structure/sw-user-verification",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_user_verification"
+            ]
+        },
         "sw-users-permissions": {
             "file": "module/sw-users-permissions/page/sw-users-permissions",
             "visibility": "public",
@@ -16804,8 +16812,10 @@
                 "sw_settings_user_detail_content_confirm_password_modal",
                 "sw_settings_user_detail_content_confirm_password_modal_actions_cancel",
                 "sw_settings_user_detail_content_confirm_password_modal_actions_change",
+                "sw_settings_user_detail_content_confirm_password_modal_actions_sso",
                 "sw_settings_user_detail_content_confirm_password_modal_footer",
-                "sw_settings_user_detail_content_confirm_password_modal_input__confirm_password"
+                "sw_settings_user_detail_content_confirm_password_modal_input__confirm_password",
+                "sw_verify_user_modal_sso_text"
             ]
         },
         "sw-version": {
@@ -17329,6 +17339,10 @@
             "file": "core/service/api/sso-invitation.service",
             "visibility": "public"
         },
+        "ssoReauthService": {
+            "file": "core/service/sso-reauth.service",
+            "visibility": "private"
+        },
         "ssoSettingsService": {
             "file": "core/service/api/sso-settings.service",
             "visibility": "public"
@@ -17399,6 +17413,10 @@
         },
         "userValidationService": {
             "file": "core/service/api/user-validation.api.service",
+            "visibility": "public"
+        },
+        "userVerificationService": {
+            "file": "core/service/user-verification.service",
             "visibility": "public"
         },
         "validationApiService": {
@@ -17581,6 +17599,10 @@
         },
         "topBarButton": {
             "file": "app/store/topbar-button.store",
+            "visibility": "private"
+        },
+        "userVerification": {
+            "file": "app/store/user-verification.store",
             "visibility": "private"
         },
         "whatsNew": {
@@ -25955,6 +25977,27 @@
             "app"
         ],
         "global.sw-time-ago.minutesFromNow": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.buttonVerifyWithSso": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.no-session": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.other-user": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.sso-not-configured": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.sso-window-blocked": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.textVerifyWithSso": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.titleVerifyWithSso": [
             "app"
         ],
         "global.tax-rates.Reduced rate": [

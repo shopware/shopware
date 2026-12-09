@@ -443,6 +443,28 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### User verification before sensitive actions through `userVerificationService`
+
+The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
+`verify()` returns a promise that resolves with the API context carrying the verified token.
+It opens the verify user modal: a password session confirms its password, an SSO session signs in again at the identity provider in a separate window.
+The promise rejects with a `UserVerificationError` when the user closes the modal.
+Its `isCancelled` property tells that rejection apart from an error of the action itself.
+
+```ts
+this.userVerificationService.verify()
+    .then((context) => this.repository.save(this.entity, context))
+    .catch((error) => {
+        if (!error.isCancelled) {
+            throw error;
+        }
+    });
+```
+
+Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
+New code should request the verification through the service.
+The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
+
 ### Captions for videos in the Media module
 
 A video in `Content > Media` has a new `Captions` section in its sidebar, where caption files (WebVTT) from the media library are linked with a language, an optional label and a default.

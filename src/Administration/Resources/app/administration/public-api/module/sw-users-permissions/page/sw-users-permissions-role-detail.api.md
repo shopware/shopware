@@ -20,8 +20,9 @@ inject
   loginService
   privileges
   repositoryFactory
-  ssoSettingsService
+  ssoSettingsService  [deprecated tag:v6.8.0]
   userService
+  userVerificationService
 
 data
   confirmPasswordModal: any

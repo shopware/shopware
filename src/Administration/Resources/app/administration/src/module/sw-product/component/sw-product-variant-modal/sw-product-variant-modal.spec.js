@@ -463,6 +463,31 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         expect(productRepository.search).toHaveBeenCalledTimes(1);
     });
 
+    it('should wait for the media of the parent product before loading variants', async () => {
+        let resolveProductMedia;
+        const productMediaRepository = {
+            search: jest.fn(
+                () =>
+                    new Promise((resolve) => {
+                        resolveProductMedia = resolve;
+                    }),
+            ),
+        };
+        const productRepository = {
+            search: jest.fn().mockResolvedValue(getVariants()),
+        };
+
+        await remountWrapper({
+            product_media: productMediaRepository,
+            product: productRepository,
+        });
+        expect(productRepository.search).not.toHaveBeenCalled();
+
+        resolveProductMedia(getMedias());
+        await flushPromises();
+        expect(productRepository.search).toHaveBeenCalledTimes(1);
+    });
+
     it('should open the delete confirmation for an unnamed variant', async () => {
         global.activeAclRoles = ['product.deleter'];
         const variant = {

@@ -116,6 +116,18 @@ test('a change to how Shopware is set up adds dx-tooling-impact next to the doma
         labelsOf([{ path: 'src/Core/Framework/A.php', packageKey: 'framework' }]).includes('dx-tooling-impact'),
         false,
     );
+    for (const path of [
+        'src/Core/Maintenance/User/Command/UserCreateCommand.php',
+        'src/Core/Installer/Controller/ShopConfigurationController.php',
+        'src/Storefront/Theme/Command/ThemeCompileCommand.php',
+        'bin/console',
+    ]) {
+        assert.ok(labelsOf([{ path, packageKey: 'framework' }]).includes('dx-tooling-impact'), path);
+    }
+    for (const path of ['composer.json', 'src/Administration/Resources/app/administration/eslint-rules/index.js']) {
+        const extra = predictLabels([], config, '', [], [path]);
+        assert.equal(extra.verdict === 'label' && extra.labels.includes('dx-tooling-impact'), false, path);
+    }
 });
 
 test('ignored files, unknown keys and keys without a label do not vote', () => {

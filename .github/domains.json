@@ -394,7 +394,10 @@
         {
             "label": "dx-tooling-impact",
             "paths": [
-                "src/Core/Maintenance/System/**",
+                "src/Core/Maintenance/**",
+                "src/Core/Installer/**",
+                "src/Storefront/Theme/Command/**",
+                "bin/**",
                 "src/Core/DevOps/Environment/**",
                 "compose.yaml",
                 "devenv.*",

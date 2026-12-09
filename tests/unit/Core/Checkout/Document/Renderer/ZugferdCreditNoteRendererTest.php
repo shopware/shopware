@@ -48,6 +48,11 @@ class ZugferdCreditNoteRendererTest extends TestCase
     private const INVOICE_ID = '01995837666372fc8eb01ca3aa815ee2';
 
     /**
+     * @var list<string>|null
+     */
+    private ?array $orderSearchLanguageIdChain = null;
+
+    /**
      * @param array<int, string> $creditItemIds
      * @param array<int, string> $invoicedCreditIds
      * @param array<int, string> $creditNoteCreditIds
@@ -126,6 +131,22 @@ class ZugferdCreditNoteRendererTest extends TestCase
             'invoicedCreditIds' => [$creditItemId3],
             'creditNoteCreditIds' => [$creditItemId1],
         ];
+    }
+
+    public function testRenderLoadsTheOrderInItsOwnLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $renderer = $this->createRenderer($this->createOrderSearchResult($this->createOrder(), $context));
+
+        $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML, [], self::INVOICE_ID)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertSame([Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
     }
 
     public function testRenderThrowsErrorWhenNoInvoiceExists(): void
@@ -298,7 +319,11 @@ class ZugferdCreditNoteRendererTest extends TestCase
         ];
 
         $orderRepository = static::createStub(EntityRepository::class);
-        $orderRepository->method('search')->willReturn($orderSearchResult);
+        $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
+            $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
+
+            return $orderSearchResult;
+        });
         $orderRepository->method('createVersion')->willReturn(Uuid::randomHex());
 
         $referenceInvoiceLoaderConnection = static::createStub(Connection::class);

@@ -187,11 +187,11 @@ final class StornoRenderer extends AbstractDocumentRenderer
     {
         $orderId = $operation->getOrderId();
 
-        ['language_id' => $languageId] = $this->getOrdersLanguageId([$orderId], $versionId, $this->connection)[0];
+        $orderLanguage = $this->getOrdersLanguageId([$orderId], $versionId, $this->connection)[0];
 
         // Get the order with the version from the reference invoice
         $versionContext = $context->createWithVersionId($versionId)->assign([
-            'languageIdChain' => array_values(array_unique(array_filter([$languageId, ...$context->getLanguageIdChain()]))),
+            'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
         ]);
 
         $criteria = OrderDocumentCriteriaFactory::create([$orderId], $rendererConfig->deepLinkCode, self::TYPE);

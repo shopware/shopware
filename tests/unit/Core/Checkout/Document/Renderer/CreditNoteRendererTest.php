@@ -50,6 +50,11 @@ class CreditNoteRendererTest extends TestCase
     private const ORDER_ID = '01995837666372fc8eb01ca3aa815ee1';
 
     /**
+     * @var list<string>|null
+     */
+    private ?array $orderSearchLanguageIdChain = null;
+
+    /**
      * @param array<int, string> $creditItemIds
      * @param array<int, string> $invoicedCreditIds
      * @param array<int, string> $creditNoteCreditIds
@@ -177,6 +182,37 @@ class CreditNoteRendererTest extends TestCase
             ],
             'expectedCreditItemsCount' => 1,
         ];
+    }
+
+    public function testRenderLoadsTheOrderInItsOwnLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $orderVersionId = Uuid::randomHex();
+        $invoiceId = Uuid::randomHex();
+        $renderer = $this->createCreditNoteRenderer(
+            new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$this->createOrder()]), null, new Criteria(), $context),
+            [[
+                'id' => $invoiceId,
+                'orderId' => self::ORDER_ID,
+                'orderVersionId' => $orderVersionId,
+                'versionId' => $orderVersionId,
+                'deepLinkCode' => 'deep-link-code',
+                'config' => '{"documentNumber": "INVOICE-1"}',
+                'documentNumber' => 'INVOICE-1',
+            ]],
+            [],
+            []
+        );
+
+        $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, HtmlRenderer::FILE_EXTENSION, [], $invoiceId)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertSame(['language-test-id', Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
     }
 
     public function testRenderThrowErrorWhenNoInvoiceExists(): void
@@ -419,7 +455,11 @@ class CreditNoteRendererTest extends TestCase
         array $creditNoteCreditIds
     ): CreditNoteRenderer {
         $orderRepository = static::createStub(EntityRepository::class);
-        $orderRepository->method('search')->willReturn($orderSearchResult);
+        $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
+            $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
+
+            return $orderSearchResult;
+        });
         $orderRepository->method('createVersion')->willReturn('new-order-version-id');
 
         $queryBuilder = static::createStub(QueryBuilder::class);

@@ -74,15 +74,13 @@ class ZugferdRenderer extends AbstractDocumentRenderer
             return $result;
         }
 
-        $languageIdChain = $context->getLanguageIdChain();
-
         $chunk = $this->getOrdersLanguageId(array_values($ids), $context->getVersionId(), $this->connection);
-        foreach ($chunk as ['language_id' => $languageId, 'ids' => $chunkIds]) {
-            $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $chunkIds), $rendererConfig->deepLinkCode);
+        foreach ($chunk as $orderLanguage) {
+            $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $orderLanguage['ids']), $rendererConfig->deepLinkCode);
             $criteria->addAssociation('lineItems.product.manufacturer');
 
             $context->assign([
-                'languageIdChain' => \array_values(\array_unique(\array_filter([$languageId, ...$languageIdChain]))),
+                'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
             ]);
 
             $orders = $this->orderRepository->search($criteria, $context)->getEntities();

@@ -177,7 +177,7 @@ A service or a store has no template, so its facts hold no blocks and the block 
 Most rules skip a unit, or a flag state of it, that only one commit has.
 A rule with `acrossUnits` does not: it is about a name that all units share, as the rules for position identifiers, data sets, routes, navigation entries, snippet keys, filters, directives and privileges are.
 `reachable` in the facts says where a plugin finds a name at the commit: in the unit, and for those kinds also in other units that have it as public API.
-For a route, a navigation entry, a snippet key, a filter, a directive or a privilege that is every unit, so such a rule sees that another unit took a name over.
+For a route, a navigation entry, a snippet key, a filter, a directive or a privilege, that is every unit, so such a rule sees that another unit took a name over.
 For a position identifier or a data set it is every unit that holds the name at this commit only, or every unit when the commit does not have the unit.
 So a component that drops a name that another one kept still reports it.
 A unit that is gone took its elements with it, so `break-check.ts` lets the marker that announced its removal announce theirs too.

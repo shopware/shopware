@@ -143,4 +143,9 @@ blocks
       sw_cms_layout_assignment_modal_tab_categories  [scope: active] [until v6.8.0] [private]
       sw_cms_layout_assignment_modal_tab_landing_pages  [after v-if] [scope: active] [until v6.8.0] [private]
       sw_cms_layout_assignment_modal_tab_shop_pages  [after v-if] [scope: active] [until v6.8.0] [private]
+
+position-ids
+  sw-cms-layout-assignment-modal  tabs  host=sw-tabs>mt-tabs  block=sw_cms_layout_assignment_modal_tabs  [until v6.8.0] [public]
+  sw-cms-layout-assignment-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_layout_assignment_modal_tabs  [until v6.8.0] [public]
+  sw-cms-layout-assignment-modal  tabs  host=mt-tabs  block=sw_cms_layout_assignment_modal_mt_tabs  [from v6.8.0] [public]
 ```

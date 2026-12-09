@@ -34,6 +34,54 @@ class UpdateHtaccessTest extends TestCase
         $this->filesystem->remove($this->directory);
     }
 
+    #[DataProvider('getCombinations')]
+    public function testCombination(string $currentHtaccess, string $newHtaccess, string $expected): void
+    {
+        $htaccess = $this->directory . '/.htaccess';
+        $this->filesystem->dumpFile($htaccess, $currentHtaccess);
+        $this->filesystem->dumpFile($htaccess . '.dist', $newHtaccess);
+
+        (new UpdateHtaccess($htaccess))->update();
+
+        static::assertStringEqualsFile($htaccess, $expected);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function getCombinations(): iterable
+    {
+        yield 'update marker' => [
+            "# BEGIN Shopware\nOLD\n# END Shopware",
+            "# BEGIN Shopware\nNEW\n# END Shopware",
+            "# BEGIN Shopware\n" . self::INSTRUCTIONS . "\nNEW\n# END Shopware",
+        ];
+
+        yield 'update marker with pre and after lines' => [
+            "BEFORE\n# BEGIN Shopware\nOLD\n# END Shopware\nAFTER",
+            "# BEGIN Shopware\nNEW\n# END Shopware",
+            "BEFORE\n# BEGIN Shopware\n" . self::INSTRUCTIONS . "\nNEW\n# END Shopware\nAFTER",
+        ];
+
+        yield 'update containing help text' => [
+            "BEFORE\n# BEGIN Shopware\n" . self::INSTRUCTIONS . "\nOLD\n# END Shopware\nAFTER",
+            "# BEGIN Shopware\n" . self::INSTRUCTIONS . "\nNEW\n# END Shopware",
+            "BEFORE\n# BEGIN Shopware\n" . self::INSTRUCTIONS . "\nNEW\n# END Shopware\nAFTER",
+        ];
+    }
+
+    public function testReplaceComplete(): void
+    {
+        $htaccess = $this->directory . '/.htaccess';
+        $this->filesystem->copy(__DIR__ . '/_fixtures/htaccess', $htaccess);
+        $newHtaccess = "# BEGIN Shopware\n" . self::INSTRUCTIONS . "\nNEW\n# END Shopware";
+        $this->filesystem->dumpFile($htaccess . '.dist', $newHtaccess);
+
+        (new UpdateHtaccess($htaccess))->update();
+
+        static::assertStringEqualsFile($htaccess, $newHtaccess);
+    }
+
     public function testAReadOnlyDistFileUpdatesTheBlock(): void
     {
         $htaccess = $this->directory . '/.htaccess';

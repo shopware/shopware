@@ -477,7 +477,6 @@ class McpEntityIncludesTest extends TestCase
         foreach ($definitionsMap as $entityName => $fields) {
             $fieldCollection = new FieldCollection($fields);
 
-            /** @phpstan-ignore method.deprecated */
             $definitions[$entityName] = new class($entityName, $fieldCollection) extends EntityDefinition {
                 /**
                  * @param non-empty-string $name

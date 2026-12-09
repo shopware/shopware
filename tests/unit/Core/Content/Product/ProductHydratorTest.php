@@ -27,6 +27,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\System\Unit\UnitDefinition;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -64,6 +65,22 @@ class ProductHydratorTest extends TestCase
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testNullStatesPreserveTheEmptyArrayDefault(): void
+    {
+        $definition = $this->registry->get(ProductDefinition::class);
+
+        $entities = $this->hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+            'test.states' => null,
+        ]], 'test', Context::createDefaultContext());
+
+        $entity = $entities->first();
+        static::assertInstanceOf(ProductEntity::class, $entity);
+        static::assertSame([], $entity->getStates());
     }
 
     public function testHydration(): void

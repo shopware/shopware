@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Command;
 
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
@@ -303,7 +304,7 @@ EOF;
                 continue;
             }
 
-            $fields[] = $this->renderField($field);
+            $fields[] = $this->renderField($field, $definition->getEntityClass());
         }
 
         return $this->renderClass(
@@ -400,7 +401,10 @@ EOF;
         return str_replace('#property#', $field->getPropertyName(), $template);
     }
 
-    private function renderField(Field $field): string
+    /**
+     * @param class-string<Entity> $entityClass
+     */
+    private function renderField(Field $field, string $entityClass): string
     {
         $template = 'if (isset($row[$root . \'.#property#\'])) {
             #inner#
@@ -439,7 +443,15 @@ EOF;
                 break;
             default:
                 $template = $arrayKeyExists;
-                $inner = str_replace('#property#', $field->getPropertyName(), '$entity->#property# = $definition->decode(\'#property#\', self::value($row, $root, \'#property#\'));');
+                $decode = '$definition->decode(\'#property#\', self::value($row, $root, \'#property#\'))';
+                $inner = '$entity->#property# = ' . $decode . ';';
+                if ($entityClass !== ArrayEntity::class && (new \ReflectionProperty($entityClass, $field->getPropertyName()))->getType()?->allowsNull() === false) {
+                    $inner = '$decoded = ' . $decode . ';
+            if ($decoded !== null) {
+                $entity->#property# = $decoded;
+            }';
+                }
+                $inner = str_replace('#property#', $field->getPropertyName(), $inner);
 
                 return str_replace(['#property#', '#inner#'], [$field->getPropertyName(), $inner], $template);
         }

@@ -30,7 +30,10 @@ class ProductPriceHydrator extends EntityHydrator
             $entity->ruleId = Uuid::fromBytesToHex($row[$root . '.ruleId']);
         }
         if (\array_key_exists($root . '.price', $row)) {
-            $entity->price = $definition->decode('price', self::value($row, $root, 'price'));
+            $decoded = $definition->decode('price', self::value($row, $root, 'price'));
+            if ($decoded !== null) {
+                $entity->price = $decoded;
+            }
         }
         if (isset($row[$root . '.quantityStart'])) {
             $entity->quantityStart = (int) $row[$root . '.quantityStart'];

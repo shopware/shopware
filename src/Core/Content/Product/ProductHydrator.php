@@ -192,7 +192,10 @@ class ProductHydrator extends EntityHydrator
             $entity->type = $row[$root . '.type'];
         }
         if (\array_key_exists($root . '.states', $row)) {
-            $entity->states = $definition->decode('states', self::value($row, $root, 'states'));
+            $decoded = $definition->decode('states', self::value($row, $root, 'states'));
+            if ($decoded !== null) {
+                $entity->states = $decoded;
+            }
         }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);

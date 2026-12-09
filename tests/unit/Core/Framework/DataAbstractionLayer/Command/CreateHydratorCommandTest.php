@@ -27,6 +27,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ListField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
@@ -73,6 +75,7 @@ class CreateHydratorCommandTest extends TestCase
         $this->filesystem->dumpFile($fixtureDir . '/HydratorCommandTestDefinition.php', '<?php // contains getHydratorClass already');
         $this->filesystem->dumpFile($fixtureDir . '/AaaHydratorCommandTestDefinition.php', '<?php // contains getHydratorClass already');
         $this->filesystem->dumpFile($fixtureDir . '/SinglePassHydratorTestDefinition.php', '<?php // contains getHydratorClass already');
+        $this->filesystem->dumpFile($fixtureDir . '/NullableValuesHydratorTestDefinition.php', '<?php // contains getHydratorClass already');
     }
 
     protected function tearDown(): void
@@ -219,6 +222,38 @@ class CreateHydratorCommandTest extends TestCase
         static::assertInstanceOf(ArrayEntity::class, $entity);
         static::assertSame(['foo' => 1], $entity->get('customFields'));
         static::assertSame(['foo' => 1], $entity->getTranslation('customFields'));
+    }
+
+    public function testGeneratedHydratorPreservesNonNullableDefaultsAndClearsNullableValues(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [NullableValuesHydratorTestDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+        $tester = new CommandTester(new CreateHydratorCommand($registry, $this->filesystem, $this->rootDir));
+        $tester->execute(['whitelist' => ['nullable_values_hydrator_test']]);
+        $tester->assertCommandIsSuccessful();
+        require $this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/NullableValuesHydratorTestHydrator.php';
+        $hydratorClass = __NAMESPACE__ . '\\NullableValuesHydratorTestHydrator';
+        static::assertTrue(is_subclass_of($hydratorClass, EntityHydrator::class));
+        $definition = $registry->get(NullableValuesHydratorTestDefinition::class);
+        $container = new ContainerBuilder();
+        $hydrator = new $hydratorClass($container);
+        $container->set(EntityHydrator::class, $hydrator);
+
+        $entities = $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.values' => null,
+            'test.nullableValues' => null,
+            'test.jsonDefault' => null,
+        ]], 'test', Context::createDefaultContext());
+
+        $entity = $entities->first();
+        static::assertInstanceOf(NullableValuesHydratorTestEntity::class, $entity);
+        static::assertSame(['default'], $entity->values);
+        static::assertNull($entity->nullableValues);
+        static::assertSame([], $entity->jsonDefault);
     }
 
     public function testExecuteGeneratesPhpServiceDefinitionFile(): void
@@ -503,5 +538,54 @@ class SinglePassHydratorTestTranslationDefinition extends EntityTranslationDefin
                 return ['default' => 'value'];
             }
         }]);
+    }
+}
+
+/**
+ * @internal
+ */
+class NullableValuesHydratorTestEntity extends Entity
+{
+    public string $id;
+
+    /**
+     * @var list<string>
+     */
+    public array $values = ['default'];
+
+    /**
+     * @var list<string>|null
+     */
+    public ?array $nullableValues = ['default'];
+
+    /**
+     * @var array<string, mixed>
+     */
+    public array $jsonDefault = ['constructor' => 'value'];
+}
+
+/**
+ * @internal
+ */
+class NullableValuesHydratorTestDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'nullable_values_hydrator_test';
+    }
+
+    public function getEntityClass(): string
+    {
+        return NullableValuesHydratorTestEntity::class;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            new ListField('values', 'values', StringField::class),
+            new ListField('nullable_values', 'nullableValues', StringField::class),
+            new JsonField('json_default', 'jsonDefault', default: []),
+        ]);
     }
 }

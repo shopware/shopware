@@ -278,6 +278,8 @@ Orders have a new field `isTest`, which only the system scope can write: the Adm
 `OrderConverter::convertToOrder()` adds `isTest: true` while the sales channel context has the state `Shopware\Core\Checkout\TestOrder\CheckoutTestMode::STATE` (`test-mode`); live orders carry no `isTest` key.
 Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
 `OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
+Test orders leave stock and product sales untouched.
+Extensions that change stock or sales themselves, for example on `CheckoutOrderPlacedEvent`, should skip orders with `isTest`.
 
 ### Cache values are read in the format they were written
 

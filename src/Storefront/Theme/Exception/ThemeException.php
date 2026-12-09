@@ -26,6 +26,8 @@ class ThemeException extends HttpException
     public const THEME_ASSIGNMENT = 'THEME__THEME_ASSIGNMENT';
     public const THEME_CREATION_FAILURE = 'THEME__THEME_CREATION_FAILURE';
     public const INVALID_THEME_BUNDLE = 'THEME__INVALID_THEME_BUNDLE';
+    public const THEME_INDEX_NOT_FOUND = 'THEME__THEME_INDEX_NOT_FOUND';
+    public const INVALID_THEME_CONFIG = 'THEME__INVALID_THEME_CONFIG';
 
     /**
      * @deprecated tag:v6.8.0 - will be removed, as the exception is no longer needed, use RestrictDeleteViolationException instead
@@ -165,6 +167,30 @@ class ThemeException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::THEME_CREATION_FAILURE,
             $message,
+        );
+    }
+
+    public static function themeIndexNotFound(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::THEME_INDEX_NOT_FOUND,
+            'Cannot find theme configuration. Did you run bin/console theme:dump',
+        );
+    }
+
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function invalidThemeConfig(string $fieldName): self|InvalidThemeConfigException
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return new InvalidThemeConfigException($fieldName);
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_THEME_CONFIG,
+            'Unable to find setter for config field "{{ fieldName }}"',
+            ['fieldName' => $fieldName],
         );
     }
 

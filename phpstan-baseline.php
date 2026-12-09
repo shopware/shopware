@@ -116,12 +116,6 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/DevOps/Environment/EnvironmentHelper.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Construct empty() is not allowed. Use more strict comparison.',
-    'identifier' => 'empty.notAllowed',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/Adapter/Twig/Extension/ComparisonExtension.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Throwing new exceptions within classes are not allowed. Please use domain exception pattern. See https://github.com/shopware/platform/blob/v6.4.20.0/adr/2022-02-24-domain-exceptions.md',
     'identifier' => 'shopware.domainException',
     'count' => 1,
@@ -336,60 +330,6 @@ $ignoreErrors[] = [
     'identifier' => 'empty.notAllowed',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/Command/WriteCommandQueue.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::add() has parameter $primaryKey with no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::addExistenceState() has parameter $primaryKey with no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::addExistenceState() has parameter $state with no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::getCacheKey() has parameter $primaryKey with no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::getExistenceState() has parameter $primaryKey with no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::getExistenceState() return type has no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::getPrimaryKeys() return type has no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::hasExistence() has parameter $primaryKey with no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Property Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\PrimaryKeyBag::$existences type has no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Framework/DataAbstractionLayer/Write/PrimaryKeyBag.php',
 ];
 $ignoreErrors[] = [
     'rawMessage' => 'Property Shopware\\Core\\Framework\\DataAbstractionLayer\\Write\\Validation\\Validator::$data type has no value type specified in iterable type array.',
@@ -758,12 +698,6 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Storefront/Framework/Seo/SeoUrlRoute/LandingPageSeoUrlRoute.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Throwing new exceptions within classes are not allowed. Please use domain exception pattern. See https://github.com/shopware/platform/blob/v6.4.20.0/adr/2022-02-24-domain-exceptions.md',
-    'identifier' => 'shopware.domainException',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Storefront/Theme/ConfigLoader/StaticFileAvailableThemeProvider.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Method Shopware\\Storefront\\Theme\\ConfigLoader\\StaticFileConfigLoader::prepareCollections() has parameter $fileObject with no value type specified in iterable type array.',
     'identifier' => 'missingType.iterableValue',
     'count' => 1,
@@ -786,18 +720,6 @@ $ignoreErrors[] = [
     'identifier' => 'shopware.domainException',
     'count' => 1,
     'path' => __DIR__ . '/src/Storefront/Theme/Subscriber/PluginLifecycleSubscriber.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method Shopware\\Storefront\\Theme\\ThemeConfigFieldFactory::create() has parameter $configFieldArray with no value type specified in iterable type array.',
-    'identifier' => 'missingType.iterableValue',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Storefront/Theme/ThemeConfigFieldFactory.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Throwing new exceptions within classes are not allowed. Please use domain exception pattern. See https://github.com/shopware/platform/blob/v6.4.20.0/adr/2022-02-24-domain-exceptions.md',
-    'identifier' => 'shopware.domainException',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Storefront/Theme/ThemeConfigFieldFactory.php',
 ];
 
 return ['parameters' => ['ignoreErrors' => $ignoreErrors]];

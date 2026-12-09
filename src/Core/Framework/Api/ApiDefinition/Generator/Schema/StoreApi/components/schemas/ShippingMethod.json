@@ -47,7 +47,7 @@
                     },
                     "taxType": {
                         "description": "Refers `Free`, `Net` or `Gross` type of taxes.",
-                        "type": ["string", "null"]
+                        "type": "string"
                     },
                     "description": {
                         "type": "string"

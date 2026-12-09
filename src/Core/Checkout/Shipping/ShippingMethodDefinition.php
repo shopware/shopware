@@ -90,7 +90,7 @@ class ShippingMethodDefinition extends EntityDefinition
             (new FkField('availability_rule_id', 'availabilityRuleId', RuleDefinition::class))->setDescription('Unique identity of availability rule.'),
             (new FkField('media_id', 'mediaId', MediaDefinition::class))->addFlags(new ApiAware())->setDescription('Unique identity of media.'),
             (new FkField('delivery_time_id', 'deliveryTimeId', DeliveryTimeDefinition::class))->addFlags(new ApiAware(), new Required())->setDescription('Unique identity of deliveryTime.'),
-            (new StringField('tax_type', 'taxType', 50))->addFlags(new ApiAware())->setDescription('Refers `Free`, `Net` or `Gross` type of taxes.'),
+            (new StringField('tax_type', 'taxType', 50))->addFlags(new ApiAware(), new Required())->setDescription('Refers `Free`, `Net` or `Gross` type of taxes.'),
             (new FkField('tax_id', 'taxId', TaxDefinition::class))->setDescription('Unique identity of tax.'),
             (new ManyToOneAssociationField('deliveryTime', 'delivery_time_id', DeliveryTimeDefinition::class, 'id'))->addFlags(new ApiAware())->setDescription('Estimated delivery time information'),
             (new TranslatedField('description'))->addFlags(new ApiAware(), new SearchRanking(SearchRanking::LOW_SEARCH_RANKING)),

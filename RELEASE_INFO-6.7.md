@@ -299,7 +299,6 @@ Store API responses can now include `null` for these fields.
 - `hreflangActive` on sales channels
 - `unitPrice` and `totalPrice` on order line items
 - `payload` on order transactions
-- `taxType` on shipping methods
 
 Clients that check for missing keys should also handle explicit `null` values.
 

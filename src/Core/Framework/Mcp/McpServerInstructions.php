@@ -24,7 +24,7 @@ final class McpServerInstructions
     public const ADMIN = "This MCP server exposes Shopware e-commerce platform capabilities.\n"
         . "Use entity tools to search, read, and manage shop data.\n"
         . 'The advertised tool list is not the full catalogue. If no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported; '
-        . "use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline.\n"
+        . "then find its toolset with shopware-toolsets-list and enable it with shopware-toolset-enable before you call the tool: most clients refuse a tool that is not advertised yet.\n"
         . "All operations respect the authenticated user's ACL permissions.\n";
 
     public const ADMIN_STATELESS = "This MCP server exposes Shopware e-commerce platform capabilities.\n"
@@ -36,7 +36,7 @@ final class McpServerInstructions
 
     public const STORE_API = 'This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. '
         . 'The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, '
-        . 'then use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline.';
+        . 'then find its toolset with shopware-toolsets-list and enable it with shopware-toolset-enable before you call the tool: most clients refuse a tool that is not advertised yet.';
 
     public const STORE_API_STATELESS = 'This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. '
         . 'The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, '

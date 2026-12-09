@@ -83,9 +83,9 @@ class ToolSearchTool extends AbstractToolSearchTool
     #[\Override]
     protected function usageHint(): ?string
     {
-        return 'A matched tool may not be advertised in tools/list yet. If your MCP client cannot call it '
-            . 'directly from this result, run shopware-toolsets-list to find the toolset that contains it, '
-            . 'enable that toolset with shopware-toolset-enable, then call the tool. Enabling a toolset emits '
-            . 'a tools/listChanged notification so the client refreshes tools/list.';
+        return 'A matched tool may not be advertised in tools/list yet, and most MCP clients refuse to call a tool '
+            . 'that is not advertised. Before you call it, run shopware-toolsets-list to find the toolset that contains it '
+            . 'and enable that toolset with shopware-toolset-enable. Enabling a toolset emits a tools/listChanged '
+            . 'notification so the client refreshes tools/list.';
     }
 }

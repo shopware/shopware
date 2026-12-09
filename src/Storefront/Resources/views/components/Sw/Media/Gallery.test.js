@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import 'shopware';
+import { mount } from 'shopware-test-utils';
 import MediaGallery from './Gallery.js';
 
 function createLightboxGallery({
@@ -22,8 +23,7 @@ function createLightboxGallery({
     const container = root.querySelector('.sw-media-gallery__preview-item');
     const imageEl = container.querySelector(':scope > img');
 
-    const component = new MediaGallery(root, { isLightbox: true, showMagnifier: false, clickZoomScale });
-    component.init();
+    const component = mount(MediaGallery, root, { isLightbox: true, showMagnifier: false, clickZoomScale });
 
     return { component, container, imageEl };
 }

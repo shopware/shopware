@@ -2,6 +2,7 @@ export default class LayoutSwitch extends ShopwareComponent {
 
     static options = {
         paramName: 'listingLayout',
+        elementId: null,
     };
 
     init() {
@@ -11,8 +12,9 @@ export default class LayoutSwitch extends ShopwareComponent {
     }
 
     registerEvents() {
+        this.onClick = this.onChangeLayout.bind(this);
         this.buttons.forEach((button) => {
-            button.addEventListener('click', this.onChangeLayout.bind(this));
+            button.addEventListener('click', this.onClick);
         });
     }
 
@@ -28,7 +30,11 @@ export default class LayoutSwitch extends ShopwareComponent {
             button.setAttribute('aria-pressed', String(active));
         });
 
-        Shopware.emit('LayoutSwitch:Change', this.options.paramName, layout);
+        Shopware.emit('LayoutSwitch:Change', {
+            elementId: this.options.elementId,
+            paramName: this.options.paramName,
+            layout,
+        });
 
         this.dispatchEvent('LayoutSwitch:Change', {
             layout,
@@ -37,7 +43,7 @@ export default class LayoutSwitch extends ShopwareComponent {
 
     destroy() {
         this.buttons.forEach((button) => {
-            button.removeEventListener('click', this.onChangeLayout.bind(this));
+            button.removeEventListener('click', this.onClick);
         });
     }
 }

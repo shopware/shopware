@@ -2,7 +2,10 @@
 {# @sw-package framework #}
 {# @internal #}
 
-{% props horizontal = false %}
+{% props
+    horizontal = false,
+    elementId = null,
+%}
 
 {% set buttonCVA = cva({
     variants: {
@@ -19,6 +22,7 @@
 {% set attributeDefaults = {
     class: 'sw-product-layout-switch btn-group',
     'data-component': 'Sw:Product:LayoutSwitch',
+    'data-component-options': { elementId: elementId }|json_encode,
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>

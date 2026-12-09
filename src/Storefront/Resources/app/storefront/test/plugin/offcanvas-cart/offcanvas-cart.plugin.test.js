@@ -96,6 +96,7 @@ describe('OffCanvasCartPlugin tests', () => {
     afterEach(() => {
         jest.useRealTimers();
         fireRequestSpy.mockClear();
+        delete window.Shopware;
     });
 
     test('creates plugin instance', () => {
@@ -223,6 +224,45 @@ describe('OffCanvasCartPlugin tests', () => {
         await new Promise(process.nextTick);
         expect(serverCart).toEqual({ b: 2 });
         expect(document.querySelector('.offcanvas-body').textContent).toBe(JSON.stringify(serverCart));
+    });
+
+    test('reports a cart change after adding a product, but not when only opening the cart', async () => {
+        window.Shopware = { emit: jest.fn() };
+
+        document.querySelector('.header-cart').dispatchEvent(new Event('click', { bubbles: true }));
+        await new Promise(process.nextTick);
+
+        expect(window.Shopware.emit).not.toHaveBeenCalled();
+
+        const formData = new FormData();
+        formData.set('lineItems[1][id]', '1');
+        plugin.openOffCanvas('/checkout/line-item/add', formData);
+        await new Promise(process.nextTick);
+
+        expect(window.Shopware.emit).toHaveBeenCalledWith('Cart:Change', {});
+    });
+
+    test('reports a cart change after a change in the cart, but not after a failed one', async () => {
+        document.querySelector('.header-cart').dispatchEvent(new Event('click', { bubbles: true }));
+        await new Promise(process.nextTick);
+
+        window.Shopware = { emit: jest.fn() };
+        jest.spyOn(console, 'warn').mockImplementation(() => {});
+        global.fetch = jest.fn()
+            .mockRejectedValueOnce(new Error('Connection failed'))
+            .mockResolvedValueOnce({ text: () => Promise.resolve('<div class="offcanvas-body">Changed</div>') });
+        const forms = document.querySelectorAll('form');
+
+        plugin._fireRequest(forms[0], '.js-cart-item');
+        await new Promise(process.nextTick);
+
+        expect(window.Shopware.emit).not.toHaveBeenCalled();
+
+        plugin._fireRequest(forms[1], '.js-cart-item');
+        await new Promise(process.nextTick);
+
+        expect(window.Shopware.emit).toHaveBeenCalledTimes(1);
+        expect(window.Shopware.emit).toHaveBeenCalledWith('Cart:Change', {});
     });
 
     test('continues with queued mutations after a failed request', async () => {

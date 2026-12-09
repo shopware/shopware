@@ -101,6 +101,7 @@ export default defineConfig(async () => {
                 alias: {
                     src: path.resolve(configDir, 'src'),
                     shopware: path.resolve(configDir, '__mocks__/shopware.ts'),
+                    'shopware-test-utils': path.resolve(configDir, '__mocks__/shopware-test-utils.ts'),
                 },
             },
             server: {

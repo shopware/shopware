@@ -40,7 +40,7 @@
 
     {% set attributeDefaults = attributeDefaults|merge({
         'data-component': 'Sw:Product:QuantitySelector',
-        'data-component-options': { purchaseLimitUrl: purchaseLimitUrl }|json_encode,
+        'data-component-options': { purchaseLimitUrl: purchaseLimitUrl, productId: product.id }|json_encode,
     }) %}
 
     <fieldset {{ attributes.defaults(attributeDefaults) }}>

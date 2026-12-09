@@ -13,7 +13,7 @@ The compiler pass discovers YAML files automatically. No service registration ne
 
 ## Name Resolution
 
-Type names are derived from the file path relative to the types directory. Directory segments and filenames are converted from kebab-case to PascalCase and joined with colons. The source prefix is prepended automatically: `Sw` for core and bundles, the short `Plugin::getName()` value (not the FQCN) for plugins, the app name for apps.
+Type names are derived from the file path relative to the types directory. Directory segments and filenames are converted from kebab-case to PascalCase and joined with colons. The source prefix is prepended automatically: `Sw` for core, the bundle name for bundles, the short `Plugin::getName()` value (not the FQCN) for plugins, the app name for apps.
 
 **Example:** Plugin `AcmeStore` with file `Resources/content-system/types/product/quick-view.yaml` produces type name `AcmeStore:Product:QuickView`.
 

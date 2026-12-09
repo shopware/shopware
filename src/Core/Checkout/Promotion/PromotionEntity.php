@@ -96,7 +96,7 @@ class PromotionEntity extends Entity
     /**
      * @var list<string>|null
      */
-    protected ?array $exclusionIds = null;
+    protected ?array $exclusionIds = [];
 
     public function getName(): ?string
     {

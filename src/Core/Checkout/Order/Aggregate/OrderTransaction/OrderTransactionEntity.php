@@ -52,7 +52,7 @@ class OrderTransactionEntity extends Entity
     /**
      * @var array<string, mixed>|null
      */
-    protected ?array $validationData = null;
+    protected ?array $validationData = [];
 
     public function getOrderId(): string
     {

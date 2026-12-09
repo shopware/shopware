@@ -292,19 +292,16 @@ return [
         $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity', [
             ['default', 'NULL', 'true', ['good', 'removable', 'stackable']],
             ['default', 'NULL', '1', ['position']],
-            ['default', var_export([], true), 'NULL', ['states']],
             ['property', 'array', null, ['states']],
             ['property', 'string', null, ['parentVersionId', 'productVersionId']],
         ]),
         $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity', [
-            ['default', var_export([], true), 'NULL', ['validationData']],
             ['property', 'array', null, ['validationData']],
         ]),
         $entityExclusions('Shopware\Core\Checkout\Promotion\PromotionEntity', [
             ['default', 'NULL', 'false', ['active', 'exclusive', 'useIndividualCodes']],
             ['default', 'NULL', '1', ['priority']],
             ['default', 'NULL', '0', ['orderCount']],
-            ['default', var_export([], true), 'NULL', ['exclusionIds']],
             ['property', 'array', null, ['exclusionIds']],
         ]),
         $entityExclusions('Shopware\Core\Checkout\Shipping\ShippingMethodEntity', [

@@ -94,7 +94,7 @@ class OrderLineItemEntity extends Entity
      *
      * @var array<int, string>|null
      */
-    protected ?array $states = null;
+    protected ?array $states = [];
 
     protected ?OrderLineItemDownloadCollection $downloads = null;
 

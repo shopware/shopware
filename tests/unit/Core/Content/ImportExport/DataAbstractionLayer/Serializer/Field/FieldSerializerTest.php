@@ -152,7 +152,7 @@ class FieldSerializerTest extends TestCase
             'translated' => [],
             'identifier' => null,
             'payload' => '[]',
-            'validationData' => null,
+            'validationData' => '[]',
             'customFields' => null,
             'id' => $transactionId,
         ], $this->first($fieldSerializer->serialize($config, $field, $transactions)));

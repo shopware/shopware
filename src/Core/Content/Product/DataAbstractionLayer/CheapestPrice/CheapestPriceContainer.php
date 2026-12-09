@@ -31,9 +31,9 @@ class CheapestPriceContainer extends Struct implements HydrationCopyInterface
     protected ?array $salesChannelIds = null;
 
     /**
-     * @var \WeakMap<self, \Closure(self): void>|null
+     * @var \Closure(self): void|null
      */
-    private static ?\WeakMap $hydrationReleases = null;
+    private ?\Closure $releaseHydrationSource = null;
 
     /**
      * @var list<string>|null
@@ -59,6 +59,17 @@ class CheapestPriceContainer extends Struct implements HydrationCopyInterface
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function __serialize(): array
+    {
+        $properties = (array) $this;
+        unset($properties["\0" . self::class . "\0releaseHydrationSource"]);
+
+        return $properties;
+    }
+
+    /**
      * @internal
      *
      * @param \Closure(self): void $releaseHydrationSource
@@ -77,8 +88,7 @@ class CheapestPriceContainer extends Struct implements HydrationCopyInterface
         foreach ($this->extensions as $name => $extension) {
             $copy->extensions[$name] = clone $extension;
         }
-        self::$hydrationReleases ??= new \WeakMap();
-        self::$hydrationReleases[$copy] = $releaseHydrationSource;
+        $copy->releaseHydrationSource = $releaseHydrationSource;
 
         return $copy;
     }
@@ -285,13 +295,9 @@ class CheapestPriceContainer extends Struct implements HydrationCopyInterface
 
     private function releaseHydrationSource(): void
     {
-        if (!isset(self::$hydrationReleases[$this])) {
-            return;
-        }
-
-        $release = self::$hydrationReleases[$this];
-        unset(self::$hydrationReleases[$this]);
-        $release($this);
+        $release = $this->releaseHydrationSource;
+        $this->releaseHydrationSource = null;
+        $release?->__invoke($this);
     }
 
     /**

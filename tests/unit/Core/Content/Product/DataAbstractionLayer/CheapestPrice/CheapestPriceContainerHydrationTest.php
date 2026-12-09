@@ -97,9 +97,12 @@ class CheapestPriceContainerHydrationTest extends TestCase
         ]);
         $source->getRuleIds();
         $source->addExtension('plugin', new ArrayStruct(['amount' => 10]));
-        $released = false;
-        $copy = $source->copyForHydration(static function () use (&$released): void { $released = true; });
+        $sources = new \WeakMap();
+        $copy = $source->copyForHydration(static function (HydrationCopyInterface $container) use ($sources): void {
+            unset($sources[$container]);
+        });
         static::assertNotNull($copy);
+        $sources[$copy] = $source;
 
         static::assertSame(serialize($source), serialize($copy));
         $restored = Serialization::assertUnserializedInstanceOf(CheapestPriceContainer::class, serialize($copy));
@@ -111,7 +114,9 @@ class CheapestPriceContainerHydrationTest extends TestCase
 
         $clone = clone $copy;
         $clone->assign([]);
-        static::assertFalse($released);
+        static::assertTrue(isset($sources[$copy]));
+        $copy->assign([]);
+        static::assertFalse(isset($sources[$copy]));
         $extension = $copy->getExtension('plugin');
         static::assertInstanceOf(ArrayStruct::class, $extension);
         $extension->set('amount', 20);

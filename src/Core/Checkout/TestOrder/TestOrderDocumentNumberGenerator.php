@@ -18,7 +18,7 @@ use Shopware\Core\Framework\Log\Package;
  *
  * @final
  */
-#[Package('after-sales')]
+#[Package('checkout')]
 class TestOrderDocumentNumberGenerator
 {
     final public const PREFIX = 'TEST-';

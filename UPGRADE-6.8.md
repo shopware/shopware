@@ -2097,6 +2097,12 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
 
+## Removed `ssoSettingsService` injection from the profile and role pages
+
+The `ssoSettingsService` injection of `sw-profile-index`, `sw-users-permissions-role-detail` and `sw-users-permissions-role-listing` is deprecated and will be removed.
+These components verify the user through `userVerificationService.verify()`, which handles SSO sessions itself.
+Extensions that read `this.ssoSettingsService` in an override of these components should inject the service themselves.
+
 ## Address and canonical variant selects based on `sw-entity-single-select`
 
 The address select of `sw-order-customer-address-select` and the canonical variant select of `sw-product-seo-form` are based on `sw-entity-single-select`.

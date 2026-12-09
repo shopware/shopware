@@ -79,4 +79,12 @@ blocks
         sw_settings_country_mt_tabs_header  [from v6.8.0]
     sw_settings_country_detail_header
     sw_settings_country_detail_language_switch
+
+position-ids
+  sw-settings-country-detail-custom-field-sets  card  host=mt-card  block=sw_settings_country_detail_custom_field_sets
+  sw-settings-country-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_detail_custom_field_sets
+  sw-settings-country-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_detail_custom_field_sets
+  sw-settings-country-detail-header  tabs  host=sw-tabs>mt-tabs  block=sw_settings_country_tabs_header  [until v6.8.0]
+  sw-settings-country-detail-header  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_country_tabs_header  [until v6.8.0]
+  sw-settings-country-detail-header  tabs  host=mt-tabs  block=sw_settings_country_mt_tabs_header  [from v6.8.0]
 ```

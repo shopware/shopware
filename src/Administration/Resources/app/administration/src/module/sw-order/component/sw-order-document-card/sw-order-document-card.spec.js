@@ -852,6 +852,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             '',
             undefined,
             null,
+            undefined,
         );
         const numberChangedNotification = expect.objectContaining({
             variant: 'info',
@@ -900,6 +901,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '',
                 undefined,
                 null,
+                undefined,
             );
             expect(getDocumentV2Mock).toHaveBeenCalledWith('1234', 'html');
             dispatchEventSpy.mockRestore();
@@ -946,6 +948,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '',
                 undefined,
                 null,
+                undefined,
             );
             expect(getDocumentV2Mock).not.toHaveBeenCalled();
             expect(getDocumentArchiveV2Mock).toHaveBeenCalledWith(['1234']);
@@ -985,6 +988,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '',
                 undefined,
                 null,
+                undefined,
             );
             expect(wrapper.vm.showSendDocumentModal).toBe(true);
         },
@@ -1059,6 +1063,8 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '2026-07-06T00:00:00.000Z',
                 '',
                 null,
+                undefined,
+                undefined,
             );
         },
     );
@@ -1106,6 +1112,8 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '2026-07-06T00:00:00.000Z',
                 '',
                 'older-invoice-id',
+                undefined,
+                undefined,
             );
         },
     );

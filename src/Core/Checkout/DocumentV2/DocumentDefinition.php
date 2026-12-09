@@ -27,6 +27,9 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\DataAbstractionLayer\NumberRangeField;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('after-sales')]
 #[ClassMoved(version: 'v6.9.0', previousClassName: 'Shopware\Core\Checkout\Document\DocumentDefinition')]
 class DocumentDefinition extends EntityDefinition

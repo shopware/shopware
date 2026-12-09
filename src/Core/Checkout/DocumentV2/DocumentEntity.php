@@ -40,7 +40,7 @@ class DocumentEntity extends Entity
     /**
      * @var array<string, mixed>|null
      */
-    protected ?array $config = null;
+    protected ?array $config = [];
 
     protected bool $sent = false;
 
@@ -106,10 +106,8 @@ class DocumentEntity extends Entity
     /**
      * @return array<string, mixed>
      */
-    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?array')]
     public function getConfig(): array
     {
-        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
         return $this->config ?? [];
     }
 

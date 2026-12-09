@@ -81,7 +81,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $event = new EntityWrittenEvent(
             'order_line_item',
             [
-                new EntityWriteResult($lineItem->getId(), $lineItem->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+                new EntityWriteResult($lineItem->getId(), $lineItem->getVars(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
             ],
             $context->getContext()
         );
@@ -141,8 +141,8 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $event = new EntityWrittenEvent(
             'order_line_item',
             [
-                new EntityWriteResult($lineItem1->getId(), $lineItem1->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
-                new EntityWriteResult($lineItem2->getId(), $lineItem2->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+                new EntityWriteResult($lineItem1->getId(), $lineItem1->getVars(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+                new EntityWriteResult($lineItem2->getId(), $lineItem2->getVars(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
             ],
             $context
         );
@@ -187,7 +187,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
 
         $context = Generator::generateSalesChannelContext();
 
-        $payload = $lineItem->jsonSerialize();
+        $payload = $lineItem->getVars();
         unset($payload['type']);
 
         $event = new EntityWrittenEvent(

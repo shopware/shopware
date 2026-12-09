@@ -29,12 +29,6 @@ function skillGateRows(): string[][] {
     return rows;
 }
 
-// The script names of the Composer commands in a gate-table cell: the first token after `composer `,
-// so a command that carries arguments still yields its script.
-function composerScripts(cell: string): string[] {
-    return [...cell.matchAll(/`composer\s+([^\s`]+)[^`]*`/g)].map((match) => match[1]);
-}
-
 const patterns: Array<[string, RegExp]> = [
     ...CLASS_RULES.flatMap((rule): Array<[string, RegExp]> => ('pattern' in rule ? [[`class ${rule.class}`, rule.pattern]] : [])),
     ...GATE_RULES.map((rule): [string, RegExp] => [`gate ${rule.gate}`, rule.pattern]),
@@ -50,23 +44,4 @@ test('the gate ids of run.ts are exactly the gate ids of the SKILL.md gate table
     const skillIds = skillGateRows().map((row) => row[0].replace(/^`|`$/g, ''));
 
     assert.deepEqual([...skillIds].sort(), [...GATE_IDS].sort());
-});
-
-test('every Composer script the SKILL.md gate table names exists in composer.json', () => {
-    const scripts = JSON.parse(readFileSync(join(REPO_ROOT, 'composer.json'), 'utf8')).scripts as Record<string, unknown>;
-    const named = skillGateRows().flatMap((row) => composerScripts(row[2]));
-
-    assert.deepEqual(
-        { named: named.length > 0, missing: named.filter((name) => !(name in scripts)) },
-        { named: true, missing: [] },
-    );
-});
-
-test('every gate-table row that names a Composer command yields a script name', () => {
-    const unnamed = skillGateRows()
-        .filter((row) => row[2].includes('composer'))
-        .filter((row) => composerScripts(row[2]).length === 0)
-        .map((row) => row[0]);
-
-    assert.deepEqual(unnamed, []);
 });

@@ -11,8 +11,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { closeSync, mkdirSync, mkdtempSync, openSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,9 +20,7 @@ const USAGE = 'node run.ts --base <ref> [--head <ref>] [--merge <ref>] [--since 
 const OUTPUT_FILE = 'base-adoption-input.json';
 // A ref argument is a branch-style name: never an option, and never a revision expression such as
 // `HEAD~1` or `@{-1}`, so it cannot reach git's option parser or its reflog.
-const REF_PATTERN = /^[A-Za-z0-9._/-]+$/;
-// `--end-of-options` arrived in git 2.24.
-const MIN_GIT = { major: 2, minor: 24 };
+const REF_PATTERN = /^[A-Za-z0-9._/][A-Za-z0-9._/-]*$/;
 
 type ItemClass =
     | 'gate'
@@ -223,20 +220,15 @@ export function buildItems(commits: Commit[]): Item[] {
  * none, and an error for more than one, since the head then has no single pull request.
  */
 export function headPr(branch: string, listed: unknown, headSha: string): HeadPr {
-    if (!Array.isArray(listed)) {
-        throw new Error(`gh pr list for ${branch} did not return a list: ${JSON.stringify(listed)}`);
-    }
-    if (listed.length === 0) {
+    const prs = listed as Array<{ number: number; author: { login: string }; headRefOid: string }>;
+    if (prs.length === 0) {
         return null;
     }
-    if (listed.length > 1) {
-        const numbers = listed.map((pr: { number?: unknown }) => `#${String(pr?.number)}`).join(', ');
-        throw new Error(`${listed.length} open pull requests have the head branch ${branch}: ${numbers}`);
+    if (prs.length > 1) {
+        const numbers = prs.map((pr) => `#${String(pr?.number)}`).join(', ');
+        throw new Error(`${prs.length} open pull requests have the head branch ${branch}: ${numbers}`);
     }
-    const pr = listed[0] as { number?: unknown; author?: { login?: unknown }; headRefOid?: unknown };
-    if (typeof pr?.number !== 'number' || typeof pr.author?.login !== 'string' || typeof pr.headRefOid !== 'string') {
-        throw new Error(`gh pr list for ${branch} returned an unexpected pull request: ${JSON.stringify(pr)}`);
-    }
+    const pr = prs[0];
 
     return { number: pr.number, author: pr.author.login, head_matches: pr.headRefOid === headSha };
 }
@@ -264,23 +256,17 @@ function parseArgs(argv: string[]): Args | 'help' {
     return { ...values, base: values.base };
 }
 
-type Run = { status: number; stdout: string; stderr: string };
+type Run = { status: number | null; stdout: string; stderr: string };
 
 function spawn(command: string, args: string[], cwd: string): Run {
     const result = spawnSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 1024 ** 3 });
-    if (result.error !== undefined) {
-        throw new Error(`${command} ${args.join(' ')} could not run: ${result.error.message}`);
-    }
-    if (result.status === null) {
-        throw new Error(`${command} ${args.join(' ')} was killed by ${result.signal}`);
-    }
 
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
 function gitIn(root: string) {
     // Runs git and returns its exit code, which must be one of `accepted`.
-    const status = (args: string[], accepted: number[]): Run => {
+    const status = (args: string[], accepted: ReadonlyArray<number | null>): Run => {
         const run = spawn('git', args, root);
         if (!accepted.includes(run.status)) {
             throw new Error(`git ${args.join(' ')} failed with exit ${run.status}: ${run.stderr.trim()}`);
@@ -306,22 +292,9 @@ function gitIn(root: string) {
 
 type Git = ReturnType<typeof gitIn>;
 
-function checkGitVersion(cwd: string): void {
-    const version = gitIn(cwd).out(['version']).trim();
-    const match = /^git version (\d+)\.(\d+)/.exec(version);
-    if (match === null) {
-        throw new Error(`cannot parse the git version from "${version}"`);
-    }
-    const major = Number(match[1]);
-    const minor = Number(match[2]);
-    if (major < MIN_GIT.major || (major === MIN_GIT.major && minor < MIN_GIT.minor)) {
-        throw new Error(`git ${MIN_GIT.major}.${MIN_GIT.minor} or newer required, found ${version}`);
-    }
-}
-
 // A ref argument must be a branch-style name that names a commit; anything else is a usage error.
 function resolveRef(git: Git, ref: string): string {
-    if (ref.startsWith('-') || !REF_PATTERN.test(ref)) {
+    if (!REF_PATTERN.test(ref)) {
         throw new UsageError(`invalid ref ${ref}: a ref may contain only letters, digits, ".", "_", "/" and "-", and may not start with "-"`);
     }
 
@@ -410,21 +383,12 @@ function parseLog(output: string): Commit[] {
             continue;
         }
         const current = commits[commits.length - 1];
-        if (current === undefined) {
-            throw new Error(`git log output starts with a change before any commit: ${token}`);
-        }
         const letter = token[0];
         const renamed = letter === 'R' || letter === 'C';
         const pathIndex = renamed ? i + 2 : i + 1;
         const path = tokens[pathIndex];
-        if (path === undefined || path === '') {
-            throw new Error(`git log output has no path for the change ${token} of ${current.sha}`);
-        }
         if (renamed) {
             const source = tokens[i + 1];
-            if (source === undefined || source === '') {
-                throw new Error(`git log output has no source path for the change ${token} of ${current.sha}`);
-            }
             // Both sides are a rename: neither is an added file, so neither is a reusable surface.
             current.changes.push({ letter: 'R', path: source });
         }
@@ -457,11 +421,8 @@ function headBranch(git: Git, ref: string): string | null {
     }
     const remoteRef = full.slice('refs/remotes/'.length);
     const remote = git.out(['remote']).split('\n').find((name) => name !== '' && remoteRef.startsWith(`${name}/`));
-    if (remote === undefined) {
-        throw new Error(`${ref} is the remote-tracking ref ${full} of no configured remote`);
-    }
 
-    return remoteRef.slice(remote.length + 1);
+    return remoteRef.slice((remote as string).length + 1);
 }
 
 function gh(executable: string, args: string[], cwd: string): string {
@@ -474,20 +435,11 @@ function gh(executable: string, args: string[], cwd: string): string {
 }
 
 function ghJson(executable: string, args: string[], cwd: string): unknown {
-    const stdout = gh(executable, args, cwd);
-    try {
-        return JSON.parse(stdout);
-    } catch {
-        throw new Error(`${executable} ${args.join(' ')} returned no JSON: ${stdout.trim()}`);
-    }
+    return JSON.parse(gh(executable, args, cwd));
 }
 
 function collect(args: Args, env: Env, cwd: string): object {
-    checkGitVersion(cwd);
     const top = spawn('git', ['rev-parse', '--show-toplevel'], cwd);
-    if (top.status !== 0) {
-        throw new Error(`not inside a git work tree: ${cwd}`);
-    }
     const root = top.stdout.trim();
     const git = gitIn(root);
     const ghExecutable = env.SW_BASE_ADOPTION_GH ?? 'gh';
@@ -508,9 +460,6 @@ function collect(args: Args, env: Env, cwd: string): object {
         ? null
         : headPr(branch, ghJson(ghExecutable, ['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,author,headRefOid'], root), scope.head);
     const viewer = gh(ghExecutable, ['api', 'user', '--jq', '.login'], root).trim();
-    if (viewer === '') {
-        throw new Error(`${ghExecutable} api user returned no login`);
-    }
 
     return {
         schema: 2,
@@ -531,23 +480,9 @@ function collect(args: Args, env: Env, cwd: string): object {
     };
 }
 
-// Writes the JSON through a temporary file beside the output and renames it into place, so a failed
-// write leaves no partial output file; a failed write or rename removes the temporary file and rethrows.
-// The exclusive open stays outside the cleanup, so a name collision never removes a file this run did not create.
+// Writes the JSON to the output file.
 function writeJson(output: string, input: object): void {
-    const temporary = `${output}.${process.pid}.${randomUUID()}.tmp`;
-    const fd = openSync(temporary, 'wx');
-    try {
-        try {
-            writeFileSync(fd, `${JSON.stringify(input, null, 2)}\n`);
-        } finally {
-            closeSync(fd);
-        }
-        renameSync(temporary, output);
-    } catch (error) {
-        rmSync(temporary, { force: true });
-        throw error;
-    }
+    writeFileSync(output, `${JSON.stringify(input, null, 2)}\n`);
 }
 
 function main(argv: string[], env: Env, cwd: string): number {
@@ -559,16 +494,16 @@ function main(argv: string[], env: Env, cwd: string): number {
             return 0;
         }
         const input = collect(args, env, cwd);
-        // Created only after everything is collected, so a failed run leaves no output behind.
+        // Created only after everything is collected, so a failed collection leaves no output behind.
         const outDir = args.out === undefined ? mkdtempSync(join(tmpdir(), 'base-adoption-')) : resolve(cwd, args.out);
         mkdirSync(outDir, { recursive: true });
-        const output = join(realpathSync(outDir), OUTPUT_FILE);
+        const output = join(outDir, OUTPUT_FILE);
         writeJson(output, input);
         process.stdout.write(`${output}\n`);
 
         return 0;
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = (error as Error).message;
         if (error instanceof UsageError) {
             process.stderr.write(`error: ${message}\nusage: ${USAGE}\n`);
 

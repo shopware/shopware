@@ -87,6 +87,18 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
      */
     private function hydrateAggregation(Aggregation $aggregation, array $result, Context $context): ?AggregationResult
     {
+        $nestedResult = $result[$aggregation->getName()] ?? null;
+        $isMetricAggregation = $aggregation instanceof StatsAggregation
+            || $aggregation instanceof AvgAggregation
+            || $aggregation instanceof CountAggregation
+            || $aggregation instanceof MaxAggregation
+            || $aggregation instanceof MinAggregation
+            || $aggregation instanceof SumAggregation;
+
+        if ($isMetricAggregation && \is_array($nestedResult)) {
+            $result = $nestedResult;
+        }
+
         switch (true) {
             case $aggregation instanceof StatsAggregation:
                 return new StatsResult($aggregation->getName(), $result['min'], $result['max'], $result['avg'], $result['sum']);

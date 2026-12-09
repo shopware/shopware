@@ -515,7 +515,8 @@ A flag you leave out sends no hint, so clients keep treating the tool as one tha
 An app is now rejected on install and update when a tool is `read-only="true"` and also `destructive="true"`, or requires a `<required-privileges>` entry that is not a `:read` privilege.
 
 PHP tools of plugins and bundles declare the hints with the `annotations` argument of `#[McpTool]`.
-The new PHPStan rule `shopware.mcpToolReadOnlyAnnotation` of the Shopware static analysis rules reports a tool whose `#[McpToolRequires]` privileges are all `:read` but that is not annotated `readOnlyHint: true`, and a `readOnlyHint: true` tool that declares a write privilege.
+The new PHPStan rule `shopware.mcpToolReadOnlyAnnotation` of the Shopware static analysis rules reports a tool whose `#[McpToolRequires]` privileges are all `:read` but that sets no `readOnlyHint`, and a `readOnlyHint: true` tool that declares a write privilege.
+Set `readOnlyHint: true` when the tool changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
 Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
 
 ## Administration

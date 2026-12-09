@@ -18,15 +18,15 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
 {
     private const FIXTURE_NAMESPACE = 'Shopware\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\McpToolReadOnlyAnnotationRule\\';
 
-    private const TIP = 'Clients ask the user before calling a tool that is not marked read-only. See src/Core/Framework/Mcp/Tool/AGENTS.md, "Tool annotations".';
+    private const TIP = 'Clients ask the user before every call of a tool that is not marked read-only. See src/Core/Framework/Mcp/Tool/AGENTS.md, "Tool annotations".';
 
     #[DataProvider('readToolsWithoutReadOnlyHint')]
-    public function testToolWithOnlyReadPrivilegesMustBeReadOnly(string $class, int $line): void
+    public function testToolWithOnlyReadPrivilegesMustStateReadOnlyHint(string $class, int $line): void
     {
         $this->analyse([__DIR__ . '/data/McpToolReadOnlyAnnotationRule/' . $class . '.php'], [
             [
                 \sprintf(
-                    'MCP tool %s%s declares only read privileges, so it must be annotated readOnlyHint: true. Add annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false) to #[McpTool].',
+                    'MCP tool %s%s declares only read privileges but no readOnlyHint. Set readOnlyHint: true in the annotations of #[McpTool] when the tool changes nothing, or readOnlyHint: false explicitly when it changes session state or other data no privilege covers.',
                     self::FIXTURE_NAMESPACE,
                     $class,
                 ),
@@ -42,7 +42,7 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
     public static function readToolsWithoutReadOnlyHint(): iterable
     {
         yield 'no annotations' => ['ReadPrivilegeWithoutAnnotation', 8];
-        yield 'readOnlyHint false' => ['ReadPrivilegeWithReadOnlyFalse', 9];
+        yield 'readOnlyHint null' => ['ReadPrivilegeWithReadOnlyNull', 9];
         yield 'annotations without readOnlyHint' => ['ReadPrivilegeWithoutReadOnlyHint', 9];
         yield 'entity privilege with read operation' => ['DynamicReadPrivilegeWithoutAnnotation', 8];
         yield 'tool attribute on __invoke' => ['ReadPrivilegeOnInvokeWithoutAnnotation', 11];
@@ -88,6 +88,7 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
     public static function consistentTools(): iterable
     {
         yield 'read privileges, read-only' => ['ReadPrivilegesAnnotatedReadOnly'];
+        yield 'read privileges, explicitly not read-only' => ['ReadPrivilegeWithReadOnlyFalse'];
         yield 'positional annotations, read-only' => ['ReadOnlyWithPositionalAnnotations'];
         yield 'read and write privileges, not read-only' => ['WriteToolNotReadOnly'];
         yield 'write privilege without annotations' => ['WriteToolWithoutAnnotation'];

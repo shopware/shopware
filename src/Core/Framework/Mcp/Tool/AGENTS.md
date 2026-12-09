@@ -376,7 +376,8 @@ They are tagged `shopware.mcp.tool`, so nothing but the attribute carries the hi
 The rule is registered in `core-rules.neon` only until 6.8.0, so existing extension tools without annotations keep building; a plugin opts in by adding `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of its own PHPStan config.
 
 PHPStan (`shopware.mcpToolReadOnlyAnnotation`, `McpToolReadOnlyAnnotationRule`) keeps the annotation and `#[McpToolRequires]` consistent:
-- A tool whose declared privileges are all `:read` must set `readOnlyHint: true`.
+- A tool whose declared privileges are all `:read` must state `readOnlyHint`, and a missing or `null` hint is reported.
+  An explicit `readOnlyHint: false` is accepted, because a tool can change session state or other data no privilege covers, such as a cart, which is not a DAL entity and has no privilege.
 - A tool with `readOnlyHint: true` must not declare a privilege that is not a `:read` privilege, conditional ones included.
   A tool that needs `product:read` and also `product:update` for one action is not read-only.
 - A tool without declared privileges (`#[McpToolRequiresNoPrivilege]`) is not checked; the privileges say nothing about what it does.

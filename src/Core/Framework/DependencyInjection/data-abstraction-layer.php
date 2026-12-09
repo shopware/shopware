@@ -218,6 +218,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DefinitionInstanceRegistry::class),
             service(Filesystem::class),
             param('kernel.project_dir'),
+            service(SalesChannelDefinitionInstanceRegistry::class),
         ])
         ->tag('console.command');
 

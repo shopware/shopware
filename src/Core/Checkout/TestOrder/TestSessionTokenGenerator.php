@@ -30,19 +30,15 @@ class TestSessionTokenGenerator extends JWTGenerator
      */
     final public const SUBJECT = 'test-session';
 
-    private readonly int $lifetime;
-
     /**
      * @internal
      */
     public function __construct(
         Configuration $configuration,
         DataValidator $validator,
-        string $tokenTtl,
+        private readonly string $tokenTtl,
     ) {
         parent::__construct($configuration, $validator);
-
-        $this->lifetime = self::toSeconds($tokenTtl);
     }
 
     /**
@@ -79,7 +75,8 @@ class TestSessionTokenGenerator extends JWTGenerator
 
     protected function getTokenLifetime(JWTStruct $jwt): int
     {
-        return $this->lifetime;
+        // parsed only when a token is issued: every storefront and Store API request builds this service, and a wrong lifetime must not fail them
+        return self::toSeconds($this->tokenTtl);
     }
 
     protected function getJWTStructClass(): string

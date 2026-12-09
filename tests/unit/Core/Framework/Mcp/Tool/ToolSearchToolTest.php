@@ -51,6 +51,7 @@ class ToolSearchToolTest extends TestCase
 
         static::assertArrayHasKey('usage', $data->meta);
         static::assertStringContainsString('shopware-toolset-enable', $data->meta['usage']);
+        static::assertStringContainsString('Before you call it', $data->meta['usage'], 'clients that call only advertised tools refuse a call made before the toolset is enabled');
     }
 
     public function testHandshakeResultNamesNoToolset(): void

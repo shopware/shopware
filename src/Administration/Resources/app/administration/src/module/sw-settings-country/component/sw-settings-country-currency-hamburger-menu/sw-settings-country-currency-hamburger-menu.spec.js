@@ -96,9 +96,12 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-hamb
      * @see https://github.com/shopware/shopware/issues/1519
      */
     it('should label the checkbox with the translated currency name', async () => {
-        const wrapper = await createWrapper(['country.editor'], [
-            { id: 'currencyId', name: null, translated: { name: 'Euro' } },
-        ]);
+        const wrapper = await createWrapper(
+            ['country.editor'],
+            [
+                { id: 'currencyId', name: null, translated: { name: 'Euro' } },
+            ],
+        );
         await flushPromises();
 
         await wrapper.find('.sw-settings-country-currency-hamburger-menu__button').trigger('click');

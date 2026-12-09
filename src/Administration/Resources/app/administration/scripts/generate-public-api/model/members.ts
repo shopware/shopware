@@ -1,0 +1,465 @@
+/**
+ * @sw-package framework
+ *
+ * The members of a unit: what the options object of a component declares, what its template offers to
+ * `this.$refs`, to slots and to apps, the data sets its script publishes, and what the object behind a service
+ * holds. Every kind is a list of named members, so the printers and the rules of the break check treat them
+ * alike and only differ in the details of a kind.
+ */
+import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
+import type { FlagStates } from './flag-states';
+import type { SourceLine } from './source-line';
+
+/**
+ * @private
+ *
+ * A parameter of a method or of an emit validator. `type` is the annotation as the source writes it, `null`
+ * without one. A destructured parameter is named `arg<position>`, and `pattern` holds its source text, which
+ * identifies it at every position. It is `null` for a named parameter.
+ */
+export interface Parameter {
+    name: string;
+    pattern: string | null;
+    type: string | null;
+    default: DefaultValue;
+    optional: boolean;
+    rest: boolean;
+}
+
+/**
+ * @private
+ *
+ * How the break check names a parameter: by its name, a destructured one by its pattern, which stays the same
+ * at every position. The pattern is written without spaces, as a marker writes it: `parameter:{id,name}`.
+ */
+export function parameterId({ name, pattern }: Parameter): string {
+    return pattern?.replace(/\s+/g, '') ?? name;
+}
+
+/**
+ * @private
+ *
+ * The default of a prop or a parameter: a value as the source writes it, or a factory, whose body is not
+ * compared.
+ */
+export type DefaultValue = { kind: 'none' } | { kind: 'factory' } | { kind: 'value'; text: string };
+
+/**
+ * What a kind of the options object knows besides the name. A type of `null` is untyped, which is what a JS
+ * member is.
+ *
+ * - `inject.from`: the key the value is injected by.
+ * - `prop.constructors`: the constructors Vue checks a value against, `prop.annotation` the type of a `PropType`
+ *   on them. `propType` is what the prop declares of the two.
+ * - `emit.payload`: the parameters of the validator, `null` for the array form, which declares none.
+ * - `data.nested`: the value is an object literal, whose keys are members of their own named `parent.key`.
+ * - `method.parameters`: `null` when the method is no function in the source, for example an imported one.
+ * - `method.returnsPromise`: the method is `async`, declares a `Promise` return type, or every `return` hands
+ *   back a promise it visibly builds, such as `.then()` or `Promise.all()`. `false` when the declared type or
+ *   every returned value is visibly no promise, and `null` when only the type checker knows.
+ * - `method.returnsSuper`: every `return` hands back `this.$super()` of the same method, so the method returns
+ *   whatever the method it overrides returns.
+ * - `method.callsSuper`: the body calls `this.$super()` of the same method somewhere, so what the method it
+ *   overrides does still happens.
+ */
+interface OptionDetails {
+    mixin: object;
+    inject: { from: string };
+    provide: object;
+    prop: { constructors: string | null; annotation: string | null; required: boolean; default: DefaultValue };
+    emit: { payload: Parameter[] | null };
+    data: { nested: boolean };
+    computed: { type: string | null };
+    method: {
+        parameters: Parameter[] | null;
+        returns: string | null;
+        returnsPromise: boolean | null;
+        returnsSuper: boolean;
+        callsSuper: boolean;
+    };
+}
+
+/**
+ * What a kind of a plain object knows besides the name. A component declares its values as `data` and
+ * `computed` instead.
+ *
+ * - `property`: a property of the object behind a service. Its type is the annotation of the property, or what
+ *   its getter declares to return.
+ * - `state`, `getter` and `action`: what a store holds. An action has the details of a method.
+ */
+interface ObjectDetails {
+    property: { type: string | null };
+    state: { type: string | null };
+    getter: { type: string | null };
+    action: OptionDetails['method'];
+}
+
+/**
+ * @private
+ *
+ * Where the template holds a member: the block around it, `null` outside of every block.
+ */
+export interface TemplatePlace {
+    block: string | null;
+}
+
+/** What extensions reach by a name alone has no component that could hide it, see `SDK_KINDS`. */
+interface AlwaysPublic {
+    isPrivate: false;
+}
+
+/**
+ * What a kind of the template knows besides the name and its place. `ref.list` says that the ref sits inside a
+ * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier,
+ * and for a position that a host renders from it the path to the element that renders it, as
+ * `mt-card>sw-extension-component-section`. `positionKind` says what an app can add there.
+ * `position.identifier` is the identifier that the component gives the first element on the path, `null` for a
+ * host that the component renders without one.
+ * `position.hostDeprecations` are the `@deprecated` markers of the blocks around that element in the templates of
+ * the hosts on the path, empty for a position the component renders itself.
+ */
+interface TemplateDetails {
+    slot: TemplatePlace & { scope: string[] };
+    ref: TemplatePlace & { target: string; list: boolean };
+    position: TemplatePlace & AlwaysPublic & { host: string; identifier: string | null; hostDeprecations: Marker[] };
+}
+
+/**
+ * What the script of a component hands to apps while it runs. `dataset` is a data set that the script publishes
+ * with `publishData`, named by its id. `dataset.path` is where the component keeps the data, as the source writes
+ * it, `null` when the call names no path. `dataset.inMethods` names the entries of `methods` whose bodies publish
+ * it, which an extend child can replace. It is `null` when a call stands anywhere else, such as in a lifecycle
+ * hook, which Vue runs for the child as well.
+ */
+interface PublishedDetails {
+    dataset: AlwaysPublic & { path: string | null; inMethods: string[] | null };
+}
+
+type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails;
+
+/** @private */
+export type OptionKind = keyof OptionDetails;
+
+/** @private */
+export type TemplateKind = keyof TemplateDetails;
+
+/** @private */
+export type PublishedKind = keyof PublishedDetails;
+
+/** @private */
+export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind | PublishedKind;
+
+/**
+ * @private
+ *
+ * The kinds a script declares. Each one has a place in the source that holds its members.
+ */
+export type DeclaredKind = Exclude<MemberKind, TemplateKind>;
+
+/**
+ * @private
+ *
+ * The kinds in the order of their sections in a report, which stand before or after the blocks. `fromTemplate`
+ * kinds are read from the template a component renders, the others from a script. `label` is how a finding
+ * names a member of the kind. `inheritedWhenRead` kinds come with what an extend child inherits from the reader:
+ * the template ones from the merged template, data sets from `withInheritedDataSets`.
+ */
+export const MEMBER_KINDS: {
+    [Kind in MemberKind]: {
+        heading: string;
+        label: string;
+        placement: 'beforeBlocks' | 'afterBlocks';
+        fromTemplate: Kind extends TemplateKind ? true : false;
+        inheritedWhenRead: boolean;
+    };
+} = {
+    mixin: { heading: 'mixins', label: 'mixin', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    inject: {
+        heading: 'inject',
+        label: 'injection',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    provide: {
+        heading: 'provide',
+        label: 'provided value',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    prop: { heading: 'props', label: 'prop', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    emit: { heading: 'emits', label: 'event', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    slot: { heading: 'slots', label: 'slot', placement: 'beforeBlocks', fromTemplate: true, inheritedWhenRead: true },
+    data: {
+        heading: 'data',
+        label: 'data property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    computed: {
+        heading: 'computed',
+        label: 'computed property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    state: {
+        heading: 'state',
+        label: 'state property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    getter: {
+        heading: 'getters',
+        label: 'getter',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    property: {
+        heading: 'properties',
+        label: 'property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    method: {
+        heading: 'methods',
+        label: 'method',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    action: {
+        heading: 'actions',
+        label: 'action',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    position: {
+        heading: 'position-ids',
+        label: 'position identifier',
+        placement: 'afterBlocks',
+        fromTemplate: true,
+        inheritedWhenRead: true,
+    },
+    dataset: {
+        heading: 'data-sets',
+        label: 'data set',
+        placement: 'afterBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: true,
+    },
+    ref: { heading: 'refs', label: 'template ref', placement: 'afterBlocks', fromTemplate: true, inheritedWhenRead: true },
+};
+
+/** @private */
+export const KINDS = Object.keys(MEMBER_KINDS) as MemberKind[];
+
+/**
+ * @private
+ *
+ * The kinds that plugin code calls, with parameters and a return value.
+ */
+export const CALLABLE_KINDS = [
+    'method',
+    'action',
+] as const satisfies readonly MemberKind[];
+
+/** @private */
+export type CallableKind = (typeof CALLABLE_KINDS)[number];
+
+/**
+ * @private
+ *
+ * The kinds an extension reaches through the Extension SDK by a name alone, each with the key that holds its
+ * names in `index.json`. The extension cannot see which component is behind the name. So a member of these kinds
+ * is public API in every component, and the break check follows its name when it moves to another one.
+ */
+export const SDK_KINDS = {
+    position: 'positionIdentifiers',
+    dataset: 'dataSets',
+} as const satisfies Partial<Record<MemberKind, string>>;
+
+/** @private */
+export type SdkKind = keyof typeof SDK_KINDS;
+
+/** @private */
+export function isSdkKind(kind: MemberKind): kind is SdkKind {
+    return Object.hasOwn(SDK_KINDS, kind);
+}
+
+/** @private */
+export function isPublicApi({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>, unit: 'public' | 'private'): boolean {
+    return isSdkKind(kind) || (!isPrivate && unit === 'public');
+}
+
+/**
+ * @private
+ *
+ * The kinds that a script declares, which `sections` of a unit can hold a line for.
+ */
+export const DECLARED_KINDS = KINDS.filter((kind): kind is DeclaredKind => !MEMBER_KINDS[kind].fromTemplate);
+
+interface MemberBase {
+    name: string;
+    at: SourceLine;
+    /** The `@deprecated` and `@bc-change` markers in the JSDoc of the member. */
+    markers: Marker[];
+    /** The JSDoc of the member says `@private`. */
+    isPrivate: boolean;
+    states: FlagStates;
+}
+
+/**
+ * @private
+ *
+ * One member of a unit. `Member<'prop'>` is a prop with its details.
+ */
+export type Member<Kind extends MemberKind = MemberKind> = {
+    [K in Kind]: MemberBase & { kind: K } & MemberDetails[K];
+}[Kind];
+
+/**
+ * @private
+ *
+ * The keys from the top of `data()` down to the member: `pagination.limit` gives `['pagination', 'limit']`. The
+ * name of every other member is a path of one key, also when it holds a dot, as an inject key may.
+ */
+export function namePath({ kind, name }: Pick<Member, 'kind' | 'name'>): string[] {
+    return kind === 'data' ? name.split('.') : [name];
+}
+
+/**
+ * @private
+ *
+ * The type a prop declares: its `PropType`, or the constructors without one.
+ */
+export function propType({ annotation, constructors }: Pick<Member<'prop'>, 'annotation' | 'constructors'>): string | null {
+    return annotation ?? constructors;
+}
+
+/**
+ * @private
+ *
+ * Narrows a member to its kind. The predicate is spelled with `Extract`, which is `Member<Kind>` for every kind.
+ */
+export function isKind<Kind extends MemberKind>(kind: Kind): (member: Member) => member is Extract<Member, { kind: Kind }> {
+    return (member): member is Extract<Member, { kind: Kind }> => member.kind === kind;
+}
+
+const POSITION_KINDS = {
+    'extension-component-section': 'componentSection',
+    card: 'card',
+    tabs: 'tabs',
+    'extension-teaser-popover': 'teaserPopover',
+} as const;
+
+const HOST_STEP = '>';
+
+/**
+ * @private
+ *
+ * The host of a position that a host renders from the identifier it gets: the elements from the outermost one.
+ */
+export function hostPath(...hosts: string[]): string {
+    return hosts.join(HOST_STEP);
+}
+
+/** @private */
+export function lastHost(host: string): string {
+    return host.split(HOST_STEP).at(-1) ?? host;
+}
+
+/**
+ * @private
+ *
+ * The path to the host whose template renders the element at the end of the path, `undefined` for an element
+ * that the component renders itself.
+ */
+export function renderingHostPath(host: string): string | undefined {
+    const steps = host.split(HOST_STEP);
+
+    return steps.length < 2 ? undefined : hostPath(...steps.slice(0, -1));
+}
+
+/**
+ * @private
+ *
+ * The path goes on from the last element of `prefix`.
+ */
+export function goesOnFromHostPath(host: string, prefix: string): boolean {
+    return host.startsWith(`${prefix}${HOST_STEP}`);
+}
+
+/**
+ * @private
+ *
+ * The path ends at the last element of `prefix`, or goes on from there.
+ */
+export function startsWithHostPath(host: string, prefix: string): boolean {
+    return host === prefix || goesOnFromHostPath(host, prefix);
+}
+
+/** @private */
+export type PositionKind = (typeof POSITION_KINDS)[keyof typeof POSITION_KINDS] | 'attribute';
+
+/**
+ * @private
+ *
+ * What an app can add at the host of a position identifier, the last element of its path, whatever a migration
+ * calls the element: `sw-tabs`, `mt-tabs` and `sw-tabs-deprecated` all take tabs. `attribute` is every other
+ * element, which renders nothing for an app by itself.
+ */
+export function positionKind(host: string): PositionKind {
+    const element = lastHost(host)
+        .replace(/^(?:sw|mt)-/, '')
+        .replace(/-deprecated$/, '');
+
+    return Object.hasOwn(POSITION_KINDS, element) ? POSITION_KINDS[element as keyof typeof POSITION_KINDS] : 'attribute';
+}
+
+/**
+ * @private
+ *
+ * A card or any other element renders nothing for an extension at the position identifier itself, a card only at
+ * the positions it renders from it.
+ */
+export function rendersAtIdentifier(host: string): boolean {
+    return ![
+        'card',
+        'attribute',
+    ].includes(positionKind(host));
+}
+
+/** @private */
+export function isTemplateMember(member: Member): member is Member<TemplateKind> {
+    return MEMBER_KINDS[member.kind].fromTemplate;
+}
+
+/**
+ * @private
+ *
+ * The part of an element id that names the member below its unit, `method:onSave`.
+ */
+export function memberId({ kind, name }: Pick<Member, 'kind' | 'name'>): string {
+    return `${kind}:${name}`;
+}
+
+/**
+ * @private
+ *
+ * The members of a unit with what the generator could not read. A note is a line of the `notes` section of the
+ * report, so a member the snapshot misses is visible there. `sections` holds the line of the place that declares
+ * the members of a kind, where a finding about a removed member points to: an option of a component, the class
+ * or object behind a service, or the script that publishes the data sets.
+ */
+export interface UnitMembers {
+    members: Member[];
+    notes: string[];
+    sections: Partial<Record<DeclaredKind, SourceLine>>;
+}

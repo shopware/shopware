@@ -4,6 +4,7 @@
 
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { deprecations } from 'test/_helper_/deprecations';
 
 const orderMock = {
     orderCustomer: {
@@ -102,7 +103,7 @@ function setMultiShipmentOrder() {
     };
 }
 
-async function createWrapper() {
+async function createWrapper(props = {}) {
     orderMock.transactions.last = () => ({
         stateMachineState: {
             translated: {
@@ -164,6 +165,7 @@ async function createWrapper() {
         },
         props: {
             orderId: '1a2b3c',
+            ...props,
         },
     });
 }
@@ -179,6 +181,16 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
     afterEach(() => {
         Shopware.Store.get('swOrderDetail').order = orderMock;
         Shopware.Store.get('swOrderDetail').setOrderAddressIds(null);
+        Shopware.Component.getOverrideRegistry().delete('sw-order-detail-details');
+    });
+
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
+    it.deprecated('v6.8.0.0')('should report the deprecated isSaveSuccessful prop', async () => {
+        wrapper = await createWrapper({ isSaveSuccessful: true });
+
+        expect(deprecations).toHaveTriggered(
+            'The prop "isSaveSuccessful" of the component "sw-order-detail-details" is deprecated',
+        );
     });
 
     it('should have a disabled on transaction card', async () => {
@@ -283,6 +295,11 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
     });
 
     // @deprecated tag:v6.8.0 - The test will be removed with shipping-cost editing in the Details view.
+    /**
+     * Shipping costs edited while the field kept focus were not recalculated and failed to save.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18696
+     */
     it.deprecated('v6.8.0.0')('should recalculate shipping cost while the field is not out of focus yet', async () => {
         jest.useFakeTimers();
         global.activeAclRoles = ['order.editor'];
@@ -297,6 +314,48 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         expect(wrapper.vm.delivery.shippingCosts.unitPrice).toBe(20);
         expect(wrapper.vm.delivery.shippingCosts.totalPrice).toBe(20);
         expect(wrapper.emitted('save-and-recalculate')).toBeTruthy();
+    });
+
+    describe('core use of the deprecated shipping cost members', () => {
+        // @deprecated tag:v6.8.0 - Test will be removed together with `shippingCosts` and `onShippingChargeEdited`.
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+            const shippingCostsSetter = jest.fn();
+            const onShippingChargeEdited = jest.fn();
+            Shopware.Component.override('sw-order-detail-details', {
+                computed: {
+                    shippingCosts: {
+                        get() {
+                            return 42;
+                        },
+                        set: shippingCostsSetter,
+                    },
+                },
+                methods: {
+                    onShippingChargeEdited,
+                },
+            });
+            global.activeAclRoles = ['order.editor'];
+            wrapper = await createWrapper();
+
+            const shippingCostInput = wrapper.find('.sw-order-detail-details__shipping-cost input');
+            expect(shippingCostInput.element.value).toBe('42');
+
+            shippingCostInput.element.value = '20';
+            await shippingCostInput.trigger('input');
+            await shippingCostInput.trigger('change');
+
+            expect(shippingCostsSetter).toHaveBeenCalledWith(20);
+            expect(onShippingChargeEdited).toHaveBeenCalledWith(20);
+            expect(deprecations).not.toHaveTriggered('sw-order-detail-details.');
+        });
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should render the delivery card without a shipping cost field', async () => {
+        global.activeAclRoles = ['order.editor'];
+        wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-order-detail-details__shipping-cost').exists()).toBe(false);
+        expect(wrapper.find(deliveryCardSelector).exists()).toBe(true);
     });
 
     it('should render a single delivery card for an order with one shipment', async () => {

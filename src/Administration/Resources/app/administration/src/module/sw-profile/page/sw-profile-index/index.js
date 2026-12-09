@@ -297,6 +297,11 @@ export default {
          * @returns {boolean}
          */
         checkEmail() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-profile-index.checkEmail() is deprecated. Will be removed.',
+            );
+
             if (!this.user.email || !email(this.user.email)) {
                 this.createErrorMessage(this.$t('sw-profile.index.notificationInvalidEmailErrorMessage'));
 
@@ -506,7 +511,12 @@ export default {
             return this.mediaDefaultFolderService.getDefaultFolderId('user');
         },
 
-        saveMinSearchTermLength() {
+        async saveMinSearchTermLength() {
+            const savedMinSearchTermLength = await this.searchRankingService.getMinSearchTermLength();
+            if (!this.acl.can('system.system_config') || this.minSearchTermLength === savedMinSearchTermLength) {
+                return savedMinSearchTermLength;
+            }
+
             return this.searchRankingService.saveMinSearchTermLength(this.minSearchTermLength);
         },
 

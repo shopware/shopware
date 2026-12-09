@@ -18,12 +18,14 @@ use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\Collection;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\Test\Integration\Traits\OrderFixture;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\Tests\Integration\Core\Content\MailTemplate\_fixtures\PreviousVersionEntity;
 
 /**
  * @internal
@@ -35,6 +37,8 @@ class ShipmentMailTemplatesTest extends TestCase
     use OrderFixture;
 
     private const FIXTURE_FOLDER = __DIR__ . '/../../../../../src/Core/Migration/Fixtures/mails/';
+
+    private const FIRST_STREET = 'First Street 1';
 
     private const SECOND_STREET = 'Second Street 2';
 
@@ -68,7 +72,7 @@ class ShipmentMailTemplatesTest extends TestCase
 
         static::assertSame(
             $this->render($type, $variant, ['order' => $order]),
-            $this->render($type, $variant, ['order' => self::asOnThePreviousVersion($order)])
+            $this->render($type, $variant, ['order' => $this->asOnThePreviousVersion($order)])
         );
     }
 
@@ -76,7 +80,7 @@ class ShipmentMailTemplatesTest extends TestCase
     public function testRendersAnOrderWithSeveralShipmentsOnThePreviousVersion(string $type, string $variant): void
     {
         $order = $this->loadOrder($this->createOrder(true));
-        $data = ['order' => self::asOnThePreviousVersion($order)];
+        $data = ['order' => $this->asOnThePreviousVersion($order)];
 
         if (str_starts_with($type, 'order_delivery.')) {
             $data['orderDelivery'] = $order->getDeliveries()?->firstWhere(
@@ -87,50 +91,31 @@ class ShipmentMailTemplatesTest extends TestCase
         static::assertStringContainsString(self::SECOND_STREET, $this->render($type, $variant, $data));
     }
 
-    /**
-     * The order as workers of the previous version load it: its deliveries have no getShipments()
-     */
-    private static function asOnThePreviousVersion(OrderEntity $order): object
+    #[DataProvider('templateProvider')]
+    public function testListsShipmentsByPosition(string $type, string $variant): void
     {
-        /** @implements \IteratorAggregate<string, OrderDeliveryEntity> */
-        $deliveries = new class($order->getDeliveries() ?? new OrderDeliveryCollection()) implements \IteratorAggregate {
-            public function __construct(private readonly OrderDeliveryCollection $deliveries)
-            {
-            }
+        $order = $this->loadOrder($this->createOrder(true, firstShipmentPosition: 2, secondShipmentPosition: 1));
 
-            public function getIterator(): \Traversable
-            {
-                return $this->deliveries->getIterator();
-            }
+        $mail = $this->render($type, $variant, ['order' => $order]);
 
-            public function first(): ?OrderDeliveryEntity
-            {
-                return $this->deliveries->first();
-            }
-        };
+        $secondStreetOffset = strpos($mail, self::SECOND_STREET);
+        static::assertIsInt($secondStreetOffset);
+        static::assertGreaterThan($secondStreetOffset, strpos($mail, self::FIRST_STREET));
+    }
 
-        return new class($order, $deliveries) {
-            public function __construct(
-                private readonly OrderEntity $order,
-                private readonly object $deliveries,
-            ) {
-            }
+    /**
+     * The order as workers of the previous version load it: its deliveries have no getShipments() and no position
+     */
+    private function asOnThePreviousVersion(OrderEntity $order): PreviousVersionEntity
+    {
+        $deliveries = ($order->getDeliveries() ?? new OrderDeliveryCollection())->map(
+            static fn (OrderDeliveryEntity $delivery) => new PreviousVersionEntity($delivery, missing: ['position'])
+        );
 
-            public function __isset(string $name): bool
-            {
-                return method_exists($this->order, 'get' . ucfirst($name));
-            }
+        /** @extends Collection<PreviousVersionEntity> */
+        $withoutShipments = new class(array_values($deliveries)) extends Collection {};
 
-            public function __get(string $name): mixed
-            {
-                if ($name === 'deliveries') {
-                    return $this->deliveries;
-                }
-
-                // @phpstan-ignore method.dynamicName
-                return $this->order->{'get' . ucfirst($name)}();
-            }
-        };
+        return new PreviousVersionEntity($order, replaced: ['deliveries' => $withoutShipments]);
     }
 
     /**
@@ -157,7 +142,7 @@ class ShipmentMailTemplatesTest extends TestCase
         );
     }
 
-    private function createOrder(bool $withSecondShipment): string
+    private function createOrder(bool $withSecondShipment, int $firstShipmentPosition = 0, int $secondShipmentPosition = 0): string
     {
         $context = Context::createDefaultContext();
         $orderId = Uuid::randomHex();
@@ -172,10 +157,13 @@ class ShipmentMailTemplatesTest extends TestCase
         ]];
 
         if ($withSecondShipment) {
+            $orderData[0]['deliveries'][0]['position'] = $firstShipmentPosition;
+            $orderData[0]['deliveries'][0]['shippingOrderAddress']['street'] = self::FIRST_STREET;
             $firstDelivery = $orderData[0]['deliveries'][0];
 
-            foreach ([[5.0, self::SECOND_STREET], [-2.0, $firstDelivery['shippingOrderAddress']['street']]] as [$shippingCosts, $street]) {
+            foreach ([[5.0, self::SECOND_STREET, $secondShipmentPosition], [-2.0, self::FIRST_STREET, 3]] as [$shippingCosts, $street, $position]) {
                 $orderData[0]['deliveries'][] = [
+                    'position' => $position,
                     'stateId' => static::getContainer()->get(InitialStateIdLoader::class)->get(OrderDeliveryStates::STATE_MACHINE),
                     'shippingMethodId' => $firstDelivery['shippingMethodId'],
                     'shippingCosts' => new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),

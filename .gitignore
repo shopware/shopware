@@ -145,6 +145,7 @@ src/Core/DevOps/Locust/fixtures/*
 src/Core/DevOps/Locust/env.json
 src/Core/DevOps/Locust/**/__pycache__/
 /.shopware-project.yml
+/.config/shopware-project.yml
 /.tinkerwell
 /shop
 .codex
@@ -183,6 +184,7 @@ config/services*
 custom
 !/custom/scripts/boot
 !/custom/scripts/examples
+!/tests/unit/Core/Framework/Plugin/Command/_fixtures/project/custom/
 files/*
 install.lock
 

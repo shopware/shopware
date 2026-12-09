@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpException;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\SalesChannel\Exception\NoContextDataException;
 use Symfony\Component\HttpFoundation\Response;
@@ -229,6 +230,11 @@ class SalesChannelException extends HttpException
             self::COUNTRY_STATE_INVALID_EXCEPTION,
             \sprintf(self::INVALID_UUID_MESSAGE_TEMPLATE, 'country state ID'),
         );
+    }
+
+    public static function invalidRequestParameter(string $name): RoutingException
+    {
+        return RoutingException::invalidRequestParameter($name);
     }
 
     public static function customerNotLoggedIn(): CartException

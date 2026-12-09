@@ -440,6 +440,35 @@ class SalesChannelContextPersisterTest extends TestCase
         static::assertSame(1, $this->countContextsOfCustomer($customerId));
     }
 
+    /**
+     * Two overlapping requests can replace the same old token: the second one reuses the customer context row
+     * the first one already renamed. The cart of that row has to move to the new token as well.
+     */
+    public function testReplaceWithoutTheOldTokenMovesTheCartOfTheReusedCustomerContext(): void
+    {
+        $customerId = $this->createCustomer();
+        $existingToken = Random::getAlphanumericString(32);
+
+        $this->contextPersister->save($existingToken, [], TestDefaults::SALES_CHANNEL, $customerId);
+
+        $cartContext = static::getContainer()->get(SalesChannelContextFactory::class)
+            ->create($existingToken, TestDefaults::SALES_CHANNEL);
+        $cart = new Cart($existingToken);
+        $cart->addLineItems(new LineItemCollection([new LineItem('test', 'test', Uuid::randomHex(), 10)]));
+        static::getContainer()->get(CartPersister::class)->save($cart, $cartContext);
+
+        $customer = new CustomerEntity();
+        $customer->setId($customerId);
+
+        $newToken = $this->contextPersister->replace(
+            Random::getAlphanumericString(32),
+            Generator::generateSalesChannelContext(customer: $customer),
+        );
+
+        static::assertTrue($this->cartExists($newToken));
+        static::assertFalse($this->cartExists($existingToken));
+    }
+
     public function testReplaceUpdatesCartTokenToo(): void
     {
         $token = Random::getAlphanumericString(32);

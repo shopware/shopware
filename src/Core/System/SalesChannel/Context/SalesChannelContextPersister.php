@@ -117,8 +117,25 @@ class SalesChannelContextPersister
             ]
         );
 
+        $cartToken = $oldToken;
+
         if ($affected === 0) {
             $customer = $context->getCustomer();
+            $salesChannelId = Uuid::fromHexToBytes($context->getSalesChannelId());
+            $customerId = $customer ? Uuid::fromHexToBytes($customer->getId()) : null;
+
+            // The reused row keeps its cart under its own token, so that cart has to move to the new token,
+            // not the one of the old token.
+            if ($customerId !== null) {
+                $reusedToken = $this->connection->fetchOne(
+                    'SELECT `token` FROM `sales_channel_api_context` WHERE `sales_channel_id` = :salesChannelId AND `customer_id` = :customerId',
+                    ['salesChannelId' => $salesChannelId, 'customerId' => $customerId]
+                );
+
+                if (\is_string($reusedToken)) {
+                    $cartToken = $reusedToken;
+                }
+            }
 
             // The old token's row can be gone (expired, cleaned up, or never persisted) while the customer
             // still has a context row for this sales channel. That row is this customer's context, so hand
@@ -136,14 +153,14 @@ class SalesChannelContextPersister
                 [
                     'newToken' => $newToken,
                     'payload' => json_encode([], \JSON_THROW_ON_ERROR),
-                    'salesChannelId' => Uuid::fromHexToBytes($context->getSalesChannelId()),
-                    'customerId' => $customer ? Uuid::fromHexToBytes($customer->getId()) : null,
+                    'salesChannelId' => $salesChannelId,
+                    'customerId' => $customerId,
                     'updatedAt' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                 ]
             );
         }
 
-        $this->cartPersister->replace($oldToken, $newToken, $context);
+        $this->cartPersister->replace($cartToken, $newToken, $context);
 
         $context->assign(['token' => $newToken]);
         $this->eventDispatcher->dispatch(new SalesChannelContextTokenChangeEvent($context, $oldToken, $newToken));

@@ -169,12 +169,12 @@ class CreateMigrationCommand extends Command
     {
         $plugins = array_values(array_filter(
             $this->kernel->getBundles(),
-            static fn ($bundle) => $bundle instanceof Plugin && str_starts_with($bundle->getName(), $pluginName)
+            static fn ($bundle): bool => $bundle instanceof Plugin && str_starts_with($bundle->getName(), $pluginName)
         ));
 
         $exactMatches = array_values(array_filter(
             $plugins,
-            static fn (Plugin $plugin) => $plugin->getName() === $pluginName
+            static fn (Plugin $plugin): bool => $plugin->getName() === $pluginName
         ));
 
         return \count($exactMatches) === 1 ? $exactMatches : $plugins;

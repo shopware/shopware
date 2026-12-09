@@ -615,7 +615,7 @@ class CategoryRouteTest extends TestCase
             'id' => $this->ids->create('sales-channel'),
             'navigationCategoryId' => $this->ids->get('home-category'),
             'languageId' => self::LANGUAGE_IDS[$actualData['activeLanguageCode']],
-            'languages' => \array_map(static fn ($id) => ['id' => $id], $languageIds),
+            'languages' => \array_map(static fn ($id): array => ['id' => $id], $languageIds),
         ]);
     }
 

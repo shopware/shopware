@@ -470,7 +470,7 @@ A module is private when the comment directly above its registration has an `@pr
 Its routes and navigation entries stay public API, because plugin code names them without the module.
 Their lines in the report of a private module are marked `[public]`, as those of a position identifier in a private component are.
 A single route or navigation entry is private when the comment directly above it says so, and so are the routes below a private route, because a child renders inside its parent.
-15 of the 71 core modules are private, among them `sw-dashboard`, `sw-flow` and `sw-extension`, and plugins open their routes all the same.
+Many core modules are private, among them `sw-dashboard`, `sw-flow` and `sw-extension`, and plugins open their routes all the same.
 
 `read/admin-modules/runtime-routes.spec/` registers every module of the checkout with the real module factory and compares the routes and navigation ids of the registry with the snapshot, in both directions.
 `current.spec.ts` registers the modules with the major flags off and `major.spec.ts` with them on, whatever flags the Jest run has, because a manifest decides its routes while its file loads.

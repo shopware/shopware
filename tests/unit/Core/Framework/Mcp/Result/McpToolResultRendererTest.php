@@ -61,6 +61,23 @@ class McpToolResultRendererTest extends TestCase
         static::assertSame('{"success":false,"error":"Missing privilege: product:read","code":"missing_privilege"}', $this->text($result->content[0]));
     }
 
+    #[DataProvider('legacyRevisionProvider')]
+    public function testSendsTheDetailsOfAFailureInTheLegacyEnvelopeBefore20250618(ProtocolVersion $protocolVersion): void
+    {
+        $failure = McpToolResult::failure('Missing privilege: product:update', McpToolError::MISSING_PRIVILEGE, [
+            'privileges' => ['product:update'],
+            'suggestion' => 'product',
+        ]);
+
+        $result = $this->renderer()->render($failure, $protocolVersion);
+
+        static::assertSame(
+            '{"success":false,"error":"Missing privilege: product:update","code":"missing_privilege","details":{"privileges":["product:update"],"suggestion":"product"}}',
+            $this->text($result->content[0]),
+            'the model needs the details to fix its call on every revision',
+        );
+    }
+
     /**
      * @return iterable<string, array{ProtocolVersion, bool}>
      */

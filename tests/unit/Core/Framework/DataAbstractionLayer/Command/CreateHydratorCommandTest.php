@@ -293,6 +293,58 @@ EOF;
         static::assertInstanceOf(MediaHydrator::class, $container->get($registry->get(MediaDefinition::class)->getHydratorClass()));
     }
 
+    public function testDryRunReportsMissingFilesWithoutWriting(): void
+    {
+        $tester = new CommandTester(new CreateHydratorCommand($this->createCustomFieldRegistry(), $this->filesystem, $this->rootDir));
+
+        $status = $tester->execute(['whitelist' => ['single_pass_hydrator_test'], '--dry-run' => true]);
+
+        static::assertSame(1, $status);
+        static::assertStringContainsString('SinglePassHydratorTestHydrator.php', $tester->getDisplay());
+        static::assertStringContainsString('Core/Framework/DependencyInjection/hydrator.php', $tester->getDisplay());
+        static::assertFileDoesNotExist($this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/SinglePassHydratorTestHydrator.php');
+        static::assertDirectoryDoesNotExist($this->rootDir . '/src/Core');
+    }
+
+    public function testDryRunSucceedsWhenGeneratedFilesAreCurrent(): void
+    {
+        $tester = new CommandTester(new CreateHydratorCommand($this->createCustomFieldRegistry(), $this->filesystem, $this->rootDir));
+        $tester->execute(['whitelist' => ['single_pass_hydrator_test']]);
+        $tester->assertCommandIsSuccessful();
+
+        $tester->execute(['whitelist' => ['single_pass_hydrator_test'], '--dry-run' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        static::assertStringContainsString('up to date', $tester->getDisplay());
+    }
+
+    #[DataProvider('outdatedFilesProvider')]
+    public function testDryRunReportsOutdatedFilesWithoutChangingThem(string $file, string $content): void
+    {
+        $tester = new CommandTester(new CreateHydratorCommand($this->createCustomFieldRegistry(), $this->filesystem, $this->rootDir));
+        $tester->execute(['whitelist' => ['single_pass_hydrator_test']]);
+        $tester->assertCommandIsSuccessful();
+        $path = $this->rootDir . '/src/' . $file;
+        $this->filesystem->dumpFile($path, $content);
+
+        $status = $tester->execute(['whitelist' => ['single_pass_hydrator_test'], '--dry-run' => true]);
+
+        static::assertSame(1, $status);
+        static::assertStringContainsString($file, $tester->getDisplay());
+        static::assertStringContainsString('bin/console dal:create:hydrators', $tester->getDisplay());
+        static::assertStringEqualsFile($path, $content);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function outdatedFilesProvider(): iterable
+    {
+        yield 'manually edited hydrator' => ['Tests/Unit/Core/Framework/DataAbstractionLayer/Command/SinglePassHydratorTestHydrator.php', '<?php // edited hydrator'];
+        yield 'missing service registration' => ['Core/Framework/DependencyInjection/hydrator.php', '<?php // no services'];
+        yield 'definition needs hydrator method' => ['Tests/Unit/Core/Framework/DataAbstractionLayer/Command/SinglePassHydratorTestDefinition.php', '<?php class SinglePassHydratorTestDefinition { protected function defineFields() {} }'];
+    }
+
     private function createCustomFieldRegistry(?SinglePassHydratorTestDefinition $definition = null): StaticDefinitionInstanceRegistry
     {
         return new StaticDefinitionInstanceRegistry(

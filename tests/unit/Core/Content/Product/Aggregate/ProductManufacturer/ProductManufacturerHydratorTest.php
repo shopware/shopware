@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Content\Product\Aggregate\ProductManufacturer
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaTranslation\MediaTranslationDefinition;
 use Shopware\Core\Content\Media\MediaDefinition;
@@ -42,6 +43,7 @@ class ProductManufacturerHydratorTest extends TestCase
                 MediaDefinition::class,
                 MediaTranslationDefinition::class,
                 MediaFolderDefinition::class,
+                DocumentFileDefinition::class,
                 UserDefinition::class,
             ],
             static::createStub(ValidatorInterface::class),

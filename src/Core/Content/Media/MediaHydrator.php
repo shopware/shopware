@@ -56,17 +56,18 @@ class MediaHydrator extends EntityHydrator
         if (\array_key_exists($root . '.thumbnailsRo', $row)) {
             $entity->thumbnailsRo = $definition->decode('thumbnailsRo', self::value($row, $root, 'thumbnailsRo'));
         }
+        if (isset($row[$root . '.fileHash'])) {
+            $entity->fileHash = $row[$root . '.fileHash'];
+        }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
         }
         if (isset($row[$root . '.updatedAt'])) {
             $entity->updatedAt = new \DateTimeImmutable($row[$root . '.updatedAt']);
         }
-        if (isset($row[$root . '.fileHash'])) {
-            $entity->fileHash = $row[$root . '.fileHash'];
-        }
         $entity->user = $this->manyToOne($row, $root, $definition->getField('user'), $context);
         $entity->mediaFolder = $this->manyToOne($row, $root, $definition->getField('mediaFolder'), $context);
+        $entity->documentFile = $this->manyToOne($row, $root, $definition->getField('documentFile'), $context);
 
         $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
         $this->manyToMany($row, $root, $entity, $definition->getField('tags'));

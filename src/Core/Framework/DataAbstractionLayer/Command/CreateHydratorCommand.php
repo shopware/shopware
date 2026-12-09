@@ -36,6 +36,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Exception\IOException;
@@ -66,6 +67,7 @@ class CreateHydratorCommand extends Command
     {
         parent::configure();
         $this->addArgument('whitelist', InputArgument::IS_ARRAY);
+        $this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Fail if generated files are outdated without changing them');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -76,8 +78,6 @@ class CreateHydratorCommand extends Command
         if ($this->hasInactiveFeatureFlag()) {
             $io->info('Note that if definitions are dependent on feature flags, make sure to activate these feature flags, in order to consider them in the hydrators');
         }
-
-        $this->filesystem->mkdir($this->dir);
 
         $entities = $this->registry->getDefinitions();
         $classes = [];
@@ -124,21 +124,7 @@ class CreateHydratorCommand extends Command
             $uses[$hydratorClass] = $hydratorClass;
         }
 
-        $io->success('Created schema in ' . $this->dir);
-        foreach ($classes as $file => $content) {
-            $file = rtrim($this->dir, '/') . '/' . $file;
-
-            try {
-                $this->filesystem->dumpFile($file, $content);
-            } catch (IOException $e) {
-                $output->writeln($e->getMessage());
-            }
-        }
-
-        $file = $this->dir . '/Core/Framework/DependencyInjection/hydrator.php';
-
-        try {
-            $content = <<<'EOF'
+        $content = <<<'EOF'
 <?php declare(strict_types=1);
 
 namespace Shopware\Core\Framework\DependencyInjection;
@@ -156,19 +142,43 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
 EOF;
 
-            uksort($uses, 'strcasecmp');
-            $useStatements = array_map(static fn (string $class): string => 'use ' . $class . ';', $uses);
+        uksort($uses, 'strcasecmp');
+        $useStatements = array_map(static fn (string $class): string => 'use ' . $class . ';', $uses);
 
-            $content = str_replace(
-                ['#uses#', '#services#'],
-                [implode("\n", $useStatements), implode("\n\n", $services)],
-                $content
-            );
+        $classes['Core/Framework/DependencyInjection/hydrator.php'] = str_replace(
+            ['#uses#', '#services#'],
+            [implode("\n", $useStatements), implode("\n\n", $services)],
+            $content
+        );
 
-            $this->filesystem->dumpFile($file, $content);
-        } catch (IOException $e) {
-            $output->writeln($e->getMessage());
+        $dryRun = $input->getOption('dry-run');
+        $outdated = [];
+        foreach ($classes as $file => $content) {
+            $path = $this->dir . '/' . $file;
+
+            try {
+                if ($dryRun) {
+                    if (!$this->filesystem->exists($path) || $this->filesystem->readFile($path) !== $content) {
+                        $outdated[] = $file;
+                    }
+                } else {
+                    $this->filesystem->dumpFile($path, $content);
+                }
+            } catch (IOException $e) {
+                $io->error($e->getMessage());
+
+                return Command::FAILURE;
+            }
         }
+
+        if ($outdated !== []) {
+            $io->listing($outdated);
+            $io->error('Generated hydrators are outdated. Run bin/console dal:create:hydrators to regenerate them.');
+
+            return Command::FAILURE;
+        }
+
+        $io->success($dryRun ? 'Generated hydrators are up to date.' : 'Created hydrators in ' . $this->dir);
 
         return Command::SUCCESS;
     }

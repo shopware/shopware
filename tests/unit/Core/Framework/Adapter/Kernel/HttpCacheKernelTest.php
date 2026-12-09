@@ -10,10 +10,8 @@ use Shopware\Core\Framework\Adapter\Kernel\HttpCacheKernel;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\EventDispatcher\EventDispatcher;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\HttpCache\Store;
 use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
 use Symfony\Component\HttpKernel\HttpCache\SurrogateInterface;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -26,22 +24,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[CoversClass(HttpCacheKernel::class)]
 class HttpCacheKernelTest extends TestCase
 {
-    private string $cacheDir;
-
     /**
      * @var list<string>
      */
     private array $rendered = [];
-
-    protected function setUp(): void
-    {
-        $this->cacheDir = sys_get_temp_dir() . '/' . uniqid('sw-http-cache-', true);
-    }
-
-    protected function tearDown(): void
-    {
-        (new Filesystem())->remove($this->cacheDir);
-    }
 
     #[TestDox('Returns the store it was built with')]
     public function testReturnsTheStoreItWasBuiltWith(): void
@@ -143,7 +129,62 @@ class HttpCacheKernelTest extends TestCase
 
         $esi = new EsiDecoration();
 
-        return new HttpCacheKernel($inner, new Store($this->cacheDir), $esi, [], new EventDispatcher(), false);
+        return new HttpCacheKernel($inner, $this->createInMemoryStore(), $esi, [], new EventDispatcher(), false);
+    }
+
+    private function createInMemoryStore(): StoreInterface
+    {
+        return new class implements StoreInterface {
+            /**
+             * @var array<string, Response>
+             */
+            private array $responses = [];
+
+            public function lookup(Request $request): ?Response
+            {
+                $response = $this->responses[$request->getUri()] ?? null;
+
+                return $response ? clone $response : null;
+            }
+
+            public function write(Request $request, Response $response): string
+            {
+                $this->responses[$request->getUri()] = clone $response;
+
+                return $request->getUri();
+            }
+
+            public function invalidate(Request $request): void
+            {
+                unset($this->responses[$request->getUri()]);
+            }
+
+            public function lock(Request $request): bool
+            {
+                return true;
+            }
+
+            public function unlock(Request $request): bool
+            {
+                return true;
+            }
+
+            public function isLocked(Request $request): bool
+            {
+                return false;
+            }
+
+            public function purge(string $url): bool
+            {
+                unset($this->responses[$url]);
+
+                return true;
+            }
+
+            public function cleanup(): void
+            {
+            }
+        };
     }
 
     private function createKernel(StoreInterface $store): HttpCacheKernel

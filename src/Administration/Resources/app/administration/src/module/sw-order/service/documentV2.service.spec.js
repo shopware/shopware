@@ -210,6 +210,19 @@ describe('core/service/documentV2.service.ts', () => {
         [DOCUMENT_TYPES.CREDIT_NOTE, 'sw-order.components.createDocumentModal.documentTypes.creditNote'],
         [DOCUMENT_TYPES.CANCELLATION_INVOICE, 'sw-order.components.createDocumentModal.documentTypes.cancellationInvoice'],
         [DOCUMENT_TYPES.DELIVERY_NOTE, 'sw-order.components.createDocumentModal.documentTypes.deliveryNote'],
+        // Legacy v1 ZUGFeRD document types are labelled by their family, like their v2 counterparts.
+        [DOCUMENT_TYPES.ZUGFERD_INVOICE, 'sw-order.components.createDocumentModal.documentTypes.invoice'],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE, 'sw-order.components.createDocumentModal.documentTypes.invoice'],
+        [DOCUMENT_TYPES.ZUGFERD_CREDIT_NOTE, 'sw-order.components.createDocumentModal.documentTypes.creditNote'],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CREDIT_NOTE, 'sw-order.components.createDocumentModal.documentTypes.creditNote'],
+        [
+            DOCUMENT_TYPES.ZUGFERD_CANCELLATION_INVOICE,
+            'sw-order.components.createDocumentModal.documentTypes.cancellationInvoice',
+        ],
+        [
+            DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CANCELLATION_INVOICE,
+            'sw-order.components.createDocumentModal.documentTypes.cancellationInvoice',
+        ],
         ['foo', 'foo'],
     ])('should translate a core document type via its snippet key', (documentType, expectedKey) => {
         const documentV2Service = new DocumentV2Service();

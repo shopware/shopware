@@ -44,6 +44,21 @@ async function previewOrder(wrapper: VueWrapper): Promise<void> {
     await flushPromises();
 }
 
+async function keepsTheToggleWhenPreviewing(): Promise<void> {
+    const wrapper = await createWrapper();
+    const options = wrapper.findComponent({ name: 'SwOrderCreateOptionsStub' });
+
+    (options as unknown as ChildEmitter).vm.$emit('test-order-toggle', true);
+    await flushPromises();
+
+    expect(options.props('testOrder')).toBe(true);
+
+    await previewOrder(wrapper);
+
+    expect(wrapper.emitted('order-preview')).toBeTruthy();
+    expect(Shopware.Store.get('swOrder').testOrder).toBe(true);
+}
+
 describe('src/module/sw-order/component/sw-order-create-initial-modal test order toggle', () => {
     beforeAll(() => {
         // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- registers a test double, not a feature
@@ -75,23 +90,24 @@ describe('src/module/sw-order/component/sw-order-create-initial-modal test order
 
     /**
      * The create order screen's "test order" toggle reaches the order that the merchant saves after the preview.
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `sw-tabs` layout of the modal.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */
-    it('should keep the test order toggle for the order when previewing it', async () => {
-        const wrapper = await createWrapper();
-        const options = wrapper.findComponent({ name: 'SwOrderCreateOptionsStub' });
+    it.deprecated('v6.8.0.0')(
+        'should keep the test order toggle for the order when previewing it',
+        keepsTheToggleWhenPreviewing,
+    );
 
-        (options as unknown as ChildEmitter).vm.$emit('test-order-toggle', true);
-        await flushPromises();
-
-        expect(options.props('testOrder')).toBe(true);
-
-        await previewOrder(wrapper);
-
-        expect(wrapper.emitted('order-preview')).toBeTruthy();
-        expect(Shopware.Store.get('swOrder').testOrder).toBe(true);
-    });
+    /**
+     * The create order screen's "test order" toggle reaches the order that the merchant saves after the preview.
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should keep the test order toggle for the order when previewing it in the meteor tabs',
+        keepsTheToggleWhenPreviewing,
+    );
 
     /** @characterization */
     it('should not carry the test order toggle of an earlier order into the next one', async () => {

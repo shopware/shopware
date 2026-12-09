@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\Product\SalesChannel\Listing;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -66,7 +67,6 @@ class ProductSearchListingAggregationTest extends TestCase
         $this->insertKeyword('mixed', 'zorbexes', 300);
         $this->insertKeyword('zero-ranked', 'zorbex', 0);
         $this->insertKeyword('negative-ranked', 'zorbex', -100);
-        $this->insertKeyword('collation-matched', 'zorbeß', 500);
         $this->insertKeyword('unmatched', 'other', 500);
     }
 
@@ -96,10 +96,26 @@ class ProductSearchListingAggregationTest extends TestCase
         static::assertSame($this->bucketKeys($unoptimized, 'properties'), $this->bucketKeys($optimized, 'properties'));
     }
 
-    public function testKeywordSearchFindsKeywordsThatEqualTheSearchTermOnlyByCollation(): void
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function collationMatchProvider(): iterable
     {
-        $optimized = $this->search(trunkKeywordFilter: false, searchTerm: 'zorbess');
-        $unoptimized = $this->search(trunkKeywordFilter: true, searchTerm: 'zorbess');
+        yield 'ß keyword, ss search' => ['zorbeß', 'zorbess'];
+        yield 'ss keyword, ß search' => ['zorbess', 'zorbeß'];
+        yield 'umlaut keyword, plain search' => ['zörbäüx', 'zorbaux'];
+        yield 'plain keyword, umlaut search' => ['zorbaux', 'zörbäüx'];
+        yield 'umlaut keyword, umlaut search' => ['zörbäüx', 'zörbäüx'];
+        yield 'lowercase umlaut keyword, uppercase umlaut search' => ['zörbäüx', 'ZÖRBÄÜX'];
+    }
+
+    #[DataProvider('collationMatchProvider')]
+    public function testKeywordSearchFindsKeywordsThatEqualTheSearchTermByCollation(string $keyword, string $searchTerm): void
+    {
+        $this->insertKeyword('collation-matched', $keyword, 500);
+
+        $optimized = $this->search(trunkKeywordFilter: false, searchTerm: $searchTerm);
+        $unoptimized = $this->search(trunkKeywordFilter: true, searchTerm: $searchTerm);
 
         static::assertTrue($this->hasMarkedKeywordFilter($optimized));
 

@@ -39,7 +39,9 @@ test(
 
             await ShopAdmin.attemptsTo(DuplicateCustomerAddress(street));
 
-            await ShopAdmin.expects(AdminCustomerDetail.addressRows(street).filter({ hasText: address.city })).toHaveCount(addressCount + 1);
+            await ShopAdmin.expects(AdminCustomerDetail.addressRows(street).filter({ hasText: address.city })).toHaveCount(
+                addressCount + 1,
+            );
         });
 
         await test.step('Verify the copy keeps the street and the default addresses stay unchanged.', async () => {

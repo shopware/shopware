@@ -27,12 +27,20 @@ test(
         await test.step('The copy detail shows an inactive promotion without a code and keeps the discount.', async () => {
             const activeCheckbox = AdminPromotionDetail.generalCard.getByRole('checkbox', { name: 'Active' });
             await ShopAdmin.expects(activeCheckbox).not.toBeChecked();
-            await ShopAdmin.expects(AdminPromotionDetail.promotionCodesCard.getByRole('textbox', { name: 'Code options' })).toHaveValue('No promotion code required');
-            await ShopAdmin.expects(AdminPromotionDetail.promotionCodesCard.locator('.sw-promotion-v2-detail-base__fixed-field-code')).toHaveCount(0);
+            await ShopAdmin.expects(
+                AdminPromotionDetail.promotionCodesCard.getByRole('textbox', { name: 'Code options' }),
+            ).toHaveValue('No promotion code required');
+            await ShopAdmin.expects(
+                AdminPromotionDetail.promotionCodesCard.locator('.sw-promotion-v2-detail-base__fixed-field-code'),
+            ).toHaveCount(0);
 
             await AdminPromotionDetail.tabDiscountsLink.click();
-            await ShopAdmin.expects(AdminPromotionDetail.discountCards.getByRole('textbox', { name: 'Type' })).toHaveValue('Percentage');
-            await ShopAdmin.expects(AdminPromotionDetail.discountCards.getByRole('textbox', { name: 'Value*' })).toHaveValue('10');
+            await ShopAdmin.expects(AdminPromotionDetail.discountCards.getByRole('textbox', { name: 'Type' })).toHaveValue(
+                'Percentage',
+            );
+            await ShopAdmin.expects(AdminPromotionDetail.discountCards.getByRole('textbox', { name: 'Value*' })).toHaveValue(
+                '10',
+            );
         });
 
         await test.step('Verify the stored copy is a new discount and the original promotion stays unchanged.', async () => {

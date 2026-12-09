@@ -1,15 +1,15 @@
-import { test, expect, waitForOrderAddressUpdate, waitForOrderVersion, waitForOrderVersionMerge } from '@fixtures/AcceptanceTest';
+import {
+    test,
+    expect,
+    waitForOrderAddressUpdate,
+    waitForOrderVersion,
+    waitForOrderVersionMerge,
+} from '@fixtures/AcceptanceTest';
 
 test(
     'Shop administrator should change an order shipping address on the order version.',
     { tag: '@Order' },
-    async ({
-        ShopAdmin,
-        IdProvider,
-        TestDataService,
-        AdminOrderDetail,
-        DefaultSalesChannel,
-    }) => {
+    async ({ ShopAdmin, IdProvider, TestDataService, AdminOrderDetail, DefaultSalesChannel }) => {
         const billingStreet = `Billing street ${IdProvider.getIdPair().uuid}`;
         const shippingStreet = `Shipping street ${IdProvider.getIdPair().uuid}`;
         const address = {
@@ -55,7 +55,7 @@ test(
             const shippingSelect = AdminOrderDetail.shippingAddressCard.locator('.sw-select__selection');
             await shippingSelect.focus();
             await shippingSelect.press('ArrowDown');
-            await ShopAdmin.expects(AdminOrderDetail.addNewAddressOption).toBeVisible({timeout: 10000});
+            await ShopAdmin.expects(AdminOrderDetail.addNewAddressOption).toBeVisible({ timeout: 10000 });
             await AdminOrderDetail.shippingAddressInput.fill(shippingStreet);
             await AdminOrderDetail.shippingAddressOption(shippingStreet).click();
             await ShopAdmin.expects(AdminOrderDetail.shippingAddressSelectionText).toContainText(shippingStreet);

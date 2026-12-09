@@ -644,6 +644,7 @@ With the major feature flag `v6.8.0.0`, the delivery note dialog of the order do
 The shipments are numbered like the delivery cards of the details tab.
 The note of one shipment lists only its items, like a note generated with `orderDeliveryId`.
 Orders with one shipment see no change.
+
 ### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.

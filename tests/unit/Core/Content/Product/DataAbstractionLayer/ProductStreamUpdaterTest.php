@@ -25,6 +25,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
@@ -190,17 +191,18 @@ class ProductStreamUpdaterTest extends TestCase
 
         $criteria->addFilter(new EqualsAnyFilter('id', $ids));
 
+        $definition = new ProductDefinition();
         $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $actualCriteria, Context $context) use ($criteria, $ids): array {
                 static::assertEquals($criteria, $actualCriteria);
 
                 return $ids;
             },
-        ]);
+        ], $definition);
 
         $updater = new ProductStreamUpdater(
             $connection,
-            new ProductDefinition(),
+            $definition,
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
@@ -847,6 +849,31 @@ class ProductStreamUpdaterTest extends TestCase
                     new MultiFilter(MultiFilter::CONNECTION_OR, [
                         new RangeFilter('product.price.percentage', [RangeFilter::LTE => 50]),
                         new RangeFilter('product.prices.price.percentage', [RangeFilter::LTE => 50]),
+                    ]),
+                ]),
+            ),
+        ];
+
+        yield 'Empty price percentage filter ignores products without advanced prices' => [
+            [$id],
+            [
+                [
+                    'id' => Uuid::randomHex(),
+                    'api_filter' => json_encode([[
+                        'type' => 'equals',
+                        'field' => 'product.cheapestPrice.percentage',
+                        'value' => null,
+                    ]]),
+                ],
+            ],
+            (new Criteria())->addFilter(
+                new MultiFilter(MultiFilter::CONNECTION_OR, [
+                    new EqualsFilter('product.price.percentage', null),
+                    new MultiFilter(MultiFilter::CONNECTION_AND, [
+                        new EqualsFilter('product.prices.price.percentage', null),
+                        new NotFilter(NotFilter::CONNECTION_AND, [
+                            new EqualsFilter('product.prices.id', null),
+                        ]),
                     ]),
                 ]),
             ),

@@ -177,6 +177,41 @@ class ProductStreamUpdaterTest extends TestCase
         ];
     }
 
+    public function testEmptyPercentageFilterMatchesOnlyProductsWithAPriceWithoutListPrice(): void
+    {
+        $streamId = Uuid::randomHex();
+        $this->createStream($streamId, [
+            [
+                'type' => 'equals',
+                'field' => 'cheapestPrice.percentage',
+                'value' => null,
+            ],
+        ]);
+
+        $withListPrices = $this->getProductData(Uuid::randomHex());
+
+        $withListPriceAndNoAdvancedPrices = $this->getProductData(Uuid::randomHex());
+        unset($withListPriceAndNoAdvancedPrices['prices']);
+
+        $withoutListPrice = $this->getProductData(Uuid::randomHex());
+        unset($withoutListPrice['prices'], $withoutListPrice['price'][0]['listPrice']);
+
+        $withAdvancedPriceWithoutListPrice = $this->getProductData(Uuid::randomHex());
+        unset($withAdvancedPriceWithoutListPrice['prices'][0]['price'][0]['listPrice']);
+
+        $this->productRepository->create(
+            [$withListPrices, $withListPriceAndNoAdvancedPrices, $withoutListPrice, $withAdvancedPriceWithoutListPrice],
+            $this->salesChannel->getContext()
+        );
+
+        $this->productStreamUpdater->handle(new ProductStreamMappingIndexingMessage($streamId, null, Context::createDefaultContext()));
+
+        $this->assertProductIsNotInStream($withListPrices['id'], $streamId);
+        $this->assertProductIsNotInStream($withListPriceAndNoAdvancedPrices['id'], $streamId);
+        $this->assertProductIsInStream($withoutListPrice['id'], $streamId);
+        $this->assertProductIsInStream($withAdvancedPriceWithoutListPrice['id'], $streamId);
+    }
+
     public function testDeletingAFilterUpdatesTheMapping(): void
     {
         $streamId = Uuid::randomHex();

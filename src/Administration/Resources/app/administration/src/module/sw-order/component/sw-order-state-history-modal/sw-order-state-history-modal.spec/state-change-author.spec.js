@@ -14,6 +14,7 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: state chan
         const stateHistoryWithEmailFallback = [
             {
                 entityName: 'order_delivery',
+                referencedId: '3',
                 fromStateMachineState: {
                     technicalName: 'open',
                     translated: { name: 'Open' },

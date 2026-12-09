@@ -15,7 +15,7 @@ interface StateMachineHistoryData {
     order: Entity<'state_machine_state'>;
     transaction: Entity<'state_machine_state'>;
     delivery: Entity<'state_machine_state'>;
-    shipmentStates: Entity<'state_machine_state'>[];
+    shipmentStates: Array<Entity<'state_machine_state'> | undefined>;
     createdAt: string;
     user?: {
         username: string;
@@ -34,7 +34,7 @@ interface CombinedStates {
     order: Entity<'state_machine_state'>;
     ['order_transaction']: Entity<'state_machine_state'>;
     ['order_delivery']: Entity<'state_machine_state'>;
-    shipmentStates: Entity<'state_machine_state'>[];
+    shipmentStates: Array<Entity<'state_machine_state'> | undefined>;
 }
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
@@ -216,28 +216,27 @@ export default Component.wrapComponentConfig({
 
         buildStateHistory(allEntries: EntityCollection<'state_machine_history'>): StateMachineHistoryData[] {
             const initialStates = new Map<string, Entity<'state_machine_state'> | undefined>();
-            const initialStatesByReferencedId = new Map<string, Entity<'state_machine_state'> | undefined>();
 
             allEntries.forEach((entry) => {
                 if (!initialStates.has(entry.entityName)) {
                     initialStates.set(entry.entityName, entry.fromStateMachineState);
                 }
-
-                if (!initialStatesByReferencedId.has(entry.referencedId)) {
-                    initialStatesByReferencedId.set(entry.referencedId, entry.fromStateMachineState);
-                }
             });
+
+            const followsShipmentsOnly = Shopware.Feature.isActive('v6.8.0.0');
+            const timeline = [
+                ...this.getShipmentCreations(allEntries),
+                ...allEntries,
+            ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+            const shipmentStates = this.getStartShipmentStates(timeline);
 
             const states = {
                 order: initialStates.get('order') ?? this.order.stateMachineState,
                 order_transaction:
                     initialStates.get('order_transaction') ?? this.order.transactions?.last()?.stateMachineState,
-                order_delivery: initialStates.get('order_delivery') ?? this.shipments[0]?.stateMachineState,
-                shipmentStates: this.hasMultipleShipments
-                    ? this.shipments.map((shipment) => {
-                          return initialStatesByReferencedId.get(shipment.id) ?? shipment.stateMachineState;
-                      })
-                    : [],
+                order_delivery:
+                    shipmentStates[0] ?? initialStates.get('order_delivery') ?? this.shipments[0]?.stateMachineState,
+                shipmentStates,
             };
 
             const entries = [] as Array<StateMachineHistoryData>;
@@ -247,17 +246,15 @@ export default Component.wrapComponentConfig({
             entries.push(this.createEntry(states, this.order));
 
             const knownTransactionIds: string[] = [];
-            allEntries.forEach((entry: Entity<'state_machine_history'>) => {
-                if (entry.entityName === 'order_delivery' && this.hasMultipleShipments) {
+            timeline.forEach((entry: Entity<'state_machine_history'>) => {
+                if (entry.entityName === 'order_delivery' && followsShipmentsOnly) {
                     const shipmentIndex = this.getShipmentIndex(entry.referencedId);
 
                     if (shipmentIndex < 0) {
                         return;
                     }
 
-                    states.shipmentStates = states.shipmentStates.map((shipmentState, index) => {
-                        return index === shipmentIndex ? entry.toStateMachineState : shipmentState;
-                    });
+                    states.shipmentStates = states.shipmentStates.with(shipmentIndex, entry.toStateMachineState);
                 }
 
                 if (entry.entityName === 'order_transaction' && !knownTransactionIds.includes(entry.referencedId)) {
@@ -362,6 +359,40 @@ export default Component.wrapComponentConfig({
 
         getShipmentIndex(deliveryId?: string): number {
             return this.shipments.findIndex((shipment) => shipment.id === deliveryId);
+        },
+
+        getShipmentCreations(allEntries: EntityCollection<'state_machine_history'>): Entity<'state_machine_history'>[] {
+            if (!this.hasMultipleShipments) {
+                return [];
+            }
+
+            const firstStateChange = Date.parse(allEntries[0]?.createdAt);
+            const initialStates = this.getStartShipmentStates(allEntries);
+
+            return this.shipments
+                .map((shipment, index) => {
+                    return {
+                        entityName: 'order_delivery',
+                        referencedId: shipment.id as string,
+                        createdAt: shipment.createdAt,
+                        toStateMachineState: initialStates[index],
+                    } as Entity<'state_machine_history'>;
+                })
+                .filter((creation) => Date.parse(creation.createdAt) > firstStateChange);
+        },
+
+        getStartShipmentStates(
+            entries: Entity<'state_machine_history'>[],
+        ): Array<Entity<'state_machine_state'> | undefined> {
+            if (!Shopware.Feature.isActive('v6.8.0.0')) {
+                return [];
+            }
+
+            return this.shipments.map((shipment) => {
+                const firstEntry = entries.find((entry) => entry.referencedId === (shipment.id as string));
+
+                return firstEntry ? firstEntry.fromStateMachineState : shipment.stateMachineState;
+            });
         },
 
         getStateChangeAuthor(item: StateMachineHistoryData): string {

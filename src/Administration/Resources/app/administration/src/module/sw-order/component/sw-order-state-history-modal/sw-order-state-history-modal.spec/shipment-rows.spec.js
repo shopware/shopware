@@ -92,6 +92,57 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
         },
     );
 
+    /**
+     * Every row listed every shipment, so the rows before a shipment was split off already showed it.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18265
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('should list a shipment split off later only from its creation', async () => {
+        const splitShipment = {
+            ...delivery('split-shipment', 2, 4.99, 'in_progress'),
+            createdAt: '2022-10-12T11:00:00.000+00:00',
+        };
+
+        const rows = await renderRows(
+            {
+                ...order,
+                deliveries: getCollection('order_delivery', [
+                    firstShipment,
+                    splitShipment,
+                ]),
+            },
+            [
+                history[0],
+                deliveryTransition(splitShipment.id, 'open', 'in_progress', '2022-10-12T12:00:00.000+00:00'),
+            ],
+        );
+
+        expect(rows).toEqual([
+            {
+                entity: 'global.entities.order',
+                delivery: ['open'],
+            },
+            {
+                entity: 'global.entities.order_delivery 1',
+                delivery: ['shipped'],
+            },
+            {
+                entity: 'global.entities.order_delivery 2',
+                delivery: [
+                    'shipped',
+                    'open',
+                ],
+            },
+            {
+                entity: 'global.entities.order_delivery 2',
+                delivery: [
+                    'shipped',
+                    'in_progress',
+                ],
+            },
+        ]);
+    });
+
     /** @characterization */
     it.activeFeatureFlags(['v6.8.0.0'])('should start a shipment without history from its current state', async () => {
         const rows = await renderRows(order, [history[0]]);
@@ -126,6 +177,39 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
             expect(rows).toEqual([
                 {
                     entity: 'global.entities.order',
+                    delivery: ['shipped'],
+                },
+            ]);
+        },
+    );
+
+    /**
+     * With a single shipment every delivery transition moved the shipping state,
+     * so a shipping discount being cancelled read like the shipment being cancelled.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18265
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should leave out the history of a shipping discount next to a single shipment',
+        async () => {
+            const rows = await renderRows(
+                {
+                    ...order,
+                    deliveries: getCollection('order_delivery', [
+                        shippingDiscount,
+                        firstShipment,
+                    ]),
+                },
+                history.slice(0, 2),
+            );
+
+            expect(rows).toEqual([
+                {
+                    entity: 'global.entities.order',
+                    delivery: ['open'],
+                },
+                {
+                    entity: 'global.entities.order_delivery',
                     delivery: ['shipped'],
                 },
             ]);

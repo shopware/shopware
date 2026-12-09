@@ -53,19 +53,23 @@
                 v-if="hasMultipleShipments"
                 class="sw-order-state-history-modal__shipment-states"
             >
-                <div
+                <template
                     v-for="(shipmentState, index) in item.shipmentStates"
                     :key="index"
-                    class="sw-order-state-history-modal__shipment-state"
                 >
-                    {{ index + 1 }}
-                    <sw-label
-                        :variant="getVariantState('order_delivery', shipmentState)"
-                        appearance="badged"
+                    <div
+                        v-if="shipmentState"
+                        class="sw-order-state-history-modal__shipment-state"
                     >
-                        {{ shipmentState.translated.name }}
-                    </sw-label>
-                </div>
+                        {{ index + 1 }}
+                        <sw-label
+                            :variant="getVariantState('order_delivery', shipmentState)"
+                            appearance="badged"
+                        >
+                            {{ shipmentState.translated.name }}
+                        </sw-label>
+                    </div>
+                </template>
             </div>
             <sw-label
                 v-else-if="item.delivery"

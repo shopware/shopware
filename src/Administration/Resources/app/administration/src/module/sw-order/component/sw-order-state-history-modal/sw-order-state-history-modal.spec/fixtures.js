@@ -16,6 +16,7 @@ export function getCollection(entity, collection, total = collection.length) {
 export const stateHistoryFixture = [
     {
         entityName: 'order_delivery',
+        referencedId: '3',
         fromStateMachineState: {
             technicalName: 'open',
             translated: {

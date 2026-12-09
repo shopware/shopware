@@ -21,6 +21,8 @@ async function createWrapper(
         routeName = 'sw.profile.index.general',
         routerPush = jest.fn(),
         changeset = [{ changes: { id: '1337' } }],
+        savedMinSearchTermLength = 2,
+        saveMinSearchTermLength = jest.fn(() => Promise.resolve()),
     } = {},
 ) {
     return mount(await wrapTestComponent('sw-profile-index', { sync: true }), {
@@ -144,6 +146,8 @@ async function createWrapper(
                 },
                 searchRankingService: {
                     clearCacheUserSearchConfiguration: () => {},
+                    getMinSearchTermLength: () => Promise.resolve(savedMinSearchTermLength),
+                    saveMinSearchTermLength,
                     isValidTerm: (term) => {
                         return term && term.trim().length >= 1;
                     },
@@ -533,6 +537,65 @@ describe('src/module/sw-profile/page/sw-profile-index', () => {
 
         wrapper.vm.saveMinSearchTermLength.mockRestore();
         wrapper.vm.saveUserSearchPreferences.mockRestore();
+    });
+
+    /**
+     * Saving the own profile wrote the global minimum search term length even when it was unchanged.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23358
+     */
+    it('should not save the minimum search term length when it is unchanged', async () => {
+        const saveMinSearchTermLength = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper(['system.system_config'], undefined, undefined, undefined, {
+            routeName: 'sw.profile.index.searchPreferences',
+            saveMinSearchTermLength,
+        });
+        await flushPromises();
+
+        Shopware.Store.get('swProfile').setMinSearchTermLength(2);
+        await wrapper.find('.sw-profile__save-action').trigger('click');
+        await flushPromises();
+
+        expect(saveMinSearchTermLength).not.toHaveBeenCalled();
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23358
+     */
+    it('should save a changed minimum search term length', async () => {
+        const saveMinSearchTermLength = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper(['system.system_config'], undefined, undefined, undefined, {
+            routeName: 'sw.profile.index.searchPreferences',
+            saveMinSearchTermLength,
+        });
+        await flushPromises();
+
+        Shopware.Store.get('swProfile').setMinSearchTermLength(4);
+        await wrapper.find('.sw-profile__save-action').trigger('click');
+        await flushPromises();
+
+        expect(saveMinSearchTermLength).toHaveBeenCalledWith(4);
+    });
+
+    /**
+     * Users without system config rights got a "Missing permissions" error when saving their search preferences.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23358
+     */
+    it('should not save the minimum search term length without system config rights', async () => {
+        const saveMinSearchTermLength = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper([], undefined, undefined, undefined, {
+            routeName: 'sw.profile.index.searchPreferences',
+            saveMinSearchTermLength,
+        });
+        await flushPromises();
+
+        Shopware.Store.get('swProfile').setMinSearchTermLength(4);
+        await wrapper.find('.sw-profile__save-action').trigger('click');
+        await flushPromises();
+
+        expect(saveMinSearchTermLength).not.toHaveBeenCalled();
     });
 
     it('should save user search preferences through the admin user config store', async () => {

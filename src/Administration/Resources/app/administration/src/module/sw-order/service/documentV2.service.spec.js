@@ -195,6 +195,7 @@ describe('core/service/documentV2.service.ts', () => {
         [FILE_FORMATS.HTML, 'sw-order.components.createDocumentModal.fileFormats.html'],
         [FILE_FORMATS.PDF, 'sw-order.components.createDocumentModal.fileFormats.pdf'],
         [FILE_FORMATS.ZUGFERD_XML, 'sw-order.components.createDocumentModal.fileFormats.zugferdXml'],
+        ['xml', 'sw-order.components.createDocumentModal.fileFormats.zugferdXml'],
         [FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, 'sw-order.components.createDocumentModal.fileFormats.zugferdEmbeddedPdf'],
         ['foo', 'sw-order.components.createDocumentModal.fileFormats.foo'],
     ])('should get correct file format snippet', (fileFormat, expectedSnippet) => {

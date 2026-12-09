@@ -4,6 +4,9 @@ Suggested labels MUST come from this list — every entry below exists as a real
 This limit is for issue triage. The pull request labeler suggests every domain that has at least half the weight of the top one, so a change across several domains reaches each of them.
 It also adds the domain and component labels of the issues the pull request closes,
 and `dx-tooling-impact` next to the domain when a change touches how Shopware is set up (`extraLabels` in `.github/domains.json`).
+A domain label removes `needs-triage`, except on a pull request the labeler routed to a domain listed in `keepNeedsTriage` (currently `domain/framework`).
+That domain removes `needs-triage` by hand once it has qualified the pull request.
+A domain label a person assigns always removes it.
 
 > **Maintainer note:** the machine-readable rules live in `.github/domains.json`: the label set, the package-key → label mapping, the path rules and the component rules.
 > The triage validators, the nightly failure report and the pull request labeler (`.github/workflows/01-pr-domain-labeler.yml`) read that file.

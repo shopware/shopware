@@ -1,5 +1,5 @@
 {
-    "$comment": "Single source for domain, service and component labels. Read by .github/bin/js/domain-label.ts (pull request labeler), validate-sw-triage-output.ts and report-phpunit-nightly-failures.ts; .agents/skills/sw-triage/references/DOMAINS.md explains it for humans and agents. Public facts only: label names, package keys, paths.",
+    "$comment": "Single source for domain, service and component labels. Read by .github/bin/js/domain-label.ts (pull request labeler), validate-sw-triage-output.ts and report-phpunit-nightly-failures.ts; keepNeedsTriage by needs-triage.ts; .agents/skills/sw-triage/references/DOMAINS.md explains it for humans and agents. Public facts only: label names, package keys, paths.",
     "labels": [
         "domain/framework",
         "domain/inventory",
@@ -18,6 +18,9 @@
         "service/data-&-ai-enablement",
         "service/shopping-experience",
         "service/databus-nexus"
+    ],
+    "keepNeedsTriage": [
+        "domain/framework"
     ],
     "packages": {
         "framework": "domain/framework",

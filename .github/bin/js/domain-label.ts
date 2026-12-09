@@ -42,6 +42,8 @@ export type ComponentRule = { paths: string[]; component: string };
 
 export type DomainConfig = {
     labels: string[];
+    /** Read by needs-triage.ts: pull requests a bot labelled for these domains keep `needs-triage`. */
+    keepNeedsTriage?: string[];
     packages: Record<string, string | null>;
     ignore: string[];
     pathRules: PathRule[];

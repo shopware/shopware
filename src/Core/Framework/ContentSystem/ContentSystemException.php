@@ -1259,9 +1259,9 @@ class ContentSystemException extends HttpException
         );
     }
 
-    // A token inside an HTML tag rather than in text content. Escaping makes a value safe in text context only;
-    // in attribute context an escaped value can still terminate a quoted attribute, and supporting that properly
-    // would mean HTML-aware interpolation rather than string substitution.
+    // A token inside an HTML tag rather than in text content. A sanitized or escaped value is safe in text context
+    // only; in attribute context it can still terminate a quoted attribute, and supporting that properly would mean
+    // HTML-aware interpolation rather than string substitution.
     public static function inlineMappingTokenInMarkup(string $path, string $propertyKey): self
     {
         return new self(
@@ -1298,7 +1298,7 @@ class ContentSystemException extends HttpException
         return $exception;
     }
 
-    // Expansion budgets include authored literal text and escaped source values. Exceeding the output
+    // Expansion budgets include authored literal text and sanitized or escaped source values. Exceeding the output
     // allowance is a render fault; the separate authored-input limit remains an input-validation 400.
     public static function inlineMappingExpansionTooLarge(int $maximumBytes, string $scope): self
     {

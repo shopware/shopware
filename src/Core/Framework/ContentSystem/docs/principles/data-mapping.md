@@ -82,8 +82,8 @@ In code:
 The server parser captures token spans after preparation listeners and before placeholder substitution. It carries
 those spans through loading; syntax inserted by placeholder or provider values never becomes new mapping intent.
 After forest/page loading, inline expansion runs before context delivery and keyed selection. Original stored text
-remains editable. Valid tokens in HTML markup stay literal. Interpolation escapes values; rich-text rendering still
-uses the configured sanitizer and may interpret allowed markup after entity decoding.
+remains editable. Valid tokens in HTML markup stay literal. Interpolation inserts values as HTML sanitized by the
+configured sanitizer, so allowed formatting of a mapped value renders; with the sanitizer disabled it escapes them.
 
 Why: Reparsing substituted values would let external data introduce mappings. Expanding after distribution would
 give parents and children different values. The editor consumes server spans instead of implementing another grammar.
@@ -97,9 +97,9 @@ In code:
 ## Resource limits and cache dependencies apply throughout mapping
 
 The 256 KiB authored-input cap, 1 MiB expanded-property limit, and 4 MiB render-output limit bound different work.
-One expansion budget includes literal text and escaped replacements across the entire forest. Output exhaustion
-aborts rendering; it is not a successful partial result or an `invalid_mapping` finding. Parser-engine faults also
-propagate. All mappings use the caller's cache context, including uncached renders and rejected attempts.
+One expansion budget includes literal text and sanitized or escaped replacements across the entire forest. Output
+exhaustion aborts rendering; it is not a successful partial result or an `invalid_mapping` finding. Parser-engine
+faults also propagate. All mappings use the caller's cache context, including uncached renders and rejected attempts.
 
 Why: Output limits do not bound parsing, and a fallback cache context would lose dependencies. Metadata changes must
 invalidate pages using the affected mapping feature without invalidating unrelated layouts. Custom-field metadata

@@ -15,16 +15,26 @@ class ContentTextComponentTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
-    public function testMappedTextIsPurifiedByTheStorefrontTextComponent(): void
+    /**
+     * Inline mapping inserts a value such as `<p>Alpha & <strong>mapped</strong></p>` as sanitized HTML.
+     */
+    public function testRendersTheFormattingOfAMappedValue(): void
     {
-        $mappedValue = '<p>Alpha & <strong>mapped</strong></p><script>alert(1)</script>';
-        $escapedMappedValue = htmlspecialchars($mappedValue, \ENT_QUOTES, 'UTF-8');
+        $html = $this->renderText('<h2>Details</h2><p>Alpha &amp; <strong>mapped</strong></p><script>alert(1)</script>');
 
-        $html = $this->renderText($escapedMappedValue);
-
-        static::assertStringContainsString('<p>Alpha &amp; <strong>mapped</strong></p>', $html);
+        static::assertStringContainsString('<h2>Details</h2><p>Alpha &amp; <strong>mapped</strong></p>', $html);
         static::assertStringNotContainsString('<script', $html);
         static::assertStringNotContainsString('&amp;amp;', $html);
+    }
+
+    /**
+     * Escaped markup, authored or mapped, renders as text and is not decoded into tags.
+     */
+    public function testKeepsEscapedMarkupAsText(): void
+    {
+        $html = $this->renderText('<p>Price &lt;abc def &lt;b&gt;bold&lt;/b&gt;</p>');
+
+        static::assertStringContainsString('<p>Price &lt;abc def &lt;b&gt;bold&lt;/b&gt;</p>', $html);
     }
 
     private function renderText(string $text): string

@@ -167,7 +167,7 @@ final class InlineMappingTokenParser
 
     /**
      * Tracks whether parsed spans sit inside markup. A quoted `>` does not close a tag. Tokens in attributes remain
-     * literal because escaping their replacements as text would not make attribute interpolation safe.
+     * literal because a replacement made safe for text content would not make attribute interpolation safe.
      *
      * @return array{bool, ?string}
      */

@@ -18,7 +18,7 @@ Built-in candidates come from products, categories, landing pages, and their act
 
 ## Stored mappings and rendering
 
-`MappingRuntimeResolver` coordinates admission through `StoredMappingInspector`, provider dispatch through the registry, and runtime type checks for both mapping forms. It returns the provider's resolved or missing-data result, or an internal `MappingRejection` for an unavailable source or incompatible value. Whole-field delivery owns authored/loader fallback and omission; inline interpolation owns stringification, escaping, and token removal.
+`MappingRuntimeResolver` coordinates admission through `StoredMappingInspector`, provider dispatch through the registry, and runtime type checks for both mapping forms. It returns the provider's resolved or missing-data result, or an internal `MappingRejection` for an unavailable source or incompatible value. Whole-field delivery owns authored/loader fallback and omission; inline interpolation owns stringification, sanitizing, and token removal.
 
 A property's optional `defaultMapping` declaration names a typed source reference. Fresh insertion, preset attachment, wrapping containers, and replacement scaffolds seed it only if the layout's root source offers a compatible candidate; other layouts leave it unset. Each mutation explicitly reports freshly scaffolded ids for seeding and consumer mirroring. The root source for these decisions comes from `StoredTree::$rootSource`; it is preserved across subsequent edits and normalization. Existing wiring wins, and duplication and reattachment preserve the copied mapping or deliberate unmapping. Clearing the seeded mapping exposes the property's authored/resolved-by control so the author can choose a specific entity.
 
@@ -42,7 +42,7 @@ Each opted-in string property, and each entry of a translatable one, is limited 
 
 If the regular-expression engine fails during token scanning or path validation, the parser throws `CONTENT_SYSTEM__INLINE_MAPPING_PARSING_FAILED` (HTTP 500). It never returns an incomplete scan or classifies an engine failure as a malformed path. The error identifies the operation and engine reason without including authored content. Parsing, diagnosis, and validation requests propagate this fault instead of returning successful token lists or mapping findings; rendering follows the request boundaries below. Ordinary no-match results and malformed paths remain separate outcomes.
 
-Inline expansion is additionally limited to 1 MiB per property and 4 MiB across one render, including surrounding literal text and escaped replacements. Exceeding either allowance aborts the content pipeline with `CONTENT_SYSTEM__INLINE_MAPPING_EXPANSION_TOO_LARGE` (an HTTP 500 exception); the error message and parameters identify the byte limit and its property/render scope. The pipeline returns no successful partial or blanked content result, and later properties are not resolved. Stored authoring content stays unchanged. This is not an `invalid_mapping` finding. Store API and preview propagate the exception as HTTP 500; the Storefront can catch it and continue without the content page, as described under [runtime error handling](#runtime-error-handling). A fresh render starts with a fresh allowance. These limits apply to inline expansion, not to whole-field mappings or ordinary properties without inline tokens. The authored-input cap remains a separate HTTP 400 validation error.
+Inline expansion is additionally limited to 1 MiB per property and 4 MiB across one render, including surrounding literal text and sanitized or escaped replacements. Exceeding either allowance aborts the content pipeline with `CONTENT_SYSTEM__INLINE_MAPPING_EXPANSION_TOO_LARGE` (an HTTP 500 exception); the error message and parameters identify the byte limit and its property/render scope. The pipeline returns no successful partial or blanked content result, and later properties are not resolved. Stored authoring content stays unchanged. This is not an `invalid_mapping` finding. Store API and preview propagate the exception as HTTP 500; the Storefront can catch it and continue without the content page, as described under [runtime error handling](#runtime-error-handling). A fresh render starts with a fresh allowance. These limits apply to inline expansion, not to whole-field mappings or ordinary properties without inline tokens. The authored-input cap remains a separate HTTP 400 validation error.
 
 Rendering carries authored token spans through admission, dependency collection, and expansion. Every mapping uses the caller's non-null `RenderingCacheContext`, including uncached renders; providers add dependencies to that same instance. One expansion call shares one output budget across every property and descendant; a new call starts fresh. Required internal inputs cannot silently bypass these checks. An intentionally unbound `ReplaceElement` drops source-bearing consumers and reports their keys in `droppedWiring`; a bound replacement retains only mappings admitted for the new type. Inline tokens remain authored property text.
 
@@ -68,8 +68,19 @@ The rendering rules are shared across these paths, while their outer HTTP handli
 
 ## Rich-text rendering
 
-Mapped inline values follow the text component's existing rich-text contract. Interpolation HTML-escapes a replacement before inserting it into authored content. For example, a source value of `<b>Special offer</b>` becomes `&lt;b&gt;Special offer&lt;/b&gt;` in the expanded property returned through the Store API.
+An `inlineMappable` property is rich text, so interpolation inserts a mapped value as HTML.
+It passes the value through the configured `HtmlSanitizer` with the `basic` set before inserting it into authored content, which is the filtering `sw_sanitize` applies by default.
+Allowed formatting stays formatting, and disallowed markup such as scripts and event handler attributes is removed.
+For example, a source value of `<b>Special offer</b>` stays `<b>Special offer</b>` in the expanded property returned through the Store API, and the Storefront displays it as bold text.
+This lets an HTML source such as `product.description` keep its formatting, as in the product detail page preset.
 
-The Storefront `Sw:Content:Text` component passes that property through `sw_sanitize` before rendering, including in preview. When enabled, the configured sanitizer decodes HTML entities before filtering the resulting markup. Allowed formatting from a mapped value can therefore become formatting in the rendered rich text; the example can display as bold text. Disallowed markup is filtered according to the sanitizer configuration, alongside authored HTML. Inline escaping does not guarantee that mapped markup remains literal text after this step. Other Store API clients determine their own rendering and sanitization behavior.
+Because the value is sanitized during interpolation, a mapped value adds no unfiltered markup to the expanded property, also for Store API clients that do not sanitize it again.
+The Storefront `Sw:Content:Text` component still passes the whole property through `sw_sanitize` before rendering, including in preview.
 
-This behavior is intentional and is retained for data mapping. A requirement to keep mapped values strictly plain text inside authored rich text needs a separate rendering design; the shared sanitizer's entity-decoding behavior is unchanged. Providers remain responsible for exposing Storefront-safe values.
+A value is read as HTML, not as plain text.
+The sanitizer removes a `<` that starts a tag in a plain-text value, as in `Size <M and more`, together with the text it reads as part of that tag.
+A `<` that starts no tag, as in `a < b`, and escaped text such as `&lt;b&gt;` stay text.
+
+With `shopware.html_sanitizer.enabled` set to `false`, interpolation HTML-escapes a mapped value instead, because a disabled sanitizer would let any markup through.
+The value then stays literal text: `<b>Special offer</b>` becomes `&lt;b&gt;Special offer&lt;/b&gt;`.
+Providers remain responsible for exposing Storefront-safe values.

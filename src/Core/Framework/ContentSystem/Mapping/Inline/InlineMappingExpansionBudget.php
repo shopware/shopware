@@ -6,7 +6,7 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * Bounds inline output per property and across one render, checking before escaping or appending.
+ * Bounds inline output per property and across one render, checking before sanitizing, escaping or appending.
  * Exceeding either allowance aborts rendering through normal error handling.
  *
  * @internal
@@ -32,7 +32,7 @@ final class InlineMappingExpansionBudget
     }
 
     /**
-     * Checks before escaping or appending. The render is exhausted when its allowance is the tighter bound,
+     * Checks before sanitizing, escaping or appending. The render is exhausted when its allowance is the tighter bound,
      * even if the rejected value did not fit: later properties must not keep resolving against that remainder.
      */
     public function assertFits(int $bytes): void

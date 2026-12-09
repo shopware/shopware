@@ -9,7 +9,8 @@ import { FLAG_STATES } from '../model/flag-states';
 import type { FlagContext, FlagState } from '../model/flag-states';
 import type { Member } from '../model/members';
 import type { SourceLine } from '../model/source-line';
-import { announcedBy } from './announcements';
+import { announcedBy, UNIT_REMOVAL } from './announcements';
+import { unitMarkers, unitStates } from './compared-units';
 import type { MarkerSources } from './announcements';
 import { findingFor } from './finding';
 import type { ExplainedFinding, Judgement } from './finding';
@@ -53,24 +54,12 @@ interface WholeChange {
     announcement?: { rule: string; markers: MarkerSources; matches: (marker: Marker) => boolean };
 }
 
-function statesWhere(matches: (state: FlagState) => boolean): FlagState[] {
-    return FLAG_STATES.filter(matches);
-}
-
-function existsIn(unit: CheckedUnit | undefined, state: FlagState): boolean {
-    return unit?.states[state] === true;
-}
-
-function markersOf(base: CheckedUnit, head: CheckedUnit | undefined): MarkerSources {
-    return { base: () => base.markers, head: head?.markers ?? [] };
-}
-
 function useOf({ kind, name }: CheckedUnit): PluginUse {
     return UNIT_KINDS[kind].use(name);
 }
 
 function goneUnit({ base, head, flags, heldAt }: Comparison): WholeChange[] {
-    const states = statesWhere((state) => existsIn(base, state) && !existsIn(head, state));
+    const { gone: states } = unitStates(base, head);
 
     if (base === undefined || states.length === 0) {
         return [];
@@ -94,17 +83,13 @@ function goneUnit({ base, head, flags, heldAt }: Comparison): WholeChange[] {
             at: heldAt,
             atBase: base.at,
             isGone: true,
-            announcement: {
-                rule: 'deprecated_removal',
-                markers: markersOf(base, head),
-                matches: (marker) => marker.tag === 'deprecated',
-            },
+            announcement: { ...UNIT_REMOVAL, markers: unitMarkers(base, head) },
         },
     ];
 }
 
 function newUnit({ base, head }: Comparison): WholeChange[] {
-    const states = statesWhere((state) => existsIn(head, state) && !existsIn(base, state));
+    const { added: states } = unitStates(base, head);
 
     if (head === undefined || states.length === 0) {
         return [];
@@ -126,7 +111,7 @@ function newUnit({ base, head }: Comparison): WholeChange[] {
 }
 
 function unitBecamePrivate({ base, head, flags }: Comparison): WholeChange[] {
-    const states = statesWhere((state) => existsIn(base, state) && existsIn(head, state));
+    const { both: states } = unitStates(base, head);
 
     if (base?.visibility !== 'public' || head?.visibility !== 'private' || states.length === 0) {
         return [];
@@ -146,7 +131,7 @@ function unitBecamePrivate({ base, head, flags }: Comparison): WholeChange[] {
             atBase: base.at,
             announcement: {
                 rule: 'announced_change',
-                markers: markersOf(base, head),
+                markers: unitMarkers(base, head),
                 matches: announcesBecomingPrivate,
             },
         },

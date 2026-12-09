@@ -129,10 +129,10 @@ describe('src/app/component/utils/sw-verify-user-modal', () => {
         wrapper = await createWrapper({ ssoSession: true, loginUrl: 'https://shop.test/sso' });
 
         const button = wrapper.find('.sw-verify-user-modal__verify-with-sso');
+        // the second click arrives before the button renders as disabled, the third hits the disabled button
+        button.element.click();
+        button.element.click();
         await button.trigger('click');
-        await button.trigger('click');
-        // the disabled button swallows the click, the handler has its own guard
-        await wrapper.vm.onVerifyWithSso();
 
         expect(userVerificationService.verifyWithSso).toHaveBeenCalledTimes(1);
         expect(button.attributes('disabled')).toBeDefined();

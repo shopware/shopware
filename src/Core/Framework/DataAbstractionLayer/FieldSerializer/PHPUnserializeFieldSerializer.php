@@ -5,6 +5,8 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer;
 
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCacheEntry;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCopyInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
@@ -14,9 +16,18 @@ use Shopware\Core\Framework\Util\Hasher;
 /**
  * @internal
  *
- * Objects implementing HydrationCopyInterface can share weakly cached pristine templates.
- * Every decode returns an independent copy; other values are deserialized normally.
- * Entries remove themselves when their final hydration callback is discarded.
+ * Avoids repeatedly unserializing identical opted-in payloads within entity reads.
+ *
+ * The first decode creates a pristine template and returns an independent hydration
+ * copy. Later decodes reuse the template while earlier copies still own callbacks
+ * bound to its entry. Returning independent wrappers preserves mutation isolation;
+ * sharing array storage through PHP's copy-on-write handling avoids eager deep copies.
+ *
+ * The lookup stores payload hashes, byte lengths and weak entries rather than full
+ * serialized strings or strong template references. Entries remove themselves when
+ * their last owning callback is discarded, avoiding entry limits, lazy pruning and
+ * request-reset state. Values that do not opt in, or decline copying, are unserialized
+ * normally. A lookup hit whose copy is declined must also return a fresh value.
  */
 #[Package('framework')]
 class PHPUnserializeFieldSerializer extends AbstractFieldSerializer

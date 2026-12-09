@@ -1,11 +1,24 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer;
+namespace Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache;
 
 use Shopware\Core\Framework\Log\Package;
 
 /**
  * @internal
+ *
+ * Owns one pristine template for as long as hydrated copies still need it.
+ *
+ * The serializer's lookup contains only WeakReferences to entries. Each copy owns
+ * a callback bound to this entry, which strongly owns the deserialized source.
+ * When the final copy releases or destroys its callback, this entry is destroyed
+ * and removes its lookup slot immediately. There is no strong reference cycle,
+ * so cleanup does not need garbage collection, periodic pruning or request resets.
+ *
+ * The lookup array is retained by reference, not the serializer service itself;
+ * copies may outlive that service without retaining it. Destructor cleanup checks
+ * the exact WeakReference identity so an older entry cannot remove a newer entry
+ * that has replaced it under the same key.
  */
 #[Package('framework')]
 final class HydrationCacheEntry
@@ -46,8 +59,11 @@ final class HydrationCacheEntry
         return $this->source->copyForHydration($this->release(...));
     }
 
+    /**
+     * Intentionally empty: the bound method's Closure owns this entry. The copy
+     * must discard that Closure to release ownership; invoking it alone is insufficient.
+     */
     private function release(HydrationCopyInterface $copy): void
     {
-        // The bound callback keeps this entry alive until the container discards it.
     }
 }

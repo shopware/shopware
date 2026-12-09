@@ -30,7 +30,7 @@ class CurrencyIsoCodeFkResolver extends AbstractFkResolver
      */
     public function resolve(array $map): array
     {
-        $codes = \array_map(static fn ($id) => \is_string($id->value) ? \strtoupper($id->value) : $id->value, $map);
+        $codes = \array_map(static fn (FkReference $id) => \is_string($id->value) ? \strtoupper($id->value) : $id->value, $map);
 
         $codes = \array_filter(\array_unique($codes));
 

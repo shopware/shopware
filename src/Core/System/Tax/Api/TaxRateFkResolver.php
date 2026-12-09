@@ -30,7 +30,7 @@ class TaxRateFkResolver extends AbstractFkResolver
      */
     public function resolve(array $map): array
     {
-        $rates = \array_map(static fn ($id) => (float) $id->value, $map);
+        $rates = \array_map(static fn (FkReference $id) => (float) $id->value, $map);
 
         $rates = \array_values(\array_unique($rates, \SORT_NUMERIC));
 

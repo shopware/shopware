@@ -205,7 +205,7 @@ class PromotionCodeService
      */
     private function prepareCodeEntities(string $promotionId, array $codes): array
     {
-        return array_values(array_map(static fn ($code) => [
+        return array_values(array_map(static fn (string $code) => [
             'promotionId' => $promotionId,
             'code' => $code,
         ], $codes));

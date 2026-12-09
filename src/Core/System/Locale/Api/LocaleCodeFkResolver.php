@@ -31,7 +31,7 @@ class LocaleCodeFkResolver extends AbstractFkResolver
     public function resolve(array $map): array
     {
         $codes = \array_map(
-            static fn ($id) => \is_string($id->value) ? \str_replace('_', '-', $id->value) : $id->value,
+            static fn (FkReference $id) => \is_string($id->value) ? \str_replace('_', '-', $id->value) : $id->value,
             $map
         );
 

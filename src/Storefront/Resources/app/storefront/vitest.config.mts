@@ -101,7 +101,6 @@ export default defineConfig(async () => {
                 alias: {
                     src: path.resolve(configDir, 'src'),
                     shopware: path.resolve(configDir, '__mocks__/shopware.ts'),
-                    // The helpers of the component tests, next to the mock they drive.
                     'shopware-test-utils': path.resolve(configDir, '__mocks__/shopware-test-utils.ts'),
                 },
             },

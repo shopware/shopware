@@ -184,6 +184,22 @@ describe('Sw:Product:BuyButton', () => {
         component.destroy();
     });
 
+    it('leaves an error of the submit itself to the caller instead of reporting a failed pre-submit task', async () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const failure = new Error('cart unavailable');
+        window.PluginManager.callPluginMethod.mockImplementation(() => {
+            throw failure;
+        });
+
+        await expect(component.onFormSubmit(new Event('submit', { cancelable: true }))).rejects.toBe(failure);
+
+        expect(error).not.toHaveBeenCalled();
+        expect(component.isSubmitting).toBe(false);
+        component.destroy();
+    });
+
     it('hides and blocks the buy action of its product while it is disabled', async () => {
         document.body.innerHTML = formMarkup;
         const component = createComponent();

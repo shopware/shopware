@@ -21,7 +21,7 @@ export class ShopwareComponent {
     }
 
     /** In tests, debounce is a no-op passthrough so handlers fire synchronously. */
-    debounce<T extends (...args: unknown[]) => unknown>(fn: T, _delay?: number): T {
+    debounce<T extends (...args: unknown[]) => unknown>(fn: T): T {
         return fn;
     }
 }

@@ -217,6 +217,19 @@ describe('Sw:Form', () => {
         expect(window.fetch).not.toHaveBeenCalled();
     });
 
+    it('reports an error instead of leaving the submission to the browser when an interceptor drops the tasks', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { el } = createForm(field('title'));
+        const nativeSubmit = vi.spyOn(el, 'submit').mockImplementation(() => {});
+        intercept('Form:PreSubmit', (payload) => ({ form: payload.form, cancel: false }));
+
+        const notPrevented = submit(el);
+
+        expect(notPrevented).toBe(false);
+        await vi.waitFor(() => expect(Shopware.emit).toHaveBeenCalledWith('Form:Error', expect.objectContaining({ form: el })));
+        expect(nativeSubmit).not.toHaveBeenCalled();
+    });
+
     it('lets an interceptor change the request right before it is sent', async () => {
         const { el } = createForm(field('title'), { ajax: true });
 

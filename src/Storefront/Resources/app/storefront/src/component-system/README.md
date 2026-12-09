@@ -309,7 +309,6 @@ export default class BuyButton extends ShopwareComponent {
 ```
 
 `awaitCancelableInterception()` is the variant of `emitInterception()` for events before a request or a navigation, see the [Event Conventions](#event-conventions).
-It resolves after the tasks of the interceptors finished, and rejects when one of them fails.
 
 You can see that the event `BuyButton:PreSubmit` offers the opportunity to manipulate the `formData` before it gets sent. From any other script you can intercept this event and work with the arguments send via the event.
 

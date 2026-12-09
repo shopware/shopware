@@ -323,6 +323,7 @@ class Shopware extends EventEmitter {
      * interceptors stop it by setting `cancel`, or push promises onto `tasks` to finish work first.
      *
      * The data is returned as the interceptors left it, because their tasks may still change it.
+     * An interceptor may also have replaced or dropped `tasks`, so check that it is a list before you use it.
      *
      * @param eventName - The name of the event.
      * @param data - The event data passed via the event, without `cancel` and `tasks`.

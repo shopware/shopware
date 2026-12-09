@@ -294,7 +294,7 @@ describe('Shopware runtime component lifecycle', () => {
         });
 
         const result = Shopware.emitCancelableInterception('runtime:interceptor', { requestUrl: '/original' });
-        await Promise.all(result?.tasks ?? []);
+        await Promise.all((result?.tasks ?? []) as Promise<unknown>[]);
 
         expect(result).toBe(interceptedData);
         expect(result?.requestUrl).toBe('/changed');

@@ -4,7 +4,7 @@
  */
 export type CancelableInterceptionData = Record<string, unknown> & {
     cancel: boolean;
-    tasks: Promise<unknown>[];
+    tasks: unknown;
 };
 
 type EmitInterception = (eventName: string, data: Record<string, unknown>) => Record<string, unknown>;
@@ -28,7 +28,7 @@ export default function emitCancelableInterception(
 
 /**
  * Emits like `emitCancelableInterception()` and waits for the tasks of the interceptors.
- * `Promise.all()` rejects tasks that are no list, so tasks assigned instead of pushed fail instead of being skipped.
+ * `Promise.all()` rejects a `tasks` value that is not iterable, such as a single promise assigned instead of pushed.
  *
  * @internal
  * @sw-package framework
@@ -41,7 +41,7 @@ export async function awaitCancelableInterception(
     const result = emitCancelableInterception(emitInterception, eventName, data);
 
     if (result) {
-        await Promise.all(result.tasks);
+        await Promise.all(result.tasks as Iterable<unknown>);
     }
 
     return result;

@@ -180,7 +180,8 @@ export default class Form extends ShopwareComponent {
         this.startLoading();
 
         // No AJAX and nothing to await: let the browser submit.
-        if (!this.options.ajax && preSubmit.tasks.length === 0) {
+        // Tasks that an interceptor dropped or replaced go to `submitForm()`, which reports them.
+        if (!this.options.ajax && Array.isArray(preSubmit.tasks) && preSubmit.tasks.length === 0) {
             this.isNativeSubmit = true;
             return;
         }

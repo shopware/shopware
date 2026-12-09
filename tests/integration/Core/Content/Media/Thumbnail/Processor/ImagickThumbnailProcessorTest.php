@@ -1,37 +1,32 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Unit\Core\Content\Media\Thumbnail\Processor;
+namespace Shopware\Tests\Integration\Core\Content\Media\Thumbnail\Processor;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaType\ImageType;
 use Shopware\Core\Content\Media\MediaType\MediaType;
 use Shopware\Core\Content\Media\Thumbnail\Processor\ImagickThumbnailProcessor;
-use Shopware\Core\Content\Media\Thumbnail\Processor\ThumbnailProcessorInterface;
 use Shopware\Core\Framework\Log\Package;
 
 /**
  * @internal
  */
 #[Package('discovery')]
-#[CoversClass(ImagickThumbnailProcessor::class)]
+#[RequiresPhpExtension('imagick')]
 class ImagickThumbnailProcessorTest extends TestCase
 {
-    private ThumbnailProcessorInterface $processor;
+    private ImagickThumbnailProcessor $processor;
 
-    private object $image;
+    private \Imagick $image;
 
     protected function setUp(): void
     {
-        if (!\extension_loaded('imagick')) {
-            static::markTestSkipped('Imagick is not installed');
-        }
-
-        parent::setUp();
-
         $this->processor = new ImagickThumbnailProcessor();
-        $this->image = $this->processor->createImageFromString((string) file_get_contents(__DIR__ . '/../fixtures/shopware-logo.png'));
+        $this->image = $this->processor->createImageFromString(
+            (string) file_get_contents(__DIR__ . '/../../fixtures/shopware-logo.png')
+        );
         static::assertSame(266, $this->processor->getHeight($this->image));
         static::assertSame(499, $this->processor->getWidth($this->image));
     }
@@ -70,18 +65,9 @@ class ImagickThumbnailProcessorTest extends TestCase
     #[DataProvider('mimeTypeDataProvider')]
     public function testItConvertsImage(string $mimeType, array $expectedMimeTypes): void
     {
-        $binary = $this->processor->convertImage(
-            $this->image,
-            $mimeType,
-            50
-        );
+        $binary = $this->processor->convertImage($this->image, $mimeType, 50);
 
-        $stream = fopen('php://memory', 'r+');
-        static::assertIsResource($stream);
-        fwrite($stream, $binary);
-        rewind($stream);
-
-        static::assertContains(mime_content_type($stream), $expectedMimeTypes);
+        static::assertContains($this->detectMimeType($binary), $expectedMimeTypes);
     }
 
     public static function mimeTypeDataProvider(): \Generator
@@ -91,9 +77,22 @@ class ImagickThumbnailProcessorTest extends TestCase
         yield 'image/jpg' => ['image/jpg', ['image/jpg', 'image/jpeg']];
         yield 'image/jpeg' => ['image/jpeg', ['image/jpg', 'image/jpeg']];
         yield 'image/webp' => ['image/webp', ['image/webp']];
-        // ImageMagick recognizes 'image/avif', but the actual encoder delegate (libheif/libaom) may
-        // not be compiled in. As such is the case in the pipeline, additionally expect an empty file.
-        yield 'image/avif' => ['image/avif', ['image/avif', 'application/x-empty']];
+    }
+
+    public function testItConvertsImageToAvif(): void
+    {
+        if (!\in_array('AVIF', \Imagick::queryFormats('AVIF'), true)) {
+            static::markTestSkipped('ImageMagick does not know AVIF');
+        }
+
+        $binary = $this->processor->convertImage($this->image, 'image/avif', 50);
+
+        // ImageMagick can list AVIF without an encoder delegate (libheif with libaom) compiled in
+        if ($binary === '') {
+            static::markTestSkipped('ImageMagick has no AVIF encoder');
+        }
+
+        static::assertSame('image/avif', $this->detectMimeType($binary));
     }
 
     public function testConvertImageProducesProgressiveJpeg(): void
@@ -104,5 +103,10 @@ class ImagickThumbnailProcessorTest extends TestCase
         $image = new \Imagick();
         $image->readImageBlob($binary);
         static::assertSame(\Imagick::INTERLACE_JPEG, $image->getImageInterlaceScheme());
+    }
+
+    private function detectMimeType(string $binary): string
+    {
+        return (new \finfo(\FILEINFO_MIME_TYPE))->buffer($binary) ?: '';
     }
 }

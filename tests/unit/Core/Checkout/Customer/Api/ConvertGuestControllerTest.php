@@ -62,7 +62,7 @@ class ConvertGuestControllerTest extends TestCase
         $convertRoute->expects($this->once())
             ->method('convertGuest')
             ->with(
-                static::callback(function (RequestDataBag $bag) {
+                static::callback(function (RequestDataBag $bag): bool {
                     return $bag->get('password') === 'my-secret';
                 }),
                 $salesChannelContext,

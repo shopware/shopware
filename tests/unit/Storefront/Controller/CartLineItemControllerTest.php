@@ -219,7 +219,7 @@ class CartLineItemControllerTest extends TestCase
                     $matcher,
                     $expectedLineItemData,
                     $expectedLineItemData2
-                ) {
+                ): LineItem {
                     match ($matcher->numberOfInvocations()) {
                         default => static::fail('to many calls of create'),
                         2 => static::assertEquals($expectedLineItemData2, $lineItemDataPar),

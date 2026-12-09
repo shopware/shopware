@@ -129,7 +129,7 @@ class ShippingCostRoute extends AbstractShippingCostRoute
             ->setTitle('cart::shipping-methods');
 
         $criteria->getAssociation('prices')
-            ->addFilter(new EqualsAnyFilter('ruleId', [null, ...$context->getRuleIds()]));
+            ->addFilter(new EqualsAnyFilter('ruleId', [null, ...array_values($context->getRuleIds())]));
 
         return $this->shippingMethodRepository->search($criteria, $context->getContext())->getEntities();
     }

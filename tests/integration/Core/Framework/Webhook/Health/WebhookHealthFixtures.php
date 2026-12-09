@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Webhook\Health;
 use Shopware\Core\Checkout\Customer\Event\CustomerBeforeLoginEvent;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Webhook\Health\DisabledOrigin;
 use Shopware\Core\Framework\Webhook\Health\EndpointState;
 use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
 use Shopware\Core\Framework\Webhook\Outbox\OutboxEntry;
@@ -49,6 +50,9 @@ trait WebhookHealthFixtures
         int $cnf = 0,
         int $cycle = 0,
         ?string $cooldownUntil = null,
+        ?string $suspendedSince = null,
+        ?string $disabledSince = null,
+        ?DisabledOrigin $disabledOrigin = null,
     ): void {
         $this->connection->insert('webhook_health', [
             'webhook_id' => $this->ids->getBytes($key),
@@ -57,6 +61,9 @@ trait WebhookHealthFixtures
             'consecutive_non_transient_failures' => $cnf,
             'degraded_cycle_count' => $cycle,
             'cooldown_until' => $cooldownUntil,
+            'suspended_since' => $suspendedSince,
+            'disabled_since' => $disabledSince,
+            'disabled_origin' => $disabledOrigin?->value,
             'created_at' => $this->fixtureNow(),
         ]);
     }
@@ -176,9 +183,9 @@ trait WebhookHealthFixtures
         return (int) $this->connection->fetchOne('SELECT error_count FROM webhook WHERE id = :id', ['id' => $this->ids->getBytes($key)]);
     }
 
-    private function assertState(string $key, EndpointState $expected): void
+    private function assertState(string $key, EndpointState $expected, string $message = ''): void
     {
-        static::assertSame($expected->value, $this->fetchHealthColumn($key, 'endpoint_state'));
+        static::assertSame($expected->value, $this->fetchHealthColumn($key, 'endpoint_state'), $message);
     }
 
     private function assertDeliveryStatus(string $eventKey, string $expectedStatus): void
@@ -202,6 +209,22 @@ trait WebhookHealthFixtures
                 ['id' => $this->ids->getBytes($eventKey)]
             ),
             'webhook_event_log status'
+        );
+    }
+
+    private function assertFailureReason(string $eventKey, string $expectedReason): void
+    {
+        static::assertSame(
+            $expectedReason,
+            $this->connection->fetchOne('SELECT failure_reason FROM webhook_event_log WHERE id = :id', ['id' => $this->ids->getBytes($eventKey)])
+        );
+    }
+
+    private function assertDeliveryDeleted(string $eventKey): void
+    {
+        static::assertFalse(
+            $this->connection->fetchOne('SELECT 1 FROM webhook_delivery WHERE webhook_event_log_id = :id', ['id' => $this->ids->getBytes($eventKey)]),
+            'Expected delivery row to be deleted'
         );
     }
 }

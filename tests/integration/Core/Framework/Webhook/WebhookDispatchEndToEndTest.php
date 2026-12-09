@@ -14,6 +14,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Http\Message\RequestInterface;
 use Shopware\Core\Checkout\Customer\Event\CustomerBeforeLoginEvent;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\AppLocaleProvider;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\Feature;
@@ -985,6 +986,48 @@ class WebhookDispatchEndToEndTest extends TestCase
             ['id' => Uuid::fromHexToBytes($webhookId)],
         );
         static::assertSame(0, $errorCount, 'A single transient failure must not bump error_count — only terminal failure does');
+    }
+
+    /**
+     * Steps:
+     * 1. Register a webhook.
+     * 2. Three times: dispatch the event and run the worker, while the shop's HTTP rules refuse to send the request.
+     *
+     * Expected:
+     * - Every refused delivery fails at once instead of waiting for a retry.
+     * - The third refusal in a row suspends the webhook, like three `401` responses.
+     */
+    public function testThreeRefusedRequestsInARowSuspendTheWebhook(): void
+    {
+        $webhookId = Uuid::randomHex();
+        $this->createWebhook($webhookId, 'test-webhook', CustomerBeforeLoginEvent::EVENT_NAME, 'https://example.com/webhook');
+
+        $manager = $this->getWebhookManager(isAdminWorkerEnabled: false);
+        $event = $this->createCustomerBeforeLoginEvent();
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', function () use ($manager, $event): void {
+            for ($i = 0; $i < 3; ++$i) {
+                $this->appendNewResponse(AppException::appSystemRequestNotAllowed('App system request target is not allowed.'));
+                $manager->dispatch($event);
+                $this->runWorker();
+            }
+        });
+
+        static::assertSame(
+            [WebhookEventLogDefinition::STATUS_FAILED, WebhookEventLogDefinition::STATUS_FAILED, WebhookEventLogDefinition::STATUS_FAILED],
+            $this->connection->fetchFirstColumn(
+                'SELECT delivery_status FROM webhook_event_log WHERE webhook_name = :name',
+                ['name' => 'test-webhook'],
+            ),
+        );
+        static::assertSame(0, (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM webhook_delivery WHERE webhook_id = :wid',
+            ['wid' => Uuid::fromHexToBytes($webhookId)],
+        ));
+        static::assertSame(EndpointState::Suspended->value, $this->connection->fetchOne(
+            'SELECT endpoint_state FROM webhook_health WHERE webhook_id = :id',
+            ['id' => Uuid::fromHexToBytes($webhookId)],
+        ));
     }
 
     /**

@@ -23,10 +23,15 @@ class WebhookHealthServiceTest extends TestCase
     {
         $exception = new \RuntimeException('stranded holds blew up');
 
+        $suspendedFinderRuns = 0;
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturnCallback(static function (string $sql) use ($exception): array {
+        $connection->method('fetchFirstColumn')->willReturnCallback(static function (string $sql) use ($exception, &$suspendedFinderRuns): array {
             if (str_contains($sql, 'LEFT JOIN webhook_health')) {
                 throw $exception;
+            }
+
+            if (str_contains($sql, 'wh.endpoint_state = :suspended AND d.delivery_status')) {
+                ++$suspendedFinderRuns;
             }
 
             return [];
@@ -41,6 +46,7 @@ class WebhookHealthServiceTest extends TestCase
             ->with('Webhook health tick job failed: {job}', ['job' => 'stranded holds', 'exception' => $exception]);
 
         static::assertFalse($this->createService($outboxStore, $logger, $connection)->tick());
+        static::assertSame(1, $suspendedFinderRuns);
     }
 
     public function testACleanTickReportsSuccess(): void

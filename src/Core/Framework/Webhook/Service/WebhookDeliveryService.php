@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Webhook\Service;
 
 use Doctrine\DBAL\Exception as DBALException;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\Deprecation\BCChange\ParameterRemoval;
 use Shopware\Core\Framework\Feature;
@@ -271,7 +272,7 @@ class WebhookDeliveryService
 
     private function handleHealthResult(string $webhookId, OutboxEntry $entry, DeliveryResponse $response, WebhookResult $result): void
     {
-        $classification = ErrorClassification::fromStatusCode($result->statusCode ?? 0);
+        $classification = $this->classify($result);
 
         if ($classification === ErrorClassification::Success) {
             // Health first: once the row is written, the tick must already see the webhook's new state.
@@ -304,6 +305,16 @@ class WebhookDeliveryService
             : null;
 
         $this->placeFailedRow($webhookId, $entry, $response, $classification, $state, $retryAfter);
+    }
+
+    private function classify(WebhookResult $result): ErrorClassification
+    {
+        // The shop's own HTTP rules refused to send the request, so a retry gets the same answer.
+        if ($result->exception instanceof AppException && $result->exception->getErrorCode() === AppException::APP_SYSTEM_REQUEST_NOT_ALLOWED) {
+            return ErrorClassification::NonTransientAuth;
+        }
+
+        return ErrorClassification::fromStatusCode($result->statusCode ?? 0);
     }
 
     private function placeFailedRow(

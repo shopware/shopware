@@ -190,6 +190,30 @@ class SuccessWriteRaceTest extends TestCase
         $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
     }
 
+    #[DataProvider('gaps')]
+    public function testASuspendedTrialsSuccessReleasesNoSecondTrial(string $gap): void
+    {
+        $this->seedSuspendedWithATrialAndAHeldRow();
+
+        $this->service->tick();
+        $trialId = $this->fetchDeliveryId('evt-trial');
+        static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'));
+        $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PAUSED);
+
+        $this->tickGap = $gap;
+        $this->deliverSuccessfully('evt-trial', 'wh');
+        $this->tickGap = null;
+        $this->service->tick();
+
+        static::assertCount(1, $this->trialMarksSeenByTheTick, 'the tick ran in the gap');
+        static::assertSame($trialId, $this->trialMarksSeenByTheTick[0], 'the tick released no second trial');
+        $this->assertState('wh', EndpointState::Degraded);
+        $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PAUSED);
+        static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'), 'the trial mark did not move to a second release');
+        $this->assertDeliveryDeleted('evt-trial');
+        $this->assertEventLogStatus('evt-trial', WebhookEventLogDefinition::STATUS_SUCCESS);
+    }
+
     public function testAWorkerThatDiesAfterTheHealthUpdateOfADegradedTrialRedeliversIt(): void
     {
         $this->seedWebhook('wh', active: true, errorCount: 5);
@@ -213,6 +237,52 @@ class SuccessWriteRaceTest extends TestCase
         $this->assertEventLogStatus('evt-trial', WebhookEventLogDefinition::STATUS_SUCCESS);
     }
 
+    public function testAWorkerThatDiesAfterTheHealthUpdateOfASuspendedTrialHoldsItAgainAsTheNextTrial(): void
+    {
+        $this->seedSuspendedWithATrialAndAHeldRow();
+        $this->service->tick();
+        $trialId = $this->fetchDeliveryId('evt-trial');
+
+        $this->service->recordSuccess($this->ids->get('wh'), $this->claimRunningEntry('evt-trial'));
+        $this->assertState('wh', EndpointState::Degraded);
+
+        $this->outboxStore->resetRunningForPartition(Hasher::hashBinary(WebhookEventMessage::DEFAULT_PARTITION_KEY, 'xxh128'), 0);
+        $this->assertDeliveryStatus('evt-trial', WebhookEventLogDefinition::STATUS_PAUSED);
+        static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'));
+
+        $this->service->tick();
+        $this->assertDeliveryStatus('evt-trial', WebhookEventLogDefinition::STATUS_PAUSED);
+
+        $this->connection->executeStatement(
+            'UPDATE webhook_health SET cooldown_until = :past WHERE webhook_id = :id',
+            ['past' => self::storageTime('-1 minute'), 'id' => $this->ids->getBytes('wh')]
+        );
+        $this->service->tick();
+        $this->assertDeliveryStatus('evt-trial', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+        $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PAUSED);
+        static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'));
+
+        $this->deliverSuccessfully('evt-trial', 'wh');
+
+        $this->assertState('wh', EndpointState::Healthy);
+        $this->assertDeliveryDeleted('evt-trial');
+        $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+    }
+
+    private function seedSuspendedWithATrialAndAHeldRow(): void
+    {
+        $this->seedWebhook('wh', active: false, errorCount: 3);
+        $this->seedHealth(
+            'wh',
+            EndpointState::Suspended,
+            cnf: 3,
+            cooldownUntil: self::storageTime('-1 hour'),
+            suspendedSince: self::storageTime('-1 day'),
+        );
+        $this->createDelivery('evt-trial', 'wh', WebhookEventLogDefinition::STATUS_PAUSED);
+        $this->createDelivery('evt-held', 'wh', WebhookEventLogDefinition::STATUS_PAUSED);
+    }
+
     private function deliverSuccessfully(string $eventKey, string $webhookKey): void
     {
         $message = new WebhookEventMessage(
@@ -228,13 +298,5 @@ class SuccessWriteRaceTest extends TestCase
         );
 
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', fn () => $this->delivery->deliver($message));
-    }
-
-    private function assertDeliveryDeleted(string $eventKey): void
-    {
-        static::assertFalse(
-            $this->connection->fetchOne('SELECT 1 FROM webhook_delivery WHERE webhook_event_log_id = :id', ['id' => $this->ids->getBytes($eventKey)]),
-            'Expected delivery row to be deleted'
-        );
     }
 }

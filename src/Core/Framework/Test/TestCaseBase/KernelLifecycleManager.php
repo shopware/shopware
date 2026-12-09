@@ -98,7 +98,7 @@ class KernelLifecycleManager
     /**
      * @param class-string<Kernel>|null $kernelClass
      */
-    public static function createKernel(?string $kernelClass = null, bool $reuseConnection = true, string $cacheId = 'h8f3f0ee9c61829627676afd6294bb029', ?string $projectDir = null): Kernel
+    public static function createKernel(?string $kernelClass = null, bool $reuseConnection = true, string $cacheId = 'h8f3f0ee9c61829627676afd6294bb029', ?string $projectDir = null, bool $loadPlugins = true): Kernel
     {
         $_SERVER['SHOPWARE_CACHE_ID'] = $cacheId;
 
@@ -136,7 +136,9 @@ class KernelLifecycleManager
             // force connection to database
             $existingConnection->fetchOne('SELECT 1');
 
-            $pluginLoader = new DbalKernelPluginLoader(self::$classLoader, null, $existingConnection);
+            $pluginLoader = $loadPlugins
+                ? new DbalKernelPluginLoader(self::$classLoader, null, $existingConnection)
+                : new StaticKernelPluginLoader(self::$classLoader);
         } catch (\Throwable) {
             // if we don't have database yet, we'll boot the kernel without plugins
             $pluginLoader = new StaticKernelPluginLoader(self::$classLoader);

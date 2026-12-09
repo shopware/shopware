@@ -15,7 +15,7 @@ export type AiOrigin = 'ai_generated' | 'ai_modified';
 const AI_DIGITAL_SOURCE_TYPES =
     /digitalsourcetype\/(compositeWithTrainedAlgorithmicMedia|compositeSynthetic|trainedAlgorithmicMedia)/gi;
 
-let c2pa: Promise<C2pa> | null = null;
+let c2pa: Promise<C2pa | null> | null = null;
 
 /**
  * Vite emits the binary below the `/bundles/` folder of the shop, which the asset path of the Administration points to,
@@ -29,16 +29,18 @@ function assetUrl(url: string): string {
 
 /**
  * Starts the C2PA SDK: it downloads its WebAssembly binary with the Administration's assets, compiles it and starts a worker.
- * A failed start is tried again with the next upload.
+ * Resolves to `null` when the SDK cannot start; the next call tries again.
  *
  * @private
  */
-export function startC2pa(): Promise<C2pa> {
+export function startC2pa(): Promise<C2pa | null> {
     c2pa ??= Promise.all([import('@contentauth/c2pa-web'), import('@contentauth/c2pa-web/resources/c2pa.wasm?url')])
         .then(([{ createC2pa }, { default: wasmUrl }]) => createC2pa({ wasmSrc: assetUrl(wasmUrl) }))
-        .catch((error: unknown) => {
+        .catch(() => {
+            // without the SDK, images are read without C2PA, and the next call starts it again
             c2pa = null;
-            throw error;
+
+            return null;
         });
 
     return c2pa;
@@ -49,6 +51,10 @@ export function startC2pa(): Promise<C2pa> {
  */
 async function readC2paManifestStore(file: Blob): Promise<string> {
     const [{ Reader }, sdk] = await Promise.all([import('@contentauth/c2pa-web'), startC2pa()]);
+    if (sdk === null) {
+        return '';
+    }
+
     const reader = await Reader.fromBlob(sdk, file.type, file);
     if (reader === null) {
         return '';

@@ -13,7 +13,7 @@ const currencySearch = jest.fn(() =>
     ]),
 );
 
-async function createWrapper() {
+async function createWrapper(props = {}) {
     return mount(
         await wrapTestComponent('sw-product-variants-configurator-prices', {
             sync: true,
@@ -33,7 +33,11 @@ async function createWrapper() {
                 },
                 stubs: {
                     'sw-simple-search-field': true,
-                    'sw-data-grid': true,
+                    'sw-data-grid': {
+                        props: ['columns'],
+                        template:
+                            '<div class="sw-data-grid-stub"><span v-for="column in columns" class="sw-data-grid-stub__column">{{ column.label }}</span></div>',
+                    },
                     'sw-loader': true,
                 },
             },
@@ -43,6 +47,7 @@ async function createWrapper() {
                     configuratorSettings: [],
                 },
                 selectedGroups: [],
+                ...props,
             },
         },
     );
@@ -84,15 +89,19 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
             ]),
         );
 
-        const wrapper = await createWrapper();
+        const wrapper = await createWrapper({
+            product: {
+                taxId: 'taxId',
+                configuratorSettings: [{ option: { groupId: 'groupId', translated: { name: 'Red' } }, price: [] }],
+            },
+            selectedGroups: [{ id: 'groupId', translated: { name: 'Color' } }],
+        });
         await flushPromises();
 
-        expect(wrapper.vm.currenciesList).toEqual([
-            {
-                id: 'currencyId',
-                name: 'Euro',
-                symbol: '€',
-            },
-        ]);
+        await wrapper.find('.sw-product-variants-configurator-prices__groupElement').trigger('click');
+        await flushPromises();
+
+        const columnLabels = wrapper.findAll('.sw-data-grid-stub__column').map((column) => column.text());
+        expect(columnLabels).toContain('Euro');
     });
 });

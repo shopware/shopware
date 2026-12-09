@@ -62,6 +62,7 @@ async function createWrapper(privileges = [], isBasedItem = true, menuOptions = 
                         template: `
                     <div class="sw-data-grid-stub">
                     <template v-for="item in dataSource">
+                        <slot name="column-currencyId" v-bind="{ item }"></slot>
                         <slot name="column-amount" v-bind="{ item }"></slot>
                         <slot name="column-enabled" v-bind="{ item }"></slot>
                         <slot name="actions" v-bind="{ item }"></slot>
@@ -178,6 +179,6 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
         ]);
         await flushPromises();
 
-        expect(wrapper.vm.getCurrencyNameById('49a246dca3f245e6b83b8b3255c90038')).toBe('Euro');
+        expect(wrapper.find('.sw-settings-country-currency-dependent-modal__inheritance-wrapper label').text()).toBe('Euro');
     });
 });

@@ -25668,6 +25668,27 @@
         "global.sw-time-ago.minutesFromNow": [
             "app"
         ],
+        "global.sw-verify-user-modal.buttonVerifyWithSso": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.no-session": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.other-user": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.sso-not-configured": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.failure.sso-window-blocked": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.textVerifyWithSso": [
+            "app"
+        ],
+        "global.sw-verify-user-modal.titleVerifyWithSso": [
+            "app"
+        ],
         "global.tax-rates.Reduced rate": [
             "app"
         ],

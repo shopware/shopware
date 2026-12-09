@@ -863,6 +863,13 @@ keys
   global.sw-time-ago.justNow
   global.sw-time-ago.minutesAgo  {minutesAgo}  plural/2
   global.sw-time-ago.minutesFromNow  {minutesFromNow}  plural/2
+  global.sw-verify-user-modal.buttonVerifyWithSso
+  global.sw-verify-user-modal.failure.no-session
+  global.sw-verify-user-modal.failure.other-user
+  global.sw-verify-user-modal.failure.sso-not-configured
+  global.sw-verify-user-modal.failure.sso-window-blocked
+  global.sw-verify-user-modal.textVerifyWithSso
+  global.sw-verify-user-modal.titleVerifyWithSso
   global.tax-rates.Reduced rate
   global.tax-rates.Reduced rate 2
   global.tax-rates.Standard rate

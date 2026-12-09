@@ -656,6 +656,7 @@
     "documentsTitle": "Dokumente",
     "reviewTitle": "%count% von %total% Bewertungen",
     "reviewVerifiedItemTooltip": "Verifizierter Käufer",
+    "reviewAnonymousAuthor": "Anonym",
     "reviewCommentLabel": "Unser Kommentar: ",
     "reviewLinkText": "{1} Bewertung|[0,Inf[ Bewertungen",
     "reviewFormRatingLabel": "Ihre Bewertung",

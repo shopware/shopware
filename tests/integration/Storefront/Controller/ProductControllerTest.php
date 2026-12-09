@@ -496,6 +496,34 @@ class ProductControllerTest extends TestCase
         static::assertArrayNotHasKey('shippingDetails', $productJsonLd['offers']);
     }
 
+    public function testProductJsonLdNamesTheAuthorOfAReviewWithoutExternalUser(): void
+    {
+        Feature::skipTestIfInActive('JSON_LD_DATA', $this);
+
+        $productId = $this->createProductWithAnonymousReview();
+        $response = $this->request('GET', '/my-product/' . $productId, []);
+        $this->checkStatusCode($response);
+
+        $productJsonLd = $this->extractProductJsonLd(new Crawler((string) $response->getContent()));
+
+        static::assertSame('Anonymous', $productJsonLd['review'][0]['author']['name']);
+    }
+
+    public function testProductPageMicrodataNamesTheAuthorOfAReviewWithoutExternalUser(): void
+    {
+        Feature::skipTestIfActive('JSON_LD_DATA', $this);
+
+        $productId = $this->createProductWithAnonymousReview();
+        $response = $this->request('GET', '/my-product/' . $productId, []);
+        $this->checkStatusCode($response);
+
+        $authorName = (new Crawler((string) $response->getContent()))
+            ->filter('[itemprop="review"] [itemprop="author"] meta[itemprop="name"]');
+
+        static::assertCount(1, $authorName);
+        static::assertSame('Anonymous', $authorName->attr('content'));
+    }
+
     public function testProductPageDepthMicrodataUsesDepthItemProp(): void
     {
         Feature::skipTestIfActive('JSON_LD_DATA', $this);
@@ -770,6 +798,13 @@ class ProductControllerTest extends TestCase
         }
 
         static::fail('Product JSON-LD was not found.');
+    }
+
+    private function createProductWithAnonymousReview(): string
+    {
+        return $this->createProduct([
+            'productReviews' => [['externalUser' => null]],
+        ]);
     }
 
     /**

@@ -33,7 +33,7 @@
             {# @deprecated tag:v6.8.0 - Review author microdata replaced by JSON-LD in json-ld-product.html.twig. Will be removed. #}
             {% if not feature('JSON_LD_DATA') %}
                 <div itemprop="author" itemtype="https://schema.org/Person" itemscope>
-                    <meta itemprop="name" content="{{ review.externalUser }}">
+                    <meta itemprop="name" content="{{ review.externalUser ?: 'detail.reviewAnonymousAuthor'|trans|striptags }}">
                 </div>
             {% endif %}
         {% endblock %}

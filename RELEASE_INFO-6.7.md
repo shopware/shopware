@@ -144,6 +144,12 @@ Writing or deleting a search config or a search config field invalidates that ta
 Deleting the cache item `CachedSearchConfigLoader::CACHE_KEY` no longer clears the cached config.
 Invalidate the tag instead.
 
+### Shared hydration of cheapest-price containers
+
+Hydrated `CheapestPriceContainer` instances share array data through copy-on-write, including instances of subclasses.
+Custom mutators in subclasses must call `releaseHydrationSource()` before changing state.
+Mutable objects in nested arrays are not supported by the inherited copying contract; keep mutable state in Struct extensions or override `copyForHydration()` to return `null` and use normal deserialization.
+
 ### Faster DAL writes
 
 DAL writes avoid redundant database queries for versioned entities and translations.

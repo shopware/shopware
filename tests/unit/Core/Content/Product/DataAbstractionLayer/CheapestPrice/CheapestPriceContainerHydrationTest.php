@@ -126,7 +126,7 @@ class CheapestPriceContainerHydrationTest extends TestCase
         static::assertSame(10, $sourceExtension->get('amount'));
     }
 
-    public function testSubclassesCanKeepTheirOwnStateWithoutOptingIntoCopies(): void
+    public function testSubclassesInheritIndependentCopiesWithTheirOwnPrivateState(): void
     {
         $serializer = new PHPUnserializeFieldSerializer();
         $field = new CheapestPriceField('cheapest_price', 'cheapestPrice');
@@ -135,6 +135,12 @@ class CheapestPriceContainerHydrationTest extends TestCase
 
         static::assertInstanceOf(ExtendedPriceContainer::class, $decoded);
         static::assertSame('preserved', $decoded->getMarker());
+        static::assertSame(['variant' => []], $decoded->getValue());
+        $copy = $decoded->copyForHydration(static function (): void {});
+        static::assertInstanceOf(ExtendedPriceContainer::class, $copy);
+        static::assertNotSame($decoded, $copy);
+        static::assertSame('preserved', $copy->getMarker());
+        $copy->assign(['value' => ['changed' => []]]);
         static::assertSame(['variant' => []], $decoded->getValue());
     }
 

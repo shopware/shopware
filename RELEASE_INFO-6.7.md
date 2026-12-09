@@ -24,6 +24,26 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
+
+`dal:migration:create` has three new options:
+
+- `--plugin` (`-p`) takes a plugin name, or a unique prefix of it, instead of `--bundle` and `--namespace`, like `database:create-migration`.
+- `--auto-translation` also creates migrations for the translation definitions of the given entities.
+- `--auto-mapping` also creates migrations for the mapping definitions of their many-to-many associations.
+
+The additional migrations get later timestamps, so they run after the tables they reference.
+Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
+
+```bash
+bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
+```
+
+### Extension field classes in migration generation
+
+`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
+Such fields now use the column type of their closest registered parent, so the command generates the migration.
+
 ### Check a criteria for any filter type by field
 
 `Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.
@@ -39,6 +59,11 @@ Larger batches reduce query round trips and increase peak memory per batch.
 ### Rule Builder: new "Item with longest and shortest side" condition
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
+
+### Numeric strings in rule conditions are deprecated
+
+Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
+When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
 ### Twig loader cache keys are cached per request
 
@@ -619,6 +644,9 @@ With the major feature flag `v6.8.0.0`, the delivery note dialog of the order do
 The shipments are numbered like the delivery cards of the details tab.
 The note of one shipment lists only its items, like a note generated with `orderDeliveryId`.
 Orders with one shipment see no change.
+### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
+
+The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
 
 ## Storefront
 

@@ -126,22 +126,20 @@ Each error in an owned file is a `required-for-green` finding.
 For a generator gate, an owned generated file that the regeneration changes, adds or removes is a `required-for-green` finding; discard the regenerated files unless the user asked for the merge or the fix.
 For `unmapped`, state which owned files the changed configuration reaches.
 
-| Gate | dev-tooling MCP tool | Composer script |
+| Gate | Tool | Command |
 |---|---|---|
-| `phpstan` | `phpstan_analyze` | `composer phpstan` |
-| `cs` | `ecs_check` | `composer cs` |
-| `rector` | `rector_check` | `composer rector` |
-| `phpunit` | `phpunit_run` | `composer phpunit` |
-| `eslint-admin` | `eslint_check` of the Administration tooling | `composer eslint:admin` |
-| `eslint-storefront` | `eslint_check` of the Storefront tooling | `composer eslint:storefront` |
-| `eslint-storefront-admin-modules` | none | `composer eslint:storefront:admin-modules` |
-| `stylelint` | `stylelint_check` | `composer stylelint` |
-| `fallow` | none | `composer fallow:admin` |
-| `admin-public-api` | `jest_run` on `src/Administration/Resources/app/administration/scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` after the Composer script | `composer admin:generate-public-api` |
-| `admin-shopware-modules` | `jest_run` on `src/Administration/Resources/app/administration/scripts/generate-shopware-modules/generate-shopware-modules.spec.ts` after the Composer script | `composer admin:generate-shopware-modules` |
+| `phpstan` | PHPStan | `composer phpstan` |
+| `cs` | PHP-CS-Fixer | `composer cs` |
+| `rector` | Rector | `composer rector` |
+| `phpunit` | PHPUnit | `composer phpunit` |
+| `eslint-admin` | ESLint | `composer eslint:admin` |
+| `eslint-storefront` | ESLint | `composer eslint:storefront` |
+| `eslint-storefront-admin-modules` | ESLint | `composer eslint:storefront:admin-modules` |
+| `stylelint` | Stylelint | `composer stylelint` |
+| `fallow` | fallow | `composer fallow:admin` |
+| `admin-public-api` | generator, then Jest | `composer admin:generate-public-api`, then in `src/Administration/Resources/app/administration`: `npm run unit-setup` and `npm run unit -- scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` |
+| `admin-shopware-modules` | generator, then Jest | `composer admin:generate-shopware-modules`, then in `src/Administration/Resources/app/administration`: `npm run unit-setup` and `npm run unit -- scripts/generate-shopware-modules/generate-shopware-modules.spec.ts` |
 | `unmapped` | none | none |
-
-Use the MCP tool where the session has one, else the Composer script.
 
 **dependency** (`path` is the manifest):
 Read `git diff '<range_from>' '<range_to>' -- '<path>'` and list each requirement it changes.

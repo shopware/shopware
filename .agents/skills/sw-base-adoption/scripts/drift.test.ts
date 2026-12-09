@@ -13,10 +13,10 @@ const TRACKED = execFileSync('git', ['-C', REPO_ROOT, 'ls-files', '-z'], { encod
     .split('\0')
     .filter((path) => path !== '');
 
-// Rows of the SKILL.md table under the header `| Gate | dev-tooling MCP tool | Composer script |`.
+// Rows of the SKILL.md table under the header `| Gate | Tool | Command |`.
 function skillGateRows(): string[][] {
     const lines = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8').split('\n');
-    const header = lines.indexOf('| Gate | dev-tooling MCP tool | Composer script |');
+    const header = lines.indexOf('| Gate | Tool | Command |');
     assert.notEqual(header, -1, 'SKILL.md has no gate table');
     const rows: string[][] = [];
     for (const line of lines.slice(header + 2)) {

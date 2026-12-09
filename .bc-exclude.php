@@ -286,6 +286,7 @@ return [
         ]),
         $entityExclusions('Shopware\Core\Checkout\DocumentV2\DocumentEntity', [
             ['default', 'NULL', 'false', ['sent', 'static']],
+            ['default', 'NULL', var_export([], true), ['config']],
             ['property', 'array', null, ['config']],
             ['property', 'string', null, ['orderId', 'orderVersionId']],
         ]),

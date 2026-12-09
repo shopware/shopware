@@ -8,7 +8,7 @@ import UserVerificationError from './user-verification.error';
 import type SsoReauthService from './sso-reauth.service';
 import type { LoginService } from './login.service';
 
-function createToken(scopes: string[], sub = 'user-a'): string {
+function createToken(scopes: string[], sub: string | null = 'user-a'): string {
     const payload = window.btoa(JSON.stringify({ scopes, sub })).replace(/\+/g, '-').replace(/\//g, '_');
 
     return `header.${payload}.signature`;
@@ -16,7 +16,7 @@ function createToken(scopes: string[], sub = 'user-a'): string {
 
 describe('src/core/service/user-verification.service.ts', () => {
     let accessScopes = ['write'];
-    let accessSubject = 'user-a';
+    let accessSubject: string | null = 'user-a';
     const loginService = {
         logout: jest.fn(() => true),
         getLoginTemplateConfig: jest.fn(() => Promise.resolve({ useDefault: true, url: 'https://shop.test/sso' })),
@@ -247,6 +247,15 @@ describe('src/core/service/user-verification.service.ts', () => {
         // the login page shows the reason after its reload; a notification would not survive it
         expect(sessionStorage.getItem('sw-login-alert')).toBe('global.sw-verify-user-modal.failure.other-user');
         expect(createNotification).not.toHaveBeenCalled();
+    });
+
+    it('does not take a token without a subject for another account', async () => {
+        accessSubject = null;
+
+        const result = await createService().verifyWithSso('https://shop.test/sso');
+
+        expect(result).toEqual({ ...Shopware.Context.api });
+        expect(loginService.logout).not.toHaveBeenCalled();
     });
 
     it('reads the verified scope from the access token', () => {

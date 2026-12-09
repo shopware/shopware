@@ -55,7 +55,7 @@ class NaturalSortingTest extends TestCase
         $data = [
             'id' => $groupId,
             'name' => 'Content',
-            'options' => array_map(static fn ($name): array => ['name' => $name], $naturalOrder),
+            'options' => array_map(static fn (string $name): array => ['name' => $name], $naturalOrder),
         ];
 
         $context = Context::createDefaultContext();

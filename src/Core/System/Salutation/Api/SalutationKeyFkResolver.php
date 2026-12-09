@@ -30,7 +30,7 @@ class SalutationKeyFkResolver extends AbstractFkResolver
      */
     public function resolve(array $map): array
     {
-        $keys = \array_map(static fn ($id) => $id->value, $map);
+        $keys = \array_map(static fn (FkReference $id) => $id->value, $map);
 
         $keys = \array_filter(\array_unique($keys));
 

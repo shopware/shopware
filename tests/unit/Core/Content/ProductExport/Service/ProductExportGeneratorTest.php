@@ -14,6 +14,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefin
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\ProductExport\Event\ProductExportProductCriteriaEvent;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGenerator;
@@ -36,6 +37,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -80,6 +83,8 @@ class ProductExportGeneratorTest extends TestCase
 
     private MockObject&Connection $connection;
 
+    private string $lastAutoIncrement = '100';
+
     private MockObject&SeoUrlPlaceholderHandlerInterface $seoUrlPlaceholderHandler;
 
     private Stub&Environment $twig;
@@ -112,6 +117,7 @@ class ProductExportGeneratorTest extends TestCase
         $this->translator = $this->createMock(AbstractTranslator::class);
         $this->contextPersister = $this->createMock(SalesChannelContextPersister::class);
         $this->connection = $this->createMock(Connection::class);
+        $this->connection->method('fetchOne')->willReturnCallback(fn (): string => $this->lastAutoIncrement);
         $this->seoUrlPlaceholderHandler = $this->createMock(SeoUrlPlaceholderHandlerInterface::class);
         $this->twig = static::createStub(Environment::class);
         $this->productDefinition = $productDefinition;
@@ -847,6 +853,92 @@ class ProductExportGeneratorTest extends TestCase
         static::assertSame([], $result->getErrors());
     }
 
+    public function testGenerateBatchModeFetchesFurtherWindowsUntilTheBufferIsFilled(): void
+    {
+        $productExport = $this->getProductExportEntity();
+        $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $productExport->setFileFormat(ProductExportEntity::FILE_FORMAT_CSV);
+        $productExport->setBodyTemplate('{{ product.id }}');
+
+        $context = $this->createSalesChannelContext();
+
+        $this->prepareGeneratorDependencies($context, '{{ product.id }}');
+
+        $this->lastAutoIncrement = '12500';
+        $this->connection->expects($this->once())->method('delete');
+
+        $windows = [];
+        $results = [
+            $this->createProductSearchResult($this->createProduct('product-a', autoIncrement: 5), $context),
+            $this->createProductSearchResult($this->createProduct('product-b', autoIncrement: 7500), $context),
+        ];
+        $this->productRepository->expects($this->exactly(2))
+            ->method('search')
+            ->willReturnCallback(function (Criteria $criteria) use (&$windows, &$results): EntitySearchResult {
+                $range = $criteria->getFilters()['increment'] ?? null;
+                static::assertInstanceOf(RangeFilter::class, $range);
+                $windows[] = [$range->getParameter(RangeFilter::GT), $range->getParameter(RangeFilter::LTE)];
+
+                $next = array_shift($results);
+                \assert($next instanceof EntitySearchResult);
+
+                return $next;
+            });
+
+        $this->productExportRender->expects($this->exactly(2))->method('renderBody')->willReturnOnConsecutiveCalls('a', 'b');
+        $this->seoUrlPlaceholderHandler->expects($this->once())->method('replace')->willReturnArgument(0);
+        $this->productExportValidator->expects($this->never())->method('validate');
+        $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
+
+        $result = $this->createGenerator(readBufferSize: 2)->generate($productExport, new ExportBehavior(false, false, true, false, false));
+
+        static::assertNotNull($result);
+        static::assertSame('ab', $result->getContent());
+        static::assertSame([[0, 5000], [5000, 10000]], $windows);
+        static::assertTrue($result->hasNextBatch());
+        static::assertSame(10000, $result->getOffset());
+    }
+
+    public function testGenerateUsesOffsetPaginationWhenTheCriteriaIsSorted(): void
+    {
+        $productExport = $this->getProductExportEntity();
+        $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $productExport->setFileFormat(ProductExportEntity::FILE_FORMAT_CSV);
+        $productExport->setBodyTemplate('{{ product.id }}');
+
+        $context = $this->createSalesChannelContext();
+
+        $this->prepareGeneratorDependencies($context, '{{ product.id }}');
+        $this->eventDispatcher->addListener(
+            ProductExportProductCriteriaEvent::class,
+            static function (ProductExportProductCriteriaEvent $event): void {
+                $event->getCriteria()->addSorting(new FieldSorting('productNumber'));
+            }
+        );
+
+        $this->connection->expects($this->once())->method('delete');
+        $this->productExportValidator->expects($this->never())->method('validate');
+
+        $this->productRepository->expects($this->once())
+            ->method('search')
+            ->willReturnCallback(function (Criteria $criteria) use ($context): EntitySearchResult {
+                static::assertSame(3, $criteria->getOffset());
+                static::assertArrayNotHasKey('increment', $criteria->getFilters());
+
+                return $this->createProductSearchResult($this->createProduct('product-id'), $context);
+            });
+
+        $this->productExportRender->expects($this->once())->method('renderBody')->willReturn('product');
+        $this->seoUrlPlaceholderHandler->expects($this->once())->method('replace')->willReturnArgument(0);
+        $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
+
+        $result = $this->createGenerator()->generate($productExport, new ExportBehavior(false, false, true, false, false, 3));
+
+        static::assertNotNull($result);
+        static::assertTrue($result->hasNextBatch());
+        static::assertSame(4, $result->getOffset());
+    }
+
     public function testGeneratePopulatesSeoCategoryForExportedProducts(): void
     {
         // Populates seoCategory so feed templates can render the configured main category.
@@ -957,7 +1049,7 @@ class ProductExportGeneratorTest extends TestCase
         static::assertNull($product->getSeoCategory());
     }
 
-    private function createGenerator(): ProductExportGenerator
+    private function createGenerator(int $readBufferSize = 1): ProductExportGenerator
     {
         return new ProductExportGenerator(
             $this->productStreamBuilder,
@@ -969,7 +1061,7 @@ class ProductExportGeneratorTest extends TestCase
             $this->translator,
             $this->contextPersister,
             $this->connection,
-            1,
+            $readBufferSize,
             $this->seoUrlPlaceholderHandler,
             $this->twig,
             $this->productDefinition,

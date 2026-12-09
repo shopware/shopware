@@ -1,0 +1,169 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Content\ProductExport\Service;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\ProductExport\Service\ProductExportWindowIterator;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticSalesChannelRepository;
+
+/**
+ * @internal
+ */
+#[Package('inventory')]
+#[CoversClass(ProductExportWindowIterator::class)]
+class ProductExportWindowIteratorTest extends TestCase
+{
+    /**
+     * @var list<array{int|float|string|null, int|float|string|null}>
+     */
+    private array $windows = [];
+
+    public function testFetchSearchesTheFirstWindowSortedByAutoIncrement(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(10);
+        $product = $this->createProduct(7);
+
+        $iterator = $this->createIterator($criteria, [
+            function (Criteria $criteria) use ($product): SalesChannelProductCollection {
+                static::assertEquals([new FieldSorting('autoIncrement', FieldSorting::ASCENDING)], $criteria->getSorting());
+                static::assertSame(0, $criteria->getOffset());
+                static::assertSame(Criteria::TOTAL_COUNT_MODE_NONE, $criteria->getTotalCountMode());
+
+                return $this->recordWindow($criteria, [$product]);
+            },
+        ], offset: 0, lastAutoIncrement: 2500);
+
+        static::assertSame([$product], array_values($iterator->fetch()?->getElements() ?? []));
+        static::assertSame([[0, 1000]], $this->windows);
+        static::assertSame(1000, $iterator->getOffset());
+    }
+
+    public function testFetchSkipsEmptyWindows(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(10);
+        $product = $this->createProduct(1500);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, []),
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$product]),
+        ], offset: 0, lastAutoIncrement: 2500);
+
+        static::assertSame([$product], array_values($iterator->fetch()?->getElements() ?? []));
+        static::assertSame([[0, 1000], [1000, 2000]], $this->windows);
+        static::assertSame(2000, $iterator->getOffset());
+    }
+
+    public function testFetchContinuesInsideTheWindowWhenTheLimitIsReached(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(2);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(5), $this->createProduct(9)]),
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(12)]),
+        ], offset: 0, lastAutoIncrement: 900);
+
+        static::assertCount(2, $iterator->fetch() ?? []);
+        static::assertSame(9, $iterator->getOffset());
+
+        static::assertCount(1, $iterator->fetch() ?? []);
+        static::assertSame([[0, 1000], [9, 1009]], $this->windows);
+        static::assertSame(1009, $iterator->getOffset());
+    }
+
+    public function testFetchResumesFromTheOffset(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(10);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(50)]),
+        ], offset: 41, lastAutoIncrement: 100);
+
+        static::assertNotNull($iterator->fetch());
+        static::assertSame([[41, 1041]], $this->windows);
+    }
+
+    public function testFetchReturnsNullAfterTheLastAutoIncrementAndKeepsTheOffset(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(10);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, []),
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, []),
+        ], offset: 41, lastAutoIncrement: 1500);
+
+        static::assertNull($iterator->fetch());
+        static::assertSame([[41, 1041], [1041, 2041]], $this->windows);
+        static::assertSame(41, $iterator->getOffset());
+    }
+
+    public function testFetchDoesNotSearchWhenTheOffsetIsAtTheLastAutoIncrement(): void
+    {
+        $iterator = $this->createIterator(new Criteria(), [], offset: 100, lastAutoIncrement: 100);
+
+        static::assertNull($iterator->fetch());
+        static::assertSame([], $this->windows);
+    }
+
+    public function testFetchMovesToTheWindowEndWithoutLimit(): void
+    {
+        $iterator = $this->createIterator(new Criteria(), [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(3), $this->createProduct(4)]),
+        ], offset: 0, lastAutoIncrement: 500, windowSize: 300);
+
+        static::assertCount(2, $iterator->fetch() ?? []);
+        static::assertSame([[0, 300]], $this->windows);
+        static::assertSame(300, $iterator->getOffset());
+    }
+
+    /**
+     * @param list<callable(Criteria): SalesChannelProductCollection> $searches
+     */
+    private function createIterator(Criteria $criteria, array $searches, int $offset, int $lastAutoIncrement, int $windowSize = 1000): ProductExportWindowIterator
+    {
+        return new ProductExportWindowIterator(
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, $searches),
+            Generator::generateSalesChannelContext(),
+            $criteria,
+            $offset,
+            $lastAutoIncrement,
+            $windowSize,
+        );
+    }
+
+    /**
+     * @param list<SalesChannelProductEntity> $products
+     */
+    private function recordWindow(Criteria $criteria, array $products): SalesChannelProductCollection
+    {
+        $range = $criteria->getFilters()['increment'] ?? null;
+        static::assertInstanceOf(RangeFilter::class, $range);
+        static::assertSame('autoIncrement', $range->getField());
+
+        $this->windows[] = [$range->getParameter(RangeFilter::GT), $range->getParameter(RangeFilter::LTE)];
+
+        return new SalesChannelProductCollection($products);
+    }
+
+    private function createProduct(int $autoIncrement): SalesChannelProductEntity
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId(Uuid::randomHex());
+        $product->setAutoIncrement($autoIncrement);
+
+        return $product;
+    }
+}

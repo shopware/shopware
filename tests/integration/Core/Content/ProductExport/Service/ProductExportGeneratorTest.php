@@ -19,6 +19,7 @@ use Shopware\Core\Content\ProductExport\Service\ProductExportGenerator;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRenderer;
 use Shopware\Core\Content\ProductExport\Service\ProductExportValidator;
+use Shopware\Core\Content\ProductExport\Service\ProductExportWindowIterator;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Content\ProductExport\Struct\ProductExportResult;
 use Shopware\Core\Content\ProductStream\DataAbstractionLayer\ProductStreamIndexer;
@@ -382,6 +383,46 @@ class ProductExportGeneratorTest extends TestCase
     {
         yield 'included variants' => [true, ['variant-1', 'variant-2', 'stand-alone-1']];
         yield 'excluded variants' => [false, ['parent-1', 'stand-alone-1']];
+    }
+
+    public function testBatchExportFindsProductsBehindAutoIncrementGapsWiderThanAWindow(): void
+    {
+        $ids = new IdsCollection();
+        $keys = ['first', 'second', 'third'];
+        $salesChannelId = $this->getSalesChannelDomain()->getSalesChannelId();
+
+        static::getContainer()->get('product.repository')->create(array_map(
+            static fn (string $key): array => (new ProductBuilder($ids, $key))->price(10)->visibility($salesChannelId)->build(),
+            $keys
+        ), $this->context);
+
+        $connection = static::getContainer()->get(Connection::class);
+        $lastAutoIncrement = (int) $connection->fetchOne('SELECT MAX(`auto_increment`) FROM `product`');
+        foreach ($keys as $position => $key) {
+            $connection->executeStatement(
+                'UPDATE `product` SET `auto_increment` = :autoIncrement WHERE `id` = :id',
+                [
+                    'autoIncrement' => $lastAutoIncrement + ($position + 1) * 2 * ProductExportWindowIterator::WINDOW_SIZE,
+                    'id' => Uuid::fromHexToBytes($ids->get($key)),
+                ]
+            );
+        }
+
+        $productExportId = $this->createProductExportForProductStream($this->getProductStreamId(array_values($ids->getList($keys))), [
+            'headerTemplate' => '',
+            'bodyTemplate' => '{{ product.id }};',
+            'footerTemplate' => '',
+        ]);
+
+        $productExport = $this->repository->search($this->createProductExportCriteria($productExportId), $this->context)->getEntities()->first();
+        static::assertInstanceOf(ProductExportEntity::class, $productExport);
+
+        $result = $this->service->generate($productExport, new ExportBehavior(batchMode: true, generateHeader: false, generateFooter: false));
+
+        static::assertInstanceOf(ProductExportResult::class, $result);
+        preg_match_all('/[0-9a-f]{32}/', $result->getContent(), $exportedIds);
+        static::assertSame(array_values($ids->getList($keys)), $exportedIds[0]);
+        static::assertFalse($result->hasNextBatch());
     }
 
     public function testExportWithHeadlessSalesChannel(): void

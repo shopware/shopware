@@ -66,4 +66,33 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(currencySearch.mock.calls[0][0].getLimit()).toBe(500);
         expect(wrapper.vm.currenciesList).toHaveLength(1);
     });
+
+    /**
+     * The surcharge columns had no currency name when a currency had no translation in the Admin language.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1519
+     */
+    it('should name the surcharge columns with the translated currency name', async () => {
+        currencySearch.mockImplementationOnce(() =>
+            Promise.resolve([
+                {
+                    id: 'currencyId',
+                    name: null,
+                    translated: { name: 'Euro' },
+                    symbol: '€',
+                },
+            ]),
+        );
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        expect(wrapper.vm.currenciesList).toEqual([
+            {
+                id: 'currencyId',
+                name: 'Euro',
+                symbol: '€',
+            },
+        ]);
+    });
 });

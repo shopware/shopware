@@ -12,8 +12,9 @@ use Shopware\Core\Framework\App\ShopId\Fingerprint\AppUrl;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Integration\App\TestAppServer;
@@ -30,8 +31,9 @@ class ShopIdProviderTest extends TestCase
 {
     use AppSystemTestBehaviour;
     use ClockSensitiveTrait;
+    use DatabaseTransactionBehaviour;
     use EnvTestBehaviour;
-    use IntegrationTestBehaviour;
+    use KernelTestBehaviour;
 
     private ShopIdProvider $shopIdProvider;
 
@@ -154,8 +156,8 @@ class ShopIdProviderTest extends TestCase
 
         $expiresAt = new \DateTimeImmutable('2026-01-04 12:00:00');
         static::assertEquals([
-            new AppSecret('test', TestAppServer::APP_SECRET, $expiresAt, ['shopId' => $shopId]),
             new AppSecret('test', 'pending-secret', $expiresAt, ['shopId' => $shopId]),
+            new AppSecret('test', TestAppServer::APP_SECRET, $expiresAt, ['shopId' => $shopId]),
         ], $appSecretStore->find(ShopIdProvider::APP_SECRET_TYPE_RECOVERY, 'test'));
     }
 

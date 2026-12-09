@@ -267,6 +267,7 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
+
 ### Recover app registrations a shop copy took over
 
 When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.

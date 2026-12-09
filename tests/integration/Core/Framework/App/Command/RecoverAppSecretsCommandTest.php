@@ -11,7 +11,8 @@ use Shopware\Core\Framework\App\Recovery\AppSecret;
 use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Integration\App\TestAppServer;
 use Shopware\Tests\Integration\Core\Framework\App\GuzzleTestClientBehaviour;
@@ -25,8 +26,9 @@ use Symfony\Component\Console\Tester\CommandTester;
 class RecoverAppSecretsCommandTest extends TestCase
 {
     use AppSystemTestBehaviour;
+    use DatabaseTransactionBehaviour;
     use GuzzleTestClientBehaviour;
-    use IntegrationTestBehaviour;
+    use KernelTestBehaviour;
 
     private CommandTester $tester;
 

@@ -21,7 +21,7 @@ abstract class EntityTranslationDefinition extends EntityDefinition
     {
         $parentDefinition = parent::getParentDefinition();
         if ($parentDefinition === null) {
-            throw new \RuntimeException('Translation entity definitions always need a parent definition');
+            throw DataAbstractionLayerException::translationDefinitionParentMissing();
         }
 
         return $parentDefinition;
@@ -49,7 +49,7 @@ abstract class EntityTranslationDefinition extends EntityDefinition
 
     protected function getParentDefinitionClass(): string
     {
-        throw new \RuntimeException('`getParentDefinitionClass` not implemented');
+        throw DataAbstractionLayerException::translationDefinitionParentClassNotImplemented();
     }
 
     protected function getBaseFields(): array

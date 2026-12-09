@@ -141,6 +141,11 @@ class VatIdPatternProvider implements ResetInterface
      */
     public function getMemberStateOfCountry(string $countryId): ?string
     {
+        // An unset shop owner's country must not load the EU countries
+        if ($countryId === '') {
+            return null;
+        }
+
         $iso = array_search($countryId, $this->getEuCountryIds(), true);
 
         return $iso === false ? null : $iso;

@@ -4,6 +4,7 @@ namespace Shopware\Core\System\SalesChannel\Subscriber;
 
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeDefinition;
@@ -20,7 +21,6 @@ class SalesChannelTypeValidator implements EventSubscriberInterface
         Defaults::SALES_CHANNEL_TYPE_API => true,
         Defaults::SALES_CHANNEL_TYPE_STOREFRONT => true,
         Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON => true,
-        Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE => true,
     ];
 
     public static function getSubscribedEvents(): array
@@ -32,10 +32,17 @@ class SalesChannelTypeValidator implements EventSubscriberInterface
 
     public function preWriteValidateEvent(PreWriteValidationEvent $event): void
     {
+        $protectedTypeIds = self::PROTECTED_SALES_CHANNEL_TYPE_IDS;
+
+        // @deprecated tag:v6.8.0 - remove this if block, SwagAgenticCommerce protects its own sales channel type
+        if (!Feature::isActive('v6.8.0.0')) {
+            $protectedTypeIds[Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE] = true;
+        }
+
         foreach ($event->getDeletedPrimaryKeys(SalesChannelTypeDefinition::ENTITY_NAME) as $primaryKey) {
             $id = Uuid::fromBytesToHex($primaryKey['id']);
 
-            if (\array_key_exists($id, self::PROTECTED_SALES_CHANNEL_TYPE_IDS)) {
+            if (\array_key_exists($id, $protectedTypeIds)) {
                 $event->getExceptions()->add(new DefaultSalesChannelTypeCannotBeDeleted($id));
             }
         }

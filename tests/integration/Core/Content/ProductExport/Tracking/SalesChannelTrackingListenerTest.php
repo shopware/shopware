@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Content\ProductExport\Tracking;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Order\OrderCollection;
@@ -15,10 +16,12 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Migration\V6_7\Migration1773329152AddAgenticAiSalesChannelType;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Integration\Builder\Customer\CustomerBuilder;
 use Shopware\Core\Test\Integration\Builder\Order\OrderBuilder;
@@ -64,6 +67,11 @@ class SalesChannelTrackingListenerTest extends TestCase
 
     protected function setUp(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        // The 6.8 migrations remove the type from shops without Agentic Commerce sales channels.
+        (new Migration1773329152AddAgenticAiSalesChannelType())->update(static::getContainer()->get(Connection::class));
+
         $this->context = Context::createDefaultContext();
         $this->orderRepository = static::getContainer()->get('order.repository');
         $this->customerRepository = static::getContainer()->get('customer.repository');

@@ -5,7 +5,6 @@ namespace Shopware\Tests\Migration\Core\V6_7;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -43,14 +42,14 @@ class Migration1773329152AddAgenticAiSalesChannelTypeTest extends TestCase
             1,
             (int) $this->connection->fetchOne(
                 'SELECT COUNT(*) FROM `sales_channel_type` WHERE `id` = :id',
-                ['id' => Uuid::fromHexToBytes(Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE)]
+                ['id' => Uuid::fromHexToBytes(Migration1773329152AddAgenticAiSalesChannelType::SALES_CHANNEL_TYPE_ID)]
             )
         );
     }
 
     public function testUpdateInsertsTypeAndTranslations(): void
     {
-        $id = Uuid::fromHexToBytes(Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE);
+        $id = Uuid::fromHexToBytes(Migration1773329152AddAgenticAiSalesChannelType::SALES_CHANNEL_TYPE_ID);
 
         $this->connection->executeStatement(
             'DELETE FROM `sales_channel` WHERE `type_id` = :id',

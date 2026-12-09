@@ -5,10 +5,10 @@ namespace Shopware\Tests\Migration\Core\V6_7;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Migration\V6_7\Migration1773329152AddAgenticAiSalesChannelType;
 use Shopware\Core\Migration\V6_7\Migration1773826242RenameAgenticCommerceSalesChannelType;
 use Shopware\Tests\Migration\MigrationTestTrait;
 
@@ -35,7 +35,7 @@ class Migration1773826242RenameAgenticCommerceSalesChannelTypeTest extends TestC
 
     public function testMigrationRenamesAgenticCommerceTranslations(): void
     {
-        $salesChannelTypeId = Uuid::fromHexToBytes(Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE);
+        $salesChannelTypeId = Uuid::fromHexToBytes(Migration1773329152AddAgenticAiSalesChannelType::SALES_CHANNEL_TYPE_ID);
 
         $existingTranslations = $this->connection->fetchAllAssociative(
             'SELECT sctt.language_id, loc.code

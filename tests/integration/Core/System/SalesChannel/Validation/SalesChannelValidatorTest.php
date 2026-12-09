@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Migration\V6_7\Migration1773329152AddAgenticAiSalesChannelType;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelCurrency\SalesChannelCurrencyDefinition;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelLanguage\SalesChannelLanguageDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
@@ -500,6 +501,7 @@ class SalesChannelValidatorTest extends TestCase
         $id = Uuid::randomHex();
         $data = $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM);
         $data['typeId'] = Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE;
+        $this->ensureAgenticCommerceSalesChannelType();
 
         $this->expectExceptionObject(new WriteConstraintViolationException(
             new ConstraintViolationList([
@@ -530,6 +532,7 @@ class SalesChannelValidatorTest extends TestCase
         $id = Uuid::randomHex();
         $data = $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
         $data['typeId'] = Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE;
+        $this->ensureAgenticCommerceSalesChannelType();
 
         $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext());
 
@@ -599,6 +602,9 @@ class SalesChannelValidatorTest extends TestCase
         $data = $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
         $data['typeId'] = $typeId;
         $data['currencies'] = [];
+        if ($typeId === Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE) {
+            $this->ensureAgenticCommerceSalesChannelType();
+        }
 
         $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext());
 
@@ -732,5 +738,13 @@ class SalesChannelValidatorTest extends TestCase
     private function getSalesChannelCurrencyRepository(): EntityRepository
     {
         return static::getContainer()->get('sales_channel_currency.repository');
+    }
+
+    /**
+     * The 6.8 migrations remove the type from shops without Agentic Commerce sales channels.
+     */
+    private function ensureAgenticCommerceSalesChannelType(): void
+    {
+        (new Migration1773329152AddAgenticAiSalesChannelType())->update(static::getContainer()->get(Connection::class));
     }
 }

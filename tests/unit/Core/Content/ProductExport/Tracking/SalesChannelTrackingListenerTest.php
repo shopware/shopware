@@ -23,6 +23,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEvents;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -40,6 +41,7 @@ use Symfony\Contracts\Cache\TagAwareCacheInterface;
  */
 #[Package('discovery')]
 #[CoversClass(SalesChannelTrackingListener::class)]
+#[DisabledFeatures(['v6.8.0.0'])]
 class SalesChannelTrackingListenerTest extends TestCase
 {
     public function testGetSubscribedEvents(): void

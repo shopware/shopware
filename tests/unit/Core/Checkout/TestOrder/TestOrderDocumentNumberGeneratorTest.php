@@ -21,7 +21,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 /**
  * @internal
  */
-#[Package('after-sales')]
+#[Package('checkout')]
 #[CoversClass(TestOrderDocumentNumberGenerator::class)]
 class TestOrderDocumentNumberGeneratorTest extends TestCase
 {

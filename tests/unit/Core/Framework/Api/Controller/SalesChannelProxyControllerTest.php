@@ -31,6 +31,7 @@ use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -77,13 +78,41 @@ class SalesChannelProxyControllerTest extends TestCase
         );
     }
 
-    public function testATestOrderReachesTheOrderRouteInTestMode(): void
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('toggleOnProvider')]
+    public function testATestOrderReachesTheOrderRouteInTestMode(array $payload): void
     {
         $this->contextService->expects($this->once())->method('get')->willReturn($this->salesChannelContext);
 
-        $testMode = $this->placeOrder(['testOrder' => true], $this->adminContext(['order:create:test']));
+        $testMode = $this->placeOrder($payload, $this->adminContext(['order:create:test']));
 
         static::assertTrue($testMode);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function toggleOnProvider(): iterable
+    {
+        yield 'toggle switched on' => [['testOrder' => true]];
+        yield 'toggle switched on as a form value' => [['testOrder' => '1']];
+    }
+
+    public function testAToggleThatIsNoBooleanIsRejectedBeforeAnythingHappens(): void
+    {
+        $this->contextService->expects($this->never())->method('get');
+        $this->orderRoute->expects($this->never())->method('order');
+
+        $this->expectException(BadRequestException::class);
+
+        $this->controller->proxyCreateOrder(
+            TestDefaults::SALES_CHANNEL,
+            new Request(request: ['testOrder' => 'maybe']),
+            $this->adminContext(['order:create:test']),
+            new RequestDataBag(['testOrder' => 'maybe']),
+        );
     }
 
     public function testATestOrderWithoutPrivilegeIsRejectedBeforeAnythingHappens(): void
@@ -123,7 +152,7 @@ class SalesChannelProxyControllerTest extends TestCase
     {
         yield 'no toggle' => [[]];
         yield 'toggle switched off' => [['testOrder' => false]];
-        yield 'toggle that is no JSON boolean' => [['testOrder' => 'true']];
+        yield 'toggle switched off as a form value' => [['testOrder' => '0']];
     }
 
     /**

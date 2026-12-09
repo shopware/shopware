@@ -117,7 +117,8 @@ class SalesChannelProxyController extends AbstractController
     )]
     public function proxyCreateOrder(string $salesChannelId, Request $request, Context $context, RequestDataBag $data): Response
     {
-        $testOrder = $request->request->get('testOrder') === true;
+        // fails with 400 for a value that is no boolean, so a malformed toggle cannot place a live order
+        $testOrder = $request->request->getBoolean('testOrder');
 
         if ($testOrder && !$context->isAllowed(self::CREATE_TEST_ORDER_PRIVILEGE)) {
             throw ApiException::missingPrivileges([self::CREATE_TEST_ORDER_PRIVILEGE]);

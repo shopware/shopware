@@ -32,7 +32,6 @@ use Shopware\Core\Framework\Script\Debugging\ScriptTraces;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Random;
-use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\PlatformRequest;
@@ -937,7 +936,6 @@ class AuthControllerTest extends TestCase
         $hashId = Uuid::randomHex();
 
         $hasher = static::getContainer()->get('shopware.recovery_token_hasher.customer');
-        static::assertInstanceOf(RecoveryTokenHasher::class, $hasher);
 
         static::getContainer()->get('customer_recovery.repository')->create([
             [

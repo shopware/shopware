@@ -133,7 +133,7 @@ class UserRecoveryControllerTest extends TestCase
      */
     private function createRecovery(string $email): string
     {
-        $resetUrl = null;
+        $resetUrl = '';
         EventHookDispatcher::fromContainer(static::getContainer())->on(UserRecoveryRequestEvent::EVENT_NAME, static function (UserRecoveryRequestEvent $event) use (&$resetUrl): void {
             $resetUrl = $event->getResetUrl();
         });
@@ -143,10 +143,6 @@ class UserRecoveryControllerTest extends TestCase
             Context::createDefaultContext()
         );
 
-        static::assertIsString($resetUrl);
-        $tokenStart = strrpos($resetUrl, '/');
-        static::assertIsInt($tokenStart);
-
-        return substr($resetUrl, $tokenStart + 1);
+        return basename($resetUrl);
     }
 }

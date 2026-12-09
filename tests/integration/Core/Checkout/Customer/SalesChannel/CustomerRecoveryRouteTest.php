@@ -13,7 +13,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Random;
-use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
@@ -44,7 +43,6 @@ class CustomerRecoveryRouteTest extends TestCase
         $this->hashId = Uuid::randomHex();
 
         $hasher = static::getContainer()->get('shopware.recovery_token_hasher.customer');
-        static::assertInstanceOf(RecoveryTokenHasher::class, $hasher);
 
         static::getContainer()->get('customer_recovery.repository')->create([
             [

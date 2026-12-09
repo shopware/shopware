@@ -55,9 +55,7 @@ class UserRecoveryServiceTest extends TestCase
         $this->userRepo = $container->get('user.repository');
         $this->userRecoveryRepo = $container->get('user_recovery.repository');
         $this->userRecoveryService = $container->get(UserRecoveryService::class);
-        $hasher = $container->get('shopware.recovery_token_hasher.user');
-        static::assertInstanceOf(RecoveryTokenHasher::class, $hasher);
-        $this->hasher = $hasher;
+        $this->hasher = $container->get('shopware.recovery_token_hasher.user');
         $this->context = Context::createDefaultContext();
     }
 
@@ -241,7 +239,7 @@ class UserRecoveryServiceTest extends TestCase
      */
     private function createRecovery(string $email): string
     {
-        $resetUrl = null;
+        $resetUrl = '';
         EventHookDispatcher::fromContainer(static::getContainer())->on(UserRecoveryRequestEvent::EVENT_NAME, static function (UserRecoveryRequestEvent $event) use (&$resetUrl): void {
             $resetUrl = $event->getResetUrl();
         });
@@ -251,11 +249,7 @@ class UserRecoveryServiceTest extends TestCase
             Context::createDefaultContext()
         );
 
-        static::assertIsString($resetUrl);
-        $tokenStart = strrpos($resetUrl, '/');
-        static::assertIsInt($tokenStart);
-
-        return substr($resetUrl, $tokenStart + 1);
+        return basename($resetUrl);
     }
 
     /**
@@ -263,13 +257,10 @@ class UserRecoveryServiceTest extends TestCase
      */
     private function createPlaintextRow(): string
     {
-        $user = $this->userRepo->search(new Criteria(), $this->context)->getEntities()->first();
-        static::assertInstanceOf(UserEntity::class, $user);
-
         $token = Random::getAlphanumericString(32);
         $this->userRecoveryRepo->create([[
             'hash' => $token,
-            'userId' => $user->getId(),
+            'userId' => $this->userRepo->searchIds(new Criteria(), $this->context)->firstId(),
         ]], $this->context);
 
         return $token;

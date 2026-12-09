@@ -104,7 +104,9 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function has($key): bool
     {
-        return \array_key_exists($key, $this->elements);
+        // PHP 8.5 deprecates null as a key for array_key_exists(), it was treated as '' before.
+        // @see https://github.com/shopware/shopware/issues/23897
+        return \array_key_exists($key ?? '', $this->elements);
     }
 
     /**
@@ -294,6 +296,7 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
 
         foreach ($options as $value) {
             if ($hasNecessaryInterface && \is_array($value)) {
+                /** @var TElement&AssignArrayInterface $value */
                 $value = (clone $baseObject)->assignRecursive($value);
             }
 

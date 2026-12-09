@@ -1,7 +1,7 @@
 {
   "type": "module",
   "dependencies": {
-    "@shopware-ag/gh-project-automation": "1.22.0"
+    "@shopware-ag/gh-project-automation": "1.22.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -11,7 +11,8 @@
     "prettier": "3.6.2",
     "prettier-plugin-multiline-arrays": "3.0.6",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.56.1"
+    "typescript-eslint": "8.56.1",
+    "yaml": "2.9.1"
   },
   "overrides": {
     "axios": "1.20.0",

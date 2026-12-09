@@ -86,6 +86,7 @@ describe('user detail permissions', () => {
                     loginService: {},
                     mediaDefaultFolderService: {},
                     userValidationService: {},
+                    userVerificationService: {},
                 },
                 mocks: {
                     $route: {

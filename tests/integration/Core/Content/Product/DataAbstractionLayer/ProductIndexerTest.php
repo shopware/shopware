@@ -96,8 +96,6 @@ class ProductIndexerTest extends TestCase
         static::assertContains(ProductIndexer::CHILD_COUNT_UPDATER, $message->getSkip());
         $this->messageBus->dispatch($message);
 
-        $this->runWorker();
-
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 

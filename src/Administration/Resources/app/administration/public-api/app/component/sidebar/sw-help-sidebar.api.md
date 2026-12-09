@@ -47,6 +47,9 @@ blocks
       sw_help_sidebar_support_documentation  [private]
       sw_help_sidebar_support_placeholder  [private]
 
+position-ids
+  sw-help-sidebar__navigation  componentSection  host=sw-extension-component-section  block=sw_help_sidebar  [public]
+
 refs
   container  -> div  block=sw_help_sidebar  [private]
 ```

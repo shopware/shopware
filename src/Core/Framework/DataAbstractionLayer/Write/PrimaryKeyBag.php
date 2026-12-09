@@ -29,6 +29,9 @@ class PrimaryKeyBag
         $this->primaryKeys[$definition->getEntityName()][$key] = $primaryKey;
     }
 
+    /**
+     * @return array<string, array<array<string>>>
+     */
     public function getPrimaryKeys(): array
     {
         return $this->primaryKeys;

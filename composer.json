@@ -193,7 +193,7 @@
         "ext-xmlwriter": "*",
         "bamarni/composer-bin-plugin": "^1.8.2",
         "doctrine/sql-formatter": "^1.5.4",
-        "dominikb/composer-license-checker": "^2.5",
+        "dominikb/composer-license-checker": "^3.0",
         "ergebnis/phpunit-slow-test-detector": "^2.4",
         "friendsofphp/php-cs-fixer": "3.95.15",
         "league/flysystem-async-aws-s3": "^3.29.0",

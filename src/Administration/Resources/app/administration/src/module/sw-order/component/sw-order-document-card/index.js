@@ -480,11 +480,22 @@ export default {
         },
 
         getDocumentFileFormats(document) {
-            const v2Formats = (document.documentFiles ?? []).map((documentFile) => documentFile.documentFormat);
+            const documentFiles = document.documentFiles ?? [];
+            const v2Formats = documentFiles.map((documentFile) => documentFile.documentFormat);
+            const v2MediaIds = documentFiles.map((documentFile) => documentFile.mediaId).filter((mediaId) => mediaId);
+
             const legacyFormats = [
-                document.documentMediaFile?.fileExtension,
-                document.documentA11yMediaFile?.fileExtension,
-            ].filter((fileType) => fileType);
+                {
+                    mediaId: document.documentMediaFileId ?? document.documentMediaFile?.id,
+                    fileType: document.documentMediaFile?.fileExtension,
+                },
+                {
+                    mediaId: document.documentA11yMediaFileId ?? document.documentA11yMediaFile?.id,
+                    fileType: document.documentA11yMediaFile?.fileExtension,
+                },
+            ]
+                .filter(({ mediaId, fileType }) => fileType && !v2MediaIds.includes(mediaId))
+                .map(({ fileType }) => fileType);
 
             return [...new Set([...v2Formats, ...legacyFormats])];
         },

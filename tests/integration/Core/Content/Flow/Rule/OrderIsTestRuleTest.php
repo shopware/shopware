@@ -22,7 +22,7 @@ class OrderIsTestRuleTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
-    public function testARuleOnTestOrdersCanBeSaved(): void
+    public function testASavedConditionKeepsItsValue(): void
     {
         $ruleId = Uuid::randomHex();
         $context = Context::createDefaultContext();
@@ -30,15 +30,15 @@ class OrderIsTestRuleTest extends TestCase
 
         $ruleRepository->create([[
             'id' => $ruleId,
-            'name' => 'Test orders',
+            'name' => 'Live orders',
             'priority' => 1,
-            'conditions' => [['type' => OrderIsTestRule::RULE_NAME, 'value' => ['isTest' => true]]],
+            'conditions' => [['type' => OrderIsTestRule::RULE_NAME, 'value' => ['isTest' => false]]],
         ]], $context);
 
         $rule = $ruleRepository->search(new Criteria([$ruleId]), $context)->getEntities()->first();
 
         static::assertInstanceOf(RuleEntity::class, $rule);
         static::assertFalse($rule->isInvalid());
-        static::assertEquals(new AndRule([new OrderIsTestRule()]), $rule->getPayload());
+        static::assertEquals(new AndRule([new OrderIsTestRule(false)]), $rule->getPayload());
     }
 }

@@ -243,7 +243,7 @@ class PromotionRedemptionUpdater implements EventSubscriberInterface
 
         // A test order redeems nothing. All orders of a promotion are counted from the covering index
         // idx.order_line_item.promotion_redemption alone, and its test orders, found through idx.order.is_test, are subtracted:
-        // looking up the order of every redemption makes the recount about three times slower.
+        // looking up the order of every redemption makes the recount three to five times slower.
         // Test and live orders are disjoint, and one statement reads both counts from the same snapshot.
         $sql = <<<'SQL'
             SELECT LOWER(HEX(redemptions.promotion_id)) as promotion_id, SUM(redemptions.total) as total

@@ -274,14 +274,22 @@ If a database trigger, a binlog based replication or a CDC pipeline observes the
 
 ### Orders know whether they are test orders
 
-Orders have a new field `isTest`, which only the system scope can write: the Admin API, the Sync API and imports cannot change it in either direction.
+Orders have a new field `isTest`, which only the system scope can write: the Admin API and the Sync API cannot change it in either direction.
 `OrderConverter::convertToOrder()` adds `isTest: true` while the sales channel context has the state `Shopware\Core\Checkout\TestOrder\CheckoutTestMode::STATE` (`test-mode`); live orders carry no `isTest` key.
 Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
 `OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
 `PaymentProcessor::pay()` does the same while the payment handler runs, so handlers that start after the order was placed see the order's mode too.
 Payment handlers read `isTest` from the transaction's order, and before the order exists from the state.
-Plugins with their own document renderers get test document numbers from `Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator::generate()`.
-The new flow rule `orderIsTest` (`OrderIsTestRule`) checks the flag, and mails whose template data contains a test order get the subject prefix `[TEST] `.
+Test orders leave stock and product sales untouched.
+Extensions that change stock or sales themselves, for example on `CheckoutOrderPlacedEvent`, should skip orders with `isTest`.
+Test orders don't count as promotion redemptions.
+Extensions that count redemptions themselves should skip orders with `isTest`.
+Test orders are left out of a customer's `orderCount`, `orderTotalAmount` and `lastOrderDate`, the dashboard statistics, the order telemetry metrics and the usage data.
+Extensions that keep their own order statistics should skip orders with `isTest`.
+Documents of test orders take their numbers from `Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator::generate()` instead of a document number range.
+Document renderers of plugins have to call it themselves when `$order->isTest()` is true; otherwise they still draw from the number range.
+Mails whose template data has a test order under the key `order` get the subject prefix `[TEST] `.
+The new flow rule `orderIsTest` (`Shopware\Core\Content\Flow\Rule\OrderIsTestRule`) matches orders by their `isTest` flag.
 
 ### Cache values are read in the format they were written
 
@@ -428,7 +436,8 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 While a checkout runs in test mode, the sales channel context in the payment validation, checkout gateway, context gateway and tax provider payloads contains `"testMode": true`, and so does the token for app requests from the Storefront.
 Both are absent in live checkouts.
-They describe the visitor's session, so once the order exists, `order.isTest` in the payment payloads tells, also on pages after the order, such as paying a placed order again.
+They describe the visitor's session, which can differ from the order.
+Once the order exists, read `order.isTest` instead, for example from the payment payloads, also on pages after the order, such as when a placed order is paid again.
 
 ### Subscription IDs in the payment payload
 
@@ -593,7 +602,11 @@ The generator no longer calls them, because its sync requests queue the indexing
 
 The `saveOrder` action of the `swOrder` store sends the new `testOrder` flag next to `sendOrderConfirmationMail`.
 Extensions that replace `saveOrder` have to pass both on, otherwise a test order is created as a live order.
-The document modals no longer reserve a number from the number range for test orders, the backend derives a `TEST-` number instead.
+The document modals of the order module no longer reserve a number from the document number ranges for test orders.
+A document settings modal that extends `sw-order-document-settings-modal` and reserves a number itself should skip that while the new computed property `isTestOrder` is true, since a reserved number replaces the `TEST-` number.
+The order list, the order detail and a customer's order tab mark test orders in the new blocks `sw_order_list_grid_label_test_order`, `sw_order_detail_header_label_test_order`, `sw_order_detail_content_test_order_alert`, `sw_order_detail_content_test_order_stamp` and `sw_customer_detail_order_card_grid_columns_number_test_order_label`.
+Overrides that replace `sw_order_list_grid_columns_order_number`, `sw_order_detail_header_title` or `sw_customer_detail_order_card_grid_columns_number` have to keep the new block inside them, otherwise test orders lose their mark there.
+In `sw-order-detail`, the content of the card view now sits in the new element `.sw-order-detail__content`.
 
 ### Selects open from the keyboard instead of on focus
 
@@ -732,7 +745,7 @@ JavaScript that sets its own focus after opening a modal or offcanvas keeps work
 ### Test session bar
 
 The new routes `POST /test-session/start` (`frontend.test-session.start`) and `POST /test-session/end` (`frontend.test-session.end`) start and end a test session; both stay reachable in maintenance mode.
-A customer's logout ends the test session too, a guest's logout after checkout does not.
+A customer's logout ends the test session too, a guest's logout does not.
 A confirm page rendered before the test session started or ended, for example in another tab, places no order: the order fails with the cart hash mismatch, and the confirm page reloads in the current mode.
 The storefront session carries the test session; the plain cookie `sw-test-session` only tells JavaScript on cached pages to show the test session bar.
 The bar is rendered in the new block `base_test_session_bar` of `base.html.twig` and shown by the new plugin `TestSessionBar`; its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.

@@ -195,9 +195,9 @@ class CartOrderRoute extends AbstractCartOrderRoute
         $this->addCustomerComment($calculatedCart, $data);
         $this->addAffiliateTracking($calculatedCart, $data);
 
-        Profiler::trace('checkout-order::pre-payment', fn () => $this->paymentProcessor->validate($calculatedCart, $data, $context));
+        Profiler::trace('checkout-order::pre-payment', fn (): ?\Shopware\Core\Framework\Struct\Struct => $this->paymentProcessor->validate($calculatedCart, $data, $context));
 
-        $orderId = Profiler::trace('checkout-order::order-persist', fn () => $this->orderPersister->persist($calculatedCart, $context));
+        $orderId = Profiler::trace('checkout-order::order-persist', fn (): string => $this->orderPersister->persist($calculatedCart, $context));
 
         return new OrderPlaceResult($orderId);
     }

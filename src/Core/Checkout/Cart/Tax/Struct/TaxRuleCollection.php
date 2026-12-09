@@ -66,7 +66,7 @@ class TaxRuleCollection extends Collection
 
     public function highestRate(): ?TaxRule
     {
-        return $this->reduce(static fn (?TaxRule $result, TaxRule $item) => $result === null || $item->getTaxRate() > $result->getTaxRate() ? $item : $result);
+        return $this->reduce(static fn (?TaxRule $result, TaxRule $item): ?\Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule => $result === null || $item->getTaxRate() > $result->getTaxRate() ? $item : $result);
     }
 
     public function getApiAlias(): string

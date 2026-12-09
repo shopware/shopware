@@ -556,7 +556,8 @@ The generator no longer calls them, because its sync requests queue the indexing
 
 ### Test orders in the order module
 
-The document modals no longer reserve a number from the number range for test orders, the backend derives a `TEST-` number instead.
+The document modals of the order module no longer reserve a number from the document number ranges for test orders.
+A document settings modal that extends `sw-order-document-settings-modal` and reserves a number itself should skip that while the new computed property `isTestOrder` is true, since a reserved number replaces the `TEST-` number.
 
 ### Selects open from the keyboard instead of on focus
 

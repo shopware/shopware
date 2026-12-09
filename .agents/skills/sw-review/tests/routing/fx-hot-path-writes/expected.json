@@ -1,0 +1,17 @@
+{
+  "$comment": "Guide fixture hot-path-writes/catch: an unconditional UPDATE added to CheapestPriceUpdater::update(), with an integration test. platform-scope and bc-php are always on for PHP changes.",
+  "signals": [
+    "php_src",
+    "tests_changed"
+  ],
+  "not_signals": [
+    "migration",
+    "scheduled_task"
+  ],
+  "guides": [
+    "bc-php",
+    "hot-path-writes",
+    "platform-scope",
+    "tests-for-behavior-change"
+  ]
+}

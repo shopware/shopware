@@ -59,4 +59,9 @@ blocks
     sw_settings_search_search_index_rebuild_progress  [private]
       sw_settings_search_search_index_rebuild_progress_bar  [private]
       sw_settings_search_search_index_rebuild_progress_text  [deprecated tag:v6.8.0] [private]
+
+position-ids
+  sw-settings-search-search-index  card  host=mt-card  block=sw_settings_search_search_index  [public]
+  sw-settings-search-search-index__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_index  [public]
+  sw-settings-search-search-index__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_index  [public]
 ```

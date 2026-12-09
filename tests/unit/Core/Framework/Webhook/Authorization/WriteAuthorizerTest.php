@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Webhook\Authorization;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -50,8 +52,13 @@ class WriteAuthorizerTest extends TestCase
 
     private RowLoader $rowLoader;
 
+    private Connection $connection;
+
     protected function setUp(): void
     {
+        $this->connection = static::createStub(Connection::class);
+        $this->connection->method('fetchFirstColumn')->willReturn([]);
+
         $this->rowLoader = static::createStub(RowLoader::class);
         $this->rowLoader->method('load')->willReturn([]);
 
@@ -93,6 +100,35 @@ class WriteAuthorizerTest extends TestCase
         $this->storeWebhook($update, IdentityType::App, Uuid::randomHex());
 
         $this->assertViolation($this->authorize([$update], $this->userContext(Uuid::randomHex(), isAdmin: true)), WebhookException::APP_WEBHOOK_NOT_MODIFIABLE);
+    }
+
+    public function testSwitchingOnAWebhookAnOperatorSwitchedOffNeedsAnAdminUserWhoMayMaintainPlugins(): void
+    {
+        $update = $this->updateWebhook(['active' => 1]);
+        $this->storeWebhook($update, IdentityType::User, self::USER_ID);
+        $webhookId = Uuid::fromBytesToHex($update->getPrimaryKey()['id']);
+        $this->connection = $this->createMock(Connection::class);
+        $this->connection->expects($this->once())->method('fetchFirstColumn')->willReturn([$webhookId]);
+
+        $privileged = new AdminApiSource(self::USER_ID);
+        $privileged->setPermissions(['system.plugin_maintain']);
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', function () use ($update, $privileged): void {
+            $this->assertViolation($this->authorize([$update]), WebhookException::WEBHOOK_OPERATOR_DISABLED);
+            static::assertSame([], $this->authorize([$update], new Context($privileged)));
+        });
+    }
+
+    public function testSwitchingOnIsNotCheckedAgainstTheHealthRecordsWithTheFlagOff(): void
+    {
+        $update = $this->updateWebhook(['active' => 1]);
+        $this->storeWebhook($update, IdentityType::User, self::USER_ID);
+        $this->connection = $this->createMock(Connection::class);
+        $this->connection->expects($this->never())->method('fetchFirstColumn');
+
+        Feature::withFeatureDisabled('WEBHOOKS_REWORK', function () use ($update): void {
+            static::assertSame([], $this->authorize([$update]));
+        });
     }
 
     public function testOnlyTheOwningUserMayModify(): void
@@ -371,7 +407,7 @@ class WriteAuthorizerTest extends TestCase
      */
     private function authorize(array $commands, ?Context $context = null): array
     {
-        return (new WriteAuthorizer($this->validator, $this->aclRoleLoader, new WriteOutcome($this->rowLoader)))
+        return (new WriteAuthorizer($this->validator, $this->aclRoleLoader, new WriteOutcome($this->rowLoader), $this->connection))
             ->getViolations($commands, $context ?? $this->userContext(self::USER_ID));
     }
 

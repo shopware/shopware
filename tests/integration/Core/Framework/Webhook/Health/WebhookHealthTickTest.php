@@ -4,17 +4,30 @@ namespace Shopware\Tests\Integration\Core\Framework\Webhook\Health;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\App\AppEntity;
+use Shopware\Core\Framework\App\Event\AppActivatedEvent;
+use Shopware\Core\Framework\App\Event\AppDeactivatedEvent;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
+use Shopware\Core\Framework\Webhook\Health\DisabledOrigin;
 use Shopware\Core\Framework\Webhook\Health\EndpointState;
 use Shopware\Core\Framework\Webhook\Health\ErrorClassification;
+use Shopware\Core\Framework\Webhook\Health\HealthConfig;
+use Shopware\Core\Framework\Webhook\Health\WebhookDispatchDecision;
 use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
 use Shopware\Core\Framework\Webhook\Outbox\WebhookOutboxStore;
 use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
@@ -31,6 +44,8 @@ class WebhookHealthTickTest extends TestCase
 
     private WebhookHealthService $service;
 
+    private EventDispatcherInterface $eventDispatcher;
+
     private IdsCollection $ids;
 
     private WebhookOutboxStore $outboxStore;
@@ -46,6 +61,7 @@ class WebhookHealthTickTest extends TestCase
         $this->connection = static::getContainer()->get(Connection::class);
         $this->service = static::getContainer()->get(WebhookHealthService::class);
         $this->outboxStore = static::getContainer()->get(WebhookOutboxStore::class);
+        $this->eventDispatcher = static::getContainer()->get('event_dispatcher');
     }
 
     public function testTickReleasesTheOldestHeldRowWhenTheCooldownHasElapsed(): void
@@ -434,6 +450,142 @@ class WebhookHealthTickTest extends TestCase
         static::assertNotNull($this->fetchHealthColumn('wh-idle', 'suspended_since'));
     }
 
+    public function testTickRetiresASuspendedWebhookPastTheBoundAndDropsItsWholeBacklog(): void
+    {
+        $this->seedWebhook('wh-old', active: false, errorCount: 3);
+        $this->seedHealth('wh-old', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-8 days'));
+        $this->createDelivery('evt-held', 'wh-old', WebhookEventLogDefinition::STATUS_PAUSED);
+        $this->createDelivery('evt-running', 'wh-old', WebhookEventLogDefinition::STATUS_RUNNING, previousAttempts: 1, lastAttemptAt: self::storageTime('now'));
+
+        $this->seedWebhook('wh-young', active: false, errorCount: 3);
+        $this->seedHealth('wh-young', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-6 days'));
+
+        $this->service->tick();
+
+        $this->assertState('wh-old', EndpointState::Disabled);
+        static::assertSame(DisabledOrigin::Escalation->value, $this->fetchHealthColumn('wh-old', 'disabled_origin'));
+        static::assertNotNull($this->fetchHealthColumn('wh-old', 'disabled_since'));
+        static::assertNull($this->fetchHealthColumn('wh-old', 'cooldown_until'), 'cooldown must be cleared');
+        static::assertFalse($this->fetchActive('wh-old'));
+
+        foreach (['evt-held', 'evt-running'] as $eventKey) {
+            $this->assertDeliveryDeleted($eventKey);
+            $this->assertEventLogStatus($eventKey, WebhookEventLogDefinition::STATUS_FAILED);
+            $this->assertFailureReason($eventKey, WebhookOutboxStore::DROP_REASON_DISABLED);
+        }
+
+        $this->assertState('wh-young', EndpointState::Suspended);
+        static::assertNull($this->fetchHealthColumn('wh-young', 'disabled_since'));
+    }
+
+    public function testTickRetiresAWebhookPastTheBoundBeforeItsDueTrialIsReleased(): void
+    {
+        $this->seedWebhook('wh-old', active: false, errorCount: 3);
+        $this->seedHealth('wh-old', EndpointState::Suspended, cooldownUntil: self::storageTime('-1 hour'), cnf: 3, suspendedSince: self::storageTime('-8 days'));
+        $this->createDelivery('evt-held', 'wh-old', WebhookEventLogDefinition::STATUS_PAUSED);
+
+        $store = new class($this->connection, new MockClock()) extends WebhookOutboxStore {
+            /**
+             * @var list<string>
+             */
+            public array $released = [];
+
+            public function releaseOneTrial(string $webhookId): ?int
+            {
+                $this->released[] = $webhookId;
+
+                return parent::releaseOneTrial($webhookId);
+            }
+        };
+
+        $this->serviceWith($store)->tick();
+
+        $this->assertState('wh-old', EndpointState::Disabled);
+        static::assertNotContains($this->ids->get('wh-old'), $store->released, 'a webhook past the bound gets no trial released');
+        $this->assertDeliveryDeleted('evt-held');
+        $this->assertFailureReason('evt-held', WebhookOutboxStore::DROP_REASON_DISABLED);
+    }
+
+    public function testTickRetiresASuspendedWebhookAlsoDroppingADeliveryRowWhoseEventIsFinished(): void
+    {
+        $this->seedWebhook('wh-old', active: false, errorCount: 3);
+        $this->seedHealth('wh-old', EndpointState::Suspended, cooldownUntil: self::storageTime('-1 hour'), cnf: 3, suspendedSince: self::storageTime('-8 days'));
+        $this->createDelivery('evt-done', 'wh-old', WebhookEventLogDefinition::STATUS_QUEUED);
+        $this->connection->executeStatement(
+            'UPDATE webhook_event_log SET delivery_status = :status WHERE id = :id',
+            ['status' => WebhookEventLogDefinition::STATUS_SUCCESS, 'id' => $this->ids->getBytes('evt-done')]
+        );
+
+        $this->service->tick();
+
+        $this->assertState('wh-old', EndpointState::Disabled);
+        $this->assertDeliveryDeleted('evt-done');
+        $this->assertEventLogStatus('evt-done', WebhookEventLogDefinition::STATUS_SUCCESS);
+    }
+
+    public function testRetirementSweepSkipsWebhooksOfDeactivatedApps(): void
+    {
+        $appId = $this->createApp('SwagSkipApp', active: false);
+        $this->seedWebhook('wh-1', active: false, errorCount: 3, appId: $appId);
+        $this->seedHealth('wh-1', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-8 days'));
+
+        $this->service->tick();
+
+        $this->assertState('wh-1', EndpointState::Suspended);
+        static::assertNull($this->fetchHealthColumn('wh-1', 'disabled_since'));
+    }
+
+    public function testTickShiftsAPausedSuspensionClockSoDeactivatedTimeNeverRetires(): void
+    {
+        $appId = $this->createApp('SwagShiftApp', active: true);
+        $this->seedWebhook('wh-1', active: false, errorCount: 3, appId: $appId);
+        $this->seedHealth('wh-1', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-9 days'));
+
+        $this->connection->executeStatement('UPDATE app SET active = 0 WHERE id = :id', ['id' => Uuid::fromHexToBytes($appId)]);
+        $this->service->pauseSuspensionClockForApp($appId);
+
+        $this->connection->executeStatement(
+            'UPDATE webhook_health SET updated_at = :cursor WHERE webhook_id = :id',
+            [
+                'cursor' => (new \DateTimeImmutable('-4 days'))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'id' => $this->ids->getBytes('wh-1'),
+            ]
+        );
+
+        $suspendedSinceBefore = $this->fetchHealthColumn('wh-1', 'suspended_since');
+        static::assertIsString($suspendedSinceBefore);
+        $cursorBefore = $this->fetchHealthColumn('wh-1', 'updated_at');
+        static::assertIsString($cursorBefore);
+
+        $this->service->tick();
+
+        $this->assertState('wh-1', EndpointState::Suspended);
+        $shifted = $this->fetchHealthColumn('wh-1', 'suspended_since');
+        static::assertIsString($shifted);
+
+        $pausedSeconds = (new \DateTimeImmutable())->getTimestamp() - (new \DateTimeImmutable($cursorBefore))->getTimestamp();
+        static::assertEqualsWithDelta(
+            (new \DateTimeImmutable($suspendedSinceBefore))->getTimestamp() + $pausedSeconds,
+            (new \DateTimeImmutable($shifted))->getTimestamp(),
+            90,
+            'suspended_since must move forward by exactly the paused interval (now - cursor)',
+        );
+        $cursorAfter = $this->fetchHealthColumn('wh-1', 'updated_at');
+        static::assertIsString($cursorAfter);
+        static::assertEqualsWithDelta(
+            (new \DateTimeImmutable())->getTimestamp(),
+            (new \DateTimeImmutable($cursorAfter))->getTimestamp(),
+            5,
+            'the shift advances the cursor to now',
+        );
+
+        $this->connection->executeStatement('UPDATE app SET active = 1 WHERE id = :id', ['id' => Uuid::fromHexToBytes($appId)]);
+        $this->service->tick();
+
+        $this->assertState('wh-1', EndpointState::Suspended);
+        static::assertNull($this->fetchHealthColumn('wh-1', 'disabled_since'));
+    }
+
     public function testTickCancelsClaimableRowsBeyondTheOldestOnASuspendedWebhook(): void
     {
         $this->seedWebhook('wh-1', active: false, errorCount: 3);
@@ -482,6 +634,347 @@ class WebhookHealthTickTest extends TestCase
         $this->assertDeliveryDeleted('evt-claimable');
         $this->assertEventLogStatus('evt-claimable', WebhookEventLogDefinition::STATUS_FAILED);
         $this->assertFailureReason('evt-claimable', WebhookOutboxStore::CANCEL_REASON_SUSPENDED);
+    }
+
+    public function testTickDropsAPausedRowStrandedOnADisabledWebhook(): void
+    {
+        $this->seedWebhook('wh-killed', active: false, errorCount: 3);
+        $this->seedHealth('wh-killed', EndpointState::Disabled);
+        $this->createDelivery('evt-late', 'wh-killed', WebhookEventLogDefinition::STATUS_PAUSED);
+
+        $this->service->tick();
+
+        $this->assertDeliveryDeleted('evt-late');
+        $this->assertEventLogStatus('evt-late', WebhookEventLogDefinition::STATUS_FAILED);
+        $this->assertFailureReason('evt-late', WebhookOutboxStore::DROP_REASON_DISABLED);
+    }
+
+    public function testOutcomeDisabledWebhookWhoseDropFailedHasItsDeliverableBacklogCancelledByTheTick(): void
+    {
+        $this->seedWebhook('wh');
+        $this->seedHealth('wh', EndpointState::Healthy);
+        $this->createDelivery('evt-queued', 'wh', WebhookEventLogDefinition::STATUS_QUEUED);
+        $this->createDelivery('evt-pending', 'wh', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+
+        $service = $this->serviceWith($this->dropFailsOnce());
+
+        try {
+            $service->disableByOperator($this->ids->get('wh'));
+        } catch (\RuntimeException) {
+        }
+        $this->assertState('wh', EndpointState::Disabled);
+
+        $service->tick();
+
+        static::assertSame(
+            0,
+            (int) $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM webhook_delivery WHERE webhook_id = :id',
+                ['id' => $this->ids->getBytes('wh')]
+            ),
+            'DISABLED cancels everything undelivered (queued, held, in flight); after the next tick no deliverable row may remain',
+        );
+    }
+
+    public function testReactivationCatchUpShiftsThePausedSuspensionClock(): void
+    {
+        $appId = $this->createApp('SwagResumeApp', active: true);
+        $this->seedWebhook('wh-1', active: false, errorCount: 3, appId: $appId);
+        $this->seedHealth('wh-1', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-9 days'));
+
+        $this->connection->executeStatement('UPDATE app SET active = 0 WHERE id = :id', ['id' => Uuid::fromHexToBytes($appId)]);
+        $this->service->pauseSuspensionClockForApp($appId);
+
+        $this->connection->executeStatement(
+            'UPDATE webhook_health SET updated_at = :cursor WHERE webhook_id = :id',
+            [
+                'cursor' => (new \DateTimeImmutable('-4 days'))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'id' => $this->ids->getBytes('wh-1'),
+            ]
+        );
+        $this->connection->executeStatement('UPDATE app SET active = 1 WHERE id = :id', ['id' => Uuid::fromHexToBytes($appId)]);
+
+        $this->service->resumeSuspensionClockForApp($appId);
+
+        $this->assertState('wh-1', EndpointState::Suspended);
+        $shifted = $this->fetchHealthColumn('wh-1', 'suspended_since');
+        static::assertIsString($shifted);
+        static::assertEqualsWithDelta(
+            (new \DateTimeImmutable('-5 days'))->getTimestamp(),
+            (new \DateTimeImmutable($shifted))->getTimestamp(),
+            90,
+            'reactivation must shift suspended_since forward by the deactivated interval',
+        );
+
+        $cursor = $this->fetchHealthColumn('wh-1', 'updated_at');
+        static::assertIsString($cursor);
+        static::assertEqualsWithDelta((new \DateTimeImmutable())->getTimestamp(), (new \DateTimeImmutable($cursor))->getTimestamp(), 5);
+    }
+
+    public function testAppLifecycleEventsPauseAndResumeTheSuspensionClock(): void
+    {
+        $appId = $this->createApp('SwagLifecycleApp', active: true);
+        $this->seedWebhook('wh-1', active: false, errorCount: 3, appId: $appId);
+        $this->seedHealth('wh-1', EndpointState::Suspended, suspendedSince: self::storageTime('-9 days'));
+
+        $app = (new AppEntity())->assign(['id' => $appId, 'name' => 'SwagLifecycleApp', 'version' => '1.0.0', 'active' => true]);
+        $context = Context::createDefaultContext();
+        $cursor = new \DateTimeImmutable('-4 days');
+
+        $suspendedSinceBefore = $this->fetchHealthColumn('wh-1', 'suspended_since');
+        static::assertIsString($suspendedSinceBefore);
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', function () use ($app, $appId, $context, $cursor): void {
+            $this->eventDispatcher->dispatch(new AppDeactivatedEvent($app, $context));
+
+            $pausedAt = $this->fetchHealthColumn('wh-1', 'updated_at');
+            static::assertIsString($pausedAt);
+            static::assertEqualsWithDelta(
+                (new \DateTimeImmutable())->getTimestamp(),
+                (new \DateTimeImmutable($pausedAt))->getTimestamp(),
+                5,
+            );
+
+            $this->connection->executeStatement(
+                'UPDATE app SET active = 0 WHERE id = :id',
+                ['id' => Uuid::fromHexToBytes($appId)],
+            );
+            $this->connection->executeStatement(
+                'UPDATE webhook_health SET updated_at = :cursor WHERE webhook_id = :id',
+                [
+                    'cursor' => $cursor->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                    'id' => $this->ids->getBytes('wh-1'),
+                ],
+            );
+
+            $this->connection->executeStatement(
+                'UPDATE app SET active = 1 WHERE id = :id',
+                ['id' => Uuid::fromHexToBytes($appId)],
+            );
+            $app->setActive(true);
+            $this->eventDispatcher->dispatch(new AppActivatedEvent($app, $context));
+        });
+
+        $shifted = $this->fetchHealthColumn('wh-1', 'suspended_since');
+        static::assertIsString($shifted);
+        $pausedSeconds = (new \DateTimeImmutable())->getTimestamp() - $cursor->getTimestamp();
+        static::assertEqualsWithDelta(
+            (new \DateTimeImmutable($suspendedSinceBefore))->getTimestamp() + $pausedSeconds,
+            (new \DateTimeImmutable($shifted))->getTimestamp(),
+            5,
+        );
+        $this->assertState('wh-1', EndpointState::Suspended);
+    }
+
+    public function testFollowingTheActiveColumnSwitchesOnWhatWasSwitchedOnWithoutATick(): void
+    {
+        $this->seedWebhook('wh-disabled', active: true);
+        $this->seedHealth('wh-disabled', EndpointState::Disabled, disabledSince: self::storageTime('-2 days'), disabledOrigin: DisabledOrigin::Escalation);
+        $this->seedWebhook('wh-suspended', active: true);
+        $this->seedHealth('wh-suspended', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-2 days'));
+        $this->createDelivery('evt-held', 'wh-suspended', WebhookEventLogDefinition::STATUS_PAUSED);
+
+        $this->service->followActiveColumn();
+
+        foreach (['wh-disabled', 'wh-suspended'] as $key) {
+            $this->assertState($key, EndpointState::Healthy);
+            static::assertTrue($this->fetchActive($key));
+            static::assertNull($this->fetchHealthColumn($key, 'disabled_origin'));
+            static::assertNull($this->fetchHealthColumn($key, 'suspended_since'));
+        }
+        $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+        $this->assertNextRetryAtIsNow('evt-held');
+        static::assertSame(WebhookDispatchDecision::Deliver, $this->service->gateFor($this->ids->get('wh-disabled')), 'a webhook that was switched on must receive deliveries');
+    }
+
+    public function testFollowingTheActiveColumnSwitchesOffWhatWasSwitchedOffWithoutATick(): void
+    {
+        $this->seedWebhook('wh-healthy', active: false);
+        $this->seedHealth('wh-healthy', EndpointState::Healthy);
+        $this->createDelivery('evt-queued', 'wh-healthy', WebhookEventLogDefinition::STATUS_QUEUED);
+        $this->createDelivery('evt-straggler', 'wh-healthy', WebhookEventLogDefinition::STATUS_QUEUED);
+        $straggler = $this->claimRunningEntry('evt-straggler');
+        $this->seedWebhook('wh-degraded', active: false, errorCount: 5);
+        $this->seedHealth('wh-degraded', EndpointState::Degraded, cooldownUntil: self::storageTime('+1 hour'), ctf: 5);
+        $this->createDelivery('evt-held', 'wh-degraded', WebhookEventLogDefinition::STATUS_PAUSED);
+
+        $this->service->followActiveColumn();
+
+        foreach (['wh-healthy', 'wh-degraded'] as $key) {
+            $this->assertState($key, EndpointState::Disabled);
+            static::assertSame(DisabledOrigin::Escalation->value, $this->fetchHealthColumn($key, 'disabled_origin'), 'who switched it off is unknown, so an app may switch it back on');
+            static::assertNotNull($this->fetchHealthColumn($key, 'disabled_since'));
+            static::assertFalse($this->fetchActive($key));
+        }
+        foreach (['evt-queued', 'evt-held'] as $eventKey) {
+            $this->assertDeliveryDeleted($eventKey);
+            $this->assertEventLogStatus($eventKey, WebhookEventLogDefinition::STATUS_FAILED);
+            $this->assertFailureReason($eventKey, WebhookOutboxStore::DROP_REASON_DISABLED);
+        }
+
+        $this->service->recordFailure($this->ids->get('wh-healthy'), ErrorClassification::Transient, $straggler);
+
+        static::assertFalse($this->fetchActive('wh-healthy'), 'a webhook that was switched off must stay off after a late result');
+    }
+
+    public function testFollowingTheActiveColumnLeavesRowsThatAgreeWithItAlone(): void
+    {
+        $disabledSince = self::storageTime('-3 days');
+        $suspendedSince = self::storageTime('-2 days');
+        $this->seedWebhook('wh-operator', active: false);
+        $this->seedHealth('wh-operator', EndpointState::Disabled, disabledSince: $disabledSince, disabledOrigin: DisabledOrigin::Operator);
+        $this->seedWebhook('wh-suspended', active: false, errorCount: 3);
+        $this->seedHealth('wh-suspended', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, cycle: 2, suspendedSince: $suspendedSince);
+        $this->seedWebhook('wh-degraded', active: true, errorCount: 5);
+        $this->seedHealth('wh-degraded', EndpointState::Degraded, cooldownUntil: self::storageTime('+1 hour'), ctf: 5, cycle: 1);
+        $this->seedWebhook('wh-rowless', active: false);
+
+        $this->service->followActiveColumn();
+
+        $this->assertState('wh-operator', EndpointState::Disabled);
+        static::assertSame(DisabledOrigin::Operator->value, $this->fetchHealthColumn('wh-operator', 'disabled_origin'));
+        static::assertSame($disabledSince, $this->fetchHealthColumn('wh-operator', 'disabled_since'));
+        $this->assertState('wh-suspended', EndpointState::Suspended);
+        static::assertSame($suspendedSince, $this->fetchHealthColumn('wh-suspended', 'suspended_since'));
+        static::assertSame(2, $this->fetchCycle('wh-suspended'));
+        $this->assertState('wh-degraded', EndpointState::Degraded);
+        static::assertSame(1, $this->fetchCycle('wh-degraded'));
+        static::assertNull($this->fetchHealthColumn('wh-rowless', 'endpoint_state'), 'a webhook without a row gets none from the heal');
+    }
+
+    public function testFollowingTheActiveColumnKeepsAnOperatorDisableThatLandsWhileTheListIsWorkedOff(): void
+    {
+        foreach (['wh-a', 'wh-b'] as $key) {
+            $this->seedWebhook($key, active: true);
+            $this->seedHealth($key, EndpointState::Suspended, cnf: 3, cooldownUntil: self::storageTime('+1 hour'), suspendedSince: self::storageTime('-1 day'));
+        }
+
+        $disabledDuring = null;
+        $store = $this->storeWithHook('resumeHeldRows', function (string $webhookId) use (&$disabledDuring): void {
+            $disabledDuring = $webhookId === $this->ids->get('wh-a') ? 'wh-b' : 'wh-a';
+            $this->service->disableByOperator($this->ids->get($disabledDuring));
+        });
+
+        $this->serviceWith($store)->followActiveColumn();
+
+        static::assertIsString($disabledDuring, 'the operator disabled the other webhook while the first one was handled');
+        $this->assertState($disabledDuring, EndpointState::Disabled);
+        static::assertSame(DisabledOrigin::Operator->value, $this->fetchHealthColumn($disabledDuring, 'disabled_origin'));
+        static::assertFalse($this->fetchActive($disabledDuring));
+    }
+
+    public function testFollowingTheActiveColumnKeepsASwitchOnThatLandsWhileTheListIsWorkedOff(): void
+    {
+        foreach (['wh-a', 'wh-b'] as $key) {
+            $this->seedWebhook($key, active: false);
+            $this->seedHealth($key, EndpointState::Healthy);
+        }
+
+        $switchedOnDuring = null;
+        $store = $this->storeWithHook('cancelUndeliveredRows', function (string $webhookId) use (&$switchedOnDuring): void {
+            $switchedOnDuring = $webhookId === $this->ids->get('wh-a') ? 'wh-b' : 'wh-a';
+            $id = $this->ids->get($switchedOnDuring);
+            Feature::withFeatureEnabled('WEBHOOKS_REWORK', static function () use ($id): void {
+                static::getContainer()->get('webhook.repository')->update([['id' => $id, 'active' => true]], Context::createDefaultContext());
+            });
+        });
+
+        $this->serviceWith($store)->followActiveColumn();
+
+        static::assertIsString($switchedOnDuring, 'the other webhook was switched on while the first one was handled');
+        $this->assertState($switchedOnDuring, EndpointState::Healthy);
+        static::assertTrue($this->fetchActive($switchedOnDuring));
+    }
+
+    /**
+     * @param 'resumeHeldRows'|'cancelUndeliveredRows' $method
+     * @param \Closure(string): void $hook runs once, before the first call of $method
+     */
+    private function storeWithHook(string $method, \Closure $hook): WebhookOutboxStore
+    {
+        return new class($this->connection, new MockClock(), $method, $hook) extends WebhookOutboxStore {
+            private bool $fired = false;
+
+            public function __construct(Connection $connection, ClockInterface $clock, private readonly string $method, private readonly \Closure $hook)
+            {
+                parent::__construct($connection, $clock);
+            }
+
+            public function resumeHeldRows(string $webhookId): void
+            {
+                $this->fireOnce('resumeHeldRows', $webhookId);
+                parent::resumeHeldRows($webhookId);
+            }
+
+            public function cancelUndeliveredRows(string $webhookId): void
+            {
+                $this->fireOnce('cancelUndeliveredRows', $webhookId);
+                parent::cancelUndeliveredRows($webhookId);
+            }
+
+            private function fireOnce(string $method, string $webhookId): void
+            {
+                if ($this->fired || $this->method !== $method) {
+                    return;
+                }
+
+                $this->fired = true;
+                ($this->hook)($webhookId);
+            }
+        };
+    }
+
+    private function dropFailsOnce(): WebhookOutboxStore
+    {
+        $failure = new \RuntimeException('backlog drop failed');
+
+        return new class($this->connection, new MockClock(), $failure) extends WebhookOutboxStore {
+            private bool $failed = false;
+
+            public function __construct(Connection $connection, ClockInterface $clock, private readonly \RuntimeException $failure)
+            {
+                parent::__construct($connection, $clock);
+            }
+
+            public function cancelUndeliveredRows(string $webhookId): void
+            {
+                if (!$this->failed) {
+                    $this->failed = true;
+
+                    throw $this->failure;
+                }
+
+                parent::cancelUndeliveredRows($webhookId);
+            }
+        };
+    }
+
+    private function serviceWith(WebhookOutboxStore $store): WebhookHealthService
+    {
+        return new WebhookHealthService(
+            $this->connection,
+            $store,
+            new HealthConfig([300, 600, 1200, 2400, 3600, 14400], 5, 3, 7),
+            new MockClock(),
+            new NullLogger(),
+        );
+    }
+
+    private function createApp(string $name, bool $active): string
+    {
+        $appId = Uuid::randomHex();
+        static::getContainer()->get('app.repository')->create([[
+            'id' => $appId,
+            'name' => $name,
+            'path' => 'custom/apps/' . $name,
+            'active' => $active,
+            'version' => '1.0.0',
+            'label' => $name,
+            'integration' => ['label' => $name, 'accessKey' => Uuid::randomHex(), 'secretAccessKey' => Uuid::randomHex()],
+            'aclRole' => ['name' => $name],
+        ]], Context::createDefaultContext());
+
+        return $appId;
     }
 
     private function ageDeliveryRow(string $eventKey, string $modifier): void

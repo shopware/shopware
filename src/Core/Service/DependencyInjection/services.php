@@ -240,23 +240,23 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(PermissionsService::class),
         ])
-        ->tag('shopware.service.requirement');
+        ->tag('shopware.service.requirement', ['name' => ServiceConsentRequirement::NAME]);
 
     $services->set(ServicesEnabledRequirement::class)
         ->args([
             service(SystemConfigService::class),
         ])
-        ->tag('shopware.service.requirement');
+        ->tag('shopware.service.requirement', ['name' => ServicesEnabledRequirement::NAME]);
 
     $services->set(ShopwareAccountRequirement::class)
         ->args([
             service(Connection::class),
         ])
-        ->tag('shopware.service.requirement');
+        ->tag('shopware.service.requirement', ['name' => ShopwareAccountRequirement::NAME]);
 
     $services->set(RequirementsValidator::class)
         ->args([
-            tagged_iterator('shopware.service.requirement', null, 'getName'),
+            tagged_iterator('shopware.service.requirement', 'name'),
         ]);
 
     $services->set(LifecycleManager::class)

@@ -274,10 +274,12 @@ If a database trigger, a binlog based replication or a CDC pipeline observes the
 
 ### Orders know whether they are test orders
 
-Orders have a new field `isTest`, which only the system scope can write: the Admin API, the Sync API and imports cannot change it in either direction.
+Orders have a new field `isTest`, which only the system scope can write: the Admin API and the Sync API cannot change it in either direction.
 `OrderConverter::convertToOrder()` adds `isTest: true` while the sales channel context has the state `Shopware\Core\Checkout\TestOrder\CheckoutTestMode::STATE` (`test-mode`); live orders carry no `isTest` key.
 Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
 `OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
+Test orders leave stock and product sales untouched.
+Extensions that change stock or sales themselves, for example on `CheckoutOrderPlacedEvent`, should skip orders with `isTest`.
 Test orders don't count as promotion redemptions.
 Extensions that count redemptions themselves should skip orders with `isTest`.
 

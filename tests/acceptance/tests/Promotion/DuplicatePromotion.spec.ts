@@ -24,7 +24,18 @@ test(
             await ShopAdmin.expects(AdminPromotionDetail.nameInput).toHaveValue(copiedName);
         });
 
-        await test.step('Verify the copy is inactive, has no code, and keeps the discount.', async () => {
+        await test.step('The copy detail shows an inactive promotion without a code and keeps the discount.', async () => {
+            const activeCheckbox = AdminPromotionDetail.generalCard.getByRole('checkbox', { name: 'Active' });
+            await ShopAdmin.expects(activeCheckbox).not.toBeChecked();
+            await ShopAdmin.expects(AdminPromotionDetail.promotionCodesCard.getByRole('textbox', { name: 'Code options' })).toHaveValue('No promotion code required');
+            await ShopAdmin.expects(AdminPromotionDetail.promotionCodesCard.locator('.sw-promotion-v2-detail-base__fixed-field-code')).toHaveCount(0);
+
+            await AdminPromotionDetail.tabDiscountsLink.click();
+            await ShopAdmin.expects(AdminPromotionDetail.discountCards.getByRole('textbox', { name: 'Type' })).toHaveValue('Percentage');
+            await ShopAdmin.expects(AdminPromotionDetail.discountCards.getByRole('textbox', { name: 'Value*' })).toHaveValue('10');
+        });
+
+        await test.step('Verify the stored copy is a new discount and the original promotion stays unchanged.', async () => {
             const response = await AdminApiContext.post('search/promotion', {
                 data: {
                     filter: [{ type: 'equalsAny', field: 'name', value: [promotion.name, copiedName] }],

@@ -7,7 +7,6 @@ test(
         ShopAdmin,
         IdProvider,
         TestDataService,
-        AdminApiContext,
         AdminCustomerDetail,
         DefaultSalesChannel,
         DuplicateCustomerAddress,
@@ -30,17 +29,21 @@ test(
         });
 
         await test.step('Duplicate the address from the customer address list.', async () => {
+            const addressesLoaded = ShopAdmin.page.waitForResponse((response) => {
+                return response.url().includes(`/search/customer/${customer.id}/addresses`) && response.ok();
+            });
             await ShopAdmin.goesTo(AdminCustomerDetail.addressesUrl(customer.id));
+            await addressesLoaded;
             await ShopAdmin.expects(AdminCustomerDetail.addressRows(street).first()).toBeVisible();
             const addressCount = await AdminCustomerDetail.addressRows(street).count();
 
             await ShopAdmin.attemptsTo(DuplicateCustomerAddress(street));
 
-            await ShopAdmin.expects(AdminCustomerDetail.addressRows(street)).toHaveCount(addressCount + 1);
+            await ShopAdmin.expects(AdminCustomerDetail.addressRows(street).filter({ hasText: address.city })).toHaveCount(addressCount + 1);
         });
 
         await test.step('Verify the copy keeps the street and the default addresses stay unchanged.', async () => {
-            const addressResponse = await AdminApiContext.post('search/customer-address', {
+            const addressResponse = await TestDataService.AdminApiClient.post('search/customer-address', {
                 data: {
                     filter: [
                         { type: 'equals', field: 'customerId', value: customer.id },
@@ -53,7 +56,7 @@ test(
             const originalIds = new Set([customer.defaultBillingAddressId, customer.defaultShippingAddressId]);
             const clone = addresses.find(({ id }) => !originalIds.has(id));
 
-            const customerResponse = await AdminApiContext.get(`customer/${customer.id}`);
+            const customerResponse = await TestDataService.AdminApiClient.get(`customer/${customer.id}`);
             expect(customerResponse.ok()).toBeTruthy();
             const { data: storedCustomer } = await customerResponse.json();
 

@@ -1,4 +1,4 @@
-import { test, expect, waitForOrderAddressUpdate, waitForOrderVersion } from '@fixtures/AcceptanceTest';
+import { test, expect, waitForOrderAddressUpdate, waitForOrderVersion, waitForOrderVersionMerge } from '@fixtures/AcceptanceTest';
 
 test(
     'Shop administrator should change an order shipping address on the order version.',
@@ -9,7 +9,6 @@ test(
         TestDataService,
         AdminOrderDetail,
         DefaultSalesChannel,
-        ChangeOrderShippingAddress,
     }) => {
         const billingStreet = `Billing street ${IdProvider.getIdPair().uuid}`;
         const shippingStreet = `Shipping street ${IdProvider.getIdPair().uuid}`;
@@ -51,11 +50,33 @@ test(
         });
 
         await test.step('Select the other customer address as the shipping address and save.', async () => {
+            await ShopAdmin.expects(AdminOrderDetail.shippingAddressSelectionText).toContainText(billingStreet);
+
+            const shippingSelect = AdminOrderDetail.shippingAddressCard.locator('.sw-select__selection');
+            await shippingSelect.focus();
+            await shippingSelect.press('ArrowDown');
+            await ShopAdmin.expects(AdminOrderDetail.addNewAddressOption).toBeVisible({timeout: 10000});
+            await AdminOrderDetail.shippingAddressInput.fill(shippingStreet);
+            await AdminOrderDetail.shippingAddressOption(shippingStreet).click();
+            await ShopAdmin.expects(AdminOrderDetail.shippingAddressSelectionText).toContainText(shippingStreet);
+
             const addressUpdate = waitForOrderAddressUpdate(ShopAdmin.page, order.id);
-            await ShopAdmin.attemptsTo(ChangeOrderShippingAddress(order.id, versionId, shippingStreet));
+            const versionMerge = waitForOrderVersionMerge(ShopAdmin.page, versionId);
+            await AdminOrderDetail.saveButton.click();
 
             const updateResponse = await addressUpdate;
+            expect(updateResponse.ok()).toBeTruthy();
             expect(updateResponse.request().headers()['sw-version-id']).toBe(versionId);
+            expect((await versionMerge).ok()).toBeTruthy();
+        });
+
+        await test.step('The order detail shows the new shipping address and keeps the billing address.', async () => {
+            const billingAddressText = AdminOrderDetail.page
+                .locator('.sw-order-detail-details__billing-address')
+                .locator('.sw-single-select__selection-text');
+
+            await ShopAdmin.expects(billingAddressText).toContainText(billingStreet);
+            await ShopAdmin.expects(AdminOrderDetail.shippingAddressSelectionText).toContainText(shippingStreet);
         });
 
         await test.step('Verify the saved order uses the new shipping address and keeps the billing address.', async () => {

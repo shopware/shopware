@@ -74,8 +74,13 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                 services: {},
                 stores: {},
                 globals: {},
+                modules: {},
+                snippetFiles: {},
                 positionIdentifiers: {},
                 dataSets: {},
+                routes: {},
+                navigation: {},
+                snippets: {},
             });
         });
 

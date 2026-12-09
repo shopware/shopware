@@ -24,6 +24,29 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Guest customers get their own HTTP cache hash
+
+With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.
+Guest customers now receive their own cache permutation.
+The `logged-in` part of `HttpCacheCookieEvent` is `guest` for them, next to `logged-in` and `not-logged-in`.
+Subscribers that compare this part against `logged-in` need to handle `guest` as well.
+
+### Ignore own tables in `dal:validate`
+
+`dal:validate` reports every database table without an entity definition.
+Tables that a plugin or project manages without the DAL, for example logs or sync state, can now be excluded with the new `shopware.dal.validation.ignored_tables` option:
+
+```yaml
+shopware:
+    dal:
+        validation:
+            ignored_tables:
+                - my_plugin_log
+```
+
+Plugins can ship the option in their own `Resources/config/packages/*.yaml`; the lists of all files are merged.
+The tables Shopware itself manages without the DAL, for example `cart` or `messenger_messages`, are now in the same list in Shopware's own `shopware.yaml`, so a project or plugin list adds to them and does not replace them.
+
 ### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
 
 `dal:migration:create` has three new options:
@@ -173,6 +196,12 @@ Invalidate the tag instead.
 
 DAL writes avoid redundant database queries for versioned entities and translations.
 Local benchmarks on a catalogue with three million products showed approximately 20% lower write times without indexing on MySQL and MariaDB.
+
+### Hydrator overrides and optimized hydration paths
+
+Generated hydrators such as `ProductHydrator` no longer call `EntityHydrator::translate()`, so overrides of that method in their subclasses are no longer invoked.
+The single-language fast path for standard translated custom fields without inheritance bypasses `EntityHydrator::mergeJson()`, so overrides are not invoked on that path.
+Review custom hydrator subclasses that rely on either override.
 
 ### Import updates existing one-to-one associations without their id
 
@@ -670,6 +699,13 @@ The `listing` mixin, the `term` data property and the `getList()` method of `sw-
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
+### Modules and routes are part of the public API snapshot
+
+The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.
+It lists the routes of the module with the names and paths they have in the router, and the ids of its navigation entries.
+`public-api/index.json` lists the modules under `modules`, and the route names and navigation ids under `routes` and `navigation`, each with the module that holds it.
+A route or a navigation entry that is marked `@private` itself is left out, with the routes below such a route, while those of a `@private` module are listed.
+The format of the files in `public-api/` can still change while the snapshot is being built.
 ### Delivery notes of one shipment in 6.8
 
 With the major feature flag `v6.8.0.0`, the delivery note dialog of the order documents offers "Whole order" or one of the shipments when the order has more than one shipment.
@@ -680,6 +716,15 @@ Orders with one shipment see no change.
 ### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
+
+### Snippet keys are part of the public API snapshot
+
+The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
+It lists the keys of the English snippets with their placeholders and the number of their plural forms, but not the texts.
+`public-api/index.json` lists the folders under `snippetFiles` and maps every key to the folders that define it under `snippets`.
+A snippet key has no comment for a `@deprecated` marker, so core announces the removal of a key in a `deprecated.json` beside the `en.json` of its folder, for example `{ "sw-order.detail.title": "@deprecated tag:v6.8.0 - Use {@link sw-order.detail.headline} instead." }`.
+The server does not load that file.
+The format of the files in `public-api/` can still change while the snapshot is being built.
 
 ## Storefront
 

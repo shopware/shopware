@@ -133,6 +133,34 @@ const GLOBAL_REPORT = [
     '',
 ].join('\n');
 
+const MODULE_REPORT = [
+    '# Modules of src/module/sw-example/index.js',
+    '',
+    '```text',
+    'module sw-example  public  js  core',
+    '',
+    'routes',
+    '  sw.example.index  /sw/example/index  -> sw-example-list',
+    '',
+    'navigation',
+    '  sw-example  path=sw.example.index',
+    '```',
+    '',
+].join('\n');
+
+const SNIPPET_REPORT = [
+    '# Snippet keys of src/module/sw-example/snippet',
+    '',
+    '```text',
+    'snippets sw-example',
+    '  source src/module/sw-example/snippet/en.json',
+    '',
+    'keys',
+    '  sw-example.list.productsCount  {count}  plural/2',
+    '```',
+    '',
+].join('\n');
+
 const INDEX = `${JSON.stringify(
     {
         components: {
@@ -146,6 +174,12 @@ const INDEX = `${JSON.stringify(
         },
         globals: {
             'Shopware.Example': { file: 'core/shopware', visibility: 'public' },
+        },
+        modules: {
+            'sw-example': { file: 'module/sw-example/module', visibility: 'public' },
+        },
+        snippetFiles: {
+            'sw-example': { file: 'module/sw-example/snippet', sources: ['src/module/sw-example/snippet/en.json'] },
         },
         mixins: {},
     },
@@ -244,6 +278,28 @@ const STORE_FINDINGS: Finding[] = [
     explanation: 'It became private.',
 }));
 
+/** One finding about the module itself, and one per kind of its members. */
+const MODULE_FINDINGS: Finding[] = [
+    'module:sw-example',
+    'module:sw-example/route:sw.example.index',
+    'module:sw-example/navigation:sw-example',
+].map((element) => ({
+    group: 'Break',
+    rule: 'visibility_became_private',
+    element,
+    states: ['current', 'major'],
+    explanation: 'It became private.',
+}));
+
+/** @private */
+export const SNIPPET_FINDING: Finding = {
+    group: 'Break',
+    rule: 'snippet_missing',
+    element: 'snippets:sw-example/snippet:sw-example.list.title',
+    states: ['current', 'major'],
+    explanation: 'The snippet key sw-example.list.title is gone.',
+};
+
 /** @private */
 export const FINDINGS = [
     BLOCK_FINDING,
@@ -252,7 +308,12 @@ export const FINDINGS = [
     ...SERVICE_FINDINGS,
     ...STORE_FINDINGS,
     ...GLOBAL_FINDINGS,
+    ...MODULE_FINDINGS,
+    SNIPPET_FINDING,
 ];
+
+/** @private */
+export const [MODULE_FINDING, MODULE_ROUTE_FINDING] = MODULE_FINDINGS;
 
 /** @private */
 export const [STORE_FINDING, STORE_ACTION_FINDING] = STORE_FINDINGS;
@@ -264,6 +325,8 @@ export const FILES = {
     'app/service/example.service.api.md': SERVICE_REPORT,
     'app/store/example.store.api.md': STORE_REPORT,
     'core/shopware.api.md': GLOBAL_REPORT,
+    'module/sw-example/module.api.md': MODULE_REPORT,
+    'module/sw-example/snippet.api.md': SNIPPET_REPORT,
     'index.json': INDEX,
     'current.d.ts': '/// <reference path="./app/component/base/sw-example-card.d.ts" />\n',
 };
@@ -320,6 +383,10 @@ export const VIEWS = [
     'store-members',
     'global-units',
     'global-members',
+    'module-units',
+    'module-members',
+    'snippet-units',
+    'snippet-members',
     'complete',
 ];
 

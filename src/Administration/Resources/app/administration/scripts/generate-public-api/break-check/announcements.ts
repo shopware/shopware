@@ -44,6 +44,22 @@ function dueMarkers(markers: MarkerSources, states: FlagState[], flags: FlagCont
     ];
 }
 
+/**
+ * @private
+ *
+ * `@deprecated` announces that what carries it goes away.
+ */
+export function announcesRemoval(marker: Marker): boolean {
+    return marker.tag === 'deprecated';
+}
+
+/**
+ * @private
+ *
+ * A `@deprecated` marker on a unit announces that the unit goes away, with all it holds.
+ */
+export const UNIT_REMOVAL = { rule: 'deprecated_removal', matches: announcesRemoval } as const;
+
 function announcedText(subject: string, marker: Marker): string {
     return marker.tag === 'deprecated'
         ? `${subject} carries @deprecated tag:${marker.version}, which announced that it goes away.`

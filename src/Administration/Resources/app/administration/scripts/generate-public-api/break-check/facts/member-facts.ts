@@ -4,8 +4,17 @@
  * What the break check compares about the members of a unit in one flag state.
  */
 import type { FlagState } from '../../model/flag-states';
-import { isKind, isTemplateMember, KINDS, MEMBER_KINDS, memberId, namePath, SDK_KINDS } from '../../model/members';
-import type { UnitMembers, Member, MemberKind, SdkKind } from '../../model/members';
+import {
+    isKind,
+    isPublicApi,
+    isTemplateMember,
+    KINDS,
+    MEMBER_KINDS,
+    memberId,
+    namePath,
+    SHARED_NAME_KINDS,
+} from '../../model/members';
+import type { UnitMembers, Member, MemberKind, SharedNameKind } from '../../model/members';
 import type { ComponentUnit } from '../../model/model';
 import type { SourceLine } from '../../model/source-line';
 
@@ -22,12 +31,10 @@ export type MembersByKind = { [Kind in MemberKind]: ReadonlyMap<string, Member<K
  *
  * The members of the kinds whose names all units share, with their places in several units.
  */
-export type SharedMembers = Pick<MembersByKind, SdkKind>;
+export type SharedMembers = Pick<MembersByKind, SharedNameKind>;
 
-const SHARED_KINDS = Object.keys(SDK_KINDS) as SdkKind[];
-
-function perSharedKind(build: (kind: SdkKind) => ReadonlyMap<string, Member[]>): SharedMembers {
-    return Object.fromEntries(SHARED_KINDS.map((kind) => [kind, build(kind)])) as SharedMembers;
+function perSharedKind(build: (kind: SharedNameKind) => ReadonlyMap<string, Member[]>): SharedMembers {
+    return Object.fromEntries(SHARED_NAME_KINDS.map((kind) => [kind, build(kind)])) as SharedMembers;
 }
 
 /**
@@ -80,26 +87,40 @@ export function memberFactsOf(unit: UnitMembers, state: FlagState): MemberFacts 
 /**
  * @private
  *
- * The places of the shared names that a unit holds at one commit, `here`, and does not hold at the other, `there`.
- * Without `there`, all of them.
+ * The places of the public members of `kinds` that units hold at one commit, `here`, without the names that the
+ * unit holds at the other commit, `there`.
  */
-export function sharedPlaces(units: { here: MemberFacts; there?: MemberFacts }[]): SharedMembers {
-    const members = units.flatMap(({ here, there }) =>
-        SHARED_KINDS.flatMap((kind): Member[] =>
-            [...here.members[kind]].flatMap(([name, places]): Member[] => (there?.members[kind].has(name) ? [] : places)),
+export function sharedPlaces<Kind extends SharedNameKind>(
+    units: { here: MemberFacts; there?: MemberFacts; visibility: ComponentUnit['visibility'] }[],
+    kinds: readonly Kind[],
+): Pick<MembersByKind, Kind> {
+    const members = units.flatMap(({ here, there, visibility }) =>
+        kinds.flatMap((kind: SharedNameKind): Member[] =>
+            [...here.members[kind]].flatMap(([name, places]): Member[] =>
+                there?.members[kind].has(name) ? [] : places.filter((member) => isPublicApi(member, visibility)),
+            ),
         ),
     );
 
-    return perSharedKind((kind) => placesOf(members, kind));
+    return Object.fromEntries(kinds.map((kind) => [kind, placesOf(members, kind)])) as Pick<MembersByKind, Kind>;
 }
 
+/** Most units hold none of the shared names, so they get the places of `others` instead of a copy each. */
 function joinedPlaces<Kind extends MemberKind>(
     own: ReadonlyMap<string, Member<Kind>[]>,
     others: ReadonlyMap<string, Member<Kind>[]>,
 ): ReadonlyMap<string, Member<Kind>[]> {
+    if (own.size === 0) {
+        return others;
+    }
+
     const places = new Map(own);
 
-    others.forEach((members, name) => places.set(name, [...new Set([...(own.get(name) ?? []), ...members])]));
+    others.forEach((members, name) => {
+        const mine = own.get(name);
+
+        places.set(name, mine === undefined ? members : [...new Set([...mine, ...members])]);
+    });
 
     return places;
 }

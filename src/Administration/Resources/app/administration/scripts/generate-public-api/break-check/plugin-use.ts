@@ -7,8 +7,8 @@
  * plugin that uses one of its members.
  */
 import type { PluginExample } from './finding';
-import { positionKind } from '../model/members';
-import type { Member, MemberKind } from '../model/members';
+import { PLURAL_COUNT_PLACEHOLDERS, positionKind, routeParameters } from '../model/members';
+import type { Member, MemberKind, SharedNameKind } from '../model/members';
 
 /**
  * @private
@@ -167,8 +167,6 @@ const COMPONENT_EXAMPLES: { [Kind in MemberKind]?: (component: string, used: Use
             ],
             1,
         ),
-    position: (_component, { member }) => positionExample(member),
-    dataset: (_component, { member: { name } }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
     ref: (component, { member: { name } }) => readInOverride(component, `this.$refs.${name}`),
 };
 
@@ -255,15 +253,105 @@ export function storeUse(name: string): PluginUse {
     return { ...use, withoutUnit: `plugin code that calls ${use.unit} throws at runtime` };
 }
 
+/** Plugin code opens a route by its name, with a value for every parameter of its path. */
+function routeExample({ name, path }: Member<'route'>): PluginExample {
+    const parameters = routeParameters(path).map(({ name: parameter }) => parameter);
+
+    return script(
+        [
+            `this.$router.push({ name: '${name}'${parameters.length === 0 ? '' : `, params: { ${parameters.join(', ')} }`} });`,
+        ],
+        0,
+    );
+}
+
+/** A plugin hangs its own entry of the main menu below a core entry. */
+function navigationExample({ name }: Member<'navigation'>): PluginExample {
+    return script(
+        [
+            "Shopware.Module.register('my-plugin', {",
+            `${INDENT}navigation: [`,
+            `${INDENT}${INDENT}{ id: 'my-plugin', label: 'my-plugin.title', path: 'my.plugin.index', parent: '${name}' },`,
+            `${INDENT}],`,
+            '});',
+        ],
+        2,
+    );
+}
+
+/** The values for the placeholders of a snippet: a list for `{0}`, an object for named ones. */
+function snippetValues(placeholders: string[]): string {
+    if (placeholders.length === 0) {
+        return '';
+    }
+
+    if (placeholders.every((placeholder) => /^\d+$/.test(placeholder))) {
+        return `, [${placeholders.map((placeholder) => `value${placeholder}`).join(', ')}]`;
+    }
+
+    const values = placeholders.map((placeholder) =>
+        /^[A-Za-z_$][\w$]*$/.test(placeholder) ? placeholder : `'${placeholder}': value`,
+    );
+
+    return `, { ${values.join(', ')} }`;
+}
+
+/**
+ * Plugin code translates a key with a value for every placeholder. A text with plural forms also gets the plural
+ * count, which fills `{count}` and `{n}`.
+ */
+function snippetExample({ name, placeholders, forms, list }: Member<'snippet'>): PluginExample {
+    if (list) {
+        return script([`const texts = this.$tm('${name}');`], 0);
+    }
+
+    if (forms === 1) {
+        return script([`const text = this.$t('${name}'${snippetValues(placeholders)});`], 0);
+    }
+
+    const values = snippetValues(placeholders.filter((placeholder) => !PLURAL_COUNT_PLACEHOLDERS.includes(placeholder)));
+
+    return script([`const text = this.$t('${name}'${values}, count);`], 0);
+}
+
+/** How plugin code uses a name that all units share. It names no unit, so the example is the same in each of them. */
+const SHARED_NAME_EXAMPLES: { [Kind in SharedNameKind]: (member: Member<Kind>) => PluginExample } = {
+    position: positionExample,
+    dataset: ({ name }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
+    route: routeExample,
+    navigation: navigationExample,
+    snippet: snippetExample,
+};
+
 /**
  * @private
  *
- * Plugin code reaches the members of a class through every service that is an instance of it. A class is never
- * reported as a whole, so `withoutUnit` only completes the type. Plugin code has no name for an instance, so
- * there is no code to show for it.
+ * Plugin code that uses the member by its name alone, `undefined` for a member that belongs to its unit.
  */
-export function classUse(name: string): PluginUse {
-    const use = objectUse(`<instance of ${name}>`);
+export function sharedNameExample<Kind extends MemberKind>(member: Member<Kind>): PluginExample | undefined {
+    const examples: Partial<Record<MemberKind, (member: never) => PluginExample>> = SHARED_NAME_EXAMPLES;
+
+    return (examples[member.kind] as ((member: Member<Kind>) => PluginExample) | undefined)?.(member);
+}
+
+/**
+ * @private
+ *
+ * Plugin code names a module by its id in the module registry. Its routes and navigation entries are used
+ * without the module, see `sharedNameExample`.
+ */
+export function moduleUse(id: string): PluginUse {
+    const use = objectUse(`Shopware.Module.getModuleRegistry().get('${id}')`);
+
+    return { ...use, withoutUnit: `plugin code that reads ${use.unit} gets undefined` };
+}
+
+/**
+ * A unit that plugin code has no name for. It is never reported as a whole, so `withoutUnit` only completes the
+ * type, and there is no code to show for it.
+ */
+function unnamedUse(unit: string): PluginUse {
+    const use = objectUse(unit);
 
     return {
         ...use,
@@ -271,4 +359,22 @@ export function classUse(name: string): PluginUse {
         unitExample: undefined,
         memberExample: () => undefined,
     };
+}
+
+/**
+ * @private
+ *
+ * Plugin code reaches the members of a class through every service that is an instance of it, see `unnamedUse`.
+ */
+export function classUse(name: string): PluginUse {
+    return unnamedUse(`<instance of ${name}>`);
+}
+
+/**
+ * @private
+ *
+ * Plugin code uses the keys of a snippet folder without the folder, see `unnamedUse` and `sharedNameExample`.
+ */
+export function snippetFolderUse(name: string): PluginUse {
+    return unnamedUse(`<snippet folder ${name}>`);
 }

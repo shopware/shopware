@@ -2,9 +2,9 @@
  * @sw-package framework
  *
  * The members of a unit: what the options object of a component declares, what its template offers to
- * `this.$refs` and to slots, and what the object behind a service holds. Every kind is a list of named
- * members, so the printers and the rules of the break check treat them alike and only differ in the details
- * of a kind.
+ * `this.$refs`, to slots and to apps, the data sets its script publishes, what the object behind a service
+ * holds, and the routes and navigation entries of a module. Every kind is a list of named members, so the
+ * printers and the rules of the break check treat them alike and only differ in the details of a kind.
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagStates } from './flag-states';
@@ -59,6 +59,8 @@ export type DefaultValue = { kind: 'none' } | { kind: 'factory' } | { kind: 'val
  *   every returned value is visibly no promise, and `null` when only the type checker knows.
  * - `method.returnsSuper`: every `return` hands back `this.$super()` of the same method, so the method returns
  *   whatever the method it overrides returns.
+ * - `method.callsSuper`: the body calls `this.$super()` of the same method somewhere, so what the method it
+ *   overrides does still happens.
  */
 interface OptionDetails {
     mixin: object;
@@ -73,6 +75,7 @@ interface OptionDetails {
         returns: string | null;
         returnsPromise: boolean | null;
         returnsSuper: boolean;
+        callsSuper: boolean;
     };
 }
 
@@ -100,16 +103,66 @@ export interface TemplatePlace {
     block: string | null;
 }
 
+/** What extensions reach through the Extension SDK has no component that could hide it, see `isSdkKind`. */
+interface AlwaysPublic {
+    isPrivate: false;
+}
+
 /**
  * What a kind of the template knows besides the name and its place. `ref.list` says that the ref sits inside a
- * `v-for`, so Vue fills it with an array.
+ * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier,
+ * and for a position that a host renders from it the path to the element that renders it, as
+ * `mt-card>sw-extension-component-section`. `positionKind` says what an app can add there.
+ * `position.identifier` is the identifier that the component gives the first element on the path, `null` for a
+ * host that the component renders without one.
+ * `position.hostDeprecations` are the `@deprecated` markers of the blocks around that element in the templates of
+ * the hosts on the path, empty for a position the component renders itself.
  */
 interface TemplateDetails {
     slot: TemplatePlace & { scope: string[] };
     ref: TemplatePlace & { target: string; list: boolean };
+    position: TemplatePlace & AlwaysPublic & { host: string; identifier: string | null; hostDeprecations: Marker[] };
 }
 
-type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails;
+/**
+ * What the script of a component hands to apps while it runs. `dataset` is a data set that the script publishes
+ * with `publishData`, named by its id. `dataset.path` is where the component keeps the data, as the source writes
+ * it, `null` when the call names no path. `dataset.inMethods` names the entries of `methods` whose bodies publish
+ * it, which an extend child can replace. It is `null` when a call stands anywhere else, such as in a lifecycle
+ * hook, which Vue runs for the child as well.
+ */
+interface PublishedDetails {
+    dataset: AlwaysPublic & { path: string | null; inMethods: string[] | null };
+}
+
+/**
+ * What a module registers besides itself.
+ *
+ * - `route`: a route by its full name, as `$router.push({ name })` takes it. `path` is the full path, with the
+ *   prefix of the module and the paths of the routes above it. `ancestors` are the names of those routes, the
+ *   outermost first, and none for a top-level route. `component` is the name of the component it renders,
+ *   `redirect` the name or the path it redirects to, and `hasPropsMapper` says that a function maps the route to
+ *   props. `privilege`, `parentPath` and `appSystemView` are what `meta` holds of them.
+ * - `navigation`: an entry of the main menu by its id, which plugins name as the `parent` of their own entries.
+ *   `path` is the name of the route it opens.
+ */
+interface ModuleDetails {
+    route: {
+        path: string;
+        ancestors: string[];
+        component: string | null;
+        redirect: string | null;
+        alias: string | null;
+        privilege: string | null;
+        parentPath: string | null;
+        appSystemView: string | null;
+        coreRoute: boolean;
+        hasPropsMapper: boolean;
+    };
+    navigation: { path: string | null; parent: string | null; privilege: string | null };
+}
+
+type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails & ModuleDetails;
 
 /** @private */
 export type OptionKind = keyof OptionDetails;
@@ -118,7 +171,10 @@ export type OptionKind = keyof OptionDetails;
 export type TemplateKind = keyof TemplateDetails;
 
 /** @private */
-export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind;
+export type PublishedKind = keyof PublishedDetails;
+
+/** @private */
+export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind | PublishedKind | keyof ModuleDetails;
 
 /**
  * @private
@@ -132,7 +188,8 @@ export type DeclaredKind = Exclude<MemberKind, TemplateKind>;
  *
  * The kinds in the order of their sections in a report, which stand before or after the blocks. `fromTemplate`
  * kinds are read from the template a component renders, the others from a script. `label` is how a finding
- * names a member of the kind.
+ * names a member of the kind. `inheritedWhenRead` kinds come with what an extend child inherits from the reader:
+ * the template ones from the merged template, data sets from `withInheritedDataSets`.
  */
 export const MEMBER_KINDS: {
     [Kind in MemberKind]: {
@@ -140,22 +197,99 @@ export const MEMBER_KINDS: {
         label: string;
         placement: 'beforeBlocks' | 'afterBlocks';
         fromTemplate: Kind extends TemplateKind ? true : false;
+        inheritedWhenRead: boolean;
     };
 } = {
-    mixin: { heading: 'mixins', label: 'mixin', placement: 'beforeBlocks', fromTemplate: false },
-    inject: { heading: 'inject', label: 'injection', placement: 'beforeBlocks', fromTemplate: false },
-    provide: { heading: 'provide', label: 'provided value', placement: 'beforeBlocks', fromTemplate: false },
-    prop: { heading: 'props', label: 'prop', placement: 'beforeBlocks', fromTemplate: false },
-    emit: { heading: 'emits', label: 'event', placement: 'beforeBlocks', fromTemplate: false },
-    slot: { heading: 'slots', label: 'slot', placement: 'beforeBlocks', fromTemplate: true },
-    data: { heading: 'data', label: 'data property', placement: 'beforeBlocks', fromTemplate: false },
-    computed: { heading: 'computed', label: 'computed property', placement: 'beforeBlocks', fromTemplate: false },
-    state: { heading: 'state', label: 'state property', placement: 'beforeBlocks', fromTemplate: false },
-    getter: { heading: 'getters', label: 'getter', placement: 'beforeBlocks', fromTemplate: false },
-    property: { heading: 'properties', label: 'property', placement: 'beforeBlocks', fromTemplate: false },
-    method: { heading: 'methods', label: 'method', placement: 'beforeBlocks', fromTemplate: false },
-    action: { heading: 'actions', label: 'action', placement: 'beforeBlocks', fromTemplate: false },
-    ref: { heading: 'refs', label: 'template ref', placement: 'afterBlocks', fromTemplate: true },
+    mixin: { heading: 'mixins', label: 'mixin', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    inject: {
+        heading: 'inject',
+        label: 'injection',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    provide: {
+        heading: 'provide',
+        label: 'provided value',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    prop: { heading: 'props', label: 'prop', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    emit: { heading: 'emits', label: 'event', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    slot: { heading: 'slots', label: 'slot', placement: 'beforeBlocks', fromTemplate: true, inheritedWhenRead: true },
+    data: {
+        heading: 'data',
+        label: 'data property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    computed: {
+        heading: 'computed',
+        label: 'computed property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    state: {
+        heading: 'state',
+        label: 'state property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    getter: {
+        heading: 'getters',
+        label: 'getter',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    property: {
+        heading: 'properties',
+        label: 'property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    method: {
+        heading: 'methods',
+        label: 'method',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    action: {
+        heading: 'actions',
+        label: 'action',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    route: { heading: 'routes', label: 'route', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    navigation: {
+        heading: 'navigation',
+        label: 'navigation entry',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    position: {
+        heading: 'position-ids',
+        label: 'position identifier',
+        placement: 'afterBlocks',
+        fromTemplate: true,
+        inheritedWhenRead: true,
+    },
+    dataset: {
+        heading: 'data-sets',
+        label: 'data set',
+        placement: 'afterBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: true,
+    },
+    ref: { heading: 'refs', label: 'template ref', placement: 'afterBlocks', fromTemplate: true, inheritedWhenRead: true },
 };
 
 /** @private */
@@ -173,6 +307,48 @@ export const CALLABLE_KINDS = [
 
 /** @private */
 export type CallableKind = (typeof CALLABLE_KINDS)[number];
+
+/**
+ * @private
+ *
+ * The kinds whose names all units of a commit share, each with the key that holds its names in `index.json`.
+ * Plugin code uses such a name without the unit that holds it, so a private unit does not hide it: only the
+ * comment of the member itself makes it private. `throughSdk` marks what an extension reaches through the
+ * Extension SDK, which has no such comment and is always public API, and whose name the break check follows when
+ * it moves to another component.
+ */
+export const SHARED_NAMES = {
+    position: { indexKey: 'positionIdentifiers', throughSdk: true },
+    dataset: { indexKey: 'dataSets', throughSdk: true },
+    route: { indexKey: 'routes', throughSdk: false },
+    navigation: { indexKey: 'navigation', throughSdk: false },
+} as const satisfies Partial<Record<MemberKind, { indexKey: string; throughSdk: boolean }>>;
+
+/** @private */
+export type SharedNameKind = keyof typeof SHARED_NAMES;
+
+/** @private */
+export const SHARED_NAME_KINDS = Object.keys(SHARED_NAMES) as SharedNameKind[];
+
+/** @private */
+export function hasSharedNames(kind: MemberKind): kind is SharedNameKind {
+    return Object.hasOwn(SHARED_NAMES, kind);
+}
+
+/** @private */
+export type SdkKind = {
+    [Kind in SharedNameKind]: (typeof SHARED_NAMES)[Kind]['throughSdk'] extends true ? Kind : never;
+}[SharedNameKind];
+
+/** @private */
+export function isSdkKind(kind: MemberKind): kind is SdkKind {
+    return hasSharedNames(kind) && SHARED_NAMES[kind].throughSdk;
+}
+
+/** @private */
+export function isPublicApi({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>, unit: 'public' | 'private'): boolean {
+    return !isPrivate && (hasSharedNames(kind) || unit === 'public');
+}
 
 /**
  * @private
@@ -213,6 +389,26 @@ export function namePath({ kind, name }: Pick<Member, 'kind' | 'name'>): string[
 /**
  * @private
  *
+ * The full names of the members that a member stands in, the outermost first: the objects of a data key, the
+ * routes above a route. A data key has them in its name, a route only with its `ancestors`.
+ */
+export function enclosingNames({
+    kind,
+    name,
+    ancestors,
+}: Pick<Member, 'kind' | 'name'> & Partial<Pick<Member<'route'>, 'ancestors'>>): string[] {
+    if (kind === 'route') {
+        return ancestors ?? [];
+    }
+
+    const path = namePath({ kind, name });
+
+    return path.slice(0, -1).map((_key, index) => path.slice(0, index + 1).join('.'));
+}
+
+/**
+ * @private
+ *
  * The type a prop declares: its `PropType`, or the constructors without one.
  */
 export function propType({ annotation, constructors }: Pick<Member<'prop'>, 'annotation' | 'constructors'>): string | null {
@@ -226,6 +422,103 @@ export function propType({ annotation, constructors }: Pick<Member<'prop'>, 'ann
  */
 export function isKind<Kind extends MemberKind>(kind: Kind): (member: Member) => member is Extract<Member, { kind: Kind }> {
     return (member): member is Extract<Member, { kind: Kind }> => member.kind === kind;
+}
+
+const POSITION_KINDS = {
+    'extension-component-section': 'componentSection',
+    card: 'card',
+    tabs: 'tabs',
+    'extension-teaser-popover': 'teaserPopover',
+} as const;
+
+const HOST_STEP = '>';
+
+/**
+ * @private
+ *
+ * The host of a position that a host renders from the identifier it gets: the elements from the outermost one.
+ */
+export function hostPath(...hosts: string[]): string {
+    return hosts.join(HOST_STEP);
+}
+
+/** @private */
+export function lastHost(host: string): string {
+    return host.split(HOST_STEP).at(-1) ?? host;
+}
+
+/**
+ * @private
+ *
+ * The path to the host whose template renders the element at the end of the path, `undefined` for an element
+ * that the component renders itself.
+ */
+export function renderingHostPath(host: string): string | undefined {
+    const steps = host.split(HOST_STEP);
+
+    return steps.length < 2 ? undefined : hostPath(...steps.slice(0, -1));
+}
+
+/**
+ * @private
+ *
+ * The path goes on from the last element of `prefix`.
+ */
+export function goesOnFromHostPath(host: string, prefix: string): boolean {
+    return host.startsWith(`${prefix}${HOST_STEP}`);
+}
+
+/**
+ * @private
+ *
+ * The path ends at the last element of `prefix`, or goes on from there.
+ */
+export function startsWithHostPath(host: string, prefix: string): boolean {
+    return host === prefix || goesOnFromHostPath(host, prefix);
+}
+
+/** @private */
+export type PositionKind = (typeof POSITION_KINDS)[keyof typeof POSITION_KINDS] | 'attribute';
+
+/**
+ * @private
+ *
+ * What an app can add at the host of a position identifier, the last element of its path, whatever a migration
+ * calls the element: `sw-tabs`, `mt-tabs` and `sw-tabs-deprecated` all take tabs. `attribute` is every other
+ * element, which renders nothing for an app by itself.
+ */
+export function positionKind(host: string): PositionKind {
+    const element = lastHost(host)
+        .replace(/^(?:sw|mt)-/, '')
+        .replace(/-deprecated$/, '');
+
+    return Object.hasOwn(POSITION_KINDS, element) ? POSITION_KINDS[element as keyof typeof POSITION_KINDS] : 'attribute';
+}
+
+/**
+ * @private
+ *
+ * A card or any other element renders nothing for an extension at the position identifier itself, a card only at
+ * the positions it renders from it.
+ */
+export function rendersAtIdentifier(host: string): boolean {
+    return ![
+        'card',
+        'attribute',
+    ].includes(positionKind(host));
+}
+
+/**
+ * @private
+ *
+ * The parameters in the path of a route, `id` for `/sw/order/detail/:id?`. A parameter with the modifier `?` or
+ * `*`, also after a pattern as in `:id(\\d+)?`, is optional.
+ */
+export function routeParameters(path: string): { name: string; isRequired: boolean }[] {
+    return [...path.matchAll(/:([A-Za-z_]\w*)(?:\([^)]*\))?([?*+]?)/g)].map(([, name, modifier]) => ({
+        name,
+        isRequired: modifier !== '?' && modifier !== '*',
+    }));
 }
 
 /** @private */
@@ -247,8 +540,8 @@ export function memberId({ kind, name }: Pick<Member, 'kind' | 'name'>): string 
  *
  * The members of a unit with what the generator could not read. A note is a line of the `notes` section of the
  * report, so a member the snapshot misses is visible there. `sections` holds the line of the place that declares
- * the members of a kind, where a finding about a removed member points to: an option of a component, or the
- * class or object behind a service.
+ * the members of a kind, where a finding about a removed member points to: an option of a component, the class
+ * or object behind a service, the script that publishes the data sets, or the registration of a module.
  */
 export interface UnitMembers {
     members: Member[];

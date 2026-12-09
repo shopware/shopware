@@ -4,6 +4,7 @@ namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
 use Shopware\Core\Checkout\Customer\Extension\ResetPasswordRouteExtension;
 use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
+use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
@@ -23,8 +24,6 @@ use Shopware\Core\System\SalesChannel\SuccessResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints\EqualTo;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('checkout')]
@@ -95,54 +94,12 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
 
         $this->validator->validate($data->all(), $definition);
 
-        $this->tryValidateEqualtoConstraint($data->all(), 'newPassword', $definition);
+        FieldEqualityValidator::validate($data->all(), 'newPassword', $definition);
     }
 
     private function dispatchValidationEvent(DataValidationDefinition $definition, DataBag $data, Context $context): void
     {
         $validationEvent = new BuildValidationEvent($definition, $data, $context);
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
-    }
-
-    /**
-     * @param array<string|int, string> $data
-     *
-     * @throws ConstraintViolationException
-     */
-    private function tryValidateEqualtoConstraint(array $data, string $field, DataValidationDefinition $validation): void
-    {
-        $validations = $validation->getProperties();
-
-        if (!\array_key_exists($field, $validations)) {
-            return;
-        }
-
-        $fieldValidations = $validations[$field];
-
-        $equalityValidation = null;
-
-        foreach ($fieldValidations as $emailValidation) {
-            if ($emailValidation instanceof EqualTo) {
-                $equalityValidation = $emailValidation;
-
-                break;
-            }
-        }
-
-        if (!$equalityValidation instanceof EqualTo) {
-            return;
-        }
-
-        $compareValue = $data[$equalityValidation->propertyPath ?? ''] ?? null;
-        if ($data[$field] === $compareValue) {
-            return;
-        }
-
-        $message = str_replace('{{ compared_value }}', $compareValue ?? '', $equalityValidation->message);
-
-        $violations = new ConstraintViolationList();
-        $violations->add(new ConstraintViolation($message, $equalityValidation->message, [], '', $field, $data[$field]));
-
-        throw new ConstraintViolationException($violations, $data);
     }
 }

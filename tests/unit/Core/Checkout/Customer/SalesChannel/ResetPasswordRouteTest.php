@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Customer\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Extension\ResetPasswordRouteExtension;
@@ -16,11 +17,13 @@ use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidationFactoryInterface;
 use Shopware\Core\Framework\Validation\DataValidator;
+use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Validator\Constraint;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -31,6 +34,59 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 class ResetPasswordRouteTest extends TestCase
 {
     private const TOKEN = 'Ynp1oKlXNlLRnjTHVCXBSLnFmQCLLbNe';
+
+    /**
+     * @param list<Constraint> $constraints
+     * @param array<string, string> $confirmationData
+     */
+    #[DataProviderExternal(FieldEqualityValidationCases::class, 'provideCases')]
+    public function testChecksConfirmationAgainstValidationDefinition(array $constraints, array $confirmationData, ?string $expectedMessage): void
+    {
+        $field = 'newPassword';
+        $dispatcher = FieldEqualityValidationCases::createValidationDispatcher('framework.validation.customer.password.update', $field, $constraints);
+
+        $customer = new CustomerEntity();
+        $customer->setId(Uuid::randomHex());
+        $customer->setEmail('customer@example.com');
+
+        $recoveryService = $this->createMock(CustomerRecoveryService::class);
+        $recoveryService->expects($expectedMessage === null ? $this->once() : $this->never())
+            ->method('resetPassword')
+            ->willReturn($customer);
+
+        $passwordValidationFactory = static::createStub(DataValidationFactoryInterface::class);
+        $passwordValidationFactory->method('update')->willReturn(new DataValidationDefinition());
+
+        $route = new ResetPasswordRoute(
+            $dispatcher,
+            static::createStub(DataValidator::class),
+            new RequestStack(),
+            static::createStub(RateLimiter::class),
+            $passwordValidationFactory,
+            new ExtensionDispatcher(new EventDispatcher()),
+            $recoveryService,
+        );
+
+        $data = [
+            $field => FieldEqualityValidationCases::VALUE,
+            'hash' => self::TOKEN,
+            ...$confirmationData,
+        ];
+
+        try {
+            $route->resetPassword(new RequestDataBag($data), Generator::generateSalesChannelContext());
+        } catch (ConstraintViolationException $exception) {
+            $violations = $exception->getViolations();
+            static::assertCount(1, $violations);
+            $violation = $violations->get(0);
+            static::assertSame($field, $violation->getPropertyPath());
+            static::assertSame($expectedMessage, $violation->getMessage());
+
+            return;
+        }
+
+        static::assertNull($expectedMessage);
+    }
 
     public function testResetsAllRateLimitersOnPasswordReset(): void
     {

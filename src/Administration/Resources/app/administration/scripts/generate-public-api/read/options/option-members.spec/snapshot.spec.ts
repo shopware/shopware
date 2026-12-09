@@ -392,8 +392,8 @@ describe('scripts/generate-public-api/read/options/option-members in the snapsho
             `;
 
             expect(section('refs', { template })).toEqual([
-                'tabs  -> mt-tabs  block=sw_example_card  [from v6.8.0]',
                 'tabs  -> sw-tabs  block=sw_example_card  [until v6.8.0]',
+                'tabs  -> mt-tabs  block=sw_example_card  [from v6.8.0]',
             ]);
             expect(section('slots', { template })).toEqual(['icon  {}  block=sw_example_card_new  [from v6.8.0]']);
         });
@@ -404,12 +404,14 @@ describe('scripts/generate-public-api/read/options/option-members in the snapsho
             options: `
                 mixins: ['listing'], inject: ['acl'], provide() { return { card: this }; },
                 props: ['title'], emits: ['close'], data() { return { isOpen: true }; },
-                computed: { hasTitle() {} }, methods: { onClose() {} },
+                computed: { hasTitle() {} },
+                methods: { onClose() { Shopware.ExtensionAPI.publishData({ id: 'sw-example-card__item' }); } },
             `,
-            template: '{% block sw_example_card %}<div ref="root"><slot></slot></div>{% endblock %}',
+            template:
+                '{% block sw_example_card %}<div ref="root" position-identifier="sw-example-card"><slot></slot></div>{% endblock %}',
         });
 
-        expect(report.split('\n').filter((line) => /^[a-z]+$/.test(line))).toEqual([
+        expect(report.split('\n').filter((line) => /^[a-z-]+$/.test(line))).toEqual([
             'mixins',
             'inject',
             'provide',
@@ -420,6 +422,8 @@ describe('scripts/generate-public-api/read/options/option-members in the snapsho
             'computed',
             'methods',
             'blocks',
+            'position-ids',
+            'data-sets',
             'refs',
         ]);
     });

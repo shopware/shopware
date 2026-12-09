@@ -156,6 +156,30 @@ blocks
                 sw_mail_template_available_variables_tree_items_item_actions  [scope: disableContextMenu, draggedItem, item, onChangeRoute, sortable, treeItems]
                 sw_mail_template_available_variables_tree_items_item_grip  [scope: disableContextMenu, draggedItem, item, onChangeRoute, sortable, treeItems]
 
+position-ids
+  sw-mail-template-detail-atttachments-info  card  host=mt-card  block=sw_mail_template_detail_attachments_info
+  sw-mail-template-detail-atttachments-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_attachments_info
+  sw-mail-template-detail-atttachments-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_attachments_info
+  sw-mail-template-detail-basic-info  card  host=mt-card  block=sw_mail_template_detail_basic_info
+  sw-mail-template-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_basic_info
+  sw-mail-template-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_basic_info
+  sw-mail-template-detail-options-info  card  host=mt-card  block=sw_mail_template_detail_options_info
+  sw-mail-template-detail-options-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_options_info
+  sw-mail-template-detail-options-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_options_info
+  sw-mail-template-detail-text-info  card  host=mt-card  block=sw_mail_template_detail_mail_text_info
+  sw-mail-template-detail-text-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_mail_text_info
+  sw-mail-template-detail-text-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_mail_text_info
+
+data-sets
+  sw-mail-template-detail__availableVariables  path=availableVariables
+  sw-mail-template-detail__mailTemplate  path=mailTemplate
+  sw-mail-template-detail__mailTemplateMedia  path=mailTemplateMedia
+  sw-mail-template-detail__mailTemplateMediaSelected  path=mailTemplateMediaSelected
+  sw-mail-template-detail__mailTemplateType  path=mailTemplateType
+  sw-mail-template-detail__previewSalesChannelId  path=testMailSalesChannelId
+  sw-mail-template-detail__testMailSalesChannelId  path=testMailSalesChannelId
+  sw-mail-template-detail__testerMail  path=testerMail
+
 refs
   htmlEditor  -> sw-code-editor  block=sw_mail_template_mail_text_form_content_html_field
   mediaSidebarItem  -> sw-sidebar-media-item  block=sw_mail_template_detail_sidebar_inner_media

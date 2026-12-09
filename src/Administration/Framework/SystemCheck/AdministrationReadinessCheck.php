@@ -12,6 +12,7 @@ use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\Util\TimeUnit;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -47,7 +48,7 @@ class AdministrationReadinessCheck extends BaseCheck
 
     public function ttl(): int
     {
-        return 86400;
+        return TimeUnit::DAY_IN_SECONDS;
     }
 
     public function category(): Category

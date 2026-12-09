@@ -6,6 +6,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\Util\TimeUnit;
 
 #[Package('framework')]
 abstract class BaseCheck implements \JsonSerializable
@@ -21,7 +22,7 @@ abstract class BaseCheck implements \JsonSerializable
      */
     public function ttl(): int
     {
-        return 3600;
+        return TimeUnit::HOUR_IN_SECONDS;
     }
 
     /**

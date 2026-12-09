@@ -10,17 +10,16 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
-use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @internal
  *
  * Objects implementing HydrationCopyInterface can share weakly cached pristine templates.
  * Every decode returns an independent copy; other values are deserialized normally.
- * Templates are retained only by unmodified copies, and the index is cleared on kernel reset.
+ * Templates are retained only by unmodified copies, and expired index entries are pruned on decode.
  */
 #[Package('framework')]
-class PHPUnserializeFieldSerializer extends AbstractFieldSerializer implements ResetInterface
+class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
 {
     /**
      * @var array<string, array{value: \WeakReference<HydrationCopyInterface>, bytes: int}>
@@ -37,12 +36,12 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer implements R
      */
     private \Closure $releaseHydrationSource;
 
-    /**
-     * @internal
-     */
     public function __construct()
     {
-        $this->reset();
+        $sources = $this->sources = new \WeakMap();
+        $this->releaseHydrationSource = static function (HydrationCopyInterface $container) use ($sources): void {
+            unset($sources[$container]);
+        };
     }
 
     public function encode(Field $field, EntityExistence $existence, KeyValuePair $data, WriteParameterBag $parameters): \Generator
@@ -96,15 +95,6 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer implements R
         $this->memoized[$key] = ['value' => \WeakReference::create($decoded), 'bytes' => $bytes];
 
         return $copy;
-    }
-
-    public function reset(): void
-    {
-        $this->memoized = [];
-        $sources = $this->sources = new \WeakMap();
-        $this->releaseHydrationSource = static function (HydrationCopyInterface $container) use ($sources): void {
-            unset($sources[$container]);
-        };
     }
 
     private function copyForHydration(HydrationCopyInterface $source): ?HydrationCopyInterface

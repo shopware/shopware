@@ -98,19 +98,6 @@ class PHPUnserializeFieldSerializerTest extends TestCase
         static::assertSame(2, HydrationCopyStub::$unserializations);
     }
 
-    public function testResetForgetsTemplatesWhileCopiesAreAlive(): void
-    {
-        $payload = serialize(new HydrationCopyStub(['amount' => 10]));
-        $before = $this->serializer->decode($this->field, $payload);
-        $this->serializer->reset();
-        $after = $this->serializer->decode($this->field, $payload);
-        static::assertInstanceOf(HydrationCopyStub::class, $before);
-        static::assertInstanceOf(HydrationCopyStub::class, $after);
-        static::assertSame($before->data, $after->data);
-        static::assertNotSame($before, $after);
-        static::assertSame(2, HydrationCopyStub::$unserializations);
-    }
-
     public function testNonOptInObjectsInsideArraysAreNotShared(): void
     {
         $payload = serialize([(object) ['amount' => 10]]);

@@ -756,8 +756,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.field_serializer');
 
     $services->set(PHPUnserializeFieldSerializer::class)
-        ->tag('shopware.field_serializer')
-        ->tag('kernel.reset', ['method' => 'reset']);
+        ->tag('shopware.field_serializer');
 
     $services->set(PriceFieldSerializer::class)
         ->args([

@@ -16,9 +16,9 @@ class ContentTextComponentTest extends TestCase
     use IntegrationTestBehaviour;
 
     /**
-     * Inline mapping inserts a value such as `<p>Alpha & <strong>mapped</strong></p>` as sanitized HTML.
+     * The text property is rich text, so allowed formatting renders and scripts are removed.
      */
-    public function testRendersTheFormattingOfAMappedValue(): void
+    public function testRendersAllowedFormattingAndRemovesScripts(): void
     {
         $html = $this->renderText('<h2>Details</h2><p>Alpha &amp; <strong>mapped</strong></p><script>alert(1)</script>');
 

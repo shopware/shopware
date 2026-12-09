@@ -28,6 +28,8 @@ use Shopware\Core\Framework\Log\Package;
  * The valid path grammar admits neither `<`, `>`, `"` nor `'`. Malformed mapping markers are removed before
  * interpolation, so they cannot carry markup into the output either.
  *
+ * @phpstan-type MarkupState array{insideTag: bool, quote: ?string, tagStart: int, rawTextElement: ?string}
+ *
  * @internal
  */
 #[Package('framework')]
@@ -43,6 +45,14 @@ final class InlineMappingTokenParser
     private const TOKEN_PATTERN = '/\{\{\s*map:(?<path>[^{}]*?)\s*\}\}/';
 
     private const VALID_PATH_PATTERN = '/^(?:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+|[A-Za-z0-9_]+)(?:\.[A-Za-z0-9_\x7f-\xff]+)+$/D';
+
+    /**
+     * The raw text elements `script` and `style` and the escapable raw text elements `textarea` and `title`. The HTML
+     * parser reads their content as text up to their end tag, never as markup.
+     */
+    private const RAW_TEXT_ELEMENTS = ['script', 'style', 'textarea', 'title'];
+
+    private const TAG_NAME_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-';
 
     /**
      * Cheap guard so callers can skip a string without running the full match. Every token contains the prefix,
@@ -91,8 +101,7 @@ final class InlineMappingTokenParser
 
         $tokens = [];
         $cursor = 0;
-        $insideTag = false;
-        $quote = null;
+        $markup = ['insideTag' => false, 'quote' => null, 'tagStart' => 0, 'rawTextElement' => null];
 
         while (true) {
             $result = preg_match(self::TOKEN_PATTERN, $text, $matches, \PREG_OFFSET_CAPTURE, $cursor);
@@ -105,13 +114,13 @@ final class InlineMappingTokenParser
             }
 
             $offset = $matches[0][1];
-            [$insideTag, $quote] = $this->scanMarkupState($text, $cursor, $offset, $insideTag, $quote);
+            $markup = $this->scanMarkupState($text, $cursor, $offset, $markup);
             $path = $matches['path'][0];
             $tokens[] = new InlineMappingToken(
                 path: $path,
                 match: $matches[0][0],
                 offset: $offset,
-                insideMarkup: $insideTag,
+                insideMarkup: $markup['insideTag'] || $markup['rawTextElement'] !== null,
                 malformed: !self::isValidPath($path),
             );
             $cursor = $offset + \strlen($matches[0][0]);
@@ -167,18 +176,34 @@ final class InlineMappingTokenParser
 
     /**
      * Tracks whether parsed spans sit inside markup. A quoted `>` does not close a tag. Tokens in attributes remain
-     * literal because a replacement made safe for text content would not make attribute interpolation safe.
+     * literal because a replacement made safe for text content would not make attribute interpolation safe. Tokens in
+     * the content of a raw text element remain literal for the same reason, as in a JavaScript string in `script`.
      *
-     * @return array{bool, ?string}
+     * @param MarkupState $state
+     *
+     * @return MarkupState
      */
-    private function scanMarkupState(string $text, int $start, int $end, bool $insideTag, ?string $quote): array
+    private function scanMarkupState(string $text, int $start, int $end, array $state): array
     {
+        ['insideTag' => $insideTag, 'quote' => $quote, 'tagStart' => $tagStart, 'rawTextElement' => $rawTextElement] = $state;
+
         for ($i = $start; $i < $end; ++$i) {
             $character = $text[$i];
+
+            if ($rawTextElement !== null) {
+                if ($character === '<' && $this->isEndTagOf($text, $i, $rawTextElement)) {
+                    $rawTextElement = null;
+                    $insideTag = true;
+                    $tagStart = $i;
+                }
+
+                continue;
+            }
 
             if (!$insideTag) {
                 if ($character === '<') {
                     $insideTag = true;
+                    $tagStart = $i;
                 }
 
                 continue;
@@ -196,9 +221,36 @@ final class InlineMappingTokenParser
                 $quote = $character;
             } elseif ($character === '>') {
                 $insideTag = false;
+                $rawTextElement = $this->rawTextElementOpenedAt($text, $tagStart);
             }
         }
 
-        return [$insideTag, $quote];
+        return ['insideTag' => $insideTag, 'quote' => $quote, 'tagStart' => $tagStart, 'rawTextElement' => $rawTextElement];
+    }
+
+    /**
+     * The raw text element whose start tag begins at `$tagStart`, or null for any other tag. An end tag has no name
+     * here, because its name follows the `/`.
+     */
+    private function rawTextElementOpenedAt(string $text, int $tagStart): ?string
+    {
+        $name = strtolower(substr($text, $tagStart + 1, strspn($text, self::TAG_NAME_CHARACTERS, $tagStart + 1)));
+
+        return \in_array($name, self::RAW_TEXT_ELEMENTS, true) ? $name : null;
+    }
+
+    /**
+     * Whether the end tag of `$element` begins at `$offset`, matched case-insensitively as the HTML parser does.
+     */
+    private function isEndTagOf(string $text, int $offset, string $element): bool
+    {
+        $prefix = '</' . $element;
+        if (substr_compare($text, $prefix, $offset, \strlen($prefix), true) !== 0) {
+            return false;
+        }
+
+        $next = $text[$offset + \strlen($prefix)] ?? '>';
+
+        return str_contains(" \t\n\r\f/>", $next);
     }
 }

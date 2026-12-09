@@ -1267,7 +1267,7 @@ class ContentSystemException extends HttpException
         return new self(
             Response::HTTP_BAD_REQUEST,
             self::INLINE_MAPPING_TOKEN_IN_MARKUP,
-            'Inline mapping token "{{ path }}" in property "{{ propertyKey }}" sits inside an HTML tag. Tokens are only supported in text content, not in tags or attributes.',
+            'Inline mapping token "{{ path }}" in property "{{ propertyKey }}" sits inside HTML markup. Tokens are only supported in text content, not in tags, attributes, or script, style, textarea and title elements.',
             ['path' => $path, 'propertyKey' => $propertyKey]
         );
     }

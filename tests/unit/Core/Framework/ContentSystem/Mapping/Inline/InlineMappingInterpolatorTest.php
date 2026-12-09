@@ -207,14 +207,15 @@ class InlineMappingInterpolatorTest extends TestCase
         yield 'escaped markup stays text' => ['Price &lt;abc def', 'Price &lt;abc def'];
         yield 'an ampersand is encoded' => ['Bob & Co', 'Bob &amp; Co'];
         yield 'a less-than sign that starts no tag stays text' => ['a < b', 'a &lt; b'];
+        yield 'a less-than sign before a letter starts a tag that runs to the end of the value' => ['Size <M and more', 'Size '];
         yield 'quotes need no encoding in text content' => ['it\'s "ok"', 'it\'s "ok"'];
         yield 'nothing to sanitize' => ['Plain Shirt', 'Plain Shirt'];
     }
 
     /**
      * An `inlineMappable` property is rich text, so the value is inserted as HTML and keeps its allowed formatting.
-     * Sanitizing it here keeps the expanded property safe for every client, not only for templates that use
-     * `sw_sanitize`.
+     * Sanitizing it here means a mapped value adds no unfiltered markup for any client, not only for templates that
+     * use `sw_sanitize`.
      */
     #[DataProvider('sanitizingProvider')]
     #[TestDox('inserts the resolved value as sanitized HTML')]

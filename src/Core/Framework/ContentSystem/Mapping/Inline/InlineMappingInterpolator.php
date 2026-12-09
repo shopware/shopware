@@ -58,7 +58,8 @@ final class InlineMappingInterpolator
      * @param array<string, mixed> $ambient root-ambient values keyed by page-level data requirement key
      * @param array<string, mixed> $loaderValues resolved values for this element
      *
-     * @return string|null the replacement text, or null when the value is unavailable
+     * @return string|null the replacement HTML (escaped text when the sanitizer is disabled), or null when the value
+     *                     is unavailable
      */
     public function interpolate(
         string $path,
@@ -84,8 +85,10 @@ final class InlineMappingInterpolator
             return null;
         }
 
-        // Reject a large source before sanitizing or escaping does work in proportion to its size. The result is
-        // checked too: escaping can grow a value up to six times, and sanitizing adds entities and closing tags.
+        // Reject a large source before sanitizing or escaping, because both do work in proportion to its size.
+        // This bounds the source size: a source larger than the remaining allowance is rejected even when sanitizing
+        // would shrink it. The result is checked too: escaping can grow a value up to six times, and sanitizing adds
+        // entities and closing tags.
         $budget->assertFits(\strlen($text));
         $html = $this->toHtml($text);
         $budget->assertFits(\strlen($html));

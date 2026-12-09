@@ -24,8 +24,9 @@ use Shopware\Core\Framework\Util\HtmlSanitizer;
 final class MappingTestFactory
 {
     /**
-     * A narrow `basic` set for tests, so they do not depend on the configured one; every other tag is removed and keeps
-     * its text. In production, the interpolator's sanitizer uses the `basic` set from `shopware.html_sanitizer.sets`.
+     * A narrow `basic` set for tests, so they do not depend on the configured one. Every other tag is removed and keeps
+     * its text, except `script` and `style`, whose content is dropped. In production, the interpolator's sanitizer uses
+     * the `basic` set from `shopware.html_sanitizer.sets`.
      */
     public const ALLOWED_HTML_TAGS = ['b', 'p', 'strong'];
 

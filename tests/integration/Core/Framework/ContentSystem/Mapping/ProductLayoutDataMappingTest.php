@@ -134,17 +134,21 @@ class ProductLayoutDataMappingTest extends TestCase
         static::assertSame('Leather', $this->servedProperties()['text'] ?? null);
     }
 
-    #[TestDox('serves the formatting of an HTML product description in an inline mapping token as HTML')]
+    /**
+     * The description keeps `mark` from its `HTML5` set on write. Interpolation sanitizes with the `basic` set,
+     * which removes `mark` and keeps its text.
+     */
+    #[TestDox('serves an HTML product description in an inline mapping token as HTML sanitized with the basic set')]
     public function testAMappedTextPropertyServesTheProductDescriptionAsHtml(): void
     {
         $this->createProduct();
         $this->repository('product.repository')->update([[
             'id' => $this->ids->get('product'),
-            'description' => '<p>Alpha & <strong>mapped</strong></p><script>alert(1)</script>',
+            'description' => '<p>Alpha & <strong>mapped</strong> <mark>now</mark></p>',
         ]], Context::createDefaultContext());
         $this->persistLayout($this->textElement(mappedTo: 'product.description'));
 
-        static::assertSame('<p>Alpha &amp; <strong>mapped</strong></p>', $this->servedProperties()['text'] ?? null);
+        static::assertSame('<p>Alpha &amp; <strong>mapped</strong> now</p>', $this->servedProperties()['text'] ?? null);
     }
 
     #[TestDox('serves the picture behind the cover assignment when the media property is mapped to product.cover')]

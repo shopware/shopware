@@ -82,8 +82,9 @@ In code:
 The server parser captures token spans after preparation listeners and before placeholder substitution. It carries
 those spans through loading; syntax inserted by placeholder or provider values never becomes new mapping intent.
 After forest/page loading, inline expansion runs before context delivery and keyed selection. Original stored text
-remains editable. Valid tokens in HTML markup stay literal. Interpolation inserts values as HTML sanitized by the
-configured sanitizer, so allowed formatting of a mapped value renders; with the sanitizer disabled it escapes them.
+remains editable. Valid tokens in HTML markup stay literal, including attributes and the content of `script`,
+`style`, `textarea` and `title`. Interpolation inserts a mapped value as HTML sanitized by the configured sanitizer,
+so its allowed formatting renders. With the sanitizer disabled, interpolation escapes it.
 
 Why: Reparsing substituted values would let external data introduce mappings. Expanding after distribution would
 give parents and children different values. The editor consumes server spans instead of implementing another grammar.
@@ -92,6 +93,7 @@ In code:
 
 - `InlineMappingTokenParser` owns token syntax; `InlineMappingMetadata` carries authored spans.
 - `StoredTreePreparerTest`, `InlineMappingTokenParserTest`, and `ElementLoweringTest` pin capture and stage order.
+- `InlineMappingInterpolatorTest::testSanitizesTheResolvedValue` pins the sanitized output.
 - See [pipeline steps](../pipeline-steps.md) and [rich-text rendering](../../Mapping/README.md#rich-text-rendering).
 
 ## Resource limits and cache dependencies apply throughout mapping

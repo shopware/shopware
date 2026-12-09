@@ -25,6 +25,8 @@ class SitemapLister implements SitemapListerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return Sitemap[]
      */
     public function getSitemaps(SalesChannelContext $salesChannelContext): array
     {

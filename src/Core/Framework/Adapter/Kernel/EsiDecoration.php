@@ -4,7 +4,6 @@ namespace Shopware\Core\Framework\Adapter\Kernel;
 
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpCache\AbstractSurrogate;
@@ -32,10 +31,6 @@ class EsiDecoration extends Esi
         // We need to track symfony esi requests to handle them like a main request, otherwise, the request can not be cached
         $subRequest->attributes->set('_sw_esi', true);
         // sw-fix-end
-
-        if ($cache->getRequest()->attributes->has(PlatformRequest::ATTRIBUTE_NO_STORE)) {
-            $subRequest->attributes->set(PlatformRequest::ATTRIBUTE_NO_STORE, true);
-        }
 
         if (isset($this->calledPaths[$uri])) {
             throw AdapterException::circularReferenceEsi(array_merge(array_keys($this->calledPaths), [$uri]));

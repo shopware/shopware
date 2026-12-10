@@ -86,7 +86,7 @@ class ElasticsearchStatusCommand extends Command
         }
 
         /** @var list<string> $usedIndices */
-        $usedIndices = array_keys($this->client->indices()->getAlias(['name' => $indexTask['alias']]));
+        $usedIndices = array_keys($this->client->indices()->getAlias(['index' => $indexTask['alias'] . '_*', 'name' => $indexTask['alias']]));
 
         $indexName = $indexTask['index'];
         \assert(\is_string($indexName));

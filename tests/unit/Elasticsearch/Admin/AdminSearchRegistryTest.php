@@ -205,9 +205,15 @@ class AdminSearchRegistryTest extends TestCase
 
         $client = static::createStub(Client::class);
         $indices = $this->createMock(IndicesNamespace::class);
-        $indices->method('existsAlias')->willReturn(true);
         $indices
+            ->expects($this->exactly(2))
+            ->method('existsAlias')
+            ->with(['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'])
+            ->willReturn(true);
+        $indices
+            ->expects($this->once())
             ->method('getAlias')
+            ->with(['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'])
             ->willReturn([
                 'sw-admin-promotion-listing_12345' => [
                     'aliases' => [
@@ -302,7 +308,7 @@ class AdminSearchRegistryTest extends TestCase
         $indices
             ->expects($this->exactly(2))
             ->method('existsAlias')
-            ->with(['name' => 'sw-admin-promotion-listing']);
+            ->with(['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing']);
 
         $client->method('indices')->willReturn($indices);
 
@@ -353,7 +359,7 @@ class AdminSearchRegistryTest extends TestCase
         $indices
             ->expects($this->exactly(2))
             ->method('existsAlias')
-            ->with(['name' => 'sw-admin-promotion-listing']);
+            ->with(['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing']);
 
         $client->method('indices')->willReturn($indices);
 
@@ -434,7 +440,7 @@ class AdminSearchRegistryTest extends TestCase
             $indices
                 ->expects($this->exactly(2))
                 ->method('existsAlias')
-                ->with(['name' => 'sw-admin-promotion-listing']);
+                ->with(['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing']);
 
             $client->method('indices')->willReturn($indices);
         }

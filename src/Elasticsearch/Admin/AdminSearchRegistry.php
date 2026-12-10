@@ -372,7 +372,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
         foreach ($this->indexer as $indexer) {
             $alias = $this->adminEsHelper->getIndex($indexer->getName());
 
-            if ($this->client->indices()->existsAlias(['name' => $alias])) {
+            if ($this->client->indices()->existsAlias(['index' => $alias . '_*', 'name' => $alias])) {
                 continue;
             }
 
@@ -451,7 +451,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
 
     private function createAliasIfNotExisting(string $index, string $alias): void
     {
-        if ($this->client->indices()->existsAlias(['name' => $alias])) {
+        if ($this->client->indices()->existsAlias(['index' => $alias . '_*', 'name' => $alias])) {
             return;
         }
 
@@ -464,13 +464,13 @@ class AdminSearchRegistry implements EventSubscriberInterface
     private function swapAlias(array $indices): void
     {
         foreach ($indices as $alias => $index) {
-            if (!$this->client->indices()->existsAlias(['name' => $alias])) {
+            if (!$this->client->indices()->existsAlias(['index' => $alias . '_*', 'name' => $alias])) {
                 $this->putAlias($index, $alias);
 
                 continue;
             }
 
-            $current = $this->client->indices()->getAlias(['name' => $alias]);
+            $current = $this->client->indices()->getAlias(['index' => $alias . '_*', 'name' => $alias]);
 
             if (!isset($current[$index])) {
                 $this->putAlias($index, $alias);

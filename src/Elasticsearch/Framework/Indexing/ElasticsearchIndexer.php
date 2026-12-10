@@ -106,7 +106,7 @@ class ElasticsearchIndexer
 
         $alias = $this->helper->getIndexName($definition);
 
-        if (!$this->client->indices()->existsAlias(['name' => $alias])) {
+        if (!$this->indexCreator->aliasExists($alias)) {
             $this->init();
         }
 

@@ -101,7 +101,7 @@ class IndexCreator
 
     public function aliasExists(string $alias): bool
     {
-        return $this->client->indices()->existsAlias(['name' => $alias]);
+        return $this->client->indices()->existsAlias(['index' => $alias . '_*', 'name' => $alias]);
     }
 
     private function indexExists(string $index): bool
@@ -157,7 +157,7 @@ class IndexCreator
 
     private function createAliasIfNotExisting(string $index, string $alias): void
     {
-        $exist = $this->client->indices()->existsAlias(['name' => $alias]);
+        $exist = $this->aliasExists($alias);
 
         if ($exist) {
             return;

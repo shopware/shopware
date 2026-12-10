@@ -288,6 +288,25 @@ class ElasticsearchIndexerTest extends TestCase
         $indexer->updateIds(static::createStub(EntityDefinition::class), ['1', '2']);
     }
 
+    public function testUpdateIdsWithExistingAliasDoesNotCreateIndices(): void
+    {
+        $this->helper->method('getIndexName')->willReturn('sw_product');
+
+        $indexCreator = $this->createMock(IndexCreator::class);
+        $indexCreator
+            ->expects($this->once())
+            ->method('aliasExists')
+            ->with('sw_product')
+            ->willReturn(true);
+        $indexCreator
+            ->expects($this->never())
+            ->method('createIndex');
+
+        $indexer = $this->getIndexer(indexCreator: $indexCreator);
+
+        $indexer->updateIds(static::createStub(EntityDefinition::class), ['1', '2']);
+    }
+
     public function testHandleESDisabled(): void
     {
         $helper = static::createStub(ElasticsearchHelper::class);

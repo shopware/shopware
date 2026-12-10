@@ -3,10 +3,12 @@
 namespace Shopware\Core\Content\Product\ContentSystem\DataLoader;
 
 use Shopware\Core\Content\Product\DataAbstractionLayer\VariantListingConfig;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Detail\PartialProductConfiguratorLoader;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorProductData;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Property\PropertyGroupCollection;
+use Shopware\Core\Framework\ContentSystem\Cache\EntityCacheTagResolver;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoader;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ConfigKeyKind;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ConfigKeySpecification;
@@ -44,6 +46,7 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
     public function __construct(
         private readonly PartialProductConfiguratorLoader $configuratorLoader,
         private readonly SalesChannelRepository $productRepository,
+        private readonly EntityCacheTagResolver $cacheTagResolver,
     ) {
     }
 
@@ -106,11 +109,11 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
             /** @var PartialEntity|null $entity */
             $entity = $this->productRepository->search($criteria, $context)->getEntities()->first();
         } catch (ShopwareHttpException) {
-            return ContentDataLoaderResult::foundNothing(EntityCacheKeyGenerator::buildProductTag($productId));
+            return $this->foundNothing($productId);
         }
 
         if (!$entity instanceof PartialEntity) {
-            return ContentDataLoaderResult::foundNothing(EntityCacheKeyGenerator::buildProductTag($productId));
+            return $this->foundNothing($productId);
         }
 
         /** @var ?string $parentId */
@@ -138,6 +141,18 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
         return ContentDataLoaderResult::cached(
             $groups,
             EntityCacheKeyGenerator::buildProductTag($parentId)
+        );
+    }
+
+    /**
+     * The tag of the requested product, plus its parent's product tag when it is a variant, covers the empty
+     * result: the platform invalidates a variant write only through the parent's tag.
+     */
+    private function foundNothing(string $productId): ContentDataLoaderResult
+    {
+        return ContentDataLoaderResult::foundNothing(
+            EntityCacheKeyGenerator::buildProductTag($productId),
+            ...$this->cacheTagResolver->resolveParentTags(ProductDefinition::ENTITY_NAME, [$productId]),
         );
     }
 }

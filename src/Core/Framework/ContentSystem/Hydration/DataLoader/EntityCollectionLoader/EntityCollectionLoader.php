@@ -160,33 +160,32 @@ class EntityCollectionLoader extends AbstractContentDataLoader
             return ContentDataLoaderResult::noLookup();
         }
 
-        $requestedTags = $this->requestedTags($definition, $entityIds);
-
         try {
             $entities = $this->search($repository, $entityIds, $inputs->stringList('associations'), $context);
         } catch (ShopwareHttpException) {
+            $requestedTags = $this->requestedTags($definition, $entityIds);
+
             if ($requestedTags === null) {
                 return ContentDataLoaderResult::foundNothingUncacheable();
             }
 
-            return ContentDataLoaderResult::foundNothing(...$requestedTags);
+            $tags = [...$requestedTags, ...$this->cacheTagResolver->resolveParentTags($entityName, $entityIds)];
+
+            return ContentDataLoaderResult::foundNothing(...array_values(array_unique($tags)));
         }
 
-        if ($requestedTags === null) {
+        // A SalesChannelProcessCriteriaEvent listener can replace the criteria ids, so the search can return an
+        // entity whose id was never requested. Every returned id needs its own tag too.
+        $tags = $this->requestedTags($definition, array_values(array_unique([...$entityIds, ...$entities->getIds()])));
+
+        if ($tags === null) {
             return ContentDataLoaderResult::uncacheable($entities);
         }
 
-        $tags = $requestedTags;
+        $missedIds = array_values(array_diff($entityIds, $entities->getIds()));
+        $tags = [...$tags, ...$this->cacheTagResolver->resolveParentTags($entityName, $missedIds)];
 
         foreach ($entities as $entity) {
-            $tag = $this->cacheTagResolver->resolve($definition, $entity->getUniqueIdentifier());
-
-            if ($tag === null) {
-                return ContentDataLoaderResult::uncacheable($entities);
-            }
-
-            $tags[] = $tag;
-
             foreach ($this->cacheTagResolver->resolveRelated($entity) as $relatedTag) {
                 $tags[] = $relatedTag;
             }

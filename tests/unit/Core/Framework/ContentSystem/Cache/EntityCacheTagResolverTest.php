@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Cache;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -12,6 +13,7 @@ use Shopware\Core\Framework\ContentSystem\Cache\EntityCacheTagResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -39,7 +41,7 @@ class EntityCacheTagResolverTest extends TestCase
         $definition = static::createStub(EntityDefinition::class);
         $definition->method('getEntityName')->willReturn($entityName);
 
-        $resolver = new EntityCacheTagResolver();
+        $resolver = new EntityCacheTagResolver(static::createStub(Connection::class));
 
         static::assertSame($expectedTag, $resolver->resolve($definition, 'abc123'));
     }
@@ -50,7 +52,7 @@ class EntityCacheTagResolverTest extends TestCase
         $definition = static::createStub(EntityDefinition::class);
         $definition->method('getEntityName')->willReturn('order');
 
-        $resolver = new EntityCacheTagResolver();
+        $resolver = new EntityCacheTagResolver(static::createStub(Connection::class));
 
         static::assertNull($resolver->resolve($definition, 'abc123'));
     }
@@ -93,7 +95,40 @@ class EntityCacheTagResolverTest extends TestCase
     #[TestDox('resolves the related cache tags of a loaded entity')]
     public function testResolvesRelatedTags(Entity $entity, array $expectedTags): void
     {
-        static::assertSame($expectedTags, (new EntityCacheTagResolver())->resolveRelated($entity));
+        static::assertSame($expectedTags, (new EntityCacheTagResolver(static::createStub(Connection::class)))->resolveRelated($entity));
+    }
+
+    #[TestDox('resolves no parent tags for a non-product entity without querying')]
+    public function testResolveParentTagsReturnsEmptyForNonProductEntity(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willThrowException(new \LogicException('no query expected'));
+
+        static::assertSame([], (new EntityCacheTagResolver($connection))->resolveParentTags('category', [Uuid::randomHex()]));
+    }
+
+    #[TestDox('maps each parent id the lookup returns to a product tag')]
+    public function testResolveParentTagsMapsParentIdsToProductTags(): void
+    {
+        $firstParentId = Uuid::randomHex();
+        $secondParentId = Uuid::randomHex();
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([$firstParentId, $secondParentId]);
+
+        static::assertSame(
+            ['product-' . $firstParentId, 'product-' . $secondParentId],
+            (new EntityCacheTagResolver($connection))->resolveParentTags('product', [Uuid::randomHex()]),
+        );
+    }
+
+    #[TestDox('resolves no parent tags without querying when no id is requested')]
+    public function testResolveParentTagsReturnsEmptyForNoIds(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willThrowException(new \LogicException('no query expected'));
+
+        static::assertSame([], (new EntityCacheTagResolver($connection))->resolveParentTags('product', []));
     }
 
     private static function product(?string $parentId, ?string $manufacturerId): ProductEntity

@@ -160,11 +160,11 @@ class EntityLoader extends AbstractContentDataLoader
         try {
             $entity = $this->search($repository, $entityId, $inputs->stringList('associations'), $context);
         } catch (ShopwareHttpException) {
-            return $this->foundNothing($cacheTag);
+            return $this->foundNothing($entityName, $entityId, $cacheTag);
         }
 
         if ($entity === null) {
-            return $this->foundNothing($cacheTag);
+            return $this->foundNothing($entityName, $entityId, $cacheTag);
         }
 
         if ($cacheTag === null) {
@@ -178,13 +178,16 @@ class EntityLoader extends AbstractContentDataLoader
      * The tag of the requested id covers the empty result. Without a tag pattern for the entity, no tag covers
      * it and the render is not cached.
      */
-    private function foundNothing(?string $cacheTag): ContentDataLoaderResult
+    private function foundNothing(string $entityName, string $entityId, ?string $cacheTag): ContentDataLoaderResult
     {
         if ($cacheTag === null) {
             return ContentDataLoaderResult::foundNothingUncacheable();
         }
 
-        return ContentDataLoaderResult::foundNothing($cacheTag);
+        return ContentDataLoaderResult::foundNothing(
+            $cacheTag,
+            ...$this->cacheTagResolver->resolveParentTags($entityName, [$entityId]),
+        );
     }
 
     /**

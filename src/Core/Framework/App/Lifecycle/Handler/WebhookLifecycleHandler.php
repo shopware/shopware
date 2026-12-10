@@ -185,7 +185,7 @@ class WebhookLifecycleHandler extends AbstractLifecycleHandler
             $actions = $flowActions->getActions()?->getActions() ?? [];
         }
 
-        $webhooks = array_map(static function ($action) use ($appId) {
+        $webhooks = array_map(static function ($action) use ($appId): array {
             $name = $action->getMeta()->getName();
 
             return [

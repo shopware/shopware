@@ -86,6 +86,10 @@ export default {
                 return this.currentUser.title;
             }
 
+            if (this.currentUser && this.currentUser.aclRoles && this.currentUser.aclRoles.length > 1) {
+                return this.$t('global.sw-admin-menu.firstRoleAndMore', { role: this.currentUser.aclRoles[0].name });
+            }
+
             if (this.currentUser && this.currentUser.aclRoles && this.currentUser.aclRoles.length > 0) {
                 return this.currentUser.aclRoles[0].name;
             }
@@ -312,13 +316,17 @@ The admin menu only supports up to three levels of nesting.`,
         },
 
         loadShopName() {
+            if (!this.acl.can('system_config:read')) {
+                this.shopName = 'Shopware';
+                return;
+            }
+
             this.systemConfigApiService
                 .getValues('core.basicInformation')
                 .then((values) => {
                     this.shopName = values['core.basicInformation.shopName'] || 'Shopware';
                 })
                 .catch(() => {
-                    // Users without system config read permission still get the fallback.
                     this.shopName = 'Shopware';
                 });
         },

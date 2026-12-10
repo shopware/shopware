@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
+use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Delivery\DeliveryCalculator;
 use Shopware\Core\Checkout\Cart\Delivery\DeliveryProcessor;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
@@ -104,6 +105,7 @@ class DeliveryCalculatorTest extends TestCase
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER,
         );
 
         $costs = new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection());
@@ -119,12 +121,7 @@ class DeliveryCalculatorTest extends TestCase
             ->method('calculate')
             ->willReturn($costs);
 
-        $deliveryCalculator = new DeliveryCalculator(
-            $quantityPriceCalculatorMock,
-            static::createStub(PercentageTaxRuleBuilder::class),
-            static::createStub(CashRounding::class),
-            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
-        );
+        $deliveryCalculator = $this->createRealDeliveryCalculator($quantityPriceCalculatorMock);
 
         $deliveryCalculator->calculate(new CartDataCollection(), $cart, new DeliveryCollection([$delivery]), $context);
 
@@ -156,6 +153,7 @@ class DeliveryCalculatorTest extends TestCase
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER,
         );
 
         $costs = new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection());
@@ -165,12 +163,7 @@ class DeliveryCalculatorTest extends TestCase
             ->method('calculate')
             ->willReturn($costs);
 
-        $deliveryCalculator = new DeliveryCalculator(
-            $quantityPriceCalculatorMock,
-            static::createStub(PercentageTaxRuleBuilder::class),
-            static::createStub(CashRounding::class),
-            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
-        );
+        $deliveryCalculator = $this->createRealDeliveryCalculator($quantityPriceCalculatorMock);
 
         $deliveryCalculator->calculate(new CartDataCollection(), new Cart('test'), new DeliveryCollection([$delivery]), $context);
 
@@ -214,7 +207,8 @@ class DeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(0, 0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(0, 0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $context = $this->createMock(SalesChannelContext::class);
@@ -233,12 +227,7 @@ class DeliveryCalculatorTest extends TestCase
             ->expects($this->never())
             ->method('calculate');
 
-        $deliveryCalculator = new DeliveryCalculator(
-            $quantityPriceCalculatorMock,
-            static::createStub(PercentageTaxRuleBuilder::class),
-            static::createStub(CashRounding::class),
-            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
-        );
+        $deliveryCalculator = $this->createRealDeliveryCalculator($quantityPriceCalculatorMock);
 
         $deliveryCalculator->calculate($data, $cart, new DeliveryCollection([$delivery]), $context);
 
@@ -249,7 +238,43 @@ class DeliveryCalculatorTest extends TestCase
             'id' => $shippingMethodId,
             'name' => 'Test shipping',
             'reason' => 'no shipping costs found',
+            'deliveryIdentifiers' => [Delivery::DEFAULT_IDENTIFIER],
         ], $error->getParameters());
+    }
+
+    public function testBlockedShippingMethodErrorsReferenceTheirDeliveries(): void
+    {
+        $data = new CartDataCollection();
+        $shippingMethods = [];
+
+        foreach (['First shipping', 'Second shipping'] as $name) {
+            $shippingMethod = new ShippingMethodEntity();
+            $shippingMethod->setId(Uuid::randomHex());
+            $shippingMethod->setTranslated(['name' => $name]);
+            $shippingMethod->setPrices(new ShippingMethodPriceCollection());
+
+            $data->set(DeliveryProcessor::buildKey($shippingMethod->getId()), $shippingMethod);
+            $shippingMethods[] = $shippingMethod;
+        }
+
+        $first = $this->createDeliveryWithCartTotal($shippingMethods[0], 10.0);
+        $second = $this->createDeliveryWithCartTotal($shippingMethods[1], 10.0);
+        $third = $this->createDeliveryWithCartTotal($shippingMethods[0], 10.0);
+        $deliveries = new DeliveryCollection([$first, $second, $third]);
+
+        $cart = new Cart('test');
+        $this->createRealDeliveryCalculator()->calculate($data, $cart, $deliveries, static::createStub(SalesChannelContext::class));
+
+        $deliveryIdentifiers = [];
+        foreach ($cart->getErrors() as $error) {
+            static::assertInstanceOf(ShippingMethodBlockedError::class, $error);
+            $deliveryIdentifiers[$error->getName()] = $error->getDeliveryIdentifiers();
+        }
+
+        static::assertSame([
+            'First shipping' => [$first->getIdentifier(), $third->getIdentifier()],
+            'Second shipping' => [$second->getIdentifier()],
+        ], $deliveryIdentifiers);
     }
 
     public function testCalculateManualShippingCost(): void
@@ -272,6 +297,7 @@ class DeliveryCalculatorTest extends TestCase
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
             $costs,
+            Delivery::DEFAULT_IDENTIFIER,
         );
 
         $quantityPriceCalculatorMock = $this->createMock(QuantityPriceCalculator::class);
@@ -280,12 +306,7 @@ class DeliveryCalculatorTest extends TestCase
             ->method('calculate')
             ->willReturn($costs);
 
-        $deliveryCalculator = new DeliveryCalculator(
-            $quantityPriceCalculatorMock,
-            static::createStub(PercentageTaxRuleBuilder::class),
-            static::createStub(CashRounding::class),
-            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
-        );
+        $deliveryCalculator = $this->createRealDeliveryCalculator($quantityPriceCalculatorMock);
 
         $deliveryCalculator->calculate(new CartDataCollection(), new Cart('test'), new DeliveryCollection([$delivery]), $context);
 
@@ -295,7 +316,7 @@ class DeliveryCalculatorTest extends TestCase
     public function testPriceMatrixCartPriceRangeConvertsRangesToActiveCurrencyWhenFeatureIsEnabled(): void
     {
         Feature::withFeatureEnabled('SHIPPING_PRICE_RANGE_CURRENCY_CONVERSION', function (): void {
-            $shippingCosts = $this->calculateShippingCostsForCartPriceRange(52.0);
+            $shippingCosts = $this->calculateShippingCostsForCartPriceRange();
 
             static::assertSame(22.0, $shippingCosts->getTotalPrice());
         });
@@ -304,7 +325,7 @@ class DeliveryCalculatorTest extends TestCase
     public function testPriceMatrixCartPriceRangeKeepsLegacyComparisonWhenFeatureIsDisabled(): void
     {
         Feature::withFeatureDisabled('SHIPPING_PRICE_RANGE_CURRENCY_CONVERSION', function (): void {
-            $shippingCosts = $this->calculateShippingCostsForCartPriceRange(52.0);
+            $shippingCosts = $this->calculateShippingCostsForCartPriceRange();
 
             static::assertSame(0.0, $shippingCosts->getTotalPrice());
         });
@@ -352,6 +373,7 @@ class DeliveryCalculatorTest extends TestCase
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
             new CalculatedPrice(5.00, 5.00, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER,
         );
 
         $capturedDefinition = null;
@@ -620,7 +642,7 @@ class DeliveryCalculatorTest extends TestCase
     public function testRuleBasedPriceAppliesOnlyToTheDeliveryWhoseRuleIdsContainTheRule(): void
     {
         $ruleId = Uuid::randomHex();
-        $shippingMethod = $this->createShippingMethodWithRulePrice($ruleId, rulePrice: 2.5, defaultPrice: 10.0);
+        $shippingMethod = $this->createShippingMethodWithRulePrice($ruleId);
 
         $matching = $this->createDeliveryWithCartTotal($shippingMethod, 100.0);
         $matching->setRuleIds([$ruleId]);
@@ -652,7 +674,7 @@ class DeliveryCalculatorTest extends TestCase
     public function testDeliveryWithoutMatchedRuleIdsUsesTheContextRuleIds(): void
     {
         $ruleId = Uuid::randomHex();
-        $shippingMethod = $this->createShippingMethodWithRulePrice($ruleId, rulePrice: 2.5, defaultPrice: 10.0);
+        $shippingMethod = $this->createShippingMethodWithRulePrice($ruleId);
 
         $delivery = $this->createDeliveryWithCartTotal($shippingMethod, 100.0);
 
@@ -665,7 +687,7 @@ class DeliveryCalculatorTest extends TestCase
     public function testRuleBasedPriceFollowsTheContextRuleIdsWithoutTheMajorFlag(): void
     {
         $ruleId = Uuid::randomHex();
-        $shippingMethod = $this->createShippingMethodWithRulePrice($ruleId, rulePrice: 2.5, defaultPrice: 10.0);
+        $shippingMethod = $this->createShippingMethodWithRulePrice($ruleId);
 
         $matchedByDelivery = $this->createDeliveryWithCartTotal($shippingMethod, 100.0);
         $matchedByDelivery->setRuleIds([$ruleId]);
@@ -678,6 +700,97 @@ class DeliveryCalculatorTest extends TestCase
         static::assertSame(2.5, $notMatchedByDelivery->getShippingCosts()->getTotalPrice());
     }
 
+    public function testCartDataHasNoShippingMethod(): void
+    {
+        $shippingMethodId = Uuid::randomHex();
+        $shippingMethod = new ShippingMethodEntity();
+        $shippingMethod->setId($shippingMethodId);
+
+        $lineItem = new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $lineItem->setDeliveryInformation(new DeliveryInformation(1, null, false));
+
+        $price = new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection());
+        $deliveryDate = new DeliveryDate(new \DateTime(), new \DateTime());
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection([
+                new DeliveryPosition(Uuid::randomHex(), $lineItem, 1, $price, $deliveryDate),
+            ]),
+            $deliveryDate,
+            $shippingMethod,
+            new ShippingLocation(new CountryEntity()),
+            $price,
+            Delivery::DEFAULT_IDENTIFIER,
+        );
+
+        $deliveryCalculator = $this->createRealDeliveryCalculator();
+
+        $this->expectExceptionObject(CartException::shippingMethodNotFound($shippingMethodId));
+        $deliveryCalculator->calculate(
+            new CartDataCollection(),
+            new Cart('test'),
+            new DeliveryCollection([$delivery]),
+            static::createStub(SalesChannelContext::class)
+        );
+    }
+
+    public function testCartDataShippingMethodHasNoPrices(): void
+    {
+        $shippingMethodId = Uuid::randomHex();
+        $shippingMethod = new ShippingMethodEntity();
+        $shippingMethod->setId($shippingMethodId);
+        $shippingMethod->setTranslated(['name' => 'test']);
+
+        $lineItem = new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $lineItem->setDeliveryInformation(new DeliveryInformation(1, null, false));
+
+        $price = new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection());
+        $deliveryDate = new DeliveryDate(new \DateTime(), new \DateTime());
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection([
+                new DeliveryPosition(Uuid::randomHex(), $lineItem, 1, $price, $deliveryDate),
+            ]),
+            $deliveryDate,
+            $shippingMethod,
+            new ShippingLocation(new CountryEntity()),
+            $price,
+            Delivery::DEFAULT_IDENTIFIER,
+        );
+
+        $cartData = new CartDataCollection();
+        $cartData->set('shipping-method-' . $shippingMethodId, $shippingMethod);
+        $cart = new Cart('test');
+
+        $deliveryCalculator = $this->createRealDeliveryCalculator();
+
+        $deliveryCalculator->calculate(
+            $cartData,
+            $cart,
+            new DeliveryCollection([$delivery]),
+            static::createStub(SalesChannelContext::class)
+        );
+
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(ShippingMethodBlockedError::class, $error);
+        static::assertSame('Shipping method test not available. Reason: no shipping costs found', $error->getMessage());
+    }
+
+    private function createRealDeliveryCalculator(?QuantityPriceCalculator $quantityPriceCalculator = null): DeliveryCalculator
+    {
+        $quantityPriceCalculator ??= new QuantityPriceCalculator(
+            new GrossPriceCalculator(new TaxCalculator(), new CashRounding()),
+            new NetPriceCalculator(new TaxCalculator(), new CashRounding())
+        );
+
+        return new DeliveryCalculator(
+            $quantityPriceCalculator,
+            new PercentageTaxRuleBuilder(),
+            new CashRounding(),
+            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
+        );
+    }
+
     /**
      * @param list<Delivery> $deliveries
      */
@@ -686,27 +799,22 @@ class DeliveryCalculatorTest extends TestCase
         $data = new CartDataCollection();
         $data->set(DeliveryProcessor::buildKey($shippingMethod->getId()), $shippingMethod);
 
-        $deliveryCalculator = new DeliveryCalculator(
-            $this->createQuantityPriceCalculator(),
-            static::createStub(PercentageTaxRuleBuilder::class),
-            static::createStub(CashRounding::class),
-            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
-        );
+        $deliveryCalculator = $this->createRealDeliveryCalculator($this->createQuantityPriceCalculator());
 
         $deliveryCalculator->calculate($data, new Cart('test'), new DeliveryCollection($deliveries), $context);
     }
 
-    private function createShippingMethodWithRulePrice(string $ruleId, float $rulePrice, float $defaultPrice): ShippingMethodEntity
+    private function createShippingMethodWithRulePrice(string $ruleId): ShippingMethodEntity
     {
         $shippingMethod = $this->createShippingMethodWithPriceRanges();
         $shippingMethodId = $shippingMethod->getId();
 
-        $rulePriceEntity = $this->createShippingMethodPrice($shippingMethodId, 0, null, $rulePrice);
+        $rulePriceEntity = $this->createShippingMethodPrice($shippingMethodId, 0, null, 2.5);
         $rulePriceEntity->setRuleId($ruleId);
 
         $shippingMethod->setPrices(new ShippingMethodPriceCollection([
             $rulePriceEntity,
-            $this->createShippingMethodPrice($shippingMethodId, 0, null, $defaultPrice),
+            $this->createShippingMethodPrice($shippingMethodId, 0, null, 10.0),
         ]));
 
         return $shippingMethod;
@@ -728,38 +836,20 @@ class DeliveryCalculatorTest extends TestCase
         return $shippingMethod;
     }
 
-    private function calculateShippingCostsForCartPriceRange(float $cartTotal): CalculatedPrice
+    private function calculateShippingCostsForCartPriceRange(): CalculatedPrice
     {
         $shippingMethod = $this->createShippingMethodWithPriceRanges();
-        $delivery = $this->createDeliveryWithCartTotal($shippingMethod, $cartTotal);
-        $context = $this->createSalesChannelContextWithCurrencyFactor(1.1);
+        $delivery = $this->createDeliveryWithCartTotal($shippingMethod, 52.0);
+        $context = $this->createSalesChannelContextWithCurrencyFactor();
 
         $data = new CartDataCollection();
         $data->set(DeliveryProcessor::buildKey($shippingMethod->getId()), $shippingMethod);
 
-        $deliveryCalculator = new DeliveryCalculator(
-            $this->createQuantityPriceCalculator(),
-            static::createStub(PercentageTaxRuleBuilder::class),
-            static::createStub(CashRounding::class),
-            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
-        );
+        $deliveryCalculator = $this->createRealDeliveryCalculator($this->createQuantityPriceCalculator());
 
         $deliveryCalculator->calculate($data, new Cart('test'), new DeliveryCollection([$delivery]), $context);
 
         return $delivery->getShippingCosts();
-    }
-
-    private function createRealDeliveryCalculator(): DeliveryCalculator
-    {
-        return new DeliveryCalculator(
-            new QuantityPriceCalculator(
-                new GrossPriceCalculator(new TaxCalculator(), new CashRounding()),
-                new NetPriceCalculator(new TaxCalculator(), new CashRounding())
-            ),
-            new PercentageTaxRuleBuilder(),
-            new CashRounding(),
-            new PriceSelector(new TaxCalculator(), new ExtensionDispatcher(new EventDispatcher())),
-        );
     }
 
     private function createShippingMethodWithSinglePrice(PriceCollection $price): ShippingMethodEntity
@@ -859,6 +949,7 @@ class DeliveryCalculatorTest extends TestCase
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Uuid::randomHex(),
         );
     }
 
@@ -887,13 +978,14 @@ class DeliveryCalculatorTest extends TestCase
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER,
         );
     }
 
-    private function createSalesChannelContextWithCurrencyFactor(float $currencyFactor): SalesChannelContext
+    private function createSalesChannelContextWithCurrencyFactor(): SalesChannelContext
     {
         $baseContext = Context::createDefaultContext();
-        $baseContext->assign(['currencyFactor' => $currencyFactor]);
+        $baseContext->assign(['currencyFactor' => 1.1]);
 
         $context = static::createStub(SalesChannelContext::class);
         $context->method('getRuleIds')->willReturn([]);

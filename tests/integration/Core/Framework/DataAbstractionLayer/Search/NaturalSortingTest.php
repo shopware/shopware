@@ -10,7 +10,9 @@ use Shopware\Core\Content\Property\PropertyGroupCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -53,7 +55,7 @@ class NaturalSortingTest extends TestCase
         $data = [
             'id' => $groupId,
             'name' => 'Content',
-            'options' => array_map(static fn ($name) => ['name' => $name], $naturalOrder),
+            'options' => array_map(static fn (string $name): array => ['name' => $name], $naturalOrder),
         ];
 
         $context = Context::createDefaultContext();
@@ -85,6 +87,29 @@ class NaturalSortingTest extends TestCase
         $actual = $options->getEntities()->map(static fn (PropertyGroupOptionEntity $option) => $option->getName());
 
         static::assertSame($naturalOrder, array_values($actual));
+    }
+
+    public function testNaturalSortingInGroupedQuery(): void
+    {
+        $context = Context::createDefaultContext();
+        $shortId = Uuid::randomHex();
+        $longId = Uuid::randomHex();
+
+        $this->groupRepository->create([
+            ['id' => $shortId, 'name' => 'Short', 'options' => [['name' => '2'], ['name' => '10']]],
+            ['id' => $longId, 'name' => 'Long', 'options' => [['name' => '9'], ['name' => '100']]],
+        ], $context);
+
+        foreach ([FieldSorting::ASCENDING => [$shortId, $longId], FieldSorting::DESCENDING => [$longId, $shortId]] as $direction => $expected) {
+            $criteria = new Criteria();
+            $criteria->addFilter(new EqualsAnyFilter('property_group_option.groupId', [$shortId, $longId]));
+            $criteria->addGroupField(new FieldGrouping('groupId'));
+            $criteria->addSorting(new FieldSorting('property_group_option.name', $direction, true));
+
+            $options = $this->optionRepository->search($criteria, $context);
+
+            static::assertSame($expected, array_values($options->getEntities()->map(static fn (PropertyGroupOptionEntity $option) => $option->getGroupId())));
+        }
     }
 
     /**

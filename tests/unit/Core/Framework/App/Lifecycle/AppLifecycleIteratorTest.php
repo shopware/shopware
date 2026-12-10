@@ -9,7 +9,9 @@ use Shopware\Core\Framework\App\Lifecycle\AbstractAppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycleIterator;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
@@ -34,7 +36,8 @@ class AppLifecycleIteratorTest extends TestCase
 
         $lifecycle = new AppLifecycleIterator(
             $repository,
-            $appLoader
+            $appLoader,
+            static::createStub(AppSecretStore::class)
         );
 
         $appLifecycle = $this->createMock(AbstractAppLifecycle::class);
@@ -65,7 +68,8 @@ class AppLifecycleIteratorTest extends TestCase
 
         $lifecycle = new AppLifecycleIterator(
             $repository,
-            $appLoader
+            $appLoader,
+            static::createStub(AppSecretStore::class)
         );
 
         $appLifecycle = $this->createMock(AbstractAppLifecycle::class);
@@ -97,7 +101,8 @@ class AppLifecycleIteratorTest extends TestCase
 
         $lifecycle = new AppLifecycleIterator(
             $repository,
-            $appLoader
+            $appLoader,
+            static::createStub(AppSecretStore::class)
         );
 
         $appLifecycle = $this->createMock(AbstractAppLifecycle::class);
@@ -126,7 +131,8 @@ class AppLifecycleIteratorTest extends TestCase
 
         $lifecycle = new AppLifecycleIterator(
             $repository,
-            $appLoader
+            $appLoader,
+            static::createStub(AppSecretStore::class)
         );
 
         $appLifecycle = $this->createMock(AbstractAppLifecycle::class);
@@ -152,7 +158,11 @@ class AppLifecycleIteratorTest extends TestCase
         $existingApp->set('name', 'PendingApp');
         $existingApp->set('version', '1.0.0');
         $existingApp->set('aclRoleId', '1234');
-        $existingApp->set('unconfirmedAppSecrets', 'left-over-pending');
+
+        $appSecretStore = static::createStub(AppSecretStore::class);
+        $appSecretStore->method('has')->willReturnMap([
+            [AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, 'PendingApp', true],
+        ]);
 
         // The app is not on disk, so without the pending-secret guard the cleanup would uninstall it.
         $appLoader = static::createStub(AppLoader::class);
@@ -161,7 +171,8 @@ class AppLifecycleIteratorTest extends TestCase
 
         $lifecycle = new AppLifecycleIterator(
             $repository,
-            $appLoader
+            $appLoader,
+            $appSecretStore
         );
 
         $appLifecycle = $this->createMock(AbstractAppLifecycle::class);
@@ -189,7 +200,8 @@ class AppLifecycleIteratorTest extends TestCase
 
         $lifecycle = new AppLifecycleIterator(
             $repository,
-            $appLoader
+            $appLoader,
+            static::createStub(AppSecretStore::class)
         );
 
         $appLifecycle = $this->createMock(AbstractAppLifecycle::class);
@@ -216,7 +228,8 @@ class AppLifecycleIteratorTest extends TestCase
 
         $lifecycle = new AppLifecycleIterator(
             $repository,
-            $appLoader
+            $appLoader,
+            static::createStub(AppSecretStore::class)
         );
 
         $appLifecycle = $this->createMock(AbstractAppLifecycle::class);

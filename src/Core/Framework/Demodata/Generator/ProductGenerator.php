@@ -162,7 +162,9 @@ class ProductGenerator implements DemodataGeneratorInterface
      */
     private function buildCombinations(array $properties): array
     {
-        $properties = $this->faker->randomElements($properties, random_int(min(\count($properties), 1), min(\count($properties), 4)));
+        $propertyCount = \count($properties);
+        $selectedCount = $propertyCount === 0 ? 0 : random_int(1, min($propertyCount, 4));
+        $properties = $this->faker->randomElements($properties, $selectedCount);
 
         $mapped = [];
         // reduce permutation count
@@ -438,7 +440,7 @@ class ProductGenerator implements DemodataGeneratorInterface
     {
         $ids = $this->connection->fetchAllAssociative('SELECT LOWER(HEX(id)) as id FROM sales_channel LIMIT 100');
 
-        return array_map(static fn ($id) => ['salesChannelId' => $id['id'], 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL], $ids);
+        return array_map(static fn (array $id): array => ['salesChannelId' => $id['id'], 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL], $ids);
     }
 
     /**

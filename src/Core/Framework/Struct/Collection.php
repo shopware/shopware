@@ -104,7 +104,9 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function has($key): bool
     {
-        return \array_key_exists($key, $this->elements);
+        // PHP 8.5 deprecates null as a key for array_key_exists(), it was treated as '' before.
+        // @see https://github.com/shopware/shopware/issues/23897
+        return \array_key_exists($key ?? '', $this->elements);
     }
 
     /**
@@ -165,11 +167,33 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
     }
 
     /**
+     * Computes each sort value once and sorts in place, preserving keys and the order of equal values.
+     *
+     * @param \Closure(TElement): (scalar|null) $compute
+     */
+    public function sortBy(\Closure $compute, int $flags = \SORT_REGULAR): void
+    {
+        if (\count($this->elements) < 2) {
+            return;
+        }
+
+        $values = array_map($compute, $this->elements);
+        asort($values, $flags);
+
+        $sorted = [];
+        foreach ($values as $key => $value) {
+            $sorted[$key] = $this->elements[$key];
+        }
+
+        $this->elements = $sorted;
+    }
+
+    /**
      * @param class-string $class
      */
     public function filterInstance(string $class): static
     {
-        return $this->filter(static function ($item) use ($class) {
+        return $this->filter(static function ($item) use ($class): bool {
             return $item instanceof $class;
         });
     }
@@ -272,6 +296,7 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
 
         foreach ($options as $value) {
             if ($hasNecessaryInterface && \is_array($value)) {
+                /** @var TElement&AssignArrayInterface $value */
                 $value = (clone $baseObject)->assignRecursive($value);
             }
 

@@ -11,6 +11,9 @@ use Shopware\Tests\Unit\Storefront\Theme\fixtures\PluginWithAdditionalBundles\Su
  */
 class PluginWithAdditionalBundles extends Plugin
 {
+    /**
+     * @return list<SubBundle1>
+     */
     public function getAdditionalBundles(AdditionalBundleParameters $additionalBundleParameters): array
     {
         return [

@@ -105,7 +105,7 @@ class UserListCommand extends Command
      */
     private function mapUsersToJson(UserCollection $users): array
     {
-        return array_values($users->map(function (UserEntity $user) {
+        return array_values($users->map(function (UserEntity $user): array {
             return [
                 ...$this->mapUser($user),
                 'active' => $user->getActive(),
@@ -128,7 +128,7 @@ class UserListCommand extends Command
      */
     private function mapUsersToConsole(UserCollection $users): array
     {
-        return array_values($users->map(function (UserEntity $user) {
+        return array_values($users->map(function (UserEntity $user): array {
             return [
                 ...$this->mapUser($user),
                 'active' => $user->getActive(),

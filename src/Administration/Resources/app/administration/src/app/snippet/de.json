@@ -1,5 +1,16 @@
 {
   "global": {
+    "sw-verify-user-modal": {
+      "buttonVerifyWithSso": "Mit Single Sign-on bestätigen",
+      "titleVerifyWithSso": "Bestätige Deine Identität",
+      "textVerifyWithSso": "Melde Dich erneut bei Deinem Identity Provider an, um fortzufahren.",
+      "failure": {
+        "sso-not-configured": "Die Anmeldung bei Deinem Identity Provider konnte nicht gestartet werden. Bitte versuche es erneut.",
+        "sso-window-blocked": "Dein Browser hat das Anmeldefenster blockiert. Bitte erlaube Pop-ups für die Administration und versuche es erneut.",
+        "no-session": "Die Anmeldung bei Deinem Identity Provider hat keine neue Sitzung ergeben. Bitte versuche es erneut.",
+        "other-user": "Du hast Dich mit einem anderen Konto angemeldet. Zu Deiner Sicherheit wurdest Du abgemeldet."
+      }
+    },
     "error-codes": {
       "FRAMEWORK__MISSING_PRIVILEGE_ERROR": "Fehlende Berechtigungen.",
       "FRAMEWORK__DELETE_RESTRICTED": "Löschen fehlgeschlagen.",
@@ -185,6 +196,7 @@
       "textProjectName": "Administration",
       "textVersion": "Version:",
       "administrator": "Administrator",
+      "firstRoleAndMore": "{role} und weitere",
       "navigation": {
         "label": "Hauptnavigation",
         "mainMenuItemProducts": "Produkte",
@@ -336,6 +348,7 @@
       "labelContextMenuMove": "Verschieben",
       "labelContextMenuSetCover": "Cover-Bild festlegen",
       "labelContextMenuRemoveCover": "Cover entfernen",
+      "tooltipCaptions": "Untertitel: {languages}",
       "notification": {
         "errorBlankItemName": {
           "message": "Das Medium konnte nicht umbenannt werden. Bitte füge einen Dateinamen hinzu."
@@ -371,6 +384,12 @@
       "labelUploading": "Wird hochgeladen ..."
     },
     "sw-media-modal-delete": {
+      "captionFile": {
+        "title": "Untertiteldatei löschen?",
+        "message": "{video} verliert die Untertitel in dieser Sprache: {language}.",
+        "messageLastCaption": "{video} verliert die Untertitel in dieser Sprache: {language}. Das Video hat danach keine Untertitel mehr und Kunden sehen dort keine Untertitel.",
+        "loadError": "Es konnte nicht geprüft werden, ob diese Untertiteldatei mit einem Video verknüpft ist."
+      },
       "titleModal": {
         "media": "Medien löschen",
         "folder": "Ordner löschen",
@@ -485,6 +504,7 @@
       "textNoMedia": "Kein Medium verfügbar"
     },
     "sw-media-preview-v2": {
+      "captionsLoadError": "Nicht alle Untertitel dieses Videos konnten geladen werden.",
       "fallbackVideoTagSupport": "Dein Browser unterstützt diesen Video-Tag nicht",
       "fallbackAudioTagSupport": "Dein Browser unterstützt diesen Audio-Tag nicht",
       "textNoMedia": "Kein Medium verfügbar",
@@ -887,6 +907,7 @@
         "lineItemDimensionHeightRule": "Position mit Höhe",
         "lineItemDimensionLengthRule": "Position mit Länge",
         "lineItemDimensionLongestAndGirthRule": "Position mit längster Seite und Gurtmaß",
+        "lineItemDimensionLongestAndShortestRule": "Position mit längster und kürzester Seite",
         "lineItemDimensionWeightRule": "Position mit Gewicht",
         "lineItemDimensionVolumeRule": "Position mit Volumen",
         "lineItemListPriceRule": "Position mit Streichpreis",

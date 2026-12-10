@@ -73,7 +73,7 @@ class WebhookDefinition extends EntityDefinition
 
     protected function defineFields(): FieldCollection
     {
-        $collection = new FieldCollection([
+        return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required())->setDescription('Unique identity of the webhook.'),
             (new StringField('name', 'name'))->addFlags(new Required())->setDescription('Name of the webhook.'),
             (new StringField('event_name', 'eventName', 500))->addFlags(new Required())->setDescription('The event the webhook is sent for, e.g. `product.written`. Its owner\'s roles must allow the event.'),
@@ -91,7 +91,5 @@ class WebhookDefinition extends EntityDefinition
             (new StringField('secret', 'secret'))->addFlags(new AllowHtml(false))->removeFlag(ApiAware::class),
             (new ListField('acl_role_ids', 'aclRoleIds', IdField::class))->setDescription('IDs of ACL roles the webhook is limited to. It only receives events whose required permissions are covered by these roles. Each role must be one its owner has. Leave it out to use all of the owner\'s roles. An empty list is not allowed. A role listed here cannot be deleted until it is removed from the webhook.'),
         ]);
-
-        return $collection;
     }
 }

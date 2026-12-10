@@ -68,12 +68,13 @@ class CustomerGroupDefinitionTest extends TestCase
     {
         static::assertTrue($this->field('displayGross')->is(Required::class));
         static::assertTrue($this->field('priceBasis')->is(Required::class));
+        static::assertTrue($this->field('registrationActive')->is(Required::class));
     }
 
     public function testAFieldUnawareWriterGetsTheDefaultB2CPairing(): void
     {
         static::assertSame(
-            ['displayGross' => true, 'priceBasis' => CustomerGroupEntity::PRICE_BASIS_GROSS],
+            ['registrationActive' => false, 'displayGross' => true, 'priceBasis' => CustomerGroupEntity::PRICE_BASIS_GROSS],
             $this->definition()->getDefaults()
         );
     }
@@ -96,7 +97,8 @@ class CustomerGroupDefinitionTest extends TestCase
     {
         static::assertFalse($this->field('displayGross')->is(Required::class));
         static::assertFalse($this->field('priceBasis')->is(Required::class));
-        static::assertSame([], $this->definition()->getDefaults());
+        static::assertFalse($this->field('registrationActive')->is(Required::class));
+        static::assertSame(['registrationActive' => false], $this->definition()->getDefaults());
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]

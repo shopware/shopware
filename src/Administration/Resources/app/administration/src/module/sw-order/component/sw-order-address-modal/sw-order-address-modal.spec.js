@@ -170,6 +170,36 @@ describe('src/module/sw-order/component/sw-order-address-modal', () => {
         expect(wrapper.find('[data-analytics-id="sw-order-address-modal.select-existing-address"]').exists()).toBe(true);
     });
 
+    /**
+     * The selectable addresses listed street, zipcode and city, but dropped both additional address lines.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4248
+     */
+    it('should show the additional address lines of selectable addresses', async () => {
+        wrapper = await createWrapper({ featureActive: true });
+
+        await wrapper.setData({
+            availableAddresses: [
+                {
+                    id: 'address-id',
+                    street: 'Test street',
+                    additionalAddressLine1: 'Building 7',
+                    additionalAddressLine2: 'Second floor',
+                    zipcode: '12345',
+                    city: 'Test city',
+                    country: { name: 'Test country' },
+                },
+            ],
+            activeTab: 'addresses',
+        });
+
+        const button = wrapper.find('[data-analytics-id="sw-order-address-modal.select-existing-address"]');
+
+        expect(button.exists()).toBe(true);
+        expect(button.text()).toContain('Building 7');
+        expect(button.text()).toContain('Second floor');
+    });
+
     it('should get customer information on creation', async () => {
         wrapper.vm.getCustomerInfo = jest.fn();
 
@@ -198,6 +228,11 @@ describe('src/module/sw-order/component/sw-order-address-modal', () => {
         wrapper.vm.getCustomerInfo.mockRestore();
     });
 
+    /**
+     * Custom fields stayed editable for users with read-only permissions.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10061
+     */
     it('should disable address form fields without order edit permissions', async () => {
         expect(wrapper.getComponent('.sw-customer-address-form').props('disabled')).toBe(true);
         expect(wrapper.getComponent('.sw-custom-field-set-renderer').props('disabled')).toBe(true);

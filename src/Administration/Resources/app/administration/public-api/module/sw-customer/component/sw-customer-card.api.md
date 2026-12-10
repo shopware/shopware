@@ -19,6 +19,7 @@ inject
   repositoryFactory
 
 props
+  companyNamesRequired?: boolean  default=true
   customer: object
   editMode?: boolean  default=false
   isLoading?: boolean  default=false
@@ -35,8 +36,10 @@ data
 
 computed
   accountTypeOptions: any
+  avatarName: any
   canUseConvertCustomer: any
   canUseCustomerImitation: any
+  contactPersonRequired: any
   currentUser: any
   customerImitationWarning: any
   emailIdnFilter: any
@@ -93,6 +96,11 @@ blocks
 
 crossings
   <div>  sw_customer_card_metadata -> sw_customer_card_metadata_customer_email
+
+position-ids
+  sw-customer  card  host=mt-card  block=sw_customer_card
+  sw-customer__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_card
+  sw-customer__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_card
 
 notes
   unresolved computed ...mapPropertyErrors('customer', [...errorConfig['sw.customer.detail.base'].cust...

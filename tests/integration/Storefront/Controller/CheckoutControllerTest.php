@@ -91,11 +91,8 @@ class CheckoutControllerTest extends TestCase
 
     private ?string $customerId = null;
 
-    /**
-     * @param string|float|int|bool|null $customerComment
-     */
     #[DataProvider('customerComments')]
-    public function testOrderCustomerComment($customerComment, ?string $savedCustomerComment): void
+    public function testOrderCustomerComment(string|float|int|bool|null $customerComment, ?string $savedCustomerComment): void
     {
         $order = $this->performOrder($customerComment);
         static::assertSame($savedCustomerComment, $order->getCustomerComment());
@@ -971,7 +968,8 @@ class CheckoutControllerTest extends TestCase
                     new CalculatedTaxCollection(),
                     new TaxRuleCollection()
                 ),
-                $paymentMethodId
+                $paymentMethodId,
+                Transaction::DEFAULT_IDENTIFIER
             ),
         ]);
     }

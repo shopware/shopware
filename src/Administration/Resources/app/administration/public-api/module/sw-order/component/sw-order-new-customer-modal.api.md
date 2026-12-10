@@ -14,6 +14,7 @@ mixins
   notification
 
 inject
+  companyAccountNameFieldsService
   customerValidationService
   feature
   numberRangeService
@@ -26,6 +27,7 @@ emits
 
 data
   activeTab: any
+  companyNamesRequired: any
   customer: any
   customerNumberPreview: any
   defaultSalutationId: any
@@ -34,6 +36,7 @@ data
 computed
   addressRepository: any
   billingAddress: any
+  contactPersonRequired: any
   customerRepository: any
   isSameBilling: any
   languageCriteria: any
@@ -44,12 +47,16 @@ computed
   salutationRepository: any
   shippingAddress: any
   validCompanyField: any
+  validContactPersonFields: any
 
 methods
+  allowBlankContactPerson(): any
   clearOwnApiErrors(): any
   createErrorMessageForCompanyField(): any
+  createErrorMessageForContactPerson(): any
   createdComponent(): Promise<any>
   getDefaultSalutationId(): Promise<any>
+  loadCompanyNamesRequired(): Promise<any>
   loadLanguage(salesChannelId: any): Promise<any>
   onChangeSalesChannel(salesChannelId: any): any
   onClose(): any
@@ -84,6 +91,11 @@ blocks
       sw_order_new_customer_modal_tabs_billing  [scope: active] [until v6.8.0]
       sw_order_new_customer_modal_tabs_details  [scope: active] [until v6.8.0]
       sw_order_new_customer_modal_tabs_shipping  [scope: active] [until v6.8.0]
+
+position-ids
+  sw-order-new-customer-modal  tabs  host=sw-tabs>mt-tabs  block=sw_order_new_customer_modal_tabs  [until v6.8.0]
+  sw-order-new-customer-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_new_customer_modal_tabs  [until v6.8.0]
+  sw-order-new-customer-modal  tabs  host=mt-tabs  block=sw_order_new_customer_modal_mt_tabs  [from v6.8.0]
 
 notes
   unresolved computed ...mapPageErrors({ 'sw.order.new.customer.detail': { customer: [ 'firstName', 'l...

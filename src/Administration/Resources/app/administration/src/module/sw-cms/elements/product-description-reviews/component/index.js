@@ -40,7 +40,7 @@ export default {
         },
 
         isProductPageType() {
-            return this.pageType === 'product_detail';
+            return this.pageType === Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL;
         },
 
         alignStyle() {

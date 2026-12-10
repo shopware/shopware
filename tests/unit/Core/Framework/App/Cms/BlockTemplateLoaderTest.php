@@ -63,6 +63,20 @@ class BlockTemplateLoaderTest extends TestCase
         yield 'a block without a directory' => ['blockName' => 'unknown-block'];
     }
 
+    public function testRejectsTemplatesOutsideOfTheBlocksDirectory(): void
+    {
+        static::expectExceptionObject(AppException::cmsBlockOutsideOfBlocksDirectory('../../../outside'));
+
+        (new BlockTemplateLoader())->getTemplateForBlock($this->cmsExtensions, '../../../outside');
+    }
+
+    public function testRejectsStylesOutsideOfTheBlocksDirectory(): void
+    {
+        static::expectExceptionObject(AppException::cmsBlockOutsideOfBlocksDirectory('../../../outside'));
+
+        (new BlockTemplateLoader())->getStylesForBlock($this->cmsExtensions, '../../../outside');
+    }
+
     public function testThrowsTheDeprecatedExceptionUntilTheNextMajor(): void
     {
         $loader = new BlockTemplateLoader();

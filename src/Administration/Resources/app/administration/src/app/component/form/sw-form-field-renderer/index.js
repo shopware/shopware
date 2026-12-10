@@ -145,6 +145,14 @@ export default {
                 bind.enableMultiSelection = true;
             }
 
+            if (
+                this.config?.customFieldType === 'number' &&
+                this.config.validation !== 'required' &&
+                bind.allowEmpty === undefined
+            ) {
+                bind.allowEmpty = true;
+            }
+
             return bind;
         },
 

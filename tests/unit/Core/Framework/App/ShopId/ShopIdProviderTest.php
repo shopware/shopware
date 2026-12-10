@@ -279,7 +279,7 @@ class ShopIdProviderTest extends TestCase
         static::assertInstanceOf(ShopIdDeletedEvent::class, $eventDispatcher->getEvents()[0]);
     }
 
-    public function testComparesNothingWithoutAStoredShopIdV2(): void
+    public function testReturnsNullWithoutAStoredShopId(): void
     {
         $generator = $this->createMock(FingerprintGenerator::class);
         $generator->expects($this->never())->method('matchFingerprints');
@@ -294,7 +294,7 @@ class ShopIdProviderTest extends TestCase
         static::assertNull($provider->compareFingerprints());
     }
 
-    public function testComparesTheFingerprintsOfTheStoredShopIdWithoutChangingIt(): void
+    public function testComparesTheStoredFingerprintsWithTheCurrentOnes(): void
     {
         $systemConfigService = $this->createMock(SystemConfigService::class);
         $systemConfigService->method('get')->willReturn(ShopId::v2('shop-id', [AppUrl::IDENTIFIER => 'https://old.example'])->toArray());

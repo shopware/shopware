@@ -4,8 +4,8 @@ namespace Shopware\Tests\Unit\Core\Framework\App\SystemCheck;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\ShopId\Fingerprint\AppUrl;
 use Shopware\Core\Framework\App\ShopId\Fingerprint\InstallationPath;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
@@ -25,86 +25,72 @@ use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
 #[CoversClass(ShopIdCheck::class)]
 class ShopIdCheckTest extends TestCase
 {
-    public function testTheShopIdentityIsUnchangedWhenTheFingerprintsMatch(): void
+    private ShopIdProvider&Stub $shopIdProvider;
+
+    private Connection&Stub $connection;
+
+    private ShopIdCheck $check;
+
+    private FingerprintComparisonResult $changedAppUrl;
+
+    protected function setUp(): void
     {
-        $result = $this->check(new FingerprintComparisonResult([], [], 75))->run();
+        $this->shopIdProvider = static::createStub(ShopIdProvider::class);
+        $this->connection = static::createStub(Connection::class);
+        $this->check = new ShopIdCheck($this->shopIdProvider, $this->connection);
+
+        $this->changedAppUrl = new FingerprintComparisonResult(
+            [InstallationPath::IDENTIFIER => new FingerprintMatch(InstallationPath::IDENTIFIER, '/var/www/html', 100)],
+            [AppUrl::IDENTIFIER => new FingerprintMismatch(AppUrl::IDENTIFIER, 'https://old.example', 'https://new.example', 100)],
+            75,
+        );
+    }
+
+    public function testTheShopIdIsValidWhenTheFingerprintsMatch(): void
+    {
+        $this->shopIdProvider->method('compareFingerprints')->willReturn(new FingerprintComparisonResult([], [], 75));
+
+        $result = $this->check->run();
 
         static::assertSame(Status::OK, $result->status);
         static::assertTrue($result->healthy);
         static::assertSame([], $result->extra);
     }
 
-    public function testTheShopIdentityIsUnchangedWithoutAStoredShopId(): void
+    public function testTheShopIdIsValidWithoutAStoredShopId(): void
     {
-        static::assertSame(Status::OK, $this->check(null)->run()->status);
+        static::assertSame(Status::OK, $this->check->run()->status);
     }
 
-    public function testAChangedIdentityPutsTheRegisteredAppsOnHold(): void
+    public function testAChangedShopIdIsValidWithoutRegisteredApps(): void
     {
-        $result = $this->check($this->changedAppUrl(), ['Acme Payments'])->run();
+        $this->shopIdProvider->method('compareFingerprints')->willReturn($this->changedAppUrl);
+
+        $result = $this->check->run();
+
+        static::assertSame(Status::OK, $result->status);
+        static::assertTrue($result->healthy);
+    }
+
+    public function testAChangedShopIdPutsTheRegisteredAppsOnHold(): void
+    {
+        $this->shopIdProvider->method('compareFingerprints')->willReturn($this->changedAppUrl);
+        $this->connection->method('fetchFirstColumn')->willReturn(['Acme Payments']);
+
+        $result = $this->check->run();
 
         static::assertSame(Status::ERROR, $result->status);
         static::assertFalse($result->healthy);
-        static::assertSame([
-            'fingerprints' => [
-                ['identifier' => AppUrl::IDENTIFIER, 'storedValue' => 'https://old.example', 'currentValue' => 'https://new.example', 'matches' => false],
-                ['identifier' => InstallationPath::IDENTIFIER, 'storedValue' => '/var/www/html', 'currentValue' => '/var/www/html', 'matches' => true],
-            ],
-            'appsOnHold' => ['Acme Payments'],
-        ], $result->extra);
-    }
-
-    public function testAChangedIdentityIsOnlyAWarningWithoutRegisteredApps(): void
-    {
-        $result = $this->check($this->changedAppUrl())->run();
-
-        static::assertSame(Status::WARNING, $result->status);
-        static::assertTrue($result->healthy);
-        static::assertArrayNotHasKey('appsOnHold', $result->extra);
-    }
-
-    public function testAMissingAppUrlIsAnError(): void
-    {
-        $shopIdProvider = static::createStub(ShopIdProvider::class);
-        $shopIdProvider->method('compareFingerprints')->willThrowException(AppException::appUrlNotConfigured());
-
-        $result = (new ShopIdCheck($shopIdProvider, static::createStub(Connection::class)))->run();
-
-        static::assertSame(Status::ERROR, $result->status);
-        static::assertSame('APP_URL is missing or invalid', $result->message);
+        static::assertSame('The shop ID no longer matches this shop', $result->message);
+        static::assertSame(['fingerprints' => $this->changedAppUrl, 'appsOnHold' => ['Acme Payments']], $result->extra);
     }
 
     public function testItIsAQuickAppCheck(): void
     {
-        $check = $this->check(null);
-
-        static::assertSame('ShopId', $check->name());
-        static::assertSame(Category::EXTERNAL, $check->category());
-        static::assertSame(['apps'], $check->tags());
-        static::assertTrue($check->allowedToRunIn(SystemCheckExecutionContext::WEB));
-        static::assertFalse($check->allowedToRunIn(SystemCheckExecutionContext::PRE_ROLLOUT));
-    }
-
-    /**
-     * @param list<string> $registeredApps
-     */
-    private function check(?FingerprintComparisonResult $comparison, array $registeredApps = []): ShopIdCheck
-    {
-        $shopIdProvider = static::createStub(ShopIdProvider::class);
-        $shopIdProvider->method('compareFingerprints')->willReturn($comparison);
-
-        $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn($registeredApps);
-
-        return new ShopIdCheck($shopIdProvider, $connection);
-    }
-
-    private function changedAppUrl(): FingerprintComparisonResult
-    {
-        return new FingerprintComparisonResult(
-            [InstallationPath::IDENTIFIER => new FingerprintMatch(InstallationPath::IDENTIFIER, '/var/www/html', 100)],
-            [AppUrl::IDENTIFIER => new FingerprintMismatch(AppUrl::IDENTIFIER, 'https://old.example', 'https://new.example', 100)],
-            75,
-        );
+        static::assertSame('ShopId', $this->check->name());
+        static::assertSame(Category::EXTERNAL, $this->check->category());
+        static::assertSame(['apps'], $this->check->tags());
+        static::assertTrue($this->check->allowedToRunIn(SystemCheckExecutionContext::WEB));
+        static::assertFalse($this->check->allowedToRunIn(SystemCheckExecutionContext::PRE_ROLLOUT));
     }
 }

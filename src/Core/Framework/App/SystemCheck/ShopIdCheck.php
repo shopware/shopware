@@ -4,7 +4,6 @@ namespace Shopware\Core\Framework\App\SystemCheck;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\BaseCheck;
@@ -33,36 +32,18 @@ class ShopIdCheck extends BaseCheck
 
     public function run(): Result
     {
-        try {
-            $comparison = $this->shopIdProvider->compareFingerprints();
-        } catch (AppException $e) {
-            if (!$e->is(AppException::APP_URL_NOT_CONFIGURED, AppException::APP_URL_INVALID)) {
-                throw $e;
-            }
-
-            return new Result($this->name(), Status::ERROR, 'APP_URL is missing or invalid', false, ['error' => $e->getMessage()]);
-        }
-
+        $comparison = $this->shopIdProvider->compareFingerprints();
         if ($comparison === null || $comparison->isMatching()) {
-            return new Result($this->name(), Status::OK, 'Shop identity unchanged', true);
+            return new Result($this->name(), Status::OK, 'The shop ID is valid', true);
         }
 
-        $fingerprints = [];
-        foreach ($comparison->mismatchingFingerprints as $mismatch) {
-            $fingerprints[] = ['identifier' => $mismatch->identifier, 'storedValue' => $mismatch->storedStamp, 'currentValue' => $mismatch->expectedStamp, 'matches' => false];
-        }
-        foreach ($comparison->matchingFingerprints as $match) {
-            $fingerprints[] = ['identifier' => $match->identifier, 'storedValue' => $match->storedStamp, 'currentValue' => $match->storedStamp, 'matches' => true];
-        }
-
+        // no app knows the shop ID, so it takes the new fingerprints on its next use
         $appsOnHold = $this->appsRegisteredAtAppServers();
-
-        // without registered apps the shop ID is updated on its next use, nothing is on hold
         if ($appsOnHold === []) {
-            return new Result($this->name(), Status::WARNING, 'Shop identity changed', true, ['fingerprints' => $fingerprints]);
+            return new Result($this->name(), Status::OK, 'The shop ID is valid', true);
         }
 
-        return new Result($this->name(), Status::ERROR, 'Shop identity changed', false, ['fingerprints' => $fingerprints, 'appsOnHold' => $appsOnHold]);
+        return new Result($this->name(), Status::ERROR, 'The shop ID no longer matches this shop', false, ['fingerprints' => $comparison, 'appsOnHold' => $appsOnHold]);
     }
 
     public function category(): Category

@@ -57,6 +57,7 @@ data
   multiSelect: any
   pendingUploadMediaIds: any
   preview: any
+  urlUploadFileName: any
 
 computed
   buttonFileUploadLabel: any
@@ -69,6 +70,10 @@ computed
   mediaNameFilter: any
   mediaRepository: any
   presignedUploadSupported: any
+  previewFile: any
+  previewFileName: any
+  previewMimeType: any
+  showFileIcon: any
   showPreview: any
   swFieldLabelClasses: any
   uploadUrlFeatureEnabled: any
@@ -81,6 +86,7 @@ methods
   createdComponent(): Promise<any>
   getDefaultFolderId(): Promise<any>
   getMediaEntityForUpload(): any
+  getMimeTypeByFileName(fileName: any): any
   getUploadFailureMessage(task: any): any  [deprecated tag:v6.8.0]
   handleFileCheck(files: any): any
   handleMediaServiceUploadEvent(arg0: any): any

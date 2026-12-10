@@ -182,6 +182,8 @@ export default {
             multiSelect: this.allowMultiSelect,
             inputType: INPUT_TYPE_FILE_UPLOAD,
             preview: null,
+            // File name resolved from the URL of a URL upload, as the `URL` object has no file name of its own.
+            urlUploadFileName: '',
             isDragActive: false,
             defaultFolderId: null,
             isUploadUrlFeatureEnabled: Shopware.Store.get('context').app.config?.settings?.enableUrlFeature ?? false,
@@ -204,6 +206,65 @@ export default {
 
         showPreview() {
             return !this.multiSelect;
+        },
+
+        /**
+         * The file shown in the preview box: the selected media entity, or the picked file until it is uploaded.
+         */
+        previewFile() {
+            const previewSource = this.source || this.preview;
+
+            if (Array.isArray(previewSource)) {
+                return previewSource[0] ?? null;
+            }
+
+            return previewSource ?? null;
+        },
+
+        previewFileName() {
+            const file = this.previewFile;
+
+            if (!file || typeof file !== 'object') {
+                return '';
+            }
+
+            if (file instanceof URL) {
+                return this.urlUploadFileName;
+            }
+
+            // A media entity keeps name and extension apart, a browser `File` has only the full name.
+            if (typeof file.fileName === 'string' && file.fileName) {
+                return file.fileExtension ? `${file.fileName}.${file.fileExtension}` : file.fileName;
+            }
+
+            return typeof file.name === 'string' ? file.name : '';
+        },
+
+        previewMimeType() {
+            const file = this.previewFile;
+
+            if (!file || typeof file !== 'object') {
+                return '';
+            }
+
+            if (file instanceof URL) {
+                return this.getMimeTypeByFileName(this.urlUploadFileName);
+            }
+
+            return file.mimeType ?? file.type ?? '';
+        },
+
+        /**
+         * Files without an image preview are shown as a file icon.
+         */
+        showFileIcon() {
+            const file = this.previewFile;
+
+            if (!file || typeof file !== 'object') {
+                return false;
+            }
+
+            return !this.previewMimeType.startsWith('image/');
         },
 
         hasOpenMediaButtonListener() {
@@ -398,12 +459,30 @@ export default {
             this.$emit('media-upload-sidebar-open');
         },
 
+        /**
+         * Looks up the mime type for the extension of a file name, for files that only have a name.
+         */
+        getMimeTypeByFileName(fileName) {
+            const extension = fileName.split('.').pop()?.toLowerCase();
+
+            if (!extension || !fileName.includes('.')) {
+                return '';
+            }
+
+            const match = Object.entries(this.fileValidationService.extensionByType).find(([, extensions]) =>
+                extensions.includes(extension),
+            );
+
+            return match ? match[0] : '';
+        },
+
         onRemoveMediaItem() {
             if (this.disabled) {
                 return;
             }
 
             this.preview = null;
+            this.urlUploadFileName = '';
             this.$emit('media-upload-remove-image');
         },
 
@@ -432,6 +511,8 @@ export default {
             if (fileExtension) {
                 fileInfo.extension = fileExtension;
             }
+
+            this.urlUploadFileName = fileInfo.extension ? `${fileInfo.fileName}.${fileInfo.extension}` : fileInfo.fileName;
 
             const targetEntity = this.getMediaEntityForUpload();
 

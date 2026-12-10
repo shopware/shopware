@@ -15,6 +15,7 @@
         "operationId": "validateProductExport",
         "requestBody": {
           "required": true,
+          "description": "Send all required fields. The controller reads the request values directly; missing or incorrectly typed values can result in HTTP 500.",
           "content": {
             "application/json": {
               "schema": {
@@ -56,7 +57,8 @@
                     ]
                   },
                   "productStreamId": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
                   },
                   "includeVariants": {
                     "type": "boolean"
@@ -86,13 +88,16 @@
                     ]
                   },
                   "salesChannelId": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
                   },
                   "salesChannelDomainId": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
                   },
                   "currencyId": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
                   }
                 }
               }
@@ -100,59 +105,97 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "Validation completed without errors."
-          },
-          "400": {
-            "description": "The export contains template or provider validation errors.",
+          "200": {
+            "description": "The rendered export failed validation. Returned while the 6.8 feature flag is off.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "content",
-                    "errors"
-                  ],
-                  "properties": {
-                    "content": {
-                      "description": "Rendered export content as UTF-8.",
-                      "type": "string"
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "message",
-                          "line",
-                          "column"
-                        ],
-                        "properties": {
-                          "message": {
-                            "type": "string"
-                          },
-                          "line": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
-                          },
-                          "column": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/ProductExportValidationResult"
                 }
               }
             }
           },
+          "204": {
+            "description": "Validation completed without errors."
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The template cannot be rendered."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
           "403": {
-            "description": "The caller lacks the product_export:update privilege."
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The product stream contains no products for export."
+          },
+          "422": {
+            "description": "The rendered export failed validation. Returned when the 6.8 feature flag is active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductExportValidationResult"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The sales channel or domain could not be resolved, or a required request field was missing or had an invalid type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProductExportValidationResult": {
+        "type": "object",
+        "required": [
+          "content",
+          "errors"
+        ],
+        "properties": {
+          "content": {
+            "description": "Rendered export content as UTF-8.",
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "message",
+                "line",
+                "column"
+              ],
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "column": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
           }
         }
       }

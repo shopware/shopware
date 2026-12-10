@@ -29,6 +29,14 @@ class ImportExportProfileDefinitionTest extends TestCase
         static::assertSame(ImportExportProfileEntity::class, $definition->getEntityClass());
     }
 
+    public function testDefaults(): void
+    {
+        static::assertSame([
+            'systemDefault' => false,
+            'type' => ImportExportProfileEntity::TYPE_IMPORT_EXPORT,
+        ], $this->createDefinition()->getDefaults());
+    }
+
     public function testSystemDefaultAndTypeAreRequired(): void
     {
         $fields = $this->createDefinition()->getFields();

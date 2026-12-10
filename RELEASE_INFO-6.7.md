@@ -348,11 +348,10 @@ Use it for indexers that depend on a license or a setting that can change withou
 
 ## API
 
-### Product export validation errors return HTTP 400
+### Product export validation status change
 
-`POST /api/_action/product-export/validate` now returns HTTP 400 (previously HTTP 200) when a template or feed provider reports validation errors.
-Read the rendered export from `content` and validation messages from `errors[].message` in the HTTP 400 response body.
-Successful validation returns HTTP 204.
+With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
+Read the rendered export from `content` and the validation messages from `errors[].message`.
 
 ### Sales channel short name validation
 

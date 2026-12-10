@@ -20,6 +20,15 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(FlowDefinition::class)]
 class FlowDefinitionTest extends TestCase
 {
+    public function testDefaults(): void
+    {
+        static::assertSame([
+            'active' => false,
+            'priority' => 1,
+            'invalid' => false,
+        ], (new FlowDefinition())->getDefaults());
+    }
+
     public function testPriorityAndActiveAreRequired(): void
     {
         $fields = $this->getFlowFields();

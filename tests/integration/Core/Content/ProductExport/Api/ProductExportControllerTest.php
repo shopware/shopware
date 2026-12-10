@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Content\ProductExport\Api;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -127,7 +128,48 @@ class ProductExportControllerTest extends TestCase
             $content
         );
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        $responseContent = $response->getContent();
+        static::assertIsString($responseContent);
+        $body = json_decode($responseContent, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertArrayNotHasKey('content', $body);
+        static::assertSame('400', $body['errors'][0]['status']);
+        static::assertSame(ProductExportException::RENDER_PRODUCT_EXCEPTION, $body['errors'][0]['code']);
+        static::assertIsString($body['errors'][0]['title']);
+        static::assertIsString($body['errors'][0]['detail']);
+        static::assertNotSame('', $body['errors'][0]['detail']);
+    }
+
+    public function testValidateReturnsRenderedContentAndXmlErrors(): void
+    {
+        $this->createProductStream();
+
+        $browser = $this->getBrowser();
+        $browser->jsonRequest('POST', '/api/_action/product-export/validate', [
+            'salesChannelId' => $this->getSalesChannelDomain()->getSalesChannelId(),
+            'salesChannelDomainId' => $this->getSalesChannelDomainId(),
+            'productStreamId' => '137b079935714281ba80b40f83f8d7eb',
+            'bodyTemplate' => '<product>{{ product.name }}',
+            'includeVariants' => false,
+            'encoding' => 'UTF-8',
+            'fileFormat' => 'xml',
+            'fileName' => 'test.xml',
+            'accessKey' => 'test',
+            'currencyId' => Defaults::CURRENCY,
+        ]);
+
+        $response = $browser->getResponse();
+        $expectedStatus = Feature::isActive('v6.8.0.0') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK;
+        static::assertSame($expectedStatus, $response->getStatusCode());
+        $responseContent = $response->getContent();
+        static::assertIsString($responseContent);
+        $body = json_decode($responseContent, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertStringContainsString('<product>', $body['content']);
+        static::assertIsString($body['errors'][0]['message']);
+        static::assertNotSame('', $body['errors'][0]['message']);
+        static::assertIsInt($body['errors'][0]['line']);
+        static::assertArrayHasKey('column', $body['errors'][0]);
     }
 
     public function testValidateReturnsStructuredProviderErrors(): void
@@ -174,7 +216,7 @@ TWIG,
         /** @var array{content: string, errors: list<array{message: string, line: int|null, column: int|null}>} $response */
         $response = json_decode($responseContent, true, 512, \JSON_THROW_ON_ERROR);
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
         static::assertNotSame('', $response['content']);
         static::assertCount(2, $response['errors']);
         static::assertSame('The field "return_policy" must be a valid absolute URL.', $response['errors'][0]['message']);

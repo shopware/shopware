@@ -26,7 +26,7 @@
 
 const { reportTodo, isTwigFile } = require('./todo-comment');
 const { readComponentCall, elementName, stringValue, walk } = require('./component-tags');
-const { findOverrides, findOwnComponents, targetAt } = require('./override-target');
+const { findOverrides, findOwnComponents, targetsAt } = require('./override-target');
 const { declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences } = require('./member-usage');
 const { shopwareAliases, memberPath, serviceCall } = require('./global-calls');
 const { targetsOfTemplate } = require('./twig-target');
@@ -175,7 +175,7 @@ function createTodoRule(spec) {
                 aliases: () => aliases,
                 memberPath: (node) => memberPath(node, aliases),
                 serviceCall: (node) => serviceCall(node, aliases),
-                targetAt: (node) => targetAt(context, node),
+                targetsAt: (node) => targetsAt(context, node),
                 ownsMember,
                 isOwnDeclaration,
             };
@@ -236,9 +236,11 @@ function createTodoRule(spec) {
 
                     if (events.length > 0 && node.callee.type === 'MemberExpression' && thisMemberName(node.callee) === '$emit') {
                         const eventName = stringValue(node.arguments[0]);
-                        const target = targetAt(context, node);
+                        const targets = targetsAt(context, node);
                         const entry = events.find(
-                            (candidate) => candidate.name === eventName && (!candidate.component || asList(candidate.component).includes(target)),
+                            (candidate) =>
+                                candidate.name === eventName &&
+                                (!candidate.component || targets.some((target) => asList(candidate.component).includes(target))),
                         );
 
                         if (entry) {
@@ -250,9 +252,7 @@ function createTodoRule(spec) {
                     const name = thisMemberName(node);
 
                     if (name && members.length > 0) {
-                        const target = targetAt(context, node);
-
-                        memberTodo(node, name, memberEntry(target ? [target] : [], name));
+                        memberTodo(node, name, memberEntry(targetsAt(context, node), name));
                     }
 
                     if (globals.length > 0 && !(node.parent.type === 'MemberExpression' && node.parent.object === node)) {
@@ -270,9 +270,7 @@ function createTodoRule(spec) {
                     }
 
                     for (const member of destructuredThisMembers(node)) {
-                        const target = targetAt(context, node);
-
-                        memberTodo(member.node, member.name, memberEntry(target ? [target] : [], member.name));
+                        memberTodo(member.node, member.name, memberEntry(targetsAt(context, node), member.name));
                     }
                 },
                 ...literalVisitors('script'),

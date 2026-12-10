@@ -78,7 +78,7 @@ export default {
                 return this.cover.media ?? this.cover.mediaId;
             }
 
-            return this.product?.cover?.mediaId ?? this.product?.cover?.media;
+            return this.product?.cover?.media ?? this.product?.cover?.mediaId;
         },
     },
 

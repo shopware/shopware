@@ -98,13 +98,13 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
         $this->percentagePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context) {
+            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context): CalculatedPrice {
                 $price = $prices->getTotalPriceAmount() * ($percentage / 100);
 
                 return new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection());
@@ -158,7 +158,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -200,7 +200,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -395,7 +395,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -466,7 +466,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -563,7 +563,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -609,7 +609,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -692,13 +692,13 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
         $this->percentagePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context) {
+            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context): CalculatedPrice {
                 $price = $prices->getTotalPriceAmount() * ($percentage / 100);
 
                 return new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection());

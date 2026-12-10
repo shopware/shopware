@@ -35,21 +35,23 @@ class ElasticsearchIndexerTest extends TestCase
         $this->clearElasticsearch();
     }
 
-    public function testFirstIndexDoesNotCreateTask(): void
+    public function testFirstIndexCreatesTaskForTheAliasedIndex(): void
     {
         $c = static::getContainer()->get(Connection::class);
-        $beforeResult = $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task');
-        static::assertSame([], $beforeResult);
+        $client = static::getContainer()->get(Client::class);
+        static::assertSame([], $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task'));
 
         $indexer = static::getContainer()->get(ElasticsearchIndexer::class);
         static::assertNotNull($indexer);
         $indexer->iterate(null);
 
-        $afterResult = $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task');
-        static::assertSame([], $afterResult);
+        $task = $c->fetchAssociative('SELECT `index`, `alias`, `doc_count`, `total_count` FROM elasticsearch_index_task WHERE `entity` = :entity', ['entity' => 'product']);
+        static::assertIsArray($task);
+        static::assertSame($task['total_count'], $task['doc_count']);
+        static::assertSame([$task['index']], array_keys($client->indices()->getAlias(['name' => $task['alias']])));
     }
 
-    public function testCreateIndicesCreatesAliasWithoutIndexTask(): void
+    public function testCreateIndicesCreatesAliasAndIndexTask(): void
     {
         $c = static::getContainer()->get(Connection::class);
         $client = static::getContainer()->get(Client::class);
@@ -63,8 +65,9 @@ class ElasticsearchIndexerTest extends TestCase
         static::assertNotNull($indexer);
         $indexer->createIndices();
 
-        static::assertTrue($client->indices()->existsAlias(['name' => $alias]));
-        static::assertSame([], $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task'));
+        $index = $c->fetchOne('SELECT `index` FROM elasticsearch_index_task WHERE `alias` = :alias', ['alias' => $alias]);
+        static::assertIsString($index);
+        static::assertSame([$index], array_keys($client->indices()->getAlias(['name' => $alias])));
     }
 
     public function testSecondIndexingCreatesTask(): void

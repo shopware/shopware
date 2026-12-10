@@ -187,10 +187,6 @@ class ElasticsearchIndexerTest extends TestCase
 
         $indexCreator = $this->createMock(IndexCreator::class);
         $indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
-
-        $indexCreator
             ->expects($this->once())
             ->method('createIndex');
 
@@ -448,10 +444,6 @@ class ElasticsearchIndexerTest extends TestCase
             ->method('insert')
             ->with('elasticsearch_index_task');
 
-        $this->indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
-
         $indexer = $this->getIndexer(eventDispatcher: $eventDispatcher, connection: $connection);
 
         $entities = ['product'];
@@ -473,10 +465,6 @@ class ElasticsearchIndexerTest extends TestCase
             ->method('insert')
             ->with('elasticsearch_index_task');
 
-        $this->indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
-
         $indexer = $this->getIndexer(connection: $connection);
 
         $entities = ['product', 'category'];
@@ -492,7 +480,6 @@ class ElasticsearchIndexerTest extends TestCase
         ]);
 
         $indexCreator = $this->createMock(IndexCreator::class);
-        $indexCreator->method('aliasExists')->willReturn(true);
         $indexCreator
             ->expects($this->once())
             ->method('createIndex')
@@ -529,10 +516,6 @@ class ElasticsearchIndexerTest extends TestCase
             ->expects($this->once())
             ->method('insert')
             ->with('elasticsearch_index_task');
-
-        $this->indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
 
         $helper = $this->createMock(ElasticsearchHelper::class);
         $helper->method('allowIndexing')->willReturn(true);

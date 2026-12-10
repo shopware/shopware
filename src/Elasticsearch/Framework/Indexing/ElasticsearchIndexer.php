@@ -255,8 +255,6 @@ class ElasticsearchIndexer
 
             $index = $alias . '_' . $timestamp->getTimestamp();
 
-            $hasAlias = $this->indexCreator->aliasExists($alias);
-
             $this->indexCreator->createIndex($definition, $index, $alias, $context);
 
             $iterator = $definition->getIterator();
@@ -269,19 +267,16 @@ class ElasticsearchIndexer
 
             $iterator = $event->iterator;
 
-            // We don't need an index task, when it's the first indexing. This will allow alias swapping to nothing
-            if ($hasAlias) {
-                $total = $iterator->fetchCount();
+            $total = $iterator->fetchCount();
 
-                $this->connection->insert('elasticsearch_index_task', [
-                    'id' => Uuid::randomBytes(),
-                    '`entity`' => $definition->getEntityDefinition()->getEntityName(),
-                    '`index`' => $index,
-                    '`alias`' => $alias,
-                    '`doc_count`' => $total,
-                    '`total_count`' => $total,
-                ]);
-            }
+            $this->connection->insert('elasticsearch_index_task', [
+                'id' => Uuid::randomBytes(),
+                '`entity`' => $definition->getEntityDefinition()->getEntityName(),
+                '`index`' => $index,
+                '`alias`' => $alias,
+                '`doc_count`' => $total,
+                '`total_count`' => $total,
+            ]);
         }
     }
 

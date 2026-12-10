@@ -346,6 +346,12 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### `es:status` shows the progress of the first storefront indexing
+
+The first storefront Elasticsearch indexing now writes its `elasticsearch_index_task` row, as later runs and the Administration indexing already do.
+`bin/console es:status` shows the indexing progress instead of `completed` while the first indexing runs.
+After the first indexing, the `CreateAliasTask` scheduled task also dispatches `ElasticsearchIndexAliasSwitchedEvent` for its indices.
+
 ## API
 
 ### Sales channel short name validation

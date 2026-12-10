@@ -96,7 +96,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $code->setCode('ÄXISTING');
 
         $codeRepository = new StaticEntityRepository([
-            static function (Criteria $criteria) use ($code) {
+            static function (Criteria $criteria) use ($code): PromotionIndividualCodeCollection {
                 $filter = $criteria->getFilters()[0];
                 static::assertInstanceOf(EqualsAnyFilter::class, $filter);
                 static::assertSame(['äxisting'], $filter->getValue());

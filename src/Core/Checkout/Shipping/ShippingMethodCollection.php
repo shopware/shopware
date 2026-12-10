@@ -30,7 +30,7 @@ class ShippingMethodCollection extends EntityCollection
         );
 
         return $this->filter(
-            static function (ShippingMethodEntity $shippingMethod) use ($salesChannelContext) {
+            static function (ShippingMethodEntity $shippingMethod) use ($salesChannelContext): bool {
                 if ($shippingMethod->getAvailabilityRuleId() === null) {
                     return true;
                 }

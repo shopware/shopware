@@ -103,4 +103,6 @@ privileges
     privilege  order_transaction_capture_refund:read
   orders.create_discounts  category=additional_permissions
     privilege  order:create:discount
+  orders.create_test_orders  category=additional_permissions
+    privilege  order:create:test
 ```

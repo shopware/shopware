@@ -728,7 +728,8 @@
     },
     "additional_permissions": {
       "orders": {
-        "create_discounts": "Create credit items"
+        "create_discounts": "Create credit items",
+        "create_test_orders": "Create test orders and start test sessions"
       }
     }
   }

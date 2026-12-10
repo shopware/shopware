@@ -345,8 +345,9 @@ class StoreApiGeneratorTest extends TestCase
         $parameterRefs = array_column($operation['parameters'], '$ref');
         static::assertContains('#/components/parameters/swLanguageId', $parameterRefs);
         static::assertContains('#/components/parameters/swContextSource', $parameterRefs);
+        static::assertContains('#/components/parameters/swTestSession', $parameterRefs);
         // but not left-overs of replaced parameter groups
-        static::assertCount(4, $operation['parameters']);
+        static::assertCount(5, $operation['parameters']);
     }
 
     public function testSwLanguageIdIsInjectedIntoEveryNonDeleteOperationOutsideInfo(): void
@@ -437,6 +438,7 @@ class StoreApiGeneratorTest extends TestCase
 
         static::assertArrayHasKey('swContextSource', $schema['components']['parameters']);
         static::assertSame('session', $schema['components']['parameters']['swContextSource']['schema']['const']);
+        static::assertSame('sw-test-session', $schema['components']['parameters']['swTestSession']['name']);
 
         $assertedDeleteOperation = false;
         $assertedSkippedOperation = false;
@@ -461,6 +463,7 @@ class StoreApiGeneratorTest extends TestCase
                 // unlike sw-language-id, a DELETE resolves a context too
                 $assertedDeleteOperation = $assertedDeleteOperation || $method === 'delete';
                 static::assertTrue($hasHeader, $message . ' should advertise sw-context-source');
+                static::assertContains('#/components/parameters/swTestSession', $refs, $message . ' should advertise sw-test-session');
             }
         }
 

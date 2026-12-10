@@ -564,6 +564,7 @@ keys
   sw-order.stateHistoryModal.modalTitle
   sw-order.stateModal.modalTitle
   sw-privileges.additional_permissions.orders.create_discounts
+  sw-privileges.additional_permissions.orders.create_test_orders
   sw-privileges.permissions.order.label
   sw-privileges.permissions.order_refund.label
 ```

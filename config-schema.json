@@ -81,6 +81,9 @@
                 "order": {
                     "$ref": "#/definitions/order"
                 },
+                "checkout": {
+                    "$ref": "#/definitions/checkout"
+                },
                 "number_range": {
                     "$ref": "#/definitions/number_range"
                 },
@@ -984,6 +987,18 @@
                 }
             },
             "title": "Order"
+        },
+        "checkout": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "test_session_token_ttl": {
+                    "type": "string",
+                    "default": "PT15M",
+                    "description": "Lifetime of the token that starts a test session, as ISO 8601 duration. Orders placed in a test session are test orders."
+                }
+            },
+            "title": "Checkout"
         },
         "number_range": {
             "type": "object",

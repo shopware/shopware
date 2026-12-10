@@ -22,6 +22,16 @@ final class CheckoutTestMode
     final public const STATE = 'test-mode';
 
     /**
+     * Store API header that carries a test session token for headless frontends.
+     */
+    final public const HEADER = 'sw-test-session';
+
+    /**
+     * Storefront session attribute that marks a test session.
+     */
+    final public const SESSION_KEY = 'sw-test-session';
+
+    /**
      * Key of the boolean `true` that app payloads with a sales channel context and the app storefront token carry,
      * only while the context has the {@see self::STATE} state. It is absent otherwise.
      */

@@ -73,13 +73,6 @@ Such fields now use the column type of their closest registered parent, so the c
 Filters nested in a `MultiFilter` and post filters are not checked.
 `Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
-### Return types on closures
-
-Closures in the core have native return types.
-Static analysis of extensions may infer narrower types for the values these closures return.
-`EntityTranslationDefinition` throws a `DataAbstractionLayerException` instead of a plain `\RuntimeException`, with the new error codes `FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_MISSING` and `FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED`.
-It still extends `\RuntimeException`, so existing catch blocks keep working.
-
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

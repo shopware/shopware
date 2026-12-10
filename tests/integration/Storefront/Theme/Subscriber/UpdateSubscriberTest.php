@@ -47,7 +47,7 @@ class UpdateSubscriberTest extends TestCase
         $themeLifecycleService->expects($this->once())->method('refreshThemes');
         $themeService->expects($this->atLeast(2))
             ->method('compileThemeById')
-            ->willReturnCallback(function ($themeId, $c) use (&$themes, $context) {
+            ->willReturnCallback(function ($themeId, $c) use (&$themes, $context): array {
                 $this->assertEquals($context, $c);
                 $compiledThemes = [];
                 if (isset($themes['otherTheme']) && $themes['otherTheme']['id'] === $themeId) {

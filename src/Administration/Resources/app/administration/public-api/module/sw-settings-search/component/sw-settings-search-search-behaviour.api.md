@@ -29,4 +29,9 @@ blocks
     sw_settings_search_search_behaviour_condition
     sw_settings_search_search_behaviour_search_term_length
     sw_settings_search_search_behaviour_title
+
+position-ids
+  sw-settings-search-search-behaviour  card  host=mt-card  block=sw_settings_search_search_behaviour
+  sw-settings-search-search-behaviour__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_behaviour
+  sw-settings-search-search-behaviour__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_behaviour
 ```

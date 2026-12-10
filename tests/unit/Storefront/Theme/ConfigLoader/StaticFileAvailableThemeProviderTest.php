@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Storefront\Theme\ConfigLoader\StaticFileAvailableThemeProvider;
+use Shopware\Storefront\Theme\Exception\ThemeException;
 
 /**
  * @internal
@@ -21,7 +22,7 @@ class StaticFileAvailableThemeProviderTest extends TestCase
 {
     public function testFileNotExisting(): void
     {
-        $this->expectExceptionObject(new \RuntimeException('Cannot find theme configuration. Did you run bin/console theme:dump'));
+        $this->expectExceptionObject(ThemeException::themeIndexNotFound());
 
         $fs = new Filesystem(new InMemoryFilesystemAdapter());
         $s = new StaticFileAvailableThemeProvider($fs);

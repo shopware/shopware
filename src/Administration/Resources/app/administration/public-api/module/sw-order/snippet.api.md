@@ -134,6 +134,7 @@ keys
   sw-order.createBase.discountLabelShippingCosts
   sw-order.createBase.generalTab.labelLineItemsCard
   sw-order.createBase.helpTextPaymentMethod
+  sw-order.createBase.helpTextTestOrder
   sw-order.createBase.labelAddPromotion
   sw-order.createBase.labelBillingAddress
   sw-order.createBase.labelCurrency
@@ -148,6 +149,7 @@ keys
   sw-order.createBase.labelShippingAddress
   sw-order.createBase.labelShippingCosts
   sw-order.createBase.labelShippingMethod
+  sw-order.createBase.labelTestOrder
   sw-order.createBase.labelToggleAutomaticPromotions
   sw-order.createBase.messageEmptyItem
   sw-order.createBase.placeholderAddPromotion

@@ -95,6 +95,8 @@
       "helpTextPaymentMethod": "Only payments which are compatible with the after-order payment process are available.",
       "labelToggleAutomaticPromotions": "Disable automatically applied promotions",
       "labelSendOrderConfirmationMail": "Send order confirmation email to customer",
+      "labelTestOrder": "Test order",
+      "helpTextTestOrder": "Test orders are flagged, leave stock and promotions untouched and get TEST document numbers. Payments are real unless the payment provider supports test orders. This setting cannot be changed once the order is saved.",
       "labelPromotions": "Promotions",
       "generalTab": {
         "labelLineItemsCard": "Items"

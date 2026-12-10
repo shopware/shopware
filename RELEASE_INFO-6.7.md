@@ -443,6 +443,7 @@ An invalid or expired token fails the request with `401` and the error code `CHE
 The cart `hash` covers the test session, so an order posted with the hash of a cart loaded in the other mode fails with `409` and `CHECKOUT__CART_HASH_MISMATCH`.
 Store API requests that take their context from the Storefront session (`sw-context-source: session`) share the Storefront's test session.
 The Store API schema declares the `sw-test-session` header on every operation.
+`POST /api/_proxy-order/{salesChannelId}` creates a test order with `"testOrder": true`, which also needs `order:create:test`.
 
 ### Caption files can be linked to videos
 

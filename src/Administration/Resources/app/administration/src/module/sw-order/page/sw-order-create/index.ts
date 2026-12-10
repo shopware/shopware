@@ -55,6 +55,11 @@ export default Shopware.Component.wrapComponentConfig({
             return Store.get('swOrder').invalidPromotionCodes;
         },
 
+        // Shown before saving, because the order's test flag cannot change afterwards
+        testOrder(): boolean {
+            return Store.get('swOrder').testOrder;
+        },
+
         /**
          * @deprecated tag:v6.8.0 - Will be removed, use orderValidateErrorMessage() instead.
          */

@@ -12,6 +12,7 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\CheckoutPermissions;
 use Shopware\Core\Checkout\Customer\ImitateCustomerTokenGenerator;
 use Shopware\Core\Checkout\Customer\Struct\ImitateCustomerToken;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Content\Flow\Dispatching\Action\SendMailAction;
 use Shopware\Core\Content\MailTemplate\Subscriber\MailSendSubscriberConfig;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
@@ -72,6 +73,8 @@ class SalesChannelProxyController extends AbstractController
         CheckoutPermissions::ALLOW_PRODUCT_PRICE_OVERWRITES => true,
     ];
 
+    private const CREATE_TEST_ORDER_PRIVILEGE = 'order:create:test';
+
     protected Processor $processor;
 
     /**
@@ -114,9 +117,23 @@ class SalesChannelProxyController extends AbstractController
     )]
     public function proxyCreateOrder(string $salesChannelId, Request $request, Context $context, RequestDataBag $data): Response
     {
+        // fails with 400 for a value that is no boolean, so a malformed toggle cannot place a live order
+        $testOrder = $request->request->getBoolean('testOrder');
+
+        if ($testOrder && !$context->isAllowed(self::CREATE_TEST_ORDER_PRIVILEGE)) {
+            throw ApiException::missingPrivileges([self::CREATE_TEST_ORDER_PRIVILEGE]);
+        }
+
         $this->fetchSalesChannel($salesChannelId, $context);
 
         $salesChannelContext = $this->fetchSalesChannelContext($salesChannelId, $request, $context);
+
+        // the toggle alone decides, not a test session the admin's request might carry
+        if ($testOrder) {
+            $salesChannelContext->addState(CheckoutTestMode::STATE);
+        } else {
+            $salesChannelContext->removeState(CheckoutTestMode::STATE);
+        }
 
         if ($request->request->get('sendOrderConfirmationMail', true) === false) {
             $salesChannelContext->getContext()->addExtension(

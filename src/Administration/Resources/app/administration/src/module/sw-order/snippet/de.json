@@ -95,6 +95,8 @@
       "helpTextPaymentMethod": "Es werden nur Zahlungsarten angezeigt, die nach dem Bestellabschluss gewechselt werden können.",
       "labelToggleAutomaticPromotions": "Automatische hinzugefügte Rabattaktionen deaktivieren",
       "labelSendOrderConfirmationMail": "Bestellbestätigung per E-Mail an Kunden senden",
+      "labelTestOrder": "Testbestellung",
+      "helpTextTestOrder": "Testbestellungen werden markiert, lassen Lagerbestand und Rabattaktionen unverändert und erhalten TEST-Dokumentnummern. Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen. Diese Einstellung lässt sich nach dem Speichern der Bestellung nicht mehr ändern.",
       "labelPromotions": "Rabattaktionen",
       "generalTab": {
         "labelLineItemsCard": "Positionen"

@@ -115,7 +115,7 @@
                         {{ $t(typeConfig.titleKey) }}
                     </span>
 
-                    <!-- flat types (single group, or all groups have one item): expand/collapse item descriptions -->
+                    <!-- flat types (single group): expand/collapse item descriptions -->
                     <mt-link
                         v-if="isTypeExpanded(typeConfig.key) && isFlatType(typeConfig.key) && flatTypeHasExpandableItems(typeConfig.key)"
                         as="a"

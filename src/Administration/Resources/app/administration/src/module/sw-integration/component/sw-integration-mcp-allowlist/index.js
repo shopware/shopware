@@ -2,9 +2,12 @@
  * @sw-package fundamentals@framework
  */
 import {
+    chipOperation,
     computePrivilegeChips,
+    isEntityPrivilegeChip,
     isOperationGrantedForAnyEntity,
     isPrivilegeGranted,
+    missingEntityPrivilegeChips,
 } from 'src/core/helper/mcp-privilege.helper';
 import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
 import template from './sw-integration-mcp-allowlist.html.twig';
@@ -245,6 +248,8 @@ export default {
     methods: {
         isPrivilegeGranted,
 
+        isEntityPrivilegeChip,
+
         loadCapabilities() {
             this.isLoading = true;
 
@@ -432,23 +437,12 @@ export default {
                 return 'neutral';
             }
 
-            if (this.isEntityPrivilegeChip(chip)) {
+            if (isEntityPrivilegeChip(chip)) {
                 // Which entity is needed is only known when the tool is called; flag it only when no entity would do.
-                return isOperationGrantedForAnyEntity(this.chipOperation(chip), this.grantedPrivileges)
-                    ? 'neutral'
-                    : 'critical';
+                return isOperationGrantedForAnyEntity(chipOperation(chip), this.grantedPrivileges) ? 'neutral' : 'critical';
             }
 
             return isPrivilegeGranted(chip, this.grantedPrivileges) ? 'positive' : 'critical';
-        },
-
-        /** Chips such as `<entity>:update` stand for an operation on the entity the tool is called with. */
-        isEntityPrivilegeChip(chip) {
-            return typeof chip === 'string' && chip.startsWith('<');
-        },
-
-        chipOperation(chip) {
-            return chip.slice(chip.lastIndexOf(':') + 1);
         },
 
         privilegeChips(tool) {
@@ -465,15 +459,10 @@ export default {
             if (!reqs) return [];
 
             const missingStatic = (reqs.static ?? []).filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
-            if (!reqs.entityParam) return missingStatic;
-
-            const missingEntity = (reqs.operations ?? [])
-                .filter((operation) => !isOperationGrantedForAnyEntity(operation, this.grantedPrivileges))
-                .map((operation) => `<${reqs.entityParam}>:${operation}`);
 
             return [
                 ...missingStatic,
-                ...missingEntity,
+                ...missingEntityPrivilegeChips(reqs, this.grantedPrivileges),
             ];
         },
 

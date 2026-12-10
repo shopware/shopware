@@ -2,10 +2,14 @@
  * @sw-package fundamentals@framework
  */
 import {
+    chipOperation,
     colonToDot,
+    entityPrivilegeChip,
+    isEntityPrivilegeChip,
     isPrivilegeGranted,
     isOperationGrantedForAnyEntity,
     computePrivilegeChips,
+    missingEntityPrivilegeChips,
 } from 'src/core/helper/mcp-privilege.helper';
 
 describe('colonToDot', () => {
@@ -130,5 +134,49 @@ describe('computePrivilegeChips', () => {
                 operations: ['read', 'update'],
             }),
         ).toStrictEqual(['product:read', '<entity>:read', '<entity>:update']);
+    });
+});
+
+describe('entity privilege chips', () => {
+    it('builds a chip for an operation on the entity parameter', () => {
+        expect(entityPrivilegeChip('entity', 'update')).toBe('<entity>:update');
+    });
+
+    it('recognizes entity chips and nothing else', () => {
+        expect(isEntityPrivilegeChip('<entity>:update')).toBe(true);
+        expect(isEntityPrivilegeChip('product:update')).toBe(false);
+        expect(isEntityPrivilegeChip(undefined)).toBe(false);
+        expect(isEntityPrivilegeChip(null)).toBe(false);
+    });
+
+    it('returns the operation of a chip', () => {
+        expect(chipOperation('<entity>:update')).toBe('update');
+        expect(chipOperation(entityPrivilegeChip('entity', 'delete'))).toBe('delete');
+    });
+
+    it('computePrivilegeChips and missingEntityPrivilegeChips use the same chip format', () => {
+        const requiredPrivileges = { static: [], entityParam: 'entity', operations: ['update'] };
+
+        expect(missingEntityPrivilegeChips(requiredPrivileges, [])).toStrictEqual(computePrivilegeChips(requiredPrivileges));
+    });
+});
+
+describe('missingEntityPrivilegeChips', () => {
+    const requiredPrivileges = { static: ['system_config:read'], entityParam: 'entity', operations: ['create', 'update'] };
+
+    it('returns a chip for every operation granted on no entity', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:create'])).toStrictEqual([
+            '<entity>:update',
+        ]);
+    });
+
+    it('returns nothing when some entity grants every operation', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['category:create', 'product.editor'])).toStrictEqual([]);
+    });
+
+    it('ignores static privileges and tools without an entity parameter', () => {
+        expect(missingEntityPrivilegeChips({ static: ['system_config:read'] }, [])).toStrictEqual([]);
+        expect(missingEntityPrivilegeChips(null, [])).toStrictEqual([]);
+        expect(missingEntityPrivilegeChips(undefined, [])).toStrictEqual([]);
     });
 });

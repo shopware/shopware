@@ -129,6 +129,19 @@ export interface ExtensionToolingManifest {
         optedOut: boolean;
     };
     projects: ExtensionToolingProject[];
+    /** The major that `public-api.json` describes, `null` when setup could not build it. Absent before it existed. */
+    publicApi?: PublicApiTarget | null;
+}
+
+/** The next major of the installed Administration, as `v6.8.0.0` and `v6.8.0`. */
+export interface PublicApiTarget {
+    majorFlag: string;
+    majorVersion: string;
+}
+
+/** The major as `check --target` names it: `v6.8.0` is `6.8`. */
+export function apiTargetName({ majorVersion }: PublicApiTarget): string {
+    return majorVersion.slice(1).split('.').slice(0, 2).join('.');
 }
 
 /** Defensive disk read of the last run's manifest — null on absence, garbage, or a version mismatch. */

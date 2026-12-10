@@ -19,8 +19,14 @@
 
 import colors from 'picocolors';
 import type { SetupExtensionToolingResult } from './setup';
-import { DEFAULT_TOOLING_COMMANDS, SHIM_DIR_NAME, deriveExtensionState, firstDrift } from './shared';
-import type { DerivedExtensionState, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
+import { DEFAULT_TOOLING_COMMANDS, SHIM_DIR_NAME, apiTargetName, deriveExtensionState, firstDrift } from './shared';
+import type {
+    DerivedExtensionState,
+    ExtensionToolingManifest,
+    ExtensionToolingProject,
+    OwnedConfig,
+    ToolingCommands,
+} from './shared';
 import { describeConfigFix } from './report-guidance';
 
 interface SetupRenderOptions {
@@ -326,6 +332,11 @@ function renderChanges(result: SetupExtensionToolingResult, checkOnly: boolean, 
     return lines;
 }
 
+/** The major that `--target` of check and test accepts. Without data a warning says why. */
+function renderPublicApi({ publicApi }: ExtensionToolingManifest): string[] {
+    return publicApi ? [colors.dim(`  Public API data: ${apiTargetName(publicApi)} (${publicApi.majorFlag})`)] : [];
+}
+
 export function renderSetupReport(result: SetupExtensionToolingResult, options: SetupRenderOptions = {}): string {
     const { projects } = result.manifest;
     const checkOnly = options.checkOnly === true;
@@ -365,7 +376,7 @@ export function renderSetupReport(result: SetupExtensionToolingResult, options: 
 
     lines.push(...renderCoverage(projects, stateOf, commands, freshlyBridged));
     lines.push(...renderRootProjection(result, own));
-    lines.push('', ...renderChanges(result, checkOnly, commands));
+    lines.push('', ...renderChanges(result, checkOnly, commands), ...renderPublicApi(result.manifest));
 
     for (const [name, state] of [
         ['tsconfig.json', result.manifest.rootConfigs.tsconfig],

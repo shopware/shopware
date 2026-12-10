@@ -64,18 +64,11 @@ This includes empty or unrelated assignments: conservatively losing a later cach
 Custom mutators must do the same through `releaseHydrationSource()`.
 The last release destroys the entry and frees the pristine template if no other owner needs it; otherwise remaining read-only copies continue to own it.
 This prevents an otherwise unshared, modified container from retaining both its old template and its modified state for the rest of its lifetime.
-It does not eliminate transient copies created while callers prepare modified arrays.
 
 The callback method on the entry is intentionally empty: discarding the bound closure is what releases ownership.
 Invoking that method while retaining the closure is insufficient.
 The base clears its callback before invoking it, making release idempotent and safe if a callback re-enters a mutator.
 The entry's destructor checks the exact weak-reference identity before removing a lookup slot, so an older entry cannot remove a replacement under the same hash.
-
-Entry lifetime replaces a fixed capacity, minimum payload size, request reset and manual stale-entry pruning.
-Lookup size follows live participating templates, rather than a historical sequence of decoded values.
-Several copies can own one template, so the number of live copies is not a valid proxy for the number of live cache entries.
-A serializer WeakMap from copies to templates would still need a separate hash lookup and cleanup strategy for its stale keys.
-Giving each entry responsibility for its own lookup cleanup avoids that second bookkeeping relationship and static state on the product struct.
 
 ### Guardrails
 
@@ -96,8 +89,6 @@ Giving each entry responsibility for its own lookup cleanup avoids that second b
   Generic serialized classes must not become shared mutable cache entries accidentally.
 - **Hash matching:** use the existing `xxh128` hash and check byte length, without retaining complete serialized strings as keys.
   This is probabilistic matching, not proof of byte equality: a same-length collision is not detected.
-  The cache is not a security boundary or a reason to accept untrusted serialized input.
-  A future requirement for adversarial input or exact identity needs a different matching strategy.
 
 ### Acceptance criteria
 

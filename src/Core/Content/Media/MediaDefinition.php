@@ -38,6 +38,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Choice;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Computed;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -119,7 +120,7 @@ class MediaDefinition extends EntityDefinition
             (new JsonField('meta_data', 'metaData'))->addFlags(new ApiAware(), new WriteProtected(Context::SYSTEM_SCOPE))->setDescription('Details of the media file uploaded.'),
             (new JsonField('media_type', 'mediaType'))->addFlags(new WriteProtected(), new Runtime())->setDescription('Type or format of media content, such as images, videos, or audio files.'),
             (new JsonField('config', 'config'))->addFlags(new ApiAware()),
-            (new EnumField('ai_origin', 'aiOrigin', MediaAiOrigin::Generated))->addFlags(new ApiAware())->setDescription('Whether the image was made (`ai_generated`) or changed (`ai_modified`) with generative AI, `null` if there is no such signal. The Administration detects it from the C2PA or XMP metadata of an uploaded file; otherwise the uploader sets it.'),
+            (new EnumField('ai_origin', 'aiOrigin', MediaAiOrigin::Generated))->addFlags(new ApiAware(), new Choice(array_column(MediaAiOrigin::cases(), 'value'), true))->setDescription('Whether the image was made (`ai_generated`) or changed (`ai_modified`) with generative AI, `null` if there is no such signal. The value is self-declared by the uploader and not verified: the Administration detects it from the C2PA or XMP metadata of an uploaded file, without validating the C2PA signature; otherwise the uploader sets it.'),
             (new TranslatedField('alt'))->addFlags(new ApiAware(), new SearchRanking(SearchRanking::MIDDLE_SEARCH_RANKING)),
             (new TranslatedField('title'))->addFlags(new ApiAware(), new SearchRanking(SearchRanking::HIGH_SEARCH_RANKING)),
             (new StringField('url', 'url'))->addFlags(new ApiAware(), new Runtime(['path', 'private', 'updatedAt'])),

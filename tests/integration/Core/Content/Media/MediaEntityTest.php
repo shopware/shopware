@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 
@@ -97,6 +98,15 @@ class MediaEntityTest extends TestCase
         static::assertCount(1, $thumbnails);
         static::assertInstanceOf(MediaThumbnailEntity::class, $thumbnail);
         static::assertSame(MediaAiOrigin::Modified, $thumbnail->getAiOrigin());
+    }
+
+    public function testAnUnknownAiOriginIsRejected(): void
+    {
+        $media = $this->getEmptyMedia();
+
+        $this->expectException(WriteException::class);
+
+        $this->repository->update([['id' => $media->getId(), 'aiOrigin' => 'foo']], $this->context);
     }
 
     public function testDeleteMediaWithTags(): void

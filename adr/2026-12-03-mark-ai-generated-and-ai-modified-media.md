@@ -37,23 +37,25 @@ The `media` entity gets a nullable enum field `aiOrigin`, backed by `MediaAiOrig
   It does not mean "made by a human".
 
 The field is part of the API and writable.
+An unknown value is rejected.
 Thumbnails have the AI origin of their media.
 
 ### The uploader sets the value
 
 The value is sent with the uploaded file and replaces the value of a previous file.
-The server does not read the file to determine it.
+The server does not read the file to determine it, so the value is self-declared and not verified.
 API integrations set the value themselves.
 
 ### The Administration detects it in the browser
 
 Before an image is uploaded, the Administration reads its markings and sends the result with the upload:
 
-- C2PA, embedded or in Adobe's cloud, with `@contentauth/c2pa-web`, the official SDK of the Content Authenticity Initiative.
+- C2PA embedded in the file, with `@contentauth/c2pa-web`, the official SDK of the Content Authenticity Initiative.
 - IPTC XMP with `ExifReader`.
 
 Only these two standards are read.
 All manifests of the C2PA manifest store count, including those of the image's ingredients.
+A remote C2PA manifest is not fetched, because its URL comes from the file and would make the browser request any host during the upload.
 If both an AI-generated and an AI-modified marking occur, the image is AI-generated.
 A failing detection never stops an upload; the image then has no AI origin.
 
@@ -62,6 +64,6 @@ The C2PA signature is not validated, because the value serves disclosure, not tr
 ## Consequences
 
 - Images marked with C2PA or IPTC XMP get their AI origin automatically when they are uploaded in the Administration.
-- Images without such markings are not detected, for example after re-encoding or metadata stripping, or from tools that write only their own metadata.
+- Images without such markings are not detected, for example after re-encoding or metadata stripping, from tools that write only their own metadata, or with a C2PA manifest that is only published remotely.
 - Uploads outside the Administration have an AI origin only when the uploader sends it.
 - The Administration has two new dependencies: `@contentauth/c2pa-web` and `ExifReader`.

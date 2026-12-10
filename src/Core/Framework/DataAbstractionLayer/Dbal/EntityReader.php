@@ -164,9 +164,11 @@ class EntityReader implements EntityReaderInterface
      */
     private function addParentIdForInheritedToManyFields(EntityDefinition $definition, array $fieldsForPartialLoading): array
     {
-        $parentFkField = $definition->getFields()->filterInstance(ParentFkField::class)->first();
-        if ($parentFkField instanceof Field && $this->hasInheritedToManyField($definition, $fieldsForPartialLoading)) {
-            $fieldsForPartialLoading[$parentFkField->getPropertyName()] = [];
+        if ($this->hasInheritedToManyField($definition, $fieldsForPartialLoading)) {
+            $parentFkField = $definition->getFields()->filterInstance(ParentFkField::class)->first();
+            if ($parentFkField instanceof Field) {
+                $fieldsForPartialLoading[$parentFkField->getPropertyName()] = [];
+            }
         }
 
         foreach ($fieldsForPartialLoading as $propertyName => $nestedFields) {

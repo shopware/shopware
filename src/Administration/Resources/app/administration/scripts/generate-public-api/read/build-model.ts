@@ -217,7 +217,9 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
     assertEveryOverrideCoversItsComponent(calls, flags);
 
     const resolved = resolveTemplates(componentTemplates(calls, templates));
-    const read = registrations.map((registration, index) => componentUnit(registration, resolved[index], tree, declarations, flags));
+    const read = registrations.map((registration, index) =>
+        componentUnit(registration, resolved[index], tree, declarations, flags),
+    );
     const components = withInheritedDataSets(withRelayedPositions(read)).sort((a, b) => byCodePoint(a.name, b.name));
     const droppedBlocks = resolved
         .flatMap(({ dropped }) => dropped)

@@ -59,12 +59,25 @@ describe('scripts/extensionTooling/setup public API data', () => {
      */
     it('covers the Administration sources of the installed Storefront, but not those of an extension', () => {
         const writeComponent = (sourcePath: string, name: string) => {
-            writeFile(path.join(projectRoot, sourcePath, 'main.js'), `Shopware.Component.register('${name}', () => import('./${name}'));`);
-            writeFile(path.join(projectRoot, sourcePath, name, 'index.js'), [`import template from './${name}.html.twig';`, 'export default { template };']);
-            writeFile(path.join(projectRoot, sourcePath, name, `${name}.html.twig`), `{% block ${name.replaceAll('-', '_')} %}{% endblock %}`);
+            writeFile(
+                path.join(projectRoot, sourcePath, 'main.js'),
+                `Shopware.Component.register('${name}', () => import('./${name}'));`,
+            );
+            writeFile(path.join(projectRoot, sourcePath, name, 'index.js'), [
+                `import template from './${name}.html.twig';`,
+                'export default { template };',
+            ]);
+            writeFile(
+                path.join(projectRoot, sourcePath, name, `${name}.html.twig`),
+                `{% block ${name.replaceAll('-', '_')} %}{% endblock %}`,
+            );
         };
         writePluginsConfig(projectRoot, [
-            { technicalName: 'storefront', basePath: 'vendor/shopware/storefront/', administrationPath: 'Resources/app/administration/src' },
+            {
+                technicalName: 'storefront',
+                basePath: 'vendor/shopware/storefront/',
+                administrationPath: 'Resources/app/administration/src',
+            },
             { technicalName: 'acme-theme', basePath: 'custom/plugins/AcmeTheme/src/' },
         ]);
         writeComponent('vendor/shopware/storefront/Resources/app/administration/src', 'sw-theme-example-detail');

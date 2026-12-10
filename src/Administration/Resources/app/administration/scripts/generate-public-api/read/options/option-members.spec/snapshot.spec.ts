@@ -219,7 +219,10 @@ describe('scripts/generate-public-api/read/options/option-members in the snapsho
         it('points to the line that declares them and notes a spread of anything else', () => {
             const dateFilter = cardUnit(card).members.find(({ name }) => name === 'dateFilter');
 
-            expect(dateFilter?.at).toEqual({ file: 'src/module/sw-example/component/sw-example-card/extra-members.ts', line: 3 });
+            expect(dateFilter?.at).toEqual({
+                file: 'src/module/sw-example/component/sw-example-card/extra-members.ts',
+                line: 3,
+            });
             expect(section('notes', card)).toEqual(['unresolved methods ...nowhere']);
         });
     });

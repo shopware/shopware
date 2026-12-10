@@ -76,5 +76,7 @@ export function readSourceTree(administrationRoot: string, bundles: readonly Bun
         ...bundles.flatMap(({ name, sourcePath }) => [...sourceFilesBelow(sourcePath, `${name}/src`)]),
     ]);
 
-    return sourceTreeOf([...files.keys()], (file) => fs.readFileSync(files.get(file) ?? path.join(administrationRoot, file), 'utf8'));
+    return sourceTreeOf([...files.keys()], (file) =>
+        fs.readFileSync(files.get(file) ?? path.join(administrationRoot, file), 'utf8'),
+    );
 }

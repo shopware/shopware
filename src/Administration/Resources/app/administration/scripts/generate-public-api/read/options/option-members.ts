@@ -10,7 +10,16 @@ import ts from 'typescript';
 import { byCodePoint } from '../../helpers/code-point-order';
 import type { UnitMembers, DefaultValue, Member, OptionKind } from '../../model/members';
 import type { Declarations } from '../declarations';
-import { entriesOf, functionOf, parametersOf, Reading, readLiteral, readOptions, signatureOf, spreadLiteral } from '../member-reading';
+import {
+    entriesOf,
+    functionOf,
+    parametersOf,
+    Reading,
+    readLiteral,
+    readOptions,
+    signatureOf,
+    spreadLiteral,
+} from '../member-reading';
 import type { Entry, OptionReader } from '../member-reading';
 import { isFunctionNode, memberName, returnedObject, withoutTypeSyntax } from '../script-nodes';
 import type { FunctionNode } from '../script-nodes';

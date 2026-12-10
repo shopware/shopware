@@ -59,10 +59,20 @@ const contentTwig = [
 const filterTwig = ['<p>{{ theme.description | truncate(140) }}</p>', ''].join('\n');
 
 // An empty element the preset rewrites to a self-closing one, below a block marker
-const selfClosingTwig = ['{% block sw_box %}', '<div class="box"></div>', '{% endblock %}', ''].join('\n');
+const selfClosingTwig = [
+    '{% block sw_box %}',
+    '<div class="box"></div>',
+    '{% endblock %}',
+    '',
+].join('\n');
 
 // The same element in a template that has its own `<template>` tag
-const ownTemplateTagTwig = ['<template>', '<div class="box"></div>', '</template>', ''].join('\n');
+const ownTemplateTagTwig = [
+    '<template>',
+    '<div class="box"></div>',
+    '</template>',
+    '',
+].join('\n');
 
 const probeScript = `
 import { ESLint } from 'eslint';
@@ -160,8 +170,22 @@ describe('extension-tooling legacy Twig lint behaviour', () => {
      * @see https://github.com/shopware/shopware/issues/22817
      */
     it('applies a fix at its place in the template', () => {
-        expect(result.fixed.selfClosing).toBe(['{% block sw_box %}', '<div class="box" />', '{% endblock %}', ''].join('\n'));
-        expect(result.fixed.ownTemplateTag).toBe(['<template>', '<div class="box" />', '</template>', ''].join('\n'));
+        expect(result.fixed.selfClosing).toBe(
+            [
+                '{% block sw_box %}',
+                '<div class="box" />',
+                '{% endblock %}',
+                '',
+            ].join('\n'),
+        );
+        expect(result.fixed.ownTemplateTag).toBe(
+            [
+                '<template>',
+                '<div class="box" />',
+                '</template>',
+                '',
+            ].join('\n'),
+        );
     });
 
     /**

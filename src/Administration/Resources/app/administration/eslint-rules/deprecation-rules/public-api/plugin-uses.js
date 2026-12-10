@@ -54,6 +54,7 @@ function contains(outer, node) {
     return outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
 }
 
+/** The member `$super('<name>')` calls, also for the getter or setter of a computed, `$super('<name>.get')`. */
 function superCallName(node) {
     if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') {
         return null;
@@ -62,7 +63,7 @@ function superCallName(node) {
     const [first] = node.arguments;
 
     return thisMemberName(node.callee) === '$super' && first?.type === 'Literal' && typeof first.value === 'string'
-        ? first.value
+        ? first.value.replace(/\.(?:get|set)$/, '')
         : null;
 }
 

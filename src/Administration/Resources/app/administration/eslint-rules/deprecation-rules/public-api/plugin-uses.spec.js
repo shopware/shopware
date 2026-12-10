@@ -135,6 +135,23 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
     });
 
     /** @characterization */
+    it('finds the computed whose getter or setter an override calls through $super', () => {
+        const uses = usesOf(
+            'src/super-getter.js',
+            "Shopware.Component.override('sw-order-list', { computed: { total: { get() { return this.$super('total.get'); } } } });",
+        );
+
+        expect(uses).toContainEqual({
+            kind: 'member',
+            units: ['sw-order-list'],
+            name: 'total',
+            via: 'super',
+            memberKinds: ['method', 'computed'],
+            line: 1,
+        });
+    });
+
+    /** @characterization */
     it('finds what an override reads through this, but not what it declares in its own data', () => {
         const uses = usesOf(
             'src/this.js',

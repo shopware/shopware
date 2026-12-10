@@ -10,6 +10,7 @@ use Shopware\Core\Content\Media\File\FileLoader;
 use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\MediaAiOrigin;
+use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
@@ -40,9 +41,25 @@ class MediaServiceTest extends TestCase
     {
         yield 'AI-generated' => [['aiOrigin' => 'ai_generated'], MediaAiOrigin::Generated];
         yield 'AI-modified' => [['aiOrigin' => 'ai_modified'], MediaAiOrigin::Modified];
-        yield 'empty value' => [['aiOrigin' => ''], null];
         yield 'no value' => [[], null];
-        yield 'unknown value' => [['aiOrigin' => 'yes'], null];
+    }
+
+    #[DataProvider('invalidAiOriginProvider')]
+    public function testFetchingAFileRejectsAnInvalidAiOrigin(string $aiOrigin): void
+    {
+        $fileFetcher = $this->createMock(FileFetcher::class);
+        $fileFetcher->expects($this->never())->method('fetchRequestData');
+
+        $this->expectExceptionObject(MediaException::invalidRequestParameter('aiOrigin'));
+
+        $this->createMediaService($fileFetcher)->fetchFile(new Request(['aiOrigin' => $aiOrigin]), '/tmp/foo');
+    }
+
+    public static function invalidAiOriginProvider(): \Generator
+    {
+        yield 'empty value' => [''];
+        yield 'unknown value' => ['yes'];
+        yield 'wrong case' => ['AI_GENERATED'];
     }
 
     private function createMediaService(FileFetcher $fileFetcher): MediaService

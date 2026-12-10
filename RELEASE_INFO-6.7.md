@@ -372,12 +372,20 @@ A write that changes an immutable field, for example `private` of a media or `pr
 The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`.
 Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
 Adjust clients that match this error by the old code or pointer.
+
 ### Media can be marked as generated or edited with AI
 
 The `media` entity has a new field `aiOrigin`: `ai_generated`, `ai_modified` or `null`.
 The Administration sets it on upload when the image's C2PA manifest or XMP metadata declares an AI origin.
 Integrations that upload media through the API set `aiOrigin` themselves.
-The `media_thumbnail` entity has the same field `aiOrigin` as a runtime field, which has the value of its media when the media is loaded with it.
+`POST /api/_action/media/upload`, `POST /api/_action/media/upload_by_url`, `POST /api/_action/media/{mediaId}/upload` and `POST /api/_action/media/{mediaId}/finalize-upload` accept it with the file.
+The value is self-declared by the uploader and not verified, and an unknown value is rejected.
+The `media_thumbnail` entity has the same field `aiOrigin` as a read-only runtime field, which has the value of its media when the media is loaded with it.
+
+### `EnumField` validates a strict `Choice` flag
+
+An `EnumField` with a `Choice` flag created with `strict: true` now rejects a value that is not one of the choices, like `StringField`, `IntField` and `FloatField` do.
+Without the flag, an unknown value is still written as `null`.
 
 ### Guest order lookup and document downloads accept internationalized email domains
 

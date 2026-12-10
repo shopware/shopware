@@ -102,6 +102,11 @@ class MediaService
 
     public function fetchFile(Request $request, ?string $tempFile = null): MediaFile
     {
+        $aiOrigin = null;
+        if ($request->query->has('aiOrigin')) {
+            $aiOrigin = MediaAiOrigin::tryFrom($request->query->getString('aiOrigin')) ?? throw MediaException::invalidRequestParameter('aiOrigin');
+        }
+
         if ($tempFile === null) {
             $tempFile = tempnam(sys_get_temp_dir(), '');
         }
@@ -114,7 +119,7 @@ class MediaService
             $mediaFile = $this->fileFetcher->fetchRequestData($request, $tempFile ?: '');
         }
 
-        $mediaFile->setAiOrigin(MediaAiOrigin::tryFrom($request->query->getString('aiOrigin')));
+        $mediaFile->setAiOrigin($aiOrigin);
 
         return $mediaFile;
     }

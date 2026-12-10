@@ -47,15 +47,16 @@ export function startC2pa(): Promise<C2pa | null> {
 }
 
 /**
- * The C2PA manifest store of the image, embedded or in Adobe's Content Credentials cloud, from where the SDK fetches it.
+ * The C2PA manifest store embedded in the image.
+ * A remote manifest is not fetched, because its URL comes from the file and would make the browser request any host.
  */
 async function readC2paManifestStore(file: Blob): Promise<string> {
-    const [{ Reader }, sdk] = await Promise.all([import('@contentauth/c2pa-web'), startC2pa()]);
+    const [{ Reader, Context }, sdk] = await Promise.all([import('@contentauth/c2pa-web'), startC2pa()]);
     if (sdk === null) {
         return '';
     }
 
-    const reader = await Reader.fromBlob(sdk, file.type, file);
+    const reader = await Reader.fromBlob(sdk, file.type, file, new Context({ verify: { remoteManifestFetch: false } }));
     if (reader === null) {
         return '';
     }

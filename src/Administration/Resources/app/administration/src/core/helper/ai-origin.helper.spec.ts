@@ -23,8 +23,11 @@ jest.mock('@contentauth/c2pa-web', () => {
 
     return {
         createC2pa: jest.fn(() => Promise.resolve({})),
+        Context: class {
+            constructor(public settings: unknown) {}
+        },
         Reader: {
-            fromBlob: async (_c2pa: unknown, format: string, blob: Blob) => {
+            fromBlob: jest.fn(async (_c2pa: unknown, format: string, blob: Blob) => {
                 const bytes = await new Promise<ArrayBuffer>((resolve) => {
                     const fileReader = new FileReader();
                     fileReader.onload = () => resolve(fileReader.result as ArrayBuffer);
@@ -42,7 +45,7 @@ jest.mock('@contentauth/c2pa-web', () => {
                     // like the SDK: a file without a C2PA manifest has no reader
                     return null;
                 }
-            },
+            }),
         },
     };
 });
@@ -88,6 +91,22 @@ describe('src/core/helper/ai-origin.helper', () => {
             const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, { type });
 
             expect(await detectAiOrigin(file)).toBe(aiOrigin);
+        });
+    });
+
+    /** @characterization */
+    it('does not fetch a remote C2PA manifest', async () => {
+        const { Reader } = await import('@contentauth/c2pa-web');
+        const fileName = 'ai_origin_c2pa_generated.jpg';
+        const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, {
+            type: 'image/jpeg',
+        });
+
+        await detectAiOrigin(file);
+
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- the mocked static method is only inspected, not called
+        expect(Reader.fromBlob).toHaveBeenLastCalledWith({}, 'image/jpeg', file, {
+            settings: { verify: { remoteManifestFetch: false } },
         });
     });
 

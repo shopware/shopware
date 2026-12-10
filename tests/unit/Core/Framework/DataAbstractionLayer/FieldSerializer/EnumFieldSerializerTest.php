@@ -14,6 +14,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\EnumField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Choice;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\EnumFieldSerializer;
@@ -108,6 +109,12 @@ class EnumFieldSerializerTest extends TestCase
         yield 'Create string with leading space' => [$optionalString, ' leading-space', TestStringEnum::LeadingSpace->value, false, $create];
         yield 'Create string with trailing space' => [$optionalString, 'trailing-space ', TestStringEnum::TrailingSpace->value, false, $create];
         yield 'Fail creation with required string and misspelled value' => [$requiredString, 'leading-space', null, true, $create];
+
+        $strictString = (new EnumField('name', 'name', TestStringEnum::Regular))->addFlags(new Choice([TestStringEnum::Regular->value], true));
+
+        yield 'Create string with strict choice and valid value' => [$strictString, TestStringEnum::Regular->value, TestStringEnum::Regular->value, false, $create];
+        yield 'Create string with strict choice and null' => [$strictString, null, null, false, $create];
+        yield 'Fail creation with strict choice and misspelled value' => [$strictString, 'leading-space', null, true, $create];
     }
 
     public static function decoderProvider(): \Generator

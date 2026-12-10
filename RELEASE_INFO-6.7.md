@@ -62,13 +62,6 @@ Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of trans
 bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
 ```
 
-### Return types on arrow functions
-
-Arrow functions in the core have native return types.
-Static analysis of extensions may infer narrower types for the values these arrow functions return.
-`StoreApiInfoController` throws through the new `SalesChannelException::invalidRequestParameter()`.
-The thrown `RoutingException` and its error code `FRAMEWORK__INVALID_REQUEST_PARAMETER` stay the same.
-
 ### Extension field classes in migration generation
 
 `dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.

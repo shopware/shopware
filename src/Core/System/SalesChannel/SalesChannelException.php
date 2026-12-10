@@ -55,6 +55,7 @@ class SalesChannelException extends HttpException
     final public const PROSPECTIVE_ADDRESS_WITH_CUSTOMER = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_CUSTOMER';
     final public const PROSPECTIVE_ADDRESS_WITH_COUNTRY = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_COUNTRY';
     private const INVALID_UUID_MESSAGE_TEMPLATE = 'Provided %s is not a valid UUID';
+    final public const INVALID_REQUEST_PARAMETER_CODE = 'SYSTEM__INVALID_REQUEST_PARAMETER_CODE';
 
     public static function tooManyNestedCriteria(int $limit): self
     {
@@ -232,9 +233,19 @@ class SalesChannelException extends HttpException
         );
     }
 
-    public static function invalidRequestParameter(string $name): RoutingException
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function invalidRequestParameter(string $name): RoutingException|self
     {
-        return RoutingException::invalidRequestParameter($name);
+        if (!Feature::isActive('v6.8.0.0')) {
+            return RoutingException::invalidRequestParameter($name);
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_REQUEST_PARAMETER_CODE,
+            'The parameter "{{ parameter }}" is invalid.',
+            ['parameter' => $name]
+        );
     }
 
     public static function customerNotLoggedIn(): CartException

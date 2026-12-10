@@ -33,6 +33,9 @@ data
   queryIds: any
   sets: any
   snippets: any
+  sortBy: any
+  sortDirection: any
+  term: any
   translationKey: any
   translationKeyOrigin: any
 

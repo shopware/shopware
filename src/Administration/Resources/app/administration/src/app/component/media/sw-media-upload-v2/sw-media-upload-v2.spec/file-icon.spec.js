@@ -1,0 +1,230 @@
+/**
+ * @sw-package discovery
+ */
+import { mount } from '@vue/test-utils';
+import FileValidationService from 'src/app/service/file-validation.service';
+
+let uploadListener = null;
+
+async function createWrapper(props = {}) {
+    uploadListener = null;
+
+    const wrapper = mount(await wrapTestComponent('sw-media-upload-v2', { sync: true }), {
+        props: {
+            uploadTag: 'my-upload',
+            allowMultiSelect: false,
+            addFilesOnMultiselect: false,
+            ...props,
+        },
+        global: {
+            renderStubDefaultSlot: true,
+            directives: {
+                droppable: {},
+            },
+            stubs: {
+                'sw-context-button': await wrapTestComponent('sw-context-button'),
+                'sw-button-group': await wrapTestComponent('sw-button-group'),
+                'sw-context-menu-item': await wrapTestComponent('sw-context-menu-item'),
+                'sw-media-url-form': await wrapTestComponent('sw-media-url-form'),
+                'sw-media-preview-v2': true,
+                'sw-text-field': await wrapTestComponent('sw-text-field'),
+                'sw-text-field-deprecated': await wrapTestComponent('sw-text-field-deprecated', { sync: true }),
+                'sw-contextual-field': await wrapTestComponent('sw-contextual-field'),
+                'sw-block-field': await wrapTestComponent('sw-block-field'),
+                'sw-base-field': await wrapTestComponent('sw-base-field'),
+                'sw-field-error': true,
+                'sw-context-menu': await wrapTestComponent('sw-context-menu'),
+                'mt-floating-ui': true,
+                'sw-help-text': true,
+                'router-link': true,
+                'sw-loader': true,
+                'sw-field-copyable': true,
+                'sw-inheritance-switch': true,
+                'sw-ai-copilot-badge': true,
+                'mt-modal-root': true,
+                'mt-modal': true,
+            },
+            provide: {
+                fileValidationService: new FileValidationService(),
+                validationService: {},
+                mediaPresignedUploadService: {
+                    prepareUpload: jest.fn(),
+                    uploadToPresignedUrl: jest.fn(),
+                    finalizeUpload: jest.fn(),
+                },
+                repositoryFactory: {
+                    create: () => ({
+                        create: () => ({}),
+                        save: () => Promise.resolve({}),
+                        saveAll: () => Promise.resolve({}),
+                        sync: () => Promise.resolve({}),
+                    }),
+                },
+                mediaService: {
+                    addListener: (tag, listener) => {
+                        uploadListener = listener;
+                    },
+                    addUploads: () => Promise.resolve(),
+                    addUpload: () => Promise.resolve(),
+                    removeByTag: () => {},
+                    removeListener: () => null,
+                },
+            },
+        },
+    });
+    await flushPromises();
+
+    return wrapper;
+}
+
+async function submitUrlUpload(wrapper, url) {
+    await wrapper.find('.sw-media-upload-v2__switch-mode').trigger('click');
+    await flushPromises();
+    await wrapper.find('.sw-media-upload-v2__button-url-upload').trigger('click');
+    await flushPromises();
+
+    await wrapper.find('#sw-field--url').setValue(url);
+    await wrapper.find('.sw-media-url-form__submit-button').trigger('click');
+    await flushPromises();
+}
+
+describe('src/app/component/media/sw-media-upload-v2 file icon in the single file preview', () => {
+    beforeEach(() => {
+        if (Shopware.Store.get('context')) {
+            Shopware.Store.unregister('context');
+        }
+
+        Shopware.Store.register({
+            id: 'context',
+            state: () => ({
+                app: {
+                    config: {
+                        settings: {
+                            enableUrlFeature: true,
+                        },
+                    },
+                },
+                api: {
+                    assetPath: 'http://localhost:8000/bundles/administration/',
+                    authToken: {
+                        token: 'testToken',
+                    },
+                },
+            }),
+        });
+    });
+
+    /** @characterization */
+    it('should show the file icon with its format for a selected document media entity', async () => {
+        const wrapper = await createWrapper({
+            source: {
+                fileName: 'invoice',
+                fileExtension: 'pdf',
+                mimeType: 'application/pdf',
+            },
+        });
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.exists()).toBe(true);
+        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('should show the file icon with its format for a picked document file with use-file-data', async () => {
+        const wrapper = await createWrapper({
+            fileAccept: 'application/pdf',
+            useFileData: true,
+        });
+
+        const fileInput = wrapper.find('.sw-media-upload-v2__file-input');
+        Object.defineProperty(fileInput.element, 'files', {
+            get: () => [
+                {
+                    size: 1234,
+                    name: 'dummy.pdf',
+                    type: 'application/pdf',
+                },
+            ],
+        });
+
+        await fileInput.trigger('change');
+        await flushPromises();
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.exists()).toBe(true);
+        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+    });
+
+    /** @characterization */
+    it('should show the file icon with its format for a document uploaded by url', async () => {
+        const wrapper = await createWrapper();
+
+        await submitUrlUpload(wrapper, 'https://example.com/manual.pdf');
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.exists()).toBe(true);
+        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('should show the file icon without a format for a file of unknown type', async () => {
+        const wrapper = await createWrapper({
+            source: {
+                fileName: 'export',
+                fileExtension: 'xyz',
+                mimeType: 'application/octet-stream',
+            },
+        });
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.exists()).toBe(true);
+        expect(preview.find('.mt-file-icon__format').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('should keep the image preview for a selected image', async () => {
+        const wrapper = await createWrapper({
+            source: {
+                fileName: 'photo',
+                fileExtension: 'jpg',
+                mimeType: 'image/jpeg',
+            },
+        });
+
+        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(true);
+        expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('should drop the file icon when the url upload fails', async () => {
+        const wrapper = await createWrapper();
+
+        await submitUrlUpload(wrapper, 'https://example.com/missing.pdf');
+        expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(true);
+
+        uploadListener({
+            action: 'media-upload-fail',
+            payload: { targetId: 'media-id', error: new Error('404 Not Found') },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
+        expect(wrapper.find('.sw-media-upload-v2__preview.is--fallback').exists()).toBe(true);
+    });
+
+    /** @characterization */
+    it('should keep the image preview for an image uploaded by url', async () => {
+        const wrapper = await createWrapper();
+
+        await submitUrlUpload(wrapper, 'https://example.com/photo.jpg');
+
+        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(true);
+        expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
+    });
+});

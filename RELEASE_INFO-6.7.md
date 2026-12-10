@@ -765,6 +765,13 @@ A filter, a directive or a privilege that is marked `@private` itself is left ou
 Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
+### `sw-media-upload-v2` shows a file type icon for selected documents
+
+A single file upload in the `regular` variant shows the Meteor `mt-file-icon` with the format label, for example `PDF`, when the selected file is not an image.
+This covers a media entity passed as `source`, a file picked with `use-file-data`, and a file uploaded by URL, whose type is taken from the URL's file extension.
+Images keep their thumbnail preview, and a file of unknown type shows the plain page icon.
+The icon renders inside the existing `sw_media_upload_v2_regular_preview_file` block, so extensions that override this block keep working.
+`mt-file-icon` is registered globally and can be used in Administration extensions.
 
 ## Storefront
 

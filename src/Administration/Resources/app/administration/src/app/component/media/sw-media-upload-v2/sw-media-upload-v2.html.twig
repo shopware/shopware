@@ -129,8 +129,20 @@
             {% block sw_media_upload_v2_preview %}
             <template v-if="variant === 'regular'">
                 {% block sw_media_upload_v2_regular_preview_file %}
+                <div
+                    v-if="showPreview && showFileIcon"
+                    class="sw-media-upload-v2__preview is--file-icon"
+                >
+                    <mt-file-icon
+                        class="sw-media-upload-v2__file-icon"
+                        :file-name="previewFileName"
+                        :mime-type="previewMimeType"
+                        :size="64"
+                        show-format
+                    />
+                </div>
                 <sw-media-preview-v2
-                    v-if="showPreview && (source || preview)"
+                    v-else-if="showPreview && (source || preview)"
                     class="sw-media-upload-v2__preview"
                     :source="source || preview"
                 />

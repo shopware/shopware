@@ -17,7 +17,6 @@ use Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayReduce
 use Rector\TypeDeclarationDocblocks\Rector\ClassMethod\AddParamArrayDocblockFromDimFetchAccessRector;
 use Rector\TypeDeclarationDocblocks\Rector\ClassMethod\AddReturnDocblockForJsonArrayRector;
 use Rector\TypeDeclarationDocblocks\Rector\ClassMethod\DocblockGetterReturnArrayFromPropertyDocblockVarRector;
-use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 
 return RectorConfig::configure()
     ->withSymfonyContainerXml(__DIR__ . '/var/cache/static_phpstan_dev/Shopware_Core_DevOps_StaticAnalyze_StaticAnalyzeKernelPhpstan_devDebugContainer.xml')
@@ -58,7 +57,6 @@ return RectorConfig::configure()
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
 
         // types
-        AddArrowFunctionReturnTypeRector::class,
         AddArrowFunctionParamArrayWhereDimFetchRector::class,
         AddClosureParamTypeForArrayMapRector::class,
         AddClosureParamTypeForArrayReduceRector::class,

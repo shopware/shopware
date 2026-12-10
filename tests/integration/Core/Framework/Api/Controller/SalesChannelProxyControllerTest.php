@@ -460,9 +460,9 @@ class SalesChannelProxyControllerTest extends TestCase
         $response = json_decode($response ?: '', true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertArrayHasKey('errors', $response);
-        static::assertCount(2, $response['errors']);
-        static::assertSame('/unitPrice', $response['errors'][0]['source']['pointer']);
-        static::assertSame('/totalPrice', $response['errors'][1]['source']['pointer']);
+        // symfony/validator 7.4.26 also reports a non-numeric value as not greater than or equal to 0
+        $pointers = array_column(array_column($response['errors'], 'source'), 'pointer');
+        static::assertSame(['/unitPrice', '/totalPrice'], array_values(array_unique($pointers)));
     }
 
     public function testModifyShippingCosts(): void
@@ -912,7 +912,7 @@ class SalesChannelProxyControllerTest extends TestCase
         static::assertArrayHasKey('lineItems', $cart);
         static::assertCount(3, $cart['lineItems']);
 
-        $creditLineItems = array_filter($cart['lineItems'], static fn ($lineItem): bool => $lineItem['type'] === LineItem::CREDIT_LINE_ITEM_TYPE);
+        $creditLineItems = array_filter($cart['lineItems'], static fn (array $lineItem): bool => $lineItem['type'] === LineItem::CREDIT_LINE_ITEM_TYPE);
 
         // assert there is credit item in cart
         static::assertNotCount(0, $creditLineItems);
@@ -920,12 +920,12 @@ class SalesChannelProxyControllerTest extends TestCase
 
         // assert there is calculated taxes for product and custom items in cart
         static::assertCount(2, $calculatedTaxes = $creditLineItem['price']['calculatedTaxes']);
-        $calculatedTaxForCustomItem = array_filter($calculatedTaxes, static fn ($tax): bool => $tax['taxRate'] === $taxForCustomItem);
+        $calculatedTaxForCustomItem = array_filter($calculatedTaxes, static fn (array $tax): bool => $tax['taxRate'] === $taxForCustomItem);
 
         static::assertNotCount(0, $calculatedTaxForCustomItem);
         static::assertCount(1, $calculatedTaxForCustomItem);
 
-        $calculatedTaxForProductItem = array_filter($calculatedTaxes, static fn ($tax): bool => $tax['taxRate'] === $taxForProductItem);
+        $calculatedTaxForProductItem = array_filter($calculatedTaxes, static fn (array $tax): bool => $tax['taxRate'] === $taxForProductItem);
 
         static::assertNotCount(0, $calculatedTaxForProductItem);
         static::assertCount(1, $calculatedTaxForProductItem);

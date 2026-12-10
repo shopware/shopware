@@ -193,7 +193,7 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function filterInstance(string $class): static
     {
-        return $this->filter(static function ($item) use ($class) {
+        return $this->filter(static function ($item) use ($class): bool {
             return $item instanceof $class;
         });
     }

@@ -10,6 +10,9 @@ use Twig\TwigFunction;
  */
 class DeprecatedTwigExtension extends AbstractExtension
 {
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [

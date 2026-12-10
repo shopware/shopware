@@ -750,7 +750,7 @@ class VersioningTest extends TestCase
         $products = $this->connection->fetchAllAssociative('SELECT * FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($productId)]);
         static::assertCount(2, $products);
 
-        $versions = array_map(static fn ($item) => Uuid::fromBytesToHex($item['version_id']), $products);
+        $versions = array_map(static fn (array $item) => Uuid::fromBytesToHex($item['version_id']), $products);
 
         static::assertContains(Defaults::LIVE_VERSION, $versions);
         static::assertContains($versionId, $versions);
@@ -758,7 +758,7 @@ class VersioningTest extends TestCase
         $prices = $this->connection->fetchAllAssociative('SELECT * FROM product_price WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($productId)]);
         static::assertCount(4, $prices);
 
-        $versionPrices = array_filter($prices, static function (array $price) use ($versionId) {
+        $versionPrices = array_filter($prices, static function (array $price) use ($versionId): bool {
             $version = Uuid::fromBytesToHex($price['version_id']);
 
             return $version === $versionId;
@@ -804,7 +804,7 @@ class VersioningTest extends TestCase
         );
         static::assertCount(2, $products);
 
-        $versions = array_map(static fn ($item) => Uuid::fromBytesToHex($item['version_id']), $products);
+        $versions = array_map(static fn (array $item) => Uuid::fromBytesToHex($item['version_id']), $products);
 
         static::assertContains(Defaults::LIVE_VERSION, $versions);
         static::assertContains($versionId, $versions);

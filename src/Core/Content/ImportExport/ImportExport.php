@@ -699,7 +699,7 @@ class ImportExport
 
         $allowedMappings = array_filter(
             $config->getMapping()->getElements(),
-            static function ($mapping) use ($definition, $source) {
+            static function ($mapping) use ($definition, $source): bool {
                 $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor(
                     $definition,
                     $mapping->getKey()

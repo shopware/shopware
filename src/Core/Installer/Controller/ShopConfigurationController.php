@@ -174,7 +174,7 @@ class ShopConfigurationController extends InstallerController
         $localeIsoCode = mb_substr($this->supportedLanguages[$currentLocale]['id'], -2, 2);
 
         // flattening array
-        $countryIsos = array_map(fn ($country): array => [
+        $countryIsos = array_map(fn (array $country): array => [
             'iso3' => $country['iso3'],
             'default' => $country['iso'] === $localeIsoCode,
             'translated' => $this->translator->trans('shopware.installer.select_country_' . mb_strtolower($country['iso3'])),

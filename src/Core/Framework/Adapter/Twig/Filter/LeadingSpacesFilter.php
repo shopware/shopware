@@ -12,6 +12,9 @@ use Twig\TwigFilter;
 #[Package('framework')]
 class LeadingSpacesFilter extends AbstractExtension
 {
+    /**
+     * @return list<TwigFilter>
+     */
     public function getFilters(): array
     {
         return [

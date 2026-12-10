@@ -2017,11 +2017,9 @@ class RecalculationServiceTest extends TestCase
 
         $cart = $this->addProduct($cart, $productId1 ?? Uuid::randomHex());
 
-        $cart = $this->addProduct($cart, $productId2 ?? Uuid::randomHex(), [
+        return $this->addProduct($cart, $productId2 ?? Uuid::randomHex(), [
             'tax' => ['id' => Uuid::randomHex(), 'taxRate' => 5, 'name' => 'test'],
         ]);
-
-        return $cart;
     }
 
     /**

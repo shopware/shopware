@@ -40,6 +40,7 @@ use Shopware\Core\Framework\Util\Exception\ComparatorException;
 use Shopware\Core\System\Currency\CurrencyDefinition;
 use Shopware\Storefront\Framework\Media\Exception\MediaValidatorMissingException;
 use Shopware\Storefront\Theme\Exception\InvalidThemeBundleException;
+use Shopware\Storefront\Theme\Exception\InvalidThemeConfigException;
 use Shopware\Storefront\Theme\Exception\ThemeAssignmentException;
 
 /**
@@ -124,6 +125,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     {
         yield 'missing media validator' => [MediaValidatorMissingException::class, ['image']];
         yield 'invalid theme bundle' => [InvalidThemeBundleException::class, ['theme']];
+        yield 'invalid theme config' => [InvalidThemeConfigException::class, ['field']];
         yield 'license verification' => [LicenseDomainVerificationException::class, ['domain']];
         yield 'invalid sync operation' => [InvalidSyncOperationException::class, ['invalid']];
         yield 'missing API type' => [ApiTypeNotFoundException::class, ['type']];

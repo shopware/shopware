@@ -73,6 +73,11 @@ class UpdateHtaccess implements EventSubscriberInterface
         }
     }
 
+    /**
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Update\Services\UpdateHtaccessTest
+     */
     private function updateByMarkers(string $path): void
     {
         [$pre, $_, $post] = $this->getLinesFromMarkedFile($path);
@@ -102,6 +107,10 @@ class UpdateHtaccess implements EventSubscriberInterface
 
     /**
      * @return array{0: list<string>, 1: list<string>, 2: list<string>}
+     *
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Update\Services\UpdateHtaccessTest
      */
     private function getLinesFromMarkedFile(string $path): array
     {

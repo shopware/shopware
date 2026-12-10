@@ -47,7 +47,7 @@ const vueParser = resolveVueParser();
  */
 function publicApiConfig(
     files,
-    { apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined, targetSeverity, severity },
+    { apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined, targetSeverity, severity = 'warn' },
 ) {
     const effectiveTargetSeverity = targetSeverity ?? (apiTarget ? 'warn' : 'off');
 
@@ -121,7 +121,7 @@ export function shopwareAdminExtension(options = {}) {
         vite8DeprecationSeverity = 'warn',
         apiTarget,
         publicApiTargetSeverity,
-        publicApiSeverity = 'warn',
+        publicApiSeverity,
         ignores = [],
         deprecatedApiSeverity = internalApiSeverity,
         templateDeprecationSeverity = internalApiSeverity,

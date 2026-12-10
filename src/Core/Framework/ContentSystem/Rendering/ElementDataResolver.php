@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
  * map as its `$resolvedLoaderValues`.
  *
  * Every requirement key appears in the returned map as a {@see ResolvedLoaderValue}. Its value is the
- * loaded data when the loader returned some, and `null` when it did not. A {@see ContentDataLoaderResult::foundNothing()} still writes its key.
+ * loaded data when the loader returned some, and `null` when it did not. A result without data still writes its key.
  * {@see RenderedElementFactory::create()} decides the final property of the rendered element: it reads this
  * map with `array_key_exists`, and it writes the delivered context after the loader values, so a delivered
  * context value replaces a loader value under the same key.

@@ -52,7 +52,7 @@
 - covering tag: a recorded cache tag that every change of a value invalidates: [caching.md](caching.md#the-http-cache-stores-a-render-only-when-every-value-it-shows-has-a-recorded-covering-tag).
 - no input, found nothing: a loader result that read nothing outside the stored layout,
   or one whose own lookup found nothing or threw a caught `ShopwareHttpException`.
-  `noInput()` and `layoutOnly()` state no input.
+  `noLookup()` states that no data lookup ran, and `layoutOnly()` that the loader read nothing outside the stored layout.
   `foundNothing()` and `foundNothingUncacheable()` state found nothing: [caching.md](caching.md#the-http-cache-stores-a-render-only-when-every-value-it-shows-has-a-recorded-covering-tag).
 
 In this module, "context" is the per-element delivery map. In the platform, `Context` is the Shopware context object.

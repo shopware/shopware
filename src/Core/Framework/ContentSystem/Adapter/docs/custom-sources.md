@@ -64,7 +64,11 @@ final class BlogPostSpecificationSource extends AbstractSpecificationSource
 
 Reference: `src/Core/Content/Product/Aggregate/ProductContentLayout/ProductSpecificationSource.php` (and `ProductContentLayoutDefinition.php` in the same directory)
 
-A specification source receives no cache context, and `resolveCacheTags()` returns tags only, so the method cannot mark the render uncacheable. Return the tags that cover the root source that the source resolves. A source whose data no tag covers must not return an empty list as though the data were covered ([caching.md](../../docs/principles/caching.md#the-component-that-adds-a-value-to-a-render-records-its-tag-or-disables-the-cache-context)).
+A specification source receives no cache context, and `resolveCacheTags()` returns tags only, so no return value of the method marks the render uncacheable.
+Return the tags that cover the root source that the source resolves.
+A source whose data no tag covers must not return an empty list as though the data were covered ([caching.md](../../docs/principles/caching.md#the-component-that-adds-a-value-to-a-render-records-its-tag-or-disables-the-cache-context)).
+Such a source defines its own tag for that data, returns it from `resolveCacheTags()`, and invalidates it on every write of the data with `CacheInvalidator::invalidate()`.
+An entity-backed source can return its assignable definition's `getCacheTags()` from `resolveCacheTags()`.
 
 ## Assignment-Free Resolution (Preview Support)
 

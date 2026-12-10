@@ -12,8 +12,10 @@ An element renders differently when its loader found nothing, and that differenc
 The empty result of a lookup therefore needs a covering tag like a loaded value does.
 A loader that returns with no input needs no tag of its own, because the layout tags of the render cover the stored layout.
 A loader result states its cache dependency separately from whether it carries data.
-For a tag that the platform defines, the module relies on the invalidation of the platform.
-When the platform defines a tag for a value and a change of that value does not invalidate it, the platform has a defect.
+For a tag that the platform defines, the module relies on the platform's invalidation of a change of an entity's own data.
+For the product tag of a live variant, the platform invalidates a variant write only through the parent's product tag.
+The same write also invalidates the listing tags of the product's categories and the tags of its product streams.
+A loader that misses a product id therefore also records the tag of that id's parent.
 For a tag that the module defines, the module invalidates the tag on every change of the value.
 
 Why: The HTTP cache stores the whole response.
@@ -37,6 +39,7 @@ In code:
 - `EntityCacheTagResolver::resolve()` returns null for an entity without a tag pattern.
 - `EntityLoader::load()` returns `ContentDataLoaderResult::uncacheable($entity)` for a loaded entity when `EntityCacheTagResolver::resolve()` returns null.
 - `EntityCacheTagResolver::resolveRelated()` returns the parent's product tag and the manufacturer tag of a loaded product, each when the product has that id.
+- `EntityCacheTagResolver::resolveParentTags()` returns the parent's product tag for each requested product id that has a parent row in the live version.
 - `EntityLayoutContextFactory::resolveLayoutId()` records the tags from `getCacheTags()` before each assignment lookup, first for the entity of the page and then for each fallback entity it tries.
 - `LayoutRevisionService::write()`, `edit()` and `publish()` invalidate the tag of each written layout again after the row-lock transaction returns.
   The DAL write invalidates the tag inside the transaction, so a request before that transaction ends can store the old tree again.
@@ -48,6 +51,13 @@ In code:
 - `LayoutRevisionServiceTest::testPublishingInvalidatesTheLayoutCacheAfterTheCommit` pins that `publish()` invalidates the layout tag after the row-lock transaction returns.
 - `EntityLoaderTest::testLoadTagsTheRequestedIdWhenEntityNotFoundInRepository` and `testLoadTagsTheRequestedIdWhenRepositoryThrows` pin that a lookup without an entity records the tag of the requested id on a result without data.
 - `EntityCacheTagResolverTest::testResolvesRelatedTags`, `EntityLoaderTest::testLoadRecordsRelatedProductTags` and `EntityCollectionLoaderTest::testLoadRecordsRelatedTagsOfEveryEntityWithoutDuplicates` pin that a loaded product records its parent's and manufacturer's tags.
+- `EntityCacheTagResolverTest::testResolveParentTagsMapsParentIdsToProductTags` pins that `resolveParentTags()` builds a product tag from each parent id the query returns and passes the binary requested ids beside the live version.
+- `EntityCacheTagResolverTest::testResolveParentTagsReturnsEmptyForNonProductEntity` and `testResolveParentTagsReturnsEmptyForNoIds` pin that `resolveParentTags()` runs no query for another entity or an empty id list.
+- The integration test `EntityCacheTagResolverTest` pins that `resolveParentTags()` returns the parent's product tag for an inactive variant id and no tag for a parent product or an unknown id.
+- The method `testResolvesOnlyTheLiveParentWhenANonLiveVersionHasAnotherParent` of the integration test `EntityCacheTagResolverTest` pins that only the live version's parent tag covers a variant whose non-live version has another parent.
+- `EntityLoaderTest::testLoadTagsTheRequestedVariantAndItsParentWhenEntityNotFound` pins that a missed variant records the requested id's tag and its parent's product tag.
+- `EntityCollectionLoaderTest::testLoadTagsAMissedVariantAndItsParent` and `testLoadTagsTheParentOfAMissedVariantBesideAFoundEntity` pin that a collection lookup records the parent's product tag of a requested variant that returned no entity.
+- `ProductConfiguratorDataLoaderTest::testTagsTheRequestedVariantAndItsParentWhenProductSearchFindsNothing` pins that a missed variant records the requested id's tag and its parent's product tag.
 - `EntityCollectionLoaderTest::testLoadTagsEveryRequestedIdWhenRepositoryThrows` pins that a lookup that throws records the tag of every requested id on a result without data.
 - `EntityLoaderTest::testLoadReturnsNoLookupWhenPropertyInputIsUnresolved` pins that a loader that read nothing outside the stored layout records no tag.
 - `ElementDataResolverTest::testFoundNothingUncacheableDisablesTheCacheContext` pins that a result without data and without a cache tag list disables the cache context.
@@ -59,8 +69,11 @@ A data loader states the cache dependency of its data in the `ContentDataLoaderR
 A mapping source provider, a registry override of `resolveAdmittedSource()` and a listener write to the `RenderingCacheContext` they receive.
 A specification source returns the tags of its [root source](README.md#glossary) from `resolveCacheTags()`.
 A loader returns `ContentDataLoaderResult::cachedExternally()` only on a path where a delegate ran.
-The delegate then owns the caching of that data.
-A loader returns `ContentDataLoaderResult::failedExternally()` when the delegate threw a `ShopwareHttpException`.
+The loader relies on the delegate only when the delegate recorded the covering tags in the current request's cache tag collector.
+Whether the platform HTTP-caches the delegate's route does not change which tags cover the result.
+A loader returns `ContentDataLoaderResult::failedExternally()` only when the delegate recorded those tags before it threw a `ShopwareHttpException`.
+A failure without that record leaves the result uncovered.
+The `ProductSearchRoute` and `ProductSuggestRoute` record no tag, so a loader delegating to either one cannot rely on it.
 The module relies on the delegate and does not check or test the delegate's invalidation.
 
 Why: Only the component that reads a value has the identity of the data it read.

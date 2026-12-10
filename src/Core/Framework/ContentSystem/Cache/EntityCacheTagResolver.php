@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * `resolve()` returns the tag of an entity, or null for an entity without a tag pattern.
  * `resolveRelated()` returns the parent and manufacturer tags that `ProductDetailRoute` records for a product, or [] for another entity.
+ * `resolveParentTags()` returns the parent's product tag of each requested product id that has a parent row, or [] for another entity.
  *
  * @internal
  *
@@ -72,7 +73,7 @@ class EntityCacheTagResolver
 
         $parentId = $entity->getParentId();
         if ($parentId !== null) {
-            $tags[] = self::TAG_PATTERNS[ProductDefinition::ENTITY_NAME] . $parentId;
+            $tags[] = EntityCacheKeyGenerator::buildProductTag($parentId);
         }
 
         $manufacturerId = $entity->getManufacturerId();

@@ -12,6 +12,10 @@ HTTP cache integration for content system routes. Manages cache tag collection d
 
 ## Cache Tag Patterns
 
+The cache tags cover invalidation only.
+A value that varies by currency, language, tax state or login state varies the HTTP cache key, which `HttpCacheKeyGenerator::generate()` builds.
+A value that varies by rule enters the key only through the rule ids that the cache hash holds, and the hash can be restricted to a subset of the context's rule ids.
+
 | Entity                      | Tag Pattern                                    | Defined by                                           | Invalidated by                                                                                                                          |
 |-----------------------------|------------------------------------------------|------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
 | product                     | `product-{id}`                                 | platform, `EntityCacheKeyGenerator::buildProductTag()` | platform `CacheInvalidationSubscriber::invalidateProduct()`, `invalidateProductCrossSelling()`, `invalidateMedia()`; module `CacheInvalidationSubscriber::invalidateEntityContentLayout()`, `beforeDelete()` |
@@ -33,7 +37,15 @@ A product loaded by the `entity` or `entity_collection` loader also records the 
 
 `CacheInvalidationSubscriber` names the platform class under `src/Core/Framework/Adapter/Cache/` after a `platform` prefix, and the module class under `src/Core/Framework/ContentSystem/Cache/` after a `module` prefix.
 
-The five entity tag patterns, the manufacturer tag and `navigation` are platform tags. The module records them and relies on the platform's invalidation of an entity's own data ([caching.md](../docs/principles/caching.md#the-http-cache-stores-a-render-only-when-every-value-it-shows-has-a-recorded-covering-tag)).
+The five entity tag patterns, the manufacturer tag and `navigation` are platform tags.
+The module records them and relies on the platform's invalidation of an entity's own data ([caching.md](../docs/principles/caching.md#the-http-cache-stores-a-render-only-when-every-value-it-shows-has-a-recorded-covering-tag)).
+
+The `entity` and `entity_collection` loaders record the parent and manufacturer tags of a loaded product through `EntityCacheTagResolver::resolveRelated()`.
+Another association records no tag of its own.
+The render relies on the platform invalidating the root entity's tag, which covers some association writes and not others.
+An indexed change of a product's media invalidates the product's tag.
+A product property deletion invalidates the product's tag.
+A manufacturer's name change does not invalidate the product's tag.
 
 Category `category.media` mappings additionally record `content-system-mapped-media-{id}` for the media entity actually returned by the provider. The tag is added to the caller's rendering cache context and forwarded by `CacheFinalizer`. Reading only category text does not add it, even if the loaded category also has media. This does not add generic media support to `EntityCacheTagResolver` or make standalone media loaders cacheable.
 

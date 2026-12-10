@@ -95,17 +95,18 @@ A loader whose `PropertyReference` key resolves to an entity id needs a `Uuid::i
 
 ## Cache Awareness
 
-Every data loader returns a `ContentDataLoaderResult`. Each factory names one fact about how the loader reached its result, and the cache dependency follows from that fact.
+Every data loader returns a `ContentDataLoaderResult`.
+Each factory names one fact about how the loader reached its result, and the cache dependency follows from that fact.
 
 | Factory Method               | When a loader returns it                                                                                                                  | Effect on the cache context                                                                   |
 |------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
-| `noInput()`                  | It read nothing outside the stored layout and has no value, for example a guard returned before a lookup.                                  | Adds no tag, and the layout tags of the render cover the result.                              |
+| `noLookup()`                 | It read nothing outside the stored layout and has no value, for example a guard returned before a lookup.                                  | Adds no tag, and the layout tags of the render cover the result.                              |
 | `layoutOnly()`               | It read nothing outside the stored layout, and the value depends only on that layout.                                                      | Adds no tag, and the layout tags of the render cover the result.                              |
 | `foundNothing()`             | Its own lookup produced no data, either because it found nothing or because the loader caught a `ShopwareHttpException`, and a tag covers the request. | Adds the tags that cover the requested data.                                                  |
 | `foundNothingUncacheable()`  | Its own lookup produced no data, either because it found nothing or because the loader caught a `ShopwareHttpException`, and no tag covers the request. | Disables the cache context, so the render is not cached (`RenderingCacheContext::disable()`). |
-| `failedExternally()`         | A delegate that owns the caching of its data, such as a Store API route, threw a `ShopwareHttpException`.                                 | Adds no tag, and the delegate owns the caching of that outcome.                               |
+| `failedExternally()`         | A delegate, such as a Store API route, that records the covering tags for its result threw a `ShopwareHttpException` after it recorded them. | Adds no tag; the tags the delegate recorded before the throw cover the outcome. |
 | `cached()`                   | It read its own data, and at least one tag covers that data.                                                                               | Adds the given tags.                                                                          |
-| `cachedExternally()`         | A delegate, such as a Store API route, provided the data and adds the cache tags of the complete returned value to the response.                              | Adds no tag, and the delegate owns the caching of that data.                                  |
+| `cachedExternally()`         | A delegate, such as a Store API route, provided the data and recorded the cache tags that cover it during the render. | Adds no tag; the tags the delegate recorded cover the result. |
 | `uncacheable($data)`         | It loaded data, and no tag covers that data, for example data from an external API.                                                        | Disables the cache context, so the render is not cached (`RenderingCacheContext::disable()`). |
 
 If any loader returns an `uncacheable($data)` or `foundNothingUncacheable()` result, the entire page becomes uncacheable (`RenderingCacheContext::disable()`).

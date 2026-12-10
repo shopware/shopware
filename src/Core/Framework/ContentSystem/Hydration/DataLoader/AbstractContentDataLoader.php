@@ -24,9 +24,9 @@ use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
  * - ContentDataLoaderResult::layoutOnly($data) → The value depends only on the stored layout, no tags
  * - ContentDataLoaderResult::foundNothing($tag, ...$tags) → The loader's own lookup found nothing or threw a caught ShopwareHttpException, tags cover the request
  * - ContentDataLoaderResult::foundNothingUncacheable() → The loader's own lookup found nothing or threw a caught ShopwareHttpException, no tag covers the request
- * - ContentDataLoaderResult::failedExternally() → A delegate threw a ShopwareHttpException, no data, no tags
+ * - ContentDataLoaderResult::failedExternally() → A delegate threw a ShopwareHttpException after it recorded the tags covering its result; no data, no tags
  * - ContentDataLoaderResult::cached($data, $tag, ...$tags) → Own data, the tags cover it
- * - ContentDataLoaderResult::cachedExternally($data) → A delegate provided the data and owns its caching
+ * - ContentDataLoaderResult::cachedExternally($data) → A delegate provided the data and recorded the tags covering its result; no tags of its own
  * - ContentDataLoaderResult::uncacheable($data) → No tag covers the loaded data, the render is not cached
  *
  * @template TData of Struct

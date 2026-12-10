@@ -65,8 +65,10 @@ final class ContentDataLoaderResult
     }
 
     /**
-     * A delegate, such as a Store API route or a platform loader, threw a `ShopwareHttpException`.
-     * The delegate owns the caching of that outcome, so the loader records no tag.
+     * A delegate, such as a Store API route or a platform loader, threw a `ShopwareHttpException` after it
+     * recorded the tags that cover its result, and the loader records no tag.
+     * The delegate records them into the cache tag collector of the request it runs in, whether or not the
+     * platform HTTP-caches its route; a failure without that record leaves the result uncovered.
      */
     public static function failedExternally(): self
     {
@@ -90,7 +92,10 @@ final class ContentDataLoaderResult
     }
 
     /**
-     * A delegate, such as a Store API route, provided the data and owns its caching, so the loader records no tag.
+     * A delegate, such as a Store API route, provided the data and recorded the tags that cover its result,
+     * so the loader records no tag.
+     * The loader uses this factory only on a path where the delegate recorded those tags into the cache tag
+     * collector of the current request; a route that records none gives no such tag.
      */
     public static function cachedExternally(Struct $data): self
     {

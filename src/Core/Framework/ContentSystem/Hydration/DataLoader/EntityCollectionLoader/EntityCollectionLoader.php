@@ -142,8 +142,8 @@ class EntityCollectionLoader extends AbstractContentDataLoader
             }
         }
 
-        // Any ShopwareHttpException degrades the element to noInput() before the search and, during it, to
-        // foundNothing() over the tags of the requested ids; when an id's entity has no tag pattern, no tag
+        // Any ShopwareHttpException degrades the element to noLookup() before the search and, during it, to
+        // foundNothing() over the tags of the requested ids and of their parents; when an id's entity has no tag pattern, no tag
         // covers the result and that outcome is foundNothingUncacheable(). Everything else, such as a \TypeError
         // or a database driver failure, propagates. Why the catch is the covering ancestor and never an
         // enumerated union:
@@ -195,8 +195,9 @@ class EntityCollectionLoader extends AbstractContentDataLoader
     }
 
     /**
-     * The tag of every requested id, so that an id which returns no entity is covered too. Null when the entity
-     * has no tag pattern, because then no tag covers the result.
+     * The tag of every id the render depends on: the requested ids, so that an id which returns no entity is
+     * covered too, and the ids of the returned entities, whose criteria a listener can make differ from the
+     * requested ones. Null when the entity has no tag pattern, because then no tag covers the result.
      *
      * @param non-empty-list<string> $entityIds
      *

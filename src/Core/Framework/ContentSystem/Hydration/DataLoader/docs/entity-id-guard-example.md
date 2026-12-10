@@ -41,7 +41,9 @@ final class ProductDetailLoader extends AbstractContentDataLoader
         try {
             $response = $this->productRoute->load($productId, $request, $context, new Criteria());
         } catch (ShopwareHttpException) {
-            return ContentDataLoaderResult::failedExternally();
+            // The route throws productNotFound before it records the product tag, and the id can name a
+            // variant whose parent this loader does not know, so no tag it can name covers the empty result in every case.
+            return ContentDataLoaderResult::foundNothingUncacheable();
         }
 
         // A Store API route returns a StoreApiResponse that wraps the struct rather than being one, and
@@ -50,5 +52,11 @@ final class ProductDetailLoader extends AbstractContentDataLoader
     }
 }
 ```
+
+`ProductDetailRoute` throws `ProductException::productNotFound()` before it records the product tag, so `failedExternally()` would leave the empty result uncovered.
+The requested id's tag covers a product without a parent, but not a variant.
+For the product tag of a variant, the platform invalidates a write only through the parent's product tag.
+The id can name a variant, and the loader does not know its parent, so it returns `foundNothingUncacheable()`.
+`EntityLoader` instead reads the parent of a missed id and records the parent's product tag.
 
 See [A loader degrades on a named domain outcome and lets every other fault propagate](../../../docs/principles/data-loading.md#a-loader-degrades-on-a-named-domain-outcome-and-lets-every-other-fault-propagate).

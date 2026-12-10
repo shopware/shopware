@@ -29,7 +29,7 @@ class SystemChecker
         private readonly SystemCheckResultStorage $resultStorage,
         private readonly MessageBusInterface $messageBus,
         private readonly ClockInterface $clock,
-        private readonly array $disabledChecks = [],
+        private readonly array $disabledChecks,
     ) {
     }
 

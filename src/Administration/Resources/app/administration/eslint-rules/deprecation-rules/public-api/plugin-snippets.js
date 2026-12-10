@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * The snippet keys an extension defines itself, in the `.json` files of its `snippet` or `snippets` folders below the
- * folder with its `main.js` or `main.ts`. Extensions often add keys to a namespace of the core, such as
+ * folder with its `main.js` or `main.ts`, the outermost one when a folder below has a `main` file of its own. Extensions often add keys to a namespace of the core, such as
  * `sw-customer.acme.title`, so such a key is no use of the core. The files are only read, never written.
  */
 
@@ -24,18 +24,13 @@ function isEntryFolder(directory) {
     }
 }
 
+/** The outermost folder with a `main.js` or `main.ts`, without climbing above the `administration` folder. */
 function entryFolderOf(directory) {
     if (!rootByFolder.has(directory)) {
         const parent = path.dirname(directory);
-        let root = null;
+        const above = path.basename(directory) === 'administration' || parent === directory ? null : entryFolderOf(parent);
 
-        if (isEntryFolder(directory)) {
-            root = directory;
-        } else if (parent !== directory) {
-            root = entryFolderOf(parent);
-        }
-
-        rootByFolder.set(directory, root);
+        rootByFolder.set(directory, above ?? (isEntryFolder(directory) ? directory : null));
     }
 
     return rootByFolder.get(directory);

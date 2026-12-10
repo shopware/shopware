@@ -43,7 +43,9 @@ const dataFile = path.join(directory, 'public-api.json');
 
 fs.writeFileSync(dataFile, JSON.stringify(DATA));
 fs.mkdirSync(path.join(directory, 'plugin/src/module/acme/snippet'), { recursive: true });
-fs.writeFileSync(path.join(directory, 'plugin/src/main.js'), "import './module/acme';\n");
+fs.mkdirSync(path.join(directory, 'plugin/src/app'), { recursive: true });
+fs.writeFileSync(path.join(directory, 'plugin/src/main.js'), "import './app/main';\n");
+fs.writeFileSync(path.join(directory, 'plugin/src/app/main.js'), "import '../module/acme';\n");
 fs.writeFileSync(
     path.join(directory, 'plugin/src/module/acme/snippet/en-GB.json'),
     JSON.stringify({ 'sw-order': { acme: { title: 'Acme' } } }),
@@ -100,7 +102,7 @@ describe('no-unknown-public-api', () => {
             },
             {
                 name: 'a snippet key in a namespace of the core that the extension defines itself, or a group of them',
-                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                filename: path.join(directory, 'plugin/src/app/acme-listing.js'),
                 code: "const keys = ['sw-order.acme.title', 'sw-order.acme'];",
                 options,
             },

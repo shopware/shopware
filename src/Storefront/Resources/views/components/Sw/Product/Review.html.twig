@@ -14,10 +14,6 @@
 <article {{ attributes.defaults(attributeDefaults) }}>
     {% block info %}
         <div class="sw-product-reviews__item-info">
-            <p class="sw-product-reviews__item-date">
-                <small>{{ review.createdAt|format_date('long') }} {{ review.createdAt|format_time('short') }}</small>
-            </p>
-
             <div class="sw-product-reviews__item-points">
                 <twig:Sw:Rating:Stars
                     :stars="review.points"
@@ -27,10 +23,14 @@
                 />
             </div>
 
-            <h5 class="sw-product-reviews__item-title"{% if review.language %} lang="{{ review.language.translationCode.code }}"{% endif %}>
-                {{ review.title }}
-            </h5>
+            <time class="sw-product-reviews__item-date small" datetime="{{ review.createdAt|date('c') }}">
+                {{ review.createdAt|format_date('long') }}
+            </time>
         </div>
+
+        <h5 class="sw-product-reviews__item-title"{% if review.language %} lang="{{ review.language.translationCode.code }}"{% endif %}>
+            {{ review.title }}
+        </h5>
     {% endblock %}
 
     {% block content %}

@@ -1,3 +1,7 @@
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
 .sw-product-reviews {
     display: block;
     margin-bottom: var(--spacer-md);
@@ -10,39 +14,58 @@
 }
 
 // Summary
-.sw-product-reviews__summary-title {
-    margin-bottom: var(--spacer-sm);
-}
-
 .sw-product-reviews__summary-rating {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: center;
-    gap: var(--spacer-sm);
-    margin-bottom: var(--spacer-md);
+    gap: var(--spacer-xs);
+    margin-bottom: var(--spacer-lg);
+    text-align: center;
 }
 
 .sw-product-reviews__summary-rating-value {
     margin-bottom: 0;
+    line-height: 1;
 }
 
-// Per-star breakdown
+.sw-product-reviews__summary-rating-average {
+    font-size: 3rem;
+    font-weight: var(--bs-font-weight-bold, 700);
+    letter-spacing: -0.02em;
+}
+
+.sw-product-reviews__summary-rating-max {
+    font-size: 1.5rem;
+    color: var(--bs-secondary-color);
+}
+
+// Sw:Rating:Stars ships a bottom margin utility; the flex gap handles spacing here.
+.sw-product-reviews__summary-stars,
+.sw-product-reviews__item-points .sw-rating-stars {
+    margin-bottom: 0 !important;
+}
+
+// Per-star breakdown: one shared grid, so labels, bars and percentages line up across all rows.
 .sw-product-reviews__breakdown {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: var(--spacer-sm);
+    row-gap: var(--spacer-sm);
     list-style: none;
     padding: 0;
-    margin: 0 0 var(--spacer-md);
+    margin: 0;
 }
 
 .sw-product-reviews__breakdown-row {
     display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr) max-content;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
-    gap: var(--spacer-sm);
-    margin-bottom: var(--spacer-xs);
 }
 
 .sw-product-reviews__breakdown-bar {
-    height: 14px;
+    --bs-progress-height: 0.5rem;
+    --bs-progress-border-radius: var(--bs-border-radius-pill);
 }
 
 .sw-product-reviews__breakdown-fill {
@@ -50,50 +73,79 @@
 }
 
 .sw-product-reviews__breakdown-percent {
+    min-width: 3ch;
     text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--bs-secondary-color);
 }
 
 // Filters
 .sw-product-reviews__filters {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: var(--spacer-sm);
+}
+
+.sw-product-reviews__language {
+    margin-bottom: 0;
 }
 
 .sw-product-reviews__sort {
     display: flex;
     align-items: center;
-    gap: var(--spacer-xs);
+    gap: var(--spacer-sm);
+}
+
+.sw-product-reviews__sort-label {
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+.sw-product-reviews__sort .form-select {
+    width: auto;
 }
 
 // List + item
 .sw-product-reviews__counter {
     margin-bottom: var(--spacer-sm);
+    color: var(--bs-secondary-color);
+}
+
+.sw-product-reviews__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-md);
 }
 
 .sw-product-reviews__item {
-    border-bottom: 1px solid var(--bs-border-color);
-    margin-bottom: var(--spacer-lg);
-    padding-bottom: var(--spacer-md);
+    padding: var(--spacer-md);
+    background-color: var(--bs-tertiary-bg);
+    border-radius: var(--bs-border-radius-lg);
+
+    > :last-child {
+        margin-bottom: 0;
+    }
 }
 
 .sw-product-reviews__item-info {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacer-sm);
+    justify-content: space-between;
+    gap: var(--spacer-xs) var(--spacer-sm);
     margin-bottom: var(--spacer-sm);
 }
 
 .sw-product-reviews__item-date {
-    flex-basis: 100%;
-    margin-bottom: 0;
+    color: var(--bs-secondary-color);
 }
 
 .sw-product-reviews__item-title {
-    margin-bottom: 0;
+    margin-bottom: var(--spacer-xs);
+    font-size: var(--bs-body-font-size);
+    font-weight: var(--bs-font-weight-bold, 700);
 }
 
 .sw-product-reviews__item-content {
@@ -101,5 +153,11 @@
 }
 
 .sw-product-reviews__pagination {
-    margin-top: var(--spacer-md);
+    margin-top: var(--spacer-lg);
+}
+
+@include media-breakpoint-up(md) {
+    .sw-product-reviews__item {
+        padding: var(--spacer-lg);
+    }
 }

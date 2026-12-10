@@ -43,7 +43,6 @@
             <div class="sw-product-reviews__results">
                 {% block counter %}
                     {% if productReviewCount > 0 %}
-                        <hr>
                         <p class="sw-product-reviews__counter text-end">
                             <small><strong>{{ productReviewCount }}</strong> {{ 'detail.reviewCountAfter'|trans({ '%count%': productReviewCount })|sw_sanitize }}</small>
                         </p>

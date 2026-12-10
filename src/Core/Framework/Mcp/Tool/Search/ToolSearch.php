@@ -61,15 +61,17 @@ class ToolSearch
      * parameter, but is not described by it.
      */
     private const STOP_WORDS = [
-        'a', 'all', 'an', 'and', 'any', 'are', 'be', 'been', 'by', 'can', 'current', 'day', 'did', 'do', 'does', 'for',
-        'from', 'had', 'has', 'have', 'how', 'i', 'in', 'is', 'it', 'last', 'me', 'month', 'my', 'next', 'of', 'on', 'or',
-        'our', 'please', 'some', 'that', 'the', 'their', 'there', 'these', 'this', 'to', 'today', 'tomorrow', 'was',
-        'we', 'week', 'were', 'what', 'which', 'with', 'year', 'yesterday', 'you', 'your',
+        'a', 'all', 'an', 'and', 'any', 'are', 'be', 'been', 'by', 'can', 'day', 'did', 'do', 'does', 'for', 'from', 'had',
+        'has', 'have', 'how', 'i', 'in', 'is', 'it', 'me', 'month', 'my', 'of', 'on', 'or', 'our', 'please', 'some',
+        'that', 'the', 'their', 'there', 'these', 'this', 'to', 'today', 'tomorrow', 'was', 'we', 'week', 'were', 'what',
+        'which', 'with', 'year', 'yesterday', 'you', 'your',
     ];
 
     private const PHRASES = [
         'how many' => 'count',
         'number of' => 'count',
+        // "last" of "last month", but not of "last name"
+        '(last|next|current) (day|week|month|quarter|year)s?' => '',
     ];
 
     /**

@@ -70,8 +70,9 @@ class CmsLayoutStructureConverter
             'sm' => ['columns' => [['type' => 'auto']], 'areas' => [['a1']]],
             'md' => ['columns' => [['type' => 'auto']], 'areas' => [['a1']]],
         ];
+        // The old CMS hides the sidebar on mobile only, so it stays visible above the content on tablets.
         $sidebarStyle = $section->getMobileBehavior() === 'hidden'
-            ? ['display' => ['xs' => false, 'sm' => false, 'md' => false, 'lg' => true, 'xl' => true, 'xxl' => true]]
+            ? ['display' => ['xs' => false, 'sm' => false, 'md' => true, 'lg' => true, 'xl' => true, 'xxl' => true]]
             : [];
 
         return $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, $properties, ['content' => [
@@ -87,14 +88,14 @@ class CmsLayoutStructureConverter
     {
         $sources = [];
         foreach ($block->getSlots()?->getElements() ?? [] as $slot) {
-            $sources[$slot->getSlot()] = CmsSlotSource::fromSlot($slot);
+            $sources[$slot->getSlot()] = CmsSlotSource::fromSlot($slot, $block->getSectionPosition() ?? 'main');
         }
 
         $properties = $this->backgroundProperties($block->getBackgroundColor(), $block->getBackgroundMediaId(), $block->getBackgroundMediaMode(), false);
 
         $mapping = $this->mappings->get(CmsMigrationMappingKind::Block, $block->getType());
         if (isset($mapping['layout'])) {
-            $children = $this->convertBlockLayout($mapping['layout'], $block->getType(), $sources, $rootSource, $notes);
+            $children = $this->convertBlockLayout($mapping['layout'], $block, $sources, $rootSource, $notes);
         } else {
             [$order, $gridLayout] = $this->blockGrid($mapping['gridLayout'] ?? null, array_map('strval', array_keys($sources)));
             if ($gridLayout !== null) {
@@ -123,14 +124,14 @@ class CmsLayoutStructureConverter
      *
      * @return list<Node>
      */
-    private function convertBlockLayout(array $layout, string $blockType, array $sources, string $rootSource, CmsMigrationNotes $notes): array
+    private function convertBlockLayout(array $layout, CmsBlockEntity $block, array $sources, string $rootSource, CmsMigrationNotes $notes): array
     {
-        $scope = new CmsConversionScope($sources, null, $rootSource, $notes);
+        $scope = new CmsConversionScope($sources, null, $rootSource, $notes, $block->getSectionPosition() ?? 'main');
         $children = $this->elements->convertNodes($layout, $scope);
 
         foreach ($sources as $slotName => $source) {
             if (!$scope->isPlaced($slotName) && !$scope->isRead($slotName)) {
-                $notes->add(\sprintf('Block "%s": slot "%s" is not placed by its block mapping and was appended.', $blockType, $slotName));
+                $notes->add(\sprintf('Block "%s": slot "%s" is not placed by its block mapping and was appended.', $block->getType(), $slotName));
                 array_push($children, ...$this->elements->convertSlot($source, $rootSource, $notes));
             }
         }

@@ -179,6 +179,37 @@ class CmsPageMigratorTest extends TestCase
         static::assertSame('Sw:Product:Listing', $main['slots']['content'][0]['slots']['content'][0]['component']);
     }
 
+    public function testLaysOutTheFilterPanelByTheSectionPositionOfItsBlock(): void
+    {
+        $pageId = $this->createPage('product_list', [
+            $this->section('sidebar', [
+                $this->block('sidebar-filter', ['content' => $this->slot('sidebar-filter', [])], 'sidebar'),
+                $this->block('sidebar-filter', ['content' => $this->slot('sidebar-filter', [])], 'main'),
+            ]),
+        ]);
+
+        [$sidebar, $main] = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId)[0]['slots']['content'];
+
+        static::assertSame('vertical', $sidebar['slots']['content'][0]['slots']['content'][0]['properties']['displayType']);
+        static::assertSame('inline', $main['slots']['content'][0]['slots']['content'][0]['properties']['displayType']);
+    }
+
+    public function testHidesASidebarOnMobileOnly(): void
+    {
+        $pageId = $this->createPage('product_list', [
+            $this->section('sidebar', [
+                $this->block('sidebar-filter', ['content' => $this->slot('sidebar-filter', [])], 'sidebar'),
+            ], ['mobileBehavior' => 'hidden']),
+        ]);
+
+        [$sidebar] = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId)[0]['slots']['content'];
+
+        static::assertEquals(
+            ['xs' => false, 'sm' => false, 'md' => true, 'lg' => true, 'xl' => true, 'xxl' => true],
+            $sidebar['style']['display'],
+        );
+    }
+
     public function testReplacesAnElementWithoutMappingByAPlaceholder(): void
     {
         $pageId = $this->createPage('landingpage', [
@@ -232,12 +263,13 @@ class CmsPageMigratorTest extends TestCase
 
     /**
      * @param list<array<string, mixed>> $blocks
+     * @param array<string, mixed> $fields further section fields, such as `mobileBehavior`
      *
      * @return array<string, mixed>
      */
-    private function section(string $type, array $blocks): array
+    private function section(string $type, array $blocks, array $fields = []): array
     {
-        return ['type' => $type, 'position' => 0, 'blocks' => $blocks];
+        return ['type' => $type, 'position' => 0, 'blocks' => $blocks, ...$fields];
     }
 
     /**

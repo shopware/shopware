@@ -4,8 +4,10 @@ Rebuilds a layout of the old CMS as an Experience Studio content layout and save
 It lives in the old CMS namespace and is removed together with the old CMS.
 
 ```bash
-bin/console cms:page:migrate-to-content-system <cmsPageId> [--dry-run]
+bin/console cms:page:migrate-to-content-system [<cmsPageId>] [--dry-run]
 ```
+
+Without an id, the command lists the CMS pages to choose from.
 
 The command prints a note for everything it dropped or replaced.
 `--dry-run` prints the migrated elements instead of saving them.
@@ -84,6 +86,12 @@ A read value can be adjusted, applied in this order:
 
 An empty old value leaves the property out, so the element type's default applies.
 A translatable property collects the value of every language.
+
+`block: sectionPosition` reads where the old block sits instead, `main` or `sidebar`, and takes `map` and `default` as well:
+
+```yaml
+displayType: { block: sectionPosition, map: { main: inline, sidebar: vertical } }
+```
 
 ### Mapped values
 

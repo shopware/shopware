@@ -26,12 +26,14 @@ final class CmsConversionScope
     /**
      * @param array<string, CmsSlotSource> $sources keyed by slot name
      * @param string|null $ownSlot the slot an expression without `slot` reads from; null in a block mapping
+     * @param string $sectionPosition `main` or `sidebar`, the position of the converted block in its section
      */
     public function __construct(
         public readonly array $sources,
         public readonly ?string $ownSlot,
         public readonly string $rootSource,
         public readonly CmsMigrationNotes $notes,
+        public readonly string $sectionPosition = 'main',
     ) {
     }
 

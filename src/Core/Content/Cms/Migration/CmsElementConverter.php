@@ -47,7 +47,7 @@ class CmsElementConverter
             return [$this->nodes->placeholder($source->type, $source->name)];
         }
 
-        $scope = new CmsConversionScope([$source->name => $source], $source->name, $rootSource, $notes);
+        $scope = new CmsConversionScope([$source->name => $source], $source->name, $rootSource, $notes, $source->sectionPosition);
         $nodes = $this->convertNodes($mapping['layout'], $scope);
 
         return $nodes;
@@ -125,6 +125,15 @@ class CmsElementConverter
         foreach ($node['properties'] ?? [] as $key => $value) {
             $key = (string) $key;
             $property = $declared[$key] ?? null;
+
+            if (\is_array($value) && \array_key_exists('block', $value)) {
+                $value = $this->transform($value, $scope->sectionPosition);
+                if (!$this->isEmpty($value)) {
+                    $properties[$key] = $property?->type()->inStoredShape($value) ?? $value;
+                }
+
+                continue;
+            }
 
             if (!\is_array($value) || !\array_key_exists('config', $value)) {
                 $properties[$key] = $property?->type()->inStoredShape($value) ?? $value;

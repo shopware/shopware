@@ -25,6 +25,7 @@ class CmsMigrationMappingValidatorTest extends TestCase
                 ['component' => 'Sw:Media:Gallery', 'properties' => ['mediaIds' => ['config' => 'sliderItems.*.mediaId']]],
                 ['preset' => 'Sw:BuyBox'],
                 ['component' => 'Sw:Content:Text', 'properties' => ['text' => ['config' => 'content', 'mappedFormat' => '<h1>%s</h1>']]],
+                ['component' => 'Sw:Filter:Panel', 'properties' => ['displayType' => ['block' => 'sectionPosition', 'map' => ['sidebar' => 'vertical'], 'default' => 'inline']]],
             ]],
         ]]];
 
@@ -122,6 +123,27 @@ class CmsMigrationMappingValidatorTest extends TestCase
             false,
             'layout.0.properties.text.mappedFormat',
             'must contain "%s" exactly once',
+        ];
+
+        yield 'a block expression reading an unknown block field' => [
+            ['layout' => [['component' => 'Sw:Filter:Panel', 'properties' => ['displayType' => ['block' => 'type']]]]],
+            false,
+            'layout.0.properties.displayType.block',
+            'must name a field of the old block, allowed are: sectionPosition',
+        ];
+
+        yield 'a block expression with a config path' => [
+            ['layout' => [['component' => 'Sw:Filter:Panel', 'properties' => ['displayType' => ['block' => 'sectionPosition', 'config' => 'filters']]]]],
+            false,
+            'layout.0.properties.displayType',
+            'unknown key "config", allowed are: block, map, default',
+        ];
+
+        yield 'a block expression whose map is no map' => [
+            ['layout' => [['component' => 'Sw:Filter:Panel', 'properties' => ['displayType' => ['block' => 'sectionPosition', 'map' => 'vertical']]]]],
+            false,
+            'layout.0.properties.displayType.map',
+            'must map old values to new values',
         ];
 
         yield 'a nested node with an unknown key' => [

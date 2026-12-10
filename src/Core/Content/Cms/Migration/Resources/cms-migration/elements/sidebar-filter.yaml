@@ -1,4 +1,6 @@
+# Old element "sidebar-filter". The old storefront stacks the filters in a sidebar and lines them up as a row of
+# buttons elsewhere.
 layout:
   - component: Sw:Filter:Panel
     properties:
-      displayType: vertical
+      displayType: { block: sectionPosition, map: { main: inline, sidebar: vertical } }

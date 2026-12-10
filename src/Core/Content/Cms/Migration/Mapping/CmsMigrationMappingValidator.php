@@ -15,6 +15,11 @@ use Shopware\Core\Framework\Log\Package;
 class CmsMigrationMappingValidator
 {
     /**
+     * Fields of the old block that a `block` expression can read.
+     */
+    private const BLOCK_FIELDS = ['sectionPosition'];
+
+    /**
      * A mapping is checked completely before it is used, so a typo fails loudly with its file and position instead
      * of silently dropping a value.
      *
@@ -83,7 +88,9 @@ class CmsMigrationMappingValidator
             }
 
             foreach ($node['properties'] ?? [] as $key => $value) {
-                if (\is_array($value) && \array_key_exists('config', $value)) {
+                if (\is_array($value) && \array_key_exists('block', $value)) {
+                    $this->assertBlockExpression($value, $file, $nodePath . '.properties.' . $key);
+                } elseif (\is_array($value) && \array_key_exists('config', $value)) {
                     $this->assertExpression($value, $file, $nodePath . '.properties.' . $key, $isBlock);
                 }
             }
@@ -121,6 +128,22 @@ class CmsMigrationMappingValidator
 
         if (isset($expression['mappedFormat']) && substr_count($expression['mappedFormat'], '%s') !== 1) {
             throw CmsException::migrationInvalidMapping($file, $path . '.mappedFormat', 'must contain "%s" exactly once');
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $expression
+     */
+    private function assertBlockExpression(array $expression, string $file, string $path): void
+    {
+        $this->assertKeys($expression, ['block', 'map', 'default'], $file, $path);
+
+        if (!\in_array($expression['block'], self::BLOCK_FIELDS, true)) {
+            throw CmsException::migrationInvalidMapping($file, $path . '.block', \sprintf('must name a field of the old block, allowed are: %s', implode(', ', self::BLOCK_FIELDS)));
+        }
+
+        if (isset($expression['map']) && !\is_array($expression['map'])) {
+            throw CmsException::migrationInvalidMapping($file, $path . '.map', 'must map old values to new values');
         }
     }
 

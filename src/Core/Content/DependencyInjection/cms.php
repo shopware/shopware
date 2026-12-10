@@ -219,7 +219,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(MigrateCmsPageCommand::class)
-        ->args([service(CmsPageMigrator::class)])
+        ->args([
+            service(CmsPageMigrator::class),
+            service('cms_page.repository'),
+        ])
         ->tag('console.command');
 
     $services->set(AppCmsMigrationMappingDefinition::class)

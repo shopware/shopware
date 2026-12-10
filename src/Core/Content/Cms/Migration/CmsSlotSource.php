@@ -7,7 +7,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * One old slot as the migration reads it: its element type and its config in every language.
+ * One old slot as the migration reads it: its element type, its config in every language and where its block sits.
  *
  * @internal
  */
@@ -16,11 +16,13 @@ final readonly class CmsSlotSource
 {
     /**
      * @param array<string, array<string, mixed>> $configs the slot config keyed by language id, always holding the system language
+     * @param string $sectionPosition `main` or `sidebar`, the position of the slot's block in its section
      */
     public function __construct(
         public string $name,
         public string $type,
         public array $configs,
+        public string $sectionPosition = 'main',
     ) {
     }
 
@@ -28,7 +30,7 @@ final readonly class CmsSlotSource
      * The system language falls back to the slot's own config, because the old CMS can write a slot without a
      * translation row for it.
      */
-    public static function fromSlot(CmsSlotEntity $slot): self
+    public static function fromSlot(CmsSlotEntity $slot, string $sectionPosition): self
     {
         $configs = [];
         foreach ($slot->getTranslations() ?? [] as $translation) {
@@ -39,6 +41,6 @@ final readonly class CmsSlotSource
 
         $configs[Defaults::LANGUAGE_SYSTEM] ??= $slot->getConfig() ?? [];
 
-        return new self($slot->getSlot(), $slot->getType(), $configs);
+        return new self($slot->getSlot(), $slot->getType(), $configs, $sectionPosition);
     }
 }

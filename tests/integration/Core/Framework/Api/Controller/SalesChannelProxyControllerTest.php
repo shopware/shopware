@@ -455,9 +455,9 @@ class SalesChannelProxyControllerTest extends TestCase
         $response = json_decode($response ?: '', true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertArrayHasKey('errors', $response);
-        static::assertCount(2, $response['errors']);
-        static::assertSame('/unitPrice', $response['errors'][0]['source']['pointer']);
-        static::assertSame('/totalPrice', $response['errors'][1]['source']['pointer']);
+        // symfony/validator 7.4.26 also reports a non-numeric value as not greater than or equal to 0
+        $pointers = array_column(array_column($response['errors'], 'source'), 'pointer');
+        static::assertSame(['/unitPrice', '/totalPrice'], array_values(array_unique($pointers)));
     }
 
     public function testModifyShippingCosts(): void

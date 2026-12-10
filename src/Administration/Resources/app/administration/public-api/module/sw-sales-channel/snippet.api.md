@@ -118,6 +118,7 @@ keys
   sw-sales-channel.detail.foreignKeyDelete  {assignment}
   sw-sales-channel.detail.helpTextBusinessTimeZone
   sw-sales-channel.detail.helpTextIsExternalStorefront
+  sw-sales-channel.detail.helpTextStoreApiMcpEnabled
   sw-sales-channel.detail.helpTextTaxCalculation.label  {link}
   sw-sales-channel.detail.helpTextTaxCalculation.linkText
   sw-sales-channel.detail.hreflang.defaultDomain
@@ -150,6 +151,7 @@ keys
   sw-sales-channel.detail.labelInputPaymentMethods
   sw-sales-channel.detail.labelInputShippingMethods
   sw-sales-channel.detail.labelInputSnippet
+  sw-sales-channel.detail.labelInputStoreApiMcpEnabled
   sw-sales-channel.detail.labelInputTaxCalculation
   sw-sales-channel.detail.labelInputUrl
   sw-sales-channel.detail.labelIsExternalStorefront
@@ -171,6 +173,7 @@ keys
   sw-sales-channel.detail.messageMeasurementUnitsSetError
   sw-sales-channel.detail.messageSaveError  {name}
   sw-sales-channel.detail.messageSaveSuccess  {name}
+  sw-sales-channel.detail.messageStoreApiMcpSaveError  {name}
   sw-sales-channel.detail.navigation
   sw-sales-channel.detail.navigationCategoryDepth
   sw-sales-channel.detail.navigationCategoryHelpText

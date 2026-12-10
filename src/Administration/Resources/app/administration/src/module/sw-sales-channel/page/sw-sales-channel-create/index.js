@@ -60,6 +60,7 @@ export default {
                 })
                 .finally(() => {
                     this.$super('createdComponent');
+                    void this.loadStoreApiMcpEnabled();
                     this.isLoading = false;
                 });
         },

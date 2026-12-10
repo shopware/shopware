@@ -131,7 +131,7 @@ class CheckoutDraftRoute
         if ($withMethods) {
             $shippingCriteria = new Criteria();
             $shippingCriteria->getAssociation('prices')
-                ->addFilter(new EqualsAnyFilter('ruleId', [null, ...$context->getRuleIds()]));
+                ->addFilter(new EqualsAnyFilter('ruleId', [null, ...array_values($context->getRuleIds())]));
 
             $shippingMethods = $this->shippingMethodRoute->load(new Request(['onlyAvailable' => true]), $context, $shippingCriteria)->getShippingMethods();
             $paymentMethods = $this->paymentMethodRoute->load(new Request(['onlyAvailable' => true]), $context, new Criteria())->getPaymentMethods();

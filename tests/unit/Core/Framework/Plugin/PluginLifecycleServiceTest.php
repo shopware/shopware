@@ -907,12 +907,10 @@ class PluginLifecycleServiceTest extends TestCase
         $requirementsValidator = $this->createMock(RequirementsValidator::class);
         $requirementsValidator
             ->expects($this->once())
-            ->method('resolveActiveDependants')->willReturn([$this->pluginMock]);
+            ->method('resolveActiveDependants')->willReturn([$pluginEntityMock]);
         $this->pluginLifecycleService = $this->createService(requirementsValidator: $requirementsValidator);
 
-        $this->pluginMock->expects($this->never())->method('deactivate');
-
-        $this->expectException(PluginHasActiveDependantsException::class);
+        $this->expectExceptionObject(PluginException::hasActiveDependants('MockPlugin', [$pluginEntityMock]));
 
         $this->pluginLifecycleService->deactivatePlugin($pluginEntityMock, $context);
     }

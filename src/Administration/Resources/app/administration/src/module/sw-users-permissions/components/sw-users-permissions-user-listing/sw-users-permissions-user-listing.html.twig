@@ -48,12 +48,6 @@
         {% endblock %}
     </div>
 
-    <sw-verify-user-modal
-        v-if="isConfirmingPasswordModalOpen"
-        @verified="deleteUser"
-        @close="onCloseConfirmPasswordModal"
-    />
-
     {% block sw_settings_user_list_content %}
     {% block sw_settings_user_list_content_grid %}
     <sw-data-grid
@@ -81,7 +75,7 @@
             <sw-context-menu-item
                 class="sw-settings-user-list__user-delete-action"
                 variant="danger"
-                :disabled="!acl.can('users_and_permissions.deleter') || undefined"
+                :disabled="!canDeleteUser(item) || undefined"
                 @click="onDelete(item)"
             >
                 {{ $t('global.default.delete') }}
@@ -211,6 +205,7 @@
                     <mt-button
                         variant="critical"
                         size="small"
+                        :disabled="!canDeleteUser(item) || undefined"
                         @click="onConfirmDelete(item)"
                     >
                         {{ $t('global.default.delete') }}

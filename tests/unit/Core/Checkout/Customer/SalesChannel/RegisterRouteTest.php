@@ -49,6 +49,7 @@ use Shopware\Core\System\SalesChannel\StoreApiCustomFieldMapper;
 use Shopware\Core\System\Salutation\SalutationCollection;
 use Shopware\Core\System\Salutation\SalutationDefinition;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticSalesChannelRepository;
@@ -96,7 +97,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('accountType', $create[0]);
                 static::assertSame(CustomerEntity::ACCOUNT_TYPE_PRIVATE, $create[0]['accountType']);
@@ -340,7 +341,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertSame(['mapped' => 1], $create[0]['customFields']);
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
@@ -399,7 +400,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use ($salutationId) {
+            ->willReturnCallback(static function (array $create) use ($salutationId): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('salutationId', $create[0]);
                 static::assertSame($create[0]['salutationId'], $salutationId);
@@ -452,7 +453,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use ($salutationId) {
+            ->willReturnCallback(static function (array $create) use ($salutationId): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('salutationId', $create[0]);
                 static::assertSame($create[0]['salutationId'], $salutationId);
@@ -686,7 +687,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayHasKey('billingAddress', $subs);
@@ -980,7 +981,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayHasKey('billingAddress', $subs);
@@ -1069,7 +1070,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition) {
+            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayNotHasKey('billingAddress', $subs);
@@ -1097,6 +1098,61 @@ class RegisterRouteTest extends TestCase
         );
 
         $registerRoute->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    #[DataProvider('companyRequirementWithoutAccountTypeSelectionProvider')]
+    public function testCompanyRequirementWithoutAccountTypeSelection(array $data, string $address, bool $requiresCompany): void
+    {
+        $definition = $this->captureRegistrationValidation($data);
+
+        static::assertEquals(
+            $requiresCompany ? [CompanyAccountNameFields::companyNotBlank()] : [],
+            $definition->getSubDefinitions()[$address]->getProperties()['company'] ?? [],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, bool}>
+     */
+    public static function companyRequirementWithoutAccountTypeSelectionProvider(): iterable
+    {
+        yield 'company account needs the company on its billing address' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS],
+            'billingAddress',
+            true,
+        ];
+
+        yield 'lone shipping address of a company account becomes the billing address and needs the company' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS, 'billingAddress' => null, 'shippingAddress' => ['firstName' => 'Jane', 'lastName' => 'Doe']],
+            'shippingAddress',
+            true,
+        ];
+
+        yield 'separate company shipping address keeps following the account type selection' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS, 'shippingAddress' => ['firstName' => 'Jane', 'lastName' => 'Doe', 'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS]],
+            'shippingAddress',
+            false,
+        ];
+
+        yield 'private account needs no company' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE],
+            'billingAddress',
+            false,
+        ];
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Remove with the v6.8.0.0 flag
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testCompanyAccountNeedsTheCompanyOnlyWithAccountTypeSelectionBeforeTheMajor(): void
+    {
+        $definition = $this->captureRegistrationValidation(['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS]);
+
+        static::assertSame([], $definition->getSubDefinitions()['billingAddress']->getProperties()['company'] ?? []);
     }
 
     #[TestDox('Rejects registration when billing address is not an associative array')]
@@ -1160,7 +1216,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayNotHasKey('billingAddress', $subs);
@@ -1359,7 +1415,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertCount(2, $create[0]['addresses']);
                 $billingAddress = array_values(array_filter(
@@ -1425,7 +1481,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertCount(2, $create[0]['addresses']);
 
@@ -1551,7 +1607,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use (&$createdCustomerId, &$calls) {
+            ->willReturnCallback(static function (array $create) use (&$createdCustomerId, &$calls): EntityWrittenContainerEvent {
                 $calls[] = 'create';
                 $createdCustomerId = $create[0]['id'];
 
@@ -1866,6 +1922,54 @@ class RegisterRouteTest extends TestCase
             new CompanyAccountNameFields($systemConfigService),
             new ExtensionDispatcher(new EventDispatcher()),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function captureRegistrationValidation(array $data): DataValidationDefinition
+    {
+        $captured = null;
+        $dataValidator = static::createStub(DataValidator::class);
+        $dataValidator
+            ->method('getViolations')
+            ->willReturnCallback(static function (array $input, DataValidationDefinition $definition) use (&$captured): ConstraintViolationList {
+                $captured = $definition;
+
+                return new ConstraintViolationList([
+                    new ConstraintViolation('Stop after validation', null, [], null, '/email', null),
+                ]);
+            });
+
+        $definitionFactory = static::createStub(DataValidationFactoryInterface::class);
+        $definitionFactory
+            ->method('create')
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
+
+        $registerRoute = $this->createRegisterRoute(
+            dataValidator: $dataValidator,
+            addressValidationFactory: $definitionFactory,
+            accountValidationFactory: $definitionFactory,
+            systemConfigService: new StaticSystemConfigService([
+                TestDefaults::SALES_CHANNEL => [
+                    'core.loginRegistration.showAccountTypeSelection' => false,
+                    'core.loginRegistration.passwordMinLength' => '8',
+                ],
+            ]),
+        );
+
+        // without a country the VAT ID check of company accounts stays out of the way
+        $data = $this->createRegistrationData([...['billingAddress' => ['firstName' => 'John', 'lastName' => 'Doe']], ...$data]);
+
+        try {
+            $registerRoute->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
+            static::fail('The stubbed violation should stop the registration.');
+        } catch (ConstraintViolationException) {
+        }
+
+        static::assertInstanceOf(DataValidationDefinition::class, $captured);
+
+        return $captured;
     }
 
     /**

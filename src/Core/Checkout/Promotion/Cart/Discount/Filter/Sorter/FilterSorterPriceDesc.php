@@ -20,7 +20,7 @@ class FilterSorterPriceDesc extends AbstractPriceSorter
      */
     protected function sortPriceMap(array $map): array
     {
-        \uksort($map, static function (string $a, string $b) {
+        \uksort($map, static function (string $a, string $b): int {
             // the prices are stored as strings, so we need to cast them to float
             // we need to store the prices as string, because you can not use floats as array keys
             return (float) $b <=> (float) $a;

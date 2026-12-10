@@ -145,9 +145,7 @@ class StructEncoder implements ResetInterface
         foreach ($data as $property => $value) {
             if ($property === 'customFields' && $value === []) {
                 $data[$property] = $value = new \stdClass();
-            }
-
-            if ($property === 'extensions') {
+            } elseif ($property === 'extensions') {
                 $data[$property] = $this->encodeExtensions($struct, $fields, $value);
 
                 if ($data[$property] === []) {
@@ -220,7 +218,7 @@ class StructEncoder implements ResetInterface
             if ($blockedFields) {
                 $blockedFieldsLookup = \array_flip($blockedFields);
 
-                $data = \array_filter($data, static function ($key) use ($blockedFieldsLookup) {
+                $data = \array_filter($data, static function ($key) use ($blockedFieldsLookup): bool {
                     return !isset($blockedFieldsLookup[$key]);
                 }, \ARRAY_FILTER_USE_KEY);
             }

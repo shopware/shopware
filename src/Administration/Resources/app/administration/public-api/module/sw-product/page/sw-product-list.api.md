@@ -113,5 +113,5 @@ refs
   swProductGrid  -> sw-entity-listing  block=sw_product_list_grid
 
 notes
-  unresolved data data() { const data = { products: null, currencies: [], sortBy: 'createdAt', sor...
+  unresolved data data() { const data = { products: null, currencies: [], sortBy: 'autoIncrement',...
 ```

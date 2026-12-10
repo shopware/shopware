@@ -87,4 +87,7 @@ blocks
 
 refs
   swTabContent  -> div  block=sw_tabs_content  [private]
+
+notes
+  dynamic-position-identifier tabExtension.componentSectionId  [private]
 ```

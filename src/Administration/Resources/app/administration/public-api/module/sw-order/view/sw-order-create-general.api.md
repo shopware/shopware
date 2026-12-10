@@ -45,4 +45,14 @@ methods
 
 blocks
   sw_order_create_general
+
+position-ids
+  sw-order-create-base-line-items__after  componentSection  host=sw-extension-component-section  block=sw_order_create_general
+  sw-order-create-base-line-items__before  componentSection  host=sw-extension-component-section  block=sw_order_create_general
+  sw-order-create-general-info  card  host=mt-card  block=sw_order_create_general
+  sw-order-create-general-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_general
+  sw-order-create-general-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_general
+  sw-order-create-line-items  card  host=sw-order-line-items-grid-sales-channel>mt-card  block=sw_order_create_general
+  sw-order-create-line-items__after  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_general
+  sw-order-create-line-items__before  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_general
 ```

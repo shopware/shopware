@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Checkout\DocumentV2\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
@@ -162,10 +163,8 @@ class DocumentRouteTest extends TestCase
     }
 
     #[DisabledFeatures(['DOCUMENT_GENERATION_REWORK'])]
-    public function testThrowExceptionForNotGuestOrderForGuest(): void
+    public function testDownloadWithoutCustomerIdOnTheOrderCustomer(): void
     {
-        $this->createCustomer(Uuid::randomHex(), true);
-
         $generator = static::createStub(DocumentGenerator::class);
 
         $orderCustomer = new OrderCustomerEntity();
@@ -544,6 +543,72 @@ class DocumentRouteTest extends TestCase
         $this->expectExceptionObject(DocumentException::documentNotFound($document->getId()));
 
         $route->download($document->getId(), $request, $context, 'invalidDeepLinkCode');
+    }
+
+    #[DisabledFeatures(['DOCUMENT_GENERATION_REWORK'])]
+    #[DataProvider('provideGuestContexts')]
+    #[TestDox('download() rejects $_dataName for an order that was not placed by a guest')]
+    public function testThrowExceptionForNotGuestOrderForGuest(bool $loggedInAsGuest): void
+    {
+        $customerId = Uuid::randomHex();
+
+        $orderCustomer = new OrderCustomerEntity();
+        $orderCustomer->setId(Uuid::randomHex());
+        $orderCustomer->setCustomer($this->createCustomer($customerId, false));
+        $orderCustomer->setCustomerId($customerId);
+        $orderCustomer->setEmail('email');
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setOrderCustomer($orderCustomer);
+
+        $document = $this->createDocument($order);
+
+        $documentRepository = StaticEntityRepository::of(DocumentCollection::class, [
+            new DocumentCollection([$document]),
+        ], new DocumentDefinition());
+
+        $fileRenderersMock = new \ArrayIterator([
+            PdfRenderer::FILE_EXTENSION => static::createStub(AbstractDocumentTypeRenderer::class),
+        ]);
+
+        // the order is rejected before a guest login attempt is counted
+        $rateLimiter = $this->createMock(RateLimiter::class);
+        $rateLimiter->expects($this->never())->method('ensureAccepted');
+
+        $route = new DocumentRoute(
+            static::createStub(DocumentGenerator::class),
+            $this->createDocumentReaderStub(),
+            $documentRepository,
+            $rateLimiter,
+            new GuestAuthenticator(),
+            $fileRenderersMock,
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $request = new Request([
+            'email' => 'email',
+            'zipcode' => 'zipcode',
+        ]);
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn($loggedInAsGuest ? $this->createCustomer(Uuid::randomHex(), true) : null);
+
+        if (Feature::isActive('v6.8.0.0')) {
+            $this->expectExceptionObject(CustomerException::customerNotLoggedIn());
+        } else {
+            $this->expectExceptionObject(DocumentException::customerNotLoggedIn());
+        }
+
+        $route->download($document->getId(), $request, $context, 'deepLinkCode');
+    }
+
+    /**
+     * @return \Generator<string, array{loggedInAsGuest: bool}>
+     */
+    public static function provideGuestContexts(): \Generator
+    {
+        yield 'an anonymous request' => ['loggedInAsGuest' => false];
+        yield 'a logged-in guest' => ['loggedInAsGuest' => true];
     }
 
     #[DisabledFeatures(['DOCUMENT_GENERATION_REWORK'])]

@@ -348,6 +348,11 @@ Use it for indexers that depend on a license or a setting that can change withou
 
 ## API
 
+### Product export validation status change
+
+With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
+Read the rendered export from `content` and the validation messages from `errors[].message`.
+
 ### Sales channel short name validation
 
 Sales channel writes now return a field-level validation error when `shortName` exceeds 45 characters, before the write reaches the database.

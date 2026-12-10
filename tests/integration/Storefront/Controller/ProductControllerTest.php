@@ -802,9 +802,14 @@ class ProductControllerTest extends TestCase
 
     private function createProductWithAnonymousReview(): string
     {
-        return $this->createProduct([
-            'productReviews' => [['externalUser' => null]],
-        ]);
+        $productId = $this->createProduct();
+
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE product_review SET external_user = NULL WHERE product_id = :productId',
+            ['productId' => Uuid::fromHexToBytes($productId)],
+        );
+
+        return $productId;
     }
 
     /**

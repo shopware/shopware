@@ -25,6 +25,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -42,14 +43,10 @@ class SalesChannelValidatorTest extends TestCase
         $data = $this->getSalesChannelData(Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
         unset($data['name']);
 
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should not be blank.', 'This value should not be blank.', [], null, '/name', null),
-            ]),
-            '/0/translations/' . Defaults::LANGUAGE_SYSTEM
-        ));
-
-        $this->createSalesChannelAndRethrowConstraintViolation($data);
+        WriteViolations::assertRejectedAt(
+            ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
+            fn () => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext())
+        );
     }
 
     /**

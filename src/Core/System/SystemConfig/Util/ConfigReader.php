@@ -3,6 +3,7 @@
 namespace Shopware\Core\System\SystemConfig\Util;
 
 use Shopware\Core\Framework\Bundle;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\XmlReader;
 use Shopware\Core\System\SystemConfig\Exception\BundleConfigNotFoundException;
@@ -52,9 +53,36 @@ class ConfigReader extends XmlReader
      */
     protected function parseFile(\DOMDocument $xml): array
     {
-        \assert($xml->documentElement instanceof \DOMElement);
+        $config = $xml->documentElement;
+        \assert($config instanceof \DOMElement);
 
-        return $this->getTabDefinitions($xml->documentElement);
+        $this->checkUniqueInputFieldNamesInTabs($xml);
+
+        return $this->getTabDefinitions($config);
+    }
+
+    /**
+     * Duplicates among cards outside of tabs are already rejected by the `uniqueInputFieldName` constraint of config.xsd.
+     */
+    private function checkUniqueInputFieldNamesInTabs(\DOMDocument $xml): void
+    {
+        // @deprecated tag:v6.8.0 - Remove this check and extend the selector of `uniqueInputFieldName` in config.xsd to `card/input-field/name|tab/card/input-field/name` instead
+        $names = [];
+
+        foreach ((new \DOMXPath($xml))->query('/config/card/input-field/name|/config/tab/card/input-field/name') ?: [] as $name) {
+            $value = $name->nodeValue ?? '';
+
+            if (isset($names[$value])) {
+                Feature::triggerDeprecationOrThrow(
+                    'v6.8.0.0',
+                    \sprintf('The input field name "%s" is used more than once in a configuration. Input field names must be unique across all cards and tabs of a configuration, duplicates inside tabs will be rejected in v6.8.0.0.', $value)
+                );
+
+                return;
+            }
+
+            $names[$value] = true;
+        }
     }
 
     /**

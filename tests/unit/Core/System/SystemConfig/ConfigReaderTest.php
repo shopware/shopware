@@ -6,10 +6,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\UtilException;
 use Shopware\Core\System\SystemConfig\SystemConfigException;
 use Shopware\Core\System\SystemConfig\Util\ConfigReader;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Tests\Unit\Core\System\SystemConfig\Service\_fixtures\ValidConfigPlugin\ValidConfigPlugin;
 
 /**
@@ -56,10 +58,9 @@ class ConfigReaderTest extends TestCase
         $this->configReader->read(__DIR__ . '/_fixtures/invalid_config.xml');
     }
 
-    #[DataProvider('duplicateFieldNameProvider')]
-    public function testConfigReaderRejectsADuplicateInputFieldName(string $fixture): void
+    public function testConfigReaderRejectsADuplicateInputFieldNameInTwoCards(): void
     {
-        $file = __DIR__ . '/_fixtures/' . $fixture;
+        $file = __DIR__ . '/_fixtures/duplicate_field_name_in_cards.xml';
 
         // libxml appends the location of the duplicate to this message, the exception message only has to start with it
         $this->expectExceptionObject(UtilException::xmlParsingException(
@@ -70,9 +71,39 @@ class ConfigReaderTest extends TestCase
         $this->configReader->read($file);
     }
 
-    public static function duplicateFieldNameProvider(): \Generator
+    #[DataProvider('duplicateFieldNameInTabsProvider')]
+    public function testConfigReaderRejectsADuplicateInputFieldNameInTabs(string $fixture): void
     {
-        yield 'same name in two cards' => ['duplicate_field_name_in_cards.xml'];
+        $this->expectExceptionObject(FeatureException::error(
+            'Tried to access deprecated functionality: The input field name "email" is used more than once in a configuration. Input field names must be unique across all cards and tabs of a configuration, duplicates inside tabs will be rejected in v6.8.0.0.'
+        ));
+
+        $this->configReader->read(__DIR__ . '/_fixtures/' . $fixture);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Tests the deprecated acceptance of duplicate input field names inside tabs, will be removed
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    #[DataProvider('duplicateFieldNameInTabsProvider')]
+    public function testConfigReaderStillReadsADuplicateInputFieldNameInTabs(string $fixture): void
+    {
+        $config = $this->configReader->read(__DIR__ . '/_fixtures/' . $fixture);
+
+        $names = [];
+        foreach ($config as $tab) {
+            foreach ($tab['cards'] as $card) {
+                foreach ($card['elements'] as $element) {
+                    $names[] = $element['name'];
+                }
+            }
+        }
+
+        static::assertSame(['email', 'email'], $names);
+    }
+
+    public static function duplicateFieldNameInTabsProvider(): \Generator
+    {
         yield 'same name in cards of two tabs' => ['duplicate_field_name_in_tabs.xml'];
         yield 'same name in a card and in a card of a tab' => ['duplicate_field_name_in_card_and_tab.xml'];
     }

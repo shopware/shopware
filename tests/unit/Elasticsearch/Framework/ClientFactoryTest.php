@@ -13,8 +13,11 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Elasticsearch\Framework\ClientFactory;
 use Shopware\Elasticsearch\Profiler\ClientProfiler;
+use Symfony\Component\Process\PhpExecutableFinder;
+use Symfony\Component\Process\Process;
 
 /**
  * @internal
@@ -94,6 +97,30 @@ class ClientFactoryTest extends TestCase
             $request->getHeaderLine('Authorization')
         );
         static::assertNotSame('', $request->getHeaderLine('X-Amz-Date'));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testSigV4SignsOutgoingRequestsOfMultiHostClient(): void
+    {
+        $server = new Process([(string) (new PhpExecutableFinder())->find(), __DIR__ . '/_fixtures/request-headers-echo-server.php']);
+        $server->start();
+
+        try {
+            $server->waitUntil(static fn (string $type, string $output): bool => str_contains($output, \PHP_EOL));
+            $host = 'http://127.0.0.1:' . trim($server->getOutput());
+
+            $client = ClientFactory::createClient($host . ',' . $host, new NullLogger(), false, ['verify_server_cert' => false, 'sigV4' => ['enabled' => true, 'region' => 'us-east-2', 'service' => 'es', 'credentials_provider' => ['key_id' => 'key', 'secret_key' => 'secret']]]);
+            $receivedHeaders = $client->info();
+        } finally {
+            $server->stop(0);
+        }
+
+        static::assertIsString($receivedHeaders['authorization'] ?? null);
+        static::assertMatchesRegularExpression(
+            '#^AWS4-HMAC-SHA256 Credential=key/\d{8}/us-east-2/es/aws4_request, SignedHeaders=[^,]*host[^,]*, Signature=[0-9a-f]{64}$#',
+            $receivedHeaders['authorization']
+        );
+        static::assertArrayHasKey('x-amz-date', $receivedHeaders);
     }
 
     /**

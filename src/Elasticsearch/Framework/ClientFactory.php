@@ -6,6 +6,7 @@ use AsyncAws\Core\Configuration;
 use AsyncAws\Core\Credentials\ChainProvider;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Uri;
 use OpenSearch\Client;
 use OpenSearch\ClientBuilder;
@@ -103,7 +104,24 @@ class ClientFactory
             $credentialProvider = ChainProvider::createDefaultChain(null, $logger);
 
             $signer = new AsyncAwsSigner($configuration, $logger, $service, $region, $credentialProvider);
-            $clientBuilder->setHandler($signer);
+            $defaultHandler = ClientBuilder::defaultHandler();
+
+            $clientBuilder->setHandler(
+                /**
+                 * @param array{http_method: string, scheme: string, uri: string, body: ?string, headers: array{Host: list<string>}&array<string, list<string>>} $request
+                 */
+                static function (array $request) use ($signer, $defaultHandler) {
+                    $signed = $signer(new Request(
+                        $request['http_method'],
+                        $request['scheme'] . '://' . $request['headers']['Host'][0] . $request['uri'],
+                        $request['headers'],
+                        $request['body'],
+                    ));
+                    $request['headers'] = $signed->getHeaders();
+
+                    return $defaultHandler($request);
+                }
+            );
         }
 
         return $clientBuilder->build();

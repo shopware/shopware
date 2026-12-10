@@ -89,7 +89,7 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
     {
         switch (true) {
             case $aggregation instanceof StatsAggregation:
-                return new StatsResult($aggregation->getName(), $result['min'], $result['max'], $result['avg'], $result['sum']);
+                return new StatsResult($aggregation->getName(), $this->getMetricValue($result, 'min'), $this->getMetricValue($result, 'max'), $result['avg'], $result['sum']);
 
             case $aggregation instanceof AvgAggregation:
                 return new AvgResult($aggregation->getName(), $result['value']);
@@ -101,10 +101,10 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
                 return $this->hydrateEntityAggregation($aggregation, $result, $context);
 
             case $aggregation instanceof MaxAggregation:
-                return new MaxResult($aggregation->getName(), $result['value']);
+                return new MaxResult($aggregation->getName(), $this->getMetricValue($result, 'value'));
 
             case $aggregation instanceof MinAggregation:
-                return new MinResult($aggregation->getName(), $result['value']);
+                return new MinResult($aggregation->getName(), $this->getMetricValue($result, 'value'));
 
             case $aggregation instanceof SumAggregation:
                 return new SumResult($aggregation->getName(), $result['value']);
@@ -139,6 +139,20 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
             default:
                 throw ElasticsearchException::unsupportedAggregation($aggregation::class);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     */
+    private function getMetricValue(array $result, string $key): mixed
+    {
+        $formatted = $result[$key . '_as_string'] ?? null;
+
+        if (!\is_string($formatted) || $formatted === 'true' || $formatted === 'false') {
+            return $result[$key];
+        }
+
+        return $formatted;
     }
 
     /**

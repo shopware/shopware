@@ -66,7 +66,7 @@ class ElasticsearchIndexer
         }
 
         if ($offset === null) {
-            $offset = $this->init($entities);
+            $offset = $this->init($entities, withIndexTask: true);
         }
 
         return $this->createIndexingMessage($offset);
@@ -187,7 +187,7 @@ class ElasticsearchIndexer
     /**
      * @param array<string> $entities
      */
-    private function init(array $entities = []): IndexerOffset
+    private function init(array $entities = [], bool $withIndexTask = false): IndexerOffset
     {
         $entitiesToHandle = $this->handleEntities($entities);
 
@@ -203,7 +203,7 @@ class ElasticsearchIndexer
 
         $timestamp = \DateTime::createFromImmutable($this->clock->now());
 
-        $this->createIndex($timestamp, $entitiesToHandle);
+        $this->createIndex($timestamp, $entitiesToHandle, $withIndexTask);
 
         return new IndexerOffset(
             $entitiesToHandle,
@@ -242,7 +242,7 @@ class ElasticsearchIndexer
     /**
      * @param list<string>|null $entities
      */
-    private function createIndex(\DateTime $timestamp, ?array $entities = null): void
+    private function createIndex(\DateTime $timestamp, ?array $entities = null, bool $withIndexTask = false): void
     {
         $context = Context::createDefaultContext();
 
@@ -267,16 +267,18 @@ class ElasticsearchIndexer
 
             $iterator = $event->iterator;
 
-            $total = $iterator->fetchCount();
+            if ($withIndexTask) {
+                $total = $iterator->fetchCount();
 
-            $this->connection->insert('elasticsearch_index_task', [
-                'id' => Uuid::randomBytes(),
-                '`entity`' => $definition->getEntityDefinition()->getEntityName(),
-                '`index`' => $index,
-                '`alias`' => $alias,
-                '`doc_count`' => $total,
-                '`total_count`' => $total,
-            ]);
+                $this->connection->insert('elasticsearch_index_task', [
+                    'id' => Uuid::randomBytes(),
+                    '`entity`' => $definition->getEntityDefinition()->getEntityName(),
+                    '`index`' => $index,
+                    '`alias`' => $alias,
+                    '`doc_count`' => $total,
+                    '`total_count`' => $total,
+                ]);
+            }
         }
     }
 

@@ -51,7 +51,7 @@ class ElasticsearchIndexerTest extends TestCase
         static::assertSame([$task['index']], array_keys($client->indices()->getAlias(['name' => $task['alias']])));
     }
 
-    public function testCreateIndicesCreatesAliasAndIndexTask(): void
+    public function testCreateIndicesCreatesAliasWithoutIndexTask(): void
     {
         $c = static::getContainer()->get(Connection::class);
         $client = static::getContainer()->get(Client::class);
@@ -65,9 +65,8 @@ class ElasticsearchIndexerTest extends TestCase
         static::assertNotNull($indexer);
         $indexer->createIndices();
 
-        $index = $c->fetchOne('SELECT `index` FROM elasticsearch_index_task WHERE `alias` = :alias', ['alias' => $alias]);
-        static::assertIsString($index);
-        static::assertSame([$index], array_keys($client->indices()->getAlias(['name' => $alias])));
+        static::assertTrue($client->indices()->existsAlias(['name' => $alias]));
+        static::assertSame([], $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task'));
     }
 
     public function testSecondIndexingCreatesTask(): void

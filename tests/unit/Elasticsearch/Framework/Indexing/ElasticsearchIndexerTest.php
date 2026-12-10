@@ -150,7 +150,10 @@ class ElasticsearchIndexerTest extends TestCase
         $indexCreator = $this->createMock(IndexCreator::class);
         $indexCreator->expects($this->once())->method('createIndex');
 
-        $indexer = $this->getIndexer(indexCreator: $indexCreator);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('insert');
+
+        $indexer = $this->getIndexer(connection: $connection, indexCreator: $indexCreator);
         $indexer->createIndices();
     }
 
@@ -279,7 +282,10 @@ class ElasticsearchIndexerTest extends TestCase
             ->expects($this->once())
             ->method('createIndex');
 
-        $indexer = $this->getIndexer(indexCreator: $indexCreator);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('insert');
+
+        $indexer = $this->getIndexer(connection: $connection, indexCreator: $indexCreator);
 
         $indexer->updateIds(static::createStub(EntityDefinition::class), ['1', '2']);
     }

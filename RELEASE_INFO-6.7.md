@@ -351,6 +351,7 @@ Use it for indexers that depend on a license or a setting that can change withou
 The first storefront Elasticsearch indexing now writes its `elasticsearch_index_task` row, as later runs and the Administration indexing already do.
 `bin/console es:status` shows the indexing progress instead of `completed` while the first indexing runs.
 After the first indexing, the `CreateAliasTask` scheduled task also dispatches `ElasticsearchIndexAliasSwitchedEvent` for its indices.
+When `SHOPWARE_ES_NUMBER_OF_REPLICAS` is not set, the alias switch keeps the replica count that the index was created with.
 
 ## API
 

@@ -289,7 +289,7 @@ class McpAllowlistProviderTest extends TestCase
         $connection->method('fetchOne')
             ->willReturn('{"tools":["tool-a","tool-b"],"resources":null,"prompts":null}');
         $connection->method('fetchAssociative')
-            ->willReturnCallback(function (string $sql, array $params) use (&$capturedParams) {
+            ->willReturnCallback(function (string $sql, array $params) use (&$capturedParams): array {
                 $capturedParams = $params;
 
                 return ['mcp_allowlist' => '{"tools":["tool-b"],"resources":null,"prompts":null}', 'admin' => false];

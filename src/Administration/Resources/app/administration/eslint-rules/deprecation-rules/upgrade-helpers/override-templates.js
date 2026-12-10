@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { lineIndentation } = require('./todo-comment');
 const { physicalFilename, readScripts, overrideTargets, registersComponent, coreComponentNames, twigTargets } = require('./twig-target');
+const { registeredAs } = require('./registering-calls');
 
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
 
@@ -31,12 +32,35 @@ function importingScripts(context) {
 }
 
 /**
+ * The core components one script that imports the template passes it to.
+ */
+function scriptTargets({ file, source }, names) {
+    const calls = overrideTargets(source);
+
+    if (calls.length > 0) {
+        return calls;
+    }
+
+    if (registersComponent(source)) {
+        return [];
+    }
+
+    const registration = registeredAs(file);
+
+    if (registration) {
+        return registration.method === 'register' ? [] : [registration.target];
+    }
+
+    return names;
+}
+
+/**
  * The core components the linted template overrides.
  *
  * Uses the scripts that import the template: the target of their `Component.override/extend` call, nothing for a
- * script that registers its own component, and the core component name of the file or folder for an
- * `export default {…}` that is passed to an override elsewhere. Without an importing script it falls back to
- * `twigTargets()`.
+ * script that registers its own component, and for an `export default {…}` that is passed to an override
+ * elsewhere the target of the call that registers the script lazily, otherwise the core component name of the
+ * file or folder. Without an importing script it falls back to `twigTargets()`.
  */
 function templateTargets(context) {
     const scripts = importingScripts(context);
@@ -46,19 +70,8 @@ function templateTargets(context) {
     }
 
     const names = coreComponentNames(physicalFilename(context));
-    const targets = new Set();
 
-    for (const { source } of scripts) {
-        const calls = overrideTargets(source);
-
-        if (calls.length > 0) {
-            calls.forEach((target) => targets.add(target));
-        } else if (!registersComponent(source)) {
-            names.forEach((name) => targets.add(name));
-        }
-    }
-
-    return [...targets];
+    return [...new Set(scripts.flatMap((script) => scriptTargets(script, names)))];
 }
 
 /**

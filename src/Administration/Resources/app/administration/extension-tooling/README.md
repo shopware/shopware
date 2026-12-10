@@ -135,6 +135,8 @@ Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: o
 A use of private API carries the prefix `Private API, no compatibility promise:`.
 To see the warnings in your editor all the time, pass `apiTarget: '6.8'` to `shopwareAdminExtension()` in your ESLint config.
 
+`administration:test-extensions -- --target=6.8` runs your specs with the version flag of that major switched on, and every flag that names it as its major.
+
 `administration:upgrade-extensions` runs the codemods that prepare your Administration code for a Shopware major.
 
 ```bash

@@ -1,0 +1,68 @@
+/**
+ * @sw-package framework
+ *
+ * `test --target`: the specs run with the version flag of the next major on,
+ * which the Jest harness reads from the environment.
+ */
+
+import { CliUsageError } from '../cli';
+import { createFlagContext } from '../../generate-public-api/model/flag-states';
+import { currentSnapshotOptions } from '../../generate-public-api/source/checkout';
+import { normalizeFeatureFlag } from '../../feature-flags';
+import { cleanupTempProject, writeFile } from '../test-helpers';
+import type { TestFixture } from './helpers';
+import { createTestFixture, zeroConfigAdmin } from './helpers';
+import path from 'path';
+
+const { majorFlag, majorVersion } = createFlagContext(currentSnapshotOptions());
+const TARGET = majorVersion.slice(1, -2);
+
+describe('scripts/extensionTooling/test --target', () => {
+    let fixture: TestFixture;
+    let environments: Array<Record<string, string> | undefined>;
+
+    function run(target?: string) {
+        return fixture.run({
+            only: 'ZeroConfig',
+            ...(target === undefined ? {} : { target }),
+            runJest: (_configPath, _jestArgs, _ownJestBin, env) => {
+                environments.push(env);
+
+                return Promise.resolve({ exitCode: 0, testCount: 1 });
+            },
+        });
+    }
+
+    beforeEach(() => {
+        fixture = createTestFixture();
+        environments = [];
+        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+    });
+
+    afterEach(() => {
+        cleanupTempProject(fixture.projectRoot);
+    });
+
+    /** @characterization */
+    it('switches the version flag of the next major on for Jest', async () => {
+        await expect(run(TARGET)).resolves.toMatchObject({ exitCode: 0 });
+
+        expect(environments).toEqual([{ [normalizeFeatureFlag(majorFlag)]: '1' }]);
+    });
+
+    /** @characterization */
+    it('adds nothing to the environment without --target', async () => {
+        await run();
+
+        expect(environments).toEqual([{}]);
+    });
+
+    /** @characterization */
+    it('runs nothing for another major and names the next one', async () => {
+        await expect(run('6.7')).rejects.toThrow(
+            new CliUsageError(`--target accepts only the next major of the installed Administration, ${TARGET}. Got "6.7".`),
+        );
+
+        expect(environments).toEqual([]);
+    });
+});

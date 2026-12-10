@@ -59,7 +59,7 @@ blocks
     sw_product_feature_set_card_empty_state
       sw_product_feature_set_card_empty_state_button
     sw_product_feature_set_card_empty_state_image  [after v-if] [deprecated tag:v6.8.0]
-    sw_product_feature_set_card_empty_state_label  [after v-if]
+    sw_product_feature_set_card_empty_state_label  [after v-if] [deprecated tag:v6.8.0]
     sw_product_feature_set_card_grid
       sw_settings_product_feature_set_card_grid_column_name
       sw_settings_product_feature_set_card_grid_column_position

@@ -242,6 +242,83 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
     });
 
+    it('should warn about a selected video in a format not every browser plays', async () => {
+        const wrapper = await createWrapper({
+            source: {
+                fileName: 'trailer',
+                fileExtension: 'mov',
+                mimeType: 'video/quicktime',
+            },
+        });
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.find('.mt-file-icon__format').text()).toBe('MOV');
+        expect(preview.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
+    });
+
+    it('should warn about a picked audio file in a format not every browser plays', async () => {
+        const wrapper = await createWrapper({
+            fileAccept: 'audio/*',
+            useFileData: true,
+        });
+
+        const fileInput = wrapper.find('.sw-media-upload-v2__file-input');
+        Object.defineProperty(fileInput.element, 'files', {
+            get: () => [
+                {
+                    size: 1234,
+                    name: 'song.flac',
+                    type: 'audio/x-flac',
+                },
+            ],
+        });
+
+        await fileInput.trigger('change');
+        await flushPromises();
+
+        expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
+    });
+
+    it.each([
+        ['an mp3', 'https://example.com/voice-sample.mp3', 'MP3'],
+        ['an mp4', 'https://example.com/trailer.mp4', 'MP4'],
+    ])('should not warn about %s url, whose extension also has a mime type no browser plays', async (_name, url, format) => {
+        const wrapper = await createWrapper({
+            source: new URL(url),
+        });
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.find('.mt-file-icon__format').text()).toBe(format);
+        expect(preview.find('.sw-media-upload-v2__warning-icon').exists()).toBe(false);
+    });
+
+    it('should warn about a url of a video in a format not every browser plays', async () => {
+        const wrapper = await createWrapper({
+            source: new URL('https://example.com/trailer.mov'),
+        });
+
+        expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
+    });
+
+    it.each([
+        ['a document', 'application/pdf', 'pdf'],
+        ['a playable video', 'video/mp4', 'mp4'],
+        ['a playable audio file', 'audio/mpeg', 'mp3'],
+    ])('should not warn about %s', async (_description, mimeType, fileExtension) => {
+        const wrapper = await createWrapper({
+            source: {
+                fileName: 'file',
+                fileExtension,
+                mimeType,
+            },
+        });
+
+        expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(true);
+        expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(false);
+    });
+
     /** @characterization */
     it('should drop the file icon when the url upload fails', async () => {
         const wrapper = await createWrapper();

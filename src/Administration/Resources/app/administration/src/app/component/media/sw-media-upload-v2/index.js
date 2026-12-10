@@ -1,3 +1,4 @@
+import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
 import template from './sw-media-upload-v2.html.twig';
 import './sw-media-upload-v2.scss';
 
@@ -235,7 +236,11 @@ export default {
             const file = this.previewFile;
 
             if (file instanceof URL) {
-                return this.fileValidationService.getMimeTypeByFileName(this.previewFileName) ?? '';
+                // An extension can belong to several mime types, e.g. `mp3` to `video/mp3` and `audio/mpeg`.
+                // A playable one wins, so the file is not reported as an unsupported format.
+                const mimeTypes = this.fileValidationService.getMimeTypesByFileName(this.previewFileName);
+
+                return mimeTypes.find(isPlayableMediaFormat) ?? mimeTypes[0] ?? '';
             }
 
             return file?.mimeType ?? file?.type ?? '';
@@ -259,6 +264,13 @@ export default {
             }
 
             return !this.previewMimeType.startsWith('image/');
+        },
+
+        /**
+         * The file icon replaces the preview, which warns about video and audio formats not every browser plays.
+         */
+        showUnsupportedFormatWarning() {
+            return shouldShowUnsupportedFormatWarning(this.previewMimeType);
         },
 
         hasOpenMediaButtonListener() {

@@ -1,20 +1,10 @@
 import template from './sw-settings-system-health-shop-id.html.twig';
+import type { FingerprintComparisonResult } from 'src/core/service/api/shop-id-change.service';
 import { checkViewProps, useCheckView } from '../../use-check-view';
 
-type Fingerprint = { identifier: string; storedValue: string | null; currentValue: string; matches: boolean };
-
-// a hash such as the sales channel domains fingerprint stays unreadable, so it is shortened
-function shorten(value: string | null): string {
-    if (!value) {
-        return '-';
-    }
-
-    return /^[0-9a-f]{32,}$/.test(value) ? `${value.slice(0, 8)}…` : value;
-}
-
 /**
- * The shop identity check, like `bin/console app:shop-id:check`: every fingerprint with its stored and current
- * value, the apps on hold, and the shop ID change dialog to resolve it.
+ * The shop identity check, like `bin/console app:shop-id:check`: the changed fingerprints, the apps on hold, and the
+ * shop ID change dialog to resolve it.
  *
  * @sw-package framework
  * @private
@@ -36,8 +26,8 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     computed: {
-        fingerprints(): Fingerprint[] {
-            return (this.extra.fingerprints ?? []) as Fingerprint[];
+        fingerprints(): FingerprintComparisonResult | null {
+            return (this.extra.fingerprints ?? null) as FingerprintComparisonResult | null;
         },
 
         appsOnHold(): string[] {
@@ -45,51 +35,19 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         summary(): string | null {
-            if (this.extra.error) {
-                return this.$t('sw-settings-system-health.shop-id.app-url-missing');
-            }
-
-            const changed = this.fingerprints.find((fingerprint) => !fingerprint.matches);
+            const changed = Object.values(this.fingerprints?.mismatchingFingerprints ?? {})[0];
             if (!changed) {
                 return null;
             }
 
             const key = `sw-settings-system-health.shop-id.changed.${changed.identifier}`;
-            const values = { stored: changed.storedValue ?? '-', current: changed.currentValue };
+            const values = { stored: changed.storedStamp ?? '-', current: changed.expectedStamp };
 
             return this.$te(key) ? this.$t(key, values) : this.$t('sw-settings-system-health.shop-id.changed.other');
         },
 
         impact(): string {
-            return this.appsOnHold.length > 0
-                ? this.$t('sw-settings-system-health.shop-id.apps-on-hold', { apps: this.appsOnHold.join(', ') })
-                : this.$t('sw-settings-system-health.shop-id.no-apps-on-hold');
-        },
-
-        // the fingerprints as the table shows them; the shop ID change dialog already names them
-        rows(): Fingerprint[] {
-            return this.fingerprints.map((fingerprint) => {
-                const label = `sw-app.component.sw-app-shop-id-change-modal.fingerprints.${fingerprint.identifier}.label`;
-
-                return {
-                    identifier: this.$te(label) ? this.$t(label) : fingerprint.identifier,
-                    storedValue: shorten(fingerprint.storedValue),
-                    currentValue: shorten(fingerprint.currentValue),
-                    matches: fingerprint.matches,
-                };
-            });
-        },
-
-        columns(): Array<{ property: string; label: string }> {
-            return [
-                'identifier',
-                'storedValue',
-                'currentValue',
-                'matches',
-            ].map((property) => ({
-                property,
-                label: this.$t(`sw-settings-system-health.shop-id.column.${property}`),
-            }));
+            return this.$t('sw-settings-system-health.shop-id.apps-on-hold', { apps: this.appsOnHold.join(', ') });
         },
     },
 

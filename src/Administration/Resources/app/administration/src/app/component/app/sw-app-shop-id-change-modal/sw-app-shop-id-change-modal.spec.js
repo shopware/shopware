@@ -110,6 +110,7 @@ describe('sw-app-shop-id-change-modal', () => {
             'sw-loader': await wrapTestComponent('sw-loader'),
             'router-link': true,
             'sw-help-text': true,
+            'sw-app-shop-id-fingerprints': true,
             'sw-confirm-modal': {
                 template: '<div class="sw-confirm-modal"></div>',
                 emits: ['confirm', 'cancel', 'close'],

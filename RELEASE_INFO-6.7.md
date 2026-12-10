@@ -346,6 +346,17 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### MCP tools can be marked as deprecated
+
+Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming the tool that replaces it:
+
+```php
+#[McpTool(name: 'swag-order-export', meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-report-export'])]
+```
+
+The capabilities API (`/api/_action/mcp/tools` and `/api/_action/mcp/capabilities`) returns `deprecated` and `replacedBy` for every tool, and the MCP allowlist in the Administration shows a "Deprecated" badge for these tools.
+Keep stating the deprecation in the tool description as well, because that is what the model reads.
+
 ## API
 
 ### Sales channel short name validation

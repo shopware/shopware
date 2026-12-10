@@ -229,6 +229,23 @@ Avoid adding a new PHP attribute for every MCP tool hint. Choose the smallest re
 - Do not duplicate the same concept in both places. If `meta` grows validation rules, multiple consumers, or cross-cutting behavior, consider promoting it to an attribute in a follow-up. If an attribute is just a single optional scalar with one consumer, prefer `meta` instead.
 - Before adding a new attribute, document why `meta` is not enough in the PR description or nearby tests. Attribute sprawl makes tool declarations harder to scan.
 
+#### Deprecating a tool
+
+Mark a deprecated tool with two `meta` keys, `McpCapabilityCatalog::META_DEPRECATED` and `McpCapabilityCatalog::META_REPLACED_BY`:
+
+```php
+#[McpTool(
+    name: self::NAME,
+    description: 'Deprecated, use shopware-state-transition instead. ...',
+    meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'shopware-state-transition'],
+)]
+```
+
+- `deprecated` counts only when it is `true`; `replacedBy` is the name of the replacing tool and is optional.
+- The capabilities API (`/api/_action/mcp/tools`) returns both as `deprecated` (bool) and `replacedBy` (tool name or null) on every tool entry, and the MCP allowlist in the Administration shows a "Deprecated" badge for them.
+- MCP clients receive the same keys in the tool's `_meta` from `tools/list`.
+- Keep saying it in the `description` too: a model reads the description, not `_meta`.
+
 ## Validating capabilities are loaded
 
 Two things have to hold: the service carries the DI tag, and it is assigned to a server.

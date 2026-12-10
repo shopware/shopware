@@ -64,7 +64,7 @@ class HydrationCacheEntryTest extends TestCase
         static::assertCount(0, $memoized);
     }
 
-    public function testACloneRetainsItsEntryUntilItsOwnCallbackIsDiscarded(): void
+    public function testAShallowCloneRetainsItsEntryUntilItsOwnReferenceIsCleared(): void
     {
         $memoized = [];
         $entry = new HydrationCacheEntry(new EntryCopyStub([]), 100, $memoized, 'family');
@@ -85,9 +85,9 @@ class HydrationCacheEntryTest extends TestCase
 final class EntryCopyStub implements HydrationCopyInterface
 {
     /**
-     * @var \Closure(HydrationCopyInterface): void|null
+     * @phpstan-ignore property.onlyWritten (Models ownership of the entry until assignment.)
      */
-    private ?\Closure $release = null;
+    private ?HydrationCacheEntry $hydrationCacheEntry = null;
 
     /**
      * @param array<string, int> $data
@@ -96,10 +96,10 @@ final class EntryCopyStub implements HydrationCopyInterface
     {
     }
 
-    public function copyForHydration(\Closure $releaseHydrationSource): self
+    public function copyForHydration(HydrationCacheEntry $entry): self
     {
         $copy = new self($this->data);
-        $copy->release = $releaseHydrationSource;
+        $copy->hydrationCacheEntry = $entry;
 
         return $copy;
     }
@@ -109,9 +109,7 @@ final class EntryCopyStub implements HydrationCopyInterface
      */
     public function assign(array $data): void
     {
-        $release = $this->release;
-        $this->release = null;
-        $release?->__invoke($this);
+        $this->hydrationCacheEntry = null;
         $this->data = $data;
     }
 }

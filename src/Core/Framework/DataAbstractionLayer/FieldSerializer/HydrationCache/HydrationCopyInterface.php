@@ -18,14 +18,10 @@ interface HydrationCopyInterface
      * Shared data must be immutable or use copy-on-write, and the source must remain unchanged.
      * Objects and explicit references inside shared arrays remain shared and need separate handling.
      *
-     * The serializer supplies a callback bound to the cache entry, keeping its template alive.
-     * Invoke the callback with the copy before mutation, then discard the callback.
-     * Discarding the last owning callback releases the entry and template.
-     * Exclude the callback from serialization; clones must release only their own ownership.
-     * A normal deep clone can discard its callback without invoking the original copy's callback.
+     * The copy must hold the cache entry to keep its pristine template alive.
+     * Clear that reference before mutation; the last owner releases the entry and template.
+     * Exclude the entry from serialization; normal deep clones must clear only their own reference.
      * Return null if this instance cannot safely fulfill the contract.
-     *
-     * @param \Closure(self): void $releaseHydrationSource
      */
-    public function copyForHydration(\Closure $releaseHydrationSource): ?self;
+    public function copyForHydration(HydrationCacheEntry $entry): ?self;
 }

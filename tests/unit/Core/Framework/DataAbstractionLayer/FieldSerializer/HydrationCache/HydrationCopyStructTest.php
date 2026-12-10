@@ -5,7 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\FieldSerialize
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCopyInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCacheEntry;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCopyStruct;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
@@ -23,7 +23,9 @@ class HydrationCopyStructTest extends TestCase
         $source = new CopyableStruct(['nested' => ['amount' => 10]], 'private value');
         $source->addExtension('plugin', new ArrayStruct(['amount' => 10]));
 
-        $copy = $source->copyForHydration(static function (): void {});
+        $memoized = [];
+        $entry = new HydrationCacheEntry($source, 100, $memoized, 'family');
+        $copy = $entry->copy();
 
         static::assertInstanceOf(CopyableStruct::class, $copy);
         static::assertNotSame($source, $copy);
@@ -43,23 +45,25 @@ class HydrationCopyStructTest extends TestCase
      * @param \Closure(CopyableStruct): void $assign
      */
     #[DataProvider('provideAssignments')]
-    public function testAssignmentsReleaseOnlyTheirOwnSourceOnce(\Closure $assign): void
+    public function testAssignmentsReleaseOnlyTheirOwnSource(\Closure $assign): void
     {
-        $released = new \ArrayObject();
+        $memoized = [];
         $source = new CopyableStruct([], 'source');
-        $release = static function (HydrationCopyInterface $copy) use ($released): void {
-            $released->append($copy);
-        };
-        $first = $source->copyForHydration($release);
-        $second = $source->copyForHydration($release);
-        static::assertNotNull($first);
-        static::assertNotNull($second);
+        $reference = \WeakReference::create($source);
+        $entry = new HydrationCacheEntry($source, 100, $memoized, 'family');
+        $first = $entry->copy();
+        $second = $entry->copy();
+        static::assertInstanceOf(CopyableStruct::class, $first);
+        static::assertInstanceOf(CopyableStruct::class, $second);
+        unset($source, $entry);
 
         $assign($first);
         $assign($first);
-        static::assertSame([$first], $released->getArrayCopy());
+        static::assertNotNull($reference->get());
+        static::assertArrayHasKey('family', $memoized);
         $assign($second);
-        static::assertSame([$first, $second], $released->getArrayCopy());
+        static::assertNull($reference->get());
+        static::assertCount(0, $memoized);
     }
 
     /**
@@ -75,15 +79,16 @@ class HydrationCopyStructTest extends TestCase
         }];
     }
 
-    public function testClonesAndSerializationDiscardOnlyTheCopiesCallback(): void
+    public function testClonesAndSerializationDoNotRetainTheEntryOrReleaseTheOriginal(): void
     {
-        $released = new \ArrayObject();
+        $memoized = [];
         $source = new CopyableStruct([], 'private value');
         $source->addExtension('plugin', new ArrayStruct(['amount' => 10]));
-        $copy = $source->copyForHydration(static function (HydrationCopyInterface $copy) use ($released): void {
-            $released->append($copy);
-        });
-        static::assertNotNull($copy);
+        $entry = new HydrationCacheEntry($source, 100, $memoized, 'family');
+        $reference = \WeakReference::create($entry);
+        $copy = $entry->copy();
+        static::assertInstanceOf(CopyableStruct::class, $copy);
+        unset($entry);
 
         $clone = clone $copy;
         $restored = Serialization::assertUnserializedInstanceOf(CopyableStruct::class, serialize($copy));
@@ -92,16 +97,20 @@ class HydrationCopyStructTest extends TestCase
         static::assertNotSame($copy->getExtension('plugin'), $clone->getExtension('plugin'));
         $clone->assign([]);
         $restored->assign([]);
-        static::assertSame([], $released->getArrayCopy());
+        static::assertNotNull($reference->get());
         $copy->assign([]);
-        static::assertSame([$copy], $released->getArrayCopy());
+        static::assertNull($reference->get());
+        static::assertCount(0, $memoized);
+        static::assertSame('private value', $clone->getMarker());
     }
 
     public function testDescendantsInheritCopyingAndPreservePrivateStateFromEveryLevel(): void
     {
         $source = new DescendantStruct([], 'private value');
         $source->setDescendantMarker('changed value');
-        $copy = $source->copyForHydration(static function (): void {});
+        $memoized = [];
+        $entry = new HydrationCacheEntry($source, 100, $memoized, 'family');
+        $copy = $entry->copy();
         static::assertInstanceOf(DescendantStruct::class, $copy);
         static::assertNotSame($source, $copy);
         static::assertSame('private value', $copy->getMarker());
@@ -119,14 +128,37 @@ class HydrationCopyStructTest extends TestCase
     {
         $source = new DecliningDescendantStruct([], 'private value');
 
-        static::assertNull($source->copyForHydration(static function (): void {}));
+        $memoized = [];
+        $entry = new HydrationCacheEntry($source, 100, $memoized, 'family');
+        static::assertNull($entry->copy());
     }
 
     public function testObjectStateDeclinesCopyingInsteadOfSharingMutableObjects(): void
     {
         $source = new ObjectStateStruct(new ArrayStruct(['amount' => 10]));
 
-        static::assertNull($source->copyForHydration(static function (): void {}));
+        $memoized = [];
+        $entry = new HydrationCacheEntry($source, 100, $memoized, 'family');
+        static::assertNull($entry->copy());
+    }
+
+    public function testCopyingAHydratedCopyDoesNotTreatItsRuntimeEntryAsUserState(): void
+    {
+        $memoized = [];
+        $entry = new HydrationCacheEntry(new CopyableStruct([], 'private value'), 100, $memoized, 'first');
+        $copy = $entry->copy();
+        static::assertInstanceOf(CopyableStruct::class, $copy);
+        $secondEntry = new HydrationCacheEntry($copy, 100, $memoized, 'second');
+        $second = $secondEntry->copy();
+        static::assertInstanceOf(CopyableStruct::class, $second);
+        static::assertNotSame($copy, $second);
+        static::assertSame(serialize($copy), serialize($second));
+        unset($entry, $copy, $secondEntry);
+        static::assertCount(2, $memoized);
+
+        $second->assign([]);
+
+        static::assertCount(0, $memoized);
     }
 }
 
@@ -172,7 +204,7 @@ class DescendantStruct extends CopyableStruct
  */
 class DecliningDescendantStruct extends CopyableStruct
 {
-    public function copyForHydration(\Closure $releaseHydrationSource): ?static
+    public function copyForHydration(HydrationCacheEntry $entry): ?static
     {
         return null;
     }

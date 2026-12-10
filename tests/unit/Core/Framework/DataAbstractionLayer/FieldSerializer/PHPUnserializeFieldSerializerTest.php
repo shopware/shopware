@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCacheEntry;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCopyInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PHPUnserializeFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
@@ -147,9 +148,9 @@ final class HydrationCopyStub implements HydrationCopyInterface
     public static ?\WeakReference $lastSource = null;
 
     /**
-     * @var \Closure(HydrationCopyInterface): void|null
+     * @phpstan-ignore property.onlyWritten (Models ownership of the entry until mutation.)
      */
-    private ?\Closure $release = null;
+    private ?HydrationCacheEntry $hydrationCacheEntry = null;
 
     /**
      * @param array<string, int> $data
@@ -174,13 +175,13 @@ final class HydrationCopyStub implements HydrationCopyInterface
 
     public function __clone()
     {
-        $this->release = null;
+        $this->hydrationCacheEntry = null;
     }
 
-    public function copyForHydration(\Closure $releaseHydrationSource): self
+    public function copyForHydration(HydrationCacheEntry $entry): self
     {
         $copy = new self($this->data);
-        $copy->release = $releaseHydrationSource;
+        $copy->hydrationCacheEntry = $entry;
 
         return $copy;
     }
@@ -190,9 +191,7 @@ final class HydrationCopyStub implements HydrationCopyInterface
      */
     public function replaceData(array $data): void
     {
-        $release = $this->release;
-        $this->release = null;
-        $release?->__invoke($this);
+        $this->hydrationCacheEntry = null;
         $this->data = $data;
     }
 }
@@ -202,7 +201,7 @@ final class HydrationCopyStub implements HydrationCopyInterface
  */
 final class DecliningHydrationCopyStub implements HydrationCopyInterface
 {
-    public function copyForHydration(\Closure $releaseHydrationSource): ?self
+    public function copyForHydration(HydrationCacheEntry $entry): ?self
     {
         return null;
     }

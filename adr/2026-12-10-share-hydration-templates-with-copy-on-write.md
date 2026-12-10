@@ -46,15 +46,15 @@ Subclasses inherit the same contract and may return `null` from `copyForHydratio
 ```mermaid
 flowchart LR
     Lookup["Serializer lookup"] -. "weak reference" .-> Entry["Cache entry"]
-    A["Hydrated copy A"] -->|"bound callback"| Entry
-    B["Hydrated copy B"] -->|"bound callback"| Entry
+    A["Hydrated copy A"] -->|"strong property"| Entry
+    B["Hydrated copy B"] -->|"strong property"| Entry
     Entry --> Template["Pristine template"]
     Template --> Arrays["Shared PHP array storage"]
     A --> Arrays
     B --> Arrays
 ```
 
-Each copy holds a callback bound to its `HydrationCacheEntry`.
+Each copy holds its `HydrationCacheEntry` in a private nullable property.
 The entry strongly owns the pristine template, while the serializer's lookup holds only a weak reference to the entry.
 The entry retains the lookup array by reference so its destructor can remove its slot even when copies outlive the serializer.
 This ownership graph introduces no strong reference cycle.
@@ -65,9 +65,9 @@ Custom mutators must do the same through `releaseHydrationSource()`.
 The last release destroys the entry and frees the pristine template if no other owner needs it; otherwise remaining read-only copies continue to own it.
 This prevents an otherwise unshared, modified container from retaining both its old template and its modified state for the rest of its lifetime.
 
-The callback method on the entry is intentionally empty: discarding the bound closure is what releases ownership.
-Invoking that method while retaining the closure is insufficient.
-The base clears its callback before invoking it, making release idempotent and safe if a callback re-enters a mutator.
+`releaseHydrationSource()` clears that property; repeated releases are harmless.
+The entry passes itself to `copyForHydration()` so the copy owns the same entry targeted by the weak lookup.
+Holding only the pristine template would not keep that lookup entry alive.
 The entry's destructor checks the exact weak-reference identity before removing a lookup slot, so an older entry cannot remove a replacement under the same hash.
 
 ### Guardrails
@@ -81,9 +81,9 @@ The entry's destructor checks the exact weak-reference identity before removing 
 - **Subclass behavior:** custom mutators must release ownership before mutation.
   Subclasses that require different copying, constructor or clone behavior must override the opt-in method or decline copying.
   Inheriting from the public product struct does not make the internal hydration base a supported extension API.
-- **Ordinary clones:** preserve existing Struct clone behavior and discard only the clone's callback.
+- **Ordinary clones:** preserve existing Struct clone behavior and clear only the clone's entry reference.
   A deep clone must not retain an unnecessary pristine template or release the original copy's ownership.
-- **Serialization:** omit the runtime closure without mutating the live object's ownership.
+- **Serialization:** omit the runtime entry property without mutating the live object's ownership.
   Preserve native property names, including visibility prefixes and private descendant properties, to retain existing serialized state.
 - **Fallback:** an ineligible value or a declined cache hit must be independently deserialized.
   Generic serialized classes must not become shared mutable cache entries accidentally.
@@ -98,7 +98,7 @@ The entry's destructor checks the exact weak-reference identity before removing 
    Multiple owners keep the template available until the final owner releases it, and replacement entries survive destruction of older entries.
 3. Unique and fully modified price containers do not retain a second full pristine price-data graph after ownership has been released.
    Small bookkeeping overhead per live copy is acceptable; a second data-size allocation is not.
-4. Native serialization preserves data and excludes callbacks; normal cloning preserves existing semantics and does not retain the template unnecessarily.
+4. Native serialization preserves data and excludes cache-entry references; normal cloning preserves existing semantics and does not retain the template unnecessarily.
    Private/readonly state, inherited state, independent extensions, explicit opt-outs and declined cache hits have regression coverage.
 5. Existing behavior must remain unchanged, including response data and mutation isolation.
    An optimization that changes behavior is not accepted, regardless of improvements in time or memory usage.
@@ -116,7 +116,7 @@ Compare three implementations in the same application runtime and database, sele
 | --- | --- | --- |
 | Trunk | `0c5a42d281e1062dab98ddd38b7993ebfb241b66` | Deserialize each row independently |
 | Original cache | Serializer from `82a8a54edd038cee9609b0858fa559e63c29b209`, with the same trunk container | Strong hash cache, 64 KiB minimum, eight entries, shared object on hits |
-| Current | `d4b4a69ccc1e7eb0db032d252de2946c2e50a3b8` | Independent HydrationCopyStruct wrappers and ownership-driven weak entries |
+| Copy-on-write approach | `d4b4a69ccc1e7eb0db032d252de2946c2e50a3b8` | Independent HydrationCopyStruct wrappers and ownership-driven weak entries, using the earlier callback ownership |
 
 These are comparisons of the hydration algorithms in one runtime, not whole historical Shopware checkouts.
 The fixture has 72,270 actual products: 100 families of 20 variants, 100 families of 659 variants, one family of 4,167 variants, and setup products.
@@ -201,7 +201,50 @@ The separate first-product-only probe makes the isolation failure visible withou
 All arms deliberately mutate only one container in this probe.
 The original cache nevertheless changes all 20 products' returned cheapest prices because they share one object.
 An idempotent filter applied to every sibling can happen to produce matching JSON while still sharing that unsafe mutable object; matching one such response alone is not sufficient acceptance evidence.
-The current focused regression suite also passes all 126 tests and 396 assertions at the measured revision.
+The focused regression suite at that measured revision passes all 126 tests and 396 assertions.
+
+### Direct entry ownership compared with callbacks
+
+The implementation now stores the cache entry directly instead of allocating a bound closure for every copy.
+The comparison above records the earlier callback implementation; the following paired comparison isolates this ownership simplification.
+The callback arm uses `68f72d9a72d5e0731e3b574893c3174405e54a65`.
+The direct-reference arm uses this implementation, with HydrationCopyStruct source blob `92a46cb0ca4a4e80715e481cb9d42f75d8bec81c`.
+Both arms load their serializer, container and hydration support classes before kernel boot in the same runtime described above.
+The harness verifies the loaded base-class source and ownership property for every request.
+
+Two warmup rounds precede 20 measured samples per arm and case across the same 28 cases, for 1,120 measured requests.
+Each arm runs first ten times per case, and the case order rotates between rounds.
+Response status, product count, expected prices and identical JSON are checked alongside HTTP latency, PHP CPU and both used and allocated peak PHP memory.
+All 1,120 measured requests return HTTP 200, correct prices and byte-identical JSON between implementations.
+
+Selected medians use **callback / direct entry reference** order within each cell.
+The final column shows the change in peak used memory, making the small ownership overhead visible despite MiB rounding.
+
+| Family size / returned products | Scenario | HTTP ms | PHP CPU ms | Peak MiB | Peak change KiB |
+| --- | --- | --- | --- | --- | --- |
+| 20 / 20 | Shared, read | 26.2 / 27.9 | 17.1 / 16.9 | 5.8 / 5.8 | -7.48 |
+| 20 / 100 | Shared, read | 43.7 / 43.5 | 37.6 / 37.5 | 17.1 / 17.0 | -37.48 |
+| 20 / 100 | Unique, modify every price | 47.5 / 47.2 | 41.0 / 41.1 | 21.3 / 21.3 | +0.02 |
+| 659 / 20 | Unique, read | 75.4 / 75.3 | 67.8 / 67.4 | 72.8 / 72.8 | -7.48 |
+| 659 / 100 | Shared, read | 243.7 / 243.2 | 233.1 / 233.5 | 213.3 / 213.2 | -37.48 |
+| 659 / 100 | Shared, filter cheapest | 239.5 / 235.2 | 230.4 / 227.1 | 216.8 / 216.8 | +0.02 |
+| 659 / 100 | Shared, modify every price | 290.0 / 289.2 | 280.0 / 280.6 | 330.9 / 330.9 | +0.02 |
+| 659 / 100 | Unique, read | 312.9 / 313.0 | 294.9 / 300.0 | 351.9 / 351.9 | -37.48 |
+| 659 / 100 | Unique, modify every price | 353.9 / 348.9 | 340.2 / 336.7 | 352.1 / 352.1 | +0.02 |
+| 4,167 / 100 | Shared, read | 1,711.7 / 1,759.9 | 1,666.4 / 1,720.0 | 1,307.8 / 1,307.8 | -37.48 |
+
+Unmodified reads save approximately 384 bytes per returned product by avoiding the per-copy closure allocation.
+Filtered and fully modified cases have already released ownership before the request peak; their used-memory peaks differ by only 16 bytes.
+Unique and modified payloads retain the same data-size footprint as the callback implementation.
+Allocated peaks vary substantially even when used-memory peaks are stable; this run does not attribute those allocator differences to the ownership change.
+
+There is no clear request-level timing improvement or regression in this run: all 28 paired HTTP intervals include zero.
+For example, the shared 659-family/100-row read has a paired median change of +0.1%, with descriptive interval -1.9% to +2.1%.
+The largest read has +6.1%, with a wide interval of -21.1% to +26.3%, despite the +2.8% ratio of displayed HTTP medians.
+The small shared 20-row read also has wide timing variation while median PHP CPU changes from 17.1 to 16.9 ms.
+These measurements support the simpler ownership representation and its small allocation saving, without a speedup claim.
+
+The final focused regression suite passes 127 tests and 410 assertions; focused PHPStan and PHP coding standards also pass.
 
 ## Consequences
 
@@ -210,7 +253,7 @@ It removes lifecycle bookkeeping from the product struct and keeps the serialize
 It introduces a copy contract that must be respected by every participating descendant and any custom mutator.
 Direct mutable object properties are rejected, but nested object/reference safety remains an implementation responsibility.
 
-There is per-copy wrapper/callback overhead and per-template entry metadata.
+There is per-copy wrapper/reference overhead and per-template entry metadata.
 Active templates may remain alive while any unmodified copy still owns them; the design bounds retention by ownership rather than a fixed number of entries.
 Normal clones and serialized values must continue to exclude runtime ownership appropriately.
 

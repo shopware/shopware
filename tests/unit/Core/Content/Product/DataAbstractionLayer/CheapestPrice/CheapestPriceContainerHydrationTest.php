@@ -9,7 +9,6 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPri
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceField;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCacheEntry;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCopyInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PHPUnserializeFieldSerializer;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
@@ -61,17 +60,19 @@ class CheapestPriceContainerHydrationTest extends TestCase
      * @param \Closure(CheapestPriceContainer): void $assign
      */
     #[DataProvider('provideAssignments')]
-    public function testAssignmentsReleaseTheSourceOnce(\Closure $assign): void
+    public function testAssignmentsReleaseTheSource(\Closure $assign): void
     {
-        $released = [];
-        $copy = (new CheapestPriceContainer([]))->copyForHydration(static function (HydrationCopyInterface $container) use (&$released): void {
-            $released[] = $container;
-        });
-        static::assertNotNull($copy);
+        $memoized = [];
+        $entry = new HydrationCacheEntry(new CheapestPriceContainer([]), 100, $memoized, 'family');
+        $reference = \WeakReference::create($entry);
+        $copy = $entry->copy();
+        static::assertInstanceOf(CheapestPriceContainer::class, $copy);
+        unset($entry);
 
         $assign($copy);
 
-        static::assertSame([$copy], $released);
+        static::assertNull($reference->get());
+        static::assertCount(0, $memoized);
     }
 
     /**
@@ -98,12 +99,11 @@ class CheapestPriceContainerHydrationTest extends TestCase
         ]);
         $source->getRuleIds();
         $source->addExtension('plugin', new ArrayStruct(['amount' => 10]));
-        $sources = new \WeakMap();
-        $copy = $source->copyForHydration(static function (HydrationCopyInterface $container) use ($sources): void {
-            unset($sources[$container]);
-        });
-        static::assertNotNull($copy);
-        $sources[$copy] = $source;
+        $memoized = [];
+        $entry = new HydrationCacheEntry($source, 100, $memoized, 'family');
+        $copy = $entry->copy();
+        static::assertInstanceOf(CheapestPriceContainer::class, $copy);
+        unset($entry);
 
         static::assertSame(serialize($source), serialize($copy));
         $restored = Serialization::assertUnserializedInstanceOf(CheapestPriceContainer::class, serialize($copy));
@@ -115,9 +115,9 @@ class CheapestPriceContainerHydrationTest extends TestCase
 
         $clone = clone $copy;
         $clone->assign([]);
-        static::assertTrue(isset($sources[$copy]));
+        static::assertArrayHasKey('family', $memoized);
         $copy->assign([]);
-        static::assertFalse(isset($sources[$copy]));
+        static::assertCount(0, $memoized);
         $extension = $copy->getExtension('plugin');
         static::assertInstanceOf(ArrayStruct::class, $extension);
         $extension->set('amount', 20);
@@ -136,7 +136,9 @@ class CheapestPriceContainerHydrationTest extends TestCase
         static::assertInstanceOf(ExtendedPriceContainer::class, $decoded);
         static::assertSame('preserved', $decoded->getMarker());
         static::assertSame(['variant' => []], $decoded->getValue());
-        $copy = $decoded->copyForHydration(static function (): void {});
+        $memoized = [];
+        $entry = new HydrationCacheEntry($decoded, 100, $memoized, 'family');
+        $copy = $entry->copy();
         static::assertInstanceOf(ExtendedPriceContainer::class, $copy);
         static::assertNotSame($decoded, $copy);
         static::assertSame('preserved', $copy->getMarker());

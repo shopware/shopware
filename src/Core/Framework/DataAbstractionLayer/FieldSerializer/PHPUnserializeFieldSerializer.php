@@ -24,7 +24,7 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
 {
     /**
      * Payload hashes avoid retaining full serialized strings as keys. Weak entries
-     * remove themselves when their final owning callback is discarded, avoiding
+     * remove themselves when their final owning copy releases its reference, avoiding
      * entry limits, periodic pruning and request-reset state.
      *
      * @var array<string, \WeakReference<HydrationCacheEntry>>
@@ -65,7 +65,7 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
         }
 
         // Keep the first decoded object pristine; independent wrappers can share its array
-        // storage through copy-on-write while earlier copies still own the entry's callbacks.
+        // storage through copy-on-write while earlier copies still own the entry.
         $entry = new HydrationCacheEntry($decoded, $bytes, $this->memoized, $key);
 
         return $entry->copy() ?? $decoded;

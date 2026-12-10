@@ -16,34 +16,34 @@ use Symfony\Component\VarExporter\Hydrator;
 abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterface
 {
     /**
-     * The bound callback keeps the cache entry and pristine template alive while
+     * The reference keeps the cache entry and pristine template alive while
      * this copy uses shared data; the serializer's lookup itself is weak.
      *
-     * @var \Closure(HydrationCopyInterface): void|null
+     * @phpstan-ignore property.onlyWritten (Ownership alone keeps the template alive; its value is not read.)
      */
-    private ?\Closure $releaseHydrationSource = null;
+    private ?HydrationCacheEntry $hydrationCacheEntry = null;
 
     /**
      * Normal clones retain Struct's deep-clone behavior and no longer need the
-     * pristine template. Discard only the clone's callback; the original keeps its ownership.
+     * pristine template. Clear only the clone's reference; the original keeps its ownership.
      */
     public function __clone()
     {
-        $this->releaseHydrationSource = null;
+        $this->hydrationCacheEntry = null;
         parent::__clone();
     }
 
     /**
      * Keep PHP's native property names, including visibility prefixes and private
-     * descendant state. Only the runtime callback is omitted; serializing a live
-     * wrapper must not release its ownership or try to serialize a Closure.
+     * descendant state. Only the runtime cache entry is omitted; serializing a live
+     * wrapper must not release its ownership or serialize the template and weak lookup.
      *
      * @return array<string, mixed>
      */
     public function __serialize(): array
     {
         $properties = (array) $this;
-        unset($properties["\0" . self::class . "\0releaseHydrationSource"]);
+        unset($properties["\0" . self::class . "\0hydrationCacheEntry"]);
 
         return $properties;
     }
@@ -52,7 +52,7 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
      * Requires scalar, enum or array state, with Struct extensions handled separately.
      * Descendants inherit this contract and can return null if their state needs different handling.
      */
-    public function copyForHydration(\Closure $releaseHydrationSource): ?static
+    public function copyForHydration(HydrationCacheEntry $entry): ?static
     {
         // Use native property state, not a descendant's custom serialized representation.
         $properties = self::__serialize();
@@ -72,7 +72,7 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
         foreach ($this->extensions as $name => $extension) {
             $copy->extensions[$name] = clone $extension;
         }
-        $copy->releaseHydrationSource = $releaseHydrationSource;
+        $copy->hydrationCacheEntry = $entry;
 
         return $copy;
     }
@@ -97,13 +97,9 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
 
     /**
      * Custom mutators must call this before changing state, just like assign()/assignRecursive().
-     * Clear ownership before invoking user code, making release idempotent even
-     * when a callback re-enters a mutator on this copy.
      */
     protected function releaseHydrationSource(): void
     {
-        $release = $this->releaseHydrationSource;
-        $this->releaseHydrationSource = null;
-        $release?->__invoke($this);
+        $this->hydrationCacheEntry = null;
     }
 }

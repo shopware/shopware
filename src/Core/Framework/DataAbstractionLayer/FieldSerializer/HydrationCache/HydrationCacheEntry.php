@@ -51,16 +51,8 @@ final class HydrationCacheEntry
 
     public function copy(): ?HydrationCopyInterface
     {
-        // Each bound callback strongly owns this entry and its template. Discarding
-        // the final callback destroys the entry without GC, pruning or request resets.
-        return $this->source->copyForHydration($this->release(...));
-    }
-
-    /**
-     * Intentionally empty: the bound method's Closure owns this entry. The copy
-     * must discard that Closure to release ownership; invoking it alone is insufficient.
-     */
-    private function release(HydrationCopyInterface $copy): void
-    {
+        // Each copy strongly owns this entry and its template. Releasing the final
+        // reference destroys the entry without GC, pruning or request resets.
+        return $this->source->copyForHydration($this);
     }
 }

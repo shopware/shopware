@@ -24,6 +24,49 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Guest customers get their own HTTP cache hash
+
+With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.
+Guest customers now receive their own cache permutation.
+The `logged-in` part of `HttpCacheCookieEvent` is `guest` for them, next to `logged-in` and `not-logged-in`.
+Subscribers that compare this part against `logged-in` need to handle `guest` as well.
+
+### Ignore own tables in `dal:validate`
+
+`dal:validate` reports every database table without an entity definition.
+Tables that a plugin or project manages without the DAL, for example logs or sync state, can now be excluded with the new `shopware.dal.validation.ignored_tables` option:
+
+```yaml
+shopware:
+    dal:
+        validation:
+            ignored_tables:
+                - my_plugin_log
+```
+
+Plugins can ship the option in their own `Resources/config/packages/*.yaml`; the lists of all files are merged.
+The tables Shopware itself manages without the DAL, for example `cart` or `messenger_messages`, are now in the same list in Shopware's own `shopware.yaml`, so a project or plugin list adds to them and does not replace them.
+
+### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
+
+`dal:migration:create` has three new options:
+
+- `--plugin` (`-p`) takes a plugin name, or a unique prefix of it, instead of `--bundle` and `--namespace`, like `database:create-migration`.
+- `--auto-translation` also creates migrations for the translation definitions of the given entities.
+- `--auto-mapping` also creates migrations for the mapping definitions of their many-to-many associations.
+
+The additional migrations get later timestamps, so they run after the tables they reference.
+Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
+
+```bash
+bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
+```
+
+### Extension field classes in migration generation
+
+`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
+Such fields now use the column type of their closest registered parent, so the command generates the migration.
+
 ### Check a criteria for any filter type by field
 
 `Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.
@@ -39,6 +82,11 @@ Larger batches reduce query round trips and increase peak memory per batch.
 ### Rule Builder: new "Item with longest and shortest side" condition
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
+
+### Numeric strings in rule conditions are deprecated
+
+Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
+When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
 ### Twig loader cache keys are cached per request
 
@@ -148,6 +196,12 @@ Invalidate the tag instead.
 
 DAL writes avoid redundant database queries for versioned entities and translations.
 Local benchmarks on a catalogue with three million products showed approximately 20% lower write times without indexing on MySQL and MariaDB.
+
+### Hydrator overrides and optimized hydration paths
+
+Generated hydrators such as `ProductHydrator` no longer call `EntityHydrator::translate()`, so overrides of that method in their subclasses are no longer invoked.
+The single-language fast path for standard translated custom fields without inheritance bypasses `EntityHydrator::mergeJson()`, so overrides are not invoked on that path.
+Review custom hydrator subclasses that rely on either override.
 
 ### Import updates existing one-to-one associations without their id
 
@@ -292,6 +346,13 @@ Such fields share one configuration value.
 From v6.8.0.0, `config.xsd` rejects these files, and installing, updating or uninstalling the plugin or app fails, as does loading its configuration page in the Administration.
 Give each input field a unique name across all cards and tabs.
 
+### Admin search indexers can be switched off at runtime
+
+`AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
+It returns `true` by default.
+Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
+Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
 ## API
 
 ### Sales channel short name validation
@@ -395,6 +456,28 @@ The `recurring` object of the payment payload has a new `subscriptionIds` field 
 It replaces the deprecated `subscriptionId` field.
 
 ## Administration
+
+### User verification before sensitive actions through `userVerificationService`
+
+The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
+`verify()` returns a promise that resolves with the API context carrying the verified token.
+It opens the verify user modal: a password session confirms its password, an SSO session signs in again at the identity provider in a separate window.
+The promise rejects with a `UserVerificationError` when the user closes the modal.
+Its `isCancelled` property tells that rejection apart from an error of the action itself.
+
+```ts
+this.userVerificationService.verify()
+    .then((context) => this.repository.save(this.entity, context))
+    .catch((error) => {
+        if (!error.isCancelled) {
+            throw error;
+        }
+    });
+```
+
+Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
+New code should request the verification through the service.
+The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
 
 ### Captions for videos in the Media module
 
@@ -614,13 +697,65 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Position identifiers and data sets are part of the public API snapshot
+
+`public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.
+The `.api.md` report of a component lists them in the sections `position-ids` and `data-sets`.
+A position identifier that gets its value at runtime, such as `positionIdentifier + '__before'`, is a note in the report of its component and is not part of `index.json`.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
+The repository no longer contains `src/meta/position-identifiers.json` and `src/meta/data-sets.json`, which were never part of the Composer package.
+Tools that read one of them from the repository have to read `public-api/index.json` instead.
+Core contributors run `composer admin:generate-public-api` instead of `composer admin:generate-position-identifier-list` and `composer admin:generate-data-set-list`.
 ### `sw-mail-template-index` keeps the `listing` mixin in 6.8
 
 The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
+### Modules and routes are part of the public API snapshot
+
+The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.
+It lists the routes of the module with the names and paths they have in the router, and the ids of its navigation entries.
+`public-api/index.json` lists the modules under `modules`, and the route names and navigation ids under `routes` and `navigation`, each with the module that holds it.
+A route or a navigation entry that is marked `@private` itself is left out, with the routes below such a route, while those of a `@private` module are listed.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+### Delivery notes of one shipment in 6.8
+
+With the major feature flag `v6.8.0.0`, the delivery note dialog of the order documents offers "Whole order" or one of the shipments when the order has more than one shipment.
+The shipments are numbered like the delivery cards of the details tab.
+The note of one shipment lists only its items, like a note generated with `orderDeliveryId`.
+Orders with one shipment see no change.
+
+### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
+
+The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
+
+### Snippet keys are part of the public API snapshot
+
+The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
+It lists the keys of the English snippets with their placeholders and the number of their plural forms, but not the texts.
+`public-api/index.json` lists the folders under `snippetFiles` and maps every key to the folders that define it under `snippets`.
+A snippet key has no comment for a `@deprecated` marker, so core announces the removal of a key in a `deprecated.json` beside the `en.json` of its folder, for example `{ "sw-order.detail.title": "@deprecated tag:v6.8.0 - Use {@link sw-order.detail.headline} instead." }`.
+The server does not load that file.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
+### Filters, directives and ACL privileges are part of the public API snapshot
+
+The Administration now has one report per folder that registers filters, directives or ACL privileges in `public-api/`, for example `public-api/app/filter.api.md`, `public-api/app/directive.api.md` and `public-api/module/sw-order/acl.api.md`.
+A filter is listed with its parameters and its return type, a directive by its name, and a privilege as `<key>.<role>`, for example `order.viewer`, with its category and parent, its dependencies and the privileges it grants.
+`public-api/index.json` lists the folders under `filterFiles`, `directiveFiles` and `aclFiles`, and maps every name to the folders that register it under `filters`, `directives` and `privileges`.
+A filter, a directive or a privilege that is marked `@private` itself is left out of the index.
+Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
+A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
 ## Storefront
+
+### Shared default address shown as one card in the address book
+
+When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.
+If your theme overrides the block `address_item_badge`, also render the billing badge when both `defaultShipping` and `defaultBilling` are set.
 
 ### Videos render their caption tracks
 

@@ -601,6 +601,11 @@ Remove references to the `http_cache` service from your project.
 Move custom rule container initialization from `__wakeup()` into `__unserialize(array $data): void` and call `parent::__unserialize($data)` before running it.
 Remove the old `__wakeup()` implementation to avoid duplicate initialization when supporting earlier Shopware versions that provide the compatibility call.
 
+## Rule conditions with a float constraint require numbers
+
+Acceptance of numeric strings in fields validated by `RuleConstraints::float()` was removed.
+When creating or updating affected rule conditions, pass an integer or float in PHP and a JSON number in API requests.
+
 ## Invalid price definition exceptions
 
 `PriceDefinitionFieldSerializer` now throws `DataAbstractionLayerException` for invalid price-definition types instead of the removed `InvalidPriceFieldTypeException`. Update exception catches and use `DataAbstractionLayerException::invalidPriceFieldType()` to construct this error. Its error code, status, and message remain unchanged.
@@ -2099,6 +2104,12 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Removed `ssoSettingsService` injection from the profile and role pages
+
+The `ssoSettingsService` injection of `sw-profile-index`, `sw-users-permissions-role-detail` and `sw-users-permissions-role-listing` is deprecated and will be removed.
+These components verify the user through `userVerificationService.verify()`, which handles SSO sessions itself.
+Extensions that read `this.ssoSettingsService` in an override of these components should inject the service themselves.
 
 ## Address and canonical variant selects based on `sw-entity-single-select`
 

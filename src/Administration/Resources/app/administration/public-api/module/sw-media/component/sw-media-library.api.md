@@ -103,6 +103,9 @@ blocks
           sw_media_library_load_more_button
         sw_media_library_media_item_list  [after v-if]
 
+position-ids
+  sw-media-generate-image-button  teaserPopover  host=sw-extension-teaser-popover  block=sw_media_library_display_options
+
 refs
   mediaGrid  -> sw-media-grid  block=sw_media_library_media_grid
   scrollContainer  -> div  block=sw_media_library_scroll_container

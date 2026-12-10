@@ -514,18 +514,21 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
      * @regression
      * @see https://github.com/shopware/shopware/issues/3280
      */
-    it.activeFeatureFlags(['v6.8.0.0'])('should use the primary transaction of the order transactions with v6.8.0.0', async () => {
-        const transactions = createTransactions();
-        Shopware.Store.get('swOrderDetail').order = {
-            ...orderMock,
-            transactions,
-            primaryOrderTransactionId: 'transaction-2',
-            primaryOrderTransaction: { ...transactions[2] },
-        };
-        wrapper = await createWrapper();
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should use the primary transaction of the order transactions with v6.8.0.0',
+        async () => {
+            const transactions = createTransactions();
+            Shopware.Store.get('swOrderDetail').order = {
+                ...orderMock,
+                transactions,
+                primaryOrderTransactionId: 'transaction-2',
+                primaryOrderTransaction: { ...transactions[2] },
+            };
+            wrapper = await createWrapper();
 
-        expect(wrapper.find('sw-entity-single-select-stub[entity="payment_method"]').attributes('value')).toBe(
-            'payment-method-2',
-        );
-    });
+            expect(wrapper.find('sw-entity-single-select-stub[entity="payment_method"]').attributes('value')).toBe(
+                'payment-method-2',
+            );
+        },
+    );
 });

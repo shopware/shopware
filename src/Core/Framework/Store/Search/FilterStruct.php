@@ -14,8 +14,9 @@ abstract class FilterStruct extends Struct
     protected string $type;
 
     /**
-     * @return EqualsFilterStruct|MultiFilterStruct
      * @param array<string, mixed> $data
+     *
+     * @return EqualsFilterStruct|MultiFilterStruct
      */
     public static function fromArray(array $data): FilterStruct
     {

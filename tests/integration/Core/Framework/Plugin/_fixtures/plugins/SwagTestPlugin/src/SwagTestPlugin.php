@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Plugin\Context\UpdateContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Tests\Integration\Core\Framework\Plugin\_fixtures\bundles\FooBarBundle;
 use Shopware\Tests\Integration\Core\Framework\Plugin\_fixtures\bundles\GizmoBundle;
+use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Symfony\Contracts\Service\Attribute\Required;
 
 class SwagTestPlugin extends Plugin
@@ -84,7 +85,7 @@ class SwagTestPlugin extends Plugin
     }
 
     /**
-     * @return \Symfony\Component\HttpKernel\Bundle\Bundle[]
+     * @return Bundle[]
      */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {

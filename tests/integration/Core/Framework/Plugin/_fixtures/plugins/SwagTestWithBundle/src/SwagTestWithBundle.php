@@ -6,11 +6,12 @@ use Shopware\Core\Framework\Parameter\AdditionalBundleParameters;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Tests\Integration\Core\Framework\Plugin\_fixtures\bundles\FooBarBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+use Symfony\Component\HttpKernel\Bundle\Bundle;
 
 class SwagTestWithBundle extends Plugin
 {
     /**
-     * @return \Symfony\Component\HttpKernel\Bundle\Bundle[]
+     * @return Bundle[]
      */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {

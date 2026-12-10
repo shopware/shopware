@@ -14,6 +14,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
+use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\Constraints\Type;
@@ -79,7 +80,7 @@ class LongTextFieldSerializer extends AbstractFieldSerializer
     }
 
     /**
-     * @return \Symfony\Component\Validator\Constraint[]
+     * @return Constraint[]
      */
     protected function getConstraints(Field $field): array
     {

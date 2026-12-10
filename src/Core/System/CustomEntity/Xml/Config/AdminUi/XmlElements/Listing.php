@@ -23,7 +23,7 @@ final class Listing extends ConfigXmlElement
     }
 
     /**
-     * @return \Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\XmlElements\Columns[]
+     * @return Columns[]
      */
     protected static function parse(\DOMElement $element): array
     {

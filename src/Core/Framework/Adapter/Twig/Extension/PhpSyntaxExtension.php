@@ -31,6 +31,7 @@ use Squirrel\TwigPhpSyntax\TokenParser\ForeachTokenParser;
 use Twig\Extension\AbstractExtension;
 use Twig\Node\Expression\Binary\AndBinary;
 use Twig\Node\Expression\Binary\OrBinary;
+use Twig\TokenParser\AbstractTokenParser;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 use Twig\TwigTest;
@@ -40,7 +41,7 @@ use Twig\TwigTest;
 class PhpSyntaxExtension extends AbstractExtension
 {
     /**
-     * @return \Twig\TokenParser\AbstractTokenParser[]
+     * @return AbstractTokenParser[]
      */
     public function getTokenParsers(): array
     {

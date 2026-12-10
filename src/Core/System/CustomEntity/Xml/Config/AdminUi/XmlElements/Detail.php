@@ -23,7 +23,7 @@ final class Detail extends ConfigXmlElement
     }
 
     /**
-     * @return \Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\XmlElements\Tabs[]
+     * @return Tabs[]
      */
     protected static function parse(\DOMElement $element): array
     {

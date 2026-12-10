@@ -53,7 +53,7 @@ abstract class EntityTranslationDefinition extends EntityDefinition
     }
 
     /**
-     * @return \Shopware\Core\Framework\DataAbstractionLayer\Field\Field[]
+     * @return Field[]
      */
     protected function getBaseFields(): array
     {

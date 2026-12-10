@@ -67,6 +67,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\VariantListingConfigField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionDataPayloadField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Version\VersionDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
@@ -92,9 +93,11 @@ class SchemaBuilderTest extends TestCase
                 TestAssociationDefinition::class,
                 TestEntityWithAllPossibleFieldsDefinition::class,
                 TestEntityWithForeignKeysDefinition::class,
+                TestMappingDefinition::class,
                 ProductDefinition::class,
                 VersionDefinition::class,
                 TestAssociationWithMissingReferenceVersionDefinition::class,
+                TestEntityWithUnmappedFieldSubclassDefinition::class,
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
@@ -357,6 +360,28 @@ class SchemaBuilderTest extends TestCase
         static::assertEquals([UnqualifiedName::unquoted('id'), UnqualifiedName::unquoted('version_id')], $productFk->getReferencedColumnNames());
     }
 
+    public function testMappingDefinitionForeignKeysCascadeOnDelete(): void
+    {
+        $definition = $this->registry->get(TestMappingDefinition::class);
+
+        $table = (new SchemaBuilder())->buildSchemaOfDefinition($definition);
+
+        $foreignKey = $table->getForeignKey('fk__test_mapping__association_id');
+
+        static::assertSame('CASCADE', $foreignKey->getOnUpdateAction()->value);
+        static::assertSame('CASCADE', $foreignKey->getOnDeleteAction()->value);
+    }
+
+    public function testUnregisteredFieldSubclassUsesClosestMappedType(): void
+    {
+        $definition = $this->registry->get(TestEntityWithUnmappedFieldSubclassDefinition::class);
+
+        $table = (new SchemaBuilder())->buildSchemaOfDefinition($definition);
+
+        static::assertSame(Types::JSON, $table->getColumn('plugin_price')->getTypeName());
+        static::assertSame(Types::TEXT, $table->getColumn('plugin_text')->getTypeName());
+    }
+
     public function testDefinitionMissingReferenceVersionField(): void
     {
         $definition = $this->registry->get(TestAssociationWithMissingReferenceVersionDefinition::class);
@@ -366,6 +391,40 @@ class SchemaBuilderTest extends TestCase
         $this->expectExceptionObject(DataAbstractionLayerException::versionFieldNotFound('product'));
         $schemaBuilder->buildSchemaOfDefinition($definition);
     }
+}
+
+/**
+ * @internal
+ */
+class TestEntityWithUnmappedFieldSubclassDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'test_entity_with_unmapped_field_subclass';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            new PluginPriceField('plugin_price', 'pluginPrice'),
+            new PluginTextField('plugin_text', 'pluginText'),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class PluginPriceField extends JsonField
+{
+}
+
+/**
+ * @internal
+ */
+class PluginTextField extends LongTextField
+{
 }
 
 /**
@@ -480,6 +539,25 @@ class TestEntityWithForeignKeysDefinition extends EntityDefinition
             new OneToManyAssociationField('children', self::class, 'parent_id'),
             new ManyToManyAssociationField('manyToMany', self::class, TestAssociationDefinition::class, 'test_entity_with_foreign_keys_id', 'test_association_id'),
             new OneToOneAssociationField('oneToOne', 'id', 'test_entity_with_foreign_keys_id', self::class, true),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class TestMappingDefinition extends MappingEntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'test_mapping';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new FkField('association_id', 'associationId', TestAssociationDefinition::class))->addFlags(new PrimaryKey(), new Required()),
+            new ManyToOneAssociationField('association', 'association_id', TestAssociationDefinition::class, 'id'),
         ]);
     }
 }

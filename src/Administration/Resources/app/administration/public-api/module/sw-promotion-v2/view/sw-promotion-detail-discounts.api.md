@@ -34,4 +34,7 @@ blocks
       sw_promotion_detail_discounts_actions_add  [private]
     sw_promotion_detail_discounts_items  [private]
       sw_promotion_detail_discounts_item_form  [private]
+
+position-ids
+  sw-promotion-detail-discounts  attribute  host=div  block=sw_promotion_detail_discounts_card_add  [public]
 ```

@@ -152,6 +152,38 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         ]);
     });
 
+    /**
+     * An extension that declares a prop of the core component itself reads and watches its own prop, yet each read
+     * was reported as a use of the core prop.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('finds the members an extension declares itself, but not where it reads or watches them', () => {
+        const uses = usesOf(
+            'src/own-members.js',
+            [
+                "Shopware.Component.extend('acme-listing', 'sw-entity-listing', {",
+                '    props: { items: { type: Array } },',
+                "    inject: ['repositoryFactory'],",
+                '    computed: { total() { return this.items.length; } },',
+                "    watch: { items() { this.repositoryFactory.create('acme'); }, isLoading() {} },",
+                '    methods: { load() { return this.total + this.page; } },',
+                '});',
+            ].join('\n'),
+        );
+
+        expect(
+            uses.filter(({ kind }) => kind === 'member').map(({ via, name, line }) => `${via} ${name} ${line}`),
+        ).toEqual([
+            'declared items 2',
+            'declared repositoryFactory 3',
+            'declared total 4',
+            'declared isLoading 5',
+            'declared load 6',
+            'this page 6',
+        ]);
+    });
+
     /** @characterization */
     it('finds no member in a component the file registers itself', () => {
         const uses = usesOf(

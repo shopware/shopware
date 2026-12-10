@@ -745,6 +745,11 @@ The format of the files in `public-api/` can still change while the snapshot is 
 
 ## Storefront
 
+### Shared default address shown as one card in the address book
+
+When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.
+If your theme overrides the block `address_item_badge`, also render the billing badge when both `defaultShipping` and `defaultBilling` are set.
+
 ### Videos render their caption tracks
 
 Videos with linked caption files render one `<track kind="captions">` per caption, in the CMS video element and wherever `utilities/video.html.twig` is used.

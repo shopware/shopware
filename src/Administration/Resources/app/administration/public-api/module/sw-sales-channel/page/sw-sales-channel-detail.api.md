@@ -124,4 +124,12 @@ blocks
       sw_sales_channel_detail_header_headline
     sw_sales_channel_detail_language_switch
     sw_sales_channel_detail_sidebar
+
+position-ids
+  sw-sales-channel-detail  tabs  host=sw-tabs>mt-tabs  block=sw_sales_channel_detail_content_tabs  [until v6.8.0]
+  sw-sales-channel-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_sales_channel_detail_content_tabs  [until v6.8.0]
+  sw-sales-channel-detail  tabs  host=mt-tabs  block=sw_sales_channel_detail_content_mt_tabs  [from v6.8.0]
+
+data-sets
+  sw-sales-channel-detail__salesChannel  path=salesChannel
 ```

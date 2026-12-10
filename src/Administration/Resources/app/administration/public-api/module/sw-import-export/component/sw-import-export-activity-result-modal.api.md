@@ -65,4 +65,12 @@ blocks
           sw_import_export_activity_result_modal_info_mainEntity_list_update
           sw_import_export_activity_result_modal_info_mainEntity_list_update_error
           sw_import_export_activity_result_modal_info_mainEntity_list_update_skip
+
+position-ids
+  sw-import-export-activity-result-modal-log-info  card  host=mt-card  block=sw_import_export_activity_result_modal_info_log
+  sw-import-export-activity-result-modal-log-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_log
+  sw-import-export-activity-result-modal-log-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_log
+  sw-import-export-activity-result-modal-main-activity  card  host=mt-card  block=sw_import_export_activity_result_modal_info_mainEntity
+  sw-import-export-activity-result-modal-main-activity__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_mainEntity
+  sw-import-export-activity-result-modal-main-activity__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_mainEntity
 ```

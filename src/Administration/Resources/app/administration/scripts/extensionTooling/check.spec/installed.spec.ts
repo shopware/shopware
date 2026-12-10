@@ -146,4 +146,40 @@ describe('scripts/extensionTooling/check against the installed Administration', 
         expect(extensionReport(check, 'AcmeNote')).toMatch(/warning +Block acme_extra_note not found in sw-example-card/);
         expect(extensionReport(check, 'AcmeNote')).toContain('    Installed Administration: 1 use(s) not found or private.');
     }, 60000);
+
+    it('prints the hint on a private component unless the extension config hides the private hints', async () => {
+        writeFile(path.join(administrationRoot, 'src/module/sw-example/component/sw-example-card/index.js'), [
+            "import template from './sw-example-card.html.twig';",
+            '/** @private */',
+            'export default { template };',
+        ]);
+        writeOverride('AcmeLoud', ['{% block sw_example_card_body %}', '    {% parent %}', '{% endblock %}']);
+        writeOverride('AcmeQuiet', ['{% block sw_example_card_body %}', '    {% parent %}', '{% endblock %}']);
+        writeOverride('AcmeGone', ['{% block sw_example_card_gone %}', '    <p>Acme</p>', '{% endblock %}']);
+        ['AcmeQuiet', 'AcmeGone'].forEach((plugin) => {
+            const adminDir = path.join(projectRoot, `custom/plugins/${plugin}/src/Resources/app/administration`);
+            const factory = path.relative(adminDir, path.join(administrationRoot, 'extension-tooling/eslint.mjs'));
+
+            writeFile(path.join(adminDir, 'eslint.config.mjs'), [
+                `import { shopwareAdminExtension } from '${factory}';`,
+                'export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });',
+            ]);
+        });
+        writePluginsConfig(projectRoot, [
+            bundle('AcmeLoud'),
+            bundle('AcmeQuiet'),
+            bundle('AcmeGone'),
+        ]);
+
+        const check = await checkExtensions({ projectRoot, administrationRoot });
+
+        expect(check.exitCode).toBe(0);
+        expect(extensionReport(check, 'AcmeLoud')).toMatch(/warning +Private API, no compatibility promise: Component sw-example-card is private/);
+        expect(extensionReport(check, 'AcmeLoud')).toContain('    Installed Administration: 2 use(s) not found or private.');
+        expect(extensionReport(check, 'AcmeQuiet')).not.toContain(RULE);
+        expect(extensionReport(check, 'AcmeQuiet')).not.toContain('Installed Administration');
+        expect(extensionReport(check, 'AcmeGone')).not.toContain('is private');
+        expect(extensionReport(check, 'AcmeGone')).toMatch(/warning +Block sw_example_card_gone not found in sw-example-card/);
+        expect(extensionReport(check, 'AcmeGone')).toContain('    Installed Administration: 1 use(s) not found or private.');
+    }, 60000);
 });

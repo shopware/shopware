@@ -17,6 +17,7 @@ interface BlockSummary {
     name?: string;
     rules?: Record<string, string>;
     globals?: string[];
+    ruleOptions?: Record<string, unknown>;
 }
 
 const factoryUrl = pathToFileURL(path.resolve(__dirname, '../../extension-tooling/eslint.mjs')).href;
@@ -35,6 +36,7 @@ const variants = {
     vite8Off: { vite8DeprecationSeverity: 'off' },
     publicApiOff: { publicApiSeverity: 'off' },
     publicApiError: { publicApiSeverity: 'error' },
+    privateHintsOff: { publicApiPrivateHints: false },
 };
 
 const { shopwareAdminExtension } = await import(${JSON.stringify(factoryUrl)});
@@ -47,6 +49,13 @@ const summarize = (config) =>
               )
             : undefined,
         globals: block.languageOptions?.globals ? Object.keys(block.languageOptions.globals) : undefined,
+        ruleOptions: block.rules
+            ? Object.fromEntries(
+                  Object.entries(block.rules)
+                      .filter(([, entry]) => Array.isArray(entry))
+                      .map(([rule, entry]) => [rule, entry[1]]),
+              )
+            : undefined,
     }));
 const result = Object.fromEntries(
     Object.entries(variants).map(([key, options]) => [
@@ -135,6 +144,23 @@ describe('extension-tooling eslint factory host options', () => {
         expect(severityIn('defaults')).toBe('warn');
         expect(severityIn('publicApiOff')).toBe('off');
         expect(severityIn('publicApiError')).toBe('error');
+    });
+
+    it('keeps the private hints of the installed check by default and hides them with publicApiPrivateHints', () => {
+        const optionsIn = (variant: string) =>
+            variants[variant].find((block) => block.name === 'shopware/admin-extension/public-api')?.ruleOptions?.[
+                'sw-deprecation-rules/no-unknown-public-api'
+            ];
+
+        expect(optionsIn('defaults')).toEqual({ privateHints: true });
+        expect(optionsIn('privateHintsOff')).toEqual({ privateHints: false });
+        expect(
+            ruleSeverity(
+                variants.privateHintsOff,
+                'shopware/admin-extension/public-api',
+                'sw-deprecation-rules/no-unknown-public-api',
+            ),
+        ).toBe('warn');
     });
 
     it('follows the umbrella severity for the deprecated i18n syntax', () => {

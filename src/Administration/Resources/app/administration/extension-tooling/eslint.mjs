@@ -47,7 +47,12 @@ const vueParser = resolveVueParser();
  */
 function publicApiConfig(
     files,
-    { apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined, targetSeverity, severity = 'warn' },
+    {
+        apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined,
+        targetSeverity,
+        severity = 'warn',
+        privateHints = true,
+    },
 ) {
     const effectiveTargetSeverity = targetSeverity ?? (apiTarget ? 'warn' : 'off');
 
@@ -58,7 +63,7 @@ function publicApiConfig(
             'sw-deprecation-rules': swDeprecationRules,
         },
         rules: {
-            'sw-deprecation-rules/no-unknown-public-api': severity,
+            'sw-deprecation-rules/no-unknown-public-api': [severity, { privateHints }],
             'sw-deprecation-rules/no-removed-public-api':
                 effectiveTargetSeverity === 'off' ? 'off' : [effectiveTargetSeverity, { target: apiTarget }],
         },
@@ -93,6 +98,9 @@ function publicApiConfig(
  * - `publicApiSeverity`: severity of the check against the installed
  *   Administration (defaults to `warn`): blocks, `$super` calls and snippet
  *   keys it does not have, and uses of its private components and members.
+ * - `publicApiPrivateHints`: `false` hides the hints on private components
+ *   and members of that check and keeps its other findings (defaults to
+ *   `true`).
  * - `ignores`: additional global ignore patterns.
  *
  * Host options — the Administration's own config composes this factory too
@@ -122,6 +130,7 @@ export function shopwareAdminExtension(options = {}) {
         apiTarget,
         publicApiTargetSeverity,
         publicApiSeverity,
+        publicApiPrivateHints,
         ignores = [],
         deprecatedApiSeverity = internalApiSeverity,
         templateDeprecationSeverity = internalApiSeverity,
@@ -301,6 +310,7 @@ export function shopwareAdminExtension(options = {}) {
             apiTarget,
             targetSeverity: publicApiTargetSeverity,
             severity: publicApiSeverity,
+            privateHints: publicApiPrivateHints,
         }),
         // typescript-eslint types `.vue` SFCs only partially — without the Vue
         // language service the program falls back to `any` for some Vue surfaces

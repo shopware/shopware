@@ -1,0 +1,242 @@
+/**
+ * @sw-package framework
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { RuleTester } = require('eslint');
+const rule = require('./no-unknown-public-api');
+
+const element = (kind, extra = {}) => ({ kind, existsNow: true, isPrivate: false, inTarget: [], ...extra });
+const unit = (elements, extra = {}) => ({ isPrivate: false, existsNow: true, inTarget: [], elements, ...extra });
+
+const DATA = {
+    version: 1,
+    majorFlag: 'v6.8.0.0',
+    majorVersion: 'v6.8.0',
+    units: {
+        'component:sw-order-detail': unit({
+            sw_order_detail_content: [element('block')],
+            sw_order_detail_tabs_v2: [element('block', { existsNow: false })],
+            onSave: [element('method')],
+            loadOrder: [element('method', { isPrivate: true })],
+            isLoading: [element('data')],
+        }),
+        'component:sw-order-internal': unit(
+            { sw_order_internal_body: [element('block')], refresh: [element('method', { isPrivate: true })] },
+            { isPrivate: true },
+        ),
+    },
+    shared: {
+        snippet: {
+            'sw-order.title': element('snippet'),
+            'sw-order.newTitle': element('snippet', { existsNow: false }),
+        },
+        position: { 'sw-order-detail-base': element('position') },
+        dataset: {},
+    },
+};
+
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-unknown-public-api-'));
+const dataFile = path.join(directory, 'public-api.json');
+
+fs.writeFileSync(dataFile, JSON.stringify(DATA));
+fs.mkdirSync(path.join(directory, 'plugin/src/module/acme/snippet'), { recursive: true });
+fs.writeFileSync(path.join(directory, 'plugin/src/main.js'), "import './module/acme';\n");
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/module/acme/snippet/en-GB.json'),
+    JSON.stringify({ 'sw-order': { acme: { title: 'Acme' } } }),
+);
+
+const options = [{ dataFile }];
+const template = (body) => `<template>\n${body}\n</template>`;
+const ORDER_DETAIL = '/plugin/src/extension/sw-order-detail/sw-order-detail.html.twig';
+const PRIVATE_PREFIX = 'Private API, no compatibility promise: ';
+
+const scriptTester = new RuleTester({
+    languageOptions: { parser: require('@typescript-eslint/parser'), ecmaVersion: 2022, sourceType: 'module' },
+});
+const templateTester = new RuleTester({
+    languageOptions: { parser: require('vue-eslint-parser'), ecmaVersion: 2022 },
+});
+
+describe('no-unknown-public-api', () => {
+    afterAll(() => {
+        fs.rmSync(directory, { recursive: true, force: true });
+    });
+
+    scriptTester.run('no-unknown-public-api in scripts', rule, {
+        valid: [
+            {
+                name: '$super of a member the component has',
+                code: "Shopware.Component.override('sw-order-detail', { methods: { onSave() { return this.$super('onSave'); } } });",
+                options,
+            },
+            {
+                name: '$super in an override of a component the data does not know, such as one of another plugin',
+                code: "Shopware.Component.override('sw-acme-card', { methods: { onSave() { return this.$super('onSave'); } } });",
+                options,
+            },
+            {
+                name: 'an override of a component the data does not know',
+                code: "Shopware.Component.override('sw-acme-card', {});",
+                options,
+            },
+            {
+                name: 'a public member of a public component',
+                code: "Shopware.Component.override('sw-order-detail', { methods: { a() { return this.onSave(); } } });",
+                options,
+            },
+            {
+                name: 'a snippet key that only the major state has',
+                code: "const key = 'sw-order.newTitle';",
+                options,
+            },
+            {
+                name: 'a snippet key in a namespace of the plugin',
+                code: "const key = 'acme-order.title';",
+                options,
+            },
+            {
+                name: 'a snippet key in a namespace of the core that the extension defines itself, or a group of them',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const keys = ['sw-order.acme.title', 'sw-order.acme'];",
+                options,
+            },
+            {
+                name: 'a string in a core namespace that is no snippet key',
+                code: "const values = ['sw-order', 'sw-order.', 'sw-order is open'];",
+                options,
+            },
+            {
+                name: 'a key in a template literal with expressions',
+                code: 'const key = `sw-order.${name}.label`;',
+                options,
+            },
+            {
+                name: 'a position identifier',
+                code: "const position = 'sw-order-detail-base';",
+                options,
+            },
+            {
+                name: 'nothing without a data file',
+                code: "Shopware.Component.override('sw-order-internal', { methods: { a() { this.$super('gone'); } } });",
+                options: [{ dataFile: path.join(directory, 'missing.json') }],
+            },
+        ],
+        invalid: [
+            {
+                name: '$super of a name the component does not have',
+                code: "Shopware.Component.override('sw-order-detail', { methods: { onCancel() { return this.$super('onCancel'); } } });",
+                options,
+                errors: [{ message: "$super('onCancel'): onCancel not found in sw-order-detail." }],
+            },
+            {
+                name: '$super of a name the component only has as data',
+                code: "Shopware.Component.override('sw-order-detail', { computed: { isLoading() { return this.$super('isLoading'); } } });",
+                options,
+                errors: [{ message: "$super('isLoading'): isLoading not found in sw-order-detail." }],
+            },
+            {
+                name: 'a snippet key in a namespace of the core that no state has',
+                code: "const key = this.$tc('sw-order.legacyTitle');",
+                options,
+                errors: [{ message: 'Snippet key sw-order.legacyTitle not found in the Administration.' }],
+            },
+            {
+                name: 'a snippet key in a namespace of the core that the extension does not define',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const key = 'sw-order.acme.subtitle';",
+                options,
+                errors: [{ message: 'Snippet key sw-order.acme.subtitle not found in the Administration.' }],
+            },
+            {
+                name: 'the override of a private component, once per file',
+                code: [
+                    "Shopware.Component.override('sw-order-internal', {});",
+                    "Shopware.Component.override('sw-order-internal', {});",
+                ].join('\n'),
+                options,
+                errors: [{ message: `${PRIVATE_PREFIX}Component sw-order-internal is private.`, line: 1 }],
+            },
+            {
+                name: 'a private member of a public component, per use',
+                code: [
+                    "Shopware.Component.override('sw-order-detail', {",
+                    '    methods: { loadOrder() { return this.$super(\'loadOrder\'); }, a() { return this.loadOrder(); } },',
+                    '});',
+                ].join('\n'),
+                options,
+                errors: [
+                    { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 16 },
+                    { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 49 },
+                    { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 79 },
+                ],
+            },
+            {
+                name: 'a member of a private component only through the hint on the override',
+                code: "Shopware.Component.override('sw-order-internal', { methods: { refresh() { return this.refresh(); } } });",
+                options,
+                errors: [{ message: `${PRIVATE_PREFIX}Component sw-order-internal is private.` }],
+            },
+        ],
+    });
+
+    templateTester.run('no-unknown-public-api in templates', rule, {
+        valid: [
+            {
+                name: 'a block the component has',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_content %}{% endblock %}'),
+                options,
+            },
+            {
+                name: 'a block that only the major state has',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_tabs_v2 %}{% endblock %}'),
+                options,
+            },
+            {
+                name: 'a block the plugin adds inside an overridden one',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_content %}{% block acme_order_note %}{% endblock %}{% endblock %}'),
+                options,
+            },
+            {
+                name: 'a block of a component the data does not know, such as one of another plugin',
+                filename: '/plugin/src/extension/sw-acme-card/sw-acme-card.html.twig',
+                code: template('{% block sw_acme_card_body %}{% endblock %}'),
+                options,
+            },
+            {
+                name: 'a block of a template without known component',
+                filename: '/plugin/src/acme/acme-card.html.twig',
+                code: template('{% block sw_order_detail_gone %}{% endblock %}'),
+                options,
+            },
+            {
+                name: 'a snippet key the core has, in a template',
+                filename: ORDER_DETAIL,
+                code: template("{% block sw_order_detail_content %}{{ $tc('sw-order.title') }}{% endblock %}"),
+                options,
+            },
+        ],
+        invalid: [
+            {
+                name: 'a block that no state of the component has',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_gone %}{% endblock %}'),
+                options,
+                errors: [{ message: 'Block sw_order_detail_gone not found in sw-order-detail.' }],
+            },
+            {
+                name: 'a private member of a public component in a template',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_content %}{{ loadOrder() }}{% endblock %}'),
+                options,
+                errors: [{ message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.` }],
+            },
+        ],
+    });
+});

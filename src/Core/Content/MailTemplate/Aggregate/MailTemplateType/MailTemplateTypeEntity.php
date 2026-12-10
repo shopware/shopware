@@ -7,6 +7,8 @@ use Shopware\Core\Content\MailTemplate\MailTemplateCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
@@ -19,7 +21,7 @@ class MailTemplateTypeEntity extends Entity
     use EntityCustomFieldsTrait;
     use EntityIdTrait;
 
-    protected string $name;
+    protected ?string $name = null;
 
     protected string $technicalName;
 
@@ -39,11 +41,13 @@ class MailTemplateTypeEntity extends Entity
      */
     protected ?array $templateData = null;
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getName(): string
     {
-        return $this->name;
+        return $this->name ?? '';
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'name', newType: '?string')]
     public function setName(string $name): void
     {
         $this->name = $name;

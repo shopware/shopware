@@ -141,6 +141,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(EntityDefinitionQueryHelper::class),
             service(CustomFieldService::class),
             service(AbstractKeyValueStorage::class),
+            param('elasticsearch.search.precision_threshold'),
         ]);
 
     $services->set(ElasticsearchHelper::class)

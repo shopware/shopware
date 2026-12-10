@@ -87,7 +87,7 @@ class CreateMigrationCommandTest extends TestCase
         $migrationFileRenderer
             ->expects($fileRendererInvocation)
             ->method('render')
-            ->willReturnCallback(static function (string $namespace, string $className) use ($expectedNamespaces, $expectedClassNames, $fileRendererInvocation) {
+            ->willReturnCallback(static function (string $namespace, string $className) use ($expectedNamespaces, $expectedClassNames, $fileRendererInvocation): string {
                 static::assertSame($expectedNamespaces[$fileRendererInvocation->numberOfInvocations() - 1], $namespace);
                 static::assertSame($expectedClassNames[$fileRendererInvocation->numberOfInvocations() - 1], $className);
 

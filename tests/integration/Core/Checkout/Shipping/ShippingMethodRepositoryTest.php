@@ -4,12 +4,14 @@ namespace Shopware\Tests\Integration\Core\Checkout\Shipping;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
+use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\Test\Assert\WriteViolations;
@@ -23,7 +25,8 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 #[Package('checkout')]
 class ShippingMethodRepositoryTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     /**
      * @var EntityRepository<ShippingMethodCollection>
@@ -60,6 +63,7 @@ class ShippingMethodRepositoryTest extends TestCase
         static::assertNotNull($rule->getAvailabilityRule());
 
         static::assertSame($this->shippingMethodId, $rule->getId());
+        static::assertSame(ShippingMethodEntity::TAX_TYPE_AUTO, $rule->getTaxType());
         static::assertSame($this->ruleId, $rule->getAvailabilityRule()->getId());
         static::assertSame($this->ruleId, $rule->getAvailabilityRuleId());
     }
@@ -154,7 +158,7 @@ class ShippingMethodRepositoryTest extends TestCase
     }
 
     /**
-     * @return array<array{id: string, bindShippingfree: bool, name: string, technicalName: string, tax_type: null, availabilityRule: array<string, mixed>, deliveryTime: DeliveryTimeData}>
+     * @return array<array{id: string, bindShippingfree: bool, name: string, technicalName: string, availabilityRule: array<string, mixed>, deliveryTime: DeliveryTimeData}>
      */
     private function createShippingMethodDummyArray(): array
     {
@@ -164,7 +168,6 @@ class ShippingMethodRepositoryTest extends TestCase
                 'bindShippingfree' => false,
                 'name' => 'test',
                 'technicalName' => 'shipping_test',
-                'tax_type' => null,
                 'availabilityRule' => [
                     'id' => $this->ruleId,
                     'name' => 'asd',

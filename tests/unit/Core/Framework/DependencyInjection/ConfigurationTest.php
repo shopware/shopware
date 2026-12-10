@@ -66,6 +66,23 @@ class ConfigurationTest extends TestCase
         static::assertSame([...$coreIgnoredTables, 'custom_log'], $config['dal']['validation']['ignored_tables']);
     }
 
+    public function testNoSystemCheckIsDisabledByDefault(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), []);
+
+        static::assertSame([], $config['system_check']['disabled']);
+    }
+
+    public function testDisabledSystemChecksAreMergedAcrossConfigs(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['system_check' => ['disabled' => []]],
+            ['system_check' => ['disabled' => ['ShopId']]],
+        ]);
+
+        static::assertSame(['ShopId'], $config['system_check']['disabled']);
+    }
+
     public function testUserRecoveryIsEnabledByDefaultAndCanBeDisabled(): void
     {
         $config = (new Processor())->processConfiguration(new Configuration(), [['api' => []]]);

@@ -20,6 +20,7 @@ class SystemChecker
 {
     /**
      * @param iterable<int, BaseCheck> $checks
+     * @param list<string> $disabledChecks
      *
      * @internal
      */
@@ -28,11 +29,12 @@ class SystemChecker
         private readonly SystemCheckResultStorage $resultStorage,
         private readonly MessageBusInterface $messageBus,
         private readonly ClockInterface $clock,
+        private readonly array $disabledChecks = [],
     ) {
     }
 
     /**
-     * The checks with the given names, or all checks without names.
+     * The checks with the given names, or all checks without names. Disabled checks are left out.
      *
      * @param list<string>|null $names
      *
@@ -42,7 +44,8 @@ class SystemChecker
     {
         return array_values(array_filter(
             [...$this->checks],
-            static fn (BaseCheck $check) => $names === null || \in_array($check->name(), $names, true),
+            fn (BaseCheck $check) => !\in_array($check->name(), $this->disabledChecks, true)
+                && ($names === null || \in_array($check->name(), $names, true)),
         ));
     }
 
@@ -56,10 +59,8 @@ class SystemChecker
      */
     public function latestResults(?array $names = null): array
     {
-        $results = $this->resultStorage->all();
-        if ($names !== null) {
-            $results = array_intersect_key($results, array_flip($names));
-        }
+        $checkNames = array_map(static fn (BaseCheck $check) => $check->name(), $this->checks($names));
+        $results = array_intersect_key($this->resultStorage->all(), array_flip($checkNames));
 
         [$webChecks] = $this->groupByPermissionToRun([SystemCheckExecutionContext::WEB], $names);
         foreach ($this->runChecksByCategory($this->groupByCategory($webChecks)) as $result) {
@@ -211,11 +212,7 @@ class SystemChecker
     {
         $allowedChecks = [];
         $disallowedChecks = [];
-        foreach ($this->checks as $check) {
-            if ($names !== null && !\in_array($check->name(), $names, true)) {
-                continue;
-            }
-
+        foreach ($this->checks($names) as $check) {
             if ($this->allowedToRunInAny($check, $contexts)) {
                 $allowedChecks[] = $check;
             } else {

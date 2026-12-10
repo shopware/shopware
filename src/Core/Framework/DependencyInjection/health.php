@@ -10,6 +10,7 @@ use Shopware\Core\Framework\SystemCheck\SystemChecker;
 use Shopware\Core\Framework\SystemCheck\SystemCheckResultStorage;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
@@ -35,6 +36,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemCheckResultStorage::class),
             service('messenger.default_bus'),
             service(ClockInterface::class),
+            param('shopware.system_check.disabled'),
         ]);
 
     $services->set(RunSystemChecksHandler::class)

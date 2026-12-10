@@ -127,6 +127,11 @@ blocks
           sw_settings_language_list_smart_bar_header_amount  [deprecated tag:v6.8.0]
           sw_settings_language_list_smart_bar_header_title_text
 
+position-ids
+  sw-settings-language-list  card  host=mt-card  block=sw_settings_language_list_content
+  sw-settings-language-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_list_content
+  sw-settings-language-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_list_content
+
 refs
   languageGrid  -> sw-entity-listing  block=sw_settings_language_list_content
 ```

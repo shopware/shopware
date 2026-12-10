@@ -13,14 +13,16 @@
         {% set streetAutocomplete = 'billing address-line1' %}
     {% endif %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
-        label: 'address.streetLabel'|trans|sw_sanitize,
-        id: idPrefix ~ prefix ~ '-AddressStreet',
-        name: prefix ~ '[street]',
-        value: data.get('street'),
-        autocomplete: streetAutocomplete,
-        violationPath: violationPath,
-        validationRules: 'required',
-        additionalClass: additionalClass ?? 'col-md-6',
-    } %}
+    {% block component_address_field_street_input %}
+        {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
+            label: 'address.streetLabel'|trans|sw_sanitize,
+            id: idPrefix ~ prefix ~ '-AddressStreet',
+            name: prefix ~ '[street]',
+            value: data.get('street'),
+            autocomplete: streetAutocomplete,
+            violationPath: violationPath,
+            validationRules: 'required',
+            additionalClass: additionalClass ?? 'col-md-6',
+        } %}
+    {% endblock %}
 {% endblock %}

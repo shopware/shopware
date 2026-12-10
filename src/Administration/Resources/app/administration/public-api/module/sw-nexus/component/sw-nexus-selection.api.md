@@ -15,4 +15,7 @@ props
 
 data
   ids: any  [private]
+
+data-sets
+  sw-nexus-selection__ids  path=ids  [public]
 ```

@@ -278,6 +278,23 @@ class RegisterRouteTest extends TestCase
         }
     }
 
+    public function testRegistrationIsNotBoundByBoundGuestAccount(): void
+    {
+        $this->createBoundCustomer($this->ids->get('sales-channel'), $this->getRegistrationData()['email'], true, true);
+
+        static::getContainer()->get(SystemConfigService::class)->set('core.systemWideLoginRegistration.isCustomerBoundToSalesChannel', false);
+
+        $this->browser->request('POST', '/store-api/account/register', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($this->getRegistrationData(), \JSON_THROW_ON_ERROR));
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame('customer', $response['apiAlias']);
+
+        $customer = $this->customerRepository->search(new Criteria([$response['id']]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(CustomerEntity::class, $customer);
+        static::assertNull($customer->getBoundSalesChannelId());
+    }
+
     public function testRegistrationWithGivenToken(): void
     {
         $this->browser
@@ -1869,7 +1886,7 @@ class RegisterRouteTest extends TestCase
         ];
     }
 
-    private function createBoundCustomer(string $salesChannelId, string $email, bool $boundSalesChannel = false): string
+    private function createBoundCustomer(string $salesChannelId, string $email, bool $boundSalesChannel = false, bool $guest = false): string
     {
         $customerId = Uuid::randomHex();
         $addressId = Uuid::randomHex();
@@ -1886,6 +1903,7 @@ class RegisterRouteTest extends TestCase
             'groupId' => TestDefaults::FALLBACK_CUSTOMER_GROUP,
             'salesChannelId' => $salesChannelId,
             'boundSalesChannelId' => $boundSalesChannel ? $salesChannelId : null,
+            'guest' => $guest,
             'defaultBillingAddressId' => $addressId,
             'defaultShippingAddressId' => $addressId,
             'addresses' => [

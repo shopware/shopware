@@ -103,4 +103,18 @@ blocks
 
 crossings
   v-if  sw_settings_language_detail_sales_channels_assigned -> sw_settings_language_detail_sales_channels_empty
+
+position-ids
+  sw-settings-language-detail-content  card  host=mt-card  block=sw_settings_language_detail_content_card
+  sw-settings-language-detail-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_content_card
+  sw-settings-language-detail-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_content_card
+  sw-settings-language-detail-custom-field-sets  card  host=mt-card  block=sw_settings_language_detail_custom_field_sets
+  sw-settings-language-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_custom_field_sets
+  sw-settings-language-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_custom_field_sets
+  sw-settings-language-detail-sales-channels  card  host=mt-card  block=sw_settings_language_detail_sales_channels
+  sw-settings-language-detail-sales-channels__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_sales_channels
+  sw-settings-language-detail-sales-channels__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_sales_channels
+  sw-settings-language-detail-snippet-updates  card  host=mt-card  block=sw_settings_language_detail_snippet_updates
+  sw-settings-language-detail-snippet-updates__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_snippet_updates
+  sw-settings-language-detail-snippet-updates__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_language_detail_snippet_updates
 ```

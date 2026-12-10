@@ -2,9 +2,6 @@
  * @sw-package framework
  */
 
-import positionIdentifiers from './position-identifiers.json';
-import dataSetIds from './data-sets.json';
-
 const missingTests = [
     'src/app/adapter/view/sw-vue-devtools.ts',
     'src/app/component/media/sw-media-add-thumbnail-form/index.js',
@@ -71,7 +68,6 @@ const missingTests = [
     'src/app/component/structure/sw-hidden-iframes/index.js',
     'src/app/component/structure/sw-inheritance-warning/index.js',
     'src/app/component/structure/sw-modals-renderer/index.ts',
-    'src/app/component/structure/sw-sales-channel-config/index.js',
     'src/app/component/structure/sw-sales-channel-switch/index.js',
     'src/app/component/structure/sw-search-more-results/index.js',
     'src/app/component/tree/sw-tree/fixtures/treeItems.js',
@@ -87,7 +83,6 @@ const missingTests = [
     'src/app/component/utils/sw-step-item/index.js',
     'src/app/component/utils/sw-text-preview/index.js',
     'src/app/component/utils/sw-upload-listener/index.js',
-    'src/app/component/utils/sw-verify-user-modal/index.js',
     'src/app/component/utils/sw-vnode-renderer/index.js',
     'src/app/component/wizard/sw-wizard-dot-navigation/index.js',
     'src/app/component/wizard/sw-wizard-page/index.js',
@@ -500,4 +495,4 @@ const missingTests = [
 /**
  * @private
  */
-export { missingTests, positionIdentifiers, dataSetIds };
+export { missingTests };

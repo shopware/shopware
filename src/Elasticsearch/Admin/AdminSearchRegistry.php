@@ -220,7 +220,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
      */
     public function getIndexers(): iterable
     {
-        return $this->indexer;
+        return $this->getIndexersArray();
     }
 
     public function getIndexer(string $name): AbstractAdminIndexer
@@ -243,7 +243,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
 
     public function updateMappings(): void
     {
-        foreach ($this->indexer as $indexer) {
+        foreach ($this->getIndexersArray() as $indexer) {
             $mapping = $this->buildMapping($indexer);
 
             $this->client->indices()->putMapping([
@@ -260,7 +260,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             return false;
         }
 
-        foreach ($this->indexer as $indexer) {
+        foreach ($this->getIndexersArray() as $indexer) {
             $ids = $event->getPrimaryKeys($indexer->getEntity());
 
             if ($ids !== []) {
@@ -370,7 +370,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
     {
         $indexTasks = [];
         $entities = [];
-        foreach ($this->indexer as $indexer) {
+        foreach ($this->getIndexersArray() as $indexer) {
             $alias = $this->adminEsHelper->getIndex($indexer->getName());
 
             if (AliasLookup::exists($this->client, $alias)) {
@@ -526,14 +526,12 @@ class AdminSearchRegistry implements EventSubscriberInterface
      */
     private function getIndexersArray(): array
     {
-        if ($this->indexers !== null) {
-            return $this->indexers;
+        if ($this->indexers === null) {
+            $this->indexers = $this->indexer instanceof \Traversable
+                ? iterator_to_array($this->indexer)
+                : $this->indexer;
         }
 
-        $this->indexers = $this->indexer instanceof \Traversable
-            ? iterator_to_array($this->indexer)
-            : $this->indexer;
-
-        return $this->indexers;
+        return array_filter($this->indexers, static fn (AbstractAdminIndexer $indexer): bool => $indexer->isEnabled());
     }
 }

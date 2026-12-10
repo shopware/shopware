@@ -117,6 +117,11 @@ describe('no-unknown-public-api', () => {
                 options,
             },
             {
+                name: 'a field path in a Criteria call',
+                code: "criteria.addFilter(Shopware.Data.Criteria.equals('sw-order.code', code), Criteria.sort(`sw-order.name`));",
+                options,
+            },
+            {
                 name: 'the prefix of a key built at runtime',
                 code: "const label = this.$tc('sw-order.missing.label' + this.suffix);",
                 options,
@@ -235,6 +240,12 @@ describe('no-unknown-public-api', () => {
                 options,
             },
             {
+                name: 'the value of a static data attribute',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_content %}<a data-analytics-id="sw-order.open-link"></a>{% endblock %}'),
+                options,
+            },
+            {
                 name: 'a snippet key the core has, in a template',
                 filename: ORDER_DETAIL,
                 code: template("{% block sw_order_detail_content %}{{ $tc('sw-order.title') }}{% endblock %}"),
@@ -248,6 +259,13 @@ describe('no-unknown-public-api', () => {
                 code: template('{% block sw_order_detail_gone %}{% endblock %}'),
                 options,
                 errors: [{ message: 'Block sw_order_detail_gone not found in sw-order-detail.' }],
+            },
+            {
+                name: 'a snippet key the core lacks, in a static attribute of a component',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_content %}<acme-option label="sw-order.legacyTitle" />{% endblock %}'),
+                options,
+                errors: [{ message: 'Snippet key sw-order.legacyTitle not found in the Administration.' }],
             },
             {
                 name: 'a private member of a public component in a template',

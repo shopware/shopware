@@ -301,6 +301,14 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         ]);
     });
 
+    it('finds no field path of a Criteria call and no value of a static data attribute', () => {
+        const scriptUses = usesOf('src/strings.js', "Shopware.Data.Criteria.equals('locale.code', code); this.$tc('locale.title');");
+        const templateUses = usesOf('src/acme/acme.html.twig', '<template><a data-analytics-id="sw-order.open" label="sw-order.title"></a></template>');
+
+        expect(scriptUses).toEqual([{ kind: 'literal', units: [], name: 'locale.title', via: 'literal', line: 1 }]);
+        expect(templateUses).toEqual([{ kind: 'literal', units: [], name: 'sw-order.title', via: 'literal', line: 1 }]);
+    });
+
     it('finds no string that is an operand of +, which only starts or ends the name', () => {
         expect(usesOf('src/strings.js', "const key = 'sw-order.list.' + name; const end = prefix + `sw-order.title`;")).toEqual([]);
     });

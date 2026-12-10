@@ -9,7 +9,7 @@
 
 const { reportTodo } = require('./upgrade-helpers/todo-comment');
 const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
-const { defineStringVisitors, isWholeString } = require('./upgrade-helpers/string-literals');
+const { canBeKey, defineStringVisitors } = require('./upgrade-helpers/string-literals');
 const { locOf } = require('./upgrade-helpers/twig-interpolations');
 const { renamed: RENAMED, removed: REMOVED } = require('./no-removed-snippet-keys.data');
 
@@ -33,7 +33,7 @@ module.exports = {
         const seen = new Set();
 
         return defineStringVisitors(context, (node, value, scope) => {
-            if (!isWholeString(node)) {
+            if (!canBeKey(node)) {
                 return;
             }
 

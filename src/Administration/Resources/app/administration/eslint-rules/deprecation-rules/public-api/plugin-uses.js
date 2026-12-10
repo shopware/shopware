@@ -30,7 +30,7 @@ const {
     thisMemberName,
 } = require('../upgrade-helpers/member-usage');
 const { findOverrides, findOwnComponents, targetAt } = require('../upgrade-helpers/override-target');
-const { defineStringVisitors, isWholeString } = require('../upgrade-helpers/string-literals');
+const { canBeKey, defineStringVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
 const { locOf, twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
@@ -258,7 +258,7 @@ function definePluginUses(context, onUse) {
         }
     };
     const literal = (node, value, scope) => {
-        if (!isWholeString(node)) {
+        if (!canBeKey(node)) {
             return;
         }
 

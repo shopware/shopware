@@ -25,6 +25,7 @@
 
             <file>src/Administration/Events/PreResetExcludedSearchTermEvent.php</file>
             <file>src/Core/Content/Resources/config/routes_test.php</file>
+            <file>src/Core/Framework/Util/TimeUnit.php</file>
 
             <directory suffix=".php">src/Core/Content/Cms/DataResolver/ResolverContext/</directory>
             <directory suffix=".php">src/Core/Content/Cms/Extension/</directory>

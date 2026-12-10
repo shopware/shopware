@@ -27,6 +27,9 @@ class StorefrontExtension extends Extension
         $this->registerThemeServiceAliases($config['theme'], $container);
     }
 
+    /**
+     * @param array<array-key, mixed> $options
+     */
     private function addConfig(ContainerBuilder $container, string $alias, array $options): void
     {
         foreach ($options as $key => $option) {

@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Store\Search;
 
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Store\StoreException;
 use Shopware\Core\Framework\Struct\Struct;
 
 /**
@@ -20,7 +21,7 @@ abstract class FilterStruct extends Struct
      */
     public static function fromArray(array $data): FilterStruct
     {
-        $type = $data['type'];
+        $type = $data['type'] ?? null;
 
         if ($type === 'multi') {
             return MultiFilterStruct::fromArray($data);
@@ -30,7 +31,7 @@ abstract class FilterStruct extends Struct
             return EqualsFilterStruct::fromArray($data);
         }
 
-        throw new \InvalidArgumentException('Type ' . $type . ' not allowed');
+        throw StoreException::invalidFilterType($type);
     }
 
     /**

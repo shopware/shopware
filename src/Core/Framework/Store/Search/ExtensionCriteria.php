@@ -145,6 +145,9 @@ class ExtensionCriteria extends Struct
         return $this->orderSequence;
     }
 
+    /**
+     * @param array<string, mixed> $filter
+     */
     public function addFilter(array $filter): void
     {
         $this->filter[] = FilterStruct::fromArray($filter);

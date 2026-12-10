@@ -64,6 +64,11 @@ blocks
         sw_settings_customer_group_list_smart_bar_header_amount
         sw_settings_customer_group_list_smart_bar_header_title_text
 
+position-ids
+  sw-settings-customer-group-list  card  host=mt-card  block=sw_settings_customer_group_list_card_content
+  sw-settings-customer-group-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_list_card_content
+  sw-settings-customer-group-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_list_card_content
+
 refs
   listing  -> sw-entity-listing  block=sw_settings_customer_group_list_grid
 ```

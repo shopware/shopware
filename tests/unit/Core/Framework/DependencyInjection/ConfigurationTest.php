@@ -17,6 +17,7 @@ use Symfony\Component\Config\Definition\Builder\StringNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\VariableNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * @internal
@@ -31,6 +32,38 @@ class ConfigurationTest extends TestCase
         $tree = $configuration->getConfigTreeBuilder();
 
         static::assertSame('shopware', $tree->buildTree()->getName());
+    }
+
+    public function testDalValidationIgnoresNoTablesByDefault(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => []]]);
+
+        static::assertSame([], $config['dal']['validation']['ignored_tables']);
+    }
+
+    public function testDalValidationIgnoredTablesAreMergedAcrossConfigs(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['dal' => ['validation' => ['ignored_tables' => []]]],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_log']]]],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_sync_state']]]],
+        ]);
+
+        static::assertSame(['custom_log', 'custom_sync_state'], $config['dal']['validation']['ignored_tables']);
+    }
+
+    public function testProjectIgnoredTablesAreAddedToTheCoreIgnoredTables(): void
+    {
+        $coreConfig = Yaml::parseFile(__DIR__ . '/../../../../../src/Core/Framework/Resources/config/packages/shopware.yaml')['shopware'];
+        $coreIgnoredTables = $coreConfig['dal']['validation']['ignored_tables'];
+
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['dal' => $coreConfig['dal']],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_log']]]],
+        ]);
+
+        static::assertContains('migration', $coreIgnoredTables);
+        static::assertSame([...$coreIgnoredTables, 'custom_log'], $config['dal']['validation']['ignored_tables']);
     }
 
     public function testUserRecoveryIsEnabledByDefaultAndCanBeDisabled(): void

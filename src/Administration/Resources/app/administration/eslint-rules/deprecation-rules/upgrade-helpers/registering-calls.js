@@ -192,24 +192,30 @@ function registeredAs(filename) {
 }
 
 /**
- * Who the file belongs to by the calls that register it lazily: `{ targets: [<component>, …], ownComponent: false }`
- * for overrides or extensions, `{ targets: [], ownComponent: true }` for a component of the extension, `null`
- * without such a call.
+ * Who a file or template belongs to by the calls that register it: `{ targets: [<component>, …],
+ * ownComponent: false }` for overrides or extensions, `{ targets: [], ownComponent: true }` for a component of the
+ * extension, `null` without such a call.
  */
-function lazyOwner(filename) {
-    const registrations = registeredAs(filename);
-
-    if (registrations.length === 0) {
+function ownerOfCalls(calls) {
+    if (calls.length === 0) {
         return null;
     }
 
-    const targets = registrations.filter(({ method }) => method !== 'register').map(({ target }) => target);
+    const targets = calls.filter(({ method }) => method !== 'register').map(({ target }) => target);
 
     return { targets: [...new Set(targets)], ownComponent: targets.length === 0 };
+}
+
+/**
+ * Who the file belongs to by the calls that register it lazily, see `ownerOfCalls`.
+ */
+function lazyOwner(filename) {
+    return ownerOfCalls(registeredAs(filename));
 }
 
 module.exports = {
     readScripts,
     componentCalls,
+    ownerOfCalls,
     lazyOwner,
 };

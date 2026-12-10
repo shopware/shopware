@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const { isTwigFile } = require('./todo-comment');
 const { fileTargets } = require('./override-target');
-const { componentCalls, lazyOwner, readScripts } = require('./registering-calls');
+const { componentCalls, lazyOwner, ownerOfCalls, readScripts } = require('./registering-calls');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 
@@ -112,15 +112,7 @@ function callsWithTemplate({ source, importedAs }) {
  * options that reach the call from another file.
  */
 function ownerByCall(scripts) {
-    const calls = scripts.flatMap(callsWithTemplate);
-
-    if (calls.length === 0) {
-        return null;
-    }
-
-    const targets = calls.filter(({ method }) => method !== 'register').map(({ target }) => target);
-
-    return { targets: [...new Set(targets)], ownComponent: targets.length === 0 };
+    return ownerOfCalls(scripts.flatMap(callsWithTemplate));
 }
 
 function templateNames(filename) {

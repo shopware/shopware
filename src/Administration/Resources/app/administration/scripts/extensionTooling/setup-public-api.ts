@@ -19,8 +19,7 @@ import { currentSnapshotOptions } from '../generate-public-api/source/checkout';
 import { readSourceTree } from '../generate-public-api/source/source-tree';
 import type { BundleSources } from '../generate-public-api/source/source-tree';
 import {
-    canonicalizePath,
-    isWithin,
+    bundleAdministrationSource,
     pluginsConfigPath,
     readBundleConfig,
     relativePosix,
@@ -48,22 +47,15 @@ function removeStaleData(context: GeneratorContext, filePath: string): void {
 
 const STOREFRONT = 'storefront';
 
-/**
- * The Administration sources of the Storefront bundle that `var/plugins.json` lists, when the project has them.
- * Like the discovery of extensions, it reads nothing outside the project.
- */
+/** The Administration sources of the Storefront bundle that `var/plugins.json` lists, when the project has them. */
 function storefrontSources(projectRoot: string): BundleSources[] {
     const bundleDumpPath = pluginsConfigPath(projectRoot);
     const bundle = fs.existsSync(bundleDumpPath)
         ? readBundleConfig(bundleDumpPath).find(({ technicalName }) => technicalName === STOREFRONT)
         : undefined;
-    const sourcePath = bundle?.administration?.path ? path.resolve(projectRoot, bundle.basePath, bundle.administration.path) : null;
-    const isReadable =
-        sourcePath !== null &&
-        fs.existsSync(sourcePath) &&
-        isWithin(canonicalizePath(sourcePath), canonicalizePath(projectRoot));
+    const source = bundle === undefined ? null : bundleAdministrationSource(projectRoot, bundle);
 
-    return isReadable ? [{ name: 'Storefront', sourcePath }] : [];
+    return source === null ? [] : [{ name: 'Storefront', sourcePath: source.sourcePath }];
 }
 
 /**
@@ -77,7 +69,10 @@ export function writePublicApiData(context: GeneratorContext): PublicApiTarget |
 
     try {
         data = lookupDataOf(
-            buildModel(readSourceTree(context.administrationRoot, storefrontSources(context.projectRoot)), currentSnapshotOptions()),
+            buildModel(
+                readSourceTree(context.administrationRoot, storefrontSources(context.projectRoot)),
+                currentSnapshotOptions(),
+            ),
         );
     } catch (error) {
         warn(

@@ -10,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import {
     SHIM_DIR_NAME,
+    bundleAdministrationSource,
     canonicalizePath,
     findExtensionRoot,
     findNearestConfig,
@@ -52,31 +53,13 @@ export function discoverProjectsFromBundles(
     const groups = new Map<string, ProjectGroup>();
 
     for (const bundle of bundles) {
-        const administrationPath = bundle.administration?.path;
+        const source = bundleAdministrationSource(projectRoot, bundle);
 
-        if (!administrationPath) {
+        if (source === null || source.sourcePath === administrationSourcePath) {
             continue;
         }
 
-        const bundleBasePath = path.isAbsolute(bundle.basePath)
-            ? path.normalize(bundle.basePath)
-            : path.resolve(projectRoot, bundle.basePath);
-        const sourcePath = path.resolve(bundleBasePath, administrationPath);
-
-        // var/plugins.json is only semi-trusted (it mirrors installed plugin
-        // composer data). An absolute or `../`-traversing basePath must not let
-        // the checker read, type-check, lint, or print files outside the
-        // project — clamp discovery to the project root. Canonicalize both
-        // sides so a symlinked project root (e.g. macOS /var → /private/var)
-        // does not reject legitimate in-project targets.
-        if (
-            !fs.existsSync(sourcePath) ||
-            sourcePath === administrationSourcePath ||
-            !isWithin(canonicalizePath(sourcePath), canonicalizePath(projectRoot))
-        ) {
-            continue;
-        }
-
+        const { bundleBasePath, sourcePath } = source;
         const extensionRoot = findExtensionRoot(projectRoot, bundleBasePath);
         const group = groups.get(extensionRoot) ?? {
             extensionRoot,

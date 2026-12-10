@@ -336,6 +336,8 @@ Test orders leave stock and product sales untouched.
 Extensions that change stock or sales themselves, for example on `CheckoutOrderPlacedEvent`, should skip orders with `isTest`.
 Test orders don't count as promotion redemptions.
 Extensions that count redemptions themselves should skip orders with `isTest`.
+Test orders are left out of a customer's `orderCount`, `orderTotalAmount` and `lastOrderDate`, the dashboard statistics, the order telemetry metrics and the usage data.
+Extensions that keep their own order statistics should skip orders with `isTest`.
 
 ### Cache values are read in the format they were written
 

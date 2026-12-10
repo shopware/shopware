@@ -15,7 +15,7 @@ below).
 | `admin-types.d.ts` | The one type surface: imports the live `global.types.ts`, the generated `entity-schema-definition.d.ts`, `html-shim.d.ts`, and `shopware-virtual-modules.d.ts`. Injected into every extension program via `files`. |
 | `eslint.mjs` | Parameterized flat-config factory `shopwareAdminExtension(options)`. All plugins resolve from the Administration's `node_modules`. |
 | `jest.mjs` | Jest config factory `shopwareAdminJest(options)`: the Administration's test harness with every path resolved into the installed Administration. The Administration's own Jest config composes it too. |
-| `legacy-twig.mjs` | Lint preset for legacy `.html.twig` component templates (Twig-Vue processor). |
+| `legacy-twig.mjs` | Lint preset for legacy Twig component templates (Twig-Vue processor): `.html.twig`, `.vue.twig` and a name without another extension such as `index.twig`. A server-side template such as `body.xml.twig` is not linted. |
 | `codemods.mjs` | Flat-config factory `shopwareAdminCodemods(rules)` used by `administration:upgrade-extensions`. Enables only the given codemod rules. |
 | `host-modules.json` | Declares the bare modules the Administration host provides to extensions at runtime. v1: `vue` only — the Vite externals plugin replaces exactly the bare `vue` import. If a module is added there, it must be added here and to `tsconfig.base.json` `paths` in the same change. |
 
@@ -208,7 +208,7 @@ The report lists every spot a codemod found but could not rewrite safely.
 Fix those by hand, then run `administration:check-extensions`.
 The ESLint codemods run with their own config that enables only the codemod rules.
 Your extension's ESLint config does not change what gets rewritten.
-In `.html.twig` templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
+In Twig templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
 
 ## Native-setup components
 

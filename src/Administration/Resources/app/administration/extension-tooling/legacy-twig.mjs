@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * Transitional Twig linting for extensions that still use the legacy
- * component factory with `.html.twig` templates. New SFC-based extensions
+ * component factory with Twig templates. New SFC-based extensions
  * can disable this preset via `shopwareAdminExtension({ legacyTwig: false })`.
  */
 
@@ -32,7 +32,11 @@ export function resolveVueParser() {
 
 const vueParser = resolveVueParser();
 
-export const defaultTwigFiles = ['**/*.html.twig', '**/*.vue.twig'];
+/**
+ * Component templates: `.html.twig`, `.vue.twig` and a name with no other extension, such as `index.twig`. A name
+ * like `body.xml.twig` is a server-side template, such as a product export, that the Vue parser cannot read.
+ */
+export const defaultTwigFiles = ['**/*.html.twig', '**/*.vue.twig', '**/+([!.]).twig'];
 
 export function legacyTwigConfig(files = defaultTwigFiles) {
     return [

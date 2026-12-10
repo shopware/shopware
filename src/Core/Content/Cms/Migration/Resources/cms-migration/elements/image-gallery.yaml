@@ -1,0 +1,9 @@
+# Old element "image-gallery", usually mapped to product.media on product pages.
+layout:
+  - component: Sw:Media:Gallery
+    properties:
+      mediaIds: { config: sliderItems.*.mediaId, mapTo: mediaItems }
+      thumbnailNavigationPosition: { config: galleryPosition, map: { left: left, underneath: bottom } }
+      showNavigationArrows: { config: navigationArrows, map: { none: false, inside: true, outside: true } }
+      showMagnifier: { config: zoom }
+      showFullScreenGallery: { config: fullScreen }

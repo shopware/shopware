@@ -1,0 +1,35 @@
+# Old block with three columns, each an image above its text. The block mapping regroups the six slots into one
+# container per column, which a slot-to-area grid cannot express.
+layout:
+  - component: Sw:Grid:Container
+    properties:
+      gridLayout:
+        lg:
+          columns: [{ type: auto }, { type: auto }, { type: auto }]
+          areas: [[a1, a2, a3]]
+        sm:
+          columns: [{ type: auto }]
+          areas: [[a1]]
+    slots:
+      content:
+        - component: Sw:Grid:Container
+          properties:
+            alignContent: start
+          slots:
+            content:
+              - slot: left-image
+              - slot: left-text
+        - component: Sw:Grid:Container
+          properties:
+            alignContent: start
+          slots:
+            content:
+              - slot: center-image
+              - slot: center-text
+        - component: Sw:Grid:Container
+          properties:
+            alignContent: start
+          slots:
+            content:
+              - slot: right-image
+              - slot: right-text

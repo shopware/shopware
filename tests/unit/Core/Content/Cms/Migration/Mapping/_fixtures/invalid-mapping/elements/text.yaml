@@ -1,0 +1,4 @@
+layout:
+  - component: Sw:Content:Text
+    properties:
+      text: { config: content, plcuk: mediaId }

@@ -1,0 +1,6 @@
+# A static media id fills the `mediaId` storage key, a mapped one (e.g. category.media) maps `media`.
+# The old link (url, newTab) has no equivalent on Sw:Media:Image and is reported as dropped.
+layout:
+  - component: Sw:Media:Image
+    properties:
+      mediaId: { config: media, mapTo: media }

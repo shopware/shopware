@@ -1,0 +1,5 @@
+# Old element "category-name": a heading usually mapped to category.name.
+layout:
+  - component: Sw:Content:Text
+    properties:
+      text: { config: content, mappedFormat: "<h1>%s</h1>" }

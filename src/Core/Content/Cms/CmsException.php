@@ -16,6 +16,8 @@ class CmsException extends HttpException
     final public const CMS_PAGE_NOT_FOUND = 'CONTENT__CMS_PAGE_NOT_FOUND';
     final public const UNEXPECTED_VALUE_TYPE = 'CONTENT__CMS_UNEXPECTED_VALUE_TYPE';
     final public const PAGE_CREATION_FAILURE = 'CONTENT__CMS_PAGE_CREATION_FAILURE';
+    final public const MIGRATION_UNRESOLVABLE = 'CONTENT__CMS_PAGE_MIGRATION_UNRESOLVABLE';
+    final public const MIGRATION_INVALID_MAPPING = 'CONTENT__CMS_PAGE_MIGRATION_INVALID_MAPPING';
 
     /**
      * @param array<string> $cmsPages
@@ -90,6 +92,26 @@ class CmsException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::PAGE_CREATION_FAILURE,
             $message,
+        );
+    }
+
+    public static function migrationUnresolvable(string $reason): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::MIGRATION_UNRESOLVABLE,
+            'The migrated layout cannot be saved: {{ reason }}',
+            ['reason' => $reason],
+        );
+    }
+
+    public static function migrationInvalidMapping(string $origin, string $path, string $reason): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::MIGRATION_INVALID_MAPPING,
+            'Invalid CMS migration mapping {{ origin }} at "{{ path }}": {{ reason }}',
+            ['origin' => $origin, 'path' => $path, 'reason' => $reason],
         );
     }
 }

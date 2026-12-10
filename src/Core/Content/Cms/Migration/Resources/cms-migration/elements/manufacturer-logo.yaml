@@ -1,0 +1,6 @@
+# Old element "manufacturer-logo": an image mapped to product.manufacturer.media. The new element reads the
+# manufacturer from the product it is mapped to, which defaults to the page product.
+layout:
+  - component: Sw:Product:Manufacturer
+    properties:
+      newTab: { config: newTab }

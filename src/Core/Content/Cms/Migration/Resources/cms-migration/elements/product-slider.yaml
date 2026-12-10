@@ -1,0 +1,8 @@
+# Old element "product-slider". Static products carry over; a product stream source has no equivalent yet, which
+# leaves the required products unfilled, so the element is replaced by a placeholder.
+layout:
+  - component: Sw:Product:Slider
+    properties:
+      productIds: { config: products }
+      title: { config: title }
+      showNavigationArrows: { config: navigationArrows, map: { none: false, inside: true, outside: true } }

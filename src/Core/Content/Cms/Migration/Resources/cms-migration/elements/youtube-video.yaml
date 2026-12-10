@@ -1,0 +1,13 @@
+layout:
+  - component: Sw:Media:Youtube
+    properties:
+      videoId: { config: videoID }
+      videoTitle: { config: iframeTitle }
+      autoplay: { config: autoPlay }
+      loop: { config: loop }
+      showControls: { config: showControls }
+      start: { config: start }
+      end: { config: end }
+      advancedPrivacyMode: { config: advancedPrivacyMode }
+      needsConfirmation: { config: needsConfirmation }
+      previewMediaId: { config: previewMedia }

@@ -1,0 +1,4 @@
+layout:
+  - component: Sw:Media:Image
+    properties:
+      mediaId: { config: media, mapTo: media }

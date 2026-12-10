@@ -1,0 +1,4 @@
+layout:
+  - component: Sw:Filter:Panel
+    properties:
+      displayType: vertical

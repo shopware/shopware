@@ -1,0 +1,9 @@
+# Old element "image-slider": a gallery without thumbnails, magnifier or fullscreen view.
+layout:
+  - component: Sw:Media:Gallery
+    properties:
+      mediaIds: { config: sliderItems.*.mediaId, mapTo: mediaItems }
+      showThumbnailNav: false
+      showMagnifier: false
+      showFullScreenGallery: false
+      showNavigationArrows: { config: navigationArrows, map: { none: false, inside: true, outside: true } }

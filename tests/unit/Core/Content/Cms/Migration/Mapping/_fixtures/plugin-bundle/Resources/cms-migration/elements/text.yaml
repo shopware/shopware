@@ -1,0 +1,4 @@
+layout:
+  - component: AcmePlugin:Text
+    properties:
+      body: { config: content }

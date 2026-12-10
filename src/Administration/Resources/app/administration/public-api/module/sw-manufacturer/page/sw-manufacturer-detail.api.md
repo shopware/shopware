@@ -77,4 +77,15 @@ blocks
     sw_manufacturer_detail_header
     sw_manufacturer_detail_language_switch
     sw_manufacturer_detail_sidebar  [deprecated tag:v6.8.0]
+
+position-ids
+  sw-manufacturer-detail-basic-info  card  host=mt-card  block=sw_manufacturer_detail_base_basic_info_card
+  sw-manufacturer-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_manufacturer_detail_base_basic_info_card
+  sw-manufacturer-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_manufacturer_detail_base_basic_info_card
+  sw-manufacturer-detail-custom-field-sets  card  host=mt-card  block=sw_manufacturer_detail_custom_field_sets
+  sw-manufacturer-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_manufacturer_detail_custom_field_sets
+  sw-manufacturer-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_manufacturer_detail_custom_field_sets
+
+data-sets
+  sw-manufacturer-detail__manufacturer  path=manufacturer
 ```

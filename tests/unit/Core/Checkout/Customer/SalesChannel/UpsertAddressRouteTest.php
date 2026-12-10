@@ -75,7 +75,7 @@ class UpsertAddressRouteTest extends TestCase
         $addressRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(static function (array $data) use (&$written) {
+            ->willReturnCallback(static function (array $data) use (&$written): EntityWrittenContainerEvent {
                 $written = $data[0];
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
@@ -106,7 +106,7 @@ class UpsertAddressRouteTest extends TestCase
         $addressRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(static function (array $data) use (&$written) {
+            ->willReturnCallback(static function (array $data) use (&$written): EntityWrittenContainerEvent {
                 $written = $data[0];
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
@@ -128,7 +128,7 @@ class UpsertAddressRouteTest extends TestCase
         $addressRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(static function (array $data) use (&$written) {
+            ->willReturnCallback(static function (array $data) use (&$written): EntityWrittenContainerEvent {
                 $written = $data[0];
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
@@ -159,7 +159,7 @@ class UpsertAddressRouteTest extends TestCase
         $addressRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(static function (array $data) {
+            ->willReturnCallback(static function (array $data): EntityWrittenContainerEvent {
                 static::assertSame(['mapped' => 1], $data[0]['customFields']);
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
@@ -212,7 +212,7 @@ class UpsertAddressRouteTest extends TestCase
         $addressRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(static function (array $data) use ($countryId, $salutationId, $customerId) {
+            ->willReturnCallback(static function (array $data) use ($countryId, $salutationId, $customerId): EntityWrittenContainerEvent {
                 static::assertCount(1, $data);
                 static::assertSame($salutationId, $data[0]['salutationId']);
                 static::assertSame('Max', $data[0]['firstName']);
@@ -308,7 +308,7 @@ class UpsertAddressRouteTest extends TestCase
         $addressRepository
             ->expects($this->once())
             ->method('upsert')
-            ->with(static::callback(static function (array $data) use ($salutationId) {
+            ->with(static::callback(static function (array $data) use ($salutationId): bool {
                 static::assertCount(1, $data);
                 static::assertIsArray($data[0]);
                 static::assertSame($data[0]['salutationId'], $salutationId);

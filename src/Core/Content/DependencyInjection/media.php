@@ -19,6 +19,7 @@ use Shopware\Core\Content\Media\Api\MediaDownloadController;
 use Shopware\Core\Content\Media\Api\MediaFolderController;
 use Shopware\Core\Content\Media\Api\MediaUploadController;
 use Shopware\Core\Content\Media\Api\MediaUploadV2Controller;
+use Shopware\Core\Content\Media\Api\MediaVideoCaptionController;
 use Shopware\Core\Content\Media\Api\MediaVideoCoverController;
 use Shopware\Core\Content\Media\Api\PresignedUploadController;
 use Shopware\Core\Content\Media\Cms\CmsElementMediaIdsProvider;
@@ -70,6 +71,8 @@ use Shopware\Core\Content\Media\Metadata\MetadataLoader\ImageMetadataLoader;
 use Shopware\Core\Content\Media\SalesChannel\MediaRoute;
 use Shopware\Core\Content\Media\ScheduledTask\CleanupCorruptedMediaHandler;
 use Shopware\Core\Content\Media\ScheduledTask\CleanupCorruptedMediaTask;
+use Shopware\Core\Content\Media\Service\VideoCaptionFileConverter;
+use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Content\Media\Service\VideoCoverService;
 use Shopware\Core\Content\Media\Subscriber\CustomFieldsUnusedMediaSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaCreationSubscriber;
@@ -77,6 +80,9 @@ use Shopware\Core\Content\Media\Subscriber\MediaDeletionSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaFolderConfigLoadedSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaLoadedSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaVisibilityRestrictionSubscriber;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionCleanupSubscriber;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionLoadedSubscriber;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionUnusedMediaSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCoverCleanupSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCoverLoadedSubscriber;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailCollectionNormalizer;
@@ -100,6 +106,7 @@ use Shopware\Core\Content\Media\Upload\MediaUploadService;
 use Shopware\Core\Content\Media\Upload\PresignedMediaUploadService;
 use Shopware\Core\Content\Media\Upload\PresignedUploadUrlGenerator;
 use Shopware\Core\Content\Media\Upload\PresignedUrlGeneratorInterface;
+use Shopware\Core\Content\Media\VideoCaption\SrtToWebVttConverter;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\Cms\ManufacturerLogoCmsElementResolver;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
@@ -374,6 +381,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setContainer', [
             service('service_container'),
         ]);
+
+    $services->set(MediaVideoCaptionController::class)
+        ->public()
+        ->args([
+            service(VideoCaptionService::class),
+            service(MediaService::class),
+            service(VideoCaptionFileConverter::class),
+        ])
+        ->tag('controller.service_arguments')
+        ->call('setContainer', [
+            service('service_container'),
+        ]);
     // endregion Controller
 
     // region Normalizers
@@ -478,6 +497,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(VideoCoverService::class)
         ->args([
             service('media.repository'),
+        ]);
+
+    $services->set(VideoCaptionService::class)
+        ->args([
+            service('media.repository'),
+        ]);
+
+    $services->set(SrtToWebVttConverter::class);
+
+    $services->set(VideoCaptionFileConverter::class)
+        ->args([
+            service('media.repository'),
+            service(MediaService::class),
+            service(FileNameProvider::class),
+            service(SrtToWebVttConverter::class),
         ]);
 
     $services->set(ThumbnailSizeCalculator::class);
@@ -740,6 +774,24 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(VideoCoverCleanupSubscriber::class)
         ->args([
             service('media.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(VideoCaptionLoadedSubscriber::class)
+        ->args([
+            service('media.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(VideoCaptionCleanupSubscriber::class)
+        ->args([
+            service('media.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(VideoCaptionUnusedMediaSubscriber::class)
+        ->args([
+            service(Connection::class),
         ])
         ->tag('kernel.event_subscriber');
 

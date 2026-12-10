@@ -684,7 +684,7 @@ class InfoControllerTest extends TestCase
         ];
 
         foreach ($expected as $event) {
-            $actualEvent = array_values(array_filter($response, static function ($x) use ($event) {
+            $actualEvent = array_values(array_filter($response, static function ($x) use ($event): bool {
                 return $x['name'] === $event['name'];
             }));
 

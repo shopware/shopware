@@ -430,7 +430,7 @@ class LoginConfigServiceTest extends TestCase
     public function createLoginConfigService(array $rawConfig, bool $passwordRecoveryEnabled = true): LoginConfigService
     {
         $router = static::createStub(RouterInterface::class);
-        $router->method('generate')->willReturnCallback(static function ($name, $parameter) {
+        $router->method('generate')->willReturnCallback(static function ($name, $parameter): string {
             return $name . '?' . \http_build_query($parameter);
         });
 

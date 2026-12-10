@@ -30,7 +30,7 @@ const {
     thisMemberName,
 } = require('../upgrade-helpers/member-usage');
 const { findOverrides, findOwnComponents, targetAt } = require('../upgrade-helpers/override-target');
-const { canBeKey, defineStringVisitors } = require('../upgrade-helpers/string-literals');
+const { defineKeyVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
 const { locOf, twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
@@ -258,10 +258,6 @@ function definePluginUses(context, onUse) {
         }
     };
     const literal = (node, value, scope) => {
-        if (!canBeKey(node)) {
-            return;
-        }
-
         const loc = scope === 'template' ? locOf(context.sourceCode, node) : node.loc;
 
         emit({ kind: 'literal', units: [], name: value, loc, via: 'literal' });
@@ -269,7 +265,7 @@ function definePluginUses(context, onUse) {
     const scriptVisitors = isTwigFile(context)
         ? { Program: () => blockUses(context, emit) }
         : scriptUses(context, emit);
-    const stringVisitors = defineStringVisitors(context, literal);
+    const stringVisitors = defineKeyVisitors(context, literal);
     const parserServices = context.sourceCode.parserServices;
 
     if (!parserServices?.defineTemplateBodyVisitor) {

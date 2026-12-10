@@ -21,11 +21,11 @@ const DATA_ATTRIBUTE = /^data-/;
  * the code builds at runtime.
  */
 function isWholeString(string) {
-    if (string?.expressions?.length > 0) {
+    if (string.expressions?.length > 0) {
         return false;
     }
 
-    return !(string?.parent?.type === 'BinaryExpression' && string.parent.operator === '+');
+    return !(string.parent?.type === 'BinaryExpression' && string.parent.operator === '+');
 }
 
 function isCriteria(node) {
@@ -33,22 +33,25 @@ function isCriteria(node) {
 }
 
 /**
- * Whether the string node can be a snippet key, position or data set id of the Administration. The value of a
- * static `data-*` attribute only reaches the DOM, and the arguments of `Criteria.equals('locale.code', …)` and its
- * siblings are field paths, which look like snippet keys.
+ * `Criteria.equals('locale.code', …)` and its siblings take field paths, which look like snippet keys.
+ */
+function isCriteriaArgument(string) {
+    const call = string.parent;
+
+    return call?.type === 'CallExpression' && call.arguments.includes(string) && isCriteria(call.callee.object);
+}
+
+/**
+ * The value of a static `data-*` attribute only reaches the DOM.
  */
 function canBeKey(node) {
-    const string = node.type === 'TemplateElement' ? node.parent : node;
-    const call = string?.parent;
-
     if (node.type === 'VLiteral') {
         return !DATA_ATTRIBUTE.test(node.parent.key.name);
     }
 
-    return (
-        isWholeString(string) &&
-        !(call?.type === 'CallExpression' && call.arguments.includes(string) && isCriteria(call.callee.object))
-    );
+    const string = node.type === 'TemplateElement' ? node.parent : node;
+
+    return isWholeString(string) && !isCriteriaArgument(string);
 }
 
 /**
@@ -92,7 +95,19 @@ function defineStringVisitors(context, handle) {
     return sourceCode.parserServices.defineTemplateBodyVisitor(templateVisitors, scriptVisitors);
 }
 
+/**
+ * The visitors of `defineStringVisitors()` for the strings that can be a snippet key, position or data set id of
+ * the Administration.
+ */
+function defineKeyVisitors(context, handle) {
+    return defineStringVisitors(context, (node, value, scope) => {
+        if (canBeKey(node)) {
+            handle(node, value, scope);
+        }
+    });
+}
+
 module.exports = {
-    canBeKey,
+    defineKeyVisitors,
     defineStringVisitors,
 };

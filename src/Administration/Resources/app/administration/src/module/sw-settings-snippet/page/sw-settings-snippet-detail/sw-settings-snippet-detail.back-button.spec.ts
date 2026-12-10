@@ -102,7 +102,14 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-detail back button
     });
 
     describe('with a search and sorting in the snippet list', () => {
-        const listQuery = { ids: ['de-set-id'], page: 1, limit: 25, term: 'wishlist', sortBy: 'value', sortDirection: 'DESC' };
+        const listQuery = {
+            ids: ['de-set-id'],
+            page: 1,
+            limit: 25,
+            term: 'wishlist',
+            sortBy: 'value',
+            sortDirection: 'DESC',
+        };
         const listRoute = { name: 'sw.settings.snippet.list', query: listQuery };
 
         /**

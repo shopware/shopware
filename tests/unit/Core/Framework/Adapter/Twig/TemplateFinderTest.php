@@ -95,7 +95,7 @@ class TemplateFinderTest extends TestCase
     {
         $this->hierarchyBuilder->expects($this->once())->method('buildHierarchy');
         $this->twig->expects($this->once())->method('getCache')->willReturn(static::createStub(FilesystemCache::class));
-        $this->twig->expects($this->once())->method('setCache')->with(static::callback(static function (ConfigurableFilesystemCache $cache) {
+        $this->twig->expects($this->once())->method('setCache')->with(static::callback(static function (ConfigurableFilesystemCache $cache): bool {
             $hash = $cache->generateKey('foo', 'bar');
             $cache->setTemplateScopes(['foo']);
 

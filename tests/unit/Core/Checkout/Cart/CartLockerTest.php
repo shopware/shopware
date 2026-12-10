@@ -33,7 +33,7 @@ class CartLockerTest extends TestCase
     {
         $called = false;
         $context = Generator::generateSalesChannelContext(token: 'test-token');
-        $result = $this->locker->locked($context, static function () use (&$called) {
+        $result = $this->locker->locked($context, static function () use (&$called): string {
             $called = true;
 
             return 'test-result';

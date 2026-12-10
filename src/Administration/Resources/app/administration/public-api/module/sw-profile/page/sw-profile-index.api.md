@@ -21,8 +21,9 @@ inject
   repositoryFactory
   searchPreferencesService
   searchRankingService
-  ssoSettingsService
+  ssoSettingsService  [deprecated tag:v6.8.0]
   userService
+  userVerificationService
   validationApiService
 
 data
@@ -85,24 +86,30 @@ methods
   openMediaModal(): any
   resetGeneralData(): any
   saveFinish(): Promise<any>
-  saveMinSearchTermLength(): any
+  saveMinSearchTermLength(): Promise<any>
   saveUser(context: any): any
   saveUserModuleIconColors(): Promise<any>
   saveUserSearchPreferences(): Promise<any>
   saveUserTheme(): Promise<any>
   setMediaItem(arg0: any): any
   updateCurrentUser(): Promise<any>
+  verifyAndSaveUser(): Promise<any>
 
 blocks
   sw_profile_index
     sw_profile_index_actions
     sw_profile_index_content_confirm_password_modal
     sw_profile_index_headline
-    sw_profile_index_media_upload_actions_media_modal  [after v-if]
+    sw_profile_index_media_upload_actions_media_modal
     sw_profile_index_router_view
     sw_profile_index_smart_bar_back
     sw_profile_index_tabs
       sw_profile_index_mt_tabs  [from v6.8.0]
       sw_profile_index_tabs_item_general  [until v6.8.0]
       sw_profile_index_tabs_item_search_preferences  [until v6.8.0]
+
+position-ids
+  sw-profile-index  tabs  host=sw-tabs>mt-tabs  block=sw_profile_index_tabs  [until v6.8.0]
+  sw-profile-index  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_profile_index_tabs  [until v6.8.0]
+  sw-profile-index  tabs  host=mt-tabs  block=sw_profile_index_mt_tabs  [from v6.8.0]
 ```

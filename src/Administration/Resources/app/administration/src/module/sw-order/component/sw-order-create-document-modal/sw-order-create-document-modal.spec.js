@@ -20,6 +20,21 @@ const orderFixture = {
     versionId: 'order-version-id',
 };
 
+const orderWithShipmentsFixture = {
+    ...orderFixture,
+    primaryOrderDeliveryId: 'first-shipment',
+    deliveries: [
+        { id: 'shipping-discount', position: 3, shippingCosts: { totalPrice: -4.99 } },
+        { id: 'second-shipment', position: 2, shippingCosts: { totalPrice: 4.99 } },
+        { id: 'first-shipment', position: 1, shippingCosts: { totalPrice: 0 } },
+    ],
+};
+
+const deliveryNoteDocumentTypes = {
+    invoice: { formats: ['pdf'] },
+    delivery_note: { formats: ['pdf'] },
+};
+
 async function createWrapper(props = {}) {
     const {
         order = orderFixture,
@@ -50,12 +65,16 @@ async function createWrapper(props = {}) {
             provide: {
                 documentV2Service: {
                     getAvailableDocumentTypes: () => Promise.resolve(supportedDocumentTypes),
-                    createEmptyDocumentConfig: () => {
+                    createEmptyDocumentConfig: (technicalName) => {
                         return {
                             documentComment: '',
                             documentDate: '1970-01-01T00:00:00.000Z',
                             documentNumber: '',
                             requestedFileFormats: [],
+                            ...(technicalName === 'delivery_note' && {
+                                deliveryDate: '1970-01-02T00:00:00.000Z',
+                                orderDeliveryId: null,
+                            }),
                         };
                     },
                     getDocumentFamily: (documentType) => documentType,
@@ -77,6 +96,19 @@ async function createWrapper(props = {}) {
             },
         },
     });
+}
+
+async function selectOption(wrapper, fieldClass, value) {
+    await wrapper.find(`${fieldClass} .mt-select-selection-list__input`).trigger('click');
+    await flushPromises();
+
+    await wrapper.find(`${fieldClass} .mt-select-option--${value}`).trigger('click');
+    await flushPromises();
+}
+
+async function selectPdfDocumentOfType(wrapper, technicalName) {
+    await selectOption(wrapper, '.sw-order-create-document-modal__document-type', technicalName);
+    await selectOption(wrapper, '.sw-order-create-document-modal__file-formats', 'pdf');
 }
 
 async function previewCancellationInvoiceOf(wrapper, invoiceNumber) {
@@ -596,6 +628,89 @@ describe('src/module/sw-order/component/sw-order-create-document-modal', () => {
                 .find('.sw-order-create-document-modal__referenced-document-number .mt-select-selection-list__input')
                 .attributes('value'),
         ).toBeUndefined();
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('creates and previews the delivery note of the selected shipment', async () => {
+        const wrapper = await createWrapper({
+            order: orderWithShipmentsFixture,
+            supportedDocumentTypes: deliveryNoteDocumentTypes,
+        });
+        await flushPromises();
+
+        await selectPdfDocumentOfType(wrapper, 'delivery_note');
+
+        await wrapper.find('.sw-order-create-document-modal__shipment .mt-select-selection-list__input').trigger('click');
+        await flushPromises();
+
+        const options = wrapper.findAll('.sw-order-create-document-modal__shipment .mt-select-result');
+        expect(options.map((option) => option.attributes('data-testid'))).toEqual([
+            'mt-select-option--',
+            'mt-select-option--first-shipment',
+            'mt-select-option--second-shipment',
+        ]);
+
+        await wrapper.find('.sw-order-create-document-modal__shipment .mt-select-option--second-shipment').trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-order-create-document-modal__preview-button').trigger('click');
+        await wrapper.find('.sw-order-create-document-modal__create-button').trigger('click');
+
+        expect(wrapper.emitted('preview-show')[0][0].orderDeliveryId).toBe('second-shipment');
+        expect(wrapper.emitted('document-create')[0][0].orderDeliveryId).toBe('second-shipment');
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('creates the delivery note of the whole order when it is selected', async () => {
+        const wrapper = await createWrapper({
+            order: orderWithShipmentsFixture,
+            supportedDocumentTypes: deliveryNoteDocumentTypes,
+        });
+        await flushPromises();
+
+        await selectPdfDocumentOfType(wrapper, 'delivery_note');
+
+        expect(wrapper.find('.sw-order-create-document-modal__shipment input').element.value).toBe(
+            'sw-order.documentModal.labelWholeOrder',
+        );
+
+        await selectOption(wrapper, '.sw-order-create-document-modal__shipment', 'second-shipment');
+        await selectOption(wrapper, '.sw-order-create-document-modal__shipment', '');
+
+        await wrapper.find('.sw-order-create-document-modal__create-button').trigger('click');
+
+        expect(wrapper.emitted('document-create')[0][0].orderDeliveryId).toBeNull();
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('does not offer a shipment for an order with one shipment', async () => {
+        const wrapper = await createWrapper({
+            order: {
+                ...orderWithShipmentsFixture,
+                deliveries: orderWithShipmentsFixture.deliveries.filter(({ id }) => id !== 'second-shipment'),
+            },
+            supportedDocumentTypes: deliveryNoteDocumentTypes,
+        });
+        await flushPromises();
+
+        await selectPdfDocumentOfType(wrapper, 'delivery_note');
+
+        expect(wrapper.find('.sw-order-create-document-modal__delivery-date').exists()).toBe(true);
+        expect(wrapper.find('.sw-order-create-document-modal__shipment').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('does not offer a shipment for other document types', async () => {
+        const wrapper = await createWrapper({
+            order: orderWithShipmentsFixture,
+            supportedDocumentTypes: deliveryNoteDocumentTypes,
+        });
+        await flushPromises();
+
+        await selectPdfDocumentOfType(wrapper, 'invoice');
+
+        expect(wrapper.find('.sw-order-create-document-modal__document-number').exists()).toBe(true);
+        expect(wrapper.find('.sw-order-create-document-modal__shipment').exists()).toBe(false);
     });
 
     it('lists app-provided document types from the registry as selectable', async () => {

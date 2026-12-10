@@ -141,6 +141,16 @@
                         :size="64"
                         show-format
                     />
+                    {% block sw_media_upload_v2_regular_preview_file_unsupported_format_warning %}
+                    <mt-icon
+                        v-if="showUnsupportedFormatWarning"
+                        v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.warningUnsupportedFormat', { format: previewMimeType }) }"
+                        class="sw-media-upload-v2__warning-icon"
+                        name="regular-exclamation-triangle"
+                        size="16px"
+                        color="var(--color-warning-500)"
+                    />
+                    {% endblock %}
                 </div>
                 <sw-media-preview-v2
                     v-else-if="showPreview && (source || preview)"

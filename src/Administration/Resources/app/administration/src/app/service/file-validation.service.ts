@@ -11,7 +11,7 @@ type FileValidationService = {
         extensionMimeTypesByExtension?: MimeTypes | null,
     ) => boolean;
     checkByType: (file: File, mimeAccept: string) => boolean;
-    getMimeTypeByFileName: (fileName: string) => string | null;
+    getMimeTypesByFileName: (fileName: string) => string[];
 };
 
 /**
@@ -131,22 +131,23 @@ export default function fileValidationService(): FileValidationService {
     }
 
     /**
-     * Looks up the mime type for the extension of a file name, for files that only have a name.
-     * An extension can belong to several mime types, the first one in `extensionByType` wins.
+     * Looks up the mime types for the extension of a file name, for files that only have a name.
+     * An extension can belong to several mime types, so the caller decides which one fits.
      *
      * @example
-     * getMimeTypeByFileName('manual.pdf'); // 'application/pdf'
+     * getMimeTypesByFileName('manual.pdf'); // ['application/pdf']
+     * getMimeTypesByFileName('song.mp3'); // ['video/mp3', 'audio/mp3', 'audio/mpeg']
      */
-    function getMimeTypeByFileName(fileName: string): string | null {
+    function getMimeTypesByFileName(fileName: string): string[] {
         const extension = getFileExtension(fileName);
 
         if (!extension) {
-            return null;
+            return [];
         }
 
-        const match = Object.entries(extensionByType).find(([, extensions]) => extensions.includes(extension));
-
-        return match?.[0] ?? null;
+        return Object.entries(extensionByType)
+            .filter(([, extensions]) => extensions.includes(extension))
+            .map(([mimeType]) => mimeType);
     }
 
     function hasExtensionMimeTypeMetadata(mimeTypesByExtension?: MimeTypes | null): mimeTypesByExtension is MimeTypes {
@@ -220,7 +221,7 @@ export default function fileValidationService(): FileValidationService {
         extensionByType,
         checkByExtension,
         checkByType,
-        getMimeTypeByFileName,
+        getMimeTypesByFileName,
     };
 }
 

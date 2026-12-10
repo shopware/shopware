@@ -40,6 +40,7 @@ blocks
           sw_media_upload_v2_regular_caption  [inherited]
           sw_media_upload_v2_regular_preview_fallback  [inherited] [after v-if]
           sw_media_upload_v2_regular_preview_file  [inherited]
+            sw_media_upload_v2_regular_preview_file_unsupported_format_warning  [inherited]
       sw_media_upload_v2_regular_header  [inherited]
         sw_media_upload_v2_regular_header_helptext  [inherited] [after v-if]
         sw_media_upload_v2_regular_header_label  [inherited]

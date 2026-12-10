@@ -275,6 +275,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 line: 2,
                 content: '{% block sw_order_detail_content_tabs %}{{ item.id }}{% endblock %}',
                 nested: false,
+                templateBlocks: ['sw_order_detail_content', 'sw_order_detail_content_tabs'],
             },
             {
                 kind: 'block',
@@ -284,6 +285,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 line: 3,
                 content: '{{ item.id }}',
                 nested: true,
+                templateBlocks: ['sw_order_detail_content', 'sw_order_detail_content_tabs'],
             },
         ]);
     });
@@ -293,7 +295,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         const uses = usesOf('src/acme/acme-card.html.twig', '<template>{% block sw_card_title %}{% endblock %}</template>');
 
         expect(uses).toEqual([
-            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1, nested: false },
+            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1, nested: false, templateBlocks: ['sw_card_title'] },
         ]);
     });
 

@@ -15,6 +15,7 @@
  * - `content`: for a block, the text of the override, which a change about one scope variable needs
  * - `nested`: for a block, whether it stands inside another block of the file. Such a block does not override
  *   anything by itself, so a name the core lacks is the plugin's own block.
+ * - `templateBlocks`: for a block, the names of every block of the file, nested ones included
  *
  * A name that an override declares itself in `data`, `props`, `computed`, `methods` or `inject`, a member of a
  * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them
@@ -197,8 +198,10 @@ function blockUses(context, emit) {
     }
 
     const { sourceCode } = context;
+    const blocks = blocksWithContent(sourceCode.text);
+    const templateBlocks = blocks.map(({ name }) => name);
 
-    blocksWithContent(sourceCode.text).forEach(({ name, range, content, nested }) => {
+    blocks.forEach(({ name, range, content, nested }) => {
         emit({
             kind: 'block',
             units: owner.targets,
@@ -207,6 +210,7 @@ function blockUses(context, emit) {
             via: 'target',
             content,
             nested,
+            templateBlocks,
         });
     });
 }

@@ -131,6 +131,7 @@ It also covers the Administration components of the installed Storefront, such a
 Two ESLint rules of the preset read it:
 
 - `sw-deprecation-rules/no-unknown-public-api` is on by default. It warns about a block your override template overrides that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core, such as `sw-order.…`, that neither the core nor your extension defines.
+  When none of the blocks of a template is in its component, the warning says that the whole template has no effect: the Administration then renders the template of the component as it is.
   It also hints at the override of a private component, once per file, and at each use of a private member of a public component, with the prefix `Private API, no compatibility promise:`.
   This is the check that still works after an update, when the removed names and their deprecations are gone.
 - `sw-deprecation-rules/no-removed-public-api` only runs with `--target`, see [Upgrading to a new Shopware major](#upgrading-to-a-new-shopware-major).

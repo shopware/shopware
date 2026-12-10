@@ -34,6 +34,25 @@ function isUnknown({ found, missingIn, unknownIn }) {
     return found.length === 0 && unknownIn.length === 0 && missingIn.length > 0;
 }
 
+/**
+ * Whether no block of the template is in the component. The runtime then keeps the template of the component as it
+ * is, for an override and for an extension alike.
+ */
+function isTemplateWithoutEffect(use, data, file) {
+    file.withoutEffect ??= use.templateBlocks.every((name) => isUnknown(lookUp({ ...use, name }, data)));
+
+    return file.withoutEffect;
+}
+
+function blockNotFound(use, lookup, data, file) {
+    const components = lookup.missingIn.join(' or ');
+    const notFound = `Block ${use.name} not found in ${components}.`;
+
+    return isTemplateWithoutEffect(use, data, file)
+        ? `${notFound} None of the blocks of this template is in ${components}, so the whole template has no effect.`
+        : notFound;
+}
+
 const NOT_FOUND = {
     literal(use, { found }, data, file) {
         const inCoreNamespace = SNIPPET_KEY.test(use.name) && snippetNamespaces(data).has(use.name.split('.')[0]);
@@ -42,10 +61,8 @@ const NOT_FOUND = {
             ? [`Snippet key ${use.name} not found in the Administration.`]
             : [];
     },
-    block(use, lookup) {
-        return !use.nested && isUnknown(lookup)
-            ? [`Block ${use.name} not found in ${lookup.missingIn.join(' or ')}.`]
-            : [];
+    block(use, lookup, data, file) {
+        return !use.nested && isUnknown(lookup) ? [blockNotFound(use, lookup, data, file)] : [];
     },
     member(use, lookup) {
         return use.via === 'super' && isUnknown(lookup)

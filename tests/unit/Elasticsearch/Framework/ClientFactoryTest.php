@@ -3,7 +3,9 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use OpenSearch\Client;
 use OpenSearch\HttpTransport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -65,6 +67,66 @@ class ClientFactoryTest extends TestCase
         static::assertStringContainsString('Name: \'gzip_request\'', (string) $config['handler']);
     }
 
+    public function testSigV4SignsTheCompressedRequestBody(): void
+    {
+        $client = ClientFactory::createClient('https://test', new NullLogger(), false, ['verify_server_cert' => true, 'sigV4' => ['enabled' => true, 'region' => 'eu-central-1', 'service' => 'es', 'credentials_provider' => ['key_id' => 'key', 'secret_key' => 'secret']]], true);
+        $mock = $this->mockHandler($client);
+
+        $client->bulk(['body' => $this->bulkBody()]);
+
+        $request = $mock->getLastRequest();
+        static::assertNotNull($request);
+        $body = (string) $request->getBody();
+
+        static::assertSame('gzip', $request->getHeaderLine('Content-Encoding'));
+        static::assertStringStartsWith('AWS4-HMAC-SHA256 Credential=key/', $request->getHeaderLine('Authorization'));
+        static::assertStringContainsString('/eu-central-1/es/aws4_request', $request->getHeaderLine('Authorization'));
+        static::assertStringContainsString('content-encoding', $request->getHeaderLine('Authorization'));
+        static::assertNotFalse(gzdecode($body));
+    }
+
+    public function testSigV4SigningRunsAfterRequestCompression(): void
+    {
+        $client = ClientFactory::createClient('https://test', new NullLogger(), false, ['verify_server_cert' => true, 'sigV4' => ['enabled' => true, 'region' => 'eu-central-1', 'service' => 'es', 'credentials_provider' => ['key_id' => 'key', 'secret_key' => 'secret']]], true);
+
+        // The stack description lists the request path first, from the outermost to the innermost middleware
+        $stack = (string) $this->getGuzzleConfig($client)['handler'];
+        $gzipPosition = strpos($stack, 'Name: \'gzip_request\'');
+        $signerPosition = strpos($stack, 'Name: \'sigv4\'');
+
+        static::assertNotFalse($gzipPosition);
+        static::assertNotFalse($signerPosition);
+        static::assertLessThan($signerPosition, $gzipPosition);
+    }
+
+    public function testSigV4SignsTheUncompressedRequestBodyWithoutHttpCompression(): void
+    {
+        $client = ClientFactory::createClient('https://test', new NullLogger(), false, ['verify_server_cert' => true, 'sigV4' => ['enabled' => true, 'region' => 'eu-central-1', 'service' => 'es', 'credentials_provider' => ['key_id' => 'key', 'secret_key' => 'secret']]]);
+        $mock = $this->mockHandler($client);
+
+        $client->bulk(['body' => $this->bulkBody()]);
+
+        $request = $mock->getLastRequest();
+        static::assertNotNull($request);
+
+        static::assertFalse($request->hasHeader('Content-Encoding'));
+        static::assertStringStartsWith('AWS4-HMAC-SHA256 Credential=key/', $request->getHeaderLine('Authorization'));
+        static::assertStringContainsString('/eu-central-1/es/aws4_request', $request->getHeaderLine('Authorization'));
+        static::assertStringContainsString('"index"', (string) $request->getBody());
+    }
+
+    public function testRequestsAreNotSignedWithoutSigV4(): void
+    {
+        $client = ClientFactory::createClient('https://test', new NullLogger(), false, ['verify_server_cert' => true, 'sigV4' => ['enabled' => false]]);
+        $mock = $this->mockHandler($client);
+
+        $client->bulk(['body' => $this->bulkBody()]);
+
+        $request = $mock->getLastRequest();
+        static::assertNotNull($request);
+        static::assertFalse($request->hasHeader('Authorization'));
+    }
+
     public function testBuildClientWithoutConfiguredHostFallsBackToLocalhost(): void
     {
         $client = ClientFactory::createClient('', new NullLogger(), false, ['verify_server_cert' => false, 'sigV4' => ['enabled' => false]]);
@@ -91,6 +153,31 @@ class ClientFactoryTest extends TestCase
         static::assertNotInstanceOf(ClientProfiler::class, $client);
 
         static::assertSame('https://test:9200/', (string) $this->getGuzzleConfig($client)['base_uri']);
+    }
+
+    private function mockHandler(Client $client): MockHandler
+    {
+        $handler = $this->getGuzzleConfig($client)['handler'];
+        static::assertInstanceOf(HandlerStack::class, $handler);
+
+        $mock = new MockHandler([new Response(200, ['Content-Type' => 'application/json'], '{"took":1,"errors":false,"items":[]}')]);
+        $handler->setHandler($mock);
+
+        return $mock;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function bulkBody(): array
+    {
+        $body = [];
+        for ($i = 0; $i < 50; ++$i) {
+            $body[] = ['index' => ['_index' => 'test', '_id' => (string) $i]];
+            $body[] = ['name' => 'Product ' . $i, 'description' => str_repeat('Lorem ipsum ', 10)];
+        }
+
+        return $body;
     }
 
     /**

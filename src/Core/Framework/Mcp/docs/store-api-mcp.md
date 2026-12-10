@@ -10,6 +10,26 @@ It is separate from the Admin API MCP endpoint (`/api/_mcp`) and runs its own
 capability registry, so plugins can register Store API-specific tools, prompts,
 and resources that are only visible in the storefront context.
 
+## Switching the endpoint on
+
+The endpoint is off by default and is switched on per sales channel.
+The sales channel access key is not a secret, because headless frontends ship it to the browser, so the merchant decides per sales channel whether agents may connect at all.
+
+- **Administration**: the switch "AI agent access (MCP)" in the "Status" card of a Storefront or Headless sales channel.
+- **System config**: `core.mcp.storeApiEnabled`, read with `SystemConfigService::getBool()` for the sales channel of the request.
+  A sales channel without its own value uses the value for all sales channels, so the value without a sales channel switches the endpoint on or off for the whole installation.
+
+```bash
+bin/console system:config:set --json core.mcp.storeApiEnabled true
+bin/console system:config:set --json --salesChannelId=<id> core.mcp.storeApiEnabled false
+```
+
+A switched off sales channel gets `404` with the JSON-RPC error data `{"errorCode": "MCP__STORE_API_DISABLED"}` for every method, `initialize`, `tools/list`, `tools/call`, `server/discover` and `DELETE` alike.
+`StoreApiMcpServerController` checks the switch before the session ID, the rate limiter and the protocol, so the request creates no session and uses none of the rate limit.
+A request without a resolved sales channel context is treated as switched off.
+
+`.well-known/ai-catalog.json` lists the Store API MCP server only for a sales channel that has it switched on (`SalesChannelFileStoreApiMcpSubscriber`).
+
 ## Authentication
 
 The endpoint accepts standard Store API headers:
@@ -100,15 +120,18 @@ with these per-server tags, because Shopware's handlers are bound to one registr
 
 ## Access Control
 
+Access is switched on or off per sales channel, see [Switching the endpoint on](#switching-the-endpoint-on).
+
 No per-client allowlist is applied on the Store API endpoint, unlike the Admin API which
-supports per-integration capability restrictions via `McpAllowlistProvider`. Any
-authenticated Store API client can access all registered Store API MCP capabilities.
-Fine-grained access control at the sales-channel or customer tier is a deliberate
-future extension point.
+supports per-integration capability restrictions via `McpAllowlistProvider`. On a sales
+channel that has the endpoint switched on, any authenticated Store API client can access
+all registered Store API MCP capabilities.
+Allowlists per customer or per tool are a deliberate future extension point.
 
 ## Rate Limiting
 
-Every request is rate-limited via `McpRateLimiter` before the protocol runs. The Store
+Every request to a sales channel that has the endpoint switched on is rate-limited via
+`McpRateLimiter` before the protocol runs. The Store
 API endpoint uses its own bucket (`mcp_store_api`, configured under
 `shopware.api.rate_limiter` in `shopware.yaml`), separate from the Admin API
 (`mcp_admin_api`). The key is `salesChannelId + sw-context-token`, falling back to the

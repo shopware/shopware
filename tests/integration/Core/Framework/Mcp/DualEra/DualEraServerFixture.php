@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Mcp\Http\McpHttpTransportFactory;
 use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
 use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
 use Shopware\Core\Framework\Mcp\Session\McpSessionIdValidator;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -58,6 +59,7 @@ final class DualEraServerFixture
             self::service($container, McpHttpTransportFactory::class),
             self::service($container, McpRateLimiter::class),
             self::service($container, McpSessionIdValidator::class),
+            self::service($container, SystemConfigService::class),
             self::service($container, LoggerInterface::class),
             self::service($container, McpListChangedNotifier::class, 'mcp.store_api.list_changed_notifier'),
         ));

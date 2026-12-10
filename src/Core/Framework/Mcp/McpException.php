@@ -17,6 +17,7 @@ class McpException extends HttpException
     private const MCP_THROTTLED = 'MCP__THROTTLED';
     private const MCP_INVALID_SESSION_ID = 'MCP__INVALID_SESSION_ID';
     private const MCP_OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE = 'MCP__OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE';
+    private const MCP_STORE_API_DISABLED = 'MCP__STORE_API_DISABLED';
 
     public static function unsupportedKeyType(): self
     {
@@ -53,6 +54,15 @@ class McpException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::MCP_INVALID_SESSION_ID,
             'The mcp-session-id header is not a valid session ID.',
+        );
+    }
+
+    public static function storeApiDisabled(): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::MCP_STORE_API_DISABLED,
+            'The Store API MCP endpoint is not enabled for this sales channel.',
         );
     }
 

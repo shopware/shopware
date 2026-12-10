@@ -116,7 +116,7 @@ Compare three implementations in the same application runtime and database, sele
 | --- | --- | --- |
 | Trunk | `0c5a42d281e1062dab98ddd38b7993ebfb241b66` | Deserialize each row independently |
 | Original cache | Serializer from `82a8a54edd038cee9609b0858fa559e63c29b209`, with the same trunk container | Strong hash cache, 64 KiB minimum, eight entries, shared object on hits |
-| Copy-on-write approach | `d4b4a69ccc1e7eb0db032d252de2946c2e50a3b8` | Independent HydrationCopyStruct wrappers and ownership-driven weak entries, using the earlier callback ownership |
+| Current | `89831d6cc3f3085f721516be2f37db6dac025854` | Independent HydrationCopyStruct wrappers holding their cache entries directly |
 
 These are comparisons of the hydration algorithms in one runtime, not whole historical Shopware checkouts.
 The fixture has 72,270 actual products: 100 families of 20 variants, 100 families of 659 variants, one family of 4,167 variants, and setup products.
@@ -141,49 +141,49 @@ A separate probe modifies only one loaded product to check sibling isolation dir
 The benchmark records distinct container identities as well as response values, since an idempotent filter can mask aliasing in the final JSON.
 
 The runtime is PHP 8.4.28 on ARM64 with MariaDB 11.8.9, production mode, OPcache, HTTP cache disabled, one FPM worker and a 4 GiB PHP limit.
-Two complete warmup rounds precede 12 measured samples per arm and case, using all six implementation orders twice.
-The 28-case matrix therefore contains 1,008 measured requests.
+The trunk and original-cache columns use 12 measured samples per arm and case from the earlier 1,008-request comparison, after two complete warmup rounds and using all six implementation orders twice.
+The current column uses the latest PR run: 20 measured samples per case, or 560 requests, after two complete warmup rounds.
+That run balances execution order against the previous PR revision and rotates case order, for 1,120 measured requests in total.
+Both runs use the same fixture definition and runtime configuration, but were measured separately.
 HTTP time includes the response body; CPU is worker user plus system CPU; memory is peak PHP-managed usage across the request.
-Allocator peaks and paired descriptive timing intervals are recorded separately.
+Allocator peaks are recorded separately.
 Other Docker projects remain running, so these serial local measurements do not establish production throughput or tail latency.
 Each HTTP request starts with fresh service state; the original cache's kernel-reset behavior in a long-lived worker is not measured by this run.
 
 ### Benchmark results
 
-All 1,008 measured requests returned HTTP 200.
-Trunk and the current approach returned correct, byte-identical JSON in every measured case.
-The original cache produced 24 incorrect responses in the two shared, fully modified cases and exposed aliased container objects in 120 measured responses.
+All 1,120 requests in the latest run returned HTTP 200, correct prices and byte-identical JSON between the two PR revisions.
+In the earlier baseline run, all 1,008 requests returned HTTP 200, but the original cache produced 24 incorrect responses in the two shared, fully modified cases and exposed aliased container objects in 120 measured responses.
+Trunk and the copy-on-write implementation returned correct, byte-identical JSON throughout that earlier run.
 
 Selected medians below use **trunk / original cache / current** order within each cell.
 Memory is median per-request peak PHP used memory, not retained container size or process RSS.
 `invalid` means the original cache returned incorrect prices; its lower resource use is not a performance win.
+The current values come from the latest run; timing differences against the baseline columns are descriptive comparisons across runs, not paired measurements.
 
 | Family size / returned products | Scenario | HTTP ms | PHP CPU ms | Peak MiB |
 | --- | --- | --- | --- | --- |
-| 20 / 20 | Shared, read | 34.6 / 31.6 / 31.2 | 20.3 / 18.9 / 19.2 | 6.7 / 6.7 / 5.8 |
-| 20 / 100 | Shared, read | 50.5 / 51.2 / 49.1 | 42.8 / 43.1 / 40.6 | 21.3 / 21.3 / 17.1 |
-| 20 / 100 | Unique, read | 52.7 / 52.1 / 53.5 | 43.0 / 43.7 / 43.3 | 21.3 / 21.3 / 21.5 |
-| 659 / 20 | Shared, read | 81.1 / 68.8 / 66.2 | 73.9 / 59.0 / 59.2 | 72.7 / 46.1 / 46.2 |
-| 659 / 100 | Shared, read | 334.0 / 251.2 / 264.2 | 320.4 / 240.1 / 252.9 | 351.7 / 213.2 / 213.3 |
-| 659 / 100 | Shared, filter cheapest | 321.9 / 254.0 / 255.8 | 309.4 / 243.8 / 243.3 | 351.2 / 212.8 / 216.8 |
-| 659 / 100 | Shared, modify every price | 364.2 / invalid / 303.4 | 352.6 / invalid / 290.4 | 352.1 / invalid / 330.9 |
-| 659 / 100 | Unique, read | 330.6 / 341.8 / 328.4 | 308.7 / 313.4 / 314.9 | 351.8 / 351.8 / 351.9 |
-| 659 / 100 | Unique, modify every price | 366.5 / 372.1 / 367.3 | 351.3 / 358.3 / 352.4 | 352.1 / 352.1 / 352.1 |
-| 4,167 / 20 | Shared, read | 421.8 / 338.8 / 342.3 | 396.6 / 313.2 / 316.4 | 440.1 / 271.1 / 271.1 |
-| 4,167 / 100 | Shared, read | 2,812.0 / 1,918.2 / 1,756.9 | 2,760.6 / 1,859.5 / 1,706.6 | 2,188.8 / 1,307.7 / 1,307.8 |
+| 20 / 20 | Shared, read | 34.6 / 31.6 / 27.9 | 20.3 / 18.9 / 16.9 | 6.7 / 6.7 / 5.8 |
+| 20 / 100 | Shared, read | 50.5 / 51.2 / 43.5 | 42.8 / 43.1 / 37.5 | 21.3 / 21.3 / 17.0 |
+| 20 / 100 | Unique, read | 52.7 / 52.1 / 46.3 | 43.0 / 43.7 / 39.7 | 21.3 / 21.3 / 21.4 |
+| 659 / 20 | Shared, read | 81.1 / 68.8 / 62.8 | 73.9 / 59.0 / 55.5 | 72.7 / 46.1 / 46.2 |
+| 659 / 100 | Shared, read | 334.0 / 251.2 / 243.2 | 320.4 / 240.1 / 233.5 | 351.7 / 213.2 / 213.2 |
+| 659 / 100 | Shared, filter cheapest | 321.9 / 254.0 / 235.2 | 309.4 / 243.8 / 227.1 | 351.2 / 212.8 / 216.8 |
+| 659 / 100 | Shared, modify every price | 364.2 / invalid / 289.2 | 352.6 / invalid / 280.6 | 352.1 / invalid / 330.9 |
+| 659 / 100 | Unique, read | 330.6 / 341.8 / 313.0 | 308.7 / 313.4 / 300.0 | 351.8 / 351.8 / 351.9 |
+| 659 / 100 | Unique, modify every price | 366.5 / 372.1 / 348.9 | 351.3 / 358.3 / 336.7 | 352.1 / 352.1 / 352.1 |
+| 4,167 / 20 | Shared, read | 421.8 / 338.8 / 314.8 | 396.6 / 313.2 / 292.5 | 440.1 / 271.1 / 271.1 |
+| 4,167 / 100 | Shared, read | 2,812.0 / 1,918.2 / 1,759.9 | 2,760.6 / 1,859.5 / 1,720.0 | 2,188.8 / 1,307.7 / 1,307.8 |
 
 Large shared reads retain the original optimization's main benefit with independent wrappers.
-Against trunk, the current 659-family/100-row read has a paired median HTTP change of -17.6%, with descriptive interval -22.3% to -15.5%, and peak memory falls from 351.7 to 213.3 MiB.
-The 4,167-family/100-row case has paired median -35.3%, with interval -44.6% to -29.5%.
+The 659-family/100-row shared read uses 213.2 MiB peak memory, compared with 351.7 MiB in the trunk baseline.
+The 4,167-family/100-row shared read uses 1,307.8 MiB, compared with 2,188.8 MiB in the trunk baseline.
 Filtering one entry preserves most sharing savings; changing every price consumes most of the memory savings, as expected from copy-on-write.
 Unique, fully modified containers remain close to trunk memory use rather than approaching twice its footprint.
 The small shared case also saves memory even though its 11 KiB payload is below the original cache's 64 KiB threshold.
 
-The current approach is not uniformly faster than either alternative.
-The 659-family/20-row unique full-modification case has a paired median HTTP increase of 3.3% against trunk, with interval 0.3% to 5.4%.
-The 659-family/100-row shared read has a paired median increase of 2.8% against the original cache, with interval 0.8% to 12.2%.
-These are exploratory per-case intervals without multiple-comparison correction; small and unique cases do not support a blanket speedup claim.
-Percentages use within-round ratios and can differ from ratios of the medians displayed in the table.
+The latest run does not remeasure trunk or the original cache, so it cannot establish a matched timing improvement against either baseline.
+Scheduling and system load can affect the displayed HTTP and CPU differences across runs; these results do not support a blanket speedup claim.
 
 ### Observable mutation failures of the original cache
 
@@ -191,9 +191,9 @@ In the full-modification cases, the original cache applies +5 repeatedly to the 
 Twenty shared products return cheapest price 110, and 100 shared products return 510, instead of the expected 15 for each product.
 Trunk and the current approach return 15 correctly.
 
-The separate first-product-only probe makes the isolation failure visible without repeated adjustments:
+The separate first-product-only probe from the earlier baseline run makes the isolation failure visible without repeated adjustments:
 
-| Operation on one of 20 sibling products | Trunk: changed products | Original cache: changed products | Current: changed products |
+| Operation on one of 20 sibling products | Trunk: changed products | Original cache: changed products | Copy-on-write: changed products |
 | --- | ---: | ---: | ---: |
 | Remove the cheapest variant | 1 | 20 | 1 |
 | Add +5 to every contained price | 1 | 20 | 1 |
@@ -201,49 +201,6 @@ The separate first-product-only probe makes the isolation failure visible withou
 All arms deliberately mutate only one container in this probe.
 The original cache nevertheless changes all 20 products' returned cheapest prices because they share one object.
 An idempotent filter applied to every sibling can happen to produce matching JSON while still sharing that unsafe mutable object; matching one such response alone is not sufficient acceptance evidence.
-The focused regression suite at that measured revision passes all 126 tests and 396 assertions.
-
-### Direct entry ownership compared with callbacks
-
-The implementation now stores the cache entry directly instead of allocating a bound closure for every copy.
-The comparison above records the earlier callback implementation; the following paired comparison isolates this ownership simplification.
-The callback arm uses `68f72d9a72d5e0731e3b574893c3174405e54a65`.
-The direct-reference arm uses this implementation, with HydrationCopyStruct source blob `92a46cb0ca4a4e80715e481cb9d42f75d8bec81c`.
-Both arms load their serializer, container and hydration support classes before kernel boot in the same runtime described above.
-The harness verifies the loaded base-class source and ownership property for every request.
-
-Two warmup rounds precede 20 measured samples per arm and case across the same 28 cases, for 1,120 measured requests.
-Each arm runs first ten times per case, and the case order rotates between rounds.
-Response status, product count, expected prices and identical JSON are checked alongside HTTP latency, PHP CPU and both used and allocated peak PHP memory.
-All 1,120 measured requests return HTTP 200, correct prices and byte-identical JSON between implementations.
-
-Selected medians use **callback / direct entry reference** order within each cell.
-The final column shows the change in peak used memory, making the small ownership overhead visible despite MiB rounding.
-
-| Family size / returned products | Scenario | HTTP ms | PHP CPU ms | Peak MiB | Peak change KiB |
-| --- | --- | --- | --- | --- | --- |
-| 20 / 20 | Shared, read | 26.2 / 27.9 | 17.1 / 16.9 | 5.8 / 5.8 | -7.48 |
-| 20 / 100 | Shared, read | 43.7 / 43.5 | 37.6 / 37.5 | 17.1 / 17.0 | -37.48 |
-| 20 / 100 | Unique, modify every price | 47.5 / 47.2 | 41.0 / 41.1 | 21.3 / 21.3 | +0.02 |
-| 659 / 20 | Unique, read | 75.4 / 75.3 | 67.8 / 67.4 | 72.8 / 72.8 | -7.48 |
-| 659 / 100 | Shared, read | 243.7 / 243.2 | 233.1 / 233.5 | 213.3 / 213.2 | -37.48 |
-| 659 / 100 | Shared, filter cheapest | 239.5 / 235.2 | 230.4 / 227.1 | 216.8 / 216.8 | +0.02 |
-| 659 / 100 | Shared, modify every price | 290.0 / 289.2 | 280.0 / 280.6 | 330.9 / 330.9 | +0.02 |
-| 659 / 100 | Unique, read | 312.9 / 313.0 | 294.9 / 300.0 | 351.9 / 351.9 | -37.48 |
-| 659 / 100 | Unique, modify every price | 353.9 / 348.9 | 340.2 / 336.7 | 352.1 / 352.1 | +0.02 |
-| 4,167 / 100 | Shared, read | 1,711.7 / 1,759.9 | 1,666.4 / 1,720.0 | 1,307.8 / 1,307.8 | -37.48 |
-
-Unmodified reads save approximately 384 bytes per returned product by avoiding the per-copy closure allocation.
-Filtered and fully modified cases have already released ownership before the request peak; their used-memory peaks differ by only 16 bytes.
-Unique and modified payloads retain the same data-size footprint as the callback implementation.
-Allocated peaks vary substantially even when used-memory peaks are stable; this run does not attribute those allocator differences to the ownership change.
-
-There is no clear request-level timing improvement or regression in this run: all 28 paired HTTP intervals include zero.
-For example, the shared 659-family/100-row read has a paired median change of +0.1%, with descriptive interval -1.9% to +2.1%.
-The largest read has +6.1%, with a wide interval of -21.1% to +26.3%, despite the +2.8% ratio of displayed HTTP medians.
-The small shared 20-row read also has wide timing variation while median PHP CPU changes from 17.1 to 16.9 ms.
-These measurements support the simpler ownership representation and its small allocation saving, without a speedup claim.
-
 The final focused regression suite passes 127 tests and 410 assertions; focused PHPStan and PHP coding standards also pass.
 
 ## Consequences

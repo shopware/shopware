@@ -111,7 +111,8 @@ For non-versioned entities iterated by a single UUID `id`, extensions can pass t
 Filtering the Administration order list by payment or delivery status read the whole `order` table on large shops.
 The migration adds `idx.order.primary_order_transaction` on `order(primary_order_transaction_id, primary_order_transaction_version_id)` and `idx.order.primary_order_delivery` on `order(primary_order_delivery_id, primary_order_delivery_version_id)`.
 It builds them online with `ALGORITHM=INPLACE, LOCK=NONE` and skips an index when another index on `order` already starts with the same two columns.
-The build waits for running queries on `order` to finish, so allow time for it on large shops, or create the indexes before the update:
+The build waits for running queries on `order` to finish, and new queries on `order` (including checkout) wait behind it in the meantime.
+On large shops, run it at a quiet time or create the indexes before the update:
 
 ```sql
 ALTER TABLE `order`

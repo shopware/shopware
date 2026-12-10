@@ -88,7 +88,7 @@ class ShopIdCheckTest extends TestCase
     public function testItIsAQuickAppCheck(): void
     {
         static::assertSame('ShopId', $this->check->name());
-        static::assertSame(Category::EXTERNAL, $this->check->category());
+        static::assertSame(Category::FEATURE, $this->check->category());
         static::assertSame(['apps'], $this->check->tags());
         static::assertTrue($this->check->allowedToRunIn(SystemCheckExecutionContext::WEB));
         static::assertFalse($this->check->allowedToRunIn(SystemCheckExecutionContext::PRE_ROLLOUT));

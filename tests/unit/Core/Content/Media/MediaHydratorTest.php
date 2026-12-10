@@ -4,6 +4,8 @@ namespace Shopware\Tests\Unit\Core\Content\Media;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileDefinition;
+use Shopware\Core\Checkout\DocumentV2\DocumentDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaTranslation\MediaTranslationDefinition;
 use Shopware\Core\Content\Media\MediaDefinition;
@@ -11,6 +13,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaHydrator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
@@ -42,12 +45,15 @@ class MediaHydratorTest extends TestCase
                 UserDefinition::class,
                 MediaFolderDefinition::class,
                 MediaTranslationDefinition::class,
+                DocumentFileDefinition::class,
+                DocumentDefinition::class,
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
 
         $container->set(MediaHydrator::class, $this->hydrator);
+        $container->set(EntityHydrator::class, new EntityHydrator($container));
     }
 
     public function testHydration(): void
@@ -57,6 +63,7 @@ class MediaHydratorTest extends TestCase
         $id = Uuid::randomBytes();
         $userId = Uuid::randomBytes();
         $mediaFolderId = Uuid::randomBytes();
+        $documentFileId = Uuid::randomBytes();
         $date = new \DateTime();
 
         $rows = [
@@ -75,6 +82,8 @@ class MediaHydratorTest extends TestCase
                 'test.private' => false,
                 'test.metaDataRaw' => json_encode(['foo' => 'bar']),
                 'test.fileHash' => 'hash',
+                'test.documentFile.id' => $documentFileId,
+                'test.documentFile.mediaId' => $id,
             ],
         ];
 
@@ -101,6 +110,10 @@ class MediaHydratorTest extends TestCase
         static::assertSame('media/foo.jpg', $first->getPath());
         static::assertFalse($first->isPrivate());
         static::assertSame('hash', $first->getFileHash());
+        $documentFile = $first->getDocumentFile();
+        static::assertNotNull($documentFile);
+        static::assertSame(Uuid::fromBytesToHex($documentFileId), $documentFile->getId());
+        static::assertSame(Uuid::fromBytesToHex($id), $documentFile->getMediaId());
     }
 
     public function testHydrationForTranslation(): void

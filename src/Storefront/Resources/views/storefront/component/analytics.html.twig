@@ -15,7 +15,7 @@
                         window.actionName = '{{ controllerAction|lower }}';
                     {% endif %}
                     window.activeRoute = '{{ activeRoute }}';
-                    window.trackOrders = '{{ storefrontAnalytics.isTrackOrders() }}';
+                    window.trackOrders = '{{ storefrontAnalytics.isTrackOrders() and not (page.order.isTest ?? false) }}';
                     window.trackOffcanvasCart = '{{ storefrontAnalytics.isTrackOffcanvasCart() }}';
                     window.gtagTrackingId = '{{ trackingId }}';
                     window.gtagIsTagManager = {{ trackingId starts with 'GTM-' ? 'true' : 'false' }};

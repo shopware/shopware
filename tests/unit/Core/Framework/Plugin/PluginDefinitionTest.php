@@ -36,6 +36,14 @@ class PluginDefinitionTest extends TestCase
         static::assertNotNull($this->createDefinition()->getFields()->get('id'));
     }
 
+    public function testPluginsDefaultToInactiveAndUnmanaged(): void
+    {
+        static::assertSame([
+            'active' => false,
+            'managedByComposer' => false,
+        ], $this->createDefinition()->getDefaults());
+    }
+
     public function testActiveAndManagedByComposerAreRequiredIn68(): void
     {
         $fields = $this->createDefinition()->getFields();

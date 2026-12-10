@@ -36,6 +36,11 @@ class AppFlowActionDefinitionTest extends TestCase
         static::assertNotNull($this->createDefinition()->getFields()->get('id'));
     }
 
+    public function testFlowActionsDefaultToNonDelayable(): void
+    {
+        static::assertSame(['delayable' => false], $this->createDefinition()->getDefaults());
+    }
+
     public function testDelayableIsRequiredIn68(): void
     {
         $fields = $this->createDefinition()->getFields();

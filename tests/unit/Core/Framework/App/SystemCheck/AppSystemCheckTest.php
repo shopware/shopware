@@ -31,7 +31,7 @@ class AppSystemCheckTest extends TestCase
 
         static::assertSame(Status::OK, $result->status);
         static::assertTrue($result->healthy);
-        static::assertSame(['apps' => []], $result->extra);
+        static::assertSame([], $result->extra);
     }
 
     public function testItIsAQuickAppCheck(): void

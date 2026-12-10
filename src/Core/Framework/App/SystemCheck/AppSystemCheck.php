@@ -60,7 +60,7 @@ class AppSystemCheck extends BaseCheck
                 default => 'No app shows signs of failing communication',
             },
             healthy: $status !== Status::ERROR,
-            extra: ['apps' => array_map(static fn (array $app) => ['status' => $app['status']->name] + $app, $apps)],
+            extra: $apps === [] ? [] : ['apps' => array_map(static fn (array $app) => ['status' => $app['status']->name] + $app, $apps)],
         );
     }
 

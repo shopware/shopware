@@ -94,7 +94,7 @@ class RecalculationServiceTest extends TestCase
         $this->orderConverter = static::createStub(OrderConverter::class);
         $this->orderConverter
             ->method('assembleSalesChannelContext')
-            ->willReturnCallback(static function (OrderEntity $order, Context $context) {
+            ->willReturnCallback(static function (OrderEntity $order, Context $context): SalesChannelContext {
                 static::assertNotNull($order->getTaxStatus());
                 $context->setTaxState($order->getTaxStatus());
 
@@ -128,7 +128,7 @@ class RecalculationServiceTest extends TestCase
         $entityRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(static function (array $data, Context $context) use ($orderEntity) {
+            ->willReturnCallback(static function (array $data, Context $context) use ($orderEntity): EntityWrittenContainerEvent {
                 static::assertSame($data[0]['stateId'], $orderEntity->getStateId());
                 static::assertSame($context->getTaxState(), CartPrice::TAX_STATE_FREE);
 
@@ -159,7 +159,7 @@ class RecalculationServiceTest extends TestCase
         $orderConverter
             ->expects($this->once())
             ->method('convertToOrder')
-            ->willReturnCallback(function (Cart $cart, SalesChannelContext $context, OrderConversionContext $conversionContext) {
+            ->willReturnCallback(function (Cart $cart, SalesChannelContext $context, OrderConversionContext $conversionContext): array {
                 $salesChannelContext = $this->createStub(SalesChannelContext::class);
                 $salesChannelContext->method('getTaxState')
                     ->willReturn(CartPrice::TAX_STATE_FREE);
@@ -237,7 +237,7 @@ class RecalculationServiceTest extends TestCase
         $entityRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(function (array $data) use ($primaryShipment, $secondShipment, $discountDeliveryId) {
+            ->willReturnCallback(function (array $data) use ($primaryShipment, $secondShipment, $discountDeliveryId): EntityWrittenContainerEvent {
                 $stateIds = array_column($data[0]['deliveries'], 'stateId', 'id');
                 static::assertSame([$discountDeliveryId => 'initial-state-id'], $stateIds);
                 static::assertSame(
@@ -285,7 +285,7 @@ class RecalculationServiceTest extends TestCase
         $entityRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(function (array $data) use ($order) {
+            ->willReturnCallback(function (array $data) use ($order): EntityWrittenContainerEvent {
                 static::assertSame($data[0]['stateId'], $order->getStateId());
                 static::assertFalse(isset($data[0]['deliveries']));
 
@@ -335,7 +335,7 @@ class RecalculationServiceTest extends TestCase
         $entityRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(function (array $data) use ($order) {
+            ->willReturnCallback(function (array $data) use ($order): EntityWrittenContainerEvent {
                 static::assertSame($data[0]['stateId'], $order->getStateId());
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([
@@ -373,7 +373,7 @@ class RecalculationServiceTest extends TestCase
         $entityRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(function (array $data) use ($order) {
+            ->willReturnCallback(function (array $data) use ($order): EntityWrittenContainerEvent {
                 static::assertSame($data[0]['stateId'], $order->getStateId());
                 static::assertFalse(isset($data[0]['deliveries']));
 
@@ -507,7 +507,7 @@ class RecalculationServiceTest extends TestCase
         $factory
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $data) use ($productId) {
+            ->willReturnCallback(static function (array $data) use ($productId): LineItem {
                 static::assertSame($productId, $data['id']);
                 static::assertSame($productId, $data['referencedId']);
                 static::assertSame(LineItem::PRODUCT_LINE_ITEM_TYPE, $data['type']);
@@ -701,7 +701,7 @@ class RecalculationServiceTest extends TestCase
         $entityRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(function (array $data) use ($order) {
+            ->willReturnCallback(function (array $data) use ($order): EntityWrittenContainerEvent {
                 static::assertSame($data[0]['stateId'], $order->getStateId());
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([
@@ -775,7 +775,7 @@ class RecalculationServiceTest extends TestCase
             ->with(static::anything(), static::anything(), static::callback(static function (OrderConversionContext $context) {
                 return $context->shouldIncludeDeliveries();
             }))
-            ->willReturnCallback(static function (Cart $cart, SalesChannelContext $context, OrderConversionContext $conversionContext) {
+            ->willReturnCallback(static function (Cart $cart, SalesChannelContext $context, OrderConversionContext $conversionContext): array {
                 return CartTransformer::transform(
                     $cart,
                     $context,
@@ -813,7 +813,7 @@ class RecalculationServiceTest extends TestCase
         $entityRepository
             ->expects($this->once())
             ->method('upsert')
-            ->willReturnCallback(static function (array $data) {
+            ->willReturnCallback(static function (array $data): EntityWrittenContainerEvent {
                 static::assertNotNull($data[0]);
                 static::assertCount(0, $data[0]['deliveries']);
 
@@ -829,7 +829,7 @@ class RecalculationServiceTest extends TestCase
         $orderConverter
             ->expects($this->once())
             ->method('convertToOrder')
-            ->willReturnCallback(function (Cart $cart, SalesChannelContext $context, OrderConversionContext $conversionContext) {
+            ->willReturnCallback(function (Cart $cart, SalesChannelContext $context, OrderConversionContext $conversionContext): array {
                 $salesChannelContext = $this->createStub(SalesChannelContext::class);
                 $salesChannelContext->method('getTaxState')
                     ->willReturn(CartPrice::TAX_STATE_FREE);
@@ -902,7 +902,7 @@ class RecalculationServiceTest extends TestCase
         $orderConverter
             ->expects($this->once())
             ->method('convertToOrder')
-            ->willReturnCallback(static function (Cart $validatedCart) {
+            ->willReturnCallback(static function (Cart $validatedCart): array {
                 static::assertCount(1, $validatedCart->getErrors());
                 static::assertInstanceOf(Error::class, $validatedCart->getErrors()->first());
 
@@ -963,7 +963,7 @@ class RecalculationServiceTest extends TestCase
         $orderConverter
             ->expects($this->once())
             ->method('convertToOrder')
-            ->willReturnCallback(static function (Cart $validatedCart) {
+            ->willReturnCallback(static function (Cart $validatedCart): array {
                 static::assertCount(1, $validatedCart->getErrors());
                 static::assertSame(
                     'Der Gutscheincode wurde nicht angewendet.',
@@ -1038,7 +1038,7 @@ class RecalculationServiceTest extends TestCase
      */
     private function assembleSalesChannelContextCallback(): \Closure
     {
-        return static function (OrderEntity $order, Context $context) {
+        return static function (OrderEntity $order, Context $context): SalesChannelContext {
             static::assertNotNull($order->getTaxStatus());
             $context->setTaxState($order->getTaxStatus());
 

@@ -166,7 +166,12 @@
                         <div
                             v-if="Object.keys(typeConfig.groups).length > 1"
                             class="sw-integration-mcp-allowlist__group-header"
+                            role="button"
+                            tabindex="0"
+                            :aria-expanded="isGroupExpanded(typeConfig.key, group)"
                             @click="toggleGroup(typeConfig.key, group)"
+                            @keydown.enter.self="toggleGroup(typeConfig.key, group)"
+                            @keydown.space.self.prevent="toggleGroup(typeConfig.key, group)"
                         >
                             <mt-checkbox
                                 :checked="isGroupAllSelected(typeConfig.key, group)"
@@ -214,10 +219,10 @@
                                     />
 
                                     <span
-                                        v-if="itemTechnicalName(item)"
-                                        class="sw-integration-mcp-allowlist__technical-name"
+                                        v-if="itemSecondaryText(item)"
+                                        class="sw-integration-mcp-allowlist__secondary-text"
                                     >
-                                        {{ itemTechnicalName(item) }}
+                                        {{ itemSecondaryText(item) }}
                                     </span>
 
                                     <template v-if="typeConfig.key === 'tools'">
@@ -273,10 +278,10 @@
                                         />
 
                                         <span
-                                            v-if="itemTechnicalName(item)"
-                                            class="sw-integration-mcp-allowlist__technical-name"
+                                            v-if="itemSecondaryText(item)"
+                                            class="sw-integration-mcp-allowlist__secondary-text"
                                         >
-                                            {{ itemTechnicalName(item) }}
+                                            {{ itemSecondaryText(item) }}
                                         </span>
 
                                         <template v-if="typeConfig.key === 'tools'">

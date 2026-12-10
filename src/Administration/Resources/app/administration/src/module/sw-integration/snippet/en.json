@@ -48,6 +48,7 @@
       "collapseAll": "Collapse all",
       "deniedTypeWarning": "No {types} are enabled.",
       "deprecatedLabel": "Deprecated",
+      "replacedByText": "Replaced by {tool}",
       "deprecatedTooltip": "This tool will be removed in a future version.",
       "deprecatedReplacedByTooltip": "This tool will be removed in a future version. Use {tool} instead.",
       "entityPrivilegeHint": "Required for the entity the tool is called with. Which privilege that is depends on the call.",

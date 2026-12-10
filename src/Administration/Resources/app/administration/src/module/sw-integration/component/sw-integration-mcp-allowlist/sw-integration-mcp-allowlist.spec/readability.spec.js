@@ -104,9 +104,9 @@ describe('sw-integration-mcp-allowlist readability', () => {
             'shopware-entity-delete',
         ]);
 
-        const technicalNames = wrapper.findAll('.sw-integration-mcp-allowlist__technical-name');
-        expect(technicalNames).toHaveLength(1);
-        expect(technicalNames[0].text()).toBe('shopware-entity-upsert');
+        const secondaryTexts = wrapper.findAll('.sw-integration-mcp-allowlist__secondary-text');
+        expect(secondaryTexts).toHaveLength(1);
+        expect(secondaryTexts[0].text()).toBe('shopware-entity-upsert');
     });
 
     it('renders a header for every group when a type has several groups, also for a single-tool group', async () => {
@@ -171,6 +171,32 @@ describe('sw-integration-mcp-allowlist readability', () => {
             'sw-integration.mcp.deprecatedReplacedByTooltip {"tool":"State Transition"}',
         );
         expect(badges[1].attributes('data-tooltip')).toBe('sw-integration.mcp.deprecatedTooltip');
+
+        // The replacement is visible text as well, since a tooltip on a badge needs a mouse.
+        expect(wrapper.findAll('.sw-integration-mcp-allowlist__secondary-text').map((text) => text.text())).toStrictEqual([
+            'shopware-order-state · sw-integration.mcp.replacedByText {"tool":"State Transition"}',
+            'shopware-state-transition',
+        ]);
+    });
+
+    it('expands and collapses a group with the keyboard', async () => {
+        const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete, mediaUpload] });
+        await expandTools(wrapper);
+
+        const mediaHeader = wrapper.findAll('.sw-integration-mcp-allowlist__group-header')[1];
+        expect(mediaHeader.attributes('role')).toBe('button');
+        expect(mediaHeader.attributes('tabindex')).toBe('0');
+        expect(mediaHeader.attributes('aria-expanded')).toBe('false');
+
+        await mediaHeader.trigger('keydown', { key: 'Enter' });
+
+        expect(mediaHeader.attributes('aria-expanded')).toBe('true');
+        expect(toolLabels(wrapper)).toStrictEqual(['Media Upload']);
+
+        await mediaHeader.trigger('keydown', { key: ' ' });
+
+        expect(mediaHeader.attributes('aria-expanded')).toBe('false');
+        expect(toolLabels(wrapper)).toStrictEqual([]);
     });
 
     it('warns about a per-entity tool when the role grants an operation on no entity at all', async () => {

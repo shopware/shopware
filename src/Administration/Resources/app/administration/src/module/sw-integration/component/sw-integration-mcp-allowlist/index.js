@@ -475,14 +475,32 @@ export default {
             return item.title && item.title !== item.name ? item.name : null;
         },
 
-        deprecationTooltip(tool) {
-            if (!tool.replacedBy) return this.$t('sw-integration.mcp.deprecatedTooltip');
+        /** The replacement of a deprecated tool, by its title when it is available. */
+        replacementLabel(tool) {
+            if (!tool.deprecated || !tool.replacedBy) return null;
 
             const replacement = this.availableTools.find((t) => t.name === tool.replacedBy);
 
-            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', {
-                tool: replacement ? this.itemLabel(replacement) : tool.replacedBy,
-            });
+            return replacement ? this.itemLabel(replacement) : tool.replacedBy;
+        },
+
+        /** Text next to the label: the technical name and, for a deprecated tool, its replacement. */
+        itemSecondaryText(item) {
+            const replacement = this.replacementLabel(item);
+
+            return [
+                this.itemTechnicalName(item),
+                replacement ? this.$t('sw-integration.mcp.replacedByText', { tool: replacement }) : null,
+            ]
+                .filter(Boolean)
+                .join(' · ');
+        },
+
+        deprecationTooltip(tool) {
+            const replacement = this.replacementLabel(tool);
+            if (!replacement) return this.$t('sw-integration.mcp.deprecatedTooltip');
+
+            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', { tool: replacement });
         },
 
         itemKey(type, item) {

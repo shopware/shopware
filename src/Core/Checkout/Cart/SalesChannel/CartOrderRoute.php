@@ -92,7 +92,7 @@ class CartOrderRoute extends AbstractCartOrderRoute
             throw CartException::hashMismatch($cart->getToken());
         }
 
-        return $this->cartLocker->locked($context, function () use ($cart, $context, $data) {
+        return $this->cartLocker->locked($context, function () use ($cart, $context, $data): CartOrderRouteResponse {
             if ($cart->isPersisted() && !$this->cartPersister->exists($cart->getToken(), $context)) {
                 throw CartException::tokenNotFound($cart->getToken());
             }

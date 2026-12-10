@@ -218,7 +218,7 @@ class StructEncoder implements ResetInterface
             if ($blockedFields) {
                 $blockedFieldsLookup = \array_flip($blockedFields);
 
-                $data = \array_filter($data, static function ($key) use ($blockedFieldsLookup) {
+                $data = \array_filter($data, static function ($key) use ($blockedFieldsLookup): bool {
                     return !isset($blockedFieldsLookup[$key]);
                 }, \ARRAY_FILTER_USE_KEY);
             }

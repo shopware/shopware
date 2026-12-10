@@ -94,7 +94,7 @@ class SystemConfigServiceTest extends TestCase
      * @param array<mixed>|bool|int|float|string|null $writtenValue
      */
     #[DataProvider('getStringProvider')]
-    public function testGetString($writtenValue, string $expected): void
+    public function testGetString(bool|int|float|string|array|null $writtenValue, string $expected): void
     {
         $this->systemConfigService->set('foo.bar', $writtenValue);
         if (\is_array($writtenValue)) {

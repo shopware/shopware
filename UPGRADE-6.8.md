@@ -1025,7 +1025,7 @@ A delivery with negative shipping costs is a discount, every other delivery is a
 The general tab shows one shipping cost row per shipment and the details tab one delivery card per shipment, sorted by delivery `position` like the storefront, mails and documents.
 The order overview, the order list and the bulk edit keep showing and changing the primary delivery.
 The state history leaves out shipping discounts and names the shipment of each delivery state change.
-Each of its rows shows the state of every shipment that existed by then; a shipment created after the order gets a row of its own when it was created.
+Each of its rows shows the state of every shipment that existed by then; a shipment created after the first state change of the order gets a row of its own when it was created.
 
 Overrides of the Twig blocks inside `sw_order_detail_details_shipping` of `sw-order-detail-details` run once per shipment and must use the loop variable `shipment` instead of the `delivery` computed, which still points at the primary delivery.
 App component sections at the `sw-order-details-state-delivery` positions are rendered in every shipment card as well.

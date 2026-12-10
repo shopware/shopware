@@ -366,6 +366,7 @@ export default Component.wrapComponentConfig({
                 return [];
             }
 
+            // Not the order's createdAt: the order detail's draft version resets it
             const firstStateChange = Date.parse(allEntries[0]?.createdAt);
             const initialStates = this.getStartShipmentStates(allEntries);
 

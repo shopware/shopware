@@ -11,6 +11,8 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Customer\ProspectiveAddress;
+use Shopware\Core\Checkout\Customer\ProspectiveCustomer;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Defaults;
@@ -144,6 +146,10 @@ class CacheHeadersServiceTest extends TestCase
     {
         $emptyCart = new Cart('empty');
         $customer = new CustomerEntity();
+        $customer->setGuest(false);
+
+        $guest = new CustomerEntity();
+        $guest->setGuest(true);
 
         $filledCart = new Cart('filled');
         $filledCart->add(new LineItem('test', 'test', 'test'));
@@ -153,6 +159,7 @@ class CacheHeadersServiceTest extends TestCase
         // all logged in customer should share the same cache hash if no rules match
         yield 'Test with logged in customer' => [$customer, $emptyCart, true, 'logged-in'];
         yield 'Test with filled cart and logged in customer' => [$customer, $filledCart, true, 'logged-in'];
+        yield 'Test with guest customer' => [$guest, $emptyCart, true, 'guest'];
     }
 
     public function testTheSameContextHashesTheSameInEveryScope(): void
@@ -288,6 +295,23 @@ class CacheHeadersServiceTest extends TestCase
         static::assertNull($event);
     }
 
+    public function testAProspectiveCustomerRequiresCacheHash(): void
+    {
+        // the address can match zip code, guest and order history rules without changing the country
+        $event = $this->cacheHeadersService->applyCacheHash(
+            new Request(),
+            $this->createCacheHashContext(Defaults::LANGUAGE_SYSTEM, prospectiveCustomer: new ProspectiveCustomer(
+                new ProspectiveAddress('country-default', zipcode: '48624'),
+                null,
+                new CustomerEntity(),
+            )),
+            new Cart('empty'),
+            new Response()
+        );
+
+        static::assertInstanceOf(HttpCacheCookieEvent::class, $event);
+    }
+
     public function testNonDefaultShippingCountryRequiresCacheHash(): void
     {
         // an anonymous visitor can persist a shipping country via the context switch route;
@@ -420,6 +444,7 @@ class CacheHeadersServiceTest extends TestCase
     public function testCacheCookieStaysTheSameIfEventPartsAreSortedDifferently(): void
     {
         $customer = new CustomerEntity();
+        $customer->setGuest(false);
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getCustomer')->willReturn($customer);
 
@@ -451,6 +476,7 @@ class CacheHeadersServiceTest extends TestCase
     public function testCacheCookieHasNoCacheValueIfSetInEvent(): void
     {
         $customer = new CustomerEntity();
+        $customer->setGuest(false);
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getCustomer')->willReturn($customer);
 
@@ -593,10 +619,12 @@ class CacheHeadersServiceTest extends TestCase
         string $languageId,
         string $shippingCountryId = 'country-default',
         string $paymentMethodId = 'payment-default',
-        string $shippingMethodId = 'shipping-default'
+        string $shippingMethodId = 'shipping-default',
+        ?ProspectiveCustomer $prospectiveCustomer = null,
     ): SalesChannelContext {
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getCustomer')->willReturn(null);
+        $salesChannelContext->method('getProspectiveCustomer')->willReturn($prospectiveCustomer);
         $salesChannelContext->method('getRuleIds')->willReturn([]);
         $salesChannelContext->method('getRuleIdsByAreas')->willReturn([]);
         $salesChannelContext->method('getVersionId')->willReturn(Defaults::LIVE_VERSION);

@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -166,11 +167,12 @@ class McpAllowlistEnforcementTest extends TestCase
         static::assertNull($this->allowlistColumn('user', Uuid::fromHexToBytes($victimId)));
     }
 
-    public function testWritingAnotherUsersAllowlistSucceedsWithUserUpdate(): void
+    public function testAnAdminCanWriteAnotherUsersAllowlist(): void
     {
         $victimId = $this->victimUserId();
 
         $caller = $this->getBrowser(true, [], ['api_action_user_mcp-allowlist', 'user:update']);
+        $this->connection()->update('user', ['admin' => 1], ['id' => $this->userId($caller)]);
 
         $this->postAllowlist($caller, $victimId, ['tools' => ['shopware-entity-search']]);
 
@@ -184,6 +186,20 @@ class McpAllowlistEnforcementTest extends TestCase
             ['tools' => ['shopware-entity-search']],
             json_decode($stored, true, 512, \JSON_THROW_ON_ERROR),
         );
+    }
+
+    public function testANonAdminCanWriteAnotherUsersAllowlistWithUserUpdate(): void
+    {
+        $victimId = $this->victimUserId();
+
+        $caller = $this->getBrowser(true, [], ['api_action_user_mcp-allowlist', 'user:update']);
+
+        $this->postAllowlist($caller, $victimId, ['tools' => ['shopware-entity-search']]);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $caller->getResponse()->getStatusCode());
+        $stored = $this->allowlistColumn('user', Uuid::fromHexToBytes($victimId));
+        static::assertIsString($stored);
+        static::assertSame(['tools' => ['shopware-entity-search']], json_decode($stored, true, 512, \JSON_THROW_ON_ERROR));
     }
 
     public function testWritingAnIntegrationAllowlistRequiresIntegrationUpdate(): void
@@ -205,6 +221,49 @@ class McpAllowlistEnforcementTest extends TestCase
 
         static::assertSame(Response::HTTP_FORBIDDEN, $caller->getResponse()->getStatusCode());
         static::assertNull($this->allowlistColumn('integration', Uuid::fromHexToBytes($integrationId)));
+    }
+
+    #[DataProvider('allowlistEntities')]
+    public function testWritingAllowlistRequiresActionPrivilege(string $entity): void
+    {
+        $id = $entity === 'user' ? $this->victimUserId() : $this->createIntegrationRow();
+        $caller = $this->getBrowser(true, [], [$entity . ':update']);
+
+        $caller->jsonRequest('POST', '/api/_action/' . $entity . '/' . $id . '/mcp-allowlist', [
+            'allowlist' => ['tools' => ['shopware-entity-search']],
+        ]);
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $caller->getResponse()->getStatusCode());
+        static::assertNull($this->allowlistColumn($entity, Uuid::fromHexToBytes($id)));
+    }
+
+    #[DataProvider('allowlistEntities')]
+    public function testAuthorizedNonAdminCanSetAndClearAllowlist(string $entity): void
+    {
+        $id = $entity === 'user' ? $this->victimUserId() : $this->createIntegrationRow();
+        $caller = $this->getBrowser(true, [], ['api_action_' . $entity . '_mcp-allowlist', $entity . ':update']);
+        $allowlist = ['tools' => ['shopware-entity-search']];
+
+        $caller->jsonRequest('POST', '/api/_action/' . $entity . '/' . $id . '/mcp-allowlist', ['allowlist' => $allowlist]);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $caller->getResponse()->getStatusCode(), (string) $caller->getResponse()->getContent());
+        $stored = $this->allowlistColumn($entity, Uuid::fromHexToBytes($id));
+        static::assertIsString($stored);
+        static::assertSame($allowlist, json_decode($stored, true, 512, \JSON_THROW_ON_ERROR));
+
+        $caller->jsonRequest('POST', '/api/_action/' . $entity . '/' . $id . '/mcp-allowlist', ['allowlist' => null]);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $caller->getResponse()->getStatusCode(), (string) $caller->getResponse()->getContent());
+        static::assertNull($this->allowlistColumn($entity, Uuid::fromHexToBytes($id)));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function allowlistEntities(): iterable
+    {
+        yield 'user' => ['user'];
+        yield 'integration' => ['integration'];
     }
 
     private function createIntegrationRow(): string

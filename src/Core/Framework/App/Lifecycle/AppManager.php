@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\App\Lifecycle;
 
-use Composer\Semver\VersionParser;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
@@ -13,7 +12,6 @@ use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\Event\AppActivatedEvent;
 use Shopware\Core\Framework\App\Event\AppDeactivatedEvent;
 use Shopware\Core\Framework\App\Event\AppDeletedEvent;
@@ -27,7 +25,6 @@ use Shopware\Core\Framework\App\Event\Hooks\AppInstalledHook;
 use Shopware\Core\Framework\App\Event\Hooks\AppUpdatedHook;
 use Shopware\Core\Framework\App\Event\PostAppDeletedEvent;
 use Shopware\Core\Framework\App\Exception\AppRegistrationException;
-use Shopware\Core\Framework\App\Exception\AppUrlFailedVerificationException;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppActivationContext;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppRemovalContext;
@@ -37,9 +34,11 @@ use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\Source\SourceResolver;
-use Shopware\Core\Framework\App\Validation\AppRequirementsValidator;
-use Shopware\Core\Framework\App\Validation\ConfigValidator;
+use Shopware\Core\Framework\App\Validation\AppValidator;
+use Shopware\Core\Framework\App\Validation\Error\Error;
+use Shopware\Core\Framework\App\Validation\Error\Severity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -61,6 +60,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[Package('framework')]
 class AppManager
 {
+    public const APP_SECRET_TYPE_DELETED = 'deleted';
+
     /**
      * @param EntityRepository<AppCollection> $appRepository
      * @param EntityRepository<LanguageCollection> $languageRepository
@@ -79,19 +80,17 @@ class AppManager
         private readonly ActiveAppsLoader $activeAppsLoader,
         private readonly EntityRepository $languageRepository,
         private readonly SystemConfigService $systemConfigService,
-        private readonly ConfigValidator $configValidator,
         private readonly EntityRepository $integrationRepository,
         private readonly EntityRepository $aclRoleRepository,
         private readonly AssetService $assetService,
         private readonly ScriptExecutor $scriptExecutor,
         private readonly string $projectDir,
         private readonly CustomEntityLifecycleService $customEntityLifecycleService,
-        private readonly string $shopwareVersion,
         private readonly AppFeatureValidator $appFeatureValidator,
         private readonly SourceResolver $sourceResolver,
         private readonly ConfigReader $configReader,
-        private readonly DeletedAppsGateway $deletedAppsGateway,
-        private readonly AppRequirementsValidator $requirementsValidator,
+        private readonly AppSecretStore $appSecretStore,
+        private readonly AppValidator $appValidator,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -103,15 +102,13 @@ class AppManager
 
         // A pending secret marks a registration that never confirmed. Recover before validation so a
         // completed app's credential repair isn't blocked by a later compatibility change.
-        if ($app?->getUnconfirmedAppSecrets() !== null
-            || $this->deletedAppsGateway->getDeletedAppUnconfirmedSecrets($appName) !== null) {
+        if ($this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $appName)) {
             $this->recoverInstallation($manifest, $parameters, $app, $context);
 
             return;
         }
 
-        $this->ensureIsCompatible($manifest);
-        $this->ensureMeetsRequirements($manifest);
+        $this->validateApp($manifest, $context);
 
         if ($app !== null) {
             throw AppException::alreadyInstalled($appName);
@@ -189,8 +186,7 @@ class AppManager
 
     public function update(Manifest $manifest, AppUpdateParameters $parameters, AppEntity $app, Context $context): void
     {
-        $this->ensureIsCompatible($manifest);
-        $this->ensureMeetsRequirements($manifest);
+        $this->validateApp($manifest, $context);
 
         $defaultLocale = $this->getDefaultLocale($context);
         $metadata = $manifest->getMetadata()->toArray($defaultLocale);
@@ -282,6 +278,21 @@ class AppManager
         $this->switchOff($app, $context);
     }
 
+    private function validateApp(Manifest $manifest, Context $context): void
+    {
+        $result = $this->appValidator->validate($manifest, $context);
+
+        if ($result->isOk()) {
+            return;
+        }
+
+        $failures = array_values(array_filter($result->errors, static fn (Error $error): bool => $error->getSeverity() === Severity::Fail));
+
+        if ($failures !== []) {
+            throw AppException::validationFailedFromErrors($failures);
+        }
+    }
+
     private function recoverInstallation(
         Manifest $manifest,
         AppInstallParameters $parameters,
@@ -306,20 +317,19 @@ class AppManager
             $app = $this->loadApp($app->getId(), $context);
         }
 
-        if ($app->getUnconfirmedAppSecrets() === null) {
+        if (!$this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $app->getName())) {
             throw AppException::alreadyInstalled($app->getName());
         }
 
         // Capture this before recovery commits a secret and the installed event removes a retained
         // deleted-app secret. These are the two durable markers that the install lifecycle never finished.
         $resumeInstallation = !$app->getAppSecret()
-            || $this->deletedAppsGateway->getDeletedAppSecret($app->getName()) !== null;
+            || $this->appSecretStore->has(self::APP_SECRET_TYPE_DELETED, $app->getName());
 
         if ($resumeInstallation) {
             // These checks belong to installation, not credential repair. Run them before recovery clears
             // the only durable pending marker, otherwise a failed validation would strand the app row.
-            $this->ensureIsCompatible($manifest);
-            $this->ensureMeetsRequirements($manifest);
+            $this->validateApp($manifest, $context);
         }
 
         $this->appSecretRotationService->rotateNow(
@@ -368,14 +378,6 @@ class AppManager
 
         $event = new PostAppDeletedEvent($app->getName(), $app->getSourceType(), $context, $keepUserData);
         $this->eventDispatcher->dispatch($event);
-    }
-
-    private function ensureIsCompatible(Manifest $manifest): void
-    {
-        $versionParser = new VersionParser();
-        if (!$manifest->getMetadata()->getCompatibility()->matches($versionParser->parseConstraints($this->shopwareVersion))) {
-            throw AppException::notCompatible($manifest->getMetadata()->getName());
-        }
     }
 
     private function dispatchInstalled(AppEntity $app, Manifest $manifest, Context $context): void
@@ -427,10 +429,10 @@ class AppManager
         if ((!$app->getAppSecret() || $install) && $manifest->getSetup()) {
             try {
                 $this->registrationService->registerApp($manifest, $id, $secretAccessKey, $context);
-            } catch (AppRegistrationException|AppUrlFailedVerificationException $e) {
+            } catch (AppRegistrationException $e) {
                 // An ambiguous failure leaves an unconfirmed secret the app may already hold, so deleting
                 // the app would lose it — keep the half-installed app for a later installation repair.
-                if ($this->loadApp($id, $context)->getUnconfirmedAppSecrets() === null) {
+                if (!$this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $app->getName())) {
                     $this->removeAppData($app, $context);
                 }
 
@@ -520,7 +522,7 @@ class AppManager
 
         $updatePayload = [
             'id' => $app->getId(),
-            'configurable' => $this->handleConfigUpdates($app, $manifest, $install),
+            'configurable' => $this->handleConfigUpdates($app, $install),
             'allowDisable' => $this->customEntityLifecycleService->allowsDisabling($app),
         ];
         $this->updateMetadata($updatePayload, $context);
@@ -618,12 +620,9 @@ class AppManager
         $metadata['active'] = false;
         // when the app was installed before and we have the old secret stored, we set it here
         // so the registration is signed correctly with the old secret
-        $oldSecret = $this->deletedAppsGateway->getDeletedAppSecret($appName);
+        $oldSecret = $this->appSecretStore->find(self::APP_SECRET_TYPE_DELETED, $appName)[0] ?? null;
         if ($oldSecret !== null) {
-            $metadata['appSecret'] = $oldSecret;
-            // The candidates on the row are what mark the install unfinished for the recovery guard, the
-            // cleanup guard in persistApp, and app:refresh, which would otherwise uninstall and drop them.
-            $metadata['unconfirmedAppSecrets'] = $this->deletedAppsGateway->getDeletedAppUnconfirmedSecrets($appName);
+            $metadata['appSecret'] = $oldSecret->secret;
         }
 
         return $metadata;
@@ -732,17 +731,11 @@ class AppManager
         }
     }
 
-    private function handleConfigUpdates(AppEntity $app, Manifest $manifest, bool $install): bool
+    private function handleConfigUpdates(AppEntity $app, bool $install): bool
     {
         $config = $this->getAppConfig($app);
         if ($config === null) {
             return false;
-        }
-
-        $configError = $this->configValidator->validate($manifest, null)->first();
-        if ($configError) {
-            // only one error can be in the returned collection
-            throw AppException::invalidConfiguration($manifest->getMetadata()->getName(), $configError);
         }
 
         $this->systemConfigService->saveConfig($config, $app->getName() . '.config.', $install);
@@ -780,13 +773,5 @@ class AppManager
 
         // reset only after new state is in the DB
         $this->activeAppsLoader->reset();
-    }
-
-    private function ensureMeetsRequirements(Manifest $manifest): void
-    {
-        $violations = $this->requirementsValidator->validate($manifest);
-        if ($violations !== []) {
-            throw AppException::requirementsNotMet(...$violations);
-        }
     }
 }

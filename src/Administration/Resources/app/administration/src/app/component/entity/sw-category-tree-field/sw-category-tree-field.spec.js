@@ -167,6 +167,24 @@ describe('src/app/component/entity/sw-category-tree-field', () => {
         expect(wrapper.get('.sw-category-tree-field__expand-indicator').classes()).toContain('is--collapsed');
     });
 
+    it('renders the dropdown in mt-floating-ui only while it is expanded', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+        const documentBody = new DOMWrapper(document.body);
+
+        expect(documentBody.find('.mt-floating-ui__content.sw-category-tree-field__results_popover').exists()).toBe(false);
+
+        await wrapper.get('.sw-category-tree-field__expand-indicator').trigger('click');
+        await flushPromises();
+
+        expect(documentBody.find('.mt-floating-ui__content.sw-category-tree-field__results_popover').exists()).toBe(true);
+
+        await wrapper.get('.sw-category-tree-field__expand-indicator').trigger('click');
+        await flushPromises();
+
+        expect(documentBody.find('.mt-floating-ui__content.sw-category-tree-field__results_popover').exists()).toBe(false);
+    });
+
     it('should not open the dropdown with the expand indicator when disabled', async () => {
         const wrapper = await createWrapper({ disabled: true });
         await flushPromises();
@@ -257,6 +275,11 @@ describe('src/app/component/entity/sw-category-tree-field', () => {
         expect(wrapper.emitted('categories-load-more')).toHaveLength(1);
     });
 
+    /**
+     * Already assigned product categories showed unchecked in the category tree.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/4544
+     */
     it('should have checked categories', async () => {
         const selectedCategories = [
             {

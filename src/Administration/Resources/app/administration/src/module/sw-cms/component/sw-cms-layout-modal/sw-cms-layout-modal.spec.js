@@ -3,6 +3,8 @@
  */
 import { mount } from '@vue/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const defaultCategoryId = 'default-category-id';
 const defaultProductId = 'default-product-id';
 
@@ -134,7 +136,7 @@ describe('module/sw-cms/component/sw-cms-layout-modal', () => {
         const wrapper = await createWrapper();
 
         await wrapper.setProps({
-            cmsPageTypes: ['page', 'landingpage', 'product_list'],
+            cmsPageTypes: [CMS.PAGE_TYPES.SHOP, CMS.PAGE_TYPES.LANDING, CMS.PAGE_TYPES.LISTING],
         });
         await wrapper.vm.getList();
 
@@ -144,7 +146,7 @@ describe('module/sw-cms/component/sw-cms-layout-modal', () => {
                     {
                         type: 'equalsAny',
                         field: 'type',
-                        value: 'page|landingpage|product_list',
+                        value: [CMS.PAGE_TYPES.SHOP, CMS.PAGE_TYPES.LANDING, CMS.PAGE_TYPES.LISTING].join('|'),
                     },
                 ],
             }),

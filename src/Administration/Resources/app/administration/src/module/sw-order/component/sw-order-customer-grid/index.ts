@@ -118,7 +118,7 @@ export default Component.wrapComponentConfig({
                 },
                 {
                     property: 'firstName',
-                    dataIndex: 'lastName,firstName',
+                    dataIndex: 'lastName,firstName,company',
                     label: this.$t('sw-order.initialModal.customerGrid.columnCustomerName'),
                     primary: true,
                 },
@@ -155,6 +155,11 @@ export default Component.wrapComponentConfig({
 
         /** @deprecated tag:v6.8.0 - Will be removed, use Shopware.Filter.getByName('asset') instead. */
         assetFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                "sw-order-customer-grid.assetFilter is deprecated. Use Shopware.Filter.getByName('asset') instead.",
+            );
+
             return Shopware.Filter.getByName('asset');
         },
 

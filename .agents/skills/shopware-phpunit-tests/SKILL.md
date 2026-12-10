@@ -1,6 +1,12 @@
 ---
 name: shopware-phpunit-tests
-description: Write or update Shopware PHPUnit tests. Use when adding or changing tests under tests/ (unit, integration, migration, BC) — including data providers, feature flags, and coverage annotations.
+description: >
+  Write or update Shopware PHPUnit tests. Use when adding or changing tests under tests/
+  (unit, integration, migration, BC) — including data providers, feature flags, and
+  coverage annotations. Also use for issue-style requests whose fix needs a regression
+  test, such as "fix #12345 and add a regression test", "this bug must not come back",
+  or "cover the fixed entity definition with a unit test", even when no test file is
+  named.
 license: MIT
 ---
 
@@ -19,6 +25,7 @@ Tests should read like executable examples.
 - Keep test helpers smaller than the code they replace.
 - Use only the integration-test traits the scenario needs. For repository tests that only require the service container and transaction rollback, use `KernelTestBehaviour` and `DatabaseTransactionBehaviour` instead of the broad `IntegrationTestBehaviour` bundle.
 - Name the arguments when calling a test data builder or helper with bare literals: `->review(title: 'a', content: 'b', points: 0, status: false, customerId: $id)` says what `0` and `false` mean, and lets you drop the defaults you only passed to reach a later parameter.
+- Name every method, test helpers included, with a verb plus the thing it acts on: `createCategory()`, `loadNavigationTree()`, `convertToNestedIdArray()`, not `category()`, `tree()` or `toArray()`. Test methods read as a sentence after `test` (`testLooksUpEachParentIdOnlyOnce()`). Only fluent test data builder setters (`ProductBuilder->price(100)`) keep the field name.
 - A dummy entity definition, stub subscriber, or other fixture class used by exactly one test file belongs in that file, below the test class. Move it into a shared `_fixtures` namespace once a second test needs it, so that namespace means "reused" rather than "test-only".
 - Do not hide assertions or feature-flag toggling behind abstractions when direct assertions are just as readable.
 - Prefer one focused test per distinct exception or behavior over broad data providers when each case has its own meaning.
@@ -34,6 +41,7 @@ Tests should read like executable examples.
 ## Assertions And Fixtures
 
 - Prefer `expectExceptionObject()` over a broader `expectException`, build the expected exception through the same domain factory when one exists so class, code, and message stay aligned with production behavior.
+- Use `Shopware\Core\Test\Assert\WriteViolations::assertRejected($expectedCodes, $write)` to verify that a DAL write fails with exactly the expected validation codes. Assert field pointers separately when they are part of the behavior under test.
 - Do not behavior-mock Doctrine DBAL `Connection` in unit tests by asserting SQL calls or parameters. Stub DBAL-consuming collaborators when needed; isolate SQL/DBAL adapters and cover those adapters with integration tests.
 - Exception, when the behaviour under test is a decision whose only observable effect is the write itself and the class offers no other seam: drive the public method, stub the read side for data only, capture the executed statements in one helper, and assert on the written values in domain terms, never on SQL text. Make the `Connection` double's `transactional()` actually invoke its closure, otherwise nothing executes and the tests pass vacuously. See "Asserting writes when there is no other seam" in `coding-guidelines/core/unit-tests.md`.
 - Never add listeners to the shared `event_dispatcher` in a test. Observe an event in a unit test through a dispatcher the test owns, or in an integration test through `EventHookDispatcher::fromContainer()->on()`: capture in the hook, assert after the code under test ran, never inside the hook. See "Observing events in tests" in `coding-guidelines/core/unit-tests.md`.

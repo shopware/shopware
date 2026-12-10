@@ -8,6 +8,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -113,6 +114,12 @@ readonly class SalesChannelDomainUtil
         $response = null;
 
         while ($redirectCount <= self::MAX_REDIRECTS) {
+            // The probe is rendered as an anonymous main request, but with the context of the outer request
+            // (e.g. storefront redirects like the maintenance mode are resolved against the outer main request).
+            // It bypasses the HTTP cache: what it renders must never be served to real visitors (for example probes
+            // can reach pages even in maintenance mode), and a cache hit would report the page as healthy without rendering it.
+            $currentRequest->attributes->set(PlatformRequest::ATTRIBUTE_SYSTEM_CHECK_PROBE, true);
+
             $requestStart = (float) $this->clock->now()->format(Defaults::MICROTIME_FORMAT);
             try {
                 $this->servicesResetter->reset();

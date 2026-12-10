@@ -217,6 +217,7 @@
       "summaryLabelAmountTotal": "Gesamtsumme inkl. MwSt.",
       "summaryLabelAmountTotalRounded": "Gesamtsumme gerundet inkl. MwSt.",
       "summaryLabelShippingCosts": "Versandkosten",
+      "summaryLabelShipmentShippingCosts": "Versandkosten Lieferung {count} ({shippingMethod})",
       "discountLabelShippingCosts": "Versandkostenrabatt",
       "summaryLabelTaxes": "{taxRate}% MwSt.",
       "labelOrderStatus": "Bestellstatus",
@@ -459,7 +460,9 @@
       "labelHighlightedItemsEntry": "Gesamt",
       "labelNoItems": "Keine Gutschriften hinzugefügt",
       "fileInputLabel": "Eigenes Dokument hochladen",
-      "labelPreviewOnlyHtml": "HTML-Vorschau"
+      "labelPreviewOnlyHtml": "HTML-Vorschau",
+      "labelShipment": "Lieferung",
+      "labelWholeOrder": "Gesamte Bestellung"
     },
     "documentSendModal": {
       "labelNumber": "Nummer",
@@ -605,8 +608,8 @@
         "placeholder": "Bestellnummer eingeben ..."
       },
       "customerNumberFilter": {
-        "label": "Kundenummer",
-        "placeholder": "Kundenummer eingeben ..."
+        "label": "Kundennummer",
+        "placeholder": "Kundennummer eingeben ..."
       },
       "billingCountryFilter": {
         "label": "Rechnungsland",

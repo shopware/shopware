@@ -3,6 +3,7 @@
  */
 
 import template from './sw-sales-channel-detail-base.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-sales-channel-detail-base.scss';
 
 const { Component, Mixin, Context, Defaults } = Shopware;
@@ -26,6 +27,7 @@ export default {
         repositoryFactory: 'repositoryFactory',
         knownIpsService: 'knownIpsService',
         acl: 'acl',
+        feature: 'feature',
         /** @deprecated tag:v6.8.0 - Will be removed */
         swSalesChannelDetailGetAgenticCommerceExportConfig: {
             from: 'swSalesChannelDetailGetAgenticCommerceExportConfig',
@@ -143,11 +145,46 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         isAgenticCommerce() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.isAgenticCommerce is deprecated. Will be removed.',
+            );
+
             return this.salesChannel && this.salesChannel.typeId === Defaults.agenticCommerceTypeId;
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
+         *
+         * Reads `isAgenticCommerce` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedIsAgenticCommerce() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
+        },
+
         isProductExportChannel() {
-            return this.isProductComparison || this.isAgenticCommerce;
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.isProductComparison;
+            }
+
+            return this.isProductComparison || this.deprecatedIsAgenticCommerce;
+        },
+
+        /**
+         * @private
+         *
+         * Shows the API access card, which Agentic Commerce channels hide until 6.8.
+         */
+        showOptionsApiCard() {
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return Boolean(this.salesChannel);
+            }
+
+            return Boolean(this.salesChannel) && !this.deprecatedIsAgenticCommerce;
         },
 
         isGoogleProductSearchTemplate() {
@@ -156,6 +193,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         resolvedAgenticCommerceExportConfig() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.resolvedAgenticCommerceExportConfig is deprecated. Will be removed.',
+            );
+
             let entries = [];
 
             if (Array.isArray(this.agenticCommerceExportConfig) && this.agenticCommerceExportConfig.length > 0) {
@@ -172,6 +214,17 @@ export default {
             const filtered = entries.filter((entry) => entry.provider === activeProvider);
 
             return filtered.length > 0 ? filtered : [entries[0]];
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `resolvedAgenticCommerceExportConfig`
+         *
+         * Reads `resolvedAgenticCommerceExportConfig` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedResolvedAgenticCommerceExportConfig() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'resolvedAgenticCommerceExportConfig');
         },
 
         isHeadlessSalesChannel() {
@@ -194,7 +247,12 @@ export default {
         storefrontSalesChannelCurrencyCriteria() {
             const criteria = new Criteria(1, 25);
 
-            criteria.addAssociation('salesChannels');
+            /**
+             * @deprecated tag:v6.8.0 - The currencies will be loaded without their sales channels.
+             */
+            if (!Shopware.Feature.isActive('v6.8.0.0')) {
+                criteria.addAssociation('salesChannels');
+            }
 
             return criteria.addFilter(Criteria.equals('salesChannels.id', this.productExport.storefrontSalesChannelId));
         },
@@ -560,6 +618,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.dateFilter is deprecated. Will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
 
@@ -574,8 +637,11 @@ export default {
         templateSelectOptions() {
             return this.templateOptions
                 .filter((exportTemplate) => {
-                    if (this.isAgenticCommerce) {
-                        return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;
+                    // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+                    if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                        if (this.deprecatedIsAgenticCommerce) {
+                            return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;
+                        }
                     }
 
                     return !exportTemplate.salesChannelTypeId;
@@ -828,6 +894,7 @@ export default {
             }
 
             const criteria = new Criteria(1, 1);
+            criteria.setTotalCountMode(0);
             criteria.addFilter(
                 Criteria.multi('AND', [
                     Criteria.equals('fileName', this.productExport.fileName),
@@ -836,9 +903,9 @@ export default {
             );
 
             this.productExportRepository
-                .search(criteria)
-                .then(({ total }) => {
-                    this.invalidFileName = total > 0;
+                .searchIds(criteria)
+                .then(({ data }) => {
+                    this.invalidFileName = data.length > 0;
                     this.isFileNameChecking = false;
                 })
                 .catch(() => {
@@ -954,6 +1021,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         getAgenticCommerceExportElementBind(element) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.getAgenticCommerceExportElementBind() is deprecated. Will be removed.',
+            );
+
             const bind = objectHelper.deepCopyObject(element);
 
             if (['single-select', 'multi-select'].includes(bind.type)) {
@@ -970,6 +1042,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         getAgenticCommerceExportCardTitle(configEntry) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.getAgenticCommerceExportCardTitle() is deprecated. Will be removed.',
+            );
+
             if (configEntry?.titleSnippet) {
                 return this.$t(configEntry.titleSnippet);
             }
@@ -979,6 +1056,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         getAgenticCommerceExportCardPositionIdentifier(configEntry) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.getAgenticCommerceExportCardPositionIdentifier() is deprecated. Will be removed.',
+            );
+
             if (configEntry?.positionIdentifier) {
                 return configEntry.positionIdentifier;
             }
@@ -987,11 +1069,51 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         onAgenticCommerceExportFieldUpdate(configEntry, fieldName, value) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.onAgenticCommerceExportFieldUpdate() is deprecated. Will be removed.',
+            );
+
             configEntry.values[fieldName] = value;
 
             if (configEntry.errors?.[fieldName]) {
                 delete configEntry.errors[fieldName];
             }
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getAgenticCommerceExportElementBind`
+         *
+         * Calls `getAgenticCommerceExportElementBind` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedGetAgenticCommerceExportElementBind(element) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getAgenticCommerceExportElementBind(element));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getAgenticCommerceExportCardTitle`
+         *
+         * Calls `getAgenticCommerceExportCardTitle` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedGetAgenticCommerceExportCardTitle(configEntry) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getAgenticCommerceExportCardTitle(configEntry));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `onAgenticCommerceExportFieldUpdate`
+         *
+         * Calls `onAgenticCommerceExportFieldUpdate` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnAgenticCommerceExportFieldUpdate(configEntry, fieldName, value) {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onAgenticCommerceExportFieldUpdate(configEntry, fieldName, value);
+            });
         },
 
         onTrackingConfigChange(config) {

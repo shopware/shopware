@@ -134,6 +134,13 @@ describe('components/sw-single-select', () => {
         expect(swSingleSelect.vm.searchTerm).toBe('Entry 3');
     });
 
+    it('should keep the search input out of the tab order', async () => {
+        const swSingleSelect = await createSingleSelect();
+        await flushPromises();
+
+        expect(swSingleSelect.find('.sw-single-select__selection-input').attributes('tabindex')).toBe('-1');
+    });
+
     it('should filter the entries from the search term', async () => {
         const swSingleSelect = await createSingleSelect();
         await flushPromises();
@@ -224,6 +231,11 @@ describe('components/sw-single-select', () => {
         expect(selectionText.text()).toBe('');
     });
 
+    /**
+     * Opening a second state select left the first one open, causing illegal transitions.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13111
+     */
     it('should close first dropdown when clicking to open second dropdown', async () => {
         const container = document.createElement('div');
         document.body.appendChild(container);

@@ -96,10 +96,10 @@ runs:
 
     - name: Start redis
       shell: bash
-      run: docker run --name redis -p 6379:6379 -d redis:alpine
+      run: docker run --name redis -p 6379:6379 -d "${DOCKER_HUB_REGISTRY:-docker.io}/library/redis:alpine"
     - name: Start mailpit
       shell: bash
-      run: docker run --name mailpit -p 1025:1025 -p 8025:8025 -d axllent/mailpit
+      run: docker run --name mailpit -p 1025:1025 -p 8025:8025 -d "${DOCKER_HUB_REGISTRY:-docker.io}/axllent/mailpit"
 
     - name: Define environment
       shell: bash
@@ -148,7 +148,7 @@ runs:
 
     - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
       with:
-        node-version: lts/*
+        node-version: 26
 
     - name: Install npm
       shell: bash

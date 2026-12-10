@@ -35,17 +35,31 @@ function mockSalesChannelDomains(domains) {
     });
 }
 
-async function createWrapper(contextStoreServiceOverrides = {}) {
+async function createWrapper(contextStoreServiceOverrides = {}, mocks = {}) {
     return mount(
         await wrapTestComponent('sw-customer-imitate-customer-modal', {
             sync: true,
         }),
         {
             global: {
+                mocks,
                 stubs: {
-                    'sw-modal': await wrapTestComponent('sw-modal', {
-                        sync: true,
-                    }),
+                    'mt-modal-root': {
+                        props: ['isOpen'],
+                        emits: ['change'],
+                        template: '<div class="mt-modal-root-stub"><slot></slot></div>',
+                    },
+                    'mt-modal': {
+                        props: ['title'],
+                        template:
+                            '<div class="mt-modal-stub"><h2>{{ title }}</h2><slot></slot><slot name="footer"></slot></div>',
+                    },
+                    'mt-modal-close': {
+                        template: '<button class="mt-modal-close-stub"><slot></slot></button>',
+                    },
+                    'mt-loader': {
+                        template: '<div class="mt-loader-stub"></div>',
+                    },
                     'sw-container': await wrapTestComponent('sw-container'),
                     'sw-context-menu-item': await wrapTestComponent('sw-context-menu-item'),
                     'i18n-t': {
@@ -86,6 +100,32 @@ describe('module/sw-customer-imitate-customer-modal', () => {
         mockSalesChannelDomains([domain('sales-channel-domain-id', 'sales-channel-id', 'http://localhost:8000')]);
     });
 
+    it('should pass the display name and the legacy name parameters to the title and description', async () => {
+        const $t = jest.fn((key) => key);
+        const wrapper = await createWrapper({}, { $t });
+        await wrapper.setProps({
+            customer: {
+                id: 'customer-id',
+                email: null,
+                boundSalesChannelId: null,
+                firstName: 'Ada',
+                lastName: 'Lovelace',
+                displayName: 'Ada Lovelace',
+            },
+        });
+
+        await flushPromises();
+
+        expect(wrapper.find('.mt-modal-stub h2').text()).toBe('sw-customer.imitateCustomerModal.modalTitle');
+        expect(wrapper.find('.imitate-customer-modal-description').text()).toBe(
+            'sw-customer.imitateCustomerModal.modalDescription',
+        );
+
+        const expectedParameters = { name: 'Ada Lovelace', firstname: 'Ada', lastname: 'Lovelace' };
+        expect($t).toHaveBeenCalledWith('sw-customer.imitateCustomerModal.modalTitle', expectedParameters);
+        expect($t).toHaveBeenCalledWith('sw-customer.imitateCustomerModal.modalDescription', expectedParameters);
+    });
+
     it('should fetch all sales channel domains', async () => {
         wrapper = await createWrapper();
 
@@ -97,16 +137,18 @@ describe('module/sw-customer-imitate-customer-modal', () => {
     it('should forward modal close', async () => {
         wrapper = await createWrapper();
 
-        const closeButton = await wrapper.find('.sw-modal__close');
-        expect(closeButton.exists()).toBe(true);
-
-        await closeButton.trigger('click');
+        wrapper.findComponent('.mt-modal-root-stub').vm.$emit('change', false);
 
         await flushPromises();
 
         expect(wrapper.emitted('modal-close')).toBeDefined();
     });
 
+    /**
+     * Login as customer did nothing in Mobile Safari because the token was fetched after the click.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13729
+     */
     it('should generate the imitation token upfront, before any item is clicked', async () => {
         wrapper = await createWrapper();
 
@@ -136,6 +178,11 @@ describe('module/sw-customer-imitate-customer-modal', () => {
         expect(generateTokenSpy).toHaveBeenCalledWith('customer-id', 'other-sales-channel-id');
     });
 
+    /**
+     * Login as customer did nothing in Mobile Safari because the redirect left the user gesture.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13729
+     */
     it('should redirect synchronously within the click handler, so the popup blocker allows the new tab', async () => {
         wrapper = await createWrapper();
 
@@ -177,11 +224,13 @@ describe('module/sw-customer-imitate-customer-modal', () => {
         wrapper = await createWrapper();
 
         expect(wrapper.vm.isLoading).toBe(true);
+        expect(wrapper.find('.mt-loader-stub').exists()).toBe(true);
         expect(wrapper.find('.imitate-customer-modal-item').exists()).toBe(false);
 
         await flushPromises();
 
         expect(wrapper.vm.isLoading).toBe(false);
+        expect(wrapper.find('.mt-loader-stub').exists()).toBe(false);
         expect(wrapper.find('.imitate-customer-modal-item').exists()).toBe(true);
     });
 });

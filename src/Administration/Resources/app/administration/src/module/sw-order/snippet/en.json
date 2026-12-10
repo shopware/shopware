@@ -460,7 +460,9 @@
       "labelHighlightedItemsEntry": "Total",
       "labelNoItems": "No credit shown",
       "fileInputLabel": "Upload custom document",
-      "labelPreviewOnlyHtml": "HTML preview"
+      "labelPreviewOnlyHtml": "HTML preview",
+      "labelShipment": "Shipment",
+      "labelWholeOrder": "Whole order"
     },
     "documentSendModal": {
       "labelNumber": "Number",

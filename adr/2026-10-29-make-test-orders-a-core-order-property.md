@@ -95,7 +95,7 @@ What a test order changes, all keyed on `order.isTest`:
   Mails of a test order get a `[TEST]` prefix in the subject, also with customized templates, and templates can read the flag.
 * **Admin.** A badge in the order list, shown by default, with a filter to hide them.
   A badge, a banner and a "TEST ORDER" stamp in the detail, the dashboard statistics exclude test orders, and sales channels get an "open storefront in test mode" button.
-* **Analytics and GMV.** Usage data collection, Shopware Analytics and Commercial's licensing turnover report, the GMV collection and the order telemetry metrics skip test orders.
+* **Analytics and GMV.** Usage data collection, Shopware Analytics and Commercial's licensing turnover report, the GMV collection, the order telemetry metrics and the storefront's Google Analytics purchase tracking skip test orders.
   The GMV collectors filter on the column instead of the SaaS custom field they check today.
 
 Deferred to later iterations: a sales channel setting that marks every order in the channel as a test order and lets a test session pass maintenance mode, a cleanup action that deletes all test orders before go-live, and the Rufus switch-over.
@@ -190,7 +190,7 @@ Document numbers for test orders never touch a number range:
 
 ```php
 if ($order->isTest()) {
-    $number = $this->testOrderDocumentNumbers->generate($order, $context);
+    $number = $this->testOrderDocumentNumberGenerator->generate($order, $context);
 } else {
     $number = $this->numberRangeValueGenerator->getValue('document_' . $type, $context, $salesChannelId);
 }

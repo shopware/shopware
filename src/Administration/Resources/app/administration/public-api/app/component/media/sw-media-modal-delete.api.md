@@ -57,4 +57,10 @@ blocks
     sw_media_modal_footer
       sw_media_modal_delete_cancel_button
       sw_media_modal_delete_confirm_button
+
+position-ids
+  sw-media-modal-delete-usage  componentSection  host=sw-extension-component-section  block=sw_media_modal_delete_usage_extension
+
+data-sets
+  sw-media-modal-delete__mediaIds  path=mediaIds
 ```

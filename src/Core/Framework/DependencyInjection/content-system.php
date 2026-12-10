@@ -320,7 +320,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ContextPathResolver::class);
 
     // Cache Services
-    $services->set(EntityCacheTagResolver::class);
+    $services->set(EntityCacheTagResolver::class)
+        ->args([service(Connection::class)]);
 
     $services->set(MappedMediaCacheInvalidator::class)
         ->args([service(CacheInvalidator::class)])

@@ -2,6 +2,9 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Hydration\DataLoader\EntityCollectionLoader;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as PdoException;
+use Doctrine\DBAL\Exception\DriverException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -30,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Uuid\UuidException;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Shopware\Core\System\SalesChannel\Exception\SalesChannelRepositoryNotFoundException;
@@ -134,6 +138,145 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertCount(2, $result->getCacheTags());
     }
 
+    #[TestDox('records the shared parent and manufacturer tags once beside the tags of the requested ids')]
+    public function testLoadRecordsRelatedTagsOfEveryEntityWithoutDuplicates(): void
+    {
+        $firstId = $this->ids->get('variant-one');
+        $secondId = $this->ids->get('variant-two');
+        $parentId = $this->ids->get('parent');
+        $firstManufacturerId = $this->ids->get('manufacturer-one');
+        $secondManufacturerId = $this->ids->get('manufacturer-two');
+
+        $loader = $this->createLoaderWithSalesChannelRepo(
+            'product',
+            new EntityCollection([
+                $this->createVariant($firstId, $parentId, $firstManufacturerId),
+                $this->createVariant($secondId, $parentId, $secondManufacturerId),
+            ]),
+            new EntityCacheTagResolver(static::createStub(Connection::class)),
+        );
+
+        $result = $loader->load(
+            self::inputs('product', [$firstId, $secondId]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(),
+        );
+
+        static::assertSame([
+            'product-' . $firstId,
+            'product-' . $secondId,
+            'product-' . $parentId,
+            'product-manufacturer-' . $firstManufacturerId,
+            'product-manufacturer-' . $secondManufacturerId,
+        ], $result->getCacheTags());
+    }
+
+    #[TestDox('tags a requested id that returned no entity alongside the ids that did')]
+    public function testLoadTagsARequestedIdThatReturnedNoEntity(): void
+    {
+        $foundId = $this->ids->get('product-found');
+        $missingId = $this->ids->get('product-missing');
+
+        $loader = $this->createLoaderWithSalesChannelRepo(
+            'product',
+            new EntityCollection([$this->createEntityWithId($foundId)]),
+            new EntityCacheTagResolver(static::createStub(Connection::class)),
+        );
+
+        $result = $loader->load(
+            self::inputs('product', [$foundId, $missingId]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(),
+        );
+
+        static::assertInstanceOf(EntityCollection::class, $result->data);
+        static::assertCount(1, $result->data);
+        static::assertTrue($result->isCacheAware());
+        static::assertSame(['product-' . $foundId, 'product-' . $missingId], $result->getCacheTags());
+    }
+
+    #[TestDox('tags a requested variant that returned no entity and its parent when nothing is found')]
+    public function testLoadTagsAMissedVariantAndItsParent(): void
+    {
+        $variantId = $this->ids->get('variant-missing');
+        $parentId = $this->ids->get('parent');
+
+        $loader = $this->createLoaderWithSalesChannelRepo(
+            'product',
+            new EntityCollection(),
+            new EntityCacheTagResolver($this->parentLookup([$variantId => $parentId])),
+        );
+
+        $result = $loader->load(
+            self::inputs('product', [$variantId]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(),
+        );
+
+        static::assertTrue($result->isCacheAware());
+        static::assertSame(['product-' . $variantId, 'product-' . $parentId], $result->getCacheTags());
+    }
+
+    #[TestDox('tags the parent of only the requested variant that returned no entity when another id was found')]
+    public function testLoadTagsTheParentOfAMissedVariantBesideAFoundEntity(): void
+    {
+        $foundId = $this->ids->get('product-found');
+        $variantId = $this->ids->get('variant-missing');
+        $parentId = $this->ids->get('parent');
+
+        $loader = $this->createLoaderWithSalesChannelRepo(
+            'product',
+            new EntityCollection([$this->createEntityWithId($foundId)]),
+            new EntityCacheTagResolver($this->parentLookup([$variantId => $parentId])),
+        );
+
+        $result = $loader->load(
+            self::inputs('product', [$foundId, $variantId]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(),
+        );
+
+        static::assertInstanceOf(EntityCollection::class, $result->data);
+        static::assertCount(1, $result->data);
+        static::assertTrue($result->isCacheAware());
+        static::assertSame(
+            ['product-' . $foundId, 'product-' . $variantId, 'product-' . $parentId],
+            $result->getCacheTags(),
+        );
+    }
+
+    #[TestDox('records the own tag of an entity the search returned for an id that was not requested')]
+    public function testLoadRecordsTheOwnTagOfAnEntityReturnedForAnUnrequestedId(): void
+    {
+        $requestedId = $this->ids->get('product-requested');
+        $returnedId = $this->ids->get('product-returned');
+
+        // A SalesChannelProcessCriteriaEvent listener can replace the criteria ids, so the search can return an
+        // entity whose id was never requested. That entity's own tag has to cover the render as well.
+        $loader = $this->createLoaderWithSalesChannelRepo(
+            'product',
+            new EntityCollection([$this->createEntityWithId($returnedId)]),
+            new EntityCacheTagResolver(static::createStub(Connection::class)),
+        );
+
+        $result = $loader->load(
+            self::inputs('product', [$requestedId]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(),
+        );
+
+        static::assertTrue($result->isCacheAware());
+        static::assertSame(
+            ['product-' . $requestedId, 'product-' . $returnedId],
+            $result->getCacheTags(),
+        );
+    }
+
     #[TestDox('lowercases entity IDs before loading')]
     public function testLoadLowercasesEntityIds(): void
     {
@@ -149,7 +292,7 @@ class EntityCollectionLoaderTest extends TestCase
             return new EntityCollection();
         });
 
-        $loader->load(
+        $result = $loader->load(
             self::inputs('product', [$upperCaseId]),
             self::requirement(),
             Generator::generateSalesChannelContext(),
@@ -158,6 +301,13 @@ class EntityCollectionLoaderTest extends TestCase
 
         static::assertInstanceOf(Criteria::class, $capturedCriteria);
         static::assertSame([$productId], $capturedCriteria->getIds());
+
+        // The search returned nothing for the one requested id. The loader tags the lowercased id anyway, so
+        // a later write of that product invalidates the empty result.
+        static::assertInstanceOf(EntityCollection::class, $result->data);
+        static::assertCount(0, $result->data);
+        static::assertTrue($result->isCacheAware());
+        static::assertSame(['product-' . $productId], $result->getCacheTags());
     }
 
     #[TestDox('adds associations from config to criteria when loading entities')]
@@ -272,8 +422,8 @@ class EntityCollectionLoaderTest extends TestCase
      * @param list<string>|null $entityIds
      */
     #[DataProvider('emptyCollectionProvider')]
-    #[TestDox('returns a cached empty collection when $_dataName')]
-    public function testLoadReturnsCachedEmptyCollection(?array $entityIds): void
+    #[TestDox('returns a cache-aware empty collection without tags when $_dataName')]
+    public function testLoadReturnsNoLookupEmptyCollection(?array $entityIds): void
     {
         $definition = static::createStub(EntityDefinition::class);
         $definition->method('getEntityName')->willReturn('product');
@@ -381,15 +531,15 @@ class EntityCollectionLoaderTest extends TestCase
         $this->createMinimalLoader()->resolveProducedType(new StubLoaderConfig());
     }
 
-    #[TestDox('returns notFound instead of throwing when the configured entity is not registered')]
-    public function testLoadReturnsNotFoundForUnregisteredEntity(): void
+    #[TestDox('returns a no-lookup result instead of throwing when the configured entity is not registered')]
+    public function testLoadReturnsNoLookupForUnregisteredEntity(): void
     {
-        // has() defaults to false on the stub registry, so the loader must short-circuit to notFound
+        // has() defaults to false on the stub registry, so the loader must short-circuit
         // rather than letting getByEntityName()/getRepository() throw (loaders must never throw).
         $loader = new EntityCollectionLoader(
             static::createStub(SalesChannelDefinitionInstanceRegistry::class),
             static::createStub(DefinitionInstanceRegistry::class),
-            static::createStub(EntityCacheTagResolver::class),
+            new EntityCacheTagResolver(static::createStub(Connection::class)),
         );
 
         // A valid uuid, so the entity-registration short-circuit is the only thing this can be proving.
@@ -405,8 +555,8 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('degrades the whole element to notFound without reaching a repository when one ID in the list is not a valid uuid')]
-    public function testLoadReturnsNotFoundWhenOneEntityIdIsNotValidUuid(): void
+    #[TestDox('returns a no-lookup result for the whole element without reaching a repository when one ID in the list is not a valid uuid')]
+    public function testLoadReturnsNoLookupWhenOneEntityIdIsNotValidUuid(): void
     {
         $scDefRegistry = $this->createMock(SalesChannelDefinitionInstanceRegistry::class);
         $scDefRegistry->expects($this->never())->method('getSalesChannelRepository');
@@ -415,7 +565,7 @@ class EntityCollectionLoaderTest extends TestCase
         $defRegistry->method('has')->willReturn(true);
         $defRegistry->expects($this->never())->method('getRepository');
 
-        $loader = new EntityCollectionLoader($scDefRegistry, $defRegistry, static::createStub(EntityCacheTagResolver::class));
+        $loader = new EntityCollectionLoader($scDefRegistry, $defRegistry, new EntityCacheTagResolver(static::createStub(Connection::class)));
 
         // Two of the three entries are ids the DAL would accept. Filtering the bad one out and loading the
         // remainder would reach a repository, so the never() expectations are what pin whole-element
@@ -432,16 +582,13 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('degrades to notFound when the post-load definition lookup throws')]
-    public function testLoadReturnsNotFoundWhenDefinitionLookupThrows(): void
+    #[TestDox('returns a no-lookup result without searching when the definition lookup throws')]
+    public function testLoadReturnsNoLookupWhenDefinitionLookupThrows(): void
     {
         $productId = $this->ids->get('product');
-        $scRepo = new StaticSalesChannelRepository([
-            new EntityCollection([$this->createEntityWithId($productId)]),
-        ]);
 
-        $scDefRegistry = static::createStub(SalesChannelDefinitionInstanceRegistry::class);
-        $scDefRegistry->method('getSalesChannelRepository')->willReturn($scRepo);
+        $scDefRegistry = $this->createMock(SalesChannelDefinitionInstanceRegistry::class);
+        $scDefRegistry->expects($this->never())->method('getSalesChannelRepository');
 
         // has() is an isset on the registry's entity-name map, so it stays true while the mapped definition
         // service is absent from the container, which is the state getByEntityName() reports by throwing.
@@ -450,7 +597,7 @@ class EntityCollectionLoaderTest extends TestCase
         $defRegistry->method('getByEntityName')
             ->willThrowException(DataAbstractionLayerException::definitionNotFound('product'));
 
-        $loader = new EntityCollectionLoader($scDefRegistry, $defRegistry, static::createStub(EntityCacheTagResolver::class));
+        $loader = new EntityCollectionLoader($scDefRegistry, $defRegistry, new EntityCacheTagResolver(static::createStub(Connection::class)));
 
         $result = $loader->load(
             self::inputs('product', [$productId]),
@@ -464,7 +611,7 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('degrades the empty-list path to notFound when the sales-channel definition lookup throws')]
+    #[TestDox('returns a no-lookup result on the empty-list path when the sales-channel definition lookup throws')]
     public function testEmptyCollectionPathDegradesWhenSalesChannelDefinitionLookupThrows(): void
     {
         // resolveDefinition() prefers the sales-channel registry when its has() answers true, and that
@@ -491,7 +638,7 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('degrades the empty-list path to notFound when the base definition lookup rethrows an unknown entity')]
+    #[TestDox('returns a no-lookup result on the empty-list path when the base definition lookup rethrows an unknown entity')]
     public function testEmptyCollectionPathDegradesWhenBaseDefinitionLookupRethrows(): void
     {
         // The base-registry miss inside resolveDefinition() is rethrown as
@@ -522,12 +669,54 @@ class EntityCollectionLoaderTest extends TestCase
     }
 
     #[DataProvider('sampleDomainExceptionProvider')]
-    #[TestDox('degrades to notFound when the repository throws the Shopware exception $_dataName')]
-    public function testLoadReturnsNotFoundWhenRepositoryThrows(\Throwable $exception): void
+    #[TestDox('returns no data tagged with every requested id and the parent of each requested variant when the repository throws the Shopware exception $_dataName')]
+    public function testLoadTagsEveryRequestedIdWhenRepositoryThrows(\Throwable $exception): void
     {
-        $loader = $this->createLoaderWithCallableRepo('product', static function () use ($exception): never {
-            throw $exception;
-        });
+        $id1 = $this->ids->get('product-one');
+        $id2 = $this->ids->get('product-two');
+        $firstParentId = $this->ids->get('parent-one');
+        $secondParentId = $this->ids->get('parent-two');
+
+        $loader = $this->createLoaderWithCallableRepo(
+            'product',
+            static function () use ($exception): never {
+                throw $exception;
+            },
+            new EntityCacheTagResolver($this->parentLookup([$id1 => $firstParentId, $id2 => $secondParentId])),
+        );
+
+        $result = $loader->load(
+            self::inputs('product', [$id1, $id2]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(),
+        );
+
+        static::assertNull($result->data);
+        static::assertTrue($result->isCacheAware());
+        static::assertSame(
+            ['product-' . $id1, 'product-' . $id2, 'product-' . $firstParentId, 'product-' . $secondParentId],
+            $result->getCacheTags(),
+        );
+    }
+
+    #[TestDox('returns an uncacheable result without data when the repository throws for an entity without a tag pattern')]
+    public function testLoadReturnsUncacheableWhenRepositoryThrowsAndCacheTagResolverReturnsNull(): void
+    {
+        $scRepo = new StaticSalesChannelRepository([static function (): never {
+            throw UuidException::invalidUuid('not-a-uuid');
+        }]);
+
+        $definition = static::createStub(EntityDefinition::class);
+        $definition->method('getEntityName')->willReturn('product');
+
+        $scDefRegistry = static::createStub(SalesChannelDefinitionInstanceRegistry::class);
+        $scDefRegistry->method('getSalesChannelRepository')->willReturn($scRepo);
+
+        $cacheTagResolver = static::createStub(EntityCacheTagResolver::class);
+        $cacheTagResolver->method('resolve')->willReturn(null);
+
+        $loader = new EntityCollectionLoader($scDefRegistry, $this->createDefinitionRegistry($definition), $cacheTagResolver);
 
         $result = $loader->load(
             self::inputs('product', [$this->ids->get('product')]),
@@ -537,7 +726,7 @@ class EntityCollectionLoaderTest extends TestCase
         );
 
         static::assertNull($result->data);
-        static::assertTrue($result->isCacheAware());
+        static::assertFalse($result->isCacheAware());
         static::assertSame([], $result->getCacheTags());
     }
 
@@ -558,10 +747,30 @@ class EntityCollectionLoaderTest extends TestCase
                 new Request(),
             );
 
-            static::fail('Expected the TypeError to propagate out of load() instead of degrading to notFound');
+            static::fail('Expected the TypeError to propagate out of load() instead of degrading');
         } catch (\TypeError $caught) {
             static::assertSame($typeError, $caught);
         }
+    }
+
+    #[TestDox('lets a database failure of the parent lookup propagate when the search returns no entity')]
+    public function testLoadLetsTheParentLookupDatabaseFailurePropagate(): void
+    {
+        $failure = new DriverException(new PdoException('Lost connection to server', 'HY000', 2013), null);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willThrowException($failure);
+
+        $loader = $this->createLoaderWithSalesChannelRepo('product', new EntityCollection(), new EntityCacheTagResolver($connection));
+
+        $this->expectExceptionObject($failure);
+
+        $loader->load(
+            self::inputs('product', [$this->ids->get('product')]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(),
+        );
     }
 
     #[TestDox('lets a TypeError from the empty-path definition lookup propagate instead of degrading')]
@@ -569,8 +778,8 @@ class EntityCollectionLoaderTest extends TestCase
     {
         // Enters through the empty path (no entity ids), not the non-empty repository path the sibling
         // propagation test above uses: emptyCollectionResult() has its own catch (ShopwareHttpException) site,
-        // separate from the one around loadEntities(), and only this path proves that catch also lets a
-        // non-ShopwareHttpException through instead of degrading.
+        // separate from the ones around the definition lookup and the search, and only this path proves that
+        // catch also lets a non-ShopwareHttpException through instead of degrading.
         $typeError = new \TypeError('Argument #1 ($entityName) must be of type string, null given');
 
         $defRegistry = static::createStub(DefinitionInstanceRegistry::class);
@@ -591,7 +800,7 @@ class EntityCollectionLoaderTest extends TestCase
                 new Request(),
             );
 
-            static::fail('Expected the TypeError to propagate out of load() instead of degrading to notFound');
+            static::fail('Expected the TypeError to propagate out of load() instead of degrading');
         } catch (\TypeError $caught) {
             static::assertSame($typeError, $caught);
         }
@@ -654,7 +863,7 @@ class EntityCollectionLoaderTest extends TestCase
 
     /**
      * The registry genuinely depends on $definition's own getEntityName(): has()/getByEntityName() only
-     * resolve the entity name it was registered under, so a mis-read entity name fails has() -> notFound
+     * resolve the entity name it was registered under, so a mis-read entity name fails has() -> noLookup
      * rather than being masked by an unconditional stub.
      */
     private function createLoaderWithDefinition(EntityDefinition $definition): EntityCollectionLoader
@@ -685,20 +894,54 @@ class EntityCollectionLoaderTest extends TestCase
         return new EntityCollectionLoader($scDefRegistry, $this->createDefinitionRegistry($definition), $cacheTagResolver);
     }
 
-    private function createLoaderWithCallableRepo(string $entityName, callable $callback): EntityCollectionLoader
-    {
+    private function createLoaderWithCallableRepo(
+        string $entityName,
+        callable $callback,
+        ?EntityCacheTagResolver $cacheTagResolver = null,
+    ): EntityCollectionLoader {
         $scRepo = new StaticSalesChannelRepository([$callback]);
 
         $definition = static::createStub(EntityDefinition::class);
         $definition->method('getEntityName')->willReturn($entityName);
 
-        $cacheTagResolver = static::createStub(EntityCacheTagResolver::class);
-        $cacheTagResolver->method('resolve')->willReturn(null);
-
         $scDefRegistry = static::createStub(SalesChannelDefinitionInstanceRegistry::class);
         $scDefRegistry->method('getSalesChannelRepository')->willReturn($scRepo);
 
-        return new EntityCollectionLoader($scDefRegistry, $this->createDefinitionRegistry($definition), $cacheTagResolver);
+        return new EntityCollectionLoader(
+            $scDefRegistry,
+            $this->createDefinitionRegistry($definition),
+            $cacheTagResolver ?? new EntityCacheTagResolver(static::createStub(Connection::class)),
+        );
+    }
+
+    /**
+     * A connection whose parent lookup maps the received requested ids to their parents. The ids arrive as the
+     * binary parameter of the real query, so a loader that passes the wrong ids finds no parent and the
+     * expected parent tag disappears.
+     *
+     * @param array<string, string> $parentsByRequestedId requested product id => parent id
+     */
+    private function parentLookup(array $parentsByRequestedId): Connection
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturnCallback(
+            static function (string $query, array $parameters) use ($parentsByRequestedId): array {
+                /** @var array{ids: list<string>} $parameters */
+                $parentIds = [];
+
+                foreach (Uuid::fromBytesToHexList($parameters['ids']) as $requestedId) {
+                    $parentId = $parentsByRequestedId[$requestedId] ?? null;
+
+                    if ($parentId !== null) {
+                        $parentIds[] = $parentId;
+                    }
+                }
+
+                return array_values(array_unique($parentIds));
+            },
+        );
+
+        return $connection;
     }
 
     private function createMinimalLoader(): EntityCollectionLoader
@@ -750,5 +993,15 @@ class EntityCollectionLoaderTest extends TestCase
         $entity->setUniqueIdentifier($id);
 
         return $entity;
+    }
+
+    private function createVariant(string $id, string $parentId, string $manufacturerId): SalesChannelProductEntity
+    {
+        $variant = new SalesChannelProductEntity();
+        $variant->setUniqueIdentifier($id);
+        $variant->setParentId($parentId);
+        $variant->setManufacturerId($manufacturerId);
+
+        return $variant;
     }
 }

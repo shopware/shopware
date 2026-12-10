@@ -1,7 +1,8 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Integration\Core\Content\Media\Thumbnail\Processor;
+namespace Shopware\Tests\Unit\Core\Content\Media\Thumbnail\Processor;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
@@ -14,6 +15,7 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('discovery')]
+#[CoversClass(ImagickThumbnailProcessor::class)]
 #[RequiresPhpExtension('imagick')]
 class ImagickThumbnailProcessorTest extends TestCase
 {
@@ -25,7 +27,7 @@ class ImagickThumbnailProcessorTest extends TestCase
     {
         $this->processor = new ImagickThumbnailProcessor();
         $this->image = $this->processor->createImageFromString(
-            (string) file_get_contents(__DIR__ . '/../../fixtures/shopware-logo.png')
+            (string) file_get_contents(__DIR__ . '/../fixtures/shopware-logo.png')
         );
         static::assertSame(266, $this->processor->getHeight($this->image));
         static::assertSame(499, $this->processor->getWidth($this->image));
@@ -37,6 +39,50 @@ class ImagickThumbnailProcessorTest extends TestCase
 
         static::assertSame(499, $this->processor->getHeight($image));
         static::assertSame(266, $this->processor->getWidth($image));
+    }
+
+    public function testItRotatesCounterClockwise(): void
+    {
+        $source = new \Imagick();
+        $source->newImage(2, 1, new \ImagickPixel('red'), 'png');
+        $source->importImagePixels(1, 0, 1, 1, 'RGB', \Imagick::PIXEL_CHAR, [0, 0, 255]);
+
+        $image = $this->processor->rotate($this->processor->createImageFromString($source->getImageBlob()), 90);
+
+        static::assertSame(['r' => 0, 'g' => 0, 'b' => 255, 'a' => 1], $image->getImagePixelColor(0, 0)->getColor());
+        static::assertSame(['r' => 255, 'g' => 0, 'b' => 0, 'a' => 1], $image->getImagePixelColor(0, 1)->getColor());
+    }
+
+    /**
+     * @param array{r: int, g: int, b: int, a: int} $expectedColor
+     */
+    #[DataProvider('backgroundDataProvider')]
+    public function testItFillsTheBackgroundOfATransparentImage(MediaType $mediaType, array $expectedColor): void
+    {
+        $source = new \Imagick();
+        $source->newImage(4, 4, new \ImagickPixel('transparent'), 'png');
+
+        $image = $this->processor->createNewImage(
+            $this->processor->createImageFromString($source->getImageBlob()),
+            $mediaType,
+            ['width' => 4, 'height' => 4],
+            ['width' => 2, 'height' => 2]
+        );
+
+        static::assertSame($expectedColor, $image->getImagePixelColor(0, 0)->getColor());
+    }
+
+    public static function backgroundDataProvider(): \Generator
+    {
+        yield 'white without the transparent flag' => [new ImageType(), ['r' => 255, 'g' => 255, 'b' => 255, 'a' => 1]];
+        yield 'kept transparent with the transparent flag' => [(new ImageType())->addFlag(ImageType::TRANSPARENT), ['r' => 0, 'g' => 0, 'b' => 0, 'a' => 0]];
+    }
+
+    public function testItKeepsTheSourceFormatForAnUnknownMimeType(): void
+    {
+        $binary = $this->processor->convertImage($this->image, 'image/bmp', 50);
+
+        static::assertSame('image/png', $this->detectMimeType($binary));
     }
 
     #[DataProvider('mediaTypeDataProvider')]

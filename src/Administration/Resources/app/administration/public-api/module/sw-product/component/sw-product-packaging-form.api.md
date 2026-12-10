@@ -28,13 +28,13 @@ computed
 
 blocks
   sw_product_packaging_form
-    sw_product_packaging_form_height_field
-    sw_product_packaging_form_width_field
+    sw_product_packaging_form_height_field  [deprecated tag:v6.8.0]
+    sw_product_packaging_form_width_field  [deprecated tag:v6.8.0]
     sw_product_price_form_pack_unit_field
     sw_product_price_form_pack_unit_plural_field
     sw_product_price_form_purchase_unit_field
     sw_product_price_form_reference_unit_field
     sw_product_price_form_unit_field
-    sw_product_settings_form_length_field
-    sw_product_settings_form_weight_field
+    sw_product_settings_form_length_field  [deprecated tag:v6.8.0]
+    sw_product_settings_form_weight_field  [deprecated tag:v6.8.0]
 ```

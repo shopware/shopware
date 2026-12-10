@@ -357,20 +357,26 @@
 
         {# @deprecated tag:v6.8.0 - Kept as extension anchors, the image and the texts became mt-empty-state props. #}
         {% block sw_product_detail_prices_empty_state_image %}{% endblock %}
+        {# @deprecated tag:v6.8.0 - Kept as an extension anchor, the texts became mt-empty-state props. #}
         {% block sw_product_detail_prices_price_empty_state_text %}
         <template v-if="isChild">
+            {# @deprecated tag:v6.8.0 - Kept as an extension anchor, the texts became mt-empty-state props. #}
             {% block sw_product_detail_prices_price_empty_state_text_child %}
             <template v-if="isInherited">
+                {# @deprecated tag:v6.8.0 - Kept as an extension anchor, the texts became mt-empty-state props. #}
                 {% block sw_product_detail_prices_price_empty_state_text_inherited %}
+                    {# @deprecated tag:v6.8.0 - Kept as an extension anchor, the texts became mt-empty-state props. #}
                     {% block sw_product_detail_prices_price_empty_state_text_link %}{% endblock %}
                 {% endblock %}
             </template>
             <template v-else>
+                {# @deprecated tag:v6.8.0 - Kept as an extension anchor, the texts became mt-empty-state props. #}
                 {% block sw_product_detail_prices_price_empty_state_text_not_inherited %}{% endblock %}
             </template>
             {% endblock %}
         </template>
         <template v-else>
+            {# @deprecated tag:v6.8.0 - Kept as an extension anchor, the texts became mt-empty-state props. #}
             {% block sw_product_detail_prices_price_empty_state_text_empty %}{% endblock %}
         </template>
         {% endblock %}

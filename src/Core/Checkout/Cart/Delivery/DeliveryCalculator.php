@@ -119,19 +119,18 @@ class DeliveryCalculator
         }
 
         $key = DeliveryProcessor::buildKey($delivery->getShippingMethod()->getId());
+        $shippingMethod = $data->get($key);
 
-        if (!$data->has($key)) {
+        if (!$shippingMethod instanceof ShippingMethodEntity) {
             throw CartException::shippingMethodNotFound($delivery->getShippingMethod()->getId());
         }
 
-        /** @var ShippingMethodEntity $shippingMethod */
-        $shippingMethod = $data->get($key);
+        $prices = $shippingMethod->getPrices();
 
         $ruleIds = $this->resolveRuleIds($delivery, $context);
 
         foreach ($ruleIds as $ruleId) {
-            /** @var ShippingMethodPriceCollection $shippingPrices */
-            $shippingPrices = $shippingMethod->getPrices()->filterByProperty('ruleId', $ruleId);
+            $shippingPrices = $prices->filterByProperty('ruleId', $ruleId);
 
             $costs = $this->getMatchingPriceOfRule($delivery, $context, $shippingPrices, $ruleIds);
             if ($costs !== null) {
@@ -141,12 +140,11 @@ class DeliveryCalculator
 
         // Fetch default price if no rule matched
         if ($costs === null) {
-            /** @var ShippingMethodPriceCollection $shippingPrices */
-            $shippingPrices = $shippingMethod->getPrices()->filterByProperty('ruleId', null);
+            $shippingPrices = $prices->filterByProperty('ruleId', null);
             $costs = $this->getMatchingPriceOfRule($delivery, $context, $shippingPrices, $ruleIds);
         }
 
-        if (!$costs) {
+        if ($costs === null) {
             return false;
         }
 
@@ -157,7 +155,7 @@ class DeliveryCalculator
 
     private function hasDeliveryWithOnlyShippingFreeItems(Delivery $delivery): bool
     {
-        foreach ($delivery->getPositions()->getLineItems()->getIterator() as $lineItem) {
+        foreach ($delivery->getPositions()->getLineItems() as $lineItem) {
             if ($lineItem->getDeliveryInformation() && !$lineItem->getDeliveryInformation()->getFreeDelivery()) {
                 return false;
             }
@@ -250,8 +248,8 @@ class DeliveryCalculator
 
     private function getCurrencyPrice(PriceCollection $priceCollection, TaxRuleCollection $taxRules, SalesChannelContext $context): SelectedPrice
     {
-        /** @var Price $price */
         $price = $priceCollection->getCurrencyPrice($context->getCurrencyId());
+        \assert($price instanceof Price);
 
         $selected = $this->priceSelector->select($price, $taxRules, $context);
 
@@ -277,7 +275,7 @@ class DeliveryCalculator
         $taxRules = $this->resolveTaxRules($delivery, $context);
 
         $shippingPrices->sort(
-            function (ShippingMethodPriceEntity $priceEntityA, ShippingMethodPriceEntity $priceEntityB) use ($taxRules, $context) {
+            function (ShippingMethodPriceEntity $priceEntityA, ShippingMethodPriceEntity $priceEntityB) use ($taxRules, $context): int {
                 $priceCollectionA = $priceEntityA->getCurrencyPrice();
                 $priceA = $priceCollectionA ? $this->getCurrencyPrice($priceCollectionA, $taxRules, $context)->getValue() : null;
 

@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Kernel;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\Loader\PhpFileLoader;
 use Symfony\Component\Routing\RouteCollection;
@@ -65,6 +66,10 @@ class BundleTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testBuildStillLoadsXmlServiceDefinitionsWhenDeprecationsAreDisabled(): void
     {
+        if (!class_exists(XmlFileLoader::class)) {
+            static::markTestSkipped('Symfony 8 does not ship the XmlFileLoader.');
+        }
+
         $container = $this->createContainerBuilder();
 
         (new BundleStub(self::FIXTURES_DIR . '/with-xml-services'))->build($container);
@@ -204,6 +209,10 @@ class BundleTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testBuildDefaultConfigStillLoadsXmlPackageConfigurationWhenDeprecationsAreDisabled(): void
     {
+        if (!class_exists(XmlFileLoader::class)) {
+            static::markTestSkipped('Symfony 8 does not ship the XmlFileLoader.');
+        }
+
         $container = $this->createContainerBuilder();
 
         (new BundleStub(self::FIXTURES_DIR . '/with-xml-packages'))->runBuildDefaultConfig($container);

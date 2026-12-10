@@ -351,7 +351,7 @@ class ServiceLifecycleTest extends TestCase
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $appRepo = StaticEntityRepository::of(AppCollection::class, [
-            static function (Criteria $criteria) use ($app) {
+            static function (Criteria $criteria) use ($app): array {
                 static::assertCount(2, $criteria->getFilters());
 
                 $filters = $criteria->getFilters();
@@ -366,12 +366,12 @@ class ServiceLifecycleTest extends TestCase
 
                 return [$app];
             },
-            static function (Criteria $criteria) use ($app) { // load service for activation
+            static function (Criteria $criteria) use ($app): array { // load service for activation
                 $app->setSelfManaged(true);
 
                 return [$app];
             },
-            static function (Criteria $criteria) use ($app) { // load service during update
+            static function (Criteria $criteria) use ($app): array { // load service during update
                 $app->setSelfManaged(true);
 
                 return [$app];

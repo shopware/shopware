@@ -250,10 +250,10 @@ class EntityWriteGatewayTest extends TestCase
         $result = $this->productRepository->update($updates, Context::createDefaultContext());
 
         $changeSets = $this->getChangeSets(ProductDefinition::ENTITY_NAME, $result, 2);
-        $changeSetForProduct1 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId1) {
+        $changeSetForProduct1 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId1): bool {
             return $changeSet->getBefore('id') === hex2bin($productId1);
         }))[0];
-        $changeSetForProduct2 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId2) {
+        $changeSetForProduct2 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId2): bool {
             return $changeSet->getBefore('id') === hex2bin($productId2);
         }))[0];
 

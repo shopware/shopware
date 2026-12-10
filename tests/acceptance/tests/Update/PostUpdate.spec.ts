@@ -1,16 +1,32 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
-import {
-    getStorefrontContext,
-    placeStoreApiOrder,
-    readUpdateEntities,
-    readUpdateSnapshot,
-    UpdateIds,
-} from '@helpers/update-helpers';
+import { getStorefrontContext, placeStoreApiOrder, UpdateIds } from '@helpers/update/seed';
+import { readUpdateEntities, readUpdateSnapshot } from '@helpers/update/snapshot';
+import type { UpdateSnapshot } from '@helpers/update/snapshot';
+import type { AdminApiContext } from '@helpers/update/api';
 
-type OrderSnapshot = Record<string, unknown> & { id: string; orderNumber: string };
+type OrderSnapshot = Record<string, unknown> & { id: string; orderNumber: string; amountNet: number };
 
 // the order's own identity differs between two orders of the same cart
 const withoutIdentity = (order: OrderSnapshot) => ({ ...order, id: undefined, orderNumber: undefined });
+
+// With PROPORTIONAL_CART_TAXES, part of the 6.8 major flag, the percentage promotion scales the product taxes
+// instead of recalculating them, which can move the net amount of an order by a cent.
+const NET_AMOUNT_PRECISION = process.env.SHOPWARE_UPDATE_MAJOR === '1' ? 1 : 2;
+
+// The post-update order lowers the stock of the blue variant: remove the order and restore the stock,
+// so the comparison can run again on the same shop.
+async function removeReorder(api: AdminApiContext, snapshot: UpdateSnapshot, orderId?: string): Promise<void> {
+    if (orderId) {
+        const deleteResponse = await api.delete(`order/${orderId}`);
+        expect.soft(deleteResponse.ok(), `delete order: ${await deleteResponse.text()}`).toBeTruthy();
+    }
+
+    const blueVariant = (snapshot.entities.products as { id: string; stock: number }[]).find(
+        (product) => product.id === UpdateIds.variantBlue,
+    );
+    const stockResponse = await api.patch(`product/${UpdateIds.variantBlue}`, { data: { stock: blueVariant.stock } });
+    expect(stockResponse.ok(), `restore stock: ${await stockResponse.text()}`).toBeTruthy();
+}
 
 // Runs after Update.spec.ts on the updated shop. In the major run the workflow has enabled the
 // upcoming major flag and run its migrations before, so the shop has to work with the flag active.
@@ -46,33 +62,34 @@ test(
     { tag: '@PostUpdate' },
     async ({ AdminApiContext }) => {
         const snapshot = readUpdateSnapshot();
-        const after = await readUpdateEntities(AdminApiContext, snapshot.orderId);
 
-        for (const [name, before] of Object.entries(snapshot.entities)) {
-            expect.soft(after[name], `${name} after the update from ${snapshot.sourceVersion}`).toEqual(before);
-        }
+        await test.step('Compare the seeded entities with the snapshot', async () => {
+            const after = await readUpdateEntities(AdminApiContext, snapshot.orderId);
 
-        await test.step('The customer created before the update orders the variant through the Store API', async () => {
-            const context = await getStorefrontContext(AdminApiContext, snapshot.salesChannelId);
-            const orderId = await placeStoreApiOrder(context);
-            const order = (await readUpdateEntities(AdminApiContext, orderId)).order as OrderSnapshot;
+            for (const [name, before] of Object.entries(snapshot.entities)) {
+                expect.soft(after[name], `${name} after the update from ${snapshot.sourceVersion}`).toEqual(before);
+            }
+        });
 
-            // amountNet is left out: with PROPORTIONAL_CART_TAXES (part of the 6.8 major flag) the percentage
-            // promotion scales the product taxes instead of recalculating them, which can move the net by a cent
-            expect({ ...withoutIdentity(order), amountNet: undefined }).toEqual({
-                ...withoutIdentity(snapshot.entities.order as OrderSnapshot),
-                amountNet: undefined,
+        let orderId: string | undefined;
+        try {
+            await test.step('The customer created before the update orders the variant through the Store API', async () => {
+                const context = await getStorefrontContext(AdminApiContext, snapshot.salesChannelId);
+                orderId = await placeStoreApiOrder(context);
+                const order = (await readUpdateEntities(AdminApiContext, orderId)).order as OrderSnapshot;
+                const expected = snapshot.entities.order as OrderSnapshot;
+
+                expect(order.amountNet).toBeCloseTo(expected.amountNet, NET_AMOUNT_PRECISION);
+                expect({ ...withoutIdentity(order), amountNet: undefined }).toEqual({
+                    ...withoutIdentity(expected),
+                    amountNet: undefined,
+                });
             });
-        });
-
-        // the order lowers the stock of the variant: restore it, so the comparison above can run again
-        const blueVariant = (snapshot.entities.products as { id: string; stock: number }[]).find(
-            (product) => product.id === UpdateIds.variantBlue,
-        );
-        const stockResponse = await AdminApiContext.patch(`product/${UpdateIds.variantBlue}`, {
-            data: { stock: blueVariant.stock },
-        });
-        expect(stockResponse.ok(), `restore stock: ${await stockResponse.text()}`).toBeTruthy();
+        } finally {
+            await test.step('Remove the order and restore the stock of the blue variant', async () => {
+                await removeReorder(AdminApiContext, snapshot, orderId);
+            });
+        }
     },
 );
 
@@ -119,8 +136,10 @@ test(
         const order = (await orderResponse.json()) as { data: { orderNumber: string } };
 
         await ShopAdmin.goesTo(AdminOrderDetail.url(orderId));
-        await ShopAdmin.expects(AdminOrderDetail.page.getByText(order.data.orderNumber).first()).toBeVisible();
+        // the summary header of the general tab shows "<order number> - <customer> (<email>)"
+        const summaryHeader = AdminOrderDetail.page.locator('.sw-order-general-info__summary-main-header');
+        await ShopAdmin.expects(summaryHeader).toContainText(order.data.orderNumber);
+        await ShopAdmin.expects(summaryHeader).toContainText(DefaultSalesChannel.customer.email);
         await ShopAdmin.expects(AdminOrderDetail.lineItem.filter({ hasText: product.translated.name })).toBeVisible();
-        await ShopAdmin.expects(AdminOrderDetail.page.getByText(DefaultSalesChannel.customer.email).first()).toBeVisible();
     },
 );

@@ -120,13 +120,46 @@ class LayoutRevisionServiceTest extends TestCase
     public function testPublishingInvalidatesTheLayoutCacheAfterTheCommit(): void
     {
         $events = [];
-        $cacheInvalidator = static::createStub(CacheInvalidator::class);
-        $cacheInvalidator->method('invalidate')->willReturnCallback(static function (array $tags) use (&$events): void {
-            $events[] = 'invalidate ' . implode(', ', $tags);
-        });
 
-        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->store($events), $cacheInvalidator, $this->emptyRepository(), $this->passingSeeder(), $this->emptyStyleOptions())
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->store($events), $this->observingCacheInvalidator($events), $this->emptyRepository(), $this->passingSeeder(), $this->emptyStyleOptions())
             ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
+
+        static::assertSame('commit', $events[\count($events) - 2]);
+        static::assertSame('invalidate ' . ContentSection::MAIN->buildLayoutTag(self::LAYOUT_ID), $events[\count($events) - 1]);
+    }
+
+    #[TestDox('invalidates the layout cache of each written layout once the row-lock transaction has returned')]
+    public function testWriteInvalidatesTheLayoutCacheAfterTheRowLockTransactionReturns(): void
+    {
+        $events = [];
+        $rows = array_map(
+            static fn (string $id): array => ['id' => $id, 'expectedHeadRevisionId' => self::LIVE, 'layout' => new StoredTree([]), 'fields' => []],
+            ['first', 'second'],
+        );
+
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->store($events), $this->observingCacheInvalidator($events), $this->emptyRepository(), $this->passingSeeder(), $this->emptyStyleOptions())
+            ->write($rows, Context::createDefaultContext());
+
+        static::assertSame('commit', $events[\count($events) - 2]);
+        static::assertSame(
+            'invalidate ' . ContentSection::MAIN->buildLayoutTag('first') . ', ' . ContentSection::MAIN->buildLayoutTag('second'),
+            $events[\count($events) - 1],
+        );
+    }
+
+    #[TestDox('invalidates the layout cache once the row-lock transaction has returned on an edit')]
+    public function testEditInvalidatesTheLayoutCacheAfterTheRowLockTransactionReturns(): void
+    {
+        $events = [];
+
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->store($events), $this->observingCacheInvalidator($events), $this->emptyRepository(), $this->passingSeeder(), $this->emptyStyleOptions())
+            ->edit(
+                self::LAYOUT_ID,
+                self::LIVE,
+                static fn (): StoredTree => new StoredTree([]),
+                false,
+                Context::createDefaultContext(),
+            );
 
         static::assertSame('commit', $events[\count($events) - 2]);
         static::assertSame('invalidate ' . ContentSection::MAIN->buildLayoutTag(self::LAYOUT_ID), $events[\count($events) - 1]);
@@ -367,6 +400,13 @@ class LayoutRevisionServiceTest extends TestCase
 
             return $result;
         });
+        $rowLock->method('runAll')->willReturnCallback(static function (array $layoutIds, \Closure $operation) use (&$events): mixed {
+            $events[] = 'enter';
+            $result = $operation(array_fill_keys($layoutIds, true));
+            $events[] = 'commit';
+
+            return $result;
+        });
 
         return $rowLock;
     }
@@ -493,6 +533,19 @@ class LayoutRevisionServiceTest extends TestCase
     private function quietCacheInvalidator(): CacheInvalidator
     {
         return static::createStub(CacheInvalidator::class);
+    }
+
+    /**
+     * @param list<string> $events
+     */
+    private function observingCacheInvalidator(array &$events): CacheInvalidator
+    {
+        $cacheInvalidator = static::createStub(CacheInvalidator::class);
+        $cacheInvalidator->method('invalidate')->willReturnCallback(static function (array $tags) use (&$events): void {
+            $events[] = 'invalidate ' . implode(', ', $tags);
+        });
+
+        return $cacheInvalidator;
     }
 
     /**

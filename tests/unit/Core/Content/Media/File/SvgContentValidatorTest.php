@@ -32,12 +32,39 @@ class SvgContentValidatorTest extends TestCase
         $this->validator->getDecorated();
     }
 
-    public function testValidSvgPassesValidation(): void
+    #[DataProvider('safeSvgProvider')]
+    public function testSafeSvgPassesValidation(string $fixture): void
     {
-        $file = $this->loadSvgFile('valid-svg-passes-validation');
+        $file = $this->loadSvgFile($fixture);
 
         $this->validator->validate($file);
+
         static::assertSame('svg', $file->getFileExtension());
+    }
+
+    public static function safeSvgProvider(): \Generator
+    {
+        yield 'valid svg' => ['valid-svg-passes-validation'];
+        yield 'svg with allowed xlink reference' => ['svg-with-allowed-xlink-reference-passes-validation'];
+        yield 'svg with safe style element' => ['svg-with-safe-style-element-passes-validation'];
+        yield 'svg with safe style attribute' => ['svg-with-safe-style-attribute-passes-validation'];
+        yield 'svg with local url reference in attribute' => ['svg-with-local-url-reference-in-attribute-passes-validation'];
+        yield 'svg with local url reference in style element' => ['svg-with-local-url-reference-in-style-element-passes-validation'];
+        yield 'svg with additional namespaces' => ['svg-with-additional-namespaces-passes-validation'];
+        yield 'svg with known public doctype' => ['svg-with-known-public-doctype-passes-validation'];
+        yield 'svg with passive metadata data attributes and filters' => ['svg-with-passive-metadata-data-attributes-and-filters-passes-validation'];
+        yield 'svg with inline font' => ['svg-with-inline-font-passes-validation'];
+        yield 'svg with additional passive attributes' => ['svg-with-additional-passive-attributes-passes-validation'];
+        yield 'editor specific attributes with known namespaces' => ['editor-specific-attributes-with-known-namespaces-pass-validation'];
+        yield 'svg with xmp metadata' => ['svg-with-xmp-metadata-passes-validation'];
+        yield 'svg with embedded raster image' => ['svg-with-embedded-raster-image-passes-validation'];
+        yield 'svg with json metadata' => ['svg-with-json-metadata-passes-validation'];
+        yield 'svg with safe animations' => ['svg-with-safe-animations-passes-validation'];
+        yield 'svg with symbol and marker' => ['svg-with-symbol-and-marker-passes-validation'];
+        yield 'svg with image referencing local fragment' => ['svg-with-image-referencing-local-fragment-passes-validation'];
+        yield 'svg with anchor and lang attributes' => ['svg-with-anchor-and-lang-attributes-passes-validation'];
+        yield 'svg with aria attributes' => ['svg-with-aria-attributes-passes-validation'];
+        yield 'svg with presentation attributes' => ['svg-with-presentation-attributes-passes-validation'];
     }
 
     public function testSupportsSvg(): void
@@ -73,31 +100,21 @@ class SvgContentValidatorTest extends TestCase
         $this->validator->validate($file);
     }
 
-    public function testInvalidSvgRootIsRejected(): void
+    #[DataProvider('invalidSvgDocumentProvider')]
+    public function testInvalidSvgDocumentIsRejected(string $fixture): void
     {
-        $file = $this->loadSvgFile('invalid-svg-root-is-rejected');
+        $file = $this->loadSvgFile($fixture);
 
         $this->expectExceptionObject(MediaException::invalidFile('The file is not a valid SVG document.'));
 
         $this->validator->validate($file);
     }
 
-    public function testMalformedSvgIsRejected(): void
+    public static function invalidSvgDocumentProvider(): \Generator
     {
-        $file = $this->loadSvgFile('malformed-svg-is-rejected');
-
-        $this->expectExceptionObject(MediaException::invalidFile('The file is not a valid SVG document.'));
-
-        $this->validator->validate($file);
-    }
-
-    public function testSvgWithInvalidNamespaceIsRejected(): void
-    {
-        $file = $this->loadSvgFile('svg-with-invalid-namespace-is-rejected');
-
-        $this->expectExceptionObject(MediaException::invalidFile('The file is not a valid SVG document.'));
-
-        $this->validator->validate($file);
+        yield 'invalid svg root' => ['invalid-svg-root-is-rejected'];
+        yield 'malformed svg' => ['malformed-svg-is-rejected'];
+        yield 'svg with invalid namespace' => ['svg-with-invalid-namespace-is-rejected'];
     }
 
     public static function unsafeSvgProvider(): \Generator
@@ -201,51 +218,31 @@ class SvgContentValidatorTest extends TestCase
             'doctype',
             'Node types not allowed: svg',
         ];
-    }
 
-    public function testSvgWithAllowedXlinkReferencePassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-allowed-xlink-reference-passes-validation');
+        yield 'svg doctype with internal subset' => [
+            'svg-doctype-with-internal-subset-is-rejected',
+            'Node types not allowed: svg',
+        ];
 
-        $this->validator->validate($file);
+        yield 'editor specific attributes with unknown namespaces' => [
+            'editor-specific-attributes-with-unknown-namespaces-are-rejected',
+            'Attributes not allowed: bx:origin, sketch:type',
+        ];
 
-        static::assertSame('svg', $file->getFileExtension());
-    }
+        yield 'svg json outside metadata' => [
+            'svg-json-outside-metadata-is-rejected',
+            'Elements not allowed: json',
+        ];
 
-    public function testSvgWithSafeStyleElementPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-safe-style-element-passes-validation');
+        yield 'svg font source with external reference' => [
+            'svg-font-source-with-external-reference-is-rejected',
+            'Elements not allowed: font-face-src, font-face-uri' . \PHP_EOL . 'External references not allowed: xlink:href',
+        ];
 
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithSafeStyleAttributePassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-safe-style-attribute-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithLocalUrlReferenceInAttributePassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-local-url-reference-in-attribute-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithLocalUrlReferenceInStyleElementPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-local-url-reference-in-style-element-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
+        yield 'svg animation cannot mutate references' => [
+            'svg-animation-cannot-mutate-references',
+            'Animated attributes not allowed: href',
+        ];
     }
 
     /**
@@ -263,168 +260,6 @@ class SvgContentValidatorTest extends TestCase
 
         static::assertSame('svg', $applePay->getFileExtension());
         static::assertSame('svg', $card->getFileExtension());
-    }
-
-    public function testSvgWithAdditionalNamespacesPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-additional-namespaces-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithKnownPublicDoctypePassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-known-public-doctype-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgDoctypeWithInternalSubsetIsRejected(): void
-    {
-        $file = $this->loadSvgFile('svg-doctype-with-internal-subset-is-rejected');
-
-        $this->expectExceptionObject(MediaException::invalidFile('SVG files with active content are not allowed.' . \PHP_EOL . 'Node types not allowed: svg'));
-
-        $this->validator->validate($file);
-    }
-
-    public function testSvgWithPassiveMetadataDataAttributesAndFiltersPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-passive-metadata-data-attributes-and-filters-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithInlineFontPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-inline-font-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithAdditionalPassiveAttributesPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-additional-passive-attributes-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testEditorSpecificAttributesWithKnownNamespacesPassValidation(): void
-    {
-        $file = $this->loadSvgFile('editor-specific-attributes-with-known-namespaces-pass-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testEditorSpecificAttributesWithUnknownNamespacesAreRejected(): void
-    {
-        $file = $this->loadSvgFile('editor-specific-attributes-with-unknown-namespaces-are-rejected');
-
-        $this->expectExceptionObject(MediaException::invalidFile('SVG files with active content are not allowed.' . \PHP_EOL . 'Attributes not allowed: bx:origin, sketch:type'));
-
-        $this->validator->validate($file);
-    }
-
-    public function testSvgWithXmpMetadataPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-xmp-metadata-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithEmbeddedRasterImagePassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-embedded-raster-image-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithJsonMetadataPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-json-metadata-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgJsonOutsideMetadataIsRejected(): void
-    {
-        $file = $this->loadSvgFile('svg-json-outside-metadata-is-rejected');
-
-        $this->expectExceptionObject(MediaException::invalidFile('SVG files with active content are not allowed.' . \PHP_EOL . 'Elements not allowed: json'));
-
-        $this->validator->validate($file);
-    }
-
-    public function testSvgFontSourceWithExternalReferenceIsRejected(): void
-    {
-        $file = $this->loadSvgFile('svg-font-source-with-external-reference-is-rejected');
-
-        $this->expectExceptionObject(MediaException::invalidFile('SVG files with active content are not allowed.' . \PHP_EOL . 'Elements not allowed: font-face-src, font-face-uri' . \PHP_EOL . 'External references not allowed: xlink:href'));
-
-        $this->validator->validate($file);
-    }
-
-    public function testSvgWithSafeAnimationsPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-safe-animations-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgAnimationCannotMutateReferences(): void
-    {
-        $file = $this->loadSvgFile('svg-animation-cannot-mutate-references');
-
-        $this->expectExceptionObject(MediaException::invalidFile('SVG files with active content are not allowed.' . \PHP_EOL . 'Animated attributes not allowed: href'));
-
-        $this->validator->validate($file);
-    }
-
-    public function testSvgWithSymbolAndMarkerPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-symbol-and-marker-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithImageReferencingLocalFragmentPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-image-referencing-local-fragment-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithAnchorAndLangAttributesPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-anchor-and-lang-attributes-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
     }
 
     #[DataProvider('anchorElementBypassAttemptsProvider')]
@@ -453,24 +288,6 @@ class SvgContentValidatorTest extends TestCase
             'anchor-with-data-uri',
             'External references not allowed: xlink:href',
         ];
-    }
-
-    public function testSvgWithAriaAttributesPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-aria-attributes-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
-    }
-
-    public function testSvgWithPresentationAttributesPassesValidation(): void
-    {
-        $file = $this->loadSvgFile('svg-with-presentation-attributes-passes-validation');
-
-        $this->validator->validate($file);
-
-        static::assertSame('svg', $file->getFileExtension());
     }
 
     /**

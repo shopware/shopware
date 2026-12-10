@@ -51,4 +51,9 @@ blocks
 
 crossings
   v-if  sw_custom_field_translated_labels_single -> sw_custom_field_translated_labels_translated
+
+position-ids
+  sw-custom-field-translated-labels  tabs  host=sw-tabs>mt-tabs  block=sw_custom_field_translated_labels_translated  [until v6.8.0]
+  sw-custom-field-translated-labels  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_custom_field_translated_labels_translated  [until v6.8.0]
+  sw-custom-field-translated-labels  tabs  host=mt-tabs  block=sw_custom_field_translated_labels_translated_mt_tabs  [from v6.8.0]
 ```

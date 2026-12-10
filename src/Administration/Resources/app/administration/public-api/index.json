@@ -4625,6 +4625,7 @@
                 "sw_customer_detail_order_card_grid_columns_action_button",
                 "sw_customer_detail_order_card_grid_columns_amount",
                 "sw_customer_detail_order_card_grid_columns_number",
+                "sw_customer_detail_order_card_grid_columns_number_test_order_label",
                 "sw_customer_detail_order_card_grid_columns_order_date_time",
                 "sw_customer_detail_order_card_grid_empty_state",
                 "sw_customer_detail_order_card_grid_empty_state_action",
@@ -9303,9 +9304,12 @@
                 "sw_order_detail_content_tabs_documents",
                 "sw_order_detail_content_tabs_extension",
                 "sw_order_detail_content_tabs_general",
+                "sw_order_detail_content_test_order_alert",
+                "sw_order_detail_content_test_order_stamp",
                 "sw_order_detail_content_view",
                 "sw_order_detail_header",
                 "sw_order_detail_header_label_manual_order",
+                "sw_order_detail_header_label_test_order",
                 "sw_order_detail_header_title",
                 "sw_order_detail_header_title_new",
                 "sw_order_detail_language_switch"
@@ -9746,6 +9750,7 @@
                 "sw_order_list_grid_columns_state",
                 "sw_order_list_grid_columns_transaction_state",
                 "sw_order_list_grid_label_manual_order",
+                "sw_order_list_grid_label_test_order",
                 "sw_order_list_grid_order_number_link",
                 "sw_order_list_grid_pagination",
                 "sw_order_list_language_switch",
@@ -29630,6 +29635,9 @@
         "sw-customer.detailOrder.emptyTitle": [
             "sw-customer"
         ],
+        "sw-customer.detailOrder.labelTestOrder": [
+            "sw-customer"
+        ],
         "sw-customer.detailOrder.ordersTitle": [
             "sw-customer"
         ],
@@ -34577,6 +34585,9 @@
         "sw-order.detail.labelManualOrder": [
             "sw-order"
         ],
+        "sw-order.detail.labelTestOrder": [
+            "sw-order"
+        ],
         "sw-order.detail.messageEmptyLineItems": [
             "sw-order"
         ],
@@ -34587,6 +34598,9 @@
             "sw-order"
         ],
         "sw-order.detail.messageShippingNotAvailable": [
+            "sw-order"
+        ],
+        "sw-order.detail.stampTestOrder": [
             "sw-order"
         ],
         "sw-order.detail.tabDeliveries": [
@@ -34608,6 +34622,9 @@
             "sw-order"
         ],
         "sw-order.detail.textHeadlineNew": [
+            "sw-order"
+        ],
+        "sw-order.detail.textTestOrderInfo": [
             "sw-order"
         ],
         "sw-order.detail.textUnsavedOrderWarning": [
@@ -35288,6 +35305,18 @@
         "sw-order.filters.tagFilter.placeholder": [
             "sw-order"
         ],
+        "sw-order.filters.testOrderFilter.label": [
+            "sw-order"
+        ],
+        "sw-order.filters.testOrderFilter.optionRealOrders": [
+            "sw-order"
+        ],
+        "sw-order.filters.testOrderFilter.optionTestOrders": [
+            "sw-order"
+        ],
+        "sw-order.filters.testOrderFilter.placeholder": [
+            "sw-order"
+        ],
         "sw-order.general.descriptionTextModule": [
             "sw-order"
         ],
@@ -35493,6 +35522,9 @@
             "sw-order"
         ],
         "sw-order.list.labelManualOrder": [
+            "sw-order"
+        ],
+        "sw-order.list.labelTestOrder": [
             "sw-order"
         ],
         "sw-order.list.messageEmpty": [

@@ -659,6 +659,9 @@ The generator no longer calls them, because its sync requests queue the indexing
 
 The document modals of the order module no longer reserve a number from the document number ranges for test orders.
 A document settings modal that extends `sw-order-document-settings-modal` and reserves a number itself should skip that while the new computed property `isTestOrder` is true, since a reserved number replaces the `TEST-` number.
+The order list, the order detail and a customer's order tab mark test orders in the new blocks `sw_order_list_grid_label_test_order`, `sw_order_detail_header_label_test_order`, `sw_order_detail_content_test_order_alert`, `sw_order_detail_content_test_order_stamp` and `sw_customer_detail_order_card_grid_columns_number_test_order_label`.
+Overrides that replace `sw_order_list_grid_columns_order_number`, `sw_order_detail_header_title` or `sw_customer_detail_order_card_grid_columns_number` have to keep the new block inside them, otherwise test orders lose their mark there.
+In `sw-order-detail`, the content of the card view now sits in the new element `.sw-order-detail__content`.
 
 ### Selects open from the keyboard instead of on focus
 

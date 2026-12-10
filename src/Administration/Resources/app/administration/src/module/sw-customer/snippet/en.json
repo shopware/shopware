@@ -185,6 +185,7 @@
     "detailOrder": {
       "searchbarPlaceholder": "Search orders",
       "columnNumber": "Order number",
+      "labelTestOrder": "Test",
       "columnAmount": "Order value",
       "columnOrderState": "Order status",
       "columnOrderDate": "Order date",

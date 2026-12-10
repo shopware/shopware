@@ -185,6 +185,7 @@ keys
   sw-customer.detailOrder.emptySearchTitle
   sw-customer.detailOrder.emptySubline
   sw-customer.detailOrder.emptyTitle
+  sw-customer.detailOrder.labelTestOrder
   sw-customer.detailOrder.ordersTitle
   sw-customer.detailOrder.searchbarPlaceholder
   sw-customer.error.COMPANY_IS_REQUIRED

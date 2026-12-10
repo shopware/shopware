@@ -45,6 +45,7 @@ blocks
       sw_customer_detail_order_card_grid_columns
         sw_customer_detail_order_card_grid_columns_amount
         sw_customer_detail_order_card_grid_columns_number
+          sw_customer_detail_order_card_grid_columns_number_test_order_label  [scope: item]
         sw_customer_detail_order_card_grid_columns_order_date_time
       sw_customer_detail_order_card_grid_columns_action
         sw_customer_detail_order_card_grid_columns_action_button  [scope: item]

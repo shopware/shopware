@@ -51,4 +51,15 @@ blocks
     sw_product_detail_layout_cms_config
       sw_product_detail_layout_cms_config_form
       sw_product_detail_layout_cms_content_info
+
+position-ids
+  sw-product-detail-layout-assignment  card  host=mt-card  block=sw_product_detail_layout_assignment
+  sw-product-detail-layout-assignment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_layout_assignment
+  sw-product-detail-layout-assignment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_layout_assignment
+  sw-product-detail-layout-cms-info  card  host=mt-card  block=sw_product_detail_layout_cms_content_info
+  sw-product-detail-layout-cms-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_layout_cms_content_info
+  sw-product-detail-layout-cms-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_layout_cms_content_info
+  sw-product-detail-layout-no-config  card  host=mt-card  block=sw_product_detail_layout_cms_config_form
+  sw-product-detail-layout-no-config__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_layout_cms_config_form
+  sw-product-detail-layout-no-config__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_layout_cms_config_form
 ```

@@ -88,6 +88,11 @@ crossings
   v-if  sw_settings_listing_option_criteria_card_grid_column_field_select -> sw_settings_listing_option_criteria_card_grid_column_field_custom_field
   v-if  sw_settings_listing_option_criteria_card_grid_column_order_text -> sw_settings_listing_option_criteria_card_grid_column_order_select
 
+position-ids
+  sw-settings-listing-option-criteria-grid  card  host=mt-card  block=sw_settings_listing_option_criteria_card
+  sw-settings-listing-option-criteria-grid__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_option_criteria_card
+  sw-settings-listing-option-criteria-grid__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_option_criteria_card
+
 refs
   customFieldSelection  -> sw-entity-single-select  block=sw_settings_listing_option_criteria_card_grid_column_field_select
   dataGrid  -> sw-data-grid  block=sw_settings_listing_option_criteria_card_grid

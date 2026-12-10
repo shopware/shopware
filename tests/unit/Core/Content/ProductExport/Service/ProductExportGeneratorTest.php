@@ -702,15 +702,22 @@ class ProductExportGeneratorTest extends TestCase
 
         $this->prepareGeneratorDependencies($context, '{{ product.id }}');
 
+        $closeoutFilter = new OrFilter([
+            new RangeFilter('childCount', [RangeFilter::GT => 0]),
+            new ProductCloseoutFilter(),
+        ]);
         $results = [
             $this->createProductSearchResult($this->createProduct('product-id'), $context),
             $this->createEmptyProductSearchResult($context),
         ];
-        $filters = [];
         $this->productRepository->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria) use (&$results, &$filters): EntitySearchResult {
-                $filters = $criteria->getFilters();
+            ->willReturnCallback(function (Criteria $criteria) use (&$results, $closeoutFilter, $hideCloseoutProducts): EntitySearchResult {
+                if ($hideCloseoutProducts) {
+                    static::assertContainsEquals($closeoutFilter, $criteria->getFilters());
+                } else {
+                    static::assertNotContainsEquals($closeoutFilter, $criteria->getFilters());
+                }
 
                 $next = array_shift($results);
                 \assert($next instanceof EntitySearchResult);
@@ -725,17 +732,6 @@ class ProductExportGeneratorTest extends TestCase
         $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
 
         $this->createGenerator()->generate($productExport, new ExportBehavior(false, false, false, false, false));
-
-        $closeoutFilter = new OrFilter([
-            new RangeFilter('childCount', [RangeFilter::GT => 0]),
-            new ProductCloseoutFilter(),
-        ]);
-
-        if ($hideCloseoutProducts) {
-            static::assertContainsEquals($closeoutFilter, $filters);
-        } else {
-            static::assertNotContainsEquals($closeoutFilter, $filters);
-        }
     }
 
     public static function hideCloseoutProductsProvider(): \Generator

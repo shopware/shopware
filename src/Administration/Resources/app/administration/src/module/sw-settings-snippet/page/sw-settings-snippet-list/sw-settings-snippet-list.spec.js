@@ -53,10 +53,12 @@ function getSnippetSets() {
 
 describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
     let wrapper = null;
+    let routerPush;
 
     beforeEach(() => {
         jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({ data: {} });
         jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue();
+        routerPush = jest.fn(() => Promise.resolve());
     });
 
     afterEach(() => {
@@ -126,6 +128,7 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
                         searchRankingService: {},
                     },
                     mocks: {
+                        $router: { push: routerPush },
                         $route: {
                             meta: {
                                 $module: {
@@ -275,6 +278,67 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
                 name: 'sw.settings.snippet.detail',
                 query: expect.objectContaining({ term: 'account', sortBy: 'value', sortDirection: 'DESC' }),
             }),
+        );
+    });
+
+    it('should pass the search and sorting to the snippet detail from the key link', async () => {
+        const wrapper = await createWrapper(['snippet.viewer'], {
+            term: 'account',
+            sortBy: 'value',
+            sortDirection: 'DESC',
+        });
+
+        await flushPromises();
+
+        const keyLink = wrapper.find('.sw-data-grid__row--0').findComponent(routerLinkStub);
+
+        expect(keyLink.props('to')).toEqual(
+            expect.objectContaining({
+                name: 'sw.settings.snippet.detail',
+                query: expect.objectContaining({ term: 'account', sortBy: 'value', sortDirection: 'DESC' }),
+            }),
+        );
+    });
+
+    it('should pass the search and sorting to the snippet creation', async () => {
+        const wrapper = await createWrapper(['snippet.viewer', 'snippet.editor', 'snippet.creator'], {
+            term: 'account',
+            sortBy: 'value',
+            sortDirection: 'DESC',
+        });
+        await wrapper.setData({ isLoading: false });
+        await flushPromises();
+
+        await wrapper.findByText('button', 'sw-settings-snippet.list.buttonAdd').trigger('click');
+
+        expect(routerPush).toHaveBeenCalledWith(
+            expect.objectContaining({
+                name: 'sw.settings.snippet.create',
+                query: expect.objectContaining({ term: 'account', sortBy: 'value', sortDirection: 'DESC' }),
+            }),
+        );
+    });
+
+    it('should search within an active stored filter', async () => {
+        jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({
+            data: {
+                'grid.filter.setting-snippet-list': {
+                    editedSnippets: true,
+                    addedSnippets: false,
+                    emptySnippets: false,
+                },
+            },
+        });
+        const getCustomList = jest.fn(() => Promise.resolve(getSnippets()));
+        await createWrapper([], { term: 'account' }, getCustomList);
+
+        await flushPromises();
+
+        expect(getCustomList).toHaveBeenLastCalledWith(
+            expect.any(Number),
+            expect.any(Number),
+            expect.objectContaining({ edited: true, term: 'account' }),
+            expect.any(Object),
         );
     });
 });

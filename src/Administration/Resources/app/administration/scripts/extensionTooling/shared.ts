@@ -144,6 +144,36 @@ export function apiTargetName({ majorVersion }: PublicApiTarget): string {
     return majorVersion.slice(1).split('.').slice(0, 2).join('.');
 }
 
+/** The environment variable through which `--target` switches the public API rule of the preset on. */
+export const API_TARGET_ENV = 'SHOPWARE_ADMIN_API_TARGET';
+
+/**
+ * The major that `--target` names, as `6.8`. It must be the next major of the
+ * installed Administration, which the public API data of setup describes, and
+ * may be written as `6.8`, `v6.8` or `6.8.0`.
+ */
+export function resolveApiTarget(
+    value: string,
+    publicApi: PublicApiTarget | null | undefined,
+): { target: PublicApiTarget & { name: string } } | { error: string } {
+    if (!publicApi) {
+        return {
+            error: '--target needs the public API data of the Administration, which setup could not build (see the warning).',
+        };
+    }
+
+    const name = apiTargetName(publicApi);
+    const [, major, minor] = /^v?(\d+)\.(\d+)(?:\.0)?$/.exec(value.trim()) ?? [];
+
+    if (`${major}.${minor}` !== name) {
+        return {
+            error: `--target accepts only the next major of the installed Administration, ${name}. Got "${value}".`,
+        };
+    }
+
+    return { target: { ...publicApi, name } };
+}
+
 /** Defensive disk read of the last run's manifest — null on absence, garbage, or a version mismatch. */
 export function readPreviousManifest(projectRoot: string): ExtensionToolingManifest | null {
     try {

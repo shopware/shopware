@@ -32,6 +32,7 @@ import {
     pluginsConfigPath,
     readEslintMajorVersion,
     relativePosix,
+    resolveApiTarget,
     resolveToolingCommands,
 } from './shared';
 import type { ExtensionToolingProject, SetupWarning, ToolingCommands } from './shared';
@@ -108,6 +109,15 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
         fatalDiagnostics.push(selection.fatalDiagnostic);
     }
 
+    const resolvedTarget =
+        options.target === undefined ? undefined : resolveApiTarget(options.target, setupResult.manifest.publicApi);
+
+    if (resolvedTarget !== undefined && 'error' in resolvedTarget) {
+        return { results: [], fatalDiagnostics: [resolvedTarget.error], warnings, baselineUpdates: [], exitCode: 2 };
+    }
+
+    const apiTarget = resolvedTarget?.target.name;
+
     const eslintBaseArguments =
         readEslintMajorVersion(administrationRoot) < 10 ? ['--flag', 'v10_config_lookup_from_file'] : [];
     const maxWorkers = options.maxWorkers ?? Math.max(1, Math.min(4, os.cpus().length - 1));
@@ -148,7 +158,7 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
             eslintPath,
             eslintBaseArguments,
             entitySchemaAvailable: setupResult.manifest.entitySchemaAvailable,
-            options,
+            options: { ...options, target: apiTarget },
             limit,
             commands,
         });
@@ -178,6 +188,7 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
         warnings,
         baselineUpdates,
         exitCode: computeExitCode(results, options, fatalDiagnostics.length > 0),
+        ...(apiTarget === undefined ? {} : { apiTarget }),
     };
 }
 
@@ -206,6 +217,14 @@ const CHECK_COMMAND: CommandSpec = {
         {
             name: '--update-baseline',
             description: 'Record the current findings as the per-plugin baseline; the check then fails only on new ones.',
+        },
+        {
+            name: '--target',
+            value: 'required',
+            valueName: '<major>',
+            description:
+                'Also warn about uses of the Administration that this major removes or changes. Only the next ' +
+                'major of the installed Administration, e.g. 6.8.',
         },
         { name: '--show-commands', description: 'Print the underlying vue-tsc/ESLint invocation per extension.' },
         { name: '--verbose', description: 'Also print tool output for passing and skipped extensions.' },
@@ -309,6 +328,7 @@ export async function runCheckCli(argv: string[]): Promise<number> {
         explicitOnly: selection.explicitOnly,
         updateBaseline: parsed.flags.has('--update-baseline'),
         failOnSkipped: parsed.flags.has('--fail-on-skipped'),
+        target: parsed.values['--target'],
     });
 
     console.log(

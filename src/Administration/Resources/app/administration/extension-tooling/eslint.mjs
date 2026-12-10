@@ -58,6 +58,13 @@ const vueParser = resolveVueParser();
  *   consume internal APIs may lower this in their own config.
  * - `vite8DeprecationSeverity`: severity of the rules for code that breaks
  *   with Vite 8, the build tool of Shopware 6.8 (defaults to `warn`).
+ * - `apiTarget`: the next major of the installed Administration, e.g. `'6.8'`.
+ *   Warns about uses of the Administration that it removes or changes, from
+ *   the data `admin:setup-extension-tooling` writes. Defaults to the
+ *   `SHOPWARE_ADMIN_API_TARGET` environment variable, which
+ *   `admin:check-extensions --target` sets.
+ * - `publicApiTargetSeverity`: severity of that check (defaults to `warn`
+ *   with an `apiTarget`, otherwise `off`).
  * - `ignores`: additional global ignore patterns.
  *
  * Host options — the Administration's own config composes this factory too
@@ -84,6 +91,8 @@ export function shopwareAdminExtension(options = {}) {
         legacyTwig = true,
         internalApiSeverity = 'error',
         vite8DeprecationSeverity = 'warn',
+        apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined,
+        publicApiTargetSeverity = apiTarget ? 'warn' : 'off',
         ignores = [],
         deprecatedApiSeverity = internalApiSeverity,
         templateDeprecationSeverity = internalApiSeverity,
@@ -257,6 +266,17 @@ export function shopwareAdminExtension(options = {}) {
                 'sw-deprecation-rules/no-deprecated-components': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-deprecated-component-usage': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-sw-empty-state-usage': templateDeprecationSeverity,
+            },
+        },
+        {
+            name: 'shopware/admin-extension/public-api',
+            files: scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]),
+            plugins: {
+                'sw-deprecation-rules': swDeprecationRules,
+            },
+            rules: {
+                'sw-deprecation-rules/no-removed-public-api':
+                    publicApiTargetSeverity === 'off' ? 'off' : [publicApiTargetSeverity, { target: apiTarget }],
             },
         },
         // typescript-eslint types `.vue` SFCs only partially — without the Vue

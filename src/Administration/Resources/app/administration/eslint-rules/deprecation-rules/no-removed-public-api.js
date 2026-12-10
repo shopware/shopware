@@ -5,7 +5,8 @@
  * member it declares or reads, a block it overrides, and a string that names a snippet key, a position identifier
  * or a data set. What the major does to a name comes from the public API data that
  * `admin:setup-extension-tooling` writes, see `public-api/lookup-data.js`. Without that file the rule reports
- * nothing. `check --target` switches it on through the preset.
+ * nothing, and so it does when the option `target` names another major than the data. `check --target` switches it
+ * on through the preset.
  */
 
 const { loadLookupData } = require('./public-api/lookup-data');
@@ -18,6 +19,11 @@ const SHARED_KINDS = {
 };
 
 const PRIVATE_PREFIX = 'Private API, no compatibility promise: ';
+
+/** `v6.8.0`, `6.8` and `v6.8` all name the major `6.8`. */
+function majorOf(version) {
+    return version.replace(/^v/, '').split('.').slice(0, 2).join('.');
+}
 
 function capitalized(text) {
     return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
@@ -102,19 +108,19 @@ module.exports = {
         schema: [
             {
                 type: 'object',
-                properties: { dataFile: { type: 'string' } },
+                properties: { dataFile: { type: 'string' }, target: { type: 'string' } },
                 additionalProperties: false,
             },
         ],
     },
     create(context) {
         const data = loadLookupData(context);
+        const target = data && majorOf(data.majorVersion);
+        const [{ target: wanted } = {}] = context.options;
 
-        if (data === null) {
+        if (target === null || (wanted !== undefined && majorOf(wanted) !== target)) {
             return {};
         }
-
-        const target = data.majorVersion.slice(1).split('.').slice(0, 2).join('.');
 
         return definePluginUses(context, (use) => {
             const messages = new Set(

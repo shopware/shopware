@@ -18,6 +18,7 @@ import { collectSkippedTargets } from './check-types';
 import type { SkippedTarget } from './check-types';
 import { DEFAULT_TOOLING_COMMANDS, deriveExtensionState } from './shared';
 import type { OwnedConfig, ToolingCommands } from './shared';
+import type { EslintFinding } from './baseline';
 
 interface RenderOptions {
     verbose?: boolean;
@@ -217,6 +218,7 @@ function renderToolRow(
     row: ToolRow,
     skipped: SkippedTarget[],
     verbose: boolean,
+    showsWarnings: boolean,
 ): { lines: string[]; unmanaged: boolean } {
     const { label, tool, run, resolution } = row;
     // The runtime TypeScript row already lists the skips the spec row shares.
@@ -240,7 +242,10 @@ function renderToolRow(
 
     lines.push(...baselineNotes(run), ...findingBlocks(run, verbose));
 
-    const showOutput = run.status === 'failed' || run.status === 'tooling-error' || (verbose && run.status !== 'no-files');
+    const showOutput =
+        run.status === 'failed' ||
+        run.status === 'tooling-error' ||
+        ((verbose || showsWarnings) && run.status !== 'no-files');
 
     if (showOutput && run.output.trim() !== '') {
         // Naming what the dump contains keeps it from being read as the fix
@@ -277,7 +282,35 @@ function renderReproductionCommands(result: ExtensionCheckResult): string[] {
         .map((command) => colors.dim(`      $ ${command}`));
 }
 
-function renderExtension(result: ExtensionCheckResult, options: RenderOptions): string[] {
+const PUBLIC_API_RULE = 'sw-deprecation-rules/no-removed-public-api';
+
+/** The findings of the public API rule, which only `--target` switches on. */
+function targetFindings(result: ExtensionCheckResult): EslintFinding[] {
+    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === PUBLIC_API_RULE);
+}
+
+/** What `--target` found for the extension, after its findings: the count, or `ok`. */
+function renderTargetVerdict(result: ExtensionCheckResult, apiTarget: string, commands: ToolingCommands): string[] {
+    if (!['passed', 'failed'].includes(result.eslint.status)) {
+        return [colors.yellow(`    ${apiTarget}: not checked, ESLint did not run`)];
+    }
+
+    const findings = targetFindings(result);
+
+    if (findings.length === 0) {
+        return [`    ${colors.green(`${apiTarget}: ok`)}`];
+    }
+
+    const privateCount = findings.filter(({ message }) => message.startsWith('Private API')).length;
+    const privateNote = privateCount > 0 ? ` (${privateCount} of them private API)` : '';
+
+    return [
+        colors.yellow(`    ${apiTarget}: ${findings.length} use(s) removed or changed${privateNote}.`) +
+            colors.dim(` Automatic fixes: ${commands.upgrade}`),
+    ];
+}
+
+function renderExtension(result: ExtensionCheckResult, options: RenderOptions, apiTarget?: string): string[] {
     const verbose = options.verbose === true;
     const location = result.project.vendor ? 'vendor' : result.project.basePath;
     const moduleCount = result.project.technicalNames.length;
@@ -291,8 +324,10 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions): 
     const skipped = result.skippedTargets ?? collectSkippedTargets(result.project);
     let anyUnmanaged = false;
 
+    const showsTargetFindings = apiTarget !== undefined && targetFindings(result).length > 0;
+
     for (const row of toolRows(result)) {
-        const rendered = renderToolRow(result, row, skipped, verbose);
+        const rendered = renderToolRow(result, row, skipped, verbose, showsTargetFindings && row.tool === 'ESLint');
 
         lines.push(...rendered.lines);
         anyUnmanaged = anyUnmanaged || rendered.unmanaged;
@@ -300,6 +335,10 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions): 
 
     if (anyUnmanaged) {
         lines.push(...renderUnmanagedNote(result, options.commands ?? DEFAULT_TOOLING_COMMANDS));
+    }
+
+    if (apiTarget !== undefined) {
+        lines.push(...renderTargetVerdict(result, apiTarget, options.commands ?? DEFAULT_TOOLING_COMMANDS));
     }
 
     if (options.showCommands === true) {
@@ -452,7 +491,7 @@ export function renderCheckReport(result: CheckExtensionsResult, options: Render
     }
 
     for (const extension of result.results) {
-        lines.push(...renderExtension(extension, options));
+        lines.push(...renderExtension(extension, options, result.apiTarget));
     }
 
     for (const warning of result.warnings) {

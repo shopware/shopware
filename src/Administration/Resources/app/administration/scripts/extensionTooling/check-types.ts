@@ -136,6 +136,8 @@ export interface CheckExtensionsOptions {
     updateBaseline?: boolean;
     /** Fail (exit 1) when a writable extension's tool run was skipped/blocked, not only on findings. */
     failOnSkipped?: boolean;
+    /** The next major as `--target` names it, e.g. `6.8`: also warn about uses that it removes or changes. */
+    target?: string;
 }
 
 export interface CheckExtensionsResult {
@@ -145,6 +147,8 @@ export interface CheckExtensionsResult {
     /** Human lines describing baselines written under --update-baseline. */
     baselineUpdates: string[];
     exitCode: number;
+    /** The major the run checked the uses of the Administration against, e.g. `6.8`. */
+    apiTarget?: string;
 }
 
 export type Limiter = <T>(job: () => Promise<T>) => Promise<T>;

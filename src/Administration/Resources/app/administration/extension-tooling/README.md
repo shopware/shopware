@@ -126,6 +126,15 @@ generated configs.
 
 ## Upgrading to a new Shopware major
 
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in your extension that the next major removes or changes:
+the components you override or extend, the members your overrides declare or read, the blocks you override, and snippet keys, position identifiers and data sets.
+It looks each use up in the `public-api.json` that setup writes, so it only knows what the installed Administration announces.
+`--target` accepts only the next major of the installed Administration.
+The findings are ESLint warnings of the rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+A use of private API carries the prefix `Private API, no compatibility promise:`.
+To see the warnings in your editor all the time, pass `apiTarget: '6.8'` to `shopwareAdminExtension()` in your ESLint config.
+
 `administration:upgrade-extensions` runs the codemods that prepare your Administration code for a Shopware major.
 
 ```bash

@@ -8,34 +8,14 @@ import { BASELINE_FILE_NAME, writeBaselineFile } from '../baseline';
 import { checkExtensions } from '../check';
 import {
     cleanupTempProject,
+    copyRealTooling,
     createSkeletonAdmin,
     createTempProject,
-    realAdministrationRoot,
+    linkRealToolchain,
     syntheticEntitySchema,
     writeFile,
     writePluginsConfig,
 } from '../test-helpers';
-
-function linkRealToolchain(administrationRoot: string): void {
-    fs.rmSync(path.join(administrationRoot, 'node_modules'), { recursive: true, force: true });
-    fs.symlinkSync(path.join(realAdministrationRoot, 'node_modules'), path.join(administrationRoot, 'node_modules'), 'dir');
-}
-
-/**
- * Replaces the skeleton's stub extension-tooling assets with the real preset,
- * bridge factory, and type surface — required when a scaffolded (auto-bridged)
- * config must actually resolve as composing under the live probe.
- */
-function copyRealTooling(administrationRoot: string): void {
-    const toolingDir = path.join(administrationRoot, 'extension-tooling');
-
-    for (const toolingFile of fs.readdirSync(path.join(realAdministrationRoot, 'extension-tooling'))) {
-        fs.copyFileSync(
-            path.join(realAdministrationRoot, 'extension-tooling', toolingFile),
-            path.join(toolingDir, toolingFile),
-        );
-    }
-}
 
 describe('scripts/extensionTooling/check checkExtensions', () => {
     let projectRoot: string;

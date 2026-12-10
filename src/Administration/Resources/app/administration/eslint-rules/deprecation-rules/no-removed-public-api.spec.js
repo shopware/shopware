@@ -93,6 +93,11 @@ describe('no-removed-public-api', () => {
                 options,
             },
             {
+                name: 'nothing when the option names another major than the data',
+                code: "Shopware.Component.override('sw-order-legacy-card', {});",
+                options: [{ dataFile, target: '6.9' }],
+            },
+            {
                 name: 'nothing without a data file',
                 code: "Shopware.Component.override('sw-order-legacy-card', { methods: { a() { this.onSave(); } } });",
                 options: [{ dataFile: path.join(directory, 'missing.json') }],
@@ -103,6 +108,12 @@ describe('no-removed-public-api', () => {
                 name: 'an override of a component the major removes',
                 code: "Shopware.Component.override('sw-order-legacy-card', {});",
                 options,
+                errors: [{ message: 'Component sw-order-legacy-card: The component is gone. (6.8)' }],
+            },
+            {
+                name: 'the option names the major of the data',
+                code: "Shopware.Component.override('sw-order-legacy-card', {});",
+                options: [{ dataFile, target: 'v6.8' }],
                 errors: [{ message: 'Component sw-order-legacy-card: The component is gone. (6.8)' }],
             },
             {

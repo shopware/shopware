@@ -10,7 +10,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { firstDrift, relativePosix, relativizeToolOutput, SHIM_DIR_NAME, toPosix } from './shared';
+import { API_TARGET_ENV, firstDrift, relativePosix, relativizeToolOutput, SHIM_DIR_NAME, toPosix } from './shared';
 import type { AdministrationTarget, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
 import { DEFAULT_TOOLING_COMMANDS } from './shared';
 import { PROCESS_TIMEOUT_MS, runCommand } from './probe-command';
@@ -292,6 +292,8 @@ async function runEslintStream(context: {
         );
     }
 
+    const eslintEnvironment =
+        options.target === undefined ? undefined : { ...process.env, [API_TARGET_ENV]: options.target };
     const eslintGroups = groupTargetsByConfig(
         projectRoot,
         eslintTargets,
@@ -303,7 +305,7 @@ async function runEslintStream(context: {
             const sourcePaths = [...new Set(group.targets.map((target) => target.sourcePath))];
             const eslintArguments = buildEslintArguments(eslintPath, eslintBaseArguments, sourcePaths, applyFix);
             const command = formatCommand(projectRoot, eslintArguments);
-            const run = await limit(() => runCommand(process.execPath, eslintArguments, projectRoot));
+            const run = await limit(() => runCommand(process.execPath, eslintArguments, projectRoot, eslintEnvironment));
             const output = relativizeToolOutput(run.output, projectRoot);
             const nativeFindings = countEslintFindings(output);
             const parsedFindings = parseEslintFindings(output);

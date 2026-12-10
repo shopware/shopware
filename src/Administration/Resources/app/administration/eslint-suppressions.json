@@ -12876,7 +12876,7 @@
   },
   "src/module/sw-users-permissions/components/sw-users-permissions-user-listing/sw-users-permissions-user-listing.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 12
+      "count": 11
     }
   },
   "src/module/sw-users-permissions/index.js": {

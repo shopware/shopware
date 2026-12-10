@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Mail\Service\AbstractMailSender;
 use Shopware\Core\Content\Mail\Service\MailFactory;
 use Shopware\Core\Content\Mail\Service\MailService;
@@ -341,6 +342,42 @@ class MailServiceTest extends TestCase
         static::assertInstanceOf(Email::class, $mail);
         static::assertSame('<a href="http://example.com/?foo&amp;bar=baz">&lt;foobar&gt;</a>', $mail->getHtmlBody());
         static::assertSame('<foobar> http://example.com/?foo&bar=baz', $mail->getTextBody());
+    }
+
+    public function testTheSubjectOfAMailAboutATestOrderIsMarked(): void
+    {
+        $mailService = new MailService(
+            static::getContainer()->get(DataValidator::class),
+            static::getContainer()->get(StringTemplateRenderer::class),
+            static::getContainer()->get(MailFactory::class),
+            static::createStub(AbstractMailSender::class),
+            static::createStub(EntityRepository::class),
+            static::getContainer()->get('sales_channel.repository'),
+            static::getContainer()->get(SystemConfigService::class),
+            static::getContainer()->get('event_dispatcher'),
+            static::createStub(LoggerInterface::class),
+            static::createStub(LanguageLocaleCodeProvider::class),
+            static::getContainer()->get(MailTemplateContentBuilder::class),
+            static::getContainer()->get(MailMetricsInstrumentor::class),
+            static::createStub(AbstractTranslator::class),
+        );
+
+        $order = new OrderEntity();
+        $order->setOrderNumber('10001');
+        $order->setIsTest(true);
+
+        $mail = $mailService->send([
+            'senderName' => 'Shop',
+            'recipients' => ['baz@example.com' => 'Baz'],
+            'salesChannelId' => $this->createSalesChannel()['id'],
+            'contentHtml' => '<p>Thank you</p>',
+            'contentPlain' => 'Thank you',
+            'subject' => 'Your order {{ order.orderNumber }}',
+            'senderEmail' => 'shop@example.com',
+        ], Context::createDefaultContext(), ['order' => $order]);
+
+        static::assertInstanceOf(Email::class, $mail);
+        static::assertSame('[TEST] Your order 10001', $mail->getSubject());
     }
 
     public function testTranslatorIsConfiguredForTheSalesChannelOnlyWhileRendering(): void

@@ -172,6 +172,16 @@ interface ToolRow {
 
 const SPEC_RUN_STATUSES = ['passed', 'failed', 'tooling-error'];
 
+/** The rule of the check against the installed Administration, and the one only `--target` switches on. */
+const PUBLIC_API_RULES = {
+    installed: 'sw-deprecation-rules/no-unknown-public-api',
+    target: 'sw-deprecation-rules/no-removed-public-api',
+};
+
+function findingsOf(result: ExtensionCheckResult, rule: string): EslintFinding[] {
+    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === rule);
+}
+
 /**
  * The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. A
  * passing ESLint run shows the warnings of the public API checks, which nothing else prints.
@@ -290,16 +300,6 @@ function renderReproductionCommands(result: ExtensionCheckResult): string[] {
         .flatMap((commands) => commands ?? [])
         .filter((command) => command)
         .map((command) => colors.dim(`      $ ${command}`));
-}
-
-/** The rule of the check against the installed Administration, and the one only `--target` switches on. */
-const PUBLIC_API_RULES = {
-    installed: 'sw-deprecation-rules/no-unknown-public-api',
-    target: 'sw-deprecation-rules/no-removed-public-api',
-};
-
-function findingsOf(result: ExtensionCheckResult, rule: string): EslintFinding[] {
-    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === rule);
 }
 
 /** What the check against the installed Administration found for the extension, after its findings, if anything. */

@@ -126,7 +126,11 @@ describe('extension-tooling eslint factory host options', () => {
 
     it('warns about uses the installed Administration does not have by default, as publicApiSeverity says', () => {
         const severityIn = (variant: string) =>
-            ruleSeverity(variants[variant], 'shopware/admin-extension/public-api', 'sw-deprecation-rules/no-unknown-public-api');
+            ruleSeverity(
+                variants[variant],
+                'shopware/admin-extension/public-api',
+                'sw-deprecation-rules/no-unknown-public-api',
+            );
 
         expect(severityIn('defaults')).toBe('warn');
         expect(severityIn('publicApiOff')).toBe('off');

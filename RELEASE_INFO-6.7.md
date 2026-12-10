@@ -436,7 +436,7 @@ The route requires the privileges `media:read` and `media:create`.
 
 `/store-api/_mcp` now answers only for sales channels that have the endpoint switched on, and it is off by default.
 Every other request gets `404` with the JSON-RPC error data `{"errorCode": "MCP__STORE_API_DISABLED"}`, before a session is created or the rate limit is counted.
-Shops that already use the endpoint have to switch it on again.
+Shops that already use the endpoint have to switch it on again, see `UPGRADE-6.7.md`.
 In the Administration, the switch "AI agent access (MCP)" is in the "Status" card of a Storefront or Headless sales channel.
 The value is the system config `core.mcp.storeApiEnabled`, so a sales channel without its own value uses the value for all sales channels:
 

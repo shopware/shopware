@@ -348,6 +348,12 @@ Use it for indexers that depend on a license or a setting that can change withou
 
 ## API
 
+### App template priority requires a value when set explicitly
+
+Stored `template_load_priority` values of the app database table with `null` are replaced with `0`.
+If you write app records directly through the DAL or SQL, pass an integer for the template priority or omit the field on create to use `0`.
+In 6.8, the protected `AppEntity::$templateLoadPriority` property will become an `int`. Extensions that redeclare it must use the same type when upgrading.
+
 ### Product export validation status change
 
 With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.

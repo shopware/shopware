@@ -37,21 +37,23 @@ class AppDefinitionTest extends TestCase
         static::assertNotNull($this->createDefinition()->getFields()->get('id'));
     }
 
-    public function testSourceTypeAndSelfManagedAreRequiredIn68(): void
+    public function testAppSettingsAreRequiredIn68(): void
     {
         $fields = $this->createDefinition()->getFields();
 
         static::assertTrue($fields->get('sourceType')?->is(Required::class));
         static::assertTrue($fields->get('selfManaged')?->is(Required::class));
+        static::assertTrue($fields->get('templateLoadPriority')?->is(Required::class));
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]
-    public function testSourceTypeAndSelfManagedAreOptionalBefore68(): void
+    public function testAppSettingsAreOptionalBefore68(): void
     {
         $fields = $this->createDefinition()->getFields();
 
         static::assertFalse($fields->get('sourceType')?->is(Required::class));
         static::assertFalse($fields->get('selfManaged')?->is(Required::class));
+        static::assertFalse($fields->get('templateLoadPriority')?->is(Required::class));
     }
 
     private function createDefinition(): AppDefinition

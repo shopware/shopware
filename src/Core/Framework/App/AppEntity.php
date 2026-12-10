@@ -16,6 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\PropertyTypeNarrowing;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\ScriptCollection;
 use Shopware\Core\Framework\Webhook\WebhookCollection;
@@ -147,6 +148,7 @@ class AppEntity extends Entity
      */
     protected ?EntityCollection $appShippingMethods = null;
 
+    #[PropertyTypeNarrowing(version: 'v6.8.0', newType: 'int')]
     protected ?int $templateLoadPriority = 0;
 
     protected string $sourceType = 'local';
@@ -654,6 +656,7 @@ class AppEntity extends Entity
 
     public function getTemplateLoadPriority(): int
     {
+        // @deprecated tag:v6.8.0 - Remove the fallback when the property becomes non-nullable.
         return $this->templateLoadPriority ?? 0;
     }
 

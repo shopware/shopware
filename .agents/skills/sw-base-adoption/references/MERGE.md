@@ -30,6 +30,8 @@ Pushing, opening or closing a pull request and deleting a remote branch each nee
    Its body states that it must not be merged with the merge button when the repository squashes, because a squash drops the base as a parent.
    It lists the adaptations that are not mechanical.
 2. List every failing check of the pull request, then compare each with the base branch's own recent runs before treating it as caused by the merge.
+3. Before reporting a failing check as caused by the base, fetch the base again and check whether a base commit after `'<scope.base>'` fixes it: a passing run of that check on the newer base tip, or a newer commit that touches the failing file.
+   Report such a failure as fixed on the base at that commit, not as an open defect.
 
 ## Landing
 

@@ -56,7 +56,7 @@ function featureCheck(node: ts.CallExpression, flags: FlagContext): Truths {
     }
 
     if (flags.isReleasedFlag(flag)) {
-        return perState(() => true);
+        return BOTH_STATES;
     }
 
     return flags.isMajorFlag(flag) ? { current: false, major: true } : UNKNOWN;

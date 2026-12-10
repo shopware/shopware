@@ -647,6 +647,7 @@ A break behind the major flag would be invisible in a single state.
   No source checks that flag yet, so both states are the same.
 - A version flag that is on by default, such as `v6.7.0.0`, is released, and so is every flag that names it as its `major`, because the PHP side switches that flag on with it.
   A check of a released flag is true in both states.
+  The snapshot follows the default here: a merchant can still switch a toggleable flag off, and the snapshot does not cover the branch that then runs.
   The branch of `!feature.isActive('v6.7.0.0')` exists in no state, so deleting it is no change, and a component, service or store that is registered only there is not in the snapshot.
 - A block inside a `v-if`, `v-else-if` or `v-else` branch that only one state renders exists in that state only.
   The report marks it `[until v6.8.0]` or `[from v6.8.0]`.

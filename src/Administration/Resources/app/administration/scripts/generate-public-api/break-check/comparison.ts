@@ -1,8 +1,8 @@
 /**
  * @sw-package framework
  *
- * The break check on the source trees of two commits, judged by the major flags of the head. The command reads the
- * trees from git and the page from GitHub, and both end here.
+ * The break check on the source trees of two commits, judged by the major and the released flags of the head. The
+ * command reads the trees from git and the page from GitHub, and both end here.
  */
 import { parseFeatureConfig } from '../../feature-flags';
 import { snapshotOptionsOf } from '../read/build-model';

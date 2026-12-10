@@ -6,7 +6,7 @@
  */
 import type ts from 'typescript';
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
-import { existingIn, inSomeState } from '../model/flag-states';
+import { existingIn, existingInSomeState } from '../model/flag-states';
 import type { FlagContext, FlagStates } from '../model/flag-states';
 import { DECLARED_KINDS } from '../model/members';
 import type { Member, UnitMembers } from '../model/members';
@@ -102,7 +102,7 @@ export function findRegistrations<Registration extends { name: string }>(
             });
         });
 
-    return inSomeState(registrations);
+    return existingInSomeState(registrations);
 }
 
 /**

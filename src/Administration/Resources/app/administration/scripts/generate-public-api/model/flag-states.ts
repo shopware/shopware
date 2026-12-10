@@ -101,7 +101,7 @@ export function existingIn<Element extends { states: FlagStates }>(states: FlagS
  *
  * The elements that exist in at least one flag state. Source in the legacy branch of a released flag exists in none.
  */
-export function inSomeState<Element extends { states: FlagStates }>(elements: Element[]): Element[] {
+export function existingInSomeState<Element extends { states: FlagStates }>(elements: Element[]): Element[] {
     return existingIn(BOTH_STATES, elements);
 }
 

@@ -4,7 +4,7 @@
  * Finds the `Component.register`, `Component.extend` and `Component.override` calls and the files behind them.
  */
 import ts from 'typescript';
-import { inSomeState } from '../model/flag-states';
+import { existingInSomeState } from '../model/flag-states';
 import type { FlagContext, FlagStates } from '../model/flag-states';
 import type { Registration } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
@@ -299,8 +299,8 @@ export function componentCalls(tree: SourceTree, flags: FlagContext): ComponentC
         });
 
     return {
-        registrations: inSomeState(registrations),
-        overrides: inSomeState(overrides),
+        registrations: existingInSomeState(registrations),
+        overrides: existingInSomeState(overrides),
         usedTemplates: new Set(
             [...registrations.map(markupOf), ...overrides.map(({ template }) => template)].filter(
                 (template) => template !== null,

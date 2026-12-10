@@ -104,7 +104,7 @@ class CartLoadRouteTest extends TestCase
     }
 
     /**
-     * @param array<string, string|array<string, string>>|null $ruleConditions
+     * @param array{type: string, value?: array{operator: string, amount: float}}|null $ruleConditions
      */
     #[DataProvider('dataProviderPaymentMethodRule')]
     public function testFilledCart(?array $ruleConditions, int $errorCount): void
@@ -144,7 +144,7 @@ class CartLoadRouteTest extends TestCase
     }
 
     /**
-     * @return array<string, array<int|array<string, string|array<string, string>>|null>>
+     * @return array<string, array{array{type: string, value?: array{operator: string, amount: float}}|null, int}>
      */
     public static function dataProviderPaymentMethodRule(): array
     {
@@ -162,7 +162,7 @@ class CartLoadRouteTest extends TestCase
                     'type' => (new CartAmountRule())->getName(),
                     'value' => [
                         'operator' => Rule::OPERATOR_EQ,
-                        'amount' => '-1.0',
+                        'amount' => -1.1,
                     ],
                 ],
                 1,

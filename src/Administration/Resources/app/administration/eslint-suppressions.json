@@ -11386,7 +11386,7 @@
   },
   "src/module/sw-settings-mailer/page/sw-settings-mailer/sw-settings-mailer.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 30
+      "count": 28
     }
   },
   "src/module/sw-settings-measurement/acl/index.js": {

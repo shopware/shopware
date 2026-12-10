@@ -351,17 +351,25 @@
         />
         {% endblock %}
 
-        <sw-radio-field
-            v-model:value="salesChannel.taxCalculationType"
+        <mt-radio-group-root
+            v-model="salesChannel.taxCalculationType"
+            class="sw-sales-channel-detail__tax-calculation"
             :label="$t('sw-sales-channel.detail.labelTaxCalculation')"
             :help-text="helpTextTaxCalculation"
-            block
-            class="sw-sales-channel-detail__tax-calculation"
-            identification="taxCalculation"
-            :disabled="!acl.can('sales_channel.editor') || undefined"
-            :description="$t('sw-sales-channel.detail.descriptionTaxCalculation')"
-            :options="taxCalculationTypeOptions"
-        />
+            :hint="$t('sw-sales-channel.detail.descriptionTaxCalculation')"
+            :disabled="!acl.can('sales_channel.editor')"
+        >
+            <mt-radio-group-list>
+                <mt-radio-group-card-item
+                    v-for="(option, index) in taxCalculationTypeOptions"
+                    :id="`sw-sales-channel-detail__tax-calculation-${index}`"
+                    :key="index"
+                    :value="option.value"
+                    :label="option.name"
+                    :description="option.description"
+                />
+            </mt-radio-group-list>
+        </mt-radio-group-root>
     </mt-card>
     {% endblock %}
 

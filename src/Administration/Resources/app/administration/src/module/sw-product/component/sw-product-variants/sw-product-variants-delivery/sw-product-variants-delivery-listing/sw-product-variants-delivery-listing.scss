@@ -11,29 +11,23 @@
         background-color: var(--color-elevation-surface-sunken);
         border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
 
-        .sw-field.sw-field--radio {
+        .mt-radio-group-root {
             margin: 0;
         }
 
-        .sw-field__radio-group {
-            display: flex;
+        .mt-radio-group-list {
+            flex-direction: row;
             align-items: stretch;
-
-            .sw-field__radio-option {
-                width: 50%;
-                padding: var(--scale-size-26) calc(var(--scale-size-30) + var(--scale-size-6));
-                margin: 0;
-
-                &:nth-child(2) {
-                    border-left: var(--scale-size-1) solid var(--color-border-secondary-default);
-                }
-            }
+            gap: 0;
         }
-    }
 
-    .sw-product-variants-delivery-listing_variant-selection {
-        .sw-field__radio-option.is--disabled {
-            background-color: transparent;
+        .mt-radio-group-item {
+            width: 50%;
+            padding: var(--scale-size-26) calc(var(--scale-size-30) + var(--scale-size-6));
+
+            &:nth-child(2) {
+                border-left: var(--scale-size-1) solid var(--color-border-secondary-default);
+            }
         }
     }
 

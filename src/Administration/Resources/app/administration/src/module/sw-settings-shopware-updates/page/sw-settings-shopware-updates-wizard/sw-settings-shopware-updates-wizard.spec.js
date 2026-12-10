@@ -439,12 +439,20 @@ describe('module/sw-settings-shopware-updates/page/sw-settings-shopware-updates-
         wrapper.vm.updateModalShown = true;
         await flushPromises();
 
-        expect(wrapper.find('sw-radio-field-stub').exists()).toBe(false);
+        expect(wrapper.find('.sw-settings-shopware-updates-wizard__extension-behaviour').exists()).toBe(false);
 
         wrapper.vm.extensions = [{ statusName: 'incompatible' }];
         await flushPromises();
 
-        expect(wrapper.find('sw-radio-field-stub').exists()).toBe(true);
+        const behaviour = wrapper.getComponent('.sw-settings-shopware-updates-wizard__extension-behaviour');
+        const options = behaviour.findAll('input[type="radio"]');
+        expect(options).toHaveLength(3);
+        expect(options.at(2).element.checked).toBe(true);
+
+        await options.at(1).trigger('click');
+        await options.at(1).trigger('change');
+
+        expect(behaviour.props('modelValue')).toBe('notCompatible');
     });
 
     it('disables continue until a backup is confirmed', async () => {

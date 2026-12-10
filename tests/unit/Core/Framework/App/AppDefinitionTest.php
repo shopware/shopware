@@ -8,7 +8,9 @@ use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppDefinition;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -33,6 +35,23 @@ class AppDefinitionTest extends TestCase
     public function testFieldsAreDefined(): void
     {
         static::assertNotNull($this->createDefinition()->getFields()->get('id'));
+    }
+
+    public function testSourceTypeAndSelfManagedAreRequiredIn68(): void
+    {
+        $fields = $this->createDefinition()->getFields();
+
+        static::assertTrue($fields->get('sourceType')?->is(Required::class));
+        static::assertTrue($fields->get('selfManaged')?->is(Required::class));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testSourceTypeAndSelfManagedAreOptionalBefore68(): void
+    {
+        $fields = $this->createDefinition()->getFields();
+
+        static::assertFalse($fields->get('sourceType')?->is(Required::class));
+        static::assertFalse($fields->get('selfManaged')?->is(Required::class));
     }
 
     private function createDefinition(): AppDefinition

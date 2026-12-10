@@ -8,6 +8,8 @@ use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('framework')]
@@ -31,22 +33,22 @@ class AppFlowActionEntity extends Entity
     protected ?string $headline = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
     protected ?array $parameters = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
     protected ?array $config = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
     protected ?array $headers = null;
 
     /**
-     * @var array<string>
+     * @var array<string>|null
      */
     protected ?array $requirements = null;
 
@@ -104,76 +106,79 @@ class AppFlowActionEntity extends Entity
         $this->badge = $badge;
     }
 
-    public function getLabel(): ?string
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
+    public function getLabel(): string
     {
-        return $this->label;
+        // @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable.
+        return $this->label ?? '';
     }
 
-    public function setLabel(?string $label): void
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'label', newType: '?string')]
+    public function setLabel(string $label): void
     {
         $this->label = $label;
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public function getParameters(): ?array
+    public function getParameters(): array
     {
-        return $this->parameters;
+        return $this->parameters ?? [];
     }
 
     /**
-     * @param array<string, mixed>|null $parameters
+     * @param array<string, mixed> $parameters
      */
-    public function setParameters(?array $parameters): void
+    public function setParameters(array $parameters): void
     {
         $this->parameters = $parameters;
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public function getConfig(): ?array
+    public function getConfig(): array
     {
-        return $this->config;
+        return $this->config ?? [];
     }
 
     /**
-     * @param array<string, mixed>|null $config
+     * @param array<string, mixed> $config
      */
-    public function setConfig(?array $config): void
+    public function setConfig(array $config): void
     {
         $this->config = $config;
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public function getHeaders(): ?array
+    public function getHeaders(): array
     {
-        return $this->headers;
+        return $this->headers ?? [];
     }
 
     /**
      * @param array<string, mixed> $headers
      */
-    public function setHeaders(?array $headers): void
+    public function setHeaders(array $headers): void
     {
         $this->headers = $headers;
     }
 
     /**
-     * @return array<string>|null
+     * @return array<string>
      */
-    public function getRequirements(): ?array
+    public function getRequirements(): array
     {
-        return $this->requirements;
+        return $this->requirements ?? [];
     }
 
     /**
-     * @param array<string>|null $requirements
+     * @param array<string> $requirements
      */
-    public function setRequirements(?array $requirements): void
+    public function setRequirements(array $requirements): void
     {
         $this->requirements = $requirements;
     }

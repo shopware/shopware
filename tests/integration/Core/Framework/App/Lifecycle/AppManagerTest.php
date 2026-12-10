@@ -249,11 +249,9 @@ class AppManagerTest extends TestCase
 
             static::assertNotNull($flowAction);
             static::assertSame('Telegram send message', $flowAction->getLabel());
-            $config = $flowAction->getConfig();
-            static::assertNotNull($config);
             static::assertEquals(
                 [['en-GB' => 'Text', 'de-DE' => 'Text DE', 'en-US' => 'Text']],
-                array_column($config, 'label')
+                array_column($flowAction->getConfig(), 'label')
             );
         } finally {
             $this->setNewSystemLanguage('en-GB');
@@ -1198,9 +1196,7 @@ class AppManagerTest extends TestCase
 
     private function assertDefaultModules(AppEntity $app): void
     {
-        $modules = $app->getModules();
-        static::assertNotNull($modules);
-        static::assertCount(2, $modules);
+        static::assertCount(2, $app->getModules());
 
         static::assertEquals([
             [
@@ -1222,7 +1218,7 @@ class AppManagerTest extends TestCase
                 'source' => null,
                 'position' => 50,
             ],
-        ], $modules);
+        ], $app->getModules());
     }
 
     private function assertDefaultPrivileges(string $roleId): void

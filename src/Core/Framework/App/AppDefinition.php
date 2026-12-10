@@ -35,6 +35,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\ScriptDefinition;
 use Shopware\Core\Framework\Webhook\WebhookDefinition;
@@ -114,9 +115,9 @@ class AppDefinition extends EntityDefinition
             new StringField('checkout_gateway_url', 'checkoutGatewayUrl'),
             new StringField('context_gateway_url', 'contextGatewayUrl'),
             new StringField('in_app_purchases_gateway_url', 'inAppPurchasesGatewayUrl'),
-            new StringField('source_type', 'sourceType'),
+            (new StringField('source_type', 'sourceType', 20))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : [])),
             new JsonField('source_config', 'sourceConfig'),
-            new BoolField('self_managed', 'selfManaged'),
+            (new BoolField('self_managed', 'selfManaged'))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : [])),
             (new ListField('requested_privileges', 'requestedPrivileges', StringField::class))->addFlags(new Required()),
 
             (new TranslationsAssociationField(AppTranslationDefinition::class, 'app_id'))->addFlags(new Required(), new CascadeDelete()),

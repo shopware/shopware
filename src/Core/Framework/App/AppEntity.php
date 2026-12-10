@@ -49,7 +49,7 @@ class AppEntity extends Entity
 
     protected string $version;
 
-    protected bool $allowDisable;
+    protected bool $allowDisable = true;
 
     protected ?string $baseAppUrl = null;
 
@@ -60,9 +60,9 @@ class AppEntity extends Entity
     protected ?string $inAppPurchasesGatewayUrl = null;
 
     /**
-     * @var list<Module>
+     * @var list<Module>|null
      */
-    protected ?array $modules = null;
+    protected ?array $modules = [];
 
     /**
      * @var Module|null
@@ -70,9 +70,9 @@ class AppEntity extends Entity
     protected ?array $mainModule = null;
 
     /**
-     * @var list<Cookie>
+     * @var list<Cookie>|null
      */
-    protected ?array $cookies = null;
+    protected ?array $cookies = [];
 
     /**
      * @var list<string>|null
@@ -101,9 +101,9 @@ class AppEntity extends Entity
 
     protected string $integrationId;
 
-    protected bool $active;
+    protected bool $active = false;
 
-    protected bool $configurable;
+    protected bool $configurable = false;
 
     protected ?IntegrationEntity $integration = null;
 
@@ -147,7 +147,7 @@ class AppEntity extends Entity
      */
     protected ?EntityCollection $appShippingMethods = null;
 
-    protected ?int $templateLoadPriority = null;
+    protected ?int $templateLoadPriority = 0;
 
     protected string $sourceType = 'local';
 
@@ -277,17 +277,17 @@ class AppEntity extends Entity
     }
 
     /**
-     * @return list<Module>|null
+     * @return list<Module>
      */
-    public function getModules(): ?array
+    public function getModules(): array
     {
-        return $this->modules;
+        return $this->modules ?? [];
     }
 
     /**
-     * @param list<Module>|null $modules
+     * @param list<Module> $modules
      */
-    public function setModules(?array $modules): void
+    public function setModules(array $modules): void
     {
         $this->modules = $modules;
     }
@@ -309,17 +309,17 @@ class AppEntity extends Entity
     }
 
     /**
-     * @return list<Cookie>|null
+     * @return list<Cookie>
      */
-    public function getCookies(): ?array
+    public function getCookies(): array
     {
-        return $this->cookies;
+        return $this->cookies ?? [];
     }
 
     /**
-     * @param list<Cookie>|null $cookies
+     * @param list<Cookie> $cookies
      */
-    public function setCookies(?array $cookies): void
+    public function setCookies(array $cookies): void
     {
         $this->cookies = $cookies;
     }

@@ -18,7 +18,7 @@ class AppCmsBlockTranslationEntity extends Entity
 {
     use EntityIdTrait;
 
-    protected string $label;
+    protected ?string $label = null;
 
     protected string $appCmsBlockId;
 
@@ -33,7 +33,7 @@ class AppCmsBlockTranslationEntity extends Entity
         return $this->label;
     }
 
-    public function setLabel(string $label): void
+    public function setLabel(?string $label): void
     {
         $this->label = $label;
     }

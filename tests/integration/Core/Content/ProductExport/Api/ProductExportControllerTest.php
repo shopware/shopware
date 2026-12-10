@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\ProductExport\Api;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
@@ -353,11 +354,16 @@ TWIG,
         static::assertStringNotContainsString('none', $response);
     }
 
-    public function testPreviewRendersInactiveProductsWhenRequestPayloadIncludesThem(): void
+    #[DataProvider('includeInactiveProductsPayloadProvider')]
+    public function testPreviewRendersInactiveProductsOnlyWhenRequestPayloadIncludesThem(bool|string $includeInactiveProducts, bool $expectInactiveProduct): void
     {
         $ids = new IdsCollection();
         static::getContainer()->get('product.repository')->create([
-            (new ProductBuilder($ids, 'inactive-product'))
+            (new ProductBuilder($ids, 'product-active'))
+                ->price(10)
+                ->visibility($this->getSalesChannelDomain()->getSalesChannelId())
+                ->build(),
+            (new ProductBuilder($ids, 'product-inactive'))
                 ->price(10)
                 ->active(false)
                 ->visibility($this->getSalesChannelDomain()->getSalesChannelId())
@@ -368,7 +374,11 @@ TWIG,
             [
                 'id' => $ids->get('stream'),
                 'name' => 'inactive product stream',
-                'filters' => [['type' => 'equals', 'field' => 'id', 'value' => $ids->get('inactive-product')]],
+                'filters' => [[
+                    'type' => 'equalsAny',
+                    'field' => 'id',
+                    'value' => implode('|', [$ids->get('product-active'), $ids->get('product-inactive')]),
+                ]],
             ],
         ], $this->context);
 
@@ -380,7 +390,7 @@ TWIG,
             'bodyTemplate' => '{{ product.productNumber }}',
             'footerTemplate' => '',
             'includeVariants' => false,
-            'includeInactiveProducts' => true,
+            'includeInactiveProducts' => $includeInactiveProducts,
             'encoding' => 'UTF-8',
             'fileFormat' => 'CSV',
             'fileName' => 'test.csv',
@@ -400,7 +410,22 @@ TWIG,
         static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
         $response = $this->getBrowser()->getResponse()->getContent();
         static::assertIsString($response);
-        static::assertStringContainsString('inactive-product', $response);
+        static::assertStringContainsString('product-active', $response);
+
+        if ($expectInactiveProduct) {
+            static::assertStringContainsString('product-inactive', $response);
+        } else {
+            static::assertStringNotContainsString('product-inactive', $response);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool|string, bool}>
+     */
+    public static function includeInactiveProductsPayloadProvider(): iterable
+    {
+        yield 'boolean true includes inactive products' => [true, true];
+        yield 'string "false" leaves inactive products out' => ['false', false];
     }
 
     public function testPreviewFalseDomain(): void

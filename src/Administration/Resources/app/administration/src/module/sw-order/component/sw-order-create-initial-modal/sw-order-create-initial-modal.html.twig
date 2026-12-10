@@ -46,10 +46,12 @@
                     v-show="activeTab === 'options'"
                     :disabled="!customer || undefined"
                     :disabled-auto-promotion="disabledAutoPromotion"
+                    :send-order-confirmation-mail="sendOrderConfirmationMail"
                     :promotion-codes="promotionCodes"
                     :context="context"
                     @promotions-change="updatePromotion"
                     @auto-promotion-toggle="updateAutoPromotionToggle"
+                    @send-order-confirmation-mail-toggle="updateSendOrderConfirmationMail"
                     @shipping-cost-change="updateShippingCost"
                 />
                 {% endblock %}
@@ -57,7 +59,10 @@
             {% endblock %}
         </template>
 
-        <template v-else>
+        <sw-silence-deprecations
+            v-else
+            flag="V6_9_0_0"
+        >
             <sw-tabs
                 class="sw-order-create-initial-modal__tabs"
                 default-item="customer"
@@ -126,10 +131,12 @@
                             v-show="active === 'options'"
                             :disabled="!customer || undefined"
                             :disabled-auto-promotion="disabledAutoPromotion"
+                            :send-order-confirmation-mail="sendOrderConfirmationMail"
                             :promotion-codes="promotionCodes"
                             :context="context"
                             @promotions-change="updatePromotion"
                             @auto-promotion-toggle="updateAutoPromotionToggle"
+                            @send-order-confirmation-mail-toggle="updateSendOrderConfirmationMail"
                             @shipping-cost-change="updateShippingCost"
                         />
                     {% endblock %}
@@ -137,7 +144,7 @@
                 {% endblock %}
                 </template>
             </sw-tabs>
-        </template>
+        </sw-silence-deprecations>
         {% endblock %}
     </template>
 

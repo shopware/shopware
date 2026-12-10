@@ -14,6 +14,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'cms_section:read',
                 'cms_block:read',
                 'cms_slot:read',
+                'cms_slot_translation:read',
                 'landing_page:read',
                 'media:read',
                 'media_folder:read',
@@ -50,26 +51,15 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'category:update',
                 'landing_page:update',
             ],
-            dependencies: [
-                'cms.viewer',
-            ],
+            dependencies: ['cms.viewer'],
         },
         creator: {
-            privileges: [
-                'cms_page:create',
-            ],
-            dependencies: [
-                'cms.viewer',
-                'cms.editor',
-            ],
+            privileges: ['cms_page:create'],
+            dependencies: ['cms.viewer', 'cms.editor'],
         },
         deleter: {
-            privileges: [
-                'cms_page:delete',
-            ],
-            dependencies: [
-                'cms.viewer',
-            ],
+            privileges: ['cms_page:delete'],
+            dependencies: ['cms.viewer'],
         },
     },
 });

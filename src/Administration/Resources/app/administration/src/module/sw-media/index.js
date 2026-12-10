@@ -29,6 +29,15 @@ Shopware.Component.register('sw-media-library', () => import('./component/sw-med
 Shopware.Component.register('sw-media-modal-v2', () => import('./component/sw-media-modal-v2'));
 
 Shopware.Component.register('sw-media-save-modal', () => import('./component/sw-media-save-modal'));
+Shopware.Component.register('sw-media-caption-preview', () => import('./component/sw-media-caption-preview'));
+Shopware.Component.register('sw-media-quickinfo-captions', () => import('./component/sidebar/sw-media-quickinfo-captions'));
+Shopware.Component.register(
+    'sw-media-quickinfo-caption-link',
+    () => import('./component/sidebar/sw-media-quickinfo-caption-link'),
+);
+Shopware.Component.register('sw-media-modal-captions-add', () => import('./component/sw-media-modal-captions-add'));
+Shopware.Component.register('sw-media-modal-caption-details', () => import('./component/sw-media-modal-caption-details'));
+Shopware.Component.register('sw-media-modal-caption-link', () => import('./component/sw-media-modal-caption-link'));
 /* eslint-enable sw-deprecation-rules/private-feature-declarations */
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
@@ -39,9 +48,9 @@ Module.register('sw-media', {
     description: 'sw-media.general.descriptionTextModule',
     version: '1.0.0',
     targetVersion: '1.0.0',
-    color: 'var(--color-pink-500)',
+    color: 'var(--sw-color-module-pink-default)',
     icon: 'regular-image',
-    favicon: 'icon-module-content.png',
+    favicon: 'icon-module-content.svg',
     entity: 'media',
 
     routes: {
@@ -67,7 +76,7 @@ Module.register('sw-media', {
         {
             id: 'sw-media',
             label: 'sw-media.general.mainMenuItemGeneral',
-            color: 'var(--color-pink-500)',
+            color: 'var(--sw-color-module-pink-default)',
             icon: 'regular-image',
             path: 'sw.media.index',
             position: 20,

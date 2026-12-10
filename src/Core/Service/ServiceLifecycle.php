@@ -5,12 +5,14 @@ namespace Shopware\Core\Service;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Exception\AppAlreadyInstalledException;
 use Shopware\Core\Framework\App\Exception\AppXmlParsingException;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
+use Shopware\Core\Framework\App\Privileges\Privileges;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -23,6 +25,7 @@ use Shopware\Core\Service\Requirement\Gate;
 use Shopware\Core\Service\Requirement\RequirementsValidator;
 use Shopware\Core\Service\ServiceRegistry\Client;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
+use Shopware\Core\Service\ServiceRegistry\ServiceStatus;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -52,6 +55,7 @@ class ServiceLifecycle
         private readonly RequirementsValidator $requirementsValidator,
         private readonly Client $serviceRegistryClient,
         private readonly ServiceClientFactory $serviceClientFactory,
+        private readonly Privileges $privileges,
     ) {
     }
 
@@ -77,6 +81,21 @@ class ServiceLifecycle
     }
 
     /**
+     * Whether {@see install()} would convert an installed app of the same name into this service.
+     */
+    public function convertsAppOnInstall(ServiceEntry $entry, ?string $shopwareVersion = null): bool
+    {
+        try {
+            $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo($shopwareVersion);
+        } catch (ServiceException) {
+            return false;
+        }
+
+        return $this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::INSTALLATION)
+            && $this->privilegeRequirementsMet($appInfo);
+    }
+
+    /**
      * A new version of an installed service was published: update it in place if the new version's
      * installation-gating requirements are met, otherwise uninstall it (the new version may no longer
      * be allowed to exist here).
@@ -85,6 +104,11 @@ class ServiceLifecycle
     {
         try {
             $entry = $this->serviceRegistryClient->get($name);
+            // only an active service is updated; a retired one is uninstalled by the reconcile instead
+            if ($entry->status !== ServiceStatus::ACTIVE) {
+                return;
+            }
+
             $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo();
         } catch (ServiceException $e) {
             // registry unavailable or no longer lists the service; nothing to do, the service retries later
@@ -111,14 +135,18 @@ class ServiceLifecycle
     }
 
     /**
-     * Re-evaluate every installed service and uninstall any whose installation-gating requirements are
-     * no longer met (e.g. services were disabled as a unit).
+     * Repair installed state independently of registry availability or revision changes.
      */
     public function reevaluateInstalled(Context $context): void
     {
         foreach ($this->serviceStorage->findAll($context) as $service) {
-            if (!$this->requirementsValidator->isSatisfied($service->requirements, Gate::INSTALLATION)) {
-                $this->uninstall($service->name, $context);
+            try {
+                $this->reevaluate($service, $context);
+            } catch (\Throwable $exception) {
+                $this->logger->warning('Cannot reconcile service state', [
+                    'service' => $service->name,
+                    'exception' => $exception,
+                ]);
             }
         }
     }
@@ -180,7 +208,30 @@ class ServiceLifecycle
         $criteria->addFilter(new EqualsFilter('selfManaged', false));
         $criteria->setLimit(1);
 
-        return $this->appRepository->search($criteria, $context)->getEntities()->first()?->getId();
+        return $this->appRepository->searchIds($criteria, $context)->firstId();
+    }
+
+    private function reevaluate(ServiceDto $service, Context $context): void
+    {
+        if (!$this->requirementsValidator->isSatisfied($service->requirements, Gate::INSTALLATION)) {
+            $this->uninstall($service->name, $context);
+
+            return;
+        }
+
+        if ($this->requirementsValidator->isSatisfied($service->requirements, Gate::PRIVILEGES)) {
+            if ($service->requestedPrivileges !== []) {
+                $this->privileges->acceptAllForApps([$service->id], $context);
+            }
+        } elseif ($service->privileges !== []) {
+            $this->privileges->revokeAllForApps([$service->id], $context);
+        }
+
+        if (!$service->active && !$this->requirementsValidator->permitsStateChange($service->requirements)) {
+            $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($service): void {
+                $this->appManager->activate($service->app, $context);
+            });
+        }
     }
 
     private function performInstall(ServiceEntry $entry, AppInfo $appInfo, Context $context): bool
@@ -188,6 +239,14 @@ class ServiceLifecycle
         $appId = $this->getAppIdForAppWithSameNameAsService($entry, $context);
 
         if ($appId) {
+            // Converting without the privilege requirements met revokes all privileges and breaks a working app;
+            // keep the app until a later install run finds them met.
+            if (!$this->privilegeRequirementsMet($appInfo)) {
+                $this->logger->debug(\sprintf('Not converting app "%s" into a service: its privilege requirements are not met', $entry->name));
+
+                return false;
+            }
+
             return $this->upgradeAppToService($appId, $entry, $appInfo, $context);
         }
 
@@ -219,10 +278,35 @@ class ServiceLifecycle
             $this->eventDispatcher->dispatch(new ServiceInstalledEvent($entry->name, $context));
 
             return true;
-        } catch (\Exception $e) {
+        } catch (AppAlreadyInstalledException $e) {
             $this->logger->warning(\sprintf('Cannot install service "%s" because of error: "%s"', $entry->name, $e->getMessage()));
 
             return false;
+        } catch (\Exception $e) {
+            $this->logger->warning(\sprintf('Cannot install service "%s" because of error: "%s"', $entry->name, $e->getMessage()));
+
+            $this->rollBackFailedInstall($entry->name, $context);
+
+            return false;
+        }
+    }
+
+    private function rollBackFailedInstall(string $serviceName, Context $context): void
+    {
+        try {
+            $service = $this->serviceStorage->findByName($serviceName, $context);
+
+            if (!$service || !$service->app->isActive()) {
+                return;
+            }
+
+            $this->uninstall($serviceName, $context);
+        } catch (\Exception $e) {
+            $this->logger->warning(\sprintf(
+                'Cannot roll back the failed installation of service "%s" because of error: "%s"',
+                $serviceName,
+                $e->getMessage()
+            ));
         }
     }
 
@@ -276,6 +360,11 @@ class ServiceLifecycle
         $manifest->getMetadata()->setSelfManaged(true);
 
         return $manifest;
+    }
+
+    private function privilegeRequirementsMet(AppInfo $appInfo): bool
+    {
+        return $this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::PRIVILEGES);
     }
 
     private function upgradeAppToService(string $appId, ServiceEntry $entry, AppInfo $appInfo, Context $context): bool

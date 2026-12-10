@@ -6,6 +6,7 @@ import fileReaderUtils from '../utils/file-reader.utils';
 
 type DocumentTypeFormats = {
     formats: string[];
+    label?: Record<string, string>;
 };
 
 type AvailableDocumentTypesResponse = {
@@ -14,6 +15,7 @@ type AvailableDocumentTypesResponse = {
 
 type DocumentCreateResponse = {
     documentId: string;
+    documentNumber?: string;
     deepLinkCode: string;
     formats: string[];
 };
@@ -29,6 +31,7 @@ type CreateDocumentPayload = DocumentRequestPayload & {
     documentComment: string;
     deliveryDate?: string;
     referencedDocumentId?: string;
+    orderDeliveryId?: string;
     formats: string[];
 };
 
@@ -43,12 +46,17 @@ type PreviewDocumentPayload = DocumentRequestPayload & {
     documentComment: string;
     deliveryDate?: string;
     referencedDocumentId?: string;
+    orderDeliveryId?: string;
     format: string;
 };
 
 type DocumentFileResponse = {
     file: Blob;
     fileName: string | null;
+};
+
+type NumberRangePatternCollisionsResponse = {
+    collisions: Array<{ id: string; name: string }>;
 };
 
 /**
@@ -80,6 +88,7 @@ export default class DocumentV2ApiService extends ApiService {
         documentComment: string = '',
         deliveryDate: string | null = null,
         referencedDocumentId: string | null = null,
+        orderDeliveryId: string | null = null,
         additionalHeaders: Record<string, string> = {},
     ): Promise<DocumentCreateResponse> {
         const headers = this.getBasicHeaders(additionalHeaders);
@@ -98,6 +107,10 @@ export default class DocumentV2ApiService extends ApiService {
 
         if (referencedDocumentId) {
             payload.referencedDocumentId = referencedDocumentId;
+        }
+
+        if (documentTypeName === DOCUMENT_TYPES.DELIVERY_NOTE && orderDeliveryId) {
+            payload.orderDeliveryId = orderDeliveryId;
         }
 
         return this.httpClient
@@ -156,6 +169,9 @@ export default class DocumentV2ApiService extends ApiService {
         documentNumber: string,
         documentDate: string,
         documentComment = '',
+        referencedDocumentId: string | null = null,
+        deliveryDate: string | null = null,
+        orderDeliveryId: string | null = null,
         additionalHeaders: Record<string, string> = {},
     ): Promise<DocumentFileResponse> {
         const headers = this.getBasicHeaders(additionalHeaders);
@@ -167,6 +183,18 @@ export default class DocumentV2ApiService extends ApiService {
             documentDate,
             documentComment,
         };
+
+        if (referencedDocumentId) {
+            payload.referencedDocumentId = referencedDocumentId;
+        }
+
+        if (documentTypeName === DOCUMENT_TYPES.DELIVERY_NOTE && deliveryDate) {
+            payload.deliveryDate = deliveryDate;
+        }
+
+        if (documentTypeName === DOCUMENT_TYPES.DELIVERY_NOTE && orderDeliveryId) {
+            payload.orderDeliveryId = orderDeliveryId;
+        }
 
         return this.httpClient
             .post<Blob>('/_action/order/document-v2/preview', payload, {
@@ -195,18 +223,35 @@ export default class DocumentV2ApiService extends ApiService {
             });
     }
 
-    public getDocumentArchive(documentId: string): Promise<DocumentFileResponse> {
+    public getDocumentArchive(documentIds: string[]): Promise<DocumentFileResponse> {
         return this.httpClient
-            .get<Blob>(`/_action/order/document-v2/${documentId}/download-archive`, {
-                responseType: 'blob',
-                headers: this.getBasicHeaders(),
-            })
+            .post<Blob>(
+                '/_action/order/document-v2/download-archive',
+                { documentIds },
+                {
+                    responseType: 'blob',
+                    headers: this.getBasicHeaders(),
+                },
+            )
             .then((response) => {
                 return {
                     file: ApiService.handleResponse<Blob>(response),
                     fileName: fileReaderUtils.getFilenameFromResponse(response as { headers?: { [key: string]: string } }),
                 };
             });
+    }
+
+    public getNumberRangePatternCollisions(
+        numberRangeTypeId: string,
+        pattern: string,
+        numberRangeId: string | null = null,
+    ): Promise<NumberRangePatternCollisionsResponse> {
+        return this.httpClient
+            .get<NumberRangePatternCollisionsResponse>('/_action/order/document-v2/number-range-pattern-collisions', {
+                params: { numberRangeTypeId, pattern, numberRangeId },
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => ApiService.handleResponse<NumberRangePatternCollisionsResponse>(response));
     }
 }
 

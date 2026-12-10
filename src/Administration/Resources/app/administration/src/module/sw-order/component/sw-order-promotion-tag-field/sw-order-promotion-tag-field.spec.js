@@ -40,38 +40,47 @@ async function createWrapper(props = {}) {
 }
 
 describe('src/module/sw-order/component/sw-order-promotion-tag-field', () => {
-    it('should translate promotion descriptions with interpolation values', async () => {
-        const wrapper = await createWrapper();
+    /**
+     * The promotion tooltip showed only the static label without the discount value.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17309
+     */
+    describe('promotion descriptions with values', () => {
+        /** @regression */
+        it('should translate promotion descriptions with interpolation values', async () => {
+            const wrapper = await createWrapper();
 
-        const description = wrapper.vm.getPromotionCodeDescription({
-            discountId: 'promotion-discount-id',
-            value: 10,
-            discountScope: 'cart',
-            discountType: 'percentage',
-            groupId: 'set-group-id',
+            const description = wrapper.vm.getPromotionCodeDescription({
+                discountId: 'promotion-discount-id',
+                value: 10,
+                discountScope: 'cart',
+                discountType: 'percentage',
+                groupId: 'set-group-id',
+            });
+
+            expect(wrapper.vm.$t).toHaveBeenCalledWith('sw-order.createBase.textPromotionDescription.cart.percentage', {
+                value: 10,
+                groupId: 'set-group-id',
+            });
+            expect(description).toBe('10 discount on shopping cart');
         });
 
-        expect(wrapper.vm.$t).toHaveBeenCalledWith('sw-order.createBase.textPromotionDescription.cart.percentage', {
-            value: 10,
-            groupId: 'set-group-id',
-        });
-        expect(description).toBe('10 discount on shopping cart');
-    });
+        /** @regression */
+        it('should translate absolute promotion descriptions with formatted currency values', async () => {
+            const wrapper = await createWrapper();
 
-    it('should translate absolute promotion descriptions with formatted currency values', async () => {
-        const wrapper = await createWrapper();
+            wrapper.vm.getPromotionCodeDescription({
+                discountId: 'promotion-discount-id',
+                value: 10,
+                discountScope: 'cart',
+                discountType: 'absolute',
+                groupId: 'set-group-id',
+            });
 
-        wrapper.vm.getPromotionCodeDescription({
-            discountId: 'promotion-discount-id',
-            value: 10,
-            discountScope: 'cart',
-            discountType: 'absolute',
-            groupId: 'set-group-id',
-        });
-
-        expect(wrapper.vm.$t).toHaveBeenCalledWith('sw-order.createBase.textPromotionDescription.cart.absolute', {
-            value: expect.stringContaining('10'),
-            groupId: 'set-group-id',
+            expect(wrapper.vm.$t).toHaveBeenCalledWith('sw-order.createBase.textPromotionDescription.cart.absolute', {
+                value: expect.stringContaining('10'),
+                groupId: 'set-group-id',
+            });
         });
     });
 
@@ -83,9 +92,7 @@ describe('src/module/sw-order/component/sw-order-promotion-tag-field', () => {
 
     it('should add a promotion code tag', async () => {
         const wrapper = await createWrapper({
-            value: [
-                { code: 'EXISTING-CODE' },
-            ],
+            value: [{ code: 'EXISTING-CODE' }],
         });
         const event = {
             key: 'Enter',
@@ -99,22 +106,13 @@ describe('src/module/sw-order/component/sw-order-promotion-tag-field', () => {
         wrapper.vm.performAddTag(event);
 
         expect(event.preventDefault).toHaveBeenCalled();
-        expect(wrapper.emitted('update:value')).toEqual([
-            [
-                [
-                    { code: 'EXISTING-CODE' },
-                    { code: 'SUMMER-SALE' },
-                ],
-            ],
-        ]);
+        expect(wrapper.emitted('update:value')).toEqual([[[{ code: 'EXISTING-CODE' }, { code: 'SUMMER-SALE' }]]]);
         expect(wrapper.vm.newTagName).toBe('');
     });
 
     it('should not add a promotion code tag when the code already exists', async () => {
         const wrapper = await createWrapper({
-            value: [
-                { code: 'SUMMER-SALE' },
-            ],
+            value: [{ code: 'SUMMER-SALE' }],
         });
 
         await wrapper.setData({
@@ -169,9 +167,7 @@ describe('src/module/sw-order/component/sw-order-promotion-tag-field', () => {
 
         wrapper.vm.dismissTag(item);
 
-        expect(wrapper.emitted('on-remove-code')).toEqual([
-            [item],
-        ]);
+        expect(wrapper.emitted('on-remove-code')).toEqual([[item]]);
     });
 
     it('should focus the input when the field receives focus', async () => {
@@ -238,9 +234,7 @@ describe('src/module/sw-order/component/sw-order-promotion-tag-field', () => {
 
     it('should hide the input when codes exist and the field loses focus', async () => {
         const wrapper = await createWrapper({
-            value: [
-                { code: 'SUMMER-SALE' },
-            ],
+            value: [{ code: 'SUMMER-SALE' }],
         });
 
         expect(wrapper.find('.sw-tagged-field__input').classes()).toContain('sw-tagged-field__input--hidden');

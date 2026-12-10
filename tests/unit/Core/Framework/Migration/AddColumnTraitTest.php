@@ -8,18 +8,19 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
 use Doctrine\DBAL\Schema\Table;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Migration\AddColumnTrait;
+use Shopware\Tests\Unit\Core\Framework\Migration\Stub\TestAddColumnMigration;
 
 /**
  * @internal
  */
 #[Package('framework')]
-#[CoversClass(AddColumnTrait::class)]
+#[CoversTrait(AddColumnTrait::class)]
 class AddColumnTraitTest extends TestCase
 {
     public function testReturnsFalseIfColumnExists(): void
@@ -132,28 +133,5 @@ class AddColumnTraitTest extends TestCase
         $schemaManager->method('introspectTableByUnquotedName')->willReturn($table);
 
         return $schemaManager;
-    }
-}
-
-/**
- * @internal
- */
-class TestAddColumnMigration
-{
-    use AddColumnTrait;
-
-    /**
-     * @param non-empty-string $table
-     * @param non-empty-string $column
-     */
-    public function callAddColumn(
-        Connection $connection,
-        string $table,
-        string $column,
-        string $type,
-        bool $nullable = true,
-        string $default = 'NULL'
-    ): bool {
-        return $this->addColumn($connection, $table, $column, $type, $nullable, $default);
     }
 }

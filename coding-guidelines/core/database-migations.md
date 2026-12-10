@@ -33,7 +33,7 @@ The migration consists of two separated steps: `update` and `updateDestructive`.
 
 ## Backward compatibility
 
-As every other change, also your database changes should always be [backward compatible](https://developer.shopware.com/docs/resources/guidelines/code/backward-compatibility.html) for minor and patch releases and support blue-green deployment.
+As every other change, also your database changes should always be [backward compatible](backward-compatibility.md) for minor and patch releases and support blue-green deployment.
 A common technique is the [expand and contract](https://www.tim-wellhausen.de/papers/ExpandAndContract/ExpandAndContract.html) pattern, which will help you to implement your changes in a backward compatible way.
 
 * **Expand**: Instead of renaming an existing column, create a new column with the updated name. (non-destructive)
@@ -68,7 +68,7 @@ Migrations are executed in following order.
 
 1. migrations from v6_3 namespace
 2. migrations from v6_4 namespace
-3. migrations from v6_5 namespace  
+3. migrations from v6_5 namespace
    ...
 4. core 'legacy' migrations
 
@@ -174,7 +174,12 @@ To make those tests fast to run and easier to understand you should not use any 
 You should also especially not rely on the kernel being booted and the service container being available.
 To test your migration you can get a database connection via `KernelLifecycleManager::getConnection()`.
 Besides obviously relying on the database, the migration tests should behave like unit tests and rely on nothing else external.
-Migration tests should verify idempotence by executing the migration's `update()` method twice whenever that is feasible for the migration under test.
+
+Run the test against the prepared database and use the schema tables that the migration changes.
+Set up the schema and data the migration expects before its first run.
+Call `update()` twice on the same connection to check that rerunning it succeeds.
+After the second run, assert the expected schema and data.
+
 When a migration test needs to create multiple fixture rows, prefer `MultiInsertQueryQueue` to reduce database round-trips and write overhead. This is recommended, but optional.
 
 **Be careful with implicit commits**

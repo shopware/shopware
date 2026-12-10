@@ -8,6 +8,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductVisibilityEntity extends Entity
 {
@@ -16,6 +19,8 @@ class ProductVisibilityEntity extends Entity
     protected int $visibility;
 
     protected string $productId;
+
+    protected string $productVersionId;
 
     protected string $salesChannelId;
 
@@ -41,6 +46,16 @@ class ProductVisibilityEntity extends Entity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 
     public function getSalesChannelId(): string

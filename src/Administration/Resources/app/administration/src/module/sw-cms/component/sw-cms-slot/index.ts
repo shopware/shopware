@@ -11,10 +11,7 @@ const { deepCopyObject } = Shopware.Utils.object;
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'cmsService',
-        'cmsElementFavorites',
-    ],
+    inject: ['cmsService', 'cmsElementFavorites'],
 
     props: {
         element: {
@@ -81,13 +78,14 @@ export default Shopware.Component.wrapComponentConfig({
 
         groupedCmsElements() {
             const result = [];
-            const elements = Object.values(this.cmsElements).sort((a, b) => {
-                if (!a || !b) {
-                    return 0;
-                }
-
-                return a.name.localeCompare(b.name);
-            });
+            const collator = new Intl.Collator(Shopware.Store.get('session').currentLocale ?? undefined);
+            const sortLabel = (element: (typeof this.cmsElements)[string]) =>
+                element?.label ? this.$t(element.label) : (element?.name ?? '');
+            const elements = Object.values(this.cmsElements).sort(
+                (first, second) =>
+                    collator.compare(sortLabel(first), sortLabel(second)) ||
+                    collator.compare(first?.name ?? '', second?.name ?? ''),
+            );
             const favorites = elements.filter((element) => element && this.cmsElementFavorites.isFavorite(element.name));
             const nonFavorites = elements.filter(
                 (element) => !element || !this.cmsElementFavorites.isFavorite(element.name),
@@ -146,11 +144,8 @@ export default Shopware.Component.wrapComponentConfig({
         isElementLocked() {
             return (
                 this.element.locked ||
-                (Shopware.Store.get('cmsPage').currentPage?.type === 'product_detail' &&
-                    [
-                        'buy-box',
-                        'product-description-reviews',
-                    ].includes(this.element.type))
+                (Shopware.Store.get('cmsPage').currentPage?.type === Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL &&
+                    ['buy-box', 'product-description-reviews'].includes(this.element.type))
             );
         },
     },

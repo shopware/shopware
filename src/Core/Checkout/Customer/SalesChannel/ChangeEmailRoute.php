@@ -5,13 +5,16 @@ namespace Shopware\Core\Checkout\Customer\SalesChannel;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Customer\Extension\ChangeEmailRouteExtension;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerPasswordMatches;
+use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
@@ -20,7 +23,6 @@ use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidator;
-use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
@@ -28,8 +30,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\EqualTo;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('checkout')]
@@ -51,7 +52,8 @@ class ChangeEmailRoute extends AbstractChangeEmailRoute
         private readonly EntityRepository $customerRepository,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly DataValidator $validator,
-        private readonly EntityRepository $customerRecoveryRepository
+        private readonly EntityRepository $customerRecoveryRepository,
+        private readonly ExtensionDispatcher $extensions
     ) {
     }
 
@@ -68,6 +70,15 @@ class ChangeEmailRoute extends AbstractChangeEmailRoute
     )]
     public function change(RequestDataBag $requestDataBag, SalesChannelContext $context, CustomerEntity $customer): SuccessResponse
     {
+        return $this->extensions->publish(
+            name: ChangeEmailRouteExtension::NAME,
+            extension: new ChangeEmailRouteExtension($requestDataBag, $context, $customer),
+            function: $this->_change(...),
+        );
+    }
+
+    private function _change(RequestDataBag $requestDataBag, SalesChannelContext $context, CustomerEntity $customer): SuccessResponse
+    {
         EmailIdnConverter::encodeDataBag($requestDataBag);
         EmailIdnConverter::encodeDataBag($requestDataBag, 'emailConfirmation');
 
@@ -81,9 +92,9 @@ class ChangeEmailRoute extends AbstractChangeEmailRoute
         $this->customerRepository->update([$customerData], $context->getContext());
 
         $criteria = (new Criteria())->addFilter(new EqualsFilter('customerId', $customer->getId()));
-        $ids = $this->customerRecoveryRepository->searchIds($criteria, $context->getContext())->getIds();
+        $ids = $this->customerRecoveryRepository->searchIds($criteria, $context->getContext())->getPrimaryKeyData();
         if ($ids !== []) {
-            $this->customerRecoveryRepository->delete(array_map(static fn ($id) => ['id' => $id], $ids), $context->getContext());
+            $this->customerRecoveryRepository->delete($ids, $context->getContext());
         }
 
         return new SuccessResponse();
@@ -96,6 +107,7 @@ class ChangeEmailRoute extends AbstractChangeEmailRoute
         $validation
             ->add(
                 'email',
+                new NotBlank(),
                 new Email(),
                 new EqualTo(propertyPath: 'emailConfirmation'),
                 new CustomerEmailUnique(salesChannelContext: $context)
@@ -106,52 +118,12 @@ class ChangeEmailRoute extends AbstractChangeEmailRoute
 
         $this->validator->validate($data->all(), $validation);
 
-        $this->tryValidateEqualToConstraint($data->all(), 'email', $validation);
+        FieldEqualityValidator::validate($data->all(), 'email', $validation);
     }
 
     private function dispatchValidationEvent(DataValidationDefinition $definition, DataBag $data, Context $context): void
     {
         $validationEvent = new BuildValidationEvent($definition, $data, $context);
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private function tryValidateEqualToConstraint(array $data, string $field, DataValidationDefinition $validation): void
-    {
-        $validations = $validation->getProperties();
-
-        if (!\array_key_exists($field, $validations)) {
-            return;
-        }
-
-        $fieldValidations = $validations[$field];
-
-        $equalityValidation = null;
-
-        foreach ($fieldValidations as $emailValidation) {
-            if ($emailValidation instanceof EqualTo) {
-                $equalityValidation = $emailValidation;
-
-                break;
-            }
-        }
-
-        if (!$equalityValidation instanceof EqualTo) {
-            return;
-        }
-
-        $compareValue = $data[$equalityValidation->propertyPath ?? ''] ?? null;
-        if ($data[$field] === $compareValue) {
-            return;
-        }
-
-        $message = str_replace('{{ compared_value }}', $compareValue, $equalityValidation->message);
-
-        $violations = new ConstraintViolationList();
-        $violations->add(new ConstraintViolation($message, $equalityValidation->message, [], '', $field, $data[$field]));
-
-        throw new ConstraintViolationException($violations, $data);
     }
 }

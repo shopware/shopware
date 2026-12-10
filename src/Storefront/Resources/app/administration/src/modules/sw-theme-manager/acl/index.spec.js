@@ -38,22 +38,17 @@ describe('sw-theme-manager acl', () => {
                         privileges: expect.arrayContaining([
                             'theme:read',
                             'sales_channel:read',
+                            'sales_channel_type:read',
                             expect.any(Function),
                         ]),
                     }),
                     editor: expect.objectContaining({
-                        privileges: expect.arrayContaining([
-                            'theme:update',
-                            expect.any(Function),
-                        ]),
+                        privileges: expect.arrayContaining(['theme:update', expect.any(Function)]),
                         dependencies: ['theme.viewer'],
                     }),
                     creator: expect.objectContaining({
                         privileges: expect.arrayContaining(['theme:create']),
-                        dependencies: [
-                            'theme.viewer',
-                            'theme.editor',
-                        ],
+                        dependencies: ['theme.viewer', 'theme.editor'],
                     }),
                     deleter: expect.objectContaining({
                         privileges: expect.arrayContaining(['theme:delete']),

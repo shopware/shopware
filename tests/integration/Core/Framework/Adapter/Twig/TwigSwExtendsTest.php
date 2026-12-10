@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -130,30 +131,6 @@ class TwigSwExtendsTest extends TestCase
         static::assertSame('TestPlugin1/TestPlugin2', $template->render([]));
     }
 
-    public function testMultipleInheritanceWithChangingTemplateChain(): void
-    {
-        static::markTestSkipped('Twig cache is not invalidated');
-
-        [$twig, $templateFinder] = $this->createFinder([
-            new BundleFixture('Storefront', __DIR__ . '/fixtures/Storefront/'),
-            new BundleFixture('TestPlugin1', __DIR__ . '/fixtures/Plugins/TestPlugin1'),
-            new BundleFixture('TestPlugin2', __DIR__ . '/fixtures/Plugins/TestPlugin2'),
-        ]);
-
-        $templatePath = $templateFinder->find('storefront/frontend/base.html.twig');
-        $template = $twig->loadTemplate($twig->getTemplateClass($templatePath), $templatePath);
-        static::assertSame('Base/TestPlugin1/TestPlugin2', $template->render([]));
-
-        [$twig, $templateFinder] = $this->createFinder([
-            new BundleFixture('Storefront', __DIR__ . '/fixtures/Storefront/'),
-            new BundleFixture('TestPlugin2', __DIR__ . '/fixtures/Plugins/TestPlugin2'),
-        ]);
-
-        $templatePath = $templateFinder->find('storefront/frontend/base.html.twig');
-        $template = $twig->loadTemplate($twig->getTemplateClass($templatePath), $templatePath);
-        static::assertSame('Base/TestPlugin2', $template->render([]));
-    }
-
     public function testPluginExtendsOtherPlugin(): void
     {
         [$twig, $templateFinder] = $this->createFinder([
@@ -205,11 +182,11 @@ class TwigSwExtendsTest extends TestCase
 
         $twig = new Environment($loader, ['cache' => $this->cache]);
 
-        $kernel = $this->createMock(Kernel::class);
+        $kernel = static::createStub(Kernel::class);
         $kernel->method('getBundles')
             ->willReturn($bundles);
 
-        $scopeDetector = $this->createMock(TemplateScopeDetector::class);
+        $scopeDetector = static::createStub(TemplateScopeDetector::class);
         $scopeDetector->method('getScopes')
             ->willReturn([TemplateScopeDetector::DEFAULT_SCOPE]);
 
@@ -217,12 +194,12 @@ class TwigSwExtendsTest extends TestCase
             $twig,
             $loader,
             $this->cacheDir,
-            new NamespaceHierarchyBuilder([
+            new CurrentNamespaceHierarchy(new NamespaceHierarchyBuilder([
                 new BundleHierarchyBuilder(
                     $kernel,
                     static::getContainer()->get(Connection::class)
                 ),
-            ]),
+            ]), $scopeDetector),
             $scopeDetector,
         );
 

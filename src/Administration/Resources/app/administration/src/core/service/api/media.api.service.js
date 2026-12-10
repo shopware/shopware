@@ -75,10 +75,7 @@ class MediaApiService extends ApiService {
         const tagListener = this.hasListeners(uploadTag) ? this.$listeners[uploadTag] : [];
         const defaultListeners = this.hasDefaultListeners() ? this.$listeners.default : [];
 
-        return [
-            ...tagListener,
-            ...defaultListeners,
-        ];
+        return [...tagListener, ...defaultListeners];
     }
 
     _createUploadEvent(action, uploadTag, payload) {
@@ -329,6 +326,49 @@ class MediaApiService extends ApiService {
             });
     }
 
+    convertCaptionFile(subRipMediaId) {
+        const apiRoute = `/_action/${this.getApiBasePath(subRipMediaId)}/convert-caption-file`;
+
+        return this.httpClient
+            .post(apiRoute, null, {
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    getVideoCaptionFile(captionMediaId) {
+        const apiRoute = `/_action/${this.getApiBasePath(captionMediaId)}/video-caption-file`;
+
+        return this.httpClient
+            .get(apiRoute, {
+                responseType: 'text',
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    assignVideoCaptions(videoId, captions) {
+        const apiRoute = `/_action/${this.getApiBasePath(videoId)}/video-captions`;
+
+        return this.httpClient
+            .post(
+                apiRoute,
+                JSON.stringify({
+                    captions,
+                }),
+                {
+                    headers: this.getBasicHeaders(),
+                },
+            )
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
     async getDefaultFolderId(entity) {
         const { Criteria } = Shopware.Data;
 
@@ -337,10 +377,7 @@ class MediaApiService extends ApiService {
         const criteria = new Criteria(1, 1).addFilter(Criteria.equals('entity', entity));
 
         const items = await defaultFolderRepository.search(criteria, {
-            cacheKey: [
-                'media-default-folder',
-                entity,
-            ],
+            cacheKey: ['media-default-folder', entity],
         });
 
         if (items.length !== 1) {

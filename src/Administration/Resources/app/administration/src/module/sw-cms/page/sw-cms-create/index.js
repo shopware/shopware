@@ -2,6 +2,7 @@ import template from './sw-cms-create.html.twig';
 
 const { Mixin } = Shopware;
 const utils = Shopware.Utils;
+const { CMS } = Shopware.Constants;
 
 /**
  * @private
@@ -10,9 +11,7 @@ const utils = Shopware.Utils;
 export default {
     template,
 
-    mixins: [
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('placeholder')],
 
     data() {
         return {
@@ -40,7 +39,6 @@ export default {
 
     methods: {
         createdComponent() {
-            Shopware.Store.get('adminMenu').collapseSidebar();
             this.resetRelatedStores();
 
             const isSystemDefaultLanguage = Shopware.Store.get('context').isSystemDefaultLanguage;
@@ -130,7 +128,7 @@ export default {
         },
 
         onWizardComplete() {
-            if (this.page.type === 'product_list' || this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.LISTING || this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 this.onPageTypeChange(this.page.type);
             }
 

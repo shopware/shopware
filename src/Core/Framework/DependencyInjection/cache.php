@@ -9,7 +9,6 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Content\Category\Event\CategoryIndexerEvent;
 use Shopware\Core\Content\LandingPage\Event\LandingPageIndexerEvent;
-use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
 use Shopware\Core\Content\Product\Events\InvalidateProductCache;
 use Shopware\Core\Content\Rule\Event\RuleIndexerEvent;
 use Shopware\Core\Content\Sitemap\Event\SitemapGeneratedEvent;
@@ -36,6 +35,7 @@ use Shopware\Core\Framework\Adapter\Cache\Message\RefreshHttpCacheMessageHandler
 use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\AbstractReverseProxyGateway;
 use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\FastlyReverseProxyGateway;
 use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyCache;
+use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyServiceFactory;
 use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\VarnishReverseProxyGateway;
 use Shopware\Core\Framework\Adapter\Cache\Script\Facade\CacheInvalidatorFacadeHookFactory;
 use Shopware\Core\Framework\Adapter\Cache\Script\ScriptCacheInvalidationSubscriber;
@@ -64,6 +64,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_locator;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_locator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
@@ -73,7 +74,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(CartService::class),
         ])
-        ->tag('kernel.event_subscriber');
+        ->tag('kernel.event_subscriber')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(StampedeProtectionConfigurator::class)
         ->public()
@@ -220,6 +222,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.event_listener', ['event' => EntityWrittenContainerEvent::class, 'method' => 'invalidateSalutationRoute', 'priority' => 2016])
         ->tag('kernel.event_listener', ['event' => EntityWrittenContainerEvent::class, 'method' => 'invalidateInitialStateIdLoader', 'priority' => 2017])
         ->tag('kernel.event_listener', ['event' => EntityWrittenContainerEvent::class, 'method' => 'invalidateCountryStateRoute', 'priority' => 2018])
+        ->tag('kernel.event_listener', ['event' => EntityWrittenContainerEvent::class, 'method' => 'invalidateSearchConfig', 'priority' => 2019])
         ->tag('kernel.event_listener', ['event' => RuleIndexerEvent::class, 'method' => 'invalidateRules', 'priority' => 2000])
         ->tag('kernel.event_listener', ['event' => PluginPostInstallEvent::class, 'method' => 'invalidateRules', 'priority' => 2000])
         ->tag('kernel.event_listener', ['event' => PluginPostInstallEvent::class, 'method' => 'invalidateConfig', 'priority' => 2001])
@@ -231,14 +234,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.event_listener', ['event' => PluginPostDeactivateEvent::class, 'method' => 'invalidateConfig', 'priority' => 2001])
         ->tag('kernel.event_listener', ['event' => SystemConfigChangedHook::class, 'method' => 'invalidateConfigKey', 'priority' => 2000])
         ->tag('kernel.event_listener', ['event' => SitemapGeneratedEvent::class, 'method' => 'invalidateSitemap', 'priority' => 2000])
-        ->tag('kernel.event_listener', ['event' => MediaIndexerEvent::class, 'method' => 'invalidateMedia', 'priority' => 2000]);
+        ->tag('kernel.event_listener', ['event' => EntityWrittenContainerEvent::class, 'method' => 'onMediaWritten', 'priority' => 2000]);
 
     $services->set(CacheTagCollector::class)
         ->args([
             service('request_stack'),
             service('event_dispatcher'),
         ])
-        ->tag('kernel.event_listener');
+        ->tag('kernel.event_listener')
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(CacheTagCollection::class);
 
@@ -285,13 +289,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.http_cache.reverse_proxy.enabled'),
             service('event_dispatcher'),
         ])
-        ->tag('kernel.event_listener', ['event' => BeforeSendResponseEvent::class]);
+        ->tag('kernel.event_listener', ['event' => BeforeSendResponseEvent::class])
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(ReverseProxyCache::class)
         ->args([
             service(AbstractReverseProxyGateway::class),
             param('shopware.cache.invalidation.http_cache'),
             service(CacheTagCollector::class),
+            param('shopware.http_cache.reverse_proxy.enabled'),
         ])
         ->tag('kernel.event_listener');
 
@@ -317,7 +323,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set('shopware.reverse_proxy.http_client', Client::class);
 
-    $services->set(AbstractReverseProxyGateway::class, VarnishReverseProxyGateway::class)
+    $services->set(AbstractReverseProxyGateway::class)
+        ->factory([ReverseProxyServiceFactory::class, 'createGateway'])
+        ->args([
+            param('shopware.http_cache.reverse_proxy.fastly.enabled'),
+            service_locator([
+                ReverseProxyServiceFactory::VARNISH_GATEWAY => service(VarnishReverseProxyGateway::class),
+                ReverseProxyServiceFactory::FASTLY_GATEWAY => service(FastlyReverseProxyGateway::class),
+            ]),
+        ]);
+
+    $services->set(VarnishReverseProxyGateway::class)
         ->args([
             param('shopware.http_cache.reverse_proxy.hosts'),
             param('shopware.http_cache.reverse_proxy.max_parallel_invalidations'),

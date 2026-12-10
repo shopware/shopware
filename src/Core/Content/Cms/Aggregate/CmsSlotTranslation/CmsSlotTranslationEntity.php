@@ -7,6 +7,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\TranslationEntity;
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('discovery')]
 class CmsSlotTranslationEntity extends TranslationEntity
 {
@@ -18,6 +21,8 @@ class CmsSlotTranslationEntity extends TranslationEntity
     protected ?array $config = null;
 
     protected string $cmsSlotId;
+
+    protected string $cmsSlotVersionId;
 
     protected ?CmsSlotEntity $cmsSlot = null;
 
@@ -45,6 +50,16 @@ class CmsSlotTranslationEntity extends TranslationEntity
     public function setCmsSlotId(string $cmsSlotId): void
     {
         $this->cmsSlotId = $cmsSlotId;
+    }
+
+    public function getCmsSlotVersionId(): string
+    {
+        return $this->cmsSlotVersionId;
+    }
+
+    public function setCmsSlotVersionId(string $cmsSlotVersionId): void
+    {
+        $this->cmsSlotVersionId = $cmsSlotVersionId;
     }
 
     public function getCmsSlot(): ?CmsSlotEntity

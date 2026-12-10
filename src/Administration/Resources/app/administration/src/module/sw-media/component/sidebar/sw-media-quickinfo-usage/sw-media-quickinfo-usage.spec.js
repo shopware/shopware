@@ -82,7 +82,9 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
         register('sw-product', moduleMock);
         const productMediaMock = {
             id: '98hhh7gh31d2d23dj292hjd7b',
+            productId: 'product-media',
             product: {
+                id: 'product-media',
                 translated: { name: 'name test' },
             },
         };
@@ -101,27 +103,19 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
                 return {
                     search: () => {
                         if (entityName === 'product') {
-                            return Promise.resolve([
-                                { id: 'a', translated: { name: 'Product Media Test' } },
-                            ]);
+                            return Promise.resolve([{ id: 'a', translated: { name: 'Product Media Test' } }]);
                         }
 
                         if (entityName === 'category') {
-                            return Promise.resolve([
-                                { id: 'b', translated: { name: 'Category Media Test' } },
-                            ]);
+                            return Promise.resolve([{ id: 'b', translated: { name: 'Category Media Test' } }]);
                         }
 
                         if (entityName === 'landing_page') {
-                            return Promise.resolve([
-                                { id: 'c', translated: { name: 'Landing Page Media Test' } },
-                            ]);
+                            return Promise.resolve([{ id: 'c', translated: { name: 'Landing Page Media Test' } }]);
                         }
 
                         if (entityName === 'cms_page') {
-                            return Promise.resolve([
-                                { id: 'd', name: 'CMS Page Media Test' },
-                            ]);
+                            return Promise.resolve([{ id: 'd', name: 'CMS Page Media Test' }]);
                         }
 
                         return Promise.resolve([]);
@@ -135,7 +129,8 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
 
         register('sw-product', moduleMock);
         const productMediaMock = {
-            product: { translated: { name: 'product test' } },
+            productId: 'product-media',
+            product: { id: 'product-media', translated: { name: 'product test' } },
         };
 
         register('sw-category', moduleMock);
@@ -217,6 +212,11 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
         expect(usages.some((usage) => usage.name === 'CMS Page Media Test')).toBeTruthy();
     });
 
+    /**
+     * Replacing media used in a product slot config failed with getEntityName is not a function.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16895
+     */
     it('must not mutate the media entity productMedia / categories collections when loading slot-config usages', async () => {
         await wrapper.unmount();
 
@@ -225,15 +225,11 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
                 return {
                     search: () => {
                         if (entityName === 'product') {
-                            return Promise.resolve([
-                                { id: 'slot-product-id', translated: { name: 'Slot Product' } },
-                            ]);
+                            return Promise.resolve([{ id: 'slot-product-id', translated: { name: 'Slot Product' } }]);
                         }
 
                         if (entityName === 'category') {
-                            return Promise.resolve([
-                                { id: 'slot-category-id', translated: { name: 'Slot Category' } },
-                            ]);
+                            return Promise.resolve([{ id: 'slot-category-id', translated: { name: 'Slot Category' } }]);
                         }
 
                         return Promise.resolve([]);

@@ -5,14 +5,16 @@ namespace Shopware\Tests\Unit\Core\Checkout\DocumentV2\Provider;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
 use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
 use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
@@ -27,20 +29,23 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaDefinition;
+use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -165,6 +170,45 @@ class InvoiceDataProviderTest extends TestCase
         );
     }
 
+    public function testProvideRenderingDataBooksTheVerticalRoundingDifferenceInsteadOfARoundingAmount(): void
+    {
+        $order = self::createOrder();
+        $order->setTaxCalculationType(SalesChannelDefinition::CALCULATION_TYPE_VERTICAL);
+        $order->setPrice(new CartPrice(
+            78.32,
+            83.80,
+            83.80,
+            new CalculatedTaxCollection([new CalculatedTax(5.48, 7.0, 83.80)]),
+            new TaxRuleCollection(),
+            CartPrice::TAX_STATE_GROSS,
+        ));
+        $order->setAmountTotal(83.80);
+        $order->setAmountNet(78.32);
+        $order->setLineItems(new OrderLineItemCollection([
+            self::createProductLineItem(position: 1, gross: 27.60, tax: 1.81),
+            self::createProductLineItem(position: 2, gross: 56.20, tax: 3.68),
+        ]));
+
+        $request = new DocumentGenerationRequest(
+            $order->getId(),
+            DocumentType::INVOICE,
+            [DocumentFormat::PDF],
+            '12345',
+        );
+
+        $result = $this->createProvider([])->provideRenderingData(new ProviderInput($order, $request), Context::createDefaultContext());
+
+        static::assertCount(1, $result->allowanceCharges);
+        static::assertTrue($result->allowanceCharges[0]->isCharge);
+        static::assertSame(0.01, $result->allowanceCharges[0]->actualAmount);
+
+        $summation = $result->monetarySummation;
+        static::assertEqualsWithDelta(78.31, $summation->lineTotal, 0.001);
+        static::assertEqualsWithDelta(0.01, $summation->chargeTotal, 0.001);
+        static::assertSame(78.32, $summation->taxBasisTotal);
+        static::assertEqualsWithDelta(0.0, $summation->rounding, 0.001);
+    }
+
     public function testProvideRenderingDataReturnsNullPaymentDueDateForInvalidDocumentDate(): void
     {
         $provider = $this->createProvider(['paymentDueDate' => '+30 days']);
@@ -200,12 +244,9 @@ class InvoiceDataProviderTest extends TestCase
         $provider->provideRenderingData(new ProviderInput($order, $request), Context::createDefaultContext());
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testProvideRenderingDataResolvesDeliveryDateFromDeliveriesWhenV68IsInactive(): void
     {
-        if (Feature::isActive('v6.8.0.0')) {
-            static::markTestSkipped('v6.7 fallback branch is only exercised when v6.8.0.0 is inactive.');
-        }
-
         $provider = $this->createProvider();
         $order = self::createOrder(
             country: self::createCountry(companyTaxEnabled: true, isEu: true),
@@ -388,16 +429,21 @@ class InvoiceDataProviderTest extends TestCase
 
         $mediaRepository = new StaticEntityRepository([new MediaCollection()], new MediaDefinition());
 
+        $storage = static::createStub(AppFeatureStorage::class);
+        $storage->method('forActiveApps')->willReturn([]);
+        $documentTypeRegistry = new DocumentTypeRegistry([new InvoiceDocumentType()], $storage);
+
         $configLoader = new DocumentConfigLoader(
             $documentConfigRepository,
             $countryRepository,
             $mediaRepository,
             static::createStub(SystemConfigService::class),
+            $documentTypeRegistry,
         );
 
         return new InvoiceDataProvider(
             $configLoader,
-            new DocumentTypeRegistry([new InvoiceDocumentType()]),
+            $documentTypeRegistry,
             $validator ?? static::createStub(ValidatorInterface::class),
         );
     }
@@ -543,5 +589,24 @@ class InvoiceDataProviderTest extends TestCase
         $country->setCompanyTax(new TaxFreeConfig(enabled: $companyTaxEnabled));
 
         return $country;
+    }
+
+    private static function createProductLineItem(int $position, float $gross, float $tax): OrderLineItemEntity
+    {
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setId(Uuid::randomHex());
+        $lineItem->setIdentifier($lineItem->getId());
+        $lineItem->setType(LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $lineItem->setLabel('Product');
+        $lineItem->setPosition($position);
+        $lineItem->setQuantity(1);
+        $lineItem->setPrice(new CalculatedPrice(
+            $gross,
+            $gross,
+            new CalculatedTaxCollection([new CalculatedTax($tax, 7.0, $gross)]),
+            new TaxRuleCollection(),
+        ));
+
+        return $lineItem;
     }
 }

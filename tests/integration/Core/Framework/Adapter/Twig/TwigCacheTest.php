@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -70,11 +71,11 @@ class TwigCacheTest extends TestCase
             $loader->addPath($directory, $bundle->getName());
         }
 
-        $kernel = $this->createMock(Kernel::class);
+        $kernel = static::createStub(Kernel::class);
         $kernel->method('getBundles')
             ->willReturn($bundles);
 
-        $scopeDetector = $this->createMock(TemplateScopeDetector::class);
+        $scopeDetector = static::createStub(TemplateScopeDetector::class);
         $scopeDetector->method('getScopes')
             ->willReturn([TemplateScopeDetector::DEFAULT_SCOPE]);
 
@@ -82,12 +83,12 @@ class TwigCacheTest extends TestCase
             $twig,
             $loader,
             $this->getKernel()->getCacheDir(),
-            new NamespaceHierarchyBuilder([
+            new CurrentNamespaceHierarchy(new NamespaceHierarchyBuilder([
                 new BundleHierarchyBuilder(
                     $kernel,
                     static::getContainer()->get(Connection::class)
                 ),
-            ]),
+            ]), $scopeDetector),
             $scopeDetector,
         );
 

@@ -18,6 +18,7 @@ use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\TaxCalculator;
 use Shopware\Core\Checkout\Document\DocumentConfiguration;
 use Shopware\Core\Checkout\Document\DocumentException;
@@ -28,6 +29,8 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
+use Shopware\Core\Framework\Deprecation\BCChange\ExperimentalReplacement;
+use Shopware\Core\Framework\Deprecation\BCChange\NewRequiredParameter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\FloatComparator;
@@ -35,6 +38,11 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Symfony\Component\Clock\Clock;
 
 #[Package('after-sales')]
+#[ExperimentalReplacement(
+    version: 'v6.9.0',
+    feature: 'DOCUMENT_GENERATION_REWORK',
+    description: 'ZUGFeRD XML is produced by the DocumentV2 XML renderer without a public builder API.',
+)]
 class ZugferdDocument
 {
     public const CHARGE_AMOUNT = 'chargeAmount';
@@ -88,6 +96,8 @@ class ZugferdDocument
         self::ALLOWANCE_AMOUNT => [],
     ];
 
+    private ?CartPrice $taxPrice = null;
+
     public function __construct(
         protected readonly ZugferdDocumentBuilder $zugferdBuilder,
         protected readonly bool $isGross = false,
@@ -98,9 +108,7 @@ class ZugferdDocument
         );
     }
 
-    /**
-     * @deprecated tag:v6.8.0 - added new parameter $calculator
-     */
+    #[NewRequiredParameter(version: 'v6.8.0', parameterName: 'calculator', parameterType: AmountCalculator::class)]
     public function getContent(OrderEntity $order/* , AmountCalculator $calculator */): string
     {
         $calculator = func_get_arg(1);
@@ -130,10 +138,13 @@ class ZugferdDocument
 
     public function withBuyerInformation(OrderCustomerEntity $customer, OrderAddressEntity $billingAddress): self
     {
-        $customerName = $customer->getFirstName() . ' ' . $customer->getLastName();
-        if ($customer->getCompany()) {
-            $customerName .= ' - ' . $customer->getCompany();
-        }
+        $personName = trim($customer->getFirstName() . ' ' . $customer->getLastName());
+        $company = trim($customer->getCompany() ?? '');
+        $customerName = match (true) {
+            $company === '' => $personName,
+            $personName === '' || $personName === $company => $company,
+            default => $personName . ' - ' . $company,
+        };
 
         $replace = $billingAddress->getCountry()?->getIso() . '-';
         $countryStateCode = $billingAddress->getCountryState()?->getShortCode() ?? '';
@@ -223,14 +234,16 @@ class ZugferdDocument
             $this->addLineTotalAmount($totalNet);
         }
 
+        $unitCode = $this->getUnitCode($lineItem);
+
         $this->zugferdBuilder
             ->addNewPosition($parentPosition . $lineItem->getPosition())
             ->setDocumentPositionNetPrice(
                 \round($totalNet / $lineItem->getQuantity(), self::UNIT_PRICE_DECIMALS),
                 self::PRICE_BASIS_QUANTITY,
-                ZugferdUnitCodes::REC20_PIECE
+                $unitCode
             )
-            ->setDocumentPositionQuantity($lineItem->getQuantity(), ZugferdUnitCodes::REC20_PIECE)
+            ->setDocumentPositionQuantity($lineItem->getQuantity(), $unitCode)
             ->addDocumentPositionTax($this->getTaxCode($tax), 'VAT', $tax?->getTaxRate() ?? 0.0)
             ->setDocumentPositionLineSummation($totalNet)
             ->setDocumentPositionProductDetails(
@@ -251,6 +264,10 @@ class ZugferdDocument
             return $this;
         }
 
+        if (FloatComparator::equals($lineItem->getPrice()->getTotalPrice(), 0.0)) {
+            return $this;
+        }
+
         $discountValue = (float) ($lineItem->getPayload()['value'] ?? 0);
         $isPercentage = (($lineItem->getPayload()['discountType'] ?? null) === PromotionDiscountEntity::TYPE_PERCENTAGE)
             && (abs($lineItem->getTotalPrice()) !== (float) ($lineItem->getPayload()['maxValue'] ?? null));
@@ -259,7 +276,17 @@ class ZugferdDocument
         $type = $isCharge ? self::CHARGE_AMOUNT : self::ALLOWANCE_AMOUNT;
         $this->addMappedPrice($type, $lineItem->getPrice());
 
-        foreach ($lineItem->getPrice()->getCalculatedTaxes() as $calculatedTax) {
+        $allowanceCharge = [
+            'isCharge' => $isCharge,
+            'taxTypeCode' => 'VAT',
+            'calculationPercent' => $isPercentage ? $discountValue : null,
+            'reasonCode' => $isCharge ? null : ZugferdAllowanceCodes::DISCOUNT,
+            'reason' => $lineItem->getReferencedId() ?? $lineItem->getLabel(),
+        ];
+
+        $calculatedTaxes = $lineItem->getPrice()->getCalculatedTaxes();
+
+        foreach ($this->normalizeCalculatedTaxes($calculatedTaxes) as $calculatedTax) {
             $actualAmount = $this->getPriceWithFallback($calculatedTax, $lineItem->getPrice());
 
             if (!Feature::isActive('v6.8.0.0')) {
@@ -269,17 +296,14 @@ class ZugferdDocument
                     $this->addAllowanceAmount($actualAmount);
                 }
             }
+
             $this->zugferdBuilder->addDocumentAllowanceCharge(
                 ...[
+                    ...$allowanceCharge,
                     'actualAmount' => abs($actualAmount),
-                    'isCharge' => $isCharge,
                     'taxCategoryCode' => $this->getTaxCode($calculatedTax),
-                    'taxTypeCode' => 'VAT',
-                    'rateApplicablePercent' => $calculatedTax->getTaxRate(),
-                    'calculationPercent' => $isPercentage ? $discountValue : null,
-                    'basisAmount' => $isPercentage ? round(abs($actualAmount) * 100 / $discountValue, 2) : null,
-                    'reasonCode' => ZugferdAllowanceCodes::DISCOUNT,
-                    'reason' => $lineItem->getReferencedId() ?? $lineItem->getLabel(),
+                    'rateApplicablePercent' => $calculatedTax?->getTaxRate() ?? 0.0,
+                    'basisAmount' => $this->getPercentageBasisAmount($isPercentage, $discountValue, $actualAmount),
                 ]
             );
         }
@@ -344,7 +368,9 @@ class ZugferdDocument
                 $shippingCosts
             );
 
-            foreach ($shippingCosts->getCalculatedTaxes() as $calculatedTax) {
+            $calculatedTaxes = $shippingCosts->getCalculatedTaxes();
+
+            foreach ($this->normalizeCalculatedTaxes($calculatedTaxes) as $calculatedTax) {
                 $actualAmount = $this->getPriceWithFallback($calculatedTax, $shippingCosts);
 
                 if (!Feature::isActive('v6.8.0.0')) {
@@ -360,7 +386,7 @@ class ZugferdDocument
                     $isCharge,
                     $this->getTaxCode($calculatedTax),
                     'VAT',
-                    $calculatedTax->getTaxRate(),
+                    $calculatedTax?->getTaxRate() ?? 0.0,
                     reasonCode: $this->getDeliveryReasonCode($isCharge, $this->currentDocumentType),
                     reason: $this->getDeliveryReason($isCharge, $this->currentDocumentType)
                 );
@@ -372,6 +398,8 @@ class ZugferdDocument
 
     public function withTaxes(CartPrice $price): self
     {
+        $this->taxPrice = $price;
+
         if ($price->getTaxStatus() === CartPrice::TAX_STATE_FREE) {
             $this->zugferdBuilder->addDocumentTax($this->getTaxCode(null), 'VAT', $price->getTotalPrice(), 0, 0);
 
@@ -482,6 +510,21 @@ class ZugferdDocument
         $this->mappedPrices[$type][] = $price;
     }
 
+    /**
+     * Yields the calculated taxes to emit an allowance/charge group for, falling back to a single
+     * untaxed group (rate 0.0, category Z) when the price carries no calculated taxes.
+     *
+     * @return list<CalculatedTax|null>
+     */
+    protected function normalizeCalculatedTaxes(CalculatedTaxCollection $calculatedTaxes): array
+    {
+        if ($calculatedTaxes->count() <= 0) {
+            return [null];
+        }
+
+        return array_values($calculatedTaxes->getElements());
+    }
+
     protected function getTaxCode(?CalculatedTax $tax): string
     {
         return match ($tax?->getTaxRate() ?? 0.0) {
@@ -516,18 +559,47 @@ class ZugferdDocument
         return 'Delivery refund';
     }
 
+    private function getUnitCode(OrderLineItemEntity $lineItem): string
+    {
+        $payload = $lineItem->getPayload() ?? [];
+        $uneceCode = $payload['uneceCode'] ?? null;
+        $purchaseUnit = $payload['purchaseUnit'] ?? null;
+
+        if (!\is_string($uneceCode) || $uneceCode === '') {
+            return ZugferdUnitCodes::REC20_PIECE;
+        }
+
+        if (\is_numeric($purchaseUnit) && !FloatComparator::equals((float) $purchaseUnit, 1.0)) {
+            return ZugferdUnitCodes::REC20_PIECE;
+        }
+
+        return $uneceCode;
+    }
+
+    private function getPercentageBasisAmount(bool $isPercentage, float $discountValue, float $actualAmount): ?float
+    {
+        if (!$isPercentage || $discountValue === 0.0) {
+            return null;
+        }
+
+        return round(abs($actualAmount) * 100 / $discountValue, 2);
+    }
+
     private function summary(OrderEntity $order, AmountCalculator $calculator): void
     {
         if ($this->paidAmount > $order->getAmountTotal() && !$this->allowNegativeProductLineItems) {
             throw DocumentException::generationError('Paid amount is greater than order total amount.');
         }
 
-        $lineTotal = $this->calculateTaxes(self::LINE_TOTAL_AMOUNT, $order, $calculator);
-        $chargeAmount = $this->calculateTaxes(self::CHARGE_AMOUNT, $order, $calculator);
-        $allowanceAmount = $this->calculateTaxes(self::ALLOWANCE_AMOUNT, $order, $calculator);
+        $lineAmounts = $this->sumNetAmountsByTaxRate(self::LINE_TOTAL_AMOUNT, $order, $calculator);
+        $chargeAmounts = $this->sumNetAmountsByTaxRate(self::CHARGE_AMOUNT, $order, $calculator);
+        $allowanceAmounts = $this->sumNetAmountsByTaxRate(self::ALLOWANCE_AMOUNT, $order, $calculator);
 
-        $chargeAmount = abs($chargeAmount);
-        $allowanceAmount = abs($allowanceAmount);
+        $roundingDifferences = $this->addRoundingDifferences($order, $lineAmounts, $chargeAmounts, $allowanceAmounts);
+
+        $lineTotal = array_sum($lineAmounts);
+        $chargeAmount = abs(array_sum($chargeAmounts)) + $roundingDifferences['charge'];
+        $allowanceAmount = abs(array_sum($allowanceAmounts)) + $roundingDifferences['allowance'];
 
         if ($order->getAmountTotal() >= 0.0) {
             $lineTotal = abs($lineTotal);
@@ -547,7 +619,71 @@ class ZugferdDocument
             );
     }
 
-    private function calculateTaxes(string $type, OrderEntity $order, AmountCalculator $calculator): float
+    /**
+     * @param array<array-key, float> $lineAmounts
+     * @param array<array-key, float> $chargeAmounts
+     * @param array<array-key, float> $allowanceAmounts
+     *
+     * @return array{charge: float, allowance: float}
+     */
+    private function addRoundingDifferences(OrderEntity $order, array $lineAmounts, array $chargeAmounts, array $allowanceAmounts): array
+    {
+        $roundingDifferences = ['charge' => 0.0, 'allowance' => 0.0];
+
+        if ($this->taxPrice === null || $order->getTaxCalculationType() !== SalesChannelDefinition::CALCULATION_TYPE_VERTICAL) {
+            return $roundingDifferences;
+        }
+
+        $maxRoundingErrorPerPrice = 0.5 / 10 ** ($order->getItemRounding()?->getDecimals() ?? 2);
+
+        foreach ($this->taxPrice->getCalculatedTaxes() as $tax) {
+            $rate = (string) $tax->getTaxRate();
+            $documentNet = ($lineAmounts[$rate] ?? 0.0) + abs($chargeAmounts[$rate] ?? 0.0) - abs($allowanceAmounts[$rate] ?? 0.0);
+            $difference = round($this->getPriceWithFallback($tax) - $documentNet, 2);
+            $maxRoundingDifference = $maxRoundingErrorPerPrice * ($this->countMappedPricesWithTaxRate($tax->getTaxRate()) + 1);
+
+            if (FloatComparator::equals($difference, 0.0) || FloatComparator::greaterThan(abs($difference), $maxRoundingDifference)) {
+                continue;
+            }
+
+            $isCharge = $difference > 0.0;
+
+            $this->zugferdBuilder->addDocumentAllowanceCharge(
+                abs($difference),
+                $isCharge,
+                $this->getTaxCode($tax),
+                'VAT',
+                $tax->getTaxRate(),
+                reason: 'Rounding difference'
+            );
+
+            $roundingDifferences[$isCharge ? 'charge' : 'allowance'] += abs($difference);
+        }
+
+        return $roundingDifferences;
+    }
+
+    private function countMappedPricesWithTaxRate(float $taxRate): int
+    {
+        $count = 0;
+
+        foreach ($this->mappedPrices as $prices) {
+            foreach ($prices as $price) {
+                foreach ($price->getCalculatedTaxes() as $tax) {
+                    if (FloatComparator::equals($tax->getTaxRate(), $taxRate)) {
+                        ++$count;
+                    }
+                }
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * @return array<array-key, float>
+     */
+    private function sumNetAmountsByTaxRate(string $type, OrderEntity $order, AmountCalculator $calculator): array
     {
         if (!\array_key_exists($type, $this->mappedPrices)) {
             throw DocumentException::generationError(\sprintf('Type "%s" not supported', $type));
@@ -555,22 +691,22 @@ class ZugferdDocument
 
         $calculatedTaxes = $calculator->calculateTaxes(
             new PriceCollection($this->mappedPrices[$type]),
-            $order->getTaxCalculationType() ?? SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
             $order->getTaxStatus() ?? CartPrice::TAX_STATE_NET,
             $order->getItemRounding() ?? new CashRoundingConfig(2, 0.01, true)
         );
 
-        $netTotal = 0.0;
+        $netAmounts = [];
         foreach ($calculatedTaxes as $tax) {
-            $netTotal += $this->getPriceWithFallback($tax);
+            $netAmounts[(string) $tax->getTaxRate()] = $this->getPriceWithFallback($tax);
         }
 
         if ($calculatedTaxes->count() === 0) {
             foreach ($this->mappedPrices[$type] as $price) {
-                $netTotal += $this->getPriceWithFallback(null, $price);
+                $netAmounts['0'] = ($netAmounts['0'] ?? 0.0) + $this->getPriceWithFallback(null, $price);
             }
         }
 
-        return $netTotal;
+        return $netAmounts;
     }
 }

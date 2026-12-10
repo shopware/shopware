@@ -6,11 +6,6 @@
 
     <template #smart-bar-header>
         <h2>
-            {{ $t('sw-settings.index.title') }}
-            <mt-icon
-                name="regular-chevron-right-xs"
-                size="var(--scale-size-12)"
-            />
             {{ $t('sw-settings-units.general.mainMenuItemGeneral') }}
         </h2>
     </template>
@@ -43,6 +38,7 @@
             >
                 <mt-empty-state
                     v-if="!isLoading && isEmpty"
+                    centered
                     :icon="$route.meta.$module.icon"
                     :headline="$t('sw-settings-units.empty-state.title')"
                     :description="$t('sw-settings-units.empty-state.subline')"
@@ -62,6 +58,12 @@
                         @inline-edit-save="saveUnit"
                         @inline-edit-cancel="cancelUnit"
                     >
+
+                        <template #column-uneceCode="{ item }">
+                            <template v-if="item.uneceCode">
+                                {{ getUneceCodeLabel(item.uneceCode) }}
+                            </template>
+                        </template>
 
                         <template #actions="{ item }">
                             <sw-context-menu-item

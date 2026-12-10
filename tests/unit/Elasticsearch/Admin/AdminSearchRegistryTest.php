@@ -32,6 +32,7 @@ use Shopware\Elasticsearch\Admin\Indexer\AbstractAdminIndexer;
 use Shopware\Elasticsearch\ElasticsearchException;
 use Shopware\Elasticsearch\Framework\AbstractElasticsearchDefinition;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\DependencyInjection\Argument\RewindableGenerator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Messenger\Envelope;
@@ -49,6 +50,7 @@ class AdminSearchRegistryTest extends TestCase
     protected function setUp(): void
     {
         $this->indexer = static::createStub(AbstractAdminIndexer::class);
+        $this->indexer->method('isEnabled')->willReturn(true);
     }
 
     public function testGetSubscribedEvents(): void
@@ -79,6 +81,36 @@ class AdminSearchRegistryTest extends TestCase
         static::assertSame(['promotion' => $this->indexer], $indexers);
     }
 
+    public function testIndexerLookupIsResolvedOnceFromTheTaggedIterator(): void
+    {
+        $consumed = 0;
+        $indexer = $this->indexer;
+
+        $registry = new AdminSearchRegistry(
+            new RewindableGenerator(static function () use (&$consumed, $indexer): \Generator {
+                ++$consumed;
+
+                yield 'promotion' => $indexer;
+            }, 1),
+            static::createStub(Connection::class),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(Client::class),
+            new AdminElasticsearchHelper(true, false, 'sw-admin', 'test', true, new NullLogger()),
+            static::createStub(LoggerInterface::class),
+            [],
+            [],
+            'test',
+            new NativeClock()
+        );
+
+        static::assertTrue($registry->hasIndexer('promotion'));
+        static::assertSame($this->indexer, $registry->getIndexer('promotion'));
+        static::assertTrue($registry->hasIndexer('promotion'));
+
+        static::assertSame(1, $consumed);
+    }
+
     public function testUpdateMapping(): void
     {
         $searchHelper = new AdminElasticsearchHelper(true, false, 'sw-admin', 'test', true, new NullLogger());
@@ -95,6 +127,7 @@ class AdminSearchRegistryTest extends TestCase
         $client->method('indices')->willReturn($indices);
 
         $indexer = $this->createMock(AbstractAdminIndexer::class);
+        $indexer->method('isEnabled')->willReturn(true);
 
         $registry = new AdminSearchRegistry(
             ['promotion' => $indexer],
@@ -166,6 +199,172 @@ class AdminSearchRegistryTest extends TestCase
         $indexer = $registry->getIndexer('promotion');
 
         static::assertSame($this->indexer, $indexer);
+    }
+
+    public function testDisabledIndexerIsLeftOut(): void
+    {
+        $disabledIndexer = static::createStub(AbstractAdminIndexer::class);
+        $disabledIndexer->method('isEnabled')->willReturn(false);
+
+        $registry = new AdminSearchRegistry(
+            ['promotion' => $this->indexer, 'bundle' => $disabledIndexer],
+            static::createStub(Connection::class),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(Client::class),
+            new AdminElasticsearchHelper(true, false, 'sw-admin', 'test', true, new NullLogger()),
+            static::createStub(LoggerInterface::class),
+            [],
+            [],
+            'test',
+            new NativeClock()
+        );
+
+        static::assertSame(['promotion' => $this->indexer], $registry->getIndexers());
+        static::assertTrue($registry->hasIndexer('promotion'));
+        static::assertFalse($registry->hasIndexer('bundle'));
+
+        $this->expectException(ElasticsearchException::class);
+        $registry->getIndexer('bundle');
+    }
+
+    public function testEnabledStateIsReadOnEveryLookup(): void
+    {
+        $indexer = static::createStub(AbstractAdminIndexer::class);
+        $indexer->method('isEnabled')->willReturn(true, false);
+
+        $registry = new AdminSearchRegistry(
+            ['bundle' => $indexer],
+            static::createStub(Connection::class),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(Client::class),
+            new AdminElasticsearchHelper(true, false, 'sw-admin', 'test', true, new NullLogger()),
+            static::createStub(LoggerInterface::class),
+            [],
+            [],
+            'test',
+            new NativeClock()
+        );
+
+        static::assertTrue($registry->hasIndexer('bundle'));
+        static::assertFalse($registry->hasIndexer('bundle'));
+    }
+
+    public function testIterateCreatesNoIndexForADisabledIndexer(): void
+    {
+        $this->indexer->method('getName')->willReturn('promotion-listing');
+        $this->indexer->method('getEntity')->willReturn('promotion');
+
+        $disabledIndexer = $this->createMock(AbstractAdminIndexer::class);
+        $disabledIndexer->method('isEnabled')->willReturn(false);
+        $disabledIndexer->method('getName')->willReturn('bundle-listing');
+        $disabledIndexer->method('getEntity')->willReturn('bundle');
+        $disabledIndexer->expects($this->never())->method('getIterator');
+
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices
+            ->expects($this->once())
+            ->method('create')
+            ->with(static::callback(static fn (array $arguments): bool => str_starts_with($arguments['index'], 'sw-admin-promotion-listing_')));
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $registry = new AdminSearchRegistry(
+            ['promotion' => $this->indexer, 'bundle' => $disabledIndexer],
+            static::createStub(Connection::class),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            $client,
+            new AdminElasticsearchHelper(true, false, 'sw-admin', 'test', true, new NullLogger()),
+            static::createStub(LoggerInterface::class),
+            [],
+            [],
+            'test',
+            new NativeClock()
+        );
+
+        $registry->iterate(new AdminIndexingBehavior(true));
+    }
+
+    public function testRefreshIgnoresADisabledIndexer(): void
+    {
+        $this->indexer->method('getName')->willReturn('promotion-listing');
+        $this->indexer->method('getEntity')->willReturn('promotion');
+
+        $disabledIndexer = $this->createMock(AbstractAdminIndexer::class);
+        $disabledIndexer->method('isEnabled')->willReturn(false);
+        $disabledIndexer->method('getName')->willReturn('bundle-listing');
+        $disabledIndexer->method('getEntity')->willReturn('product');
+        $disabledIndexer->expects($this->never())->method('getUpdatedIds');
+        $disabledIndexer->expects($this->never())->method('getIterator');
+
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices
+            ->expects($this->exactly(4))
+            ->method('existsAlias')
+            ->willReturnMap([
+                [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                [['name' => 'sw-admin-promotion-listing'], false],
+            ]);
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $registry = new AdminSearchRegistry(
+            ['promotion' => $this->indexer, 'bundle' => $disabledIndexer],
+            static::createStub(Connection::class),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            $client,
+            new AdminElasticsearchHelper(true, true, 'sw-admin', 'test', true, new NullLogger()),
+            static::createStub(LoggerInterface::class),
+            [],
+            [],
+            'test',
+            new NativeClock()
+        );
+
+        $context = Context::createDefaultContext();
+
+        $registry->refresh(new EntityWrittenContainerEvent($context, new NestedEventCollection([
+            new EntityWrittenEvent('promotion', [
+                new EntityWriteResult('c1a28776116d4431a2208eb2960ec340', [], 'promotion', EntityWriteResult::OPERATION_INSERT),
+            ], $context),
+            new EntityWrittenEvent('product', [
+                new EntityWriteResult('a1a28776116d4431a2208eb2960ec341', [], 'product', EntityWriteResult::OPERATION_INSERT),
+            ], $context),
+        ]), []));
+    }
+
+    public function testUpdateMappingsSkipsADisabledIndexer(): void
+    {
+        $disabledIndexer = $this->createMock(AbstractAdminIndexer::class);
+        $disabledIndexer->method('isEnabled')->willReturn(false);
+        $disabledIndexer->expects($this->never())->method('mapping');
+
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices->expects($this->never())->method('putMapping');
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $registry = new AdminSearchRegistry(
+            ['bundle' => $disabledIndexer],
+            static::createStub(Connection::class),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            $client,
+            new AdminElasticsearchHelper(true, false, 'sw-admin', 'test', true, new NullLogger()),
+            static::createStub(LoggerInterface::class),
+            [],
+            [],
+            'test',
+            new NativeClock()
+        );
+
+        $registry->updateMappings();
     }
 
     public function testIterateSwapsAliasOfAFinishedIndexingRun(): void
@@ -308,9 +507,12 @@ class AdminSearchRegistryTest extends TestCase
         $client = static::createStub(Client::class);
         $indices = $this->createMock(IndicesNamespace::class);
         $indices
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('existsAlias')
-            ->with(['name' => 'sw-admin-promotion-listing']);
+            ->willReturnMap([
+                [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                [['name' => 'sw-admin-promotion-listing'], false],
+            ]);
 
         $client->method('indices')->willReturn($indices);
 
@@ -351,16 +553,19 @@ class AdminSearchRegistryTest extends TestCase
 
             return [];
         });
-        $query->method('fetchCount')->willReturn(2);
+        $query->expects($this->once())->method('fetchCount')->willReturn(2);
 
         $this->indexer->method('getIterator')->willReturn($query);
 
         $client = static::createStub(Client::class);
         $indices = $this->createMock(IndicesNamespace::class);
         $indices
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('existsAlias')
-            ->with(['name' => 'sw-admin-promotion-listing']);
+            ->willReturnMap([
+                [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                [['name' => 'sw-admin-promotion-listing'], false],
+            ]);
 
         $client->method('indices')->willReturn($indices);
 
@@ -439,9 +644,12 @@ class AdminSearchRegistryTest extends TestCase
         if ($refreshIndices) {
             $indices = $this->createMock(IndicesNamespace::class);
             $indices
-                ->expects($this->exactly(2))
+                ->expects($this->exactly(4))
                 ->method('existsAlias')
-                ->with(['name' => 'sw-admin-promotion-listing']);
+                ->willReturnMap([
+                    [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                    [['name' => 'sw-admin-promotion-listing'], false],
+                ]);
 
             $client->method('indices')->willReturn($indices);
         }
@@ -634,6 +842,78 @@ class AdminSearchRegistryTest extends TestCase
         );
     }
 
+    public function testUpdateIdsQueuesTheGivenIds(): void
+    {
+        $this->indexer->method('getName')->willReturn('product-listing');
+        $this->indexer->method('getEntity')->willReturn('product');
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['alias' => 'sw-admin-product-listing', 'index' => 'sw-admin-product-listing_12345'],
+        ]);
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->never())->method('bulk');
+
+        $message = new AdminSearchIndexingMessage('product', 'product-listing', ['sw-admin-product-listing' => 'sw-admin-product-listing_12345'], ['c1a28776116d4431a2208eb2960ec340'], []);
+        $queue = $this->createMock(MessageBusInterface::class);
+        $queue->expects($this->once())->method('dispatch')->with($message)->willReturn(new Envelope($message));
+
+        $this->createRegistryForUpdateIds($client, $connection, true, $queue)->updateIds('product', ['c1a28776116d4431a2208eb2960ec340'], Context::createDefaultContext());
+    }
+
+    public function testUpdateIdsQueuesTheIdsInBatches(): void
+    {
+        $this->indexer->method('getName')->willReturn('product-listing');
+        $this->indexer->method('getEntity')->willReturn('product');
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['alias' => 'sw-admin-product-listing', 'index' => 'sw-admin-product-listing_12345'],
+        ]);
+
+        $dispatchedIds = [];
+        $queue = static::createStub(MessageBusInterface::class);
+        $queue->method('dispatch')->willReturnCallback(static function (AdminSearchIndexingMessage $message) use (&$dispatchedIds): Envelope {
+            $dispatchedIds[] = $message->getIds();
+
+            return new Envelope($message);
+        });
+
+        $this->createRegistryForUpdateIds(static::createStub(Client::class), $connection, true, $queue, 2)
+            ->updateIds('product', ['id-1', 'id-2', 'id-3'], Context::createDefaultContext());
+
+        static::assertSame([['id-1', 'id-2'], ['id-3']], $dispatchedIds);
+    }
+
+    public function testUpdateIdsQueuesTheIdsForTheLiveAndTheIndexBeingBuilt(): void
+    {
+        $this->indexer->method('getName')->willReturn('product-listing');
+        $this->indexer->method('getEntity')->willReturn('product');
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['alias' => 'sw-admin-product-listing', 'index' => 'sw-admin-product-listing_12345'],
+            ['alias' => 'sw-admin-product-listing', 'index' => 'sw-admin-product-listing_67890'],
+        ]);
+
+        $dispatchedIndices = [];
+        $queue = static::createStub(MessageBusInterface::class);
+        $queue->method('dispatch')->willReturnCallback(static function (AdminSearchIndexingMessage $message) use (&$dispatchedIndices): Envelope {
+            $dispatchedIndices[] = $message->getIndices();
+
+            return new Envelope($message);
+        });
+
+        $this->createRegistryForUpdateIds(static::createStub(Client::class), $connection, true, $queue)
+            ->updateIds('product', ['c1a28776116d4431a2208eb2960ec340'], Context::createDefaultContext());
+
+        static::assertSame([
+            ['sw-admin-product-listing' => 'sw-admin-product-listing_12345'],
+            ['sw-admin-product-listing' => 'sw-admin-product-listing_67890'],
+        ], $dispatchedIndices);
+    }
+
     public function testRefreshQueuesEveryAffectedIndexerForSalesChannelSources(): void
     {
         $this->indexer->method('getName')->willReturn('promotion-listing');
@@ -641,6 +921,7 @@ class AdminSearchRegistryTest extends TestCase
         $this->indexer->method('getUpdatedIds')->willReturn(['c1a28776116d4431a2208eb2960ec340']);
 
         $secondIndexer = static::createStub(AbstractAdminIndexer::class);
+        $secondIndexer->method('isEnabled')->willReturn(true);
         $secondIndexer->method('getName')->willReturn('order-listing');
         $secondIndexer->method('getEntity')->willReturn('order');
         $secondIndexer->method('getUpdatedIds')->willReturn(['a1a28776116d4431a2208eb2960ec341']);
@@ -738,6 +1019,7 @@ class AdminSearchRegistryTest extends TestCase
     public function testRefreshLogsAndDoesNotIndexIfExceptionIsThrownDuringRefreshIndices(): void
     {
         $indexer = $this->createMock(AbstractAdminIndexer::class);
+        $indexer->method('isEnabled')->willReturn(true);
         $indexer->method('getName')->willReturn('promotion-listing');
         $indexer->method('getEntity')->willReturn('promotion');
         $indexer->expects($this->never())->method('fetch');
@@ -998,6 +1280,24 @@ class AdminSearchRegistryTest extends TestCase
             [],
             'test',
             new NativeClock()
+        );
+    }
+
+    private function createRegistryForUpdateIds(Client $client, Connection $connection, bool $enabled, ?MessageBusInterface $queue = null, int $indexingBatchSize = 1000): AdminSearchRegistry
+    {
+        return new AdminSearchRegistry(
+            ['product' => $this->indexer],
+            $connection,
+            $queue ?? static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            $client,
+            new AdminElasticsearchHelper($enabled, false, 'sw-admin', 'test', true, new NullLogger()),
+            static::createStub(LoggerInterface::class),
+            [],
+            [],
+            'test',
+            new NativeClock(),
+            $indexingBatchSize
         );
     }
 }

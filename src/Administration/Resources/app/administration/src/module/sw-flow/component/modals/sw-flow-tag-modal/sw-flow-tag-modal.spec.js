@@ -6,10 +6,7 @@ import EntityCollection from 'src/core/data/entity-collection.data';
  * @sw-package after-sales
  */
 
-const fieldClasses = [
-    '.sw-flow-tag-modal__to-field',
-    '.sw-flow-tag-modal__tags-field',
-];
+const fieldClasses = ['.sw-flow-tag-modal__to-field', '.sw-flow-tag-modal__tags-field'];
 
 function getTagCollection(collection = []) {
     return new EntityCollection('/tag', 'tag', null, { isShopwareContext: true }, collection, collection.length, null);
@@ -70,21 +67,19 @@ async function createWrapper() {
                     </div>
                 `,
                     },
-                    'sw-popover': {
-                        template: '<div class="sw-popover"><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-select-result': {
-                        props: [
-                            'item',
-                            'index',
-                        ],
+                        props: ['item', 'index'],
                         template: `
                         <li class="sw-select-result" @click.stop="onClickResult">
                             <slot></slot>
                         </li>`,
                         methods: {
                             onClickResult() {
-                                this.$parent.$parent.$emit('item-select', this.item);
+                                Shopware.Utils.EventBus.emit('item-select', this.item);
                             },
                         },
                     },
@@ -193,10 +188,7 @@ describe('module/sw-flow/component/sw-flow-tag-modal', () => {
 
         expect(wrapper.vm.entityOptions).toHaveLength(2);
         wrapper.vm.entityOptions.forEach((option) => {
-            expect([
-                'Order',
-                'Customer',
-            ]).toContain(option.label);
+            expect(['Order', 'Customer']).toContain(option.label);
         });
     });
 

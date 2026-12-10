@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
 use Shopware\Core\Content\Cms\DataAbstractionLayer\Field\SlotConfigField;
 use Shopware\Core\Content\Flow\Dispatching\Action\FlowMailVariables;
 use Shopware\Core\Content\MailTemplate\MailTemplateException;
@@ -45,6 +46,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\EnumField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
@@ -82,6 +84,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldType\DateInterval;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Event\A11yRenderedDocumentAware;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Event\EventData\ArrayType;
 use Shopware\Core\Framework\Event\EventData\EntityCollectionType;
@@ -91,6 +94,8 @@ use Shopware\Core\Framework\Event\EventData\ObjectType;
 use Shopware\Core\Framework\Event\EventData\ScalarValueType;
 use Shopware\Core\Framework\Event\MailAware;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyDefinition;
@@ -165,6 +170,14 @@ class MailDataSimulator
             }
 
             $templateData[$name] = $this->generateEventDataTypeData($type, $entityCache, $context, $name, $flowEvent);
+        }
+
+        if (is_a($eventClass, A11yRenderedDocumentAware::class, true)) {
+            $templateData[A11yRenderedDocumentAware::A11Y_DOCUMENTS] ??= [[
+                'documentId' => Uuid::randomHex(),
+                'deepLinkCode' => Random::getAlphanumericString(32),
+                'fileExtension' => DocumentFormat::HTML->fileExtension(),
+            ]];
         }
 
         return $templateData;
@@ -253,14 +266,15 @@ class MailDataSimulator
         $fields = $definition->getFields();
 
         foreach ($fields as $field) {
-            $entity->assign([$field->getPropertyName() => $this->getEntityField(
+            $value = $this->getEntityField(
                 $definition,
                 $field,
                 $cachedEntity,
                 $criteria,
                 $entityCache,
                 $context
-            )]);
+            );
+            $this->assignEntityField($entity, $field, $value);
         }
 
         return $entity;
@@ -415,7 +429,8 @@ class MailDataSimulator
                 continue;
             }
 
-            $entity->assign([$propertyName => $this->generateFieldData($field, $entityCache, $context, $definition->getEntityName())]);
+            $value = $this->generateFieldData($field, $entityCache, $context, $definition->getEntityName());
+            $this->assignEntityField($entity, $field, $value);
         }
 
         foreach ($translatedFields as $field) {
@@ -423,6 +438,21 @@ class MailDataSimulator
         }
 
         return $entity;
+    }
+
+    private function assignEntityField(Entity $entity, Field $field, mixed $value): void
+    {
+        $propertyName = $field->getPropertyName();
+
+        if ($field instanceof AssociationField && $field->is(Extension::class)) {
+            if ($value instanceof Struct) {
+                $entity->addExtension($propertyName, $value);
+            }
+
+            return;
+        }
+
+        $entity->assign([$propertyName => $value]);
     }
 
     /**
@@ -446,8 +476,8 @@ class MailDataSimulator
             case $field instanceof BlobField:
                 return $propertyName;
 
-            case $field instanceof BoolField:
             case $field instanceof LockedField:
+            case $field instanceof BoolField:
                 return false;
 
             case $field instanceof ParentAssociationField:
@@ -675,7 +705,8 @@ class MailDataSimulator
             return $entity;
         } catch (\Throwable) {
             // MappingEntityDefinition throws for example, so we need to catch that and return a default entity.
-            return new Entity();
+            // ArrayEntity keeps the simulated fields in its data array; a bare Entity would create dynamic properties
+            return new ArrayEntity();
         }
     }
 

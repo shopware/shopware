@@ -47,9 +47,7 @@ Shopware.Component.register('sw-mock', {
 async function createWrapper() {
     return mount(await Shopware.Component.build('sw-mock'), {
         global: {
-            mixins: [
-                Shopware.Mixin.getByName('generic-condition'),
-            ],
+            mixins: [Shopware.Mixin.getByName('generic-condition')],
             mocks: {
                 condition: {
                     type: 'cartLineItemDimensionWeight',
@@ -138,10 +136,7 @@ describe('app/mixin/generic-condition', () => {
             name: 'status',
             type: 'single-select',
             config: {
-                options: [
-                    'option1',
-                    'option2',
-                ],
+                options: ['option1', 'option2'],
             },
         };
 
@@ -159,6 +154,11 @@ describe('app/mixin/generic-condition', () => {
         ]);
     });
 
+    /**
+     * Options of rule condition multi-select fields were not translated.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/15854
+     */
     it('should translate options for multi-select fields in getBind', async () => {
         const wrapper = await createWrapper();
 
@@ -166,10 +166,7 @@ describe('app/mixin/generic-condition', () => {
             name: 'tags',
             type: 'multi-select',
             config: {
-                options: [
-                    'optionA',
-                    'optionB',
-                ],
+                options: ['optionA', 'optionB'],
             },
         };
 
@@ -222,10 +219,7 @@ describe('app/mixin/generic-condition', () => {
         Shopware.Store.get('ruleConditionsConfig').config = {
             cartLineItemDimensionWeight: {
                 operatorSet: {
-                    operators: [
-                        '=',
-                        '!=',
-                    ],
+                    operators: ['=', '!='],
                     isMatchAny: !expected,
                 },
                 fields: [{ name: 'field', type: fieldType, config: {} }],
@@ -236,12 +230,6 @@ describe('app/mixin/generic-condition', () => {
         await flushPromises();
 
         expect(wrapper.vm.operators).toEqual([]);
-        expect(conditionDataProviderServiceMock.getOperatorOptionsByIdentifiers).toHaveBeenCalledWith(
-            [
-                '=',
-                '!=',
-            ],
-            expected,
-        );
+        expect(conditionDataProviderServiceMock.getOperatorOptionsByIdentifiers).toHaveBeenCalledWith(['=', '!='], expected);
     });
 });

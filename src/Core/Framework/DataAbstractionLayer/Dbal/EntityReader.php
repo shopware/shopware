@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -18,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
@@ -70,7 +72,8 @@ class EntityReader implements EntityReaderInterface
         private readonly SqlQueryParser $parser,
         private readonly CriteriaQueryBuilder $criteriaQueryBuilder,
         private readonly LoggerInterface $logger,
-        private readonly CriteriaFieldsResolver $criteriaFieldsResolver
+        private readonly CriteriaFieldsResolver $criteriaFieldsResolver,
+        private readonly ?ContainerInterface $projections = null,
     ) {
     }
 
@@ -248,6 +251,19 @@ class EntityReader implements EntityReaderInterface
         foreach ($filtered as $field) {
             // skip fields excluded via Criteria::excludeFields() (primary keys are always kept)
             if ($excludedFields !== [] && !$field->getFlag(PrimaryKey::class) && \in_array($field->getPropertyName(), $excludedFields, true)) {
+                continue;
+            }
+
+            $projected = $field->getFlag(Projected::class);
+            if ($projected !== null) {
+                $projection = $this->projections?->has($projected->serviceId)
+                    ? $this->projections->get($projected->serviceId)
+                    : null;
+                if (!$projection instanceof Projection) {
+                    throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
+                }
+                $projection->project($criteria, $definition, $field, $root, $query);
+
                 continue;
             }
 
@@ -633,7 +649,7 @@ class EntityReader implements EntityReaderInterface
         if ($isInheritanceAware) {
             $parentIds = array_values(\array_filter($collection->map(static fn (Entity $entity) => $entity->get('parentId'))));
 
-            $ids = array_unique([...$ids, ...$parentIds]);
+            $ids = array_values(array_unique([...$ids, ...$parentIds]));
         }
 
         $fieldCriteria->addFilter(new EqualsAnyFilter($propertyAccessor, $ids));
@@ -691,8 +707,9 @@ class EntityReader implements EntityReaderInterface
 
             // if association can be inherited by the parent and the struct data is empty, filter again for the parent id
             $structData = new $collectionClass();
-            if (isset($grouped[$entity->get('parentId')])) {
-                $structData->fill($grouped[$entity->get('parentId')]);
+            $parentId = $entity->get('parentId');
+            if ($parentId !== null && isset($grouped[$parentId])) {
+                $structData->fill($grouped[$parentId]);
             }
 
             if ($association->is(Extension::class)) {
@@ -735,7 +752,7 @@ class EntityReader implements EntityReaderInterface
         if ($isInheritanceAware) {
             $parentIds = array_values(\array_filter($collection->map(static fn (Entity $entity) => $entity->get('parentId'))));
 
-            $ids = array_unique([...$ids, ...$parentIds]);
+            $ids = array_values(array_unique([...$ids, ...$parentIds]));
         }
 
         $fieldCriteria->addFilter(
@@ -839,6 +856,10 @@ class EntityReader implements EntityReaderInterface
         $referenceClass = $association->getToManyReferenceDefinition();
         /** @var EntityCollection<Entity> $collectionClass */
         $collectionClass = $referenceClass->getCollectionClass();
+
+        if ($criteria->getIds() !== []) {
+            $ids = array_values(array_intersect($ids, $criteria->getIds()));
+        }
 
         if ($ids !== []) {
             $criteria->setIds($ids);
@@ -990,6 +1011,12 @@ class EntityReader implements EntityReaderInterface
             $orderBy = ' ORDER BY ' . implode(', ', $parts);
             $query->resetOrderBy();
         }
+
+        $limitQuery = null;
+        if ($fieldCriteria->getLimit() !== null) {
+            $limitQuery = $this->buildManyToManyLimitQuery(clone $query, $root, $localColumn, $referenceColumn, $parts);
+        }
+
         // order by is handled in group_concat
         // Order of IDs in criteria will determine result order, when no order by is given
         $fieldCriteria->resetSorting();
@@ -1001,9 +1028,7 @@ class EntityReader implements EntityReaderInterface
 
         $query->addGroupBy($root . '.' . $localColumn);
 
-        if ($fieldCriteria->getLimit() !== null) {
-            $limitQuery = $this->buildManyToManyLimitQuery($association);
-
+        if ($limitQuery !== null) {
             $params = [
                 '#source_column#' => EntityDefinitionQueryHelper::escape($association->getMappingLocalColumn()),
                 '#reference_column#' => EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn()),
@@ -1022,8 +1047,6 @@ class EntityReader implements EntityReaderInterface
                 )
             );
             $query->setParameter('limit', $fieldCriteria->getLimit());
-
-            $this->connection->executeQuery('SET @n = 0; SET @c = null;');
         }
 
         $mapping = $query->executeQuery()->fetchAllKeyValue();
@@ -1040,6 +1063,10 @@ class EntityReader implements EntityReaderInterface
         $referenceClass = $association->getToManyReferenceDefinition();
         /** @var EntityCollection<Entity> $collectionClass */
         $collectionClass = $referenceClass->getCollectionClass();
+
+        if ($fieldCriteria->getIds() !== []) {
+            $ids = array_values(array_intersect($ids, $fieldCriteria->getIds()));
+        }
 
         if ($ids !== []) {
             // only read data when we have found mapped IDs
@@ -1065,7 +1092,7 @@ class EntityReader implements EntityReaderInterface
 
             $id = $struct->getUniqueIdentifier();
 
-            $parentId = $struct->has('parentId') ? $struct->get('parentId') : '';
+            $parentId = $struct->has('parentId') ? $struct->get('parentId') : null;
 
             if (\array_key_exists($struct->getUniqueIdentifier(), $mapping)) {
                 // filter mapping list of whole data array
@@ -1073,7 +1100,7 @@ class EntityReader implements EntityReaderInterface
 
                 // sort list by ids if the criteria contained a sorting
                 $structData->sortByIdArray($mapping[$id]);
-            } elseif (\array_key_exists($parentId, $mapping) && $association->is(Inherited::class) && $context->considerInheritance()) {
+            } elseif ($parentId !== null && \array_key_exists($parentId, $mapping) && $association->is(Inherited::class) && $context->considerInheritance()) {
                 // filter mapping for the inherited parent association
                 $structData = $data->getList($mapping[$parentId]);
 
@@ -1106,8 +1133,6 @@ class EntityReader implements EntityReaderInterface
         EntityCollection $collection,
         Criteria $fieldCriteria
     ): array {
-        $sortings = $fieldCriteria->getSorting();
-
         $query = new QueryBuilder($this->connection);
         $query->addState(self::TO_MANY_ASSOCIATION_LIMIT_QUERY);
 
@@ -1135,12 +1160,35 @@ class EntityReader implements EntityReaderInterface
         $primaryKeyAccessor = EntityDefinitionQueryHelper::escape($association->getReferenceDefinition()->getEntityName()) . '.id';
 
         $orderByParts = $query->getOrderByParts();
+        $scoreExpression = null;
+
+        if ($query->hasState(Criteria::SCORE_FIELD)) {
+            foreach ($query->getSelectParts() as $select) {
+                if (!str_ends_with($select, ' as ' . Criteria::SCORE_FIELD)) {
+                    continue;
+                }
+
+                $scoreExpression = substr($select, 0, -\strlen(' as ' . Criteria::SCORE_FIELD));
+
+                break;
+            }
+
+            \assert($scoreExpression !== null, 'A query with the _score state must select the _score expression.');
+        }
+
+        $windowOrderByParts = $orderByParts;
+        if ($scoreExpression !== null) {
+            $windowOrderByParts = array_map(
+                static fn (string $sorting): string => str_replace(Criteria::SCORE_FIELD, $scoreExpression, $sorting),
+                $orderByParts
+            );
+        }
 
         // Always end the window ordering with the reference primary key so ROW_NUMBER() produces a deterministic
         // total order within each partition. The criteria sortings may be absent or non-unique (e.g. sorting by a
         // shared `name`); without a unique tie-breaker the row numbering is undefined within a parent and paginated
         // reads (limit/offset) of the association can return overlapping rows across separate queries.
-        $windowOrderBy = implode(', ', [...$orderByParts, $primaryKeyAccessor]);
+        $windowOrderBy = implode(', ', [...$windowOrderByParts, $primaryKeyAccessor]);
 
         // ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...) guarantees that rows are numbered in the declared sort
         // order within each parent entity, regardless of how the database engine executes the surrounding query, which
@@ -1156,7 +1204,16 @@ class EntityReader implements EntityReaderInterface
             $primaryKeyAccessor,
         );
 
+        if ($scoreExpression !== null) {
+            $query->addSelect($scoreExpression . ' as ' . Criteria::SCORE_FIELD);
+            $query->addGroupBy($primaryKeyAccessor);
+        }
+
         foreach ($orderByParts as $i => $sorting) {
+            if ($scoreExpression !== null) {
+                $sorting = str_replace(Criteria::SCORE_FIELD, $scoreExpression, $sorting);
+            }
+
             // Strip the ASC/DESC at the end of the sort
             $query->addSelect(\sprintf('%s as sort_%d', substr((string) $sorting, 0, -4), $i));
         }
@@ -1170,8 +1227,8 @@ class EntityReader implements EntityReaderInterface
             'LOWER(HEX(child.id)) as child_id',
         );
 
-        foreach ($sortings as $i => $sorting) {
-            $wrapper->addOrderBy(\sprintf('sort_%s', $i), $sorting->getDirection());
+        foreach ($orderByParts as $i => $sorting) {
+            $wrapper->addOrderBy(\sprintf('sort_%s', $i), trim(substr((string) $sorting, -4)));
         }
 
         $wrapper->from($root, $root);
@@ -1222,7 +1279,7 @@ class EntityReader implements EntityReaderInterface
                 $grouped[$id] = [];
             }
 
-            if (empty($row['child_id'])) {
+            if ($row['child_id'] === null) {
                 continue;
             }
 
@@ -1232,32 +1289,37 @@ class EntityReader implements EntityReaderInterface
         return $grouped;
     }
 
-    private function buildManyToManyLimitQuery(ManyToManyAssociationField $association): QueryBuilder
-    {
-        $table = EntityDefinitionQueryHelper::escape($association->getMappingDefinition()->getEntityName());
+    /**
+     * @param array<string> $orderByParts
+     */
+    private function buildManyToManyLimitQuery(
+        QueryBuilder $query,
+        string $table,
+        string $sourceColumn,
+        string $referenceColumn,
+        array $orderByParts
+    ): QueryBuilder {
+        $sourceAccessor = $table . '.' . $sourceColumn;
+        $referenceAccessor = $table . '.' . $referenceColumn;
 
-        $sourceColumn = EntityDefinitionQueryHelper::escape($association->getMappingLocalColumn());
-        $referenceColumn = EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn());
+        $windowOrderBy = implode(', ', [...$orderByParts, $referenceAccessor]);
 
-        $params = [
-            '#table#' => $table,
-            '#source_column#' => $sourceColumn,
-        ];
-
-        $query = new QueryBuilder($this->connection);
         $query->select(
-            str_replace(
-                array_keys($params),
-                array_values($params),
-                '@n:=IF(@c=#table#.#source_column#, @n+1, IF(@c:=#table#.#source_column#,1,1)) as id_count'
-            ),
-            $table . '.' . $referenceColumn,
-            $table . '.' . $sourceColumn,
+            "ROW_NUMBER() OVER (PARTITION BY {$sourceAccessor} ORDER BY {$windowOrderBy}) as position",
+            $referenceAccessor,
+            $sourceAccessor,
         );
-        $query->from($table, $table);
-        $query->orderBy($table . '.' . $sourceColumn);
 
-        return $query;
+        $limitQuery = new QueryBuilder($this->connection);
+        $limitQuery->select(
+            "ROW_NUMBER() OVER (PARTITION BY ranked.{$sourceColumn} ORDER BY MIN(ranked.position)) as id_count",
+            'ranked.' . $referenceColumn,
+            'ranked.' . $sourceColumn,
+        );
+        $limitQuery->from('(' . $query . ')', 'ranked');
+        $limitQuery->groupBy('ranked.' . $sourceColumn, 'ranked.' . $referenceColumn);
+
+        return $limitQuery;
     }
 
     private function buildOneToManyPropertyAccessor(EntityDefinition $definition, OneToManyAssociationField $association): string

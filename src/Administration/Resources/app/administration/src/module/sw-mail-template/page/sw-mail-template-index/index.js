@@ -10,23 +10,15 @@ const { Mixin, Feature } = Shopware;
 export default {
     template,
 
-    inject: [
-        'acl',
-        'feature',
-    ],
+    inject: ['acl', 'feature'],
 
     mixins: [
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed.
-         */
+        // Writes the search term into the route, where the list of the open tab reads it.
         Mixin.getByName('listing'),
     ],
 
     data() {
         return {
-            /**
-             * @deprecated tag:v6.8.0 - Will be removed together with listing mixin.
-             */
             term: '',
         };
     },
@@ -79,11 +71,8 @@ export default {
             }
         },
 
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed together with listing mixin.
-         */
         getList() {
-            // Required by listing mixin
+            // Required by the listing mixin, the lists load their own data
         },
 
         onCreateMailTemplate() {

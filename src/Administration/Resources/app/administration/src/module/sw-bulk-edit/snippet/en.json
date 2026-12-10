@@ -10,7 +10,7 @@
     },
     "product": {
       "textTitle": "Bulk edit: {productTotal} product | Bulk edit: {productTotal} products",
-      "messageEmptyTitle": "No products selected for bulk edit",
+      "messageEmptyTitle": "No products selected",
       "messageEmptySubline": "Please go back and select some products",
       "alertInheritance": {
         "message": "These variants have inherited fields. The contents of inherited fields are drawn form the respective parent product. You can activate and deactivate inheritances by clicking on the chain symbol."
@@ -151,6 +151,25 @@
           "placeholderReleaseDate": "Enter release date..."
         }
       },
+      "guarantee": {
+        "cardTitle": "Guarantee (GARAN Label)",
+        "guaranteeMonths": {
+          "changeLabel": "Change: Producer guarantee duration",
+          "helpText": "Between 30 and 600 months, in steps of 6.",
+          "placeholder": "e.g. 30, 36 or 42 months..."
+        },
+        "guaranteeConfirmed": {
+          "changeLabel": "Change: Show label in Storefront",
+          "label": "Show label in Storefront",
+          "helpText": "The guarantee label is only displayed if a valid guarantee duration, a manufacturer and the manufacturer product number is set."
+        },
+        "guaranteeTermsMedia": {
+          "changeLabel": "Change: Guarantee terms (PDF)"
+        },
+        "guaranteeTermsUrl": {
+          "changeLabel": "Change: Guarantee terms URL"
+        }
+      },
       "seo": {
         "cardTitle": "SEO",
         "metaTitle": {
@@ -230,19 +249,15 @@
         "alertTitle": "The following triggers/flows might be executed:",
         "triggeredFlows": {
           "orderDeliveries": {
-            "key": "orderDeliveries",
             "label": "Delivery state changes"
           },
           "orderTransactions": {
-            "key": "orderTransactions",
             "label": "Payment state changes"
           },
           "orders": {
-            "key": "orders",
             "label": "Order state changes"
           },
           "requestedCustomerGroupId": {
-            "key": "requestedCustomerGroupId",
             "label": "Customer group registration request"
           }
         },
@@ -279,6 +294,10 @@
       "error": {
         "title": "Bulk edit - Error",
         "description": "Bulk edit finished with errors.",
+        "failedStatusChanges": "The following status change failed: | The following {count} status changes failed:",
+        "orderNotFound": "Order not found or no longer available.",
+        "orderLoadFailed": "Order could not be loaded. No status change was attempted.",
+        "transitionFailed": "Status change reported an error. Check the current order status before trying again.",
         "buttons": {
           "openLog": "Open log file"
         }
@@ -317,6 +336,11 @@
           "label": "Send: Status emails",
           "helpText": "Available only if status has been changed."
         },
+        "failedFields": {
+          "orderTransactions": "Payment status",
+          "orderDeliveries": "Delivery status",
+          "orders": "Order status"
+        },
         "documents": {
           "label": "Send: Documents",
           "helpText": "Existing documents can be sent as attachments with the status mails. The most recent document is always used. If documents are generated via this bulk edit, they are used.",
@@ -340,7 +364,9 @@
           "label": "Generate: Invoice",
           "helpText": "This action increases the value of the corresponding number range.",
           "labelDatePicker": "Date",
-          "labelTextarea": "Comment"
+          "labelTextarea": "Comment",
+          "labelFileFormats": "File formats",
+          "placeholderFileFormats": "Select file formats..."
         },
         "generateCancellationInvoice": {
           "label": "Generate: Cancellation invoice",

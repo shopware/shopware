@@ -16,20 +16,14 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'feature'],
 
     emits: ['update:value'],
 
     props: {
         // need to be "value" instead of "modelValue" because of the compat build
         value: {
-            type: [
-                String,
-                null,
-            ],
+            type: [String, null],
             required: false,
             default: null,
         },
@@ -92,7 +86,15 @@ export default {
             return this.repositoryFactory.create('media');
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the picker renders in mt-floating-ui.
+         */
         popoverConfig() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-media-field.popoverConfig is deprecated. Will be removed without replacement.',
+            );
+
             if (!this.showPicker || !this.$el) {
                 return {};
             }
@@ -223,7 +225,7 @@ export default {
         },
 
         showLabel() {
-            return !!this.label || !!this.$slots.label || !!this.$scopedSlots?.label?.();
+            return !!this.label || !!this.$slots.label;
         },
 
         onPageChange({ page, limit }) {

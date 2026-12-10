@@ -20,7 +20,7 @@ use Shopware\Core\Test\TestDefaults;
 /**
  * @internal
  */
-#[Package('fundamentals@after-sales')]
+#[Package('checkout')]
 class ProductReviewCountServiceTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -103,6 +103,7 @@ class ProductReviewCountServiceTest extends TestCase
                 'salesChannelId' => TestDefaults::SALES_CHANNEL,
                 'title' => 'foo',
                 'content' => 'bar',
+                'externalUser' => 'Test',
                 'points' => 3,
             ],
         ], Context::createDefaultContext());

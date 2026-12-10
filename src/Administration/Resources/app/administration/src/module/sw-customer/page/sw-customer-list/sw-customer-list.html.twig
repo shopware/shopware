@@ -62,13 +62,31 @@
             {% block sw_customer_list_empty_state %}
             <mt-empty-state
                 v-if="!isLoading && !total"
-                :centered="true"
+                centered
                 :icon="$route.meta.$module.icon"
-                :headline="filterCriteria.length || isValidTerm(term) ? $t('sw-empty-state.messageNoResultTitle') : $t('sw-customer.list.messageEmpty')"
-                :description="filterCriteria.length || isValidTerm(term) ? $t('sw-empty-state.messageNoResultSubline') : $t($route.meta.$module.description)"
-                :link-text="filterCriteria.length || isValidTerm(term) ? $t('sw-empty-state.messageNoResultLink') : ''"
-                :link-href="filterCriteria.length || isValidTerm(term) ? $router.resolve({ name: 'sw.profile.index.searchPreferences' }).href : ''"
-            />
+                :headline="hasActiveSearchOrFilter ? $t('sw-empty-state.messageNoResultTitle') : $t('sw-customer.list.messageEmpty')"
+                :description="hasActiveSearchOrFilter ? $t('sw-empty-state.messageNoResultSubline') : $t($route.meta.$module.description)"
+                :link-text="hasActiveSearchOrFilter ? $t('sw-empty-state.messageNoResultLink') : ''"
+                :link-href="hasActiveSearchOrFilter ? $router.resolve({ name: 'sw.profile.index.searchPreferences' }).href : ''"
+            >
+                <template
+                    v-if="!hasActiveSearchOrFilter"
+                    #button
+                >
+                    <mt-button
+                        v-tooltip="{
+                            message: $t('sw-privileges.tooltip.warning'),
+                            disabled: acl.can('customer.creator'),
+                            showOnDisabledElements: true
+                        }"
+                        variant="primary"
+                        :disabled="!acl.can('customer.creator')"
+                        @click="$router.push({ name: 'sw.customer.create' })"
+                    >
+                        {{ $t('sw-customer.list.buttonAddCustomer') }}
+                    </mt-button>
+                </template>
+            </mt-empty-state>
             {% endblock %}
 
             {% block sw_customer_list_grid %}
@@ -100,8 +118,8 @@
                     <mt-avatar
                         class="sw-customer-list__avatar"
                         :size="compact ? 's' : 'm'"
-                        :first-name="item.firstName"
-                        :last-name="item.lastName"
+                        :first-name="avatarName(item).firstName"
+                        :last-name="avatarName(item).lastName"
                     />
                 </template>
                 {% endblock %}
@@ -135,7 +153,7 @@
                         v-else
                         :to="{ name: 'sw.customer.detail', params: { id: item.id }, query: { edit: false } }"
                     >
-                        {{ item.lastName }}, {{ item.firstName }}
+                        {{ customerName(item) }}
                     </mt-link>
                     {% endblock %}
 
@@ -268,7 +286,7 @@
                     >
                         {% block sw_customer_list_delete_modal_confirm_delete_text %}
                         <p class="sw-customer-list__confirm-delete-text">
-                            {{ $t('sw-customer.list.textDeleteConfirm', { name: `${item.firstName} ${item.lastName}` }, 0) }}
+                            {{ $t('sw-customer.list.textDeleteConfirm', { name: item.displayName }, 0) }}
                         </p>
                         {% endblock %}
 
@@ -332,7 +350,7 @@
                                 target="_blank"
                                 rel="noreferrer noopener"
                             >
-                                {{ item.lastName }}, {{ item.firstName }}
+                                {{ customerName(item) }}
                             </router-link>
                         </template>
                         {% endblock %}

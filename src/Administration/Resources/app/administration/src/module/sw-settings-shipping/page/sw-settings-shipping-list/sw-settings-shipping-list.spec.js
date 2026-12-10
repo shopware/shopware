@@ -6,7 +6,7 @@ import { searchRankingPoint } from 'src/app/service/search-ranking.service';
  * @sw-package checkout
  */
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], { query = '', search = jest.fn(() => Promise.resolve([])) } = {}) {
     const shippingMethod = {};
     shippingMethod.getEntityName = () => 'shipping_method';
     shippingMethod.isNew = () => false;
@@ -20,7 +20,7 @@ async function createWrapper(privileges = []) {
                 renderStubDefaultSlot: true,
                 mocks: {
                     $route: {
-                        query: '',
+                        query,
                         meta: {
                             $module: {
                                 icon: 'regular-content',
@@ -31,9 +31,7 @@ async function createWrapper(privileges = []) {
                 provide: {
                     repositoryFactory: {
                         create: () => ({
-                            search: jest.fn(() => {
-                                return Promise.resolve([]);
-                            }),
+                            search,
                         }),
                     },
                     acl: {
@@ -79,12 +77,6 @@ async function createWrapper(privileges = []) {
 }
 
 describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
-    it('should be a vue js component', async () => {
-        const wrapper = await createWrapper();
-
-        expect(wrapper.vm).toBeTruthy();
-    });
-
     it('should have all fields disabled', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({ total: 2 });
@@ -99,9 +91,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
     });
 
     it('should have edit fields enabled', async () => {
-        const wrapper = await createWrapper([
-            'shipping.editor',
-        ]);
+        const wrapper = await createWrapper(['shipping.editor']);
         await wrapper.setData({ total: 2 });
 
         const entityListing = wrapper.find('sw-entity-listing-stub');
@@ -115,10 +105,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
     });
 
     it('should have delete fields enabled', async () => {
-        const wrapper = await createWrapper([
-            'shipping.editor',
-            'shipping.deleter',
-        ]);
+        const wrapper = await createWrapper(['shipping.editor', 'shipping.deleter']);
         await wrapper.setData({ total: 2 });
 
         const entityListing = wrapper.find('sw-entity-listing-stub');
@@ -131,11 +118,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
     });
 
     it('should have creator fields enabled', async () => {
-        const wrapper = await createWrapper([
-            'shipping.editor',
-            'shipping.deleter',
-            'shipping.creator',
-        ]);
+        const wrapper = await createWrapper(['shipping.editor', 'shipping.deleter', 'shipping.creator']);
         await wrapper.setData({ total: 2 });
 
         const entityListing = wrapper.find('sw-entity-listing-stub');
@@ -152,7 +135,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
         await wrapper.setData({
             term: 'foo',
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -172,7 +155,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
 
     it('should not get search ranking fields when term is null', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -196,7 +179,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
             term: 'foo',
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -219,7 +202,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
         await wrapper.setData({
             term: 'foo',
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.getSearchFieldsByEntity = jest.fn(() => {
             return {};
         });
@@ -232,5 +215,30 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
         expect(wrapper.vm.entitySearchable).toBe(false);
 
         wrapper.vm.searchRankingService.getSearchFieldsByEntity.mockRestore();
+    });
+
+    /**
+     * The criteria ignored the listing state, so a reload showed the first 25 shipping methods by name,
+     * whatever page, limit and sorting the URL carried.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23475
+     */
+    it('should load the page, limit and sorting from the route', async () => {
+        const search = jest.fn(() => Promise.resolve([]));
+        await createWrapper([], {
+            query: { page: '2', limit: '10', sortBy: 'position', sortDirection: 'DESC' },
+            search,
+        });
+        await flushPromises();
+
+        const [criteria] = search.mock.calls[0];
+
+        expect(criteria.parse()).toEqual(
+            expect.objectContaining({
+                page: 2,
+                limit: 10,
+                sort: [expect.objectContaining({ field: 'position', order: 'DESC' })],
+            }),
+        );
     });
 });

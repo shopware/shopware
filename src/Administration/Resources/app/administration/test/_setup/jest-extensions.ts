@@ -2,10 +2,13 @@
  * @sw-package framework
  */
 
-import normalizeFeatureFlag from '../_helper_/normalizeFeatureFlag';
+import { isSameFlag, normalizeFeatureFlag } from '../../scripts/feature-flags';
+import { toHaveTriggered } from '../_helper_/deprecations';
 
 type EachTable = Parameters<jest.It['each']>[0];
 type TestCallback = (() => unknown) | ((done: jest.DoneCallback) => unknown);
+// jest's `.each(table)(...)` types its callback for the table row args; our helpers forward a plain
+// ProvidesCallback, so the returned registrar is cast to accept it. Runtime behaviour is unchanged.
 type EachRegister = (name: string, callback: jest.ProvidesCallback, timeout?: number) => void;
 // `.each` supports both an inline table and a tagged-template call — `each`a|b`(...)` — which JS
 // invokes as (strings, ...values). Forward every argument so interpolated values are not dropped.
@@ -36,10 +39,7 @@ function withPendingFeatureFlags<T>(featureFlags: readonly string[], register: (
 /** @private */
 export function createDeprecatedTest(testFunction: jest.It): jest.It['deprecated'] {
     return (removedIn: string) => {
-        const normalizedRemovedIn = normalizeFeatureFlag(removedIn);
-        const isRemoved = getActiveFeatureFlags().some((featureFlag) => {
-            return normalizeFeatureFlag(featureFlag) === normalizedRemovedIn;
-        });
+        const isRemoved = getActiveFeatureFlags().some((featureFlag) => isSameFlag(featureFlag, removedIn));
         const register = isRemoved ? testFunction.skip : testFunction;
 
         // Applied before Jest interpolates `%s` and friends, so the suffix trails the whole title.
@@ -84,3 +84,5 @@ export function createActiveFeatureFlagsTest(testFunction: jest.It): jest.It['ac
 
 it.deprecated = createDeprecatedTest(it);
 it.activeFeatureFlags = createActiveFeatureFlagsTest(it);
+
+expect.extend({ toHaveTriggered });

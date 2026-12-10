@@ -119,22 +119,20 @@ async function createWrapper(sequence = {}) {
                 },
                 'sw-highlight-text': true,
                 'sw-select-result': {
-                    props: [
-                        'item',
-                        'index',
-                    ],
+                    props: ['item', 'index'],
                     template: `
                         <li class="sw-select-result" @click.stop="onClickResult">
                             <slot></slot>
                         </li>`,
                     methods: {
                         onClickResult() {
-                            this.$parent.$parent.$emit('item-select', this.item);
+                            Shopware.Utils.EventBus.emit('item-select', this.item);
                         },
                     },
                 },
-                'sw-popover': {
-                    template: '<div class="sw-popover"><slot></slot></div>',
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
                 'sw-context-menu-item': {
                     emits: ['click'],
@@ -182,21 +180,14 @@ async function createWrapper(sequence = {}) {
                 },
                 documentV2Service: {
                     getFileFormatSnippet: (format) => `sw-order.components.createDocumentModal.fileFormats.${format}`,
-                    getDocumentTypeSnippet: (technicalName) =>
+                    getDocumentTypeLabel: (technicalName) =>
                         `sw-order.components.createDocumentModal.documentTypes.${technicalName}`,
-                },
-                documentV2ApiService: {
-                    getAvailableTypes: () =>
+                    getAvailableDocumentTypes: () =>
                         Promise.resolve({
-                            documentTypes: {
-                                invoice: {
-                                    formats: [
-                                        'pdf',
-                                        'zugferd_xml',
-                                    ],
-                                },
-                                credit_note: { formats: ['pdf'] },
+                            invoice: {
+                                formats: ['pdf', 'zugferd_xml'],
                             },
+                            credit_note: { formats: ['pdf'] },
                         }),
                 },
             },
@@ -423,10 +414,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
             extensions: [],
             mailAware: true,
             name: 'checkout.customer.login',
-            aware: [
-                'Shopware\\Core\\Framework\\Event\\CustomerAware',
-                'Shopware\\Core\\Framework\\Event\\MailAware',
-            ],
+            aware: ['Shopware\\Core\\Framework\\Event\\CustomerAware', 'Shopware\\Core\\Framework\\Event\\MailAware'],
         };
 
         const wrapper = await createWrapper();
@@ -454,9 +442,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
             extensions: [],
             mailAware: true,
             name: 'contact_form.send',
-            aware: [
-                'Shopware\\Core\\Framework\\Event\\MailAware',
-            ],
+            aware: ['Shopware\\Core\\Framework\\Event\\MailAware'],
         };
 
         const wrapper = await createWrapper();
@@ -486,9 +472,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
             extensions: [],
             mailAware: true,
             name: 'checkout.customer.login',
-            aware: [
-                'Shopware\\Core\\Framework\\Event\\MailAware',
-            ],
+            aware: ['Shopware\\Core\\Framework\\Event\\MailAware'],
         };
 
         const wrapper = await createWrapper();
@@ -513,9 +497,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
             extensions: [],
             mailAware: true,
             name: 'newsletter.confirm',
-            aware: [
-                'Shopware\\Core\\Framework\\Event\\MailAware',
-            ],
+            aware: ['Shopware\\Core\\Framework\\Event\\MailAware'],
         };
 
         const wrapper = await createWrapper();
@@ -540,9 +522,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
             extensions: [],
             mailAware: true,
             name: 'newsletter.register',
-            aware: [
-                'Shopware\\Core\\Framework\\Event\\MailAware',
-            ],
+            aware: ['Shopware\\Core\\Framework\\Event\\MailAware'],
         };
 
         const wrapper = await createWrapper();
@@ -567,9 +547,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
             extensions: [],
             mailAware: true,
             name: 'newsletter.unsubscribe',
-            aware: [
-                'Shopware\\Core\\Framework\\Event\\MailAware',
-            ],
+            aware: ['Shopware\\Core\\Framework\\Event\\MailAware'],
         };
 
         const wrapper = await createWrapper();
@@ -668,7 +646,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
         };
         wrapper.vm.buildReplyToTooltip('foo');
 
-        expect(wrapper.vm.$t).toHaveBeenCalledWith('foo', 0, {
+        expect(wrapper.vm.$t).toHaveBeenCalledWith('foo', {
             settingsLink: 'bar',
         });
     });
@@ -830,12 +808,7 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
             const [emittedSequence] = wrapper.emitted()['process-finish'][0];
 
             expect(emittedSequence.config.documentType).toBe('invoice');
-            expect(emittedSequence.config.fileFormats).toEqual(
-                expect.arrayContaining([
-                    'pdf',
-                    'zugferd_xml',
-                ]),
-            );
+            expect(emittedSequence.config.fileFormats).toEqual(expect.arrayContaining(['pdf', 'zugferd_xml']));
             expect(emittedSequence.config).not.toHaveProperty('documentTypeIds');
         });
 

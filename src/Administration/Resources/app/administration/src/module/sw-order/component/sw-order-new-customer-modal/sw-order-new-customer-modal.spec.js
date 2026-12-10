@@ -13,7 +13,7 @@ async function createWrapper({
         customerRepositoryMock: undefined,
         languageRepositoryMock: undefined,
     },
-    featureActive = false,
+    contactPersonRequired = true,
 } = {}) {
     return mount(await wrapTestComponent('sw-order-new-customer-modal', { sync: true }), {
         global: {
@@ -26,9 +26,7 @@ async function createWrapper({
                 'sw-tabs-item': await wrapTestComponent('sw-tabs-item'),
                 'mt-tabs': {
                     name: 'mt-tabs',
-                    emits: [
-                        'new-item-active',
-                    ],
+                    emits: ['new-item-active'],
                     props: {
                         defaultItem: {
                             type: String,
@@ -120,21 +118,32 @@ async function createWrapper({
                     reverse: () => Promise.resolve(),
                 },
                 systemConfigApiService: {
-                    getValues: () => {
-                        return Promise.resolve({
-                            'core.loginRegistration.passwordMinLength': 8,
-                        });
-                    },
+                    getValues: () => Promise.resolve({ 'core.loginRegistration.passwordMinLength': 8 }),
+                },
+                companyAccountNameFieldsService: {
+                    isContactPersonRequired: () => Promise.resolve(contactPersonRequired),
                 },
                 customerValidationService: {
                     checkCustomerEmail: () => Promise.resolve(),
                 },
-                feature: {
-                    isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
-                },
             },
         },
     });
+}
+
+function customerRepositoryWith(save) {
+    return {
+        create: () => ({
+            id: '1',
+            addresses: new EntityCollection('/customer_address', 'customer_address', Context.api, null, []),
+        }),
+        save,
+    };
+}
+
+async function clickSave(wrapper) {
+    await wrapper.findByText('button', 'global.default.save').trigger('click');
+    await flushPromises();
 }
 
 describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
@@ -145,13 +154,106 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         wrapper = await createWrapper();
     });
 
-    it('should render the fallback tabs branch while the major feature flag is inactive', () => {
+    it('saves a company account without a contact person once the settings release the names', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+            contactPersonRequired: false,
+        });
+        await flushPromises();
+
+        await wrapper.setData({ customer: { accountType: 'business', company: 'Acme GmbH' } });
+        await clickSave(wrapper);
+
+        expect(save).toHaveBeenCalledTimes(1);
+
+        const [savedCustomer] = save.mock.calls[0];
+        expect(savedCustomer.firstName).toBe('');
+        expect(savedCustomer.lastName).toBe('');
+        expect(savedCustomer.addresses.first().firstName).toBe('');
+        expect(savedCustomer.addresses.first().lastName).toBe('');
+        expect(savedCustomer.addresses.first().company).toBe('Acme GmbH');
+    });
+
+    it('refuses a business customer without a contact person while the settings require one', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+        });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business', company: 'Acme GmbH', firstName: '', lastName: ' ' },
+        });
+        await clickSave(wrapper);
+
+        expect(save).not.toHaveBeenCalled();
+        expect(Shopware.Store.get('error').getApiErrorFromPath('customer', '1', ['firstName'])).toBeInstanceOf(
+            ShopwareError,
+        );
+        expect(Shopware.Store.get('error').getApiErrorFromPath('customer', '1', ['lastName'])).toBeInstanceOf(ShopwareError);
+    });
+
+    it('leaves the names alone while the settings keep the contact person', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+        });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business', company: 'Acme GmbH', firstName: 'Ada', lastName: 'Lovelace' },
+        });
+        await clickSave(wrapper);
+
+        expect(save).toHaveBeenCalledTimes(1);
+
+        const [savedCustomer] = save.mock.calls[0];
+        expect(savedCustomer.firstName).toBe('Ada');
+        expect(savedCustomer.addresses.first().firstName).toBeUndefined();
+        expect(savedCustomer.addresses.first().company).toBeUndefined();
+    });
+
+    /**
+     * Required-field warnings stayed on the order page after closing the new customer modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
+    it('should not leave any warnings behind when the modal is closed', async () => {
+        const errorStore = Shopware.Store.get('error');
+        const billingAddressMock = {
+            getEntityName: () => 'customer_address',
+            id: wrapper.vm.billingAddress.id,
+        };
+        const customerMock = {
+            getEntityName: () => 'customer',
+            id: wrapper.vm.customer.id,
+        };
+
+        wrapper.vm.createErrorMessageForCompanyField();
+        errorStore.addApiError({
+            expression: `customer.${customerMock.id}.email`,
+            error: new ShopwareError({ code: 'CONTENT__CUSTOMER_EMAIL_NOT_UNIQUE' }),
+        });
+
+        expect(errorStore.getApiError(billingAddressMock, 'company')).toBeInstanceOf(ShopwareError);
+        expect(errorStore.getApiError(customerMock, 'email')).toBeInstanceOf(ShopwareError);
+
+        wrapper.vm.onClose();
+
+        expect(errorStore.getApiError(billingAddressMock, 'company')).toBeNull();
+        expect(errorStore.getApiError(customerMock, 'email')).toBeNull();
+        expect(wrapper.emitted('close')).toBeTruthy();
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy new-customer tabs.
+    it.deprecated('v6.8.0.0')('should render the fallback tabs branch', () => {
         expect(wrapper.find('.sw-tabs').exists()).toBe(true);
         expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
     });
 
-    it('should render meteor tabs when the major feature flag is active', async () => {
-        wrapper = await createWrapper({ featureActive: true });
+    it.activeFeatureFlags(['v6.8.0.0'])('should render meteor tabs', async () => {
+        wrapper = await createWrapper();
 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
@@ -179,19 +281,19 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         expect(wrapper.find('sw-customer-address-form-stub').exists()).toBe(false);
     });
 
-    it('should switch meteor tab content when the active tab changes', async () => {
-        wrapper = await createWrapper({ featureActive: true });
+    it.activeFeatureFlags(['v6.8.0.0'])('should switch meteor tab content when the active tab changes', async () => {
+        wrapper = await createWrapper();
 
         wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'billingAddress');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('billingAddress');
         expect(wrapper.find('sw-customer-base-form-stub').exists()).toBe(false);
         expect(wrapper.find('sw-customer-address-form-stub').exists()).toBe(true);
     });
 
-    it('should pass validation errors to meteor tabs', async () => {
-        wrapper = await createWrapper({ featureActive: true });
+    it.activeFeatureFlags(['v6.8.0.0'])('should pass validation errors to meteor tabs', async () => {
+        wrapper = await createWrapper();
 
         Shopware.Store.get('error').addApiError({
             expression: 'customer.1.email',
@@ -213,7 +315,7 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
             }),
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent({ name: 'mt-tabs' }).props('items')).toEqual([
             {
@@ -234,7 +336,7 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         ]);
 
         wrapper.vm.customer.defaultShippingAddressId = 'different-shipping-address-id';
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent({ name: 'mt-tabs' }).props('items')[2]).toEqual({
             label: 'sw-order.createBase.detailsBody.labelShippingAddress',
@@ -243,7 +345,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         });
     });
 
-    it('should navigate tab correctly', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy new-customer tabs.
+    it.deprecated('v6.8.0.0')('should navigate tab correctly', async () => {
         let customerBaseForm = wrapper.find('sw-customer-base-form-stub');
         let customerAddressForm = wrapper.find('sw-customer-address-form-stub');
 
@@ -286,6 +389,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
                 password: 'shopware',
                 salesChannelId: 'a7921464677a4ef591683d144beecd24',
                 company: 'Shopware',
+                firstName: 'Ada',
+                lastName: 'Lovelace',
             },
         });
 
@@ -329,6 +434,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
                 password: 'shopware',
                 salesChannelId: 'a7921464677a4ef591683d144beecd24',
                 company: 'Shopware',
+                firstName: 'Ada',
+                lastName: 'Lovelace',
             },
         });
 
@@ -339,7 +446,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         expect(context.languageId).toEqual(Shopware.Context.api.languageId);
     });
 
-    it('should show error inside sw-tabs-item component', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy new-customer tabs.
+    it.deprecated('v6.8.0.0')('should show error inside sw-tabs-item component', async () => {
         let swDetailsTab = wrapper.findAll('.sw-tabs-item').at(0);
         let swBillingAddressTab = wrapper.findAll('.sw-tabs-item').at(1);
 

@@ -7,6 +7,8 @@ import { mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 
+const { CMS } = Shopware.Constants;
+
 const mockCategories = [
     {
         name: 'Computers',
@@ -96,9 +98,8 @@ responses.addResponse({
 });
 
 async function createWrapper(
-    layoutType = 'product_list',
+    layoutType = CMS.PAGE_TYPES.LISTING,
     systemConfigApiServiceOverrides = {},
-    { featureActive = false } = {},
     products = mockProducts,
 ) {
     const origin = {
@@ -190,14 +191,7 @@ async function createWrapper(
                         template: `
                         <div class="sw-cms-product-assignment">
                             <slot name="content"></slot>
-                            <slot
-                                name="empty-state">
-                                <img
-                                    :src="assetFilter('/administration/administration/static/img/empty-states/products-empty-state.svg')"
-                                    alt=""
-                                >
-                                <p>{{ $t('sw-cms.components.cmsLayoutAssignmentModal.products.productAssignmentEmptyStateDescription') }}</p>
-                            </slot>
+                            <slot name="empty-state"></slot>
                         </div>
                     `,
                     },
@@ -211,9 +205,6 @@ async function createWrapper(
                     'sw-inherit-wrapper': true,
                 },
                 provide: {
-                    feature: {
-                        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
-                    },
                     systemConfigApiService: {
                         getValues: jest.fn((domain, salesChannelId) => {
                             if (salesChannelId === null) {
@@ -293,7 +284,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
             },
         });
 
-        const wrapper = await createWrapper('product_detail', {}, {}, [
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL, {}, [
             {
                 id: 'variant-id',
                 parentId: 'parent-id',
@@ -307,47 +298,43 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     });
 
     it('should allow variant products in the product assignment criteria', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         expect(wrapper.vm.productCriteria.filters).toEqual([]);
     });
 
     it.each([
-        [
-            'system configuration',
-            'isLoading',
-        ],
-        [
-            'assigned products',
-            'isLoadingProducts',
-        ],
+        ['system configuration', 'isLoading'],
+        ['assigned products', 'isLoadingProducts'],
     ])('should report loading while loading %s', async (_label, loadingProperty) => {
-        const wrapper = await createWrapper('product_detail', {});
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL, {});
 
         wrapper.vm[loadingProperty] = true;
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.isModalLoading).toBe(true);
         expect(wrapper.findComponent({ name: 'sw-loader' }).exists()).toBe(true);
     });
 
-    it('should render tabs when type is shop page', async () => {
-        const wrapper = await createWrapper('page');
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    it.deprecated('v6.8.0.0')('should render tabs when type is shop page', async () => {
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
         expect(wrapper.find('.sw-cms-layout-assignment-modal__tabs').exists()).toBeTruthy();
         expect(wrapper.find('.sw-cms-layout-assignment-modal__tab-categories').exists()).toBeTruthy();
         expect(wrapper.find('.sw-cms-layout-assignment-modal__tab-shop-pages').exists()).toBeTruthy();
     });
 
-    it('should render deprecated tabs when the major feature flag is inactive', async () => {
-        const wrapper = await createWrapper('page');
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    it.deprecated('v6.8.0.0')('should render deprecated tabs', async () => {
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
         expect(wrapper.find('.sw-tabs').exists()).toBe(true);
         expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
     });
 
-    it('should render meteor tabs when the major feature flag is active', async () => {
-        const wrapper = await createWrapper('page', {}, { featureActive: true });
+    it.activeFeatureFlags(['v6.8.0.0'])('should render meteor tabs', async () => {
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
@@ -368,30 +355,29 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         expect(wrapper.find('.sw-cms-layout-assignment-modal__category-select').exists()).toBe(true);
     });
 
-    it('should provide landing page meteor tabs when the major feature flag is active', async () => {
-        const wrapper = await createWrapper('landingpage', {}, { featureActive: true });
-        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should provide enabled landing page meteor tabs without system config permission',
+        async () => {
+            const wrapper = await createWrapper(CMS.PAGE_TYPES.LANDING);
+            const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
-        expect(tabs.props('items')).toEqual([
-            {
-                label: 'sw-cms.components.cmsLayoutAssignmentModal.tabCategories',
-                name: 'categories',
-            },
-            {
-                label: 'sw-cms.components.cmsLayoutAssignmentModal.tabLandingPages',
-                name: 'landing_pages',
-                disabled: true,
-            },
-        ]);
-    });
+            expect(tabs.props('items')).toEqual([
+                {
+                    label: 'sw-cms.components.cmsLayoutAssignmentModal.tabCategories',
+                    name: 'categories',
+                },
+                {
+                    label: 'sw-cms.components.cmsLayoutAssignmentModal.tabLandingPages',
+                    name: 'landing_pages',
+                },
+            ]);
+        },
+    );
 
-    it.each([
-        'page',
-        'landingpage',
-    ])(
-        'should render a tab permission warning banner for %s meteor tabs without system config permission',
-        async (layoutType) => {
-            const wrapper = await createWrapper(layoutType, {}, { featureActive: true });
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should render a tab permission warning banner for page meteor tabs without system config permission',
+        async () => {
+            const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
             const banner = wrapper.get('.sw-cms-layout-assignment-modal__tab-permission-warning');
 
             expect(banner.text()).toBe('sw-privileges.tooltip.warning');
@@ -399,24 +385,30 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         },
     );
 
-    it.each([
-        'page',
-        'landingpage',
-    ])(
-        'should not render a tab permission warning banner for %s meteor tabs with system config permission',
-        async (layoutType) => {
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should not render a tab permission warning banner for page meteor tabs with system config permission',
+        async () => {
             global.activeAclRoles = ['system.system_config'];
 
-            const wrapper = await createWrapper(layoutType, {}, { featureActive: true });
+            const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
             expect(wrapper.find('.sw-cms-layout-assignment-modal__tab-permission-warning').exists()).toBe(false);
         },
     );
 
-    it('should switch meteor tab content when the active tab changes', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should not render a tab permission warning banner for landing page meteor tabs without system config permission',
+        async () => {
+            const wrapper = await createWrapper(CMS.PAGE_TYPES.LANDING);
+
+            expect(wrapper.find('.sw-cms-layout-assignment-modal__tab-permission-warning').exists()).toBe(false);
+        },
+    );
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should switch meteor tab content when the active tab changes', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page', {}, { featureActive: true });
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         await tabs.vm.$emit('new-item-active', 'shop_pages');
@@ -427,12 +419,27 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         expect(wrapper.find('.sw-cms-layout-assignment-modal__sales-channel-select').exists()).toBe(true);
     });
 
-    it('should disable shop pages tab with missing system config permission', async () => {
-        const wrapper = await createWrapper('page');
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    it.deprecated('v6.8.0.0')('should disable shop pages tab with missing system config permission', async () => {
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
         expect(
             wrapper.find('.sw-cms-layout-assignment-modal__tab-shop-pages').classes('sw-tabs-item--is-disabled'),
         ).toBeTruthy();
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    /**
+     * Assigning a layout to landing pages required system_config permissions.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22130
+     */
+    it.deprecated('v6.8.0.0')('should not disable landing pages tab with missing system config permission', async () => {
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.LANDING);
+
+        expect(wrapper.find('.sw-cms-layout-assignment-modal__tab-landing-pages').classes('sw-tabs-item--is-disabled')).toBe(
+            false,
+        );
     });
 
     it('should not render tabs when type is not shop page', async () => {
@@ -448,11 +455,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     it('should store previous categories on component creation', async () => {
         const wrapper = await createWrapper();
 
-        expect(wrapper.vm.previousCategoryIds).toEqual([
-            'uuid1',
-            'uuid2',
-            'uuid3',
-        ]);
+        expect(wrapper.vm.previousCategoryIds).toEqual(['uuid1', 'uuid2', 'uuid3']);
     });
 
     it('should add categories', async () => {
@@ -648,7 +651,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     it('should add shop pages', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
         await wrapper.setData({
             selectedShopPages: {
                 null: [
@@ -680,19 +683,14 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     it('should remove shop pages and save, when data can be iterated', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
         await wrapper.setData({
             selectedShopPages: {
-                null: [
-                    'core.basicInformation.contactPage',
-                ],
+                null: ['core.basicInformation.contactPage'],
                 'storefront_test-id': null,
             },
             previousShopPages: {
-                null: [
-                    'core.basicInformation.contactPage',
-                    'core.basicInformation.newsletterPage',
-                ],
+                null: ['core.basicInformation.contactPage', 'core.basicInformation.newsletterPage'],
                 'storefront_test-id': null,
             },
         });
@@ -725,14 +723,11 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         expect(wrapper.emitted('modal-close')).toStrictEqual([[true]]);
     });
 
-    const checkErrorHandlingDataProvider = [
-        'saveShopPages',
-        'loadSystemConfig',
-    ];
+    const checkErrorHandlingDataProvider = ['saveShopPages', 'loadSystemConfig'];
     it.each(checkErrorHandlingDataProvider)('should catch error, when executing %s fails', async (systemConfigFunction) => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page', {
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP, {
             batchSave: jest.fn(() => Promise.reject()),
             getValues: jest.fn(() => Promise.reject()),
         });
@@ -747,27 +742,25 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     it('should show an empty state, when product_detail page has no products', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
         await wrapper.setProps({
             products: new EntityCollection('/products', 'products', null, new Criteria(1, 25), mockProducts),
         });
         await flushPromises();
 
-        expect(wrapper.find('.sw-cms-product-assignment__empty-state').exists()).toBeTruthy();
+        expect(wrapper.find('.mt-empty-state').exists()).toBeTruthy();
     });
 
     it('should remove shop pages but discard changes', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
         await flushPromises();
 
         await wrapper.setData({
             selectedShopPages: {
-                null: [
-                    'core.basicInformation.contactPage',
-                ],
+                null: ['core.basicInformation.contactPage'],
             },
         });
 
@@ -786,10 +779,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
 
         // Expect selected shop pages to have previous value
         expect(wrapper.vm.selectedShopPages).toEqual({
-            null: [
-                'core.basicInformation.contactPage',
-                'core.basicInformation.newsletterPage',
-            ],
+            null: ['core.basicInformation.contactPage', 'core.basicInformation.newsletterPage'],
         });
 
         expect(wrapper.vm.systemConfigApiService.batchSave).toHaveBeenCalledTimes(0);
@@ -801,17 +791,18 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     it('should load system config when layout type is shop page', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
         expect(wrapper.vm.selectedShopPages.null).toEqual([
             'core.basicInformation.contactPage',
             'core.basicInformation.newsletterPage',
         ]);
     });
 
-    it('should load system config with different sales channel', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    it.deprecated('v6.8.0.0')('should load system config with different sales channel', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
         // Select shop page tab
         await wrapper.find('.sw-cms-layout-assignment-modal__tab-shop-pages').trigger('click');
@@ -824,39 +815,102 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         // Trigger sales channel select change
         await wrapper.find('.sw-cms-layout-assignment-modal__sales-channel-select').trigger('change');
 
-        expect(wrapper.vm.selectedShopPages.storefront_id).toEqual([
-            'core.basicInformation.contactPage',
-        ]);
+        expect(wrapper.vm.selectedShopPages.storefront_id).toEqual(['core.basicInformation.contactPage']);
     });
 
-    it('should load system config with different sales channel without matching shop pages', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should load system config with different sales channel', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
 
         // Select shop page tab
-        await wrapper.find('.sw-cms-layout-assignment-modal__tab-shop-pages').trigger('click');
+        await wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'shop_pages');
+        await flushPromises();
 
         // Set new sales channel id
         await wrapper.setData({
-            shopPageSalesChannelId: 'headless_id',
+            shopPageSalesChannelId: 'storefront_id',
         });
 
         // Trigger sales channel select change
         await wrapper.find('.sw-cms-layout-assignment-modal__sales-channel-select').trigger('change');
 
-        // Value should be null for inheritance switch
-        expect(wrapper.vm.selectedShopPages.headless_id).toBeNull();
+        expect(wrapper.vm.selectedShopPages.storefront_id).toEqual(['core.basicInformation.contactPage']);
     });
 
-    it('should load system config when changing sales channel', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    it.deprecated('v6.8.0.0')(
+        'should load system config with different sales channel without matching shop pages',
+        async () => {
+            global.activeAclRoles = ['system.system_config'];
+
+            const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
+
+            // Select shop page tab
+            await wrapper.find('.sw-cms-layout-assignment-modal__tab-shop-pages').trigger('click');
+
+            // Set new sales channel id
+            await wrapper.setData({
+                shopPageSalesChannelId: 'headless_id',
+            });
+
+            // Trigger sales channel select change
+            await wrapper.find('.sw-cms-layout-assignment-modal__sales-channel-select').trigger('change');
+
+            // Value should be null for inheritance switch
+            expect(wrapper.vm.selectedShopPages.headless_id).toBeNull();
+        },
+    );
+
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should load system config with different sales channel without matching shop pages',
+        async () => {
+            global.activeAclRoles = ['system.system_config'];
+
+            const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
+
+            // Select shop page tab
+            await wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'shop_pages');
+            await flushPromises();
+
+            // Set new sales channel id
+            await wrapper.setData({
+                shopPageSalesChannelId: 'headless_id',
+            });
+
+            // Trigger sales channel select change
+            await wrapper.find('.sw-cms-layout-assignment-modal__sales-channel-select').trigger('change');
+
+            // Value should be null for inheritance switch
+            expect(wrapper.vm.selectedShopPages.headless_id).toBeNull();
+        },
+    );
+
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    it.deprecated('v6.8.0.0')('should load system config when changing sales channel', async () => {
         global.activeAclRoles = ['system.system_config'];
 
-        const wrapper = await createWrapper('page');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
         const onInputSalesChannelSelectSpy = jest.spyOn(wrapper.vm, 'onInputSalesChannelSelect');
 
         // Select shop page tab
         await wrapper.find('.sw-cms-layout-assignment-modal__tab-shop-pages').trigger('click');
+
+        // Trigger sales channel select change
+        await wrapper.find('.sw-cms-layout-assignment-modal__sales-channel-select').trigger('change');
+
+        expect(onInputSalesChannelSelectSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should load system config when changing sales channel', async () => {
+        global.activeAclRoles = ['system.system_config'];
+
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.SHOP);
+        const onInputSalesChannelSelectSpy = jest.spyOn(wrapper.vm, 'onInputSalesChannelSelect');
+
+        // Select shop page tab
+        await wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'shop_pages');
+        await flushPromises();
 
         // Trigger sales channel select change
         await wrapper.find('.sw-cms-layout-assignment-modal__sales-channel-select').trigger('change');
@@ -932,25 +986,20 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     });
 
     it('should render product selection', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         expect(wrapper.find('.sw-cms-layout-assignment-modal__product-select').exists()).toBeTruthy();
     });
 
     it('should store previous products on component creation', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         expect(wrapper.vm.previousProducts).toEqual(mockProducts);
-        expect(wrapper.vm.previousProductIds).toEqual(
-            expect.arrayContaining([
-                'uuid1',
-                'uuid2',
-            ]),
-        );
+        expect(wrapper.vm.previousProductIds).toEqual(expect.arrayContaining(['uuid1', 'uuid2']));
     });
 
     it('should add products', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         await wrapper.setProps({
             page: {
@@ -980,7 +1029,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     });
 
     it('should add a product which already has a different assigned layout', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         await wrapper.setProps({
             page: {
@@ -1032,7 +1081,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     });
 
     it('should remove products and save the changes', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         await wrapper.setProps({
             page: {
@@ -1064,7 +1113,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     });
 
     it('should remove products but discard changes', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         await wrapper.setProps({
             page: {
@@ -1097,7 +1146,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     });
 
     it('should remove products but keep editing', async () => {
-        const wrapper = await createWrapper('product_detail');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.PRODUCT_DETAIL);
 
         await wrapper.setProps({
             page: {
@@ -1141,8 +1190,9 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         expect(wrapper.emitted('modal-close')).toBeUndefined();
     });
 
-    it('should render tabs when type is landing pages', async () => {
-        const wrapper = await createWrapper('landingpage');
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy layout-assignment tabs.
+    it.deprecated('v6.8.0.0')('should render tabs when type is landing pages', async () => {
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.LANDING);
 
         expect(wrapper.find('.sw-cms-layout-assignment-modal__tabs').exists()).toBeTruthy();
         expect(wrapper.find('.sw-cms-layout-assignment-modal__tab-categories').exists()).toBeTruthy();
@@ -1150,16 +1200,10 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
     });
 
     it('should store previous landing pages on component creation', async () => {
-        const wrapper = await createWrapper('landingpage');
+        const wrapper = await createWrapper(CMS.PAGE_TYPES.LANDING);
 
         expect(wrapper.vm.previousLandingPages).toEqual(mockLandingPages);
-        expect(wrapper.vm.previousLandingPageIds).toEqual(
-            expect.arrayContaining([
-                'uuidLand1',
-                'uuidLand2',
-                'uuidLand3',
-            ]),
-        );
+        expect(wrapper.vm.previousLandingPageIds).toEqual(expect.arrayContaining(['uuidLand1', 'uuidLand2', 'uuidLand3']));
     });
 
     it('should add landing pages', async () => {
@@ -1172,19 +1216,12 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         await wrapper.setProps({
             page: {
                 ...wrapper.vm.page,
-                landingPages: new EntityCollection(null, null, null, new Criteria(1, 25), [
-                    ...mockLandingPages,
-                    newPage,
-                ]),
+                landingPages: new EntityCollection(null, null, null, new Criteria(1, 25), [...mockLandingPages, newPage]),
             },
         });
 
         await wrapper.find('.sw-cms-layout-assignment-modal__action-confirm').trigger('click');
-        expect(wrapper.vm.page.landingPages).toEqual(
-            expect.arrayContaining([
-                newPage,
-            ]),
-        );
+        expect(wrapper.vm.page.landingPages).toEqual(expect.arrayContaining([newPage]));
         expect(wrapper.emitted('modal-close')).toStrictEqual([[true]]);
     });
 
@@ -1225,12 +1262,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         await wrapper.find('.sw-cms-layout-assignment-modal__action-changes-confirm').trigger('click');
         await flushPromises();
 
-        expect(wrapper.vm.page.landingPages).toEqual(
-            expect.arrayContaining([
-                newPage1,
-                newPage2,
-            ]),
-        );
+        expect(wrapper.vm.page.landingPages).toEqual(expect.arrayContaining([newPage1, newPage2]));
         expect(wrapper.emitted('modal-close')).toStrictEqual([[true]]);
     });
 
@@ -1313,10 +1345,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         await wrapper.setProps({
             page: {
                 ...wrapper.vm.page,
-                landingPages: new EntityCollection(null, null, null, new Criteria(1, 25), [
-                    page1,
-                    page2,
-                ]),
+                landingPages: new EntityCollection(null, null, null, new Criteria(1, 25), [page1, page2]),
             },
         });
 
@@ -1331,12 +1360,7 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         await wrapper.find('.sw-cms-layout-assignment-modal__action-keep-editing').trigger('click');
 
         // Verify landing pages are still the same modified landing pages
-        expect(wrapper.vm.page.landingPages).toEqual(
-            expect.arrayContaining([
-                page1,
-                page2,
-            ]),
-        );
+        expect(wrapper.vm.page.landingPages).toEqual(expect.arrayContaining([page1, page2]));
         expect(wrapper.emitted('modal-close')).toBeUndefined();
     });
 
@@ -1355,49 +1379,64 @@ describe('module/sw-cms/component/sw-cms-layout-assignment-modal', () => {
         expect(wrapper.vm.page.categories).toBe(initialCategories);
     });
 
-    it('should preserve paginated category assignments when removing a loaded category', async () => {
-        const wrapper = await createWrapper();
-        const extraCategories = Array.from({ length: 50 }, (_, index) => {
-            return {
-                id: `extra-category-${index}`,
+    /**
+     * Category assignment changes beyond the first page were lost.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18388
+     */
+    describe('paginated category assignments', () => {
+        /**
+         * Removing a category assignment beyond the paging boundary was not saved.
+         * @regression
+         */
+        it('should preserve paginated category assignments when removing a loaded category', async () => {
+            const wrapper = await createWrapper();
+            const extraCategories = Array.from({ length: 50 }, (_, index) => {
+                return {
+                    id: `extra-category-${index}`,
+                    cmsPageId: wrapper.vm.page.id,
+                };
+            });
+            const removedCategory = extraCategories.at(-1);
+
+            wrapper.vm.categoryRepository.search = jest
+                .fn()
+                .mockResolvedValueOnce(extraCategories.slice(0, 25))
+                .mockResolvedValueOnce(extraCategories.slice(25));
+
+            await wrapper.vm.onExtraCategories();
+            await wrapper.vm.onExtraCategories();
+
+            wrapper.vm.page.categories.remove(removedCategory.id);
+            wrapper.vm.onCategoryRemove(removedCategory);
+
+            expect(wrapper.vm.page.getOrigin().categories).toHaveLength(53);
+            expect(wrapper.vm.page.categories).toHaveLength(52);
+            expect(wrapper.vm.page.categories.has(removedCategory.id)).toBe(false);
+
+            await expect(wrapper.vm.validateCategories()).rejects.toBeUndefined();
+            expect(wrapper.vm.hasDeletedCategories).toBe(true);
+        });
+
+        /**
+         * Loading another page of categories re-added a removed category assignment.
+         * @regression
+         */
+        it('should not re-add a removed category when loading another category page', async () => {
+            const wrapper = await createWrapper();
+            const removedCategory = {
+                id: 'uuid3',
                 cmsPageId: wrapper.vm.page.id,
             };
+
+            wrapper.vm.page.categories.remove(removedCategory.id);
+            wrapper.vm.onCategoryRemove(removedCategory);
+            wrapper.vm.categoryRepository.search = jest.fn().mockResolvedValue([removedCategory]);
+
+            await wrapper.vm.onExtraCategories();
+
+            expect(wrapper.vm.page.categories.has(removedCategory.id)).toBe(false);
         });
-        const removedCategory = extraCategories.at(-1);
-
-        wrapper.vm.categoryRepository.search = jest
-            .fn()
-            .mockResolvedValueOnce(extraCategories.slice(0, 25))
-            .mockResolvedValueOnce(extraCategories.slice(25));
-
-        await wrapper.vm.onExtraCategories();
-        await wrapper.vm.onExtraCategories();
-
-        wrapper.vm.page.categories.remove(removedCategory.id);
-        wrapper.vm.onCategoryRemove(removedCategory);
-
-        expect(wrapper.vm.page.getOrigin().categories).toHaveLength(53);
-        expect(wrapper.vm.page.categories).toHaveLength(52);
-        expect(wrapper.vm.page.categories.has(removedCategory.id)).toBe(false);
-
-        await expect(wrapper.vm.validateCategories()).rejects.toBeUndefined();
-        expect(wrapper.vm.hasDeletedCategories).toBe(true);
-    });
-
-    it('should not re-add a removed category when loading another category page', async () => {
-        const wrapper = await createWrapper();
-        const removedCategory = {
-            id: 'uuid3',
-            cmsPageId: wrapper.vm.page.id,
-        };
-
-        wrapper.vm.page.categories.remove(removedCategory.id);
-        wrapper.vm.onCategoryRemove(removedCategory);
-        wrapper.vm.categoryRepository.search = jest.fn().mockResolvedValue([removedCategory]);
-
-        await wrapper.vm.onExtraCategories();
-
-        expect(wrapper.vm.page.categories.has(removedCategory.id)).toBe(false);
     });
 
     it('should restore the complete category baseline when discarding changes', async () => {

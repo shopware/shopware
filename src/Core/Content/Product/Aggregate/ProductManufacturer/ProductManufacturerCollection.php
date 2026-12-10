@@ -24,6 +24,13 @@ class ProductManufacturerCollection extends EntityCollection
         return $this->filter(static fn (ProductManufacturerEntity $productManufacturer) => $productManufacturer->getMediaId() === $id);
     }
 
+    public function sortByName(): self
+    {
+        $this->sortBy(static fn (ProductManufacturerEntity $manufacturer): string => mb_strtolower($manufacturer->getTranslated()['name'] ?? '', 'UTF-8'));
+
+        return $this;
+    }
+
     public function getApiAlias(): string
     {
         return 'product_manufacturer_collection';

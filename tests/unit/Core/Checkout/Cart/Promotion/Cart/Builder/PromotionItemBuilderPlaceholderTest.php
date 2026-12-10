@@ -10,12 +10,16 @@ use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
+ *
+ * @deprecated tag:v6.8.0 - Will be removed together with PromotionItemBuilder::buildPlaceholderItem, covered by PromotionLineItemFactoryTest
  */
 #[Package('checkout')]
 #[CoversClass(PromotionItemBuilder::class)]
+#[DisabledFeatures(['v6.8.0.0'])]
 class PromotionItemBuilderPlaceholderTest extends TestCase
 {
     /**
@@ -62,6 +66,17 @@ class PromotionItemBuilderPlaceholderTest extends TestCase
 
         $item = $builder->buildPlaceholderItem('CODE-123');
 
+        static::assertSame('CODE-123', $item->getReferencedId());
+    }
+
+    #[Group('promotions')]
+    public function testCodeValueInReferenceIdIsTrimmed(): void
+    {
+        $builder = new PromotionItemBuilder();
+
+        $item = $builder->buildPlaceholderItem("\u{00a0}CODE-123 \t");
+
+        static::assertSame(Uuid::fromStringToHex('promotion-CODE-123'), $item->getId());
         static::assertSame('CODE-123', $item->getReferencedId());
     }
 

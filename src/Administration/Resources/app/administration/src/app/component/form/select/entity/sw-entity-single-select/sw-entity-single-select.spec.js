@@ -1,4 +1,4 @@
-/* eslint-disable sw-test-rules/test-file-max-lines-warning */
+/* eslint-disable sw-test-rules/test-file-max-lines-warning, sw-test-rules/test-file-max-lines-error */
 
 /**
  * @sw-package framework
@@ -51,6 +51,20 @@ const propertyFixture = [
     },
 ];
 
+const categoryFixture = [
+    {
+        id: 'ae12b3c2-8236-4eb2-84a1-b933863a7906',
+        name: 'Jackets',
+        breadcrumb: ['Ladies', 'Jackets'],
+    },
+    {
+        id: 'ae12b3c2-8236-4eb2-84a1-b933863a7907',
+        name: 'Jacken',
+        breadcrumb: null,
+        translated: { breadcrumb: ['Gents', 'Jackets'] },
+    },
+];
+
 function getCollection() {
     return new EntityCollection(
         '/test-entity',
@@ -71,6 +85,18 @@ function getPropertyCollection() {
         { isShopwareContext: true },
         propertyFixture,
         propertyFixture.length,
+        null,
+    );
+}
+
+function getCategoryCollection() {
+    return new EntityCollection(
+        '/category',
+        'category',
+        null,
+        { isShopwareContext: true },
+        categoryFixture,
+        categoryFixture.length,
         null,
     );
 }
@@ -103,8 +129,9 @@ async function createEntitySingleSelect(
                 'sw-help-text': true,
                 'mt-loader': true,
                 'sw-loader-deprecated': true,
-                'sw-popover': {
-                    template: '<div><slot></slot></div>',
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
             },
             provide: {
@@ -140,6 +167,11 @@ async function createEntitySingleSelect(
 }
 
 describe('components/sw-entity-single-select', () => {
+    /**
+     * Exact total counts made entity selects time out on large product sets.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12922
+     */
     it('should disable exact count mode per default', async () => {
         const swEntitySingleSelect = await createEntitySingleSelect();
         await flushPromises();
@@ -159,10 +191,7 @@ describe('components/sw-entity-single-select', () => {
             props: {
                 value: 'selected-id',
                 entity: 'test',
-                cacheKey: [
-                    'shared-data',
-                    'test-entities',
-                ],
+                cacheKey: ['shared-data', 'test-entities'],
                 cacheTtl: 1000,
             },
             global: {
@@ -191,11 +220,7 @@ describe('components/sw-entity-single-select', () => {
             expect.any(Object),
             expect.any(Object),
             expect.objectContaining({
-                cacheKey: expect.arrayContaining([
-                    'shared-data',
-                    'test-entities',
-                    'search',
-                ]),
+                cacheKey: expect.arrayContaining(['shared-data', 'test-entities', 'search']),
                 ttl: 1000,
             }),
         );
@@ -237,6 +262,34 @@ describe('components/sw-entity-single-select', () => {
         const { singleSelection } = swEntitySingleSelect.vm;
 
         expect(singleSelection).toBeNull();
+    });
+
+    /**
+     * A disabled select nulled an unresolved value, so every following order save failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20030
+     */
+    it('does not clear an unresolved selection when disabled', async () => {
+        const repository = {
+            get: jest.fn().mockResolvedValue(null),
+        };
+        const wrapper = await createEntitySingleSelect({
+            props: {
+                value: 'unresolved-id',
+                disabled: true,
+            },
+            global: {
+                provide: {
+                    repositoryFactory: {
+                        create: () => repository,
+                    },
+                },
+            },
+        });
+        await flushPromises();
+
+        expect(repository.get).toHaveBeenCalledWith('unresolved-id', expect.any(Object), expect.any(Object), undefined);
+        expect(wrapper.emitted('update:value')).toBeUndefined();
     });
 
     it('should have disabled state results according to function', async () => {
@@ -423,8 +476,6 @@ describe('components/sw-entity-single-select', () => {
         });
         await flushPromises();
 
-        await swEntitySingleSelect.vm.$nextTick();
-
         const { singleSelection } = swEntitySingleSelect.vm;
 
         expect(singleSelection).not.toBeNull();
@@ -454,7 +505,7 @@ describe('components/sw-entity-single-select', () => {
         await flushPromises();
 
         swEntitySingleSelect.vm.loadData();
-        await swEntitySingleSelect.vm.$nextTick();
+        await flushPromises();
 
         const { resultCollection } = swEntitySingleSelect.vm;
 
@@ -608,17 +659,14 @@ describe('components/sw-entity-single-select', () => {
         await flushPromises();
 
         swEntitySingleSelect.vm.loadData();
-        await swEntitySingleSelect.vm.$nextTick();
-        await swEntitySingleSelect.vm.$nextTick();
+        await flushPromises();
 
         await swEntitySingleSelect.find('.sw-select__selection').trigger('click');
         await swEntitySingleSelect.find('input').setValue('first');
         await swEntitySingleSelect.find('input').trigger('change');
-        await swEntitySingleSelect.vm.$nextTick();
+        await flushPromises();
 
-        expect(swEntitySingleSelect.emitted('search-term-change')[0]).toEqual([
-            'first',
-        ]);
+        expect(swEntitySingleSelect.emitted('search-term-change')[0]).toEqual(['first']);
     });
 
     it('should not display variations', async () => {
@@ -653,21 +701,21 @@ describe('components/sw-entity-single-select', () => {
 
         await swEntitySingleSelect.vm.loadSelected();
 
-        await swEntitySingleSelect.vm.$nextTick(() => {
-            const productVariantInfo = swEntitySingleSelect.find('.sw-product-variant-info');
+        await flushPromises();
 
-            expect(productVariantInfo.exists()).toBeTruthy();
+        const productVariantInfo = swEntitySingleSelect.find('.sw-product-variant-info');
 
-            expect(productVariantInfo.find('.sw-product-variant-info__product-name').text()).toEqual(fixture[0].name);
+        expect(productVariantInfo.exists()).toBeTruthy();
 
-            expect(productVariantInfo.find('.sw-product-variant-info__specification').text()).toContain(
-                fixture[0].variation[0].group,
-            );
+        expect(productVariantInfo.find('.sw-product-variant-info__product-name').text()).toEqual(fixture[0].name);
 
-            expect(productVariantInfo.find('.sw-product-variant-info__specification').text()).toContain(
-                fixture[0].variation[0].option,
-            );
-        });
+        expect(productVariantInfo.find('.sw-product-variant-info__specification').text()).toContain(
+            fixture[0].variation[0].group,
+        );
+
+        expect(productVariantInfo.find('.sw-product-variant-info__specification').text()).toContain(
+            fixture[0].variation[0].option,
+        );
     });
 
     it('should display label provided by callback', async () => {
@@ -692,11 +740,10 @@ describe('components/sw-entity-single-select', () => {
         });
         await flushPromises();
 
-        await swEntitySingleSelect.vm.$nextTick();
         expect(swEntitySingleSelect.find('.sw-entity-single-select__selection-text').text()).toBe('test');
 
         await swEntitySingleSelect.find('input').trigger('click');
-        await swEntitySingleSelect.vm.$nextTick();
+        await flushPromises();
 
         expect(swEntitySingleSelect.find('input').element.value).toBe('test');
         expect(swEntitySingleSelect.find('.sw-select-result__result-item-text').text()).toBe('test');
@@ -806,6 +853,48 @@ describe('components/sw-entity-single-select', () => {
         expect(firstListEntry.find('.sw-select-result__result-item-description').text()).toBe('example');
     });
 
+    it.each([
+        ['no description property', {}, ['', '']],
+        [
+            'the formatted description property with translated fallback',
+            { descriptionProperty: 'breadcrumb', descriptionFormatter: 'breadcrumb' },
+            ['Ladies / Jackets', 'Gents / Jackets'],
+        ],
+        [
+            'the formatter arguments',
+            { descriptionProperty: 'breadcrumb', descriptionFormatter: 'breadcrumb', descriptionFormatterArgs: [' > '] },
+            ['Ladies > Jackets', 'Gents > Jackets'],
+        ],
+    ])('should render result descriptions using %s', async (_, props, expected) => {
+        const wrapper = await createEntitySingleSelect({
+            props: {
+                value: null,
+                entity: 'category',
+                ...props,
+            },
+            global: {
+                provide: {
+                    repositoryFactory: {
+                        create: () => ({
+                            search: () => Promise.resolve(getCategoryCollection()),
+                        }),
+                    },
+                },
+            },
+        });
+        await flushPromises();
+
+        await wrapper.find('.sw-select__selection').trigger('click');
+        await wrapper.find('input').trigger('change');
+        await flushPromises();
+
+        const descriptions = wrapper
+            .findAll('.sw-select-result-list__item-list li .sw-select-result__result-item-description')
+            .map((description) => description.text());
+
+        expect(descriptions).toEqual(expected);
+    });
+
     it('should recognize non-existing entity and offer entity creation', async () => {
         const nonExistingEntityMock = new EntityCollection('', '', Shopware.Context.api, null, [], 0);
 
@@ -849,8 +938,9 @@ describe('components/sw-entity-single-select', () => {
                     'sw-inheritance-switch': true,
                     'sw-ai-copilot-badge': true,
                     'sw-help-text': true,
-                    'sw-popover': {
-                        template: '<div><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                 },
                 provide: {
@@ -869,6 +959,7 @@ describe('components/sw-entity-single-select', () => {
 
                                 return Promise.resolve(new EntityCollection('', '', Shopware.Context.api, null, [], 0));
                             },
+                            searchIds: () => Promise.resolve({ total: 0, data: [] }),
                             get: () =>
                                 Promise.resolve({
                                     id: 'manufacturerId',

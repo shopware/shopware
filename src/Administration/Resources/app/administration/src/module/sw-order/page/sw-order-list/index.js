@@ -1,5 +1,6 @@
 import template from './sw-order-list.html.twig';
 import './sw-order-list.scss';
+import { deprecatedComputed, deprecatedMethods } from './deprecated-members';
 
 /**
  * @sw-package checkout
@@ -20,14 +21,12 @@ export default {
         'feature',
     ],
 
-    mixins: [
-        Mixin.getByName('listing'),
-    ],
+    mixins: [Mixin.getByName('listing')],
 
     data() {
         return {
             orders: [],
-            sortBy: 'orderDateTime',
+            sortBy: 'autoIncrement',
             sortDirection: 'DESC',
             isLoading: false,
             /**
@@ -54,7 +53,6 @@ export default {
                 'billing-country-filter',
                 'customer-group-filter',
                 'shipping-country-filter',
-                'customer-group-filter',
                 'tag-filter',
                 'line-item-filter',
             ],
@@ -72,6 +70,12 @@ export default {
     },
 
     computed: {
+        ...deprecatedComputed,
+
+        hasActiveSearchOrFilter() {
+            return this.activeFilterNumber > 0 || this.isValidTerm(this.term);
+        },
+
         orderRepository() {
             return this.repositoryFactory.create('order');
         },
@@ -120,7 +124,9 @@ export default {
                     .getAssociation('deliveries')
                     .addAssociation('stateMachineState')
                     .addAssociation('shippingOrderAddress')
-                    .addAssociation('shippingMethod');
+                    .addAssociation('shippingMethod')
+                    .addSorting(Criteria.sort('shippingCosts.unitPrice', 'DESC'))
+                    .addSorting(Criteria.sort('id', 'ASC'));
             }
 
             return criteria;
@@ -129,19 +135,6 @@ export default {
         salesChannelCriteria() {
             const criteria = new Criteria(1, 25);
             criteria.addSorting(Criteria.sort('name'));
-
-            return criteria;
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - will be removed without replacement
-         */
-        filterSelectCriteria() {
-            const criteria = new Criteria(1, 1);
-
-            criteria.addAggregation(Criteria.terms('affiliateCodes', 'affiliateCode', null, null, null));
-            criteria.addAggregation(Criteria.terms('campaignCodes', 'campaignCode', null, null, null));
-            criteria.addAggregation(Criteria.terms('promotionCodes', 'lineItems.payload.code', null, null, null));
 
             return criteria;
         },
@@ -235,6 +228,7 @@ export default {
                     placeholder: this.$t('sw-order.filters.promotionCodeFilter.placeholder'),
                     valueProperty: 'key',
                     labelProperty: 'key',
+                    additionalFilters: [Criteria.equals('lineItems.type', 'promotion')],
                 },
                 'document-filter': {
                     property: 'documents',
@@ -293,13 +287,6 @@ export default {
             return Shopware.Filter.getByName('currency');
         },
 
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
-         */
-        dateFilter() {
-            return Shopware.Filter.getByName('date');
-        },
-
         assetFilter() {
             return Shopware.Filter.getByName('asset');
         },
@@ -318,20 +305,9 @@ export default {
     },
 
     methods: {
-        createdComponent() {},
+        ...deprecatedMethods,
 
-        /**
-         * @deprecated tag:v6.8.0 - will be removed, use order.primaryOrderDelivery instead
-         */
-        deliveryTooltip(deliveries) {
-            return deliveries
-                .map((delivery) => {
-                    return `${delivery.shippingOrderAddress.street},
-                        ${delivery.shippingOrderAddress.zipcode}
-                        ${delivery.shippingOrderAddress.city}`;
-                })
-                .join('<hr style="margin: 8px 0">');
-        },
+        createdComponent() {},
 
         onEdit(order) {
             if (order?.id) {
@@ -387,15 +363,6 @@ export default {
             }
         },
 
-        /**
-         * @deprecated tag:v6.8.0 - will be removed, use order.billingAddress instead
-         */
-        getBillingAddress(order) {
-            return order.addresses.find((address) => {
-                return address.id === order.billingAddressId;
-            });
-        },
-
         disableDeletion(order) {
             if (!this.acl.can('order.deleter')) {
                 return true;
@@ -421,7 +388,7 @@ export default {
                 },
                 {
                     property: 'orderCustomer.firstName',
-                    dataIndex: 'orderCustomer.lastName,orderCustomer.firstName',
+                    dataIndex: 'orderCustomer.lastName,orderCustomer.firstName,orderCustomer.company',
                     label: 'sw-order.list.columnCustomerName',
                     allowResize: true,
                 },
@@ -493,15 +460,73 @@ export default {
         },
 
         getVariantFromPaymentState(order) {
-            const technicalName = this.getTransactionState(order)?.technicalName;
+            // @deprecated tag:v6.8.0 - Will be removed with `getTransactionState`, every order has a primaryOrderTransaction in 6.8
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                const deprecatedState = Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order));
+
+                return this.stateStyleDataProviderService.getStyle('order_transaction.state', deprecatedState?.technicalName)
+                    .colorCode;
+            }
+
+            const technicalName = order.primaryOrderTransaction?.stateMachineState?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_transaction.state', technicalName).colorCode;
         },
 
         getVariantFromDeliveryState(order) {
-            const technicalName = this.getDeliveryState(order)?.technicalName;
+            // @deprecated tag:v6.8.0 - Will be removed with `getDeliveryState`, every order has a primaryOrderDelivery in 6.8
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                const deprecatedState = Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryState(order));
+
+                return this.stateStyleDataProviderService.getStyle('order_delivery.state', deprecatedState?.technicalName)
+                    .colorCode;
+            }
+
+            const technicalName = order.primaryOrderDelivery?.stateMachineState?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_delivery.state', technicalName).colorCode;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getDeliveryAddress`
+         *
+         * Calls `getDeliveryAddress` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedGetDeliveryAddress(order) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryAddress(order));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getDeliveryState`
+         *
+         * Calls `getDeliveryState` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedGetDeliveryState(order) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryState(order));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getTransactionState`
+         *
+         * Calls `getTransactionState` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedGetTransactionState(order) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order));
+        },
+
+        /**
+         * Applies the filter panel's criteria through the listing mixin.
+         * Declared on the page so an override can reach it with `this.$super('updateCriteria')`,
+         * which does not resolve methods that only a mixin provides.
+         */
+        updateCriteria(criteria) {
+            return Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
         },
 
         onDelete(id) {
@@ -521,14 +546,6 @@ export default {
             });
         },
 
-        /**
-         * @deprecated tag:v6.8.0 - Use listing mixin implementation directly
-         */
-        updateCriteria(criteria) {
-            // Delegate to listing mixin implementation
-            return Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
-        },
-
         getStatusCriteria(value) {
             const criteria = new Criteria(1, 25);
 
@@ -542,7 +559,7 @@ export default {
 
             const ordersExcludeDelivery = Object.values(this.$refs.orderGrid.selection).filter((order) => {
                 if (!Shopware.Feature.isActive('v6.8.0.0')) {
-                    return !this.getDelivery(order);
+                    return Shopware.Feature.silence('V6_8_0_0', () => !this.getDelivery(order));
                 }
                 return !order.primaryOrderDelivery;
             });
@@ -554,65 +571,6 @@ export default {
                     excludeDelivery,
                 },
             });
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - will be removed, use order.primaryOrderTransaction instead
-         */
-        transaction(order) {
-            if (!Shopware.Feature.isActive('v6.8.0.0')) {
-                if (order.primaryOrderTransaction) {
-                    return order.primaryOrderTransaction;
-                }
-
-                const transactions = order.transactions ?? [];
-                for (let i = 0; i < transactions.length; i += 1) {
-                    if (
-                        ![
-                            'cancelled',
-                            'failed',
-                        ].includes(transactions[i].stateMachineState?.technicalName)
-                    ) {
-                        return transactions[i];
-                    }
-                }
-
-                return transactions.last?.() ?? transactions[transactions.length - 1] ?? null;
-            }
-
-            return order.primaryOrderTransaction ?? null;
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - will be removed, use order.primaryOrderDelivery instead
-         */
-        getDelivery(order) {
-            if (!Shopware.Feature.isActive('v6.8.0.0')) {
-                return order.primaryOrderDelivery ?? order.deliveries?.[0] ?? null;
-            }
-
-            return order.primaryOrderDelivery ?? null;
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - will be removed, use order.primaryOrderDelivery.shippingOrderAddress instead
-         */
-        getDeliveryAddress(order) {
-            return this.getDelivery(order)?.shippingOrderAddress ?? null;
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - will be removed, use order.primaryOrderDelivery.stateMachineState instead
-         */
-        getDeliveryState(order) {
-            return this.getDelivery(order)?.stateMachineState ?? null;
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - will be removed, use order.primaryOrderTransaction.stateMachineState instead
-         */
-        getTransactionState(order) {
-            return this.transaction(order)?.stateMachineState ?? null;
         },
     },
 };

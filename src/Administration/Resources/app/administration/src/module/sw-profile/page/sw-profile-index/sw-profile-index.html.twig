@@ -42,7 +42,10 @@
                 {% endblock %}
             </template>
 
-            <template v-else>
+            <sw-silence-deprecations
+                v-else
+                flag="V6_9_0_0"
+            >
                 <sw-tabs
                     position-identifier="sw-profile-index"
                 >
@@ -71,7 +74,7 @@
                         {{ $t('sw-profile.tabPrivacyPreferences.title') }}
                     </sw-tabs-item>
                 </sw-tabs>
-            </template>
+            </sw-silence-deprecations>
             {% endblock %}
 
             {% block sw_profile_index_router_view %}
@@ -97,9 +100,13 @@
                             languageId,
                             isDisabled,
                             userRepository,
+                            userTheme,
+                            userModuleIconColors,
                         }"
                         @new-password-change="onChangeNewPassword"
                         @new-password-confirm-change="onChangeNewPasswordConfirm"
+                        @user-theme-change="onChangeUserTheme"
+                        @user-module-icon-colors-change="onChangeUserModuleIconColors"
                         @media-upload="setMediaItem"
                         @media-remove="onUnlinkAvatar"
                         @media-open="openMediaModal"
@@ -109,13 +116,7 @@
             {% endblock %}
         </sw-card-view>
 
-        {% block sw_profile_index_content_confirm_password_modal %}
-        <sw-verify-user-modal
-            v-if="confirmPasswordModal"
-            @verified="onVerifyPasswordFinished"
-            @close="onCloseConfirmPasswordModal"
-        />
-        {% endblock %}
+        {% block sw_profile_index_content_confirm_password_modal %}{% endblock %}
 
         {% block sw_profile_index_media_upload_actions_media_modal %}
         <sw-media-modal-v2

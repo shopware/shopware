@@ -4,9 +4,11 @@ namespace Shopware\Tests\Unit\Core\Framework\Demodata\Faker;
 
 use Faker\Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Demodata\Faker\Commerce;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\CustomField\CustomFieldService;
 
 /**
  * @internal
@@ -15,18 +17,12 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(Commerce::class)]
 class CommerceTest extends TestCase
 {
-    public function testCustomFieldSet(): void
+    #[TestDox('customFieldSet() returns a valid custom field name')]
+    public function testCustomFieldSetIsAValidCustomFieldName(): void
     {
-        $commerce = new Commerce(Factory::create());
+        $setName = (new Commerce(Factory::create()))->customFieldSet();
 
-        $productNameProperty = new \ReflectionProperty(Commerce::class, 'productName');
-        $originalProductName = $productNameProperty->getValue($commerce);
-        $productNameProperty->setValue($commerce, ['adjective' => ['Test Product Name']]);
-
-        $setName = $commerce->customFieldSet();
-        $productNameProperty->setValue($commerce, $originalProductName);
-
-        static::assertStringNotContainsString(' ', $setName);
-        static::assertStringContainsString('Test_Product_Name', $setName);
+        // the demo data generator prefixes its custom field names with the set name
+        static::assertMatchesRegularExpression(CustomFieldService::CUSTOM_FIELD_NAME_PATTERN, $setName);
     }
 }

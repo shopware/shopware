@@ -1,5 +1,6 @@
-import { mount } from '@vue/test-utils';
-import { MtCheckbox, MtSwitch } from '@shopware-ag/meteor-component-library';
+import { config, mount } from '@vue/test-utils';
+import ShopwareError from 'src/core/data/ShopwareError';
+import { deprecations } from 'test/_helper_/deprecations';
 import { COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY } from './index';
 
 /**
@@ -7,7 +8,7 @@ import { COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY } from './index';
  */
 const documentBaseConfigRepositoryMock = {
     create: () => {
-        return Promise.resolve({});
+        return {};
     },
     get: (id) => {
         const salesChannels = new Shopware.Data.EntityCollection('source', 'entity', Shopware.Context.api);
@@ -53,10 +54,7 @@ const documentBaseConfigRepositoryMock = {
                 id: id,
                 documentTypeId: 'documentTypeId',
                 config: {
-                    fileTypes: [
-                        'pdf',
-                        'html',
-                    ],
+                    fileTypes: ['pdf', 'html'],
                 },
             });
         }
@@ -75,7 +73,7 @@ const documentBaseConfigRepositoryMock = {
                 documentTypeId: 'documentTypeId1',
                 config: {},
                 documentType: { id: 'documentTypeId1', technicalName: 'invoice' },
-                filenameInfixes: {},
+                filenameInfixes: null,
             });
         }
 
@@ -83,9 +81,7 @@ const documentBaseConfigRepositoryMock = {
             id: id,
             documentTypeId: 'documentTypeId',
             config: {
-                fileTypes: [
-                    'pdf',
-                ],
+                fileTypes: ['pdf'],
             },
         });
     },
@@ -118,25 +114,20 @@ const documentBaseConfigSalesChannelsRepositoryMock = {
     },
 };
 
-const documentV2ApiServiceMock = {
-    getAvailableTypes: jest.fn(() =>
+const documentV2ServiceMock = {
+    getFileFormatSnippet: jest.fn((format) => `sw-order.components.createDocumentModal.fileFormats.${format}`),
+    getAvailableDocumentTypes: jest.fn(() =>
         Promise.resolve({
-            documentTypes: {
-                invoice: {
-                    formats: [
-                        'html',
-                        'pdf',
-                        'zugferd_xml',
-                        'zugferd_embedded_pdf',
-                    ],
-                },
+            invoice: {
+                formats: [
+                    'html',
+                    'pdf',
+                    'zugferd_xml',
+                    'zugferd_embedded_pdf',
+                ],
             },
         }),
     ),
-};
-
-const documentV2ServiceMock = {
-    getFileFormatSnippet: jest.fn((format) => `sw-order.components.createDocumentModal.fileFormats.${format}`),
 };
 
 const repositoryMockFactory = (entity) => {
@@ -178,54 +169,7 @@ const createWrapper = async (customOptions, privileges = [], isDocumentGeneratio
                     </div>
                 `,
                     },
-                    'sw-entity-single-select': true,
-                    'sw-card-view': true,
-                    'sw-container': true,
-                    'sw-form-field-renderer': {
-                        template: `
-                            <div :id="name">
-                                <span
-                                    v-if="error"
-                                    class="sw-form-field-renderer__error"
-                                >
-                                    {{ error.detail }}
-                                </span>
-                            </div>
-                        `,
-                        props: {
-                            name: {
-                                type: String,
-                                required: true,
-                            },
-                            error: {
-                                type: Object,
-                                required: false,
-                                default: null,
-                            },
-                        },
-                    },
-                    'mt-checkbox': MtCheckbox,
-                    'mt-banner': true,
-                    'sw-media-compact-upload-v2': {
-                        template: '<div id="sw-media-compact-upload"/>',
-                        props: [
-                            'source',
-                            'disabled',
-                        ],
-                    },
-                    'mt-switch': MtSwitch,
-                    'sw-multi-select': {
-                        template: '<div id="documentSalesChannel" @click="$emit(\'click\')"/>',
-                        props: ['disabled'],
-                    },
-                    'sw-skeleton': true,
-                    'sw-select-result': true,
-                    'sw-highlight-text': true,
-                    'sw-custom-field-set-renderer': true,
-                    'sw-help-text': {
-                        template: '<span class="sw-help-text"></span>',
-                        props: ['text'],
-                    },
+                    'sw-form-field-renderer': await wrapTestComponent('sw-form-field-renderer'),
                 },
                 provide: {
                     repositoryFactory: {
@@ -241,7 +185,6 @@ const createWrapper = async (customOptions, privileges = [], isDocumentGeneratio
                         getCustomFieldSets: () => Promise.resolve([]),
                     },
                     documentV2Service: documentV2ServiceMock,
-                    documentV2ApiService: documentV2ApiServiceMock,
                 },
             },
             ...customOptions,
@@ -254,8 +197,9 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         documentBaseConfigSalesChannelsRepositoryMock.counter = 1;
         documentBaseConfigRepositoryMock.save.mockReset();
         documentBaseConfigRepositoryMock.save.mockResolvedValue();
-        documentV2ApiServiceMock.getAvailableTypes.mockClear();
+        documentV2ServiceMock.getAvailableDocumentTypes.mockClear();
         localStorage.removeItem(COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY);
+        Shopware.Store.get('error').resetApiErrors();
     });
 
     it('should create an array with sales channel ids from the document config sales channels association', async () => {
@@ -264,9 +208,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         });
         await flushPromises();
 
-        expect([...wrapper.vm.documentConfigSalesChannels]).toEqual([
-            'salesChannelId1',
-        ]);
+        expect([...wrapper.vm.documentConfigSalesChannels]).toEqual(['salesChannelId1']);
     });
 
     it('should create an entity collection with document config sales channels associations', async () => {
@@ -324,9 +266,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         });
         await flushPromises();
 
-        expect([...wrapper.vm.documentConfigSalesChannels]).toEqual([
-            'salesChannelId1',
-        ]);
+        expect([...wrapper.vm.documentConfigSalesChannels]).toEqual(['salesChannelId1']);
 
         wrapper.vm.onChangeType({ id: 'documentTypeId2' });
 
@@ -357,8 +297,8 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         await flushPromises();
 
         expect(wrapper.find('.sw-settings-document-detail__save-action').attributes().disabled).toBeUndefined();
-        expect(wrapper.findAllComponents('.sw-field').every((field) => !field.props().disabled)).toBe(true);
-        expect(wrapper.findComponent('#documentSalesChannel').props().disabled).toBe(false);
+        expect(wrapper.findAll('.mt-field').every((field) => !field.classes('is--disabled'))).toBe(true);
+        expect(wrapper.find('#documentSalesChannel').attributes('disabled')).toBe('false');
     });
 
     it('should not be able to edit', async () => {
@@ -370,8 +310,8 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         await flushPromises();
 
         expect(wrapper.find('.sw-settings-document-detail__save-action').attributes().disabled).toBeDefined();
-        expect(wrapper.findAllComponents('.sw-field').every((field) => field.props().disabled)).toBe(true);
-        expect(wrapper.findComponent('#documentSalesChannel').props().disabled).toBe(true);
+        expect(wrapper.findAll('.mt-field').every((field) => field.classes('is--disabled'))).toBe(true);
+        expect(wrapper.find('#documentSalesChannel').attributes('disabled')).toBe('true');
     });
 
     it('should create an invoice document with countries note delivery', async () => {
@@ -468,15 +408,25 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        expect(wrapper.find('#paymentDueDate .sw-form-field-renderer__error').exists()).toBe(false);
+        expect(
+            wrapper
+                .findAll('.mt-field')
+                .filter((field) => field.find('#paymentDueDate').exists())[0]
+                .find('.mt-field__error')
+                .exists(),
+        ).toBe(false);
 
         await wrapper.get('.sw-settings-document-detail__save-action').trigger('click');
         await flushPromises();
 
         expect(documentBaseConfigRepositoryMock.save).toHaveBeenCalledTimes(1);
-        expect(wrapper.get('#paymentDueDate .sw-form-field-renderer__error').text()).toBe(
-            'sw-settings-document.errors.invalidDueDateFormat',
-        );
+        expect(
+            wrapper
+                .findAll('.mt-field')
+                .filter((field) => field.find('#paymentDueDate').exists())[0]
+                .find('.mt-field__error')
+                .text(),
+        ).toBe('sw-settings-document.errors.invalidDueDateFormat');
     });
 
     it('should render the company settings layout without feature flag', async () => {
@@ -492,6 +442,29 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         expect(wrapper.find('.sw-settings-document-detail__company_card_display_return').exists()).toBe(true);
     });
 
+    /**
+     * The document company logo upload never finished and stored no logo.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20870
+     */
+    it('should upload the company logo right away and assign it', async () => {
+        const wrapper = await createWrapper({
+            props: { documentConfigId: 'documentConfigWithDocumentType' },
+        });
+        await flushPromises();
+
+        const upload = wrapper.get('.sw-settings-document-detail__company_card_media');
+        const listener = wrapper.get('.sw-settings-document-detail__company_card_media-upload-listener');
+
+        expect(upload.attributes('upload-tag')).toBe('documentConfigWithDocumentType');
+        expect(listener.attributes('upload-tag')).toBe('documentConfigWithDocumentType');
+        expect(listener.attributes('auto-upload')).toBeDefined();
+
+        wrapper.vm.onCompanyLogoUploadFinish({ targetId: 'uploadedLogoId' });
+
+        expect(wrapper.vm.documentConfig.logoId).toBe('uploadedLogoId');
+    });
+
     it('should hide the moved company settings banner after closing it', async () => {
         const wrapper = await createWrapper(
             {
@@ -502,7 +475,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        await wrapper.getComponent('mt-banner-stub').vm.$emit('close');
+        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner > button').trigger('click');
 
         expect(wrapper.find('.sw-settings-document-detail__company-settings-moved-banner').exists()).toBe(false);
         expect(localStorage.getItem(COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY)).toBe('true');
@@ -518,8 +491,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        await wrapper.getComponent('mt-banner-stub').vm.$emit('close');
-        await flushPromises();
+        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner > button').trigger('click');
 
         const remountedWrapper = await createWrapper(
             {
@@ -657,6 +629,11 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         expect(multiSelect.attributes().value).toBe('pdf,html');
     });
 
+    /**
+     * Document file types could not be selected when the config had no file types.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7997
+     */
     it('should be possible to select fileTypes without fileTypes property in config', async () => {
         const wrapper = await createWrapper(
             {
@@ -673,6 +650,28 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
 
         await wrapper.vm.onRemoveDocumentType({ id: 'html' });
         expect(multiSelect.attributes().value).toBe('pdf');
+    });
+
+    it('should exclude zugferd and app-provided document types from documentCriteria', async () => {
+        const wrapper = await createWrapper({}, ['document.editor']);
+        await flushPromises();
+
+        expect(wrapper.vm.documentCriteria.filters).toContainEqual({
+            type: 'not',
+            operator: 'OR',
+            queries: [
+                {
+                    type: 'prefix',
+                    field: 'technicalName',
+                    value: 'zugferd_',
+                },
+                {
+                    type: 'equals',
+                    field: 'technicalName',
+                    value: 'app_provided',
+                },
+            ],
+        });
     });
 
     it.each([
@@ -718,7 +717,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         await flushPromises();
 
         expect(wrapper.find('.sw-settings-document-detail__field_file_name_infix').exists()).toBe(false);
-        expect(documentV2ApiServiceMock.getAvailableTypes).not.toHaveBeenCalled();
+        expect(documentV2ServiceMock.getAvailableDocumentTypes).not.toHaveBeenCalled();
     });
 
     it('should render a filename infix field per supported format when DOCUMENT_GENERATION_REWORK is active', async () => {
@@ -731,7 +730,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        expect(documentV2ApiServiceMock.getAvailableTypes).toHaveBeenCalledTimes(1);
+        expect(documentV2ServiceMock.getAvailableDocumentTypes).toHaveBeenCalledTimes(1);
         expect(wrapper.vm.supportedFormats).toEqual([
             'html',
             'pdf',
@@ -750,7 +749,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         const infixHeadline = wrapper.find('.sw-settings-document-detail__filename_infix_headline');
 
         expect(infixHeadline.text()).toContain('sw-settings-document.detail.filenameInfixHeadline');
-        expect(infixHeadline.find('.sw-help-text').exists()).toBe(true);
+        expect(infixHeadline.find('sw-help-text').exists()).toBe(true);
     });
 
     it('should not render the filename infix headline or fields for a new document without a selected document type', async () => {
@@ -770,5 +769,204 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
 
         expect(wrapper.find('.sw-settings-document-detail__filename_pattern').exists()).toBe(false);
         expect(wrapper.find('.sw-settings-document-detail__filename_infix_headline').exists()).toBe(false);
+    });
+
+    /**
+     * Document configs without infixes stored an empty array instead of null.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/19855
+     */
+    it('should set filenameInfixes on save to null when no infixes were configured', async () => {
+        let savedConfig;
+        documentBaseConfigRepositoryMock.save.mockImplementationOnce((config) => {
+            savedConfig = JSON.parse(JSON.stringify(config));
+
+            return Promise.resolve();
+        });
+
+        const wrapper = await createWrapper({}, ['document.editor'], true);
+        await flushPromises();
+
+        await wrapper.find('.sw-settings-document-detail__save-action').trigger('click');
+        await flushPromises();
+
+        expect(savedConfig).toEqual({
+            config: {
+                displayAdditionalNoteDelivery: false,
+                displayCompanyAddress: false,
+                displayCustomerVatId: false,
+                displayDivergentDeliveryAddress: false,
+                displayFooter: true,
+                displayHeader: true,
+                displayLineItemPosition: false,
+                displayLineItems: true,
+                displayPageCount: true,
+                displayPrices: true,
+                displayReturnAddress: false,
+                fileTypes: ['pdf', 'html'],
+                itemsPerPage: 10,
+                pageOrientation: 'portrait',
+                pageSize: 'a4',
+            },
+            filenameInfixes: null,
+            global: false,
+            salesChannels: [],
+        });
+    });
+
+    it('should save filename infixes with the configured values', async () => {
+        const wrapper = await createWrapper(
+            {
+                props: { documentConfigId: 'documentConfigWithFormats' },
+            },
+            ['document.editor'],
+            true,
+        );
+        await flushPromises();
+
+        await wrapper.find('#sw-field--documentConfig-filenameInfixes-html').setValue('htmlInfix');
+
+        await wrapper.find('.sw-settings-document-detail__save-action').trigger('click');
+        await flushPromises();
+
+        expect(documentBaseConfigRepositoryMock.save).toHaveBeenCalledWith({
+            config: {
+                displayAdditionalNoteDelivery: false,
+                displayCompanyAddress: false,
+                displayCustomerVatId: false,
+                displayDivergentDeliveryAddress: false,
+                displayFooter: true,
+                displayHeader: true,
+                displayLineItemPosition: false,
+                displayLineItems: true,
+                displayPageCount: true,
+                displayPrices: true,
+                displayReturnAddress: false,
+                fileTypes: ['pdf', 'html'],
+                itemsPerPage: 10,
+                pageOrientation: 'portrait',
+                pageSize: 'a4',
+            },
+            documentType: {
+                id: 'documentTypeId1',
+                technicalName: 'invoice',
+            },
+            documentTypeId: 'documentTypeId1',
+            filenameInfixes: {
+                html: 'htmlInfix',
+            },
+            id: 'documentConfigWithFormats',
+            salesChannels: [],
+        });
+    });
+
+    it.each([
+        {
+            variant: 'the other format',
+            field: 'pdf',
+            parameters: { '{{ formats }}': 'zugferd_embedded_pdf, html' },
+            snippet: 'sw-settings-document.errors.duplicateFilenameInfix',
+            snippetParams: {
+                formats:
+                    'sw-order.components.createDocumentModal.fileFormats.zugferd_embedded_pdf, ' +
+                    'sw-order.components.createDocumentModal.fileFormats.html',
+            },
+        },
+        {
+            variant: 'the affected sales channel configurations',
+            field: 'zugferd_embedded_pdf',
+            parameters: { '{{ formats }}': 'pdf', '{{ configs }}': 'Storefront invoice, B2B invoice' },
+            snippet: 'sw-settings-document.errors.duplicateFilenameInfixInSalesChannelConfig',
+            snippetParams: {
+                formats: 'sw-order.components.createDocumentModal.fileFormats.pdf',
+                configs: 'Storefront invoice, B2B invoice',
+            },
+        },
+        {
+            variant: 'the inherited infix on an empty field',
+            field: 'zugferd_embedded_pdf',
+            parameters: { '{{ formats }}': 'pdf', '{{ infix }}': '_zugferd' },
+            snippet: 'sw-settings-document.errors.duplicateFilenameInfixInherited',
+            snippetParams: {
+                formats: 'sw-order.components.createDocumentModal.fileFormats.pdf',
+                infix: '_zugferd',
+            },
+        },
+    ])(
+        'should show the duplicate filename infix error naming $variant',
+        async ({ field, parameters, snippet, snippetParams }) => {
+            documentBaseConfigRepositoryMock.save.mockImplementationOnce(() => {
+                Shopware.Store.get('error').addApiError({
+                    expression: `document_base_config.documentConfigWithFormats.filenameInfixes.${field}`,
+                    error: new ShopwareError({
+                        code: 'DOCUMENT_BASE_CONFIG_DUPLICATE_FILENAME_INFIX',
+                        meta: { parameters },
+                    }),
+                });
+
+                return Promise.reject({
+                    response: { data: { errors: [{ code: 'DOCUMENT_BASE_CONFIG_DUPLICATE_FILENAME_INFIX' }] } },
+                });
+            });
+            const translate = jest.spyOn(config.global.mocks, '$t');
+
+            const wrapper = await createWrapper(
+                {
+                    props: { documentConfigId: 'documentConfigWithFormats' },
+                },
+                ['document.editor'],
+                true,
+            );
+            await flushPromises();
+            wrapper.vm.createNotificationError = jest.fn();
+
+            await wrapper.get('.sw-settings-document-detail__save-action').trigger('click');
+            await flushPromises();
+
+            const fieldsWithError = wrapper
+                .findAll('.sw-settings-document-detail__field_file_name_infix')
+                .filter((infixField) => infixField.find('.mt-field__error').exists());
+            expect(fieldsWithError).toHaveLength(1);
+            expect(fieldsWithError[0].find(`#sw-field--documentConfig-filenameInfixes-${field}`).exists()).toBe(true);
+            expect(wrapper.vm.createNotificationError).not.toHaveBeenCalled();
+            expect(translate).toHaveBeenCalledWith(snippet, snippetParams);
+            translate.mockRestore();
+        },
+    );
+
+    describe('core use of the deprecated documentBaseConfigSalesChannelRepository member', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-settings-document-detail');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `documentBaseConfigSalesChannelRepository`.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')(
+            'loads and creates the sales channel options through an override of the repository',
+            async () => {
+                const repository = {
+                    create: jest.fn(() => ({})),
+                    search: jest.fn(() => Promise.resolve([])),
+                };
+                Shopware.Component.override('sw-settings-document-detail', {
+                    computed: {
+                        documentBaseConfigSalesChannelRepository() {
+                            return repository;
+                        },
+                    },
+                });
+
+                await createWrapper({ props: { documentConfigId: 'documentConfigWithDocumentType' } });
+                await flushPromises();
+
+                expect(repository.search).toHaveBeenCalledTimes(1);
+                expect(repository.create).toHaveBeenCalled();
+                expect(deprecations).not.toHaveTriggered(
+                    'sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated',
+                );
+            },
+        );
     });
 });

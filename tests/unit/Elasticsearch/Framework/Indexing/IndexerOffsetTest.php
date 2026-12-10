@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework\Indexing;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -36,7 +37,7 @@ class IndexerOffsetTest extends TestCase
         $offset->selectNextDefinition();
 
         static::assertSame(ProductManufacturerDefinition::ENTITY_NAME, $offset->getDefinition());
-        static::assertEmpty($offset->getDefinitions());
+        static::assertCount(0, $offset->getDefinitions());
         static::assertFalse($offset->hasNextDefinition());
 
         $offset->resetDefinitions();
@@ -53,7 +54,11 @@ class IndexerOffsetTest extends TestCase
         static::assertSame(['offset' => 42], $offset->getLastId());
     }
 
-    public function testSerialize(): void
+    /**
+     * @param array{offset: int|string|null}|null $lastId
+     */
+    #[DataProvider('cursorProvider')]
+    public function testSerialize(?array $lastId): void
     {
         $serialize = new Serializer(
             [
@@ -66,7 +71,9 @@ class IndexerOffsetTest extends TestCase
 
         $before = new IndexerOffset(
             ['product', 'product_manufacturer'],
-            (new \DateTime())->getTimestamp()
+            (new \DateTime())->getTimestamp(),
+            // @phpstan-ignore argument.type (v6.8.0: exercise UUID cursor serialization while retaining the public integer PHPDoc.)
+            $lastId
         );
         $data = $serialize->serialize(
             $before,
@@ -80,5 +87,15 @@ class IndexerOffsetTest extends TestCase
         ]);
 
         static::assertEquals($before, $after);
+    }
+
+    /**
+     * @return iterable<string, array{array{offset: int|string|null}|null}>
+     */
+    public static function cursorProvider(): iterable
+    {
+        yield 'initial' => [null];
+        yield 'numeric' => [['offset' => 42]];
+        yield 'uuid' => [['offset' => '31323334353637383930313233343536']];
     }
 }

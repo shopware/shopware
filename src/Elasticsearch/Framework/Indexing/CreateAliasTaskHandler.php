@@ -53,7 +53,7 @@ class CreateAliasTaskHandler extends ScheduledTaskHandler
 
     private function createAlias(string $index, string $alias): void
     {
-        $exist = $this->client->indices()->existsAlias(['name' => $alias]);
+        $exist = AliasLookup::exists($this->client, $alias);
 
         if (!$exist) {
             $this->client->indices()->refresh([
@@ -64,7 +64,7 @@ class CreateAliasTaskHandler extends ScheduledTaskHandler
             return;
         }
 
-        $current = $this->client->indices()->getAlias(['name' => $alias]);
+        $current = AliasLookup::get($this->client, $alias);
         $current = array_keys($current);
 
         $actions = [];
@@ -91,6 +91,21 @@ class CreateAliasTaskHandler extends ScheduledTaskHandler
         foreach ($indices as $row) {
             $index = $row['index'];
             $count = (int) $row['doc_count'];
+
+            if (!$this->client->indices()->exists(['index' => $index])) {
+                $this->exceptionLogger->warning(\sprintf(
+                    'Dropped the alias switch of the Elasticsearch index "%s", because the index no longer exists. Reindex the entity "%s" to rebuild it.',
+                    $index,
+                    $row['entity'],
+                ));
+
+                $this->connection->executeStatement(
+                    'DELETE FROM elasticsearch_index_task WHERE id = :id',
+                    ['id' => $row['id']]
+                );
+
+                continue;
+            }
 
             $this->client->indices()->refresh(['index' => $index]);
 

@@ -42,7 +42,7 @@
         <mt-text-field
             v-model="customer.firstName"
             name="sw-field--customer-firstName"
-            required
+            :required="contactPersonRequired"
             :label="$t('sw-customer.baseForm.labelFirstName')"
             :placeholder="$t('sw-customer.baseForm.placeholderFirstName')"
             :error="customerFirstNameError"
@@ -53,7 +53,7 @@
         <mt-text-field
             v-model="customer.lastName"
             name="sw-field--customer-lastName"
-            required
+            :required="contactPersonRequired"
             :label="$t('sw-customer.baseForm.labelLastName')"
             :placeholder="$t('sw-customer.baseForm.placeholderLastName')"
             :error="customerLastNameError"
@@ -81,6 +81,17 @@
             :label="$t('sw-customer.baseForm.labelPassword')"
             :placeholder="$t('sw-customer.baseForm.placeholderPassword')"
             :error="customerPasswordError"
+        />
+        {% endblock %}
+
+        {% block sw_customer_base_form_company_field %}
+        <mt-text-field
+            v-if="isBusinessAccountType"
+            v-model="customer.company"
+            name="sw-field--customer-company"
+            required
+            :error="customerCompanyError"
+            :label="$t('sw-customer.baseForm.labelCompany')"
         />
         {% endblock %}
 
@@ -136,13 +147,29 @@
         {% endblock %}
 
         {% block sw_customer_base_form_birthday_field %}
+        {# Birthdays are calendar dates; UTC prevents user timezones from changing the day. #}
         <mt-datepicker
             v-model="customer.birthday"
-            type="date"
+            date-type="date"
+            time-zone="UTC"
             name="birthday"
             hide-hint
             :label="$t('sw-customer.baseForm.labelBirthday')"
             :placeholder="$t('sw-datepicker.date.placeholder')"
+        />
+        {% endblock %}
+
+        {% block sw_customer_base_form_language_field %}
+        <sw-entity-single-select
+            v-model:value="customer.languageId"
+            name="sw-field--customer-languageId"
+            class="sw-customer-base-form__language-select"
+            entity="language"
+            required
+            show-clearable-button
+            :label="$t('sw-customer.baseForm.labelLanguage')"
+            :placeholder="$t('sw-customer.baseForm.placeholderLanguage')"
+            :criteria="languageCriteria"
         />
         {% endblock %}
     </sw-container>

@@ -26,14 +26,9 @@ export default {
         'feature',
     ],
 
-    emits: [
-        'update:selection',
-        'media-folder-change',
-    ],
+    emits: ['update:selection', 'media-folder-change'],
 
-    mixins: [
-        Mixin.getByName('media-grid-listener'),
-    ],
+    mixins: [Mixin.getByName('media-grid-listener')],
 
     props: {
         selection: {
@@ -156,11 +151,7 @@ export default {
         },
 
         selectableItems() {
-            return [
-                ...this.subFolders,
-                ...this.pendingUploads,
-                ...this.items,
-            ];
+            return [...this.subFolders, ...this.pendingUploads, ...this.items];
         },
 
         rootFolder() {
@@ -247,6 +238,8 @@ export default {
                 });
             });
 
+            criteria.addAssociation('productDocumentTranslations');
+
             return criteria;
         },
 
@@ -311,6 +304,7 @@ export default {
     methods: {
         createdComponent() {
             Shopware.Utils.EventBus.on('sw-media-library-item-updated', this.refreshItem);
+            Shopware.Utils.EventBus.on('sw-media-library-item-created', this.showCreatedItem);
 
             this.refreshList();
 
@@ -327,6 +321,7 @@ export default {
 
         beforeUnmountedComponent() {
             Shopware.Utils.EventBus.off('sw-media-library-item-updated', this.refreshItem);
+            Shopware.Utils.EventBus.off('sw-media-library-item-created', this.showCreatedItem);
         },
 
         /*
@@ -387,13 +382,7 @@ export default {
 
         async loadItems() {
             this.isLoading = true;
-            const [
-                nextFolders,
-                nextMedia,
-            ] = await Promise.allSettled([
-                this.nextFolders(),
-                this.nextMedia(),
-            ]);
+            const [nextFolders, nextMedia] = await Promise.allSettled([this.nextFolders(), this.nextMedia()]);
 
             if (nextMedia.status === 'fulfilled') {
                 this.items.push(...nextMedia.value);
@@ -561,6 +550,32 @@ export default {
                 if (selectedItemsIndex !== -1) {
                     this.selectedItems.splice(selectedItemsIndex, 1, media);
                 }
+            } finally {
+                this.isLoading = false;
+            }
+        },
+
+        /**
+         * Selects media that was created outside of the library, like the WebVTT copy of a SubRip file.
+         * It is added to the list when it belongs to the folder that is shown.
+         */
+        async showCreatedItem(mediaId) {
+            this.isLoading = true;
+
+            try {
+                const media = await this.mediaRepository.get(mediaId, Context.api);
+
+                if (!media) {
+                    return;
+                }
+
+                const isListed = this.items.some((item) => item.id === mediaId);
+
+                if (!isListed && (media.mediaFolderId ?? null) === this.folderId) {
+                    this.items.unshift(media);
+                }
+
+                this.selectedItems = [media];
             } finally {
                 this.isLoading = false;
             }

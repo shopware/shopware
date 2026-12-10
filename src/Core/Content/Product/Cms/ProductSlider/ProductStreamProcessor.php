@@ -15,10 +15,14 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\AbstractProductCloseoutFilterFactory;
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
+use Shopware\Core\Content\ProductStream\Exception\EmptyProductStreamException;
+use Shopware\Core\Content\ProductStream\Exception\NoFilterException;
 use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\EntityNotFoundException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -125,6 +129,7 @@ class ProductStreamProcessor extends AbstractProductSliderProcessor
 
         $criteria = new Criteria();
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addAssociation('options.group');
 
         try {
             $productStreamBuilder = $this->productStreamBuilder;
@@ -143,6 +148,18 @@ class ProductStreamProcessor extends AbstractProductSliderProcessor
         } catch (EntityNotFoundException $exception) {
             $this->logger->warning(
                 'Product stream configured for CMS product slider could not be found.',
+                [
+                    'productStreamId' => $config->getStringValue(),
+                    'exception' => $exception,
+                ]
+            );
+
+            return null;
+        } catch (EmptyProductStreamException) {
+            // An empty group selects all products, as in the product export
+        } catch (NoFilterException $exception) {
+            $this->logger->warning(
+                'Product stream configured for CMS product slider has no usable filters.',
                 [
                     'productStreamId' => $config->getStringValue(),
                     'exception' => $exception,
@@ -176,7 +193,24 @@ class ProductStreamProcessor extends AbstractProductSliderProcessor
             $criteria->addSorting(new FieldSorting($field, $direction));
         }
 
+        if (!$this->shouldSkipGrouping($criteria) && $this->ignoresMainVariantOnPriceSorting($criteria, $context)) {
+            $criteria->addState(Criteria::STATE_SORTING_RANKED_GROUPING);
+            $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new EqualsFilter('childCount', 0),
+                new EqualsFilter('childCount', null),
+            ]));
+        }
+
         return $criteria;
+    }
+
+    private function ignoresMainVariantOnPriceSorting(Criteria $criteria, SalesChannelContext $context): bool
+    {
+        $sorting = array_values($criteria->getSorting())[0] ?? null;
+
+        return $sorting !== null
+            && \in_array($sorting->getField(), ['cheapestPrice', 'product.cheapestPrice'], true)
+            && $this->systemConfigService->getBool('core.listing.ignoreMainVariantOnPriceSorting', $context->getSalesChannelId());
     }
 
     private function hideUnavailableProducts(SalesChannelContext $context): bool
@@ -192,7 +226,7 @@ class ProductStreamProcessor extends AbstractProductSliderProcessor
         SalesChannelContext $context,
         Criteria $originCriteria
     ): ProductCollection {
-        if ($this->shouldSkipGrouping($originCriteria)) {
+        if ($this->shouldSkipGrouping($originCriteria) || $originCriteria->hasState(Criteria::STATE_SORTING_RANKED_GROUPING)) {
             return $streamResult;
         }
 

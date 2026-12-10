@@ -30,10 +30,7 @@ describe('documentV2ApiService', () => {
         clientMock.onGet('/_action/order/document-v2/available-types').reply(200, {
             documentTypes: {
                 invoice: {
-                    formats: [
-                        'html',
-                        'zugferd_xml',
-                    ],
+                    formats: ['html', 'zugferd_xml'],
                 },
             },
         });
@@ -44,10 +41,7 @@ describe('documentV2ApiService', () => {
         expect(availableDocumentTypesResponse).toEqual({
             documentTypes: {
                 invoice: {
-                    formats: [
-                        'html',
-                        'zugferd_xml',
-                    ],
+                    formats: ['html', 'zugferd_xml'],
                 },
             },
         });
@@ -60,20 +54,15 @@ describe('documentV2ApiService', () => {
 
         clientMock.onPost('/_action/order/document-v2/create').reply(200, {
             documentId: '4d03324edcd0490b9180df8161c9167f',
+            documentNumber: '1000',
             deepLinkCode: 'COp6DlWc2JgUn3XOb7QzKXWcWIVrH8XN',
-            formats: [
-                'html',
-                'zugferd_xml',
-            ],
+            formats: ['html', 'zugferd_xml'],
         });
 
         const createDocumentResponse = await documentV2ApiService.createDocument(
             orderId,
             'invoice',
-            [
-                'html',
-                'zugferd_xml',
-            ],
+            ['html', 'zugferd_xml'],
             '1000',
             '2021-02-22T04:34:56.441Z',
             '',
@@ -82,10 +71,8 @@ describe('documentV2ApiService', () => {
         expect(createDocumentResponse).toStrictEqual({
             deepLinkCode: 'COp6DlWc2JgUn3XOb7QzKXWcWIVrH8XN',
             documentId: '4d03324edcd0490b9180df8161c9167f',
-            formats: [
-                'html',
-                'zugferd_xml',
-            ],
+            documentNumber: '1000',
+            formats: ['html', 'zugferd_xml'],
         });
     });
 
@@ -171,6 +158,9 @@ describe('documentV2ApiService', () => {
             '1000',
             '2021-02-22T04:34:56.441Z',
             '',
+            null,
+            null,
+            null,
             {
                 'sw-language-id': 'language-id',
             },
@@ -185,6 +175,104 @@ describe('documentV2ApiService', () => {
             documentNumber: '1000',
             documentDate: '2021-02-22T04:34:56.441Z',
             documentComment: '',
+        });
+    });
+
+    /** @characterization */
+    it('creates the delivery note of one shipment', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+
+        clientMock.onPost('/_action/order/document-v2/create').reply(200, {});
+
+        await documentV2ApiService.createDocument(
+            '4a4a687257644d52bf481b4c20e59213',
+            'delivery_note',
+            ['pdf'],
+            '1000',
+            '2021-02-22T04:34:56.441Z',
+            '',
+            '2021-02-23T04:34:56.441Z',
+            null,
+            'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
+        );
+
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({
+            orderId: '4a4a687257644d52bf481b4c20e59213',
+            documentType: 'delivery_note',
+            formats: ['pdf'],
+            documentNumber: '1000',
+            documentDate: '2021-02-22T04:34:56.441Z',
+            documentComment: '',
+            deliveryDate: '2021-02-23T04:34:56.441Z',
+            orderDeliveryId: 'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
+        });
+    });
+
+    /**
+     * The preview of a delivery note dropped the delivery date, so the generation always failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23876
+     */
+    it('previews the delivery note of one shipment with its delivery date', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+
+        clientMock.onPost('/_action/order/document-v2/preview').reply(200, {});
+
+        await documentV2ApiService.previewDocument(
+            '4a4a687257644d52bf481b4c20e59213',
+            'delivery_note',
+            'pdf',
+            '1000',
+            '2021-02-22T04:34:56.441Z',
+            '',
+            null,
+            '2021-02-23T04:34:56.441Z',
+            'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
+        );
+
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({
+            orderId: '4a4a687257644d52bf481b4c20e59213',
+            documentType: 'delivery_note',
+            format: 'pdf',
+            documentNumber: '1000',
+            documentDate: '2021-02-22T04:34:56.441Z',
+            documentComment: '',
+            deliveryDate: '2021-02-23T04:34:56.441Z',
+            orderDeliveryId: 'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
+        });
+    });
+
+    /**
+     * Credit note and cancellation previews rendered against the latest invoice of the order,
+     * because the referenced invoice was not sent.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23894
+     */
+    it('previews a document against the referenced invoice', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+
+        clientMock.onPost('/_action/order/document-v2/preview').reply(200, {
+            content: '<html></html>',
+        });
+
+        await documentV2ApiService.previewDocument(
+            '4a4a687257644d52bf481b4c20e59213',
+            'storno',
+            'html',
+            '1000',
+            '2021-02-22T04:34:56.441Z',
+            '',
+            'referenced-invoice-id',
+        );
+
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({
+            orderId: '4a4a687257644d52bf481b4c20e59213',
+            documentType: 'storno',
+            format: 'html',
+            documentNumber: '1000',
+            documentDate: '2021-02-22T04:34:56.441Z',
+            documentComment: '',
+            referencedDocumentId: 'referenced-invoice-id',
         });
     });
 
@@ -239,14 +327,48 @@ describe('documentV2ApiService', () => {
         expect(clientMock.history.get[0].url).toBe(`/_action/order/document-v2/${documentId}/download/${format}`);
     });
 
-    it('downloads all document files as archive', async () => {
+    it('downloads all document files as archive for a single document', async () => {
         const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
         const documentId = '4a4a687257644d52bf481b4c20e59213';
 
-        clientMock.onGet(`/_action/order/document-v2/${documentId}/download-archive`).reply(200, '');
+        clientMock.onPost('/_action/order/document-v2/download-archive').reply(200, '');
 
-        await documentV2ApiService.getDocumentArchive(documentId);
+        await documentV2ApiService.getDocumentArchive([documentId]);
 
-        expect(clientMock.history.get[0].url).toBe(`/_action/order/document-v2/${documentId}/download-archive`);
+        expect(clientMock.history.post[0].url).toBe('/_action/order/document-v2/download-archive');
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({ documentIds: [documentId] });
+    });
+
+    it('downloads all document files as archive for multiple documents', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+        const documentIds = ['4a4a687257644d52bf481b4c20e59213', '5b5b798368755e63c0592c5d31f6a324'];
+
+        clientMock.onPost('/_action/order/document-v2/download-archive').reply(200, '');
+
+        await documentV2ApiService.getDocumentArchive(documentIds);
+
+        expect(clientMock.history.post[0].url).toBe('/_action/order/document-v2/download-archive');
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({ documentIds });
+    });
+
+    it('loads the number range pattern collisions', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+        const response = { collisions: [{ id: 'other-id', name: 'Invoices shop B' }] };
+
+        clientMock.onGet('/_action/order/document-v2/number-range-pattern-collisions').reply(200, response);
+
+        const collisions = await documentV2ApiService.getNumberRangePatternCollisions(
+            'number-range-type-id',
+            'INV-{n}',
+            'number-range-id',
+        );
+
+        expect(clientMock.history.get[0].url).toBe('/_action/order/document-v2/number-range-pattern-collisions');
+        expect(clientMock.history.get[0].params).toEqual({
+            numberRangeTypeId: 'number-range-type-id',
+            pattern: 'INV-{n}',
+            numberRangeId: 'number-range-id',
+        });
+        expect(collisions).toEqual(response);
     });
 });

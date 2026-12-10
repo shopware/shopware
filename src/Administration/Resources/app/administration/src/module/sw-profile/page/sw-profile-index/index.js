@@ -3,6 +3,8 @@
  */
 import { email } from 'src/core/service/validation.service';
 import { KEY_USER_SEARCH_PREFERENCE } from 'src/app/service/search-ranking.service';
+import useTheme from 'src/app/composables/use-theme';
+import useModuleIconColors from 'src/app/composables/use-module-icon-colors';
 import template from './sw-profile-index.html.twig';
 import '../../store/sw-profile.store';
 
@@ -22,14 +24,14 @@ export default {
         'acl',
         'searchPreferencesService',
         'searchRankingService',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
         'ssoSettingsService',
+        'userVerificationService',
         'validationApiService',
         'feature',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     data() {
         return {
@@ -48,6 +50,8 @@ export default {
             mediaDefaultFolderId: null,
             showMediaModal: false,
             timezoneOptions: [],
+            userThemeSelection: null,
+            userModuleIconColors: useModuleIconColors().enabled.value,
         };
     },
 
@@ -58,6 +62,10 @@ export default {
     },
 
     computed: {
+        userTheme() {
+            return this.userThemeSelection ?? useTheme().theme.value;
+        },
+
         minSearchTermLength() {
             return Store.get('swProfile').minSearchTermLength;
         },
@@ -66,10 +74,7 @@ export default {
             return Store.get('swProfile').searchPreferences;
         },
 
-        ...mapPropertyErrors('user', [
-            'email',
-            'timeZone',
-        ]),
+        ...mapPropertyErrors('user', ['email', 'timeZone']),
 
         userSearchPreferences: {
             get() {
@@ -159,6 +164,9 @@ export default {
 
     methods: {
         createdComponent() {
+            // Create the theme singleton before the first render — creating it inside a computed would trigger Vue's onMounted warning
+            useTheme();
+
             this.isUserLoading = true;
 
             const languagePromise = new Promise((resolve) => {
@@ -168,10 +176,7 @@ export default {
             this.userPromise = this.getUserData();
             this.timezoneOptions = Shopware.Service('timezoneService').getTimezoneOptions();
 
-            const promises = [
-                languagePromise,
-                this.userPromise,
-            ];
+            const promises = [languagePromise, this.userPromise];
 
             if (this.acl.can('media.creator')) {
                 this.getMediaDefaultFolderId()
@@ -262,34 +267,34 @@ export default {
 
         onSave() {
             if (this.$route.name === 'sw.profile.index.searchPreferences') {
-                Promise.all([
-                    this.saveMinSearchTermLength(),
-                    this.saveUserSearchPreferences(),
-                ]);
+                Promise.all([this.saveMinSearchTermLength(), this.saveUserSearchPreferences()]);
 
                 return;
             }
 
-            this.ssoSettingsService.isSso().then(async (response) => {
-                if (response.isSso) {
-                    this.saveUser();
+            this.verifyAndSaveUser();
+        },
 
-                    return;
-                }
+        async verifyAndSaveUser() {
+            const isValid = await this.validationApiService.validateEmailAddress(this.user.email);
 
-                const isValid = await this.validationApiService.validateEmailAddress(this.user.email);
-
-                if (isValid) {
-                    const passwordCheck = this.checkPassword();
-                    if (passwordCheck === null || passwordCheck === true) {
-                        this.confirmPasswordModal = true;
-                    }
-
-                    return;
-                }
-
+            if (!isValid) {
                 this.createErrorMessage(this.$t('sw-profile.index.notificationInvalidEmailErrorMessage'));
-            });
+
+                return;
+            }
+
+            const passwordCheck = this.checkPassword();
+            if (passwordCheck !== null && passwordCheck !== true) {
+                return;
+            }
+
+            this.confirmPasswordModal = true;
+
+            return this.userVerificationService
+                .verify()
+                .then((context) => this.onVerifyPasswordFinished(context))
+                .catch(() => this.onCloseConfirmPasswordModal());
         },
 
         /**
@@ -297,6 +302,11 @@ export default {
          * @returns {boolean}
          */
         checkEmail() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-profile-index.checkEmail() is deprecated. Will be removed.',
+            );
+
             if (!this.user.email || !email(this.user.email)) {
                 this.createErrorMessage(this.$t('sw-profile.index.notificationInvalidEmailErrorMessage'));
 
@@ -328,13 +338,18 @@ export default {
 
         saveUser(context) {
             if (!this.acl.can('user:editor')) {
-                const changes = this.userRepository.getSyncChangeset([
-                    this.user,
-                ]);
-                delete changes.changeset[0].changes.id;
+                const changes = this.userRepository.getSyncChangeset([this.user]);
 
-                this.userService
-                    .updateUser(changes.changeset[0].changes)
+                let saveFunc;
+
+                if (changes.changeset[0]) {
+                    delete changes.changeset[0].changes.id;
+                    saveFunc = this.userService.updateUser(changes.changeset[0].changes);
+                } else {
+                    saveFunc = Promise.resolve();
+                }
+
+                saveFunc
                     .then(async () => {
                         if (this.newPassword) {
                             try {
@@ -346,6 +361,8 @@ export default {
                         }
 
                         await this.updateCurrentUser();
+                        await this.saveUserTheme();
+                        await this.saveUserModuleIconColors();
 
                         this.isLoading = false;
                         this.isSaveSuccessful = true;
@@ -354,13 +371,18 @@ export default {
                     })
                     .catch((error) => {
                         if (error?.response?.data?.errors?.[0]) {
+                            const field =
+                                error.response.data.errors[0].code === 'USER__USERNAME_NOT_UNIQUE' ? 'username' : 'password';
                             Shopware.Store.get('error').addApiError({
-                                expression: `user.${this.user?.id}.password`,
+                                expression: `user.${this.user?.id}.${field}`,
                                 error: new Shopware.Classes.ShopwareError(error.response.data.errors[0]),
                             });
                         }
                         this.createNotificationError({
-                            message: this.$t('sw-profile.index.notificationSaveErrorMessage'),
+                            message:
+                                error?.response?.data?.errors?.[0]?.code === 'USER__USERNAME_NOT_UNIQUE'
+                                    ? this.$t('global.error-codes.USER__USERNAME_NOT_UNIQUE')
+                                    : this.$t('sw-profile.index.notificationSaveErrorMessage'),
                         });
                         this.isLoading = false;
                         this.isSaveSuccessful = false;
@@ -382,6 +404,8 @@ export default {
                     }
 
                     await this.updateCurrentUser();
+                    await this.saveUserTheme();
+                    await this.saveUserModuleIconColors();
                     Shopware.Service('localeHelper').setLocaleWithId(this.user.localeId);
 
                     this.isLoading = false;
@@ -391,8 +415,8 @@ export default {
                     this.newPassword = '';
                     this.newPasswordConfirm = '';
                 })
-                .catch(() => {
-                    this.handleUserSaveError();
+                .catch((error) => {
+                    this.handleUserSaveError(error);
                     this.isLoading = false;
                     this.isSaveSuccessful = false;
                 });
@@ -436,10 +460,13 @@ export default {
             this.showMediaModal = true;
         },
 
-        handleUserSaveError() {
+        handleUserSaveError(error) {
             if (this.$route.name.includes('sw.profile.index')) {
                 this.createNotificationError({
-                    message: this.$t('sw-profile.index.notificationSaveErrorMessage'),
+                    message:
+                        error?.response?.data?.errors?.[0]?.code === 'USER__USERNAME_NOT_UNIQUE'
+                            ? this.$t('global.error-codes.USER__USERNAME_NOT_UNIQUE')
+                            : this.$t('sw-profile.index.notificationSaveErrorMessage'),
                 });
             }
             this.isLoading = false;
@@ -453,6 +480,33 @@ export default {
             this.newPasswordConfirm = newPasswordConfirm;
         },
 
+        onChangeUserTheme(userTheme) {
+            this.userThemeSelection = userTheme;
+        },
+
+        onChangeUserModuleIconColors(userModuleIconColors) {
+            this.userModuleIconColors = userModuleIconColors;
+        },
+
+        saveUserTheme() {
+            return useTheme()
+                .saveUserTheme(this.userTheme)
+                .then(() => {
+                    this.userThemeSelection = null;
+                })
+                .catch(() => {
+                    this.createErrorMessage(this.$t('sw-profile.index.notificationSaveErrorMessage'));
+                });
+        },
+
+        saveUserModuleIconColors() {
+            return useModuleIconColors()
+                .saveUserModuleIconColors(this.userModuleIconColors)
+                .catch(() => {
+                    this.createErrorMessage(this.$t('sw-profile.index.notificationSaveErrorMessage'));
+                });
+        },
+
         onMediaSelectionChange([mediaEntity]) {
             this.avatarMediaItem = mediaEntity;
             this.user.avatarId = mediaEntity.id;
@@ -462,7 +516,12 @@ export default {
             return this.mediaDefaultFolderService.getDefaultFolderId('user');
         },
 
-        saveMinSearchTermLength() {
+        async saveMinSearchTermLength() {
+            const savedMinSearchTermLength = await this.searchRankingService.getMinSearchTermLength();
+            if (!this.acl.can('system.system_config') || this.minSearchTermLength === savedMinSearchTermLength) {
+                return savedMinSearchTermLength;
+            }
+
             return this.searchRankingService.saveMinSearchTermLength(this.minSearchTermLength);
         },
 

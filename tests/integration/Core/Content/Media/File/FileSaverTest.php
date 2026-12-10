@@ -7,8 +7,6 @@ use Shopware\Core\Content\Media\Core\Application\AbstractMediaPathStrategy;
 use Shopware\Core\Content\Media\Core\Application\MediaLocationBuilder;
 use Shopware\Core\Content\Media\Core\Event\UpdateMediaPathEvent;
 use Shopware\Core\Content\Media\Core\Event\UpdateThumbnailPathEvent;
-use Shopware\Core\Content\Media\DataAbstractionLayer\MediaIndexer;
-use Shopware\Core\Content\Media\DataAbstractionLayer\MediaIndexingMessage;
 use Shopware\Core\Content\Media\Event\MediaFileExtensionWhitelistEvent;
 use Shopware\Core\Content\Media\File\FileContentValidationStrategy;
 use Shopware\Core\Content\Media\File\FileSaver;
@@ -28,6 +26,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Filesystem\Filesystem;
@@ -318,7 +317,7 @@ SVG;
         $this->getPublicFilesystem()->writeStream($pathName, $resource);
 
         static::assertIsString($png->getFileName());
-        static::assertNotEmpty($png->getFileName());
+        static::assertNotSame('', $png->getFileName());
 
         try {
             $this->fileSaver->persistFileToMedia(
@@ -341,8 +340,6 @@ SVG;
 
     public function testPersistFileToMediaThrowsExceptionOnDuplicateFileName(): void
     {
-        $this->expectExceptionObject(MediaException::duplicatedMediaFileName('pngFileWithExtension', 'png'));
-
         $context = Context::createDefaultContext();
 
         $this->setFixtureContext($context);
@@ -356,6 +353,8 @@ SVG;
         $fileSize = filesize($tempFile);
         static::assertIsInt($fileSize);
         $mediaFile = new MediaFile($tempFile, 'image/png', 'png', $fileSize);
+
+        $this->expectExceptionObject(MediaException::duplicatedMediaFileName('pngFileWithExtension', 'png'));
 
         try {
             $this->mediaRepository->create(
@@ -615,10 +614,6 @@ SVG;
         static::getContainer()->get('event_dispatcher')
             ->dispatch(new UpdateThumbnailPathEvent([$thumbnailId]));
 
-        static::getContainer()->get(MediaIndexer::class)->handle(
-            new MediaIndexingMessage([$png->getId()])
-        );
-
         $png = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
         static::assertInstanceOf(MediaEntity::class, $png);
 
@@ -697,8 +692,6 @@ SVG;
         $dispatcher->dispatch(new UpdateThumbnailPathEvent([$thumbnail1Id]));
         $dispatcher->dispatch(new UpdateThumbnailPathEvent([$thumbnail2Id]));
 
-        static::getContainer()->get(MediaIndexer::class)->handle(new MediaIndexingMessage([$png->getId()]));
-
         $png = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
         static::assertInstanceOf(MediaEntity::class, $png);
 
@@ -745,7 +738,7 @@ SVG;
         $this->setFixtureContext($context);
 
         $collection = new MediaCollection([$png]);
-        $searchResult = new EntitySearchResult('temp', 1, $collection, null, new Criteria(), $context);
+        $searchResult = new EntitySearchResult('media', 1, $collection, null, new Criteria(), $context);
 
         $repositoryMock = $this->createMock(EntityRepository::class);
         $repositoryMock->expects($this->exactly(2))
@@ -774,12 +767,15 @@ SVG;
         $mediaPath = $png->getPath();
         $this->getPublicFilesystem()->write($mediaPath, 'test file');
 
-        $fileSaverWithFailingRepository->renameMedia($png->getId(), 'new file name', $context);
-        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
+        try {
+            $fileSaverWithFailingRepository->renameMedia($png->getId(), 'new file name', $context);
+        } finally {
+            $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
 
-        static::assertInstanceOf(MediaEntity::class, $updatedMedia);
-        static::assertSame($png->getFileName(), $updatedMedia->getFileName());
-        static::assertTrue($this->getPublicFilesystem()->has($mediaPath));
+            static::assertInstanceOf(MediaEntity::class, $updatedMedia);
+            static::assertSame($png->getFileName(), $updatedMedia->getFileName());
+            static::assertTrue($this->getPublicFilesystem()->has($mediaPath));
+        }
     }
 
     public function testMaliciousFileExtension(): void
@@ -822,14 +818,12 @@ SVG;
 
     public function testWhitelistEvent(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
-
         $eventDidRun = false;
         $listenerClosure = static function () use (&$eventDidRun): void {
             $eventDidRun = true;
         };
 
-        $this->addEventListener($dispatcher, MediaFileExtensionWhitelistEvent::class, $listenerClosure);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(MediaFileExtensionWhitelistEvent::class, $listenerClosure);
 
         $tempFile = tempnam(sys_get_temp_dir(), '');
         static::assertIsString($tempFile);
@@ -864,8 +858,6 @@ SVG;
                 unlink($tempFile);
             }
         }
-
-        $dispatcher->removeListener(MediaFileExtensionWhitelistEvent::class, $listenerClosure);
 
         static::assertTrue($eventDidRun, 'The media_whitelist.before_filter event did not run');
     }

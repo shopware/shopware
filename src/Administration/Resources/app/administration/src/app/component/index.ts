@@ -33,6 +33,10 @@ export default () => {
         () => import('src/app/component/utils/sw-shortcut-overview-item/index'),
     );
     Shopware.Component.register('sw-shortcut-overview', () => import('src/app/component/utils/sw-shortcut-overview/index'));
+    Shopware.Component.register(
+        'sw-silence-deprecations',
+        () => import('src/app/component/utils/sw-silence-deprecations/index'),
+    );
     Shopware.Component.register('sw-provide', () => import('src/app/component/utils/sw-provide/index'));
     Shopware.Component.register('sw-progress-bar', () => import('src/app/component/utils/sw-progress-bar/index'));
     Shopware.Component.register(
@@ -98,8 +102,13 @@ export default () => {
         'sw-in-app-purchase-checkout',
         () => import('src/app/component/structure/sw-in-app-purchase-checkout/index'),
     );
+    Shopware.Component.register(
+        'sw-user-verification',
+        () => import('src/app/component/structure/sw-user-verification/index'),
+    );
     Shopware.Component.register('sw-hidden-iframes', () => import('src/app/component/structure/sw-hidden-iframes/index'));
     Shopware.Component.register('sw-error', () => import('src/app/component/structure/sw-error/index'));
+    Shopware.Component.register('sw-not-found', () => import('src/app/component/structure/sw-not-found/index'));
     Shopware.Component.register(
         'sw-discard-changes-modal',
         () => import('src/app/component/structure/sw-discard-changes-modal/index'),
@@ -159,6 +168,10 @@ export default () => {
     Shopware.Component.register(
         'sw-condition-all-line-items-container',
         () => import('src/app/component/rule/sw-condition-all-line-items-container/index'),
+    );
+    Shopware.Component.register(
+        'sw-condition-delivery-container',
+        () => import('src/app/component/rule/sw-condition-delivery-container/index'),
     );
     Shopware.Component.register('sw-arrow-field', () => import('src/app/component/rule/sw-arrow-field/index'));
     Shopware.Component.register(
@@ -366,6 +379,10 @@ export default () => {
         () => import('src/app/component/extension-api/sw-extension-component-section/index'),
     );
     Shopware.Component.register(
+        'sw-extension-floating-section',
+        () => import('src/app/component/extension-api/sw-extension-floating-section/index'),
+    );
+    Shopware.Component.register(
         'sw-product-stream-grid-preview',
         () => import('src/app/component/entity/sw-product-stream-grid-preview/index'),
     );
@@ -487,6 +504,10 @@ export default () => {
     Shopware.Component.register('sw-media-folder-content', () => import('src/app/component/media/sw-media-folder-content'));
     Shopware.Component.register('sw-media-folder-item', () => import('src/app/component/media/sw-media-folder-item'));
     Shopware.Component.register(
+        'sw-media-folder-thumbnail',
+        () => import('src/app/component/media/sw-media-folder-thumbnail'),
+    );
+    Shopware.Component.register(
         'sw-media-list-selection-item-v2',
         () => import('src/app/component/media/sw-media-list-selection-item-v2'),
     );
@@ -515,7 +536,11 @@ export default () => {
     );
     Shopware.Component.register('sw-model-viewer', () => import('src/app/component/media/sw-model-viewer'));
     Shopware.Component.register('sw-vector-field', () => import('src/app/component/media/sw-vector-field'));
-    Shopware.Component.extend('sw-media-replace', 'sw-media-upload-v2', import('src/app/component/media/sw-media-replace'));
+    Shopware.Component.extend(
+        'sw-media-replace',
+        'sw-media-upload-v2',
+        () => import('src/app/component/media/sw-media-replace'),
+    );
     Shopware.Component.register('sw-media-upload-v2', () => import('src/app/component/media/sw-media-upload-v2'));
     Shopware.Component.register('sw-media-url-form', () => import('src/app/component/media/sw-media-url-form'));
     Shopware.Component.register('sw-sidebar-media-item', () => import('src/app/component/media/sw-sidebar-media-item'));
@@ -528,6 +553,8 @@ export default () => {
         () => import('src/app/component/structure/sw-media-modal-renderer/index'),
     );
     Shopware.Component.register('sw-request-consent-modal', () => import('./structure/sw-request-consent-modal'));
+    // @deprecated tag:v6.9.0 - Will be removed together with the one-time ui-shell-update-2026 announcement modal
+    Shopware.Component.register('sw-ui-shell-update-2026-modal', () => import('./structure/sw-ui-shell-update-2026-modal'));
     Shopware.Component.extend('sw-sidebar-collapse', 'sw-collapse', () => import('./sidebar/sw-sidebar-collapse/index'));
     Shopware.Component.extend(
         'sw-condition-is-net-select',
@@ -623,6 +650,11 @@ export default () => {
         'sw-condition-generic',
         'sw-condition-base',
         () => import('./rule/condition-type/sw-condition-generic/index'),
+    );
+    Shopware.Component.extend(
+        'sw-condition-generic-delivery',
+        'sw-condition-generic',
+        () => import('./rule/condition-type/sw-condition-generic-delivery/index'),
     );
     Shopware.Component.extend(
         'sw-condition-date-range',

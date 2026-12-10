@@ -2,6 +2,8 @@
  * @sw-package discovery
  */
 import { mount } from '@vue/test-utils';
+import useModuleIconColors from 'src/app/composables/use-module-icon-colors';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 const { Module } = Shopware;
 
@@ -9,20 +11,24 @@ const { Module } = Shopware;
 const modulesToCreate = new Map();
 modulesToCreate.set('sw-product', {
     icon: 'regular-products',
+    color: '#57D9A3',
     entity: 'product',
+    childEntities: ['product_document'],
 });
 modulesToCreate.set('sw-mail-template', {
     icon: 'regular-cog',
     entity: 'mail_template',
 });
-modulesToCreate.set('sw-cms', { icon: 'regular-content', entity: 'cms_page' });
+modulesToCreate.set('sw-cms', { icon: 'regular-image-text', entity: 'cms_page' });
 
 Array.from(modulesToCreate.keys()).forEach((moduleName) => {
     const currentModuleValues = modulesToCreate.get(moduleName);
 
     Module.register(moduleName, {
         icon: currentModuleValues.icon,
+        color: currentModuleValues.color,
         entity: currentModuleValues.entity,
+        childEntities: currentModuleValues.childEntities,
         routes: {
             index: {
                 components: {},
@@ -34,6 +40,8 @@ Array.from(modulesToCreate.keys()).forEach((moduleName) => {
 
 const ID_MAILTEMPLATE_FOLDER = '4006d6aa64ce409692ac2b952fa56ade';
 const ID_PRODUCTS_FOLDER = '0e6b005ca7a1440b8e87ac3d45ed5c9f';
+const ID_PRODUCT_DOCUMENTS_FOLDER = 'e026b4f162b84397a44a973563843d46';
+const ID_UNKNOWN_ENTITY_FOLDER = '5b1c2a8e0f8e4c5f9a3d7e6b4c2a1f0e';
 const ID_CONTENT_FOLDER = '08bc82b315c54cb097e5c3fb30f6ff16';
 
 async function createWrapper(defaultFolderId, privileges = []) {
@@ -48,6 +56,16 @@ async function createWrapper(defaultFolderId, privileges = []) {
             }),
         get: (folderId) => {
             switch (folderId) {
+                case ID_PRODUCT_DOCUMENTS_FOLDER:
+                    return {
+                        entity: 'product_document',
+                        isNew: () => false,
+                    };
+                case ID_UNKNOWN_ENTITY_FOLDER:
+                    return {
+                        entity: 'unknown_entity',
+                        isNew: () => false,
+                    };
                 case ID_PRODUCTS_FOLDER:
                     return {
                         entity: 'product',
@@ -132,6 +150,7 @@ async function createWrapper(defaultFolderId, privileges = []) {
                     template: `
                     <div class="sw-media-base-item">
                         AllowMultiSelect: "{{ allowMultiSelect }}"
+                        <slot name="preview" v-bind="{ item: $attrs.item }"></slot>
                         <slot name="context-menu" v-bind="{ startInlineEdit: () => {}}"></slot>
                         <slot></slot>
                     </div>`,
@@ -146,6 +165,10 @@ async function createWrapper(defaultFolderId, privileges = []) {
                     template: '<div><slot></slot></div>',
                 },
                 'sw-text-field': true,
+                'sw-media-folder-thumbnail': {
+                    props: ['color', 'variant'],
+                    template: '<svg class="sw-media-folder-thumbnail"></svg>',
+                },
                 'sw-media-modal-folder-settings': true,
                 'sw-media-modal-folder-dissolve': true,
                 'sw-media-modal-move': true,
@@ -157,47 +180,98 @@ async function createWrapper(defaultFolderId, privileges = []) {
 }
 
 describe('components/media/sw-media-folder-item', () => {
-    it('should provide correct folder color for product module', async () => {
+    beforeEach(() => {
+        allowDeprecation('sw-media-folder-item.dateFilter is deprecated');
+    });
+
+    afterEach(() => {
+        useModuleIconColors().enabled.value = false;
+    });
+
+    it.each([
+        ['product module', ID_PRODUCTS_FOLDER],
+        ['mail template module', ID_MAILTEMPLATE_FOLDER],
+        ['cms module', ID_CONTENT_FOLDER],
+        ['fallback', undefined],
+    ])('should use the blue folder thumbnail for %s', async (_, defaultFolderId) => {
+        const wrapper = await createWrapper(defaultFolderId);
+        await flushPromises();
+
+        expect(wrapper.vm.iconName).toBe('folder-thumbnail');
+    });
+
+    it('should color the module icon with the brand icon token', async () => {
         const wrapper = await createWrapper(ID_PRODUCTS_FOLDER);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
-        expect(wrapper.vm.iconName).toBe('multicolor-folder-thumbnail--green');
+        const innerIcon = wrapper.findComponent('.sw-media-folder-item__folder-thumbnails.is--inner');
+        expect(innerIcon.props('name')).toBe('regular-products');
+        expect(innerIcon.props('color')).toBe('var(--color-icon-secondary-default)');
+        expect(wrapper.findComponent('svg.sw-media-folder-thumbnail').props('color')).toBeUndefined();
     });
 
-    it('should provide correct folder color for mail template module', async () => {
-        const wrapper = await createWrapper(ID_MAILTEMPLATE_FOLDER);
-        await wrapper.vm.$nextTick();
+    it('should paint the default folder and its icon in the module color when module colors are enabled', async () => {
+        useModuleIconColors().enabled.value = true;
+        const wrapper = await createWrapper(ID_PRODUCTS_FOLDER);
+        await flushPromises();
 
-        expect(wrapper.vm.iconName).toBe('multicolor-folder-thumbnail--grey');
+        expect(wrapper.findComponent('svg.sw-media-folder-thumbnail').props('color')).toBe('#57D9A3');
+        expect(wrapper.findComponent('.sw-media-folder-item__folder-thumbnails.is--inner').props('color')).toBe('#57D9A3');
     });
 
-    it('should provide correct folder color for cms module', async () => {
+    it('should use the icon and color of the module that lists the default folder entity as a child entity', async () => {
+        useModuleIconColors().enabled.value = true;
+        const warnSpy = jest.spyOn(global.console, 'warn').mockImplementation(() => {});
+        const wrapper = await createWrapper(ID_PRODUCT_DOCUMENTS_FOLDER);
+        await flushPromises();
+
+        const innerIcon = wrapper.findComponent('.sw-media-folder-item__folder-thumbnails.is--inner');
+        expect(innerIcon.props('name')).toBe('regular-products');
+        expect(innerIcon.props('color')).toBe('#57D9A3');
+        expect(warnSpy).not.toHaveBeenCalledWith('[Missing module for default folder entity]', 'product_document');
+    });
+
+    it('should show no module icon and warn when no module owns the default folder entity', async () => {
+        const warnSpy = jest.spyOn(global.console, 'warn').mockImplementation(() => {});
+        const wrapper = await createWrapper(ID_UNKNOWN_ENTITY_FOLDER);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-media-folder-item__folder-thumbnails.is--inner').exists()).toBe(false);
+        expect(warnSpy).toHaveBeenCalledWith('[Missing module for default folder entity]', 'unknown_entity');
+    });
+
+    it('should keep the folder neutral for a module without a color when module colors are enabled', async () => {
+        useModuleIconColors().enabled.value = true;
         const wrapper = await createWrapper(ID_CONTENT_FOLDER);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
-        expect(wrapper.vm.iconName).toBe('multicolor-folder-thumbnail--pink');
+        expect(wrapper.findComponent('svg.sw-media-folder-thumbnail').props('color')).toBeUndefined();
+        expect(wrapper.findComponent('.sw-media-folder-item__folder-thumbnails.is--inner').props('color')).toBe(
+            'var(--color-icon-secondary-default)',
+        );
     });
 
-    it('should provide fallback folder color', async () => {
-        const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+    it('should switch the folder color when the user toggles module colors', async () => {
+        const wrapper = await createWrapper(ID_PRODUCTS_FOLDER);
+        await flushPromises();
 
-        expect(wrapper.vm.iconName).toBe('multicolor-folder-thumbnail');
+        useModuleIconColors().enabled.value = true;
+        await flushPromises();
+
+        expect(wrapper.findComponent('svg.sw-media-folder-thumbnail').props('color')).toBe('#57D9A3');
     });
 
     it('should not be able to delete', async () => {
         const aclWrapper = await createWrapper();
-        await aclWrapper.vm.$nextTick();
+        await flushPromises();
 
         const deleteMenuItem = aclWrapper.find('.sw-media-context-item__delete-folder-action');
         expect(deleteMenuItem.attributes().disabled).toBeTruthy();
     });
 
     it('should be able to delete', async () => {
-        const aclWrapper = await createWrapper(null, [
-            'media.deleter',
-        ]);
-        await aclWrapper.vm.$nextTick();
+        const aclWrapper = await createWrapper(null, ['media.deleter']);
+        await flushPromises();
 
         const deleteMenuItem = aclWrapper.find('.sw-media-context-item__delete-folder-action');
         expect(deleteMenuItem.attributes().disabled).toBeDefined();
@@ -205,17 +279,15 @@ describe('components/media/sw-media-folder-item', () => {
 
     it('should not be able to edit', async () => {
         const aclWrapper = await createWrapper();
-        await aclWrapper.vm.$nextTick();
+        await flushPromises();
 
         const editMenuItem = aclWrapper.find('.sw-media-context-item__move-folder-action');
         expect(editMenuItem.attributes().disabled).toBeTruthy();
     });
 
     it('should be able to edit', async () => {
-        const aclWrapper = await createWrapper(null, [
-            'media.editor',
-        ]);
-        await aclWrapper.vm.$nextTick();
+        const aclWrapper = await createWrapper(null, ['media.editor']);
+        await flushPromises();
 
         const editMenuItem = aclWrapper.find('.sw-media-context-item__move-folder-action');
         expect(editMenuItem.attributes().disabled).toBeDefined();
@@ -226,7 +298,7 @@ describe('components/media/sw-media-folder-item', () => {
         await wrapper.setProps({
             isParent: false,
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.text()).toContain('AllowMultiSelect: "true"');
     });
@@ -236,7 +308,7 @@ describe('components/media/sw-media-folder-item', () => {
         await wrapper.setProps({
             isParent: true,
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.text()).toContain('AllowMultiSelect: "false"');
     });
@@ -288,9 +360,14 @@ describe('components/media/sw-media-folder-item', () => {
         expect(wrapper.vm.rejectRenaming).toHaveBeenCalledWith(item, 'invalid-name', expect.any(Function));
     });
 
+    /**
+     * Opening media requested a default folder without an id and got an HTTP 400.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4483
+     */
     it('should not call the api get default folder if default folder id does not exist', async () => {
         const wrapper = await createWrapper(null);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const mediaDefaultFolderRepositorySpy = jest.spyOn(wrapper.vm.mediaDefaultFolderRepository, 'get');
         await wrapper.vm.getIconConfigFromFolder();
@@ -305,12 +382,25 @@ describe('components/media/sw-media-folder-item', () => {
         });
 
         wrapper.vm.mediaDefaultFolderRepository.get = jest.fn(() => Promise.resolve({}));
-        wrapper.vm.moduleFactory.getModuleByEntityName = jest.fn(() => Promise.resolve({}));
+        jest.spyOn(wrapper.vm.moduleFactory, 'getModuleByEntityName').mockReturnValue({});
 
         await wrapper.vm.getIconConfigFromFolder();
         await flushPromises();
 
         expect(wrapper.vm.mediaDefaultFolderRepository.get).toHaveBeenCalledTimes(1);
         expect(wrapper.vm.moduleFactory.getModuleByEntityName).toHaveBeenCalledTimes(1);
+    });
+
+    it('should prefer the module registered for the entity over a module listing it as a child entity', async () => {
+        const childEntitySpy = jest.spyOn(Shopware.Application.getContainer('factory').module, 'getModuleByChildEntity');
+        const wrapper = await createWrapper(ID_PRODUCTS_FOLDER);
+        await flushPromises();
+
+        expect(wrapper.findComponent('.sw-media-folder-item__folder-thumbnails.is--inner').props('name')).toBe(
+            'regular-products',
+        );
+        expect(childEntitySpy).not.toHaveBeenCalled();
+
+        childEntitySpy.mockRestore();
     });
 });

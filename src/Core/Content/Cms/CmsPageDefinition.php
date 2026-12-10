@@ -28,6 +28,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('discovery')]
 class CmsPageDefinition extends EntityDefinition
 {
@@ -46,6 +49,11 @@ class CmsPageDefinition extends EntityDefinition
     public function getCollectionClass(): string
     {
         return CmsPageCollection::class;
+    }
+
+    public function getDefaults(): array
+    {
+        return ['locked' => false];
     }
 
     public function since(): ?string

@@ -18,6 +18,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductDownloadDefinition extends EntityDefinition
 {
@@ -41,6 +44,11 @@ class ProductDownloadDefinition extends EntityDefinition
     public function since(): ?string
     {
         return '6.4.19.0';
+    }
+
+    public function getHydratorClass(): string
+    {
+        return ProductDownloadHydrator::class;
     }
 
     protected function getParentDefinitionClass(): ?string

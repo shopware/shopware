@@ -31,7 +31,21 @@ export default {
             return 'SwagExtensionStore';
         },
 
+        // the headline was two lines before the mt-empty-state migration, both are still translated separately
+        activationHeadline() {
+            return [
+                this.$t('sw-extension-store.landing-page.activationDescriptionTitleFirst'),
+                this.$t('sw-extension-store.landing-page.activationDescriptionTitleSecond'),
+            ].join(' ');
+        },
+
+        /** @deprecated tag:v6.9.0 - Will be removed, use Shopware.Filter.getByName('asset') instead. */
         assetFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_9_0_0',
+                "sw-extension-store-landing-page.assetFilter is deprecated. Use Shopware.Filter.getByName('asset') instead.",
+            );
+
             return Shopware.Filter.getByName('asset');
         },
     },
@@ -45,6 +59,7 @@ export default {
         activateStore() {
             this.isLoading = true;
             this.activationStatus = null;
+            this.error = null;
 
             this.extensionHelperService
                 .downloadAndActivateExtension(this.extensionName)

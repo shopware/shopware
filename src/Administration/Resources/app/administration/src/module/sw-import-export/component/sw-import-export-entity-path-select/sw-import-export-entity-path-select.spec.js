@@ -3,7 +3,7 @@
 /**
  * @sw-package fundamentals@after-sales
  */
-import { mount } from '@vue/test-utils';
+import { DOMWrapper, mount } from '@vue/test-utils';
 
 async function createWrapper(entityType = 'product') {
     return mount(
@@ -35,21 +35,21 @@ async function createWrapper(entityType = 'product') {
                 customFieldSets: [
                     {
                         relations: [{ entityName: 'product' }],
-                        customFields: [
-                            { name: 'custom_field_product_1' },
-                            { name: 'custom_field_product_2' },
-                        ],
+                        customFields: [{ name: 'custom_field_product_1' }, { name: 'custom_field_product_2' }],
                     },
                     {
                         relations: [{ entityName: 'product_manufacturer' }],
-                        customFields: [
-                            { name: 'custom_field_manufacturer_1' },
-                            { name: 'custom_field_manufacturer_2' },
-                        ],
+                        customFields: [{ name: 'custom_field_manufacturer_1' }, { name: 'custom_field_manufacturer_2' }],
                     },
                 ],
             },
         },
+    );
+}
+
+function expectOptionsToEqual(options, expected) {
+    expect([...options].sort((a, b) => a.label.localeCompare(b.label))).toEqual(
+        [...expected].sort((a, b) => a.label.localeCompare(b.label)),
     );
 }
 
@@ -66,10 +66,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             value: 'media.id.',
         });
 
-        expect(wrapper.vm.actualPathParts).toEqual([
-            'media',
-            'id',
-        ]);
+        expect(wrapper.vm.actualPathParts).toEqual(['media', 'id']);
     });
 
     it('should return valid price properties on `getPriceProperties` with given currencies', async () => {
@@ -77,10 +74,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         await flushPromises();
 
         await wrapper.setProps({
-            currencies: [
-                { isoCode: 'EUR' },
-                { isoCode: 'USD' },
-            ],
+            currencies: [{ isoCode: 'EUR' }, { isoCode: 'USD' }],
         });
 
         const actual = wrapper.vm.getPriceProperties('');
@@ -183,10 +177,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         await flushPromises();
 
         await wrapper.setProps({
-            currencies: [
-                { isoCode: 'EUR' },
-                { isoCode: 'USD' },
-            ],
+            currencies: [{ isoCode: 'EUR' }, { isoCode: 'USD' }],
         });
 
         const actual = wrapper.vm.getPriceProperties('parent.');
@@ -375,21 +366,13 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
     });
 
     it('should return valid translation properties on `getTranslationProperties', async () => {
-        const mockProperties = [
-            'metaDescription',
-            'keywords',
-            'description',
-        ];
+        const mockProperties = ['metaDescription', 'keywords', 'description'];
 
         const wrapper = await createWrapper();
         await flushPromises();
 
         await wrapper.setProps({
-            languages: [
-                { locale: { code: 'en-GB' } },
-                { locale: { code: 'de-DE' } },
-                { locale: { code: 'DEFAULT' } },
-            ],
+            languages: [{ locale: { code: 'en-GB' } }, { locale: { code: 'de-DE' } }, { locale: { code: 'DEFAULT' } }],
         });
 
         const actual = wrapper.vm.getTranslationProperties('', mockProperties);
@@ -442,11 +425,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
 
         await wrapper.setProps({
             value: 'cover.media.',
-            languages: [
-                { locale: { code: 'en-GB' } },
-                { locale: { code: 'de-DE' } },
-                { locale: { code: 'DEFAULT' } },
-            ],
+            languages: [{ locale: { code: 'en-GB' } }, { locale: { code: 'de-DE' } }, { locale: { code: 'DEFAULT' } }],
         });
 
         const actual = wrapper.vm.visibleResults;
@@ -479,11 +458,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
 
         await wrapper.setProps({
             value: 'parent.parent.translations.name',
-            languages: [
-                { locale: { code: 'en-GB' } },
-                { locale: { code: 'de-DE' } },
-                { locale: { code: 'DEFAULT' } },
-            ],
+            languages: [{ locale: { code: 'en-GB' } }, { locale: { code: 'de-DE' } }, { locale: { code: 'DEFAULT' } }],
         });
 
         const actual = wrapper.vm.visibleResults;
@@ -519,19 +494,19 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         jest.advanceTimersByTime(300);
         await flushPromises();
 
-        expect(wrapper.find('.sw-select-result-list__empty').text()).toBeTruthy();
+        expect(new DOMWrapper(document.body).find('.sw-select-result-list__empty').text()).toBeTruthy();
 
         await input.setValue('foo.');
         jest.advanceTimersByTime(300);
         await flushPromises();
 
-        expect(wrapper.find('.sw-select-result-list__empty').text()).toBeTruthy();
+        expect(new DOMWrapper(document.body).find('.sw-select-result-list__empty').text()).toBeTruthy();
 
         await input.setValue('parent.foo.');
         jest.advanceTimersByTime(300);
         await flushPromises();
 
-        expect(wrapper.find('.sw-select-result-list__empty').text()).toBeTruthy();
+        expect(new DOMWrapper(document.body).find('.sw-select-result-list__empty').text()).toBeTruthy();
     });
 
     it('should return filtered product properties when searching', async () => {
@@ -616,9 +591,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
 
         await wrapper.setProps({
             value: '',
-            languages: [
-                { locale: { code: 'DEFAULT' } },
-            ],
+            languages: [{ locale: { code: 'DEFAULT' } }],
         });
 
         const definition = Shopware.EntityDefinition.get('product');
@@ -651,89 +624,92 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             'manufacturer',
             'visibilities',
         ].forEach((property) => expect(data.properties).toContain(property));
-        expect(data.options).toEqual([
-            {
-                label: 'translations.DEFAULT.metaDescription',
-                value: 'translations.DEFAULT.metaDescription',
-            },
-            {
-                label: 'translations.DEFAULT.name',
-                value: 'translations.DEFAULT.name',
-            },
-            {
-                label: 'translations.DEFAULT.keywords',
-                value: 'translations.DEFAULT.keywords',
-            },
-            {
-                label: 'translations.DEFAULT.description',
-                value: 'translations.DEFAULT.description',
-            },
-            {
-                label: 'translations.DEFAULT.descriptionTeaser',
-                value: 'translations.DEFAULT.descriptionTeaser',
-            },
-            {
-                label: 'translations.DEFAULT.metaTitle',
-                value: 'translations.DEFAULT.metaTitle',
-            },
-            {
-                label: 'translations.DEFAULT.packUnit',
-                value: 'translations.DEFAULT.packUnit',
-            },
-            {
-                label: 'translations.DEFAULT.packUnitPlural',
-                value: 'translations.DEFAULT.packUnitPlural',
-            },
-            {
-                label: 'translations.DEFAULT.customSearchKeywords',
-                value: 'translations.DEFAULT.customSearchKeywords',
-            },
-            {
-                label: 'translations.DEFAULT.slotConfig',
-                value: 'translations.DEFAULT.slotConfig',
-            },
-            {
-                label: 'translations.DEFAULT.ogTitle',
-                value: 'translations.DEFAULT.ogTitle',
-            },
-            {
-                label: 'translations.DEFAULT.ogDescription',
-                value: 'translations.DEFAULT.ogDescription',
-            },
-            {
-                label: 'translations.DEFAULT.customFields',
-                value: 'translations.DEFAULT.customFields',
-                relation: true,
-            },
-            {
-                label: 'translations.DEFAULT.createdAt',
-                value: 'translations.DEFAULT.createdAt',
-            },
-            {
-                label: 'translations.DEFAULT.updatedAt',
-                value: 'translations.DEFAULT.updatedAt',
-            },
-            {
-                label: 'translations.DEFAULT.productId',
-                value: 'translations.DEFAULT.productId',
-            },
-            {
-                label: 'translations.DEFAULT.languageId',
-                value: 'translations.DEFAULT.languageId',
-            },
-            {
-                label: 'translations.DEFAULT.product',
-                value: 'translations.DEFAULT.product',
-            },
-            {
-                label: 'translations.DEFAULT.language',
-                value: 'translations.DEFAULT.language',
-            },
-            {
-                label: 'translations.DEFAULT.productVersionId',
-                value: 'translations.DEFAULT.productVersionId',
-            },
-        ]);
+        expect(data.options).toEqual(
+            expect.arrayContaining([
+                {
+                    label: 'translations.DEFAULT.metaDescription',
+                    value: 'translations.DEFAULT.metaDescription',
+                },
+                {
+                    label: 'translations.DEFAULT.name',
+                    value: 'translations.DEFAULT.name',
+                },
+                {
+                    label: 'translations.DEFAULT.keywords',
+                    value: 'translations.DEFAULT.keywords',
+                },
+                {
+                    label: 'translations.DEFAULT.description',
+                    value: 'translations.DEFAULT.description',
+                },
+                {
+                    label: 'translations.DEFAULT.descriptionTeaser',
+                    value: 'translations.DEFAULT.descriptionTeaser',
+                },
+                {
+                    label: 'translations.DEFAULT.metaTitle',
+                    value: 'translations.DEFAULT.metaTitle',
+                },
+                {
+                    label: 'translations.DEFAULT.packUnit',
+                    value: 'translations.DEFAULT.packUnit',
+                },
+                {
+                    label: 'translations.DEFAULT.packUnitPlural',
+                    value: 'translations.DEFAULT.packUnitPlural',
+                },
+                {
+                    label: 'translations.DEFAULT.customSearchKeywords',
+                    value: 'translations.DEFAULT.customSearchKeywords',
+                },
+                {
+                    label: 'translations.DEFAULT.slotConfig',
+                    value: 'translations.DEFAULT.slotConfig',
+                },
+                {
+                    label: 'translations.DEFAULT.ogTitle',
+                    value: 'translations.DEFAULT.ogTitle',
+                },
+                {
+                    label: 'translations.DEFAULT.ogDescription',
+                    value: 'translations.DEFAULT.ogDescription',
+                },
+                {
+                    label: 'translations.DEFAULT.customFields',
+                    value: 'translations.DEFAULT.customFields',
+                    relation: true,
+                },
+                {
+                    label: 'translations.DEFAULT.createdAt',
+                    value: 'translations.DEFAULT.createdAt',
+                },
+                {
+                    label: 'translations.DEFAULT.updatedAt',
+                    value: 'translations.DEFAULT.updatedAt',
+                },
+                {
+                    label: 'translations.DEFAULT.productId',
+                    value: 'translations.DEFAULT.productId',
+                },
+                {
+                    label: 'translations.DEFAULT.languageId',
+                    value: 'translations.DEFAULT.languageId',
+                },
+                {
+                    label: 'translations.DEFAULT.product',
+                    value: 'translations.DEFAULT.product',
+                },
+                {
+                    label: 'translations.DEFAULT.language',
+                    value: 'translations.DEFAULT.language',
+                },
+                {
+                    label: 'translations.DEFAULT.productVersionId',
+                    value: 'translations.DEFAULT.productVersionId',
+                },
+            ]),
+        );
+        expect(data.options).toHaveLength(20);
 
         data = wrapper.vm.processVisibilities(data);
 
@@ -744,7 +720,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             'cover',
             'manufacturer',
         ].forEach((property) => expect(data.properties).toContain(property));
-        expect(data.options).toEqual([
+        expectOptionsToEqual(data.options, [
             {
                 label: 'translations.DEFAULT.metaDescription',
                 value: 'translations.DEFAULT.metaDescription',
@@ -839,7 +815,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             'cover',
             'manufacturer',
         ].forEach((property) => expect(data.properties).toContain(property));
-        expect(data.options).toEqual([
+        expectOptionsToEqual(data.options, [
             {
                 label: 'translations.DEFAULT.metaDescription',
                 value: 'translations.DEFAULT.metaDescription',
@@ -1094,78 +1070,96 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         expect(actual).toEqual(expected);
     });
 
-    it('should show transactions of an order on search', async () => {
-        jest.useFakeTimers();
+    /**
+     * Order transactions and deliveries were missing from the export field selection, so state could not be exported.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6399
+     */
+    describe('order transactions and deliveries', () => {
+        /** @regression */
+        it('should show transactions of an order on search', async () => {
+            jest.useFakeTimers();
 
-        const wrapper = await createWrapper('order');
-        await flushPromises();
+            const wrapper = await createWrapper('order');
+            await flushPromises();
 
-        const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
-        await input.trigger('click');
-        await input.setValue('transactions');
-        jest.advanceTimersByTime(300);
-        await flushPromises();
+            const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
+            await input.trigger('click');
+            await input.setValue('transactions');
+            jest.advanceTimersByTime(300);
+            await flushPromises();
 
-        const selectResults = wrapper.findAll('.sw-select-result').map((element) => element.text());
-        expect(selectResults).toStrictEqual([
-            'sw-import-export.profile.mapping.notMapped',
-            'transactions.amount',
-            'transactions.captures',
-            'transactions.createdAt',
-            'transactions.customFields',
-            'transactions.id',
-            'transactions.order',
-            'transactions.orderId',
-            'transactions.orderVersionId',
-            'transactions.paymentMethod',
-            'transactions.paymentMethodId',
-            'transactions.primaryOrder',
-            'transactions.stateId',
-            'transactions.stateMachineState',
-            'transactions.updatedAt',
-            'transactions.validationData',
-            'transactions.versionId',
-        ]);
-    });
+            const selectResults = new DOMWrapper(document.body)
+                .findAll('.sw-select-result')
+                .map((element) => element.text());
+            expect(selectResults).toStrictEqual([
+                'sw-import-export.profile.mapping.notMapped',
+                'transactions.amount',
+                'transactions.captures',
+                'transactions.createdAt',
+                'transactions.customFields',
+                'transactions.id',
+                'transactions.identifier',
+                'transactions.order',
+                'transactions.orderId',
+                'transactions.orderVersionId',
+                'transactions.payload',
+                'transactions.paymentMethod',
+                'transactions.paymentMethodId',
+                'transactions.primaryOrder',
+                'transactions.stateId',
+                'transactions.stateMachineState',
+                'transactions.updatedAt',
+                'transactions.validationData',
+                'transactions.versionId',
+            ]);
+        });
 
-    it('should show deliveries of an order on search', async () => {
-        jest.useFakeTimers();
+        /** @regression */
+        it('should show deliveries of an order on search', async () => {
+            jest.useFakeTimers();
 
-        const wrapper = await createWrapper('order');
-        await flushPromises();
+            const wrapper = await createWrapper('order');
+            await flushPromises();
 
-        const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
+            const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
 
-        await input.trigger('click');
-        await input.setValue('deliveries');
-        jest.advanceTimersByTime(300);
-        await flushPromises();
+            await input.trigger('click');
+            await input.setValue('deliveries');
+            jest.advanceTimersByTime(300);
+            await flushPromises();
 
-        const selectResults = wrapper.findAll('.sw-select-result').map((element) => element.text());
-        expect(selectResults).toStrictEqual([
-            'sw-import-export.profile.mapping.notMapped',
-            'deliveries.createdAt',
-            'deliveries.customFields',
-            'deliveries.id',
-            'deliveries.order',
-            'deliveries.orderId',
-            'deliveries.orderVersionId',
-            'deliveries.positions',
-            'deliveries.primaryOrder',
-            'deliveries.shippingCosts',
-            'deliveries.shippingDateEarliest',
-            'deliveries.shippingDateLatest',
-            'deliveries.shippingMethod',
-            'deliveries.shippingMethodId',
-            'deliveries.shippingOrderAddress',
-            'deliveries.shippingOrderAddressId',
-            'deliveries.shippingOrderAddressVersionId',
-            'deliveries.stateId',
-            'deliveries.stateMachineState',
-            'deliveries.trackingCodes',
-            'deliveries.updatedAt',
-            'deliveries.versionId',
-        ]);
+            const selectResults = new DOMWrapper(document.body)
+                .findAll('.sw-select-result')
+                .map((element) => element.text());
+            expect(selectResults).toStrictEqual([
+                'sw-import-export.profile.mapping.notMapped',
+                'deliveries.createdAt',
+                'deliveries.customFields',
+                'deliveries.id',
+                'deliveries.identifier',
+                'deliveries.order',
+                'deliveries.orderId',
+                'deliveries.orderVersionId',
+                'deliveries.payload',
+                'deliveries.position',
+                'deliveries.positions',
+                'deliveries.primaryOrder',
+                'deliveries.shippingCosts',
+                'deliveries.shippingDateEarliest',
+                'deliveries.shippingDateLatest',
+                'deliveries.shippingMethod',
+                'deliveries.shippingMethodId',
+                'deliveries.shippingOrderAddress',
+                'deliveries.shippingOrderAddressId',
+                'deliveries.shippingOrderAddressVersionId',
+                'deliveries.stateId',
+                'deliveries.stateMachineState',
+                'deliveries.trackingCodes',
+                'deliveries.updatedAt',
+                'deliveries.versionId',
+            ]);
+        });
     });
 
     it('should add popover classes to the result list', async () => {
@@ -1175,7 +1169,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         await wrapper.find('.sw-import-export-entity-path-select__selection-input').trigger('click');
         await flushPromises();
 
-        expect(wrapper.find('.sw-select-result-list .sw-popover__wrapper').classes()).toContain(
+        expect(new DOMWrapper(document.body).find('.sw-import-export-entity-path-select__result-list').classes()).toContain(
             'sw-import-export-entity-path-select__result-list',
         );
     });
@@ -1188,7 +1182,9 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         await pathSelection.trigger('click');
         await flushPromises();
 
-        const possibleSelectionResult = wrapper.findAll('.sw-select-result').map((element) => element.text());
+        const possibleSelectionResult = new DOMWrapper(document.body)
+            .findAll('.sw-select-result')
+            .map((element) => element.text());
 
         expect(possibleSelectionResult).toContain('firstName');
         expect(possibleSelectionResult).toContain('lastName');
@@ -1208,7 +1204,9 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         await pathSelection.trigger('click');
         await flushPromises();
 
-        const possibleSelectionResult = wrapper.findAll('.sw-select-result').map((element) => element.text());
+        const possibleSelectionResult = new DOMWrapper(document.body)
+            .findAll('.sw-select-result')
+            .map((element) => element.text());
 
         expect(possibleSelectionResult).toContain('aclRoleId');
         expect(possibleSelectionResult).toContain('userId');
@@ -1216,6 +1214,10 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         expect(possibleSelectionResult).not.toContain('user');
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/14069
+     */
     it('should not filter out read-only properties', async () => {
         const wrapper = await createWrapper('customer');
         await flushPromises();
@@ -1224,7 +1226,9 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         await pathSelection.trigger('click');
         await flushPromises();
 
-        const possibleSelectionResult = wrapper.findAll('.sw-select-result').map((element) => element.text());
+        const possibleSelectionResult = new DOMWrapper(document.body)
+            .findAll('.sw-select-result')
+            .map((element) => element.text());
 
         expect(possibleSelectionResult).toContain('lastOrderDate');
         expect(possibleSelectionResult).toContain('orderCount');

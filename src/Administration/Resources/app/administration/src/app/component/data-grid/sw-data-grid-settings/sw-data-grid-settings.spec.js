@@ -57,6 +57,11 @@ describe('components/data-grid/sw-data-grid-settings', () => {
         expect(rows).toHaveLength(5);
     });
 
+    /**
+     * Moving a data grid column twice put it in the wrong position.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/4435
+     */
     it('should order columns correctly', async () => {
         const expectOrder = (expectedColumns) => {
             const columns = wrapper.findAll('.sw-data-grid__settings-column-list .mt-field__label');
@@ -78,10 +83,7 @@ describe('components/data-grid/sw-data-grid-settings', () => {
         let companyDownButton = wrapper.find('.sw-data-grid__settings-item--1 .mt-button.down');
         await companyDownButton.trigger('click');
 
-        expect(wrapper.emitted('change-column-order')[0]).toEqual([
-            1,
-            2,
-        ]);
+        expect(wrapper.emitted('change-column-order')[0]).toEqual([1, 2]);
 
         await wrapper.setProps({
             columns: [
@@ -105,10 +107,7 @@ describe('components/data-grid/sw-data-grid-settings', () => {
         companyDownButton = wrapper.find('.sw-data-grid__settings-item--2 .mt-button.down');
         await companyDownButton.trigger('click');
 
-        expect(wrapper.emitted('change-column-order')[1]).toEqual([
-            2,
-            3,
-        ]);
+        expect(wrapper.emitted('change-column-order')[1]).toEqual([2, 3]);
 
         await wrapper.setProps({
             columns: [
@@ -132,10 +131,7 @@ describe('components/data-grid/sw-data-grid-settings', () => {
         const dateUpButton = wrapper.find('.sw-data-grid__settings-item--2 .mt-button:not(.down)');
         await dateUpButton.trigger('click');
 
-        expect(wrapper.emitted('change-column-order')[2]).toEqual([
-            2,
-            1,
-        ]);
+        expect(wrapper.emitted('change-column-order')[2]).toEqual([2, 1]);
 
         await wrapper.setProps({
             columns: [
@@ -199,6 +195,11 @@ describe('components/data-grid/sw-data-grid-settings', () => {
             expect(settings.vm.getColumnLabel({ label: 'sw-grid.column.name' })).toBe('Name (DE)');
         });
 
+        /**
+         * The column settings showed raw snippet keys when the label existed only in the fallback locale.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/16824
+         */
         it('falls back to the fallback locale when the snippet is missing in the current locale', async () => {
             const settings = await createSettingsWrapper({ locale: 'fr-FR' });
 

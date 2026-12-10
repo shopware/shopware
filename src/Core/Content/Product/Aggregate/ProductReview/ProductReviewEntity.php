@@ -11,6 +11,9 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('after-sales')]
 class ProductReviewEntity extends Entity
 {
@@ -18,6 +21,8 @@ class ProductReviewEntity extends Entity
     use EntityIdTrait;
 
     protected string $productId;
+
+    protected string $productVersionId;
 
     protected ?string $customerId = null;
 
@@ -55,6 +60,16 @@ class ProductReviewEntity extends Entity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 
     public function getCustomerId(): ?string

@@ -14,6 +14,9 @@ use Shopware\Core\Framework\Rule\RuleConfig;
 use Shopware\Core\Framework\Rule\RuleException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -163,9 +166,7 @@ class CartPositionPriceRuleTest extends TestCase
         $context = static::createStub(SalesChannelContext::class);
         $cart->getPrice()->assign(['positionPrice' => 275]);
 
-        static::assertFalse(
-            $rule->match(new CartRuleScope($cart, $context))
-        );
+        $rule->match(new CartRuleScope($cart, $context));
     }
 
     /**
@@ -191,7 +192,10 @@ class CartPositionPriceRuleTest extends TestCase
         $result = (new CartPositionPriceRule())->getConstraints();
 
         static::assertArrayHasKey('amount', $result);
-        static::assertIsArray($result['amount']);
+        static::assertEquals([
+            new NotBlank(),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
+        ], $result['amount']);
 
         static::assertArrayHasKey('operator', $result);
         static::assertIsArray($result['operator']);

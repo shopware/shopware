@@ -4,6 +4,8 @@
  * @sw-package framework
  */
 import { mount } from '@vue/test-utils';
+import { MtSearch } from '@shopware-ag/meteor-component-library';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 async function createWrapper(
     privileges = [
@@ -134,9 +136,7 @@ async function createWrapper(
                     'sw-tabs-deprecated': await wrapTestComponent('sw-tabs-deprecated', { sync: true }),
                     'sw-tabs-item': await wrapTestComponent('sw-tabs-item'),
                     'sw-settings-item': await wrapTestComponent('sw-settings-item'),
-                    'mt-search': {
-                        template: '<div class="mt-search"><slot></slot></div>',
-                    },
+                    'mt-search': MtSearch,
                     'sw-highlight-text': await wrapTestComponent('sw-highlight-text'),
                     'router-link': {
                         template: '<a><slot></slot></a>',
@@ -160,6 +160,7 @@ async function createWrapper(
 
 describe('module/sw-settings/page/sw-settings-index', () => {
     beforeEach(async () => {
+        allowDeprecation('sw-settings-index.onCloseSettingRenameBanner() is deprecated');
         Shopware.Store.get('settingsItems').settingsGroups = {};
         jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({ data: {} });
         jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue();
@@ -178,22 +179,17 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         const wrapper = await createWrapper();
         const settingsGroups = Object.entries(wrapper.vm.settingsGroups);
 
-        settingsGroups.forEach(
-            ([
-                ,
-                settingsItems,
-            ]) => {
-                settingsItems.forEach((settingsItem, index) => {
-                    let elementsSorted = true;
+        settingsGroups.forEach(([, settingsItems]) => {
+            settingsItems.forEach((settingsItem, index) => {
+                let elementsSorted = true;
 
-                    if (index < settingsItems.length - 1 && typeof settingsItems[index].label === 'string') {
-                        elementsSorted = settingsItems[index].label.localeCompare(settingsItems[index + 1].label) === -1;
-                    }
+                if (index < settingsItems.length - 1 && typeof settingsItems[index].label === 'string') {
+                    elementsSorted = settingsItems[index].label.localeCompare(settingsItems[index + 1].label) === -1;
+                }
 
-                    expect(elementsSorted).toBe(true);
-                });
-            },
-        );
+                expect(elementsSorted).toBe(true);
+            });
+        });
     });
 
     it('should render settings items in alphabetical order', async () => {
@@ -201,23 +197,18 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         await flushPromises();
         const settingsGroups = Object.entries(wrapper.vm.settingsGroups);
 
-        settingsGroups.forEach(
-            ([
-                settingsGroup,
-                settingsItems,
-            ]) => {
-                const settingsGroupWrapper = wrapper.find(`#sw-settings__content-group-${settingsGroup}`);
-                const settingsItemsWrappers = settingsGroupWrapper.findAll('.sw-settings-item');
+        settingsGroups.forEach(([settingsGroup, settingsItems]) => {
+            const settingsGroupWrapper = wrapper.find(`#sw-settings__content-group-${settingsGroup}`);
+            const settingsItemsWrappers = settingsGroupWrapper.findAll('.sw-settings-item');
 
-                // check, that all settings items were rendered
-                expect(settingsItemsWrappers).toHaveLength(settingsItems.length);
+            // check, that all settings items were rendered
+            expect(settingsItemsWrappers).toHaveLength(settingsItems.length);
 
-                // check, that settings items were rendered in alphabetical order
-                settingsItemsWrappers.forEach((settingsItemsWrapper, index) => {
-                    expect(settingsItemsWrapper.attributes().id).toEqual(settingsItems[index].id);
-                });
-            },
-        );
+            // check, that settings items were rendered in alphabetical order
+            settingsItemsWrappers.forEach((settingsItemsWrapper, index) => {
+                expect(settingsItemsWrapper.attributes().id).toEqual(settingsItems[index].id);
+            });
+        });
     });
 
     it('should render settings items in alphabetical order with updated items', async () => {
@@ -236,21 +227,16 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         await flushPromises();
         const settingsGroups = Object.entries(wrapper.vm.settingsGroups);
 
-        settingsGroups.forEach(
-            ([
-                settingsGroup,
-                settingsItems,
-            ]) => {
-                const settingsGroupWrapper = wrapper.find(`#sw-settings__content-group-${settingsGroup}`);
-                const settingsItemsWrappers = settingsGroupWrapper.findAll('.sw-settings-item');
+        settingsGroups.forEach(([settingsGroup, settingsItems]) => {
+            const settingsGroupWrapper = wrapper.find(`#sw-settings__content-group-${settingsGroup}`);
+            const settingsItemsWrappers = settingsGroupWrapper.findAll('.sw-settings-item');
 
-                expect(settingsItemsWrappers).toHaveLength(settingsItems.length);
+            expect(settingsItemsWrappers).toHaveLength(settingsItems.length);
 
-                settingsItemsWrappers.forEach((settingsItemsWrapper, index) => {
-                    expect(settingsItemsWrapper.attributes().id).toEqual(settingsItems[index].id);
-                });
-            },
-        );
+            settingsItemsWrappers.forEach((settingsItemsWrapper, index) => {
+                expect(settingsItemsWrapper.attributes().id).toEqual(settingsItems[index].id);
+            });
+        });
     });
 
     it('should add the setting to the settingsGroups in store', async () => {
@@ -359,7 +345,8 @@ describe('module/sw-settings/page/sw-settings-index', () => {
     /**
      * @deprecated tag:v6.8.0 - Will be removed
      */
-    it('should load user config for banner on created', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
+    it.deprecated('v6.8.0.0')('should load user config for banner on created', async () => {
         await createWrapper();
 
         expect(Shopware.Service('userConfigService').search).toHaveBeenCalledWith(['settings.hideRenameBanner']);
@@ -368,7 +355,8 @@ describe('module/sw-settings/page/sw-settings-index', () => {
     /**
      * @deprecated tag:v6.8.0 - Will be removed
      */
-    it('should show banner by default when no config is set', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
+    it.deprecated('v6.8.0.0')('should show banner by default when no config is set', async () => {
         const wrapper = await createWrapper();
 
         await flushPromises();
@@ -379,7 +367,8 @@ describe('module/sw-settings/page/sw-settings-index', () => {
     /**
      * @deprecated tag:v6.8.0 - Will be removed
      */
-    it('should hide banner when config is set to true', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
+    it.deprecated('v6.8.0.0')('should hide banner when config is set to true', async () => {
         Shopware.Service('userConfigService').search.mockResolvedValueOnce({
             data: {
                 'settings.hideRenameBanner': {
@@ -397,7 +386,8 @@ describe('module/sw-settings/page/sw-settings-index', () => {
     /**
      * @deprecated tag:v6.8.0 - Will be removed
      */
-    it('should show banner when config is set to false', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
+    it.deprecated('v6.8.0.0')('should show banner when config is set to false', async () => {
         Shopware.Service('userConfigService').search.mockResolvedValueOnce({
             data: {
                 'settings.hideRenameBanner': {
@@ -415,7 +405,8 @@ describe('module/sw-settings/page/sw-settings-index', () => {
     /**
      * @deprecated tag:v6.8.0 - Will be removed
      */
-    it('should toggle banner visibility and save config', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
+    it.deprecated('v6.8.0.0')('should toggle banner visibility and save config', async () => {
         Shopware.Service('userConfigService').search.mockResolvedValueOnce({
             data: {
                 'settings.hideRenameBanner': {
@@ -439,7 +430,8 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         });
     });
 
-    it('provides the change notices with the version they can be removed with', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename notice.
+    it.deprecated('v6.8.0.0')('provides the change notices with the version they can be removed with', async () => {
         const wrapper = await createWrapper();
 
         expect(wrapper.vm.changeNotices).toEqual([
@@ -450,32 +442,39 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         ]);
     });
 
-    it('fails once a change notice reached its deprecation version (delete the entry then)', async () => {
-        const wrapper = await createWrapper();
+    /**
+     * @deprecated tag:v6.8.0 - Do NOT delete this test, it guards every future change notice.
+     * At v6.8: delete the `sw-settings.index.textSettingRenameBanner` entry from
+     * `sw-settings-index/index.ts` plus its snippet, then lower this back to a plain `it()`.
+     * It is skipped under the flag because it is designed to fail once a notice's version has
+     * arrived, and the entry cannot be removed before the major ships.
+     */
+    it.deprecated('v6.8.0.0')(
+        'fails once a change notice reached its deprecation version (delete the entry then)',
+        async () => {
+            const wrapper = await createWrapper();
 
-        const outdated = wrapper.vm.changeNotices
-            .filter((notice) => Shopware.Feature.isActive(notice.deprecationVersion))
-            .map((notice) => notice.key);
+            const outdated = wrapper.vm.changeNotices
+                .filter((notice) => Shopware.Feature.isActive(notice.deprecationVersion))
+                .map((notice) => notice.key);
 
-        expect(
-            outdated,
-            `Deprecated settings messages not removed! Please remove the outdated notices from 'sw-settings-index/index.ts': ${outdated.join(', ')}`,
-        ).toEqual([]);
-    });
+            expect(
+                outdated,
+                `Deprecated settings messages not removed! Please remove the outdated notices from 'sw-settings-index/index.ts': ${outdated.join(', ')}`,
+            ).toEqual([]);
+        },
+    );
 
     describe('search functionality', () => {
         it('should filter items based on search term (term is part of label, case insensitive, white space around)', async () => {
             const wrapper = await createWrapper();
             wrapper.vm.searchQuery = '  uSeR  ';
-            await wrapper.vm.$nextTick();
+            await flushPromises();
 
             const settingsGroups = Object.entries(wrapper.vm.settingsGroups);
 
             expect(settingsGroups).toHaveLength(1);
-            const [
-                groupName,
-                settingsItems,
-            ] = settingsGroups[0];
+            const [groupName, settingsItems] = settingsGroups[0];
             expect(groupName).toBe('system');
             expect(settingsItems).toStrictEqual([
                 {
@@ -503,15 +502,12 @@ describe('module/sw-settings/page/sw-settings-index', () => {
             // Item 'Snippets' is expected to be found with search term 'Snippets and more'
             const wrapper = await createWrapper();
             wrapper.vm.searchQuery = 'Snippets and more';
-            await wrapper.vm.$nextTick();
+            await flushPromises();
 
             const settingsGroups = Object.entries(wrapper.vm.settingsGroups);
 
             expect(settingsGroups).toHaveLength(1);
-            const [
-                groupName,
-                settingsItems,
-            ] = settingsGroups[0];
+            const [groupName, settingsItems] = settingsGroups[0];
             expect(groupName).toBe('shop');
             expect(settingsItems).toStrictEqual([
                 {
@@ -529,7 +525,7 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         it('should show empty state when no settings items are available due to search filtering', async () => {
             const wrapper = await createWrapper();
             wrapper.vm.searchQuery = 'non-existing';
-            await wrapper.vm.$nextTick();
+            await flushPromises();
 
             const settingsGroups = Object.entries(wrapper.vm.settingsGroups);
 
@@ -537,6 +533,74 @@ describe('module/sw-settings/page/sw-settings-index', () => {
 
             const emptyState = wrapper.findComponent({ name: 'mt-empty-state' });
             expect(emptyState.exists()).toBe(true);
+        });
+    });
+
+    describe('new badge', () => {
+        const originalConfig = { ...Shopware.Context.app.config };
+
+        beforeEach(() => {
+            Shopware.Store.get('whatsNew').$reset();
+            Shopware.Context.app.config.version = '6.7.17.0';
+            Shopware.Context.app.config.versionHistory = undefined;
+            Shopware.Store.get('settingsItems').addItem({
+                group: 'shop',
+                to: 'sw.settings.new.index',
+                icon: 'regular-cog',
+                id: 'sw-settings-new',
+                name: 'settings-new',
+                label: 'New setting',
+                since: '6.7.17.0',
+            });
+        });
+
+        afterEach(() => {
+            Shopware.Context.app.config.version = originalConfig.version;
+            Shopware.Context.app.config.versionHistory = originalConfig.versionHistory;
+        });
+
+        it('shows the new badge next to the new settings item once the version history arrived and remembers that the user saw it', async () => {
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(wrapper.find('.sw-settings-item__new-badge').exists()).toBe(false);
+            expect(Shopware.Service('userConfigService').upsert).not.toHaveBeenCalled();
+
+            Shopware.Context.app.config.versionHistory = [
+                { version: '6.7.16.0', recordedAt: new Date(Date.now() - 86400000 * 60).toISOString(), type: 'install' },
+                { version: '6.7.17.0', recordedAt: new Date().toISOString(), type: 'update' },
+            ];
+            await flushPromises();
+
+            expect(wrapper.findAll('.sw-settings-item__new-badge')).toHaveLength(1);
+            expect(wrapper.find('#sw-settings-new .sw-settings-item__new-badge').exists()).toBe(true);
+            expect(Shopware.Service('userConfigService').upsert).toHaveBeenCalledWith({
+                'core.whatsNew': {
+                    'settings.settings-new': {
+                        since: '6.7.17.0',
+                        seenAt: expect.any(Number),
+                    },
+                },
+            });
+        });
+
+        it('does not mark badges as seen again while the user searches', async () => {
+            Shopware.Context.app.config.versionHistory = [
+                { version: '6.7.16.0', recordedAt: new Date(Date.now() - 86400000 * 60).toISOString(), type: 'install' },
+                { version: '6.7.17.0', recordedAt: new Date().toISOString(), type: 'update' },
+            ];
+            const markSeenSpy = jest.spyOn(Shopware.Store.get('whatsNew'), 'markSeen');
+            const wrapper = await createWrapper();
+            await flushPromises();
+            const markSeenCalls = markSeenSpy.mock.calls.length;
+
+            await wrapper.find('.sw-settings__content-header-search input').setValue('New');
+            await flushPromises();
+            await wrapper.find('.sw-settings__content-header-search input').setValue('New set');
+            await flushPromises();
+
+            expect(markSeenSpy).toHaveBeenCalledTimes(markSeenCalls);
+            expect(wrapper.find('#sw-settings-new .sw-settings-item__new-badge').exists()).toBe(true);
         });
     });
 });

@@ -5,6 +5,7 @@ import MailApiService from 'src/core/service/api/mail.api.service';
 import createLoginService from 'src/core/service/login.service';
 import createHTTPClient from 'src/core/factory/http.factory';
 import MockAdapter from 'axios-mock-adapter';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 function getMailApiService() {
     const client = createHTTPClient();
@@ -21,6 +22,10 @@ function getMailApiService() {
 }
 
 describe('mailApiService', () => {
+    beforeEach(() => {
+        allowDeprecation('mailApiService.buildRenderPreview() is deprecated');
+    });
+
     it('is registered correctly', async () => {
         const { mailApiService } = getMailApiService();
         expect(mailApiService).toBeInstanceOf(MailApiService);
@@ -73,11 +78,7 @@ describe('mailApiService', () => {
             expect(clientMock.history.post[0].headers['sw-language-id']).toBe('language-id');
         });
 
-        it('does not fall back to persisted mail template type data', async () => {
-            if (!Shopware.Feature.isActive('v6.8.0.0')) {
-                return;
-            }
-
+        const sendWithoutTemplateData = async () => {
             const { mailApiService, clientMock } = getMailApiService();
 
             await mailApiService.sendMailTemplate(
@@ -101,7 +102,20 @@ describe('mailApiService', () => {
                 'sales-channel-id',
             );
 
-            expect(JSON.parse(clientMock.history.post[0].data).mailTemplateData).toEqual({});
+            return JSON.parse(clientMock.history.post[0].data).mailTemplateData;
+        };
+
+        // @deprecated tag:v6.8.0 - The test will be removed with the persisted template-data fallback.
+        it.deprecated('v6.8.0.0')('falls back to persisted mail template type data', async () => {
+            await expect(sendWithoutTemplateData()).resolves.toEqual({
+                order: {
+                    id: 'order-id',
+                },
+            });
+        });
+
+        it.activeFeatureFlags(['v6.8.0.0'])('does not fall back to persisted mail template type data', async () => {
+            await expect(sendWithoutTemplateData()).resolves.toBeNull();
         });
     });
 

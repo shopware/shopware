@@ -1,8 +1,18 @@
 services:
     -
+        class: Shopware\Core\DevOps\StaticAnalyze\PHPStan\FeatureGuardedDeprecationExtension
+        arguments:
+            parser: @defaultAnalysisParser
+        tags:
+            - phpstan.ignoreErrorExtension
+    -
         class: Shopware\Core\DevOps\StaticAnalyze\PHPStan\Type\CollectionHasSpecifyingExtension
         tags:
             - phpstan.typeSpecifier.methodTypeSpecifyingExtension
+    -
+        class: Shopware\Core\DevOps\StaticAnalyze\PHPStan\Type\FuturePropertyTypeExtension
+        tags:
+            - phpstan.broker.expressionTypeResolverExtension
     -
         class: Shopware\Core\DevOps\StaticAnalyze\PHPStan\Type\EntityExistenceHasEntityNameSpecifyingExtension
         tags:

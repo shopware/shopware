@@ -39,13 +39,64 @@ describe('src/module/sw-extension/page/sw-extension-config.spec', () => {
                     'sw-ai-copilot-badge': true,
                 },
                 provide: {
-                    feature: {
-                        isActive: (flag) => (global.activeFeatureFlags ?? []).includes(flag),
-                    },
                     shopwareExtensionService: {
                         updateExtensionData: jest.fn(),
                     },
                     systemConfigApiService: {
+                        getSchema: () => {
+                            return Promise.resolve([
+                                {
+                                    title: null,
+                                    name: null,
+                                    cards: [
+                                        {
+                                            title: {
+                                                'en-GB': 'Store',
+                                            },
+                                            name: null,
+                                            elements: [
+                                                {
+                                                    name: 'apiUri',
+                                                    type: 'text',
+                                                    config: {
+                                                        label: {
+                                                            'en-GB': 'API URI',
+                                                        },
+                                                    },
+                                                },
+                                                {
+                                                    name: 'licenseHost',
+                                                    type: 'text',
+                                                    config: {
+                                                        label: {
+                                                            'en-GB': 'License host',
+                                                        },
+                                                    },
+                                                },
+                                                {
+                                                    name: 'shopSecret',
+                                                    type: 'text',
+                                                    config: {
+                                                        label: {
+                                                            'en-GB': 'Shop secret',
+                                                        },
+                                                    },
+                                                },
+                                                {
+                                                    name: 'shopwareId',
+                                                    type: 'text',
+                                                    config: {
+                                                        label: {
+                                                            'en-GB': 'Shopware ID',
+                                                        },
+                                                    },
+                                                },
+                                            ],
+                                        },
+                                    ],
+                                },
+                            ]);
+                        },
                         getValues: () => {
                             return Promise.resolve({
                                 'core.store.apiUri': 'https://api.shopware.com',
@@ -76,7 +127,6 @@ describe('src/module/sw-extension/page/sw-extension-config.spec', () => {
     });
 
     beforeEach(async () => {
-        global.activeFeatureFlags = [];
         setActivePinia(createPinia());
     });
 
@@ -151,7 +201,7 @@ describe('src/module/sw-extension/page/sw-extension-config.spec', () => {
             producerName: 'shopware AG',
         };
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const iconComponent = wrapper.get('.sw-extension-icon img');
         expect(iconComponent.attributes().src).toBe('icon.png');
         expect(iconComponent.attributes().alt).toBe('sw-extension-store.component.sw-extension-config.imageDescription');
@@ -171,7 +221,7 @@ describe('src/module/sw-extension/page/sw-extension-config.spec', () => {
             producerWebsite: 'https://www.shopware.com/',
         };
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const meta = wrapper.get('.sw-meteor-page__smart-bar-meta');
         expect(meta.text()).toContain('sw-extension-store.component.sw-extension-config.labelBy');
 
@@ -188,7 +238,7 @@ describe('src/module/sw-extension/page/sw-extension-config.spec', () => {
         };
 
         SwExtensionConfig.beforeRouteEnter.call(wrapper.vm, undefined, fromRoute, (c) => c(wrapper.vm));
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const page = wrapper.findComponent(SwMeteorPage);
 

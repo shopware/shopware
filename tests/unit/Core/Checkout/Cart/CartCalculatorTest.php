@@ -17,7 +17,9 @@ use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
+use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\System\SalesChannel\Telemetry\SalesChannelTypeResolver;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -29,7 +31,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 #[CoversClass(CartCalculator::class)]
 class CartCalculatorTest extends TestCase
 {
-    public const EXPECTED_HASH = '0e7471dd6822e878f04962fc750993c42ccfe121672409e8ef92237658055942';
+    public const EXPECTED_HASH = '2c26f87f573ea8b800a3f1e2afe27a0fec4dedfa382b26d28972a49652b0f891';
 
     public function testCalculate(): void
     {
@@ -49,7 +51,7 @@ class CartCalculatorTest extends TestCase
         $calculator = new CartCalculator(
             $cartRuleLoader,
             new CartContextHasher(new EventDispatcher()),
-            new CartMetricsInstrumentor(static::createStub(Meter::class), new SalesChannelTypeResolver()),
+            new CartMetricsInstrumentor(new Telemetry(static::createStub(Meter::class), 'test'), new SalesChannelTypeResolver(new LabelMappingRegistry([], 'other'))),
         );
         $calculatedCart = $calculator->calculate($cart, $context);
 
@@ -89,11 +91,51 @@ class CartCalculatorTest extends TestCase
         $calculator = new CartCalculator(
             $cartRuleLoader,
             new CartContextHasher(new EventDispatcher()),
-            new CartMetricsInstrumentor(static::createStub(Meter::class), new SalesChannelTypeResolver()),
+            new CartMetricsInstrumentor(new Telemetry(static::createStub(Meter::class), 'test'), new SalesChannelTypeResolver(new LabelMappingRegistry([], 'other'))),
         );
         $calculatedCart = $calculator->calculate($cart, $context);
 
         static::assertSame(self::EXPECTED_HASH, $calculatedCart->getHash());
+    }
+
+    public function testCalculateByToken(): void
+    {
+        $paymentMethod = new PaymentMethodEntity();
+        $paymentMethod->setId('19d144ffe15f4772860d59fca7f207c1');
+
+        $shippingMethod = new ShippingMethodEntity();
+        $shippingMethod->setId('8beeb66e9dda46b18891a059257a590e');
+
+        $context = Generator::generateSalesChannelContext(
+            paymentMethod: $paymentMethod,
+            shippingMethod: $shippingMethod,
+        );
+        $context->getSalesChannel()->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
+
+        $cart = $this->getCart();
+
+        $cartRuleLoader = $this->createMock(CartRuleLoader::class);
+        $cartRuleLoader->expects($this->never())->method('loadByCart');
+        $cartRuleLoader
+            ->expects($this->once())
+            ->method('loadByToken')
+            ->with($context, 'hatoken')
+            ->willReturn(new RuleLoaderResult($cart, new RuleCollection()));
+
+        $calculator = new CartCalculator(
+            $cartRuleLoader,
+            new CartContextHasher(new EventDispatcher()),
+            new CartMetricsInstrumentor(new Telemetry(static::createStub(Meter::class), 'test'), new SalesChannelTypeResolver(new LabelMappingRegistry([], 'other'))),
+        );
+
+        $calculatedCart = $calculator->calculateByToken('hatoken', $context);
+
+        static::assertSame(self::EXPECTED_HASH, $calculatedCart->getHash());
+        static::assertFalse($calculatedCart->isModified());
+
+        foreach ($calculatedCart->getLineItems() as $lineItem) {
+            static::assertFalse($lineItem->isModified());
+        }
     }
 
     private function getCart(): Cart

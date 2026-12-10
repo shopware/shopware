@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartPersister;
 use Shopware\Core\Checkout\Cart\Error\Error;
 use Shopware\Core\Checkout\Cart\Error\ErrorCollection;
+use Shopware\Core\Checkout\Cart\Event\CartLoadedEvent;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
@@ -47,6 +48,7 @@ use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Checkout\Cart\Error\PaymentMethodChangedError;
@@ -106,7 +108,7 @@ class CheckoutControllerTest extends TestCase
     {
         return [
             ["  Hello, \nthis is a customer comment!  ", "Hello, \nthis is a customer comment!"],
-            ['<script>alert("hello")</script>', 'alert("hello")'],
+            ['<script>alert("hello")</script>', ''],
             ['<h1>Hello</h1><br><br>This is a Test! ', 'HelloThis is a Test!'],
             ['  ', null],
             ['', null],
@@ -150,7 +152,6 @@ class CheckoutControllerTest extends TestCase
         $request = $this->createRequest();
         $request->request->set('fail', true);
 
-        /** @var RedirectResponse|Response $response */
         $response = static::getContainer()->get(CheckoutController::class)->order($requestDataBag, $salesChannelContext, $request);
 
         static::assertInstanceOf(RedirectResponse::class, $response);
@@ -555,6 +556,34 @@ class CheckoutControllerTest extends TestCase
         static::assertCount(1, $crawler->filterXPath('//button[@id="addPromotion"]'));
     }
 
+    public function testCartJsonLoadsTheCartOnce(): void
+    {
+        $browser = $this->getBrowserWithLoggedInCustomer();
+        $browserSalesChannelId = $browser->getServerParameter('test-sales-channel-id');
+
+        $productId = Uuid::randomHex();
+        $this->createProductOnDatabase($productId, 'test.123', $browserSalesChannelId);
+
+        $browser->request('POST', '/checkout/product/add-by-number', ['number' => 'test.123']);
+
+        $loadedCarts = [];
+        $tracker = static function (CartLoadedEvent $event) use (&$loadedCarts): void {
+            $loadedCarts[] = $event->getCart()->getToken();
+        };
+
+        EventHookDispatcher::fromContainer(static::getContainer())->on(CartLoadedEvent::class, $tracker);
+
+        $browser->request('GET', '/checkout/cart.json');
+
+        static::assertCount(1, $loadedCarts);
+
+        $response = json_decode((string) $browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertCount(1, $response['lineItems']);
+        static::assertIsString($response['hash']);
+        static::assertNotSame('', $response['hash']);
+    }
+
     public function testCheckoutConfirmPageLoadedHookScriptsAreExecuted(): void
     {
         $contextToken = Uuid::randomHex();
@@ -693,7 +722,7 @@ class CheckoutControllerTest extends TestCase
 
         $response = static::getContainer()->get(CheckoutController::class)->info($request, $salesChannelContext);
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
-        static::assertEmpty($response->getContent());
+        static::assertSame('', $response->getContent());
     }
 
     public function testCheckoutOffcanvasRendersOptionalPromotionField(): void
@@ -820,7 +849,6 @@ class CheckoutControllerTest extends TestCase
             $request = $this->createRequest();
         }
 
-        /** @var RedirectResponse|Response $response */
         $response = static::getContainer()->get(CheckoutController::class)->order($requestDataBag, $salesChannelContext, $request);
 
         static::assertInstanceOf(RedirectResponse::class, $response);
@@ -943,7 +971,8 @@ class CheckoutControllerTest extends TestCase
                     new CalculatedTaxCollection(),
                     new TaxRuleCollection()
                 ),
-                $paymentMethodId
+                $paymentMethodId,
+                Transaction::DEFAULT_IDENTIFIER
             ),
         ]);
     }

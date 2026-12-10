@@ -15,6 +15,7 @@ use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Seo\MainCategory\MainCategoryCollection;
+use Shopware\Core\Content\Seo\MainCategory\MainCategoryEntity;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -77,7 +78,7 @@ class CategoryBreadcrumbBuilder
 
     public function getProductSeoCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
     {
-        $category = $this->getMainCategory($product, $context);
+        $category = $this->resolveMainCategory($product, $context);
         if ($category !== null) {
             return $category;
         }
@@ -92,15 +93,17 @@ class CategoryBreadcrumbBuilder
         $criteria = new Criteria();
         $criteria->setTitle('breadcrumb-builder');
         $criteria->setLimit(1);
-        $criteria->addFilter($this->getCategoryVisibleForCustomerFilter($context));
+        $criteria->addFilter($this->getCategoryAvailableForCustomerFilter($context));
 
         if ($categoryIds !== []) {
             $criteria->setIds($categoryIds);
         } else {
-            $criteria->addFilter(new EqualsAnyFilter('productStream.id', $productStreamIds));
+            $criteria->addFilter(new EqualsAnyFilter('productStreamId', $productStreamIds));
             $criteria->addFilter(new EqualsFilter('productAssignmentType', CategoryDefinition::PRODUCT_ASSIGNMENT_TYPE_PRODUCT_STREAM));
         }
 
+        // categories hidden in the navigation must still yield a breadcrumb, but visible ones are preferred
+        $criteria->addSorting(new FieldSorting('visible', FieldSorting::DESCENDING));
         $criteria->addSorting(new FieldSorting('level', FieldSorting::DESCENDING));
 
         return $this->categoryRepository->search($criteria, $context->getContext())->getEntities()->first();
@@ -114,7 +117,7 @@ class CategoryBreadcrumbBuilder
         if (\in_array($referrerCategoryId, $product->getCategoryTree() ?? [], true)) {
             $referrerCategory = $this->loadCategory($referrerCategoryId, $salesChannelContext->getContext());
 
-            if ($referrerCategory instanceof CategoryEntity && $this->isCategoryVisibleForCustomer($referrerCategory, $salesChannelContext)) {
+            if ($referrerCategory instanceof CategoryEntity && $this->isCategoryAvailableForCustomer($referrerCategory, $salesChannelContext)) {
                 return $referrerCategory;
             }
         }
@@ -163,13 +166,21 @@ class CategoryBreadcrumbBuilder
         return $product;
     }
 
-    private function getMainCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
+    private function resolveMainCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
     {
-        if ($mainCategory = $this->getMainCategoryFromProduct($product, $context)) {
-            return $mainCategory;
-        }
-
         $categoryIds = $product->getCategoryIds() ?? [];
+
+        $preloadedMainCategory = $product->getMainCategories()?->filterBySalesChannelId($context->getSalesChannelId())->first();
+        $preloadedCategory = $this->getLoadedCategory($preloadedMainCategory);
+        if ($preloadedMainCategory !== null && $preloadedCategory !== null) {
+            if (\in_array($preloadedCategory->getId(), $categoryIds, true) && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)) {
+                return $preloadedCategory;
+            }
+
+            if (!$this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory)) {
+                return null;
+            }
+        }
 
         if ($categoryIds === []) {
             return null;
@@ -183,7 +194,7 @@ class CategoryBreadcrumbBuilder
             ->addFilter(new AndFilter([
                 new EqualsFilter('salesChannelId', $context->getSalesChannelId()),
                 new EqualsAnyFilter('category.id', $categoryIds),
-                $this->getCategoryVisibleForCustomerFilter($context, 'category.'),
+                $this->getCategoryAvailableForCustomerFilter($context, 'category.'),
             ]));
 
         $product = $context->getContext()->enableInheritance(fn (): ?ProductEntity => $this->productRepository->search($criteria, $context)->getEntities()->first());
@@ -195,23 +206,24 @@ class CategoryBreadcrumbBuilder
         return $product->getMainCategories()->first()?->getCategory();
     }
 
-    private function getMainCategoryFromProduct(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
+    private function getLoadedCategory(?MainCategoryEntity $mainCategory): ?CategoryEntity
     {
-        if (!$product->getMainCategories()?->count()) {
-            return null;
-        }
-
-        $category = $product->getMainCategories()->filterBySalesChannelId($context->getSalesChannelId())->first()?->getCategory();
+        $category = $mainCategory?->getCategory();
 
         if (
             !$category instanceof CategoryEntity
-            || !\in_array($category->getId(), $product->getCategoryIds() ?? [], true)
-            || !$this->isCategoryVisibleForCustomer($category, $context)
+            // @deprecated tag:v6.8.0 - Remove when MainCategoryEntity::getCategory() returns null instead of an empty entity.
+            || !isset($category->id)
         ) {
             return null;
         }
 
         return $category;
+    }
+
+    private function isOwnMainCategoryOfVariant(ProductEntity $product, MainCategoryEntity $mainCategory): bool
+    {
+        return $product->getParentId() !== null && $mainCategory->getProductId() === $product->getId();
     }
 
     /**
@@ -308,11 +320,14 @@ class CategoryBreadcrumbBuilder
         });
     }
 
-    private function isCategoryVisibleForCustomer(CategoryEntity $category, SalesChannelContext $context): bool
+    /**
+     * Categories hidden in the navigation are still available as breadcrumb source, only inactive ones are not
+     */
+    private function isCategoryAvailableForCustomer(CategoryEntity $category, SalesChannelContext $context): bool
     {
         $salesChannel = $context->getSalesChannel();
 
-        if (!$category->getActive() || !$category->getVisible()) {
+        if (!$category->getActive()) {
             return false;
         }
 
@@ -336,13 +351,12 @@ class CategoryBreadcrumbBuilder
         ])));
     }
 
-    private function getCategoryVisibleForCustomerFilter(SalesChannelContext $context, string $fieldPath = ''): AndFilter
+    private function getCategoryAvailableForCustomerFilter(SalesChannelContext $context, string $fieldPath = ''): AndFilter
     {
         $salesChannel = $context->getSalesChannel();
 
         return new AndFilter([
             new EqualsFilter($fieldPath . 'active', true),
-            new EqualsFilter($fieldPath . 'visible', true),
             $this->getSalesChannelFilter($salesChannel, $fieldPath),
         ]);
     }

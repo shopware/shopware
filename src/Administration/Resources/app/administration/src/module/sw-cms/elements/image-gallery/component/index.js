@@ -11,9 +11,7 @@ const { CMS } = Shopware.Constants;
 export default {
     template,
 
-    mixins: [
-        Mixin.getByName('cms-element'),
-    ],
+    mixins: [Mixin.getByName('cms-element')],
 
     data() {
         return {
@@ -62,7 +60,7 @@ export default {
         },
 
         isProductPage() {
-            return (this.cmsPageState?.currentPage?.type ?? '') === 'product_detail';
+            return (this.cmsPageState?.currentPage?.type ?? '') === CMS.PAGE_TYPES.PRODUCT_DETAIL;
         },
 
         assetFilter() {

@@ -8,6 +8,7 @@ use Shopware\Core\Framework\App\Exception\AppXmlParsingException;
 use Shopware\Core\Framework\App\Manifest\Xml\Administration\Admin;
 use Shopware\Core\Framework\App\Manifest\Xml\AllowedHost\AllowedHosts;
 use Shopware\Core\Framework\App\Manifest\Xml\Cookie\Cookies;
+use Shopware\Core\Framework\App\Manifest\Xml\Document\Documents;
 use Shopware\Core\Framework\App\Manifest\Xml\Gateway\CheckoutGateway;
 use Shopware\Core\Framework\App\Manifest\Xml\Gateway\ContextGateway;
 use Shopware\Core\Framework\App\Manifest\Xml\Gateway\Gateways;
@@ -21,6 +22,7 @@ use Shopware\Core\Framework\App\Manifest\Xml\Storefront\Storefront;
 use Shopware\Core\Framework\App\Manifest\Xml\Tax\Tax;
 use Shopware\Core\Framework\App\Manifest\Xml\Webhook\Webhooks;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\XmlParser;
 use Shopware\Core\System\CustomField\Xml\CustomFields;
 use Symfony\Component\Config\Util\XmlUtils;
 
@@ -58,19 +60,24 @@ class Manifest
         private readonly ?CustomFields $customFields,
         private readonly ?Webhooks $webhooks,
         private readonly ?Cookies $cookies,
+        private readonly ?Documents $documents,
         private readonly ?Payments $payments,
         private readonly ?RuleConditions $ruleConditions,
         private readonly ?Storefront $storefront,
         private readonly ?Tax $tax,
         private readonly ?ShippingMethods $shippingMethods,
         private readonly ?Gateways $gateways,
+        /**
+         * @var list<string>
+         */
+        public readonly array $unsupportedSections,
     ) {
     }
 
     public static function validate(string $fileContent, string $file): void
     {
         try {
-            $doc = XmlUtils::parse($fileContent, self::XSD_FILE);
+            $doc = XmlParser::parse($fileContent, self::validateSupportedSections(...));
         } catch (\Exception $e) {
             throw AppException::xmlParsingException($file, $e->getMessage());
         }
@@ -81,7 +88,7 @@ class Manifest
     public static function createFromXml(string $xml): self
     {
         try {
-            $doc = XmlUtils::parse($xml, self::XSD_FILE);
+            $doc = XmlParser::parse($xml, self::validateSupportedSections(...));
         } catch (\Exception $e) {
             throw AppXmlParsingException::cannotParseContent($e->getMessage());
         }
@@ -92,7 +99,7 @@ class Manifest
     public static function createFromXmlFile(string $xmlFile): self
     {
         try {
-            $doc = XmlUtils::loadFile($xmlFile, self::XSD_FILE);
+            $doc = XmlParser::loadFile($xmlFile, self::validateSupportedSections(...));
         } catch (\Exception $e) {
             throw AppException::xmlParsingException($xmlFile, $e->getMessage());
         }
@@ -178,6 +185,11 @@ class Manifest
     public function getCookies(): ?Cookies
     {
         return $this->cookies;
+    }
+
+    public function getDocuments(): ?Documents
+    {
+        return $this->documents;
     }
 
     public function getPayments(): ?Payments
@@ -307,6 +319,8 @@ class Manifest
             $webhooks = $webhooks === null ? null : Webhooks::fromXml($webhooks);
             $cookies = $doc->getElementsByTagName('cookies')->item(0);
             $cookies = $cookies === null ? null : Cookies::fromXml($cookies);
+            $documents = $doc->getElementsByTagName('documents')->item(0);
+            $documents = $documents === null ? null : Documents::fromXml($documents);
             $payments = $doc->getElementsByTagName('payments')->item(0);
             $payments = $payments === null ? null : Payments::fromXml($payments);
             $ruleConditions = $doc->getElementsByTagName('rule-conditions')->item(0);
@@ -354,12 +368,14 @@ class Manifest
             $customFields,
             $webhooks,
             $cookies,
+            $documents,
             $payments,
             $ruleConditions,
             $storefront,
             $tax,
             $shippingMethods,
-            $gateways
+            $gateways,
+            self::readUnsupportedSections($manifest),
         );
     }
 
@@ -383,5 +399,65 @@ class Manifest
         }
 
         return $requirements;
+    }
+
+    private static function validateSupportedSections(\DOMDocument $doc): bool
+    {
+        $supported = clone $doc;
+        $manifest = $supported->documentElement;
+        \assert($manifest !== null);
+
+        foreach (self::findUnsupportedSections($manifest) as $section) {
+            $manifest->removeChild($section);
+        }
+
+        return $supported->schemaValidate(self::XSD_FILE);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function readUnsupportedSections(\DOMElement $manifest): array
+    {
+        return array_map(
+            static fn (\DOMElement $section): string => $section->tagName,
+            self::findUnsupportedSections($manifest)
+        );
+    }
+
+    /**
+     * @return list<\DOMElement>
+     */
+    private static function findUnsupportedSections(\DOMElement $manifest): array
+    {
+        $supportedNames = self::supportedSectionNames();
+
+        $sections = [];
+        foreach ($manifest->childNodes as $node) {
+            if ($node instanceof \DOMElement && !\in_array($node->tagName, $supportedNames, true)) {
+                $sections[] = $node;
+            }
+        }
+
+        return $sections;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function supportedSectionNames(): array
+    {
+        $schema = new \DOMDocument();
+        $schema->load(self::XSD_FILE);
+
+        $xpath = new \DOMXPath($schema);
+        $xpath->registerNamespace('xs', 'http://www.w3.org/2001/XMLSchema');
+
+        $names = [];
+        foreach ($xpath->query('/xs:schema/xs:element[@name="manifest"]/xs:complexType/xs:all/xs:element/@name') ?: [] as $name) {
+            $names[] = (string) $name->nodeValue;
+        }
+
+        return $names;
     }
 }

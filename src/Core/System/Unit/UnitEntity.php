@@ -9,6 +9,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Unit\Aggregate\UnitTranslation\UnitTranslationCollection;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class UnitEntity extends Entity
 {
@@ -18,6 +21,8 @@ class UnitEntity extends Entity
     protected ?string $shortCode = null;
 
     protected ?string $name = null;
+
+    protected ?string $uneceCode = null;
 
     protected ?UnitTranslationCollection $translations = null;
 
@@ -41,6 +46,16 @@ class UnitEntity extends Entity
     public function setName(?string $name): void
     {
         $this->name = $name;
+    }
+
+    public function getUneceCode(): ?string
+    {
+        return $this->uneceCode;
+    }
+
+    public function setUneceCode(?string $uneceCode): void
+    {
+        $this->uneceCode = $uneceCode;
     }
 
     public function getTranslations(): ?UnitTranslationCollection

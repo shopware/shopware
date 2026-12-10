@@ -4,6 +4,8 @@
 
 import './acl';
 import defaultSearchConfiguration from './default-search-configuration';
+import ProductStorefrontUrlApiService from './service/product-storefront-url.api.service';
+import ProductDocumentVariantService from './service/product-document-variant.service';
 
 const { Module } = Shopware;
 
@@ -18,6 +20,10 @@ Shopware.Component.register('sw-product-feature-set-form', () => import('./compo
 Shopware.Component.register('sw-product-category-form', () => import('./component/sw-product-category-form'));
 Shopware.Component.register('sw-product-clone-modal', () => import('./component/sw-product-clone-modal'));
 Shopware.Component.register(
+    'sw-product-open-in-storefront-modal',
+    () => import('./component/sw-product-open-in-storefront-modal'),
+);
+Shopware.Component.register(
     'sw-product-modal-variant-generation',
     () => import('./component/sw-product-variants/sw-product-modal-variant-generation'),
 );
@@ -25,7 +31,7 @@ Shopware.Component.register(
     'sw-product-modal-delivery',
     () => import('./component/sw-product-variants/sw-product-modal-delivery'),
 );
-Shopware.Component.register('sw-product-price-form', () => import('./component/sw-product-price-form'));
+Shopware.Component.register('sw-product-price-card-form', () => import('./component/sw-product-price-card-form'));
 Shopware.Component.register('sw-product-settings-form', () => import('./component/sw-product-settings-form'));
 Shopware.Component.register('sw-product-guarantee-form', () => import('./component/sw-product-guarantee-form'));
 Shopware.Component.register('sw-product-measurement-form', () => import('./component/sw-product-measurement-form'));
@@ -38,6 +44,31 @@ Shopware.Component.extend(
 );
 Shopware.Component.register('sw-product-media-form', () => import('./component/sw-product-media-form'));
 Shopware.Component.register('sw-product-download-form', () => import('./component/sw-product-download-form'));
+Shopware.Component.register(
+    'sw-product-document-empty-state',
+    () => import('./component/sw-product-document-form/sw-product-document-empty-state'),
+);
+Shopware.Component.register(
+    'sw-product-document-language-hint',
+    () => import('./component/sw-product-document-form/sw-product-document-language-hint'),
+);
+Shopware.Component.register(
+    'sw-product-document-add-button',
+    () => import('./component/sw-product-document-form/sw-product-document-add-button'),
+);
+Shopware.Component.register('sw-product-document-form', () => import('./component/sw-product-document-form'));
+Shopware.Component.register(
+    'sw-product-document-download',
+    () => import('./component/sw-product-document-form/sw-product-document-download'),
+);
+Shopware.Component.register(
+    'sw-product-document-edit-modal',
+    () => import('./component/sw-product-document-form/sw-product-document-edit-modal'),
+);
+Shopware.Component.register(
+    'sw-product-document-remove-modal',
+    () => import('./component/sw-product-document-form/sw-product-document-remove-modal'),
+);
 Shopware.Component.register('sw-product-visibility-detail', () => import('./component/sw-product-visibility-detail'));
 Shopware.Component.register(
     'sw-product-restriction-selection',
@@ -100,6 +131,12 @@ Shopware.Component.register('sw-product-layout-assignment', () => import('./comp
 if (!Shopware.Feature.isActive('v6.8.0.0')) {
     Shopware.Component.register('sw-product-settings-mode', () => import('./component/sw-product-settings-mode'));
 }
+/**
+ * @deprecated tag:v6.8.0 - Will be removed. Use sw-product-price-card-form instead.
+ */
+if (!Shopware.Feature.isActive('v6.8.0.0')) {
+    Shopware.Component.register('sw-product-price-form', () => import('./component/sw-product-price-form'));
+}
 Shopware.Component.register('sw-product-properties', () => import('./component/sw-product-properties'));
 Shopware.Component.register('sw-product-add-properties-modal', () => import('./component/sw-product-add-properties-modal'));
 Shopware.Component.register('sw-product-detail-base', () => import('./view/sw-product-detail-base'));
@@ -112,6 +149,19 @@ Shopware.Component.register('sw-product-detail-cross-selling', () => import('./v
 Shopware.Component.register('sw-product-detail-reviews', () => import('./view/sw-product-detail-reviews'));
 Shopware.Component.register('sw-product-list', () => import('./page/sw-product-list'));
 Shopware.Component.register('sw-product-detail', () => import('./page/sw-product-detail'));
+Shopware.Service().register('productDocumentVariantService', () => {
+    return new ProductDocumentVariantService(
+        Shopware.Service().get('repositoryFactory'),
+        Shopware.Service().get('syncService'),
+    );
+});
+Shopware.Service().register('productStorefrontUrlApiService', () => {
+    return new ProductStorefrontUrlApiService(
+        Shopware.Application.getContainer('init').httpClient,
+        Shopware.Service().get('loginService'),
+        Shopware.Service().get('repositoryFactory'),
+    );
+});
 /* eslint-enable sw-deprecation-rules/private-feature-declarations */
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
@@ -122,10 +172,11 @@ Module.register('sw-product', {
     description: 'sw-product.general.descriptionTextModule',
     version: '1.0.0',
     targetVersion: '1.0.0',
-    color: '#57D9A3',
+    color: 'var(--sw-color-module-green-default)',
     icon: 'regular-products',
-    favicon: 'icon-module-products.png',
+    favicon: 'icon-module-products.svg',
     entity: 'product',
+    childEntities: ['product_document'],
 
     routes: {
         index: {
@@ -151,9 +202,7 @@ Module.register('sw-product', {
                     };
 
                     if (!Shopware.Feature.isActive('v6.8.0.0')) {
-                        props.creationStates = route.query.creationStates ?? [
-                            'is-physical',
-                        ];
+                        props.creationStates = route.query.creationStates ?? ['is-physical'];
                     }
 
                     return props;
@@ -265,15 +314,15 @@ Module.register('sw-product', {
     navigation: [
         {
             id: 'sw-catalogue',
-            label: 'global.sw-admin-menu.navigation.mainMenuItemCatalogue',
-            color: '#57D9A3',
+            label: 'global.sw-admin-menu.navigation.mainMenuItemProducts',
+            color: 'var(--sw-color-module-green-default)',
             icon: 'regular-products',
             position: 20,
         },
         {
             id: 'sw-product',
-            label: 'sw-product.general.mainMenuItemGeneral',
-            color: '#57D9A3',
+            label: 'sw-product.general.mainMenuItemOverview',
+            color: 'var(--sw-color-module-green-default)',
             path: 'sw.product.index',
             icon: 'regular-products',
             parent: 'sw-catalogue',

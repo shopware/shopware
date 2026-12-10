@@ -2,7 +2,7 @@
 
 namespace Shopware\Core\Framework\Adapter\Twig;
 
-use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Contracts\Service\ResetInterface;
@@ -20,13 +20,23 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
     private ?array $namespaceHierarchy = null;
 
     /**
+     * Per-request cache of resolved template names. `find()` is invoked at runtime for every
+     * `sw_include`/`sw_icon`/`sw_thumbnails` execution, so the same arguments are resolved thousands
+     * of times per page. The result is deterministic within a request (stable hierarchy, immutable
+     * filesystem), so it is memoized and cleared on reset().
+     *
+     * @var array<string, string>
+     */
+    private array $resultCache = [];
+
+    /**
      * @internal
      */
     public function __construct(
         private readonly Environment $twig,
         private readonly LoaderInterface $loader,
         private readonly string $cacheDir,
-        private readonly NamespaceHierarchyBuilder $namespaceHierarchyBuilder,
+        private readonly CurrentNamespaceHierarchy $currentNamespaceHierarchy,
         private readonly TemplateScopeDetector $templateScopeDetector,
     ) {
     }
@@ -40,15 +50,32 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
 
         $template = explode('/', $template);
         array_shift($template);
-        $template = implode('/', $template);
 
-        return $template;
+        return implode('/', $template);
     }
 
     /**
      * {@inheritdoc}
      */
     public function find(string $template, $ignoreMissing = false, ?string $source = null): string
+    {
+        // Key on every input that influences the result. $ignoreMissing uses the same strict
+        // `=== true` semantics as the resolution logic below. A thrown LoaderError is not cached.
+        $cacheKey = $template . "\0" . ($source ?? '') . "\0" . ($ignoreMissing === true ? '1' : '0');
+
+        return $this->resultCache[$cacheKey] ??= $this->resolve($template, $ignoreMissing === true, $source);
+    }
+
+    public function reset(): void
+    {
+        $this->namespaceHierarchy = null;
+        $this->resultCache = [];
+        // WHY: document and sales channel file rendering reset the finder after switching the theme within a request,
+        // where `kernel.reset` does not run.
+        $this->currentNamespaceHierarchy->reset();
+    }
+
+    private function resolve(string $template, bool $ignoreMissing, ?string $source): string
     {
         $templatePath = $this->getTemplateName($template);
         $sourcePath = $source ? $this->getTemplateName($source) : null;
@@ -107,11 +134,6 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
         throw new LoaderError(\sprintf('Unable to load template "%s". (Looked into: %s)', $templatePath, implode(', ', array_values($modifiedQueue))));
     }
 
-    public function reset(): void
-    {
-        $this->namespaceHierarchy = null;
-    }
-
     private function getSourceBundleName(string $source): ?string
     {
         if (mb_strpos($source, '@') !== 0) {
@@ -139,19 +161,20 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
             return $this->namespaceHierarchy;
         }
 
-        // Build hierarchy: returns ['Storefront' => -2, 'PayPal' => 0, 'MyTheme' => 1]
-        $namespaceHierarchy = $this->namespaceHierarchyBuilder->buildHierarchy();
+        // Hierarchy of the current reset cycle, an app namespace maps to its version:
+        // ['Storefront' => -2, 'MyApp' => '1.0.0', 'MyTheme' => 1]
+        $namespaceHierarchy = $this->currentNamespaceHierarchy->get();
 
         // Different hierarchies get different cache directories
         $this->defineCache($namespaceHierarchy);
 
-        // Final step: Extract keys only, discarding priority values
+        // Final step: Extract keys only, discarding the values
         // Transforms: ['Storefront' => -2, 'PayPal' => 0] → ['Storefront', 'PayPal']
         return $this->namespaceHierarchy = array_keys($namespaceHierarchy);
     }
 
     /**
-     * @param array<string, int> $queue
+     * @param array<string, int|string> $queue
      */
     private function defineCache(array $queue): void
     {

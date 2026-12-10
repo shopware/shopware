@@ -81,14 +81,14 @@ class PromotionIndividualCodeRedeemer implements EventSubscriberInterface
             $code = $item->getPayload()['code'] ?? '';
 
             foreach ($promotions as $promotion) {
-                if (strtolower($code) !== strtolower($promotion->getCode())) {
+                if (mb_strtolower($code) !== mb_strtolower($promotion->getCode())) {
                     continue;
                 }
 
                 $promotion->setRedeemed(
                     $item->getOrderId(),
                     $customer->getCustomerId() ?? '',
-                    $customer->getFirstName() . ' ' . $customer->getLastName()
+                    $customer->getDisplayName()
                 );
 
                 // save in database

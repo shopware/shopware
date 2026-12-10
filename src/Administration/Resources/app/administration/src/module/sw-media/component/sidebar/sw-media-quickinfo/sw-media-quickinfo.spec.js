@@ -3,8 +3,9 @@
 /**
  * @sw-package discovery
  */
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import 'src/module/sw-media/mixin/media-sidebar-modal.mixin';
+import SystemConfigApiService from 'src/core/service/api/system-config.api.service';
 
 const itemMock = (options = {}) => {
     const itemOptions = {
@@ -29,13 +30,83 @@ const itemMock = (options = {}) => {
 };
 
 const arPlacementOptions = [
-    { id: 'horizontal', value: 'horizontal', label: 'Horizontal' },
-    { id: 'vertical', value: 'vertical', label: 'Vertical' },
+    { id: 'horizontal', name: 'Horizontal' },
+    { id: 'vertical', name: 'Vertical' },
 ];
 const originalCreateObjectURL = window.URL.createObjectURL;
 const originalRevokeObjectURL = window.URL.revokeObjectURL;
 
-async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaRepositoryProvideFunctions = {}) {
+const arReadyElement = {
+    name: 'core.media.defaultEnableAugmentedReality',
+    type: 'bool',
+    config: {},
+};
+const arPlacementElement = {
+    name: 'core.media.defaultARPlacement',
+    type: 'single-select',
+    config: {
+        options: arPlacementOptions,
+    },
+};
+
+const arReadyCard = { title: {}, elements: [arReadyElement] };
+
+function mediaConfigCards(elements) {
+    return [arReadyCard, { title: {}, elements }];
+}
+
+function mediaSchema(elements) {
+    return [
+        { name: null, title: {}, cards: [arReadyCard] },
+        { name: 'spatial', title: {}, cards: [{ title: {}, elements }] },
+    ];
+}
+
+/**
+ * Answers both system config routes with the `core.media` elements behind the first card and tab,
+ * in the shape of each route.
+ */
+function createSystemConfigHttpClient(elements = [arPlacementElement]) {
+    return {
+        get: jest.fn((url) =>
+            Promise.resolve({
+                data: url === '_action/system-config/get-schema' ? mediaSchema(elements) : mediaConfigCards(elements),
+            }),
+        ),
+    };
+}
+
+/**
+ * The real service on a stubbed HTTP client, so a `getConfig()` call reaches its deprecation.
+ */
+function createSystemConfigApiService(httpClient = createSystemConfigHttpClient()) {
+    const service = new SystemConfigApiService(httpClient, { getToken: () => 'token' });
+    service.getValues = () => {
+        return Promise.resolve({
+            'core.store.media.defaultEnableAugmentedReality': 'false',
+        });
+    };
+
+    return service;
+}
+
+/**
+ * Overrides `getConfig()` the way an extension would, delegating to the original.
+ */
+function overrideGetConfig(service) {
+    service.getConfig = function getConfig(domain) {
+        return SystemConfigApiService.prototype.getConfig.call(this, domain);
+    };
+
+    return service;
+}
+
+async function createWrapper(
+    itemMockOptions,
+    mediaServiceFunctions = {},
+    mediaRepositoryProvideFunctions = {},
+    systemConfigApiService = createSystemConfigApiService(),
+) {
     return mount(await wrapTestComponent('sw-media-quickinfo', { sync: true }), {
         global: {
             mocks: {
@@ -58,27 +129,7 @@ async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaR
                         ...mediaRepositoryProvideFunctions,
                     }),
                 },
-                systemConfigApiService: {
-                    getValues: () => {
-                        return Promise.resolve({
-                            'core.store.media.defaultEnableAugmentedReality': 'false',
-                        });
-                    },
-                    getConfig: () => {
-                        return Promise.resolve([
-                            {
-                                elements: [
-                                    {
-                                        name: 'core.media.defaultARPlacement',
-                                        config: {
-                                            options: arPlacementOptions,
-                                        },
-                                    },
-                                ],
-                            },
-                        ]);
-                    },
-                },
+                systemConfigApiService,
                 mediaService: {
                     renameMedia: () => Promise.resolve(),
                     prepareDownloadMedia: jest.fn(),
@@ -106,6 +157,9 @@ async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaR
                         </div>`,
                 },
                 'sw-media-quickinfo-metadata-item': true,
+                'sw-media-quickinfo-captions': true,
+                'sw-media-quickinfo-caption-link': true,
+                'sw-media-caption-preview': true,
                 'sw-media-preview-v2': true,
                 'sw-modal': true,
                 'sw-model-viewer': true,
@@ -144,13 +198,7 @@ async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaR
  * @returns {[[object,boolean, boolean]]} [i][0] Array of options for the mockItem, [i][1] flag for if 'isSpatial', [i][2] flag for if 'isArReady'
  */
 function provide2DMockOptions() {
-    return [
-        [
-            {},
-            false,
-            false,
-        ],
-    ];
+    return [[{}, false, false]];
 }
 
 /**
@@ -221,6 +269,77 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         Shopware.Store.get('actionButtons').buttons = [];
     });
 
+    async function openArPlacementSelect(systemConfigApiService) {
+        const wrapper = await createWrapper(
+            {
+                fileName: 'smth.glb',
+                mimeType: 'model/gltf-binary',
+                url: 'http://shopware.example.com/media/file/2b71335f118c4940b425c55352e69e44/media-1-three-d.glb',
+            },
+            {},
+            {
+                get: () => Promise.resolve({ config: { spatial: { arReady: true } } }),
+            },
+            systemConfigApiService,
+        );
+        await flushPromises();
+
+        await wrapper.find('.mt-select__selection').trigger('click');
+
+        return wrapper;
+    }
+
+    function arPlacementResults(wrapper) {
+        return wrapper.findAll('.mt-select-result').map((result) => result.text());
+    }
+
+    it('should load the AR placement options from the schema', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        const wrapper = await openArPlacementSelect(createSystemConfigApiService(httpClient));
+
+        expect(httpClient.get).toHaveBeenCalledWith(
+            '_action/system-config/get-schema',
+            expect.objectContaining({ params: { domain: 'core.media' } }),
+        );
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/schema', expect.anything());
+        expect(arPlacementResults(wrapper)).toEqual([
+            'sw-media.sidebar.actions.horizontal',
+            'sw-media.sidebar.actions.vertical',
+        ]);
+    });
+
+    it('should offer no AR placement options when the media system config has no placement field', async () => {
+        const wrapper = await openArPlacementSelect(createSystemConfigApiService(createSystemConfigHttpClient([])));
+
+        expect(arPlacementResults(wrapper)).toHaveLength(0);
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed together with systemConfigApiService.getConfig().
+    it.deprecated('v6.8.0.0')('should load the AR placement options through an overridden getConfig', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        const wrapper = await openArPlacementSelect(overrideGetConfig(createSystemConfigApiService(httpClient)));
+
+        expect(httpClient.get).toHaveBeenCalledWith(
+            '_action/system-config/schema',
+            expect.objectContaining({ params: { domain: 'core.media' } }),
+        );
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/get-schema', expect.anything());
+        expect(arPlacementResults(wrapper)).toEqual([
+            'sw-media.sidebar.actions.horizontal',
+            'sw-media.sidebar.actions.vertical',
+        ]);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should ignore an overridden getConfig', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        await openArPlacementSelect(overrideGetConfig(createSystemConfigApiService(httpClient)));
+
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/schema', expect.anything());
+    });
+
     it('should not be able to delete', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -245,6 +364,23 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
 
         const editMenuItem = wrapper.find('.quickaction--move');
         expect(editMenuItem.classes()).toContain('sw-media-sidebar__quickaction--disabled');
+    });
+
+    it('should limit the alt text to the 255 characters the database can store', async () => {
+        global.activeAclRoles = ['media.editor'];
+        // the alt field sits in the default slot of the stubbed metadata item
+        config.global.renderStubDefaultSlot = true;
+
+        const wrapper = await createWrapper({ hasFile: true });
+        await flushPromises();
+        config.global.renderStubDefaultSlot = false;
+
+        const altField = wrapper.findAll('sw-confirm-field-stub').find((field) => {
+            return field.attributes('placeholder')?.includes('sw-media.sidebar.metadata.altText');
+        });
+
+        expect(altField).toBeDefined();
+        expect(altField.attributes('max-length')).toBe('255');
     });
 
     it('should be able to edit', async () => {
@@ -276,9 +412,7 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
                     Promise.reject({
                         response: {
                             data: {
-                                errors: [
-                                    error,
-                                ],
+                                errors: [error],
                             },
                         },
                     }),
@@ -291,17 +425,17 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         expect(wrapper.vm.fileNameError).toStrictEqual(error);
     });
 
-    it.each([
-        ...provide2DMockOptions(),
-        ...provide3DMockOptions(),
-    ])('should display ar-ready toggle if item is a 3D file', async (mockOptions, isSpatial) => {
-        global.activeAclRoles = ['media.editor'];
+    it.each([...provide2DMockOptions(), ...provide3DMockOptions()])(
+        'should display ar-ready toggle if item is a 3D file',
+        async (mockOptions, isSpatial) => {
+            global.activeAclRoles = ['media.editor'];
 
-        const wrapper = await createWrapper(mockOptions);
-        await flushPromises();
+            const wrapper = await createWrapper(mockOptions);
+            await flushPromises();
 
-        expect(wrapper.find('.sw-media-sidebar__quickactions-switch.ar-ready-toggle').exists()).toBe(isSpatial);
-    });
+            expect(wrapper.find('.sw-media-sidebar__quickactions-switch.ar-ready-toggle').exists()).toBe(isSpatial);
+        },
+    );
 
     it.each(provide3DMockOptions())(
         'should trigger update:item event when ar-toggle is changed',
@@ -489,6 +623,11 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         });
     });
 
+    /**
+     * Reverting a media title or alt text change sent no update until the page was reloaded.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10507
+     */
     it('should emit event bus message after save', async () => {
         const mediaSaveMock = jest.fn().mockResolvedValue();
         const mediaRepositoryFunctions = {
@@ -503,6 +642,11 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         expect(eventBusEmitSpy).toHaveBeenCalledWith('sw-media-library-item-updated', wrapper.vm.item.id);
     });
 
+    /**
+     * Downloading private media from the media manager saved admin.htm instead of the file.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4799
+     */
     it('should download private media with media service', async () => {
         const mediaBlob = new Blob(['media-content']);
         const prepareDownloadMediaMock = jest.fn().mockResolvedValue({ type: 'blob' });

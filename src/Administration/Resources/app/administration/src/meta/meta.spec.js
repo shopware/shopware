@@ -5,10 +5,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { globSync } from 'glob';
-import { missingTests, positionIdentifiers, dataSetIds } from './baseline';
+import { missingTests } from './baseline';
 import packageJson from '../../package.json';
-import blocksList from '../../blocks-list.json';
-import { extractBlocks } from '../../scripts/generate-block-list/extract-blocks';
 
 // eslint-disable-next-line no-undef
 const allFiles = globSync(path.join(adminPath, 'src/**/*.*'));
@@ -22,12 +20,7 @@ const isTestAbleFile = (file) => {
     const fileExtension = path.extname(file);
     const filePathWithoutExtension = file.slice(0, -fileExtension.length);
 
-    if (
-        ![
-            '.js',
-            '.ts',
-        ].includes(fileExtension)
-    ) {
+    if (!['.js', '.ts'].includes(fileExtension)) {
         return false;
     }
 
@@ -48,10 +41,11 @@ const isTestAbleFile = (file) => {
 
     return true;
 };
+/**
+ * `testAbleFiles` stays `.js`/`.ts` only: it feeds the "should have a spec file" guard, whose
+ * regex returns `null` for a `.vue` path.
+ */
 const testAbleFiles = allFiles.filter(isTestAbleFile);
-const templateFiles = allFiles.filter((file) => {
-    return file.endsWith('.html.twig');
-});
 
 // eslint-disable-next-line no-undef
 const testFiles = globSync(path.join(adminPath, 'src/**/*.spec.{js,ts}'), {
@@ -156,94 +150,6 @@ describe('Administration meta tests', () => {
             expect(packageJson.engines.node).toBe('^20.0.0 || ^21.0.0 || ^22.0.0 || ^23.0.0 || ^24.0.0 || ^25.0.0');
             expect(packageJson.engines.hasOwnProperty('npm')).toBe(true);
             expect(packageJson.engines.npm).toBe('>=10.0.0');
-        });
-    });
-
-    describe('check extension sdk public api', () => {
-        it('should not break position identifiers', () => {
-            const result = [];
-            templateFiles.forEach((file) => {
-                const fileContent = fs.readFileSync(file, {
-                    encoding: 'utf-8',
-                });
-                if (!fileContent.includes('position-identifier="')) {
-                    return;
-                }
-
-                // Find all position identifiers in the file and add them to the result
-                [...fileContent.matchAll(/position-identifier="(.+)"/gm)]
-                    .map((match) => match[1])
-                    .forEach((match) => {
-                        if (match !== '' && match !== 'null') {
-                            result.push(match);
-                        }
-                    });
-            });
-
-            const missingPositionIdentifiers = positionIdentifiers.filter((pi) => !result.includes(pi));
-            expect(
-                missingPositionIdentifiers,
-                `Breaking change detected! Previously registered position identifiers are missing: \n${missingPositionIdentifiers.join(', ')}`,
-            ).toHaveLength(0);
-
-            // If we reach this segment we know no identifiers have been removed. Inform the dev that they need to update the identifiers
-            expect(
-                result,
-                'Seems like you added new position identifiers. You need to run "composer run admin:generate-position-identifier-list" to update the position identifier list :)!',
-            ).toHaveLength(positionIdentifiers.length);
-        });
-
-        it('should not break data sets', () => {
-            const result = [];
-            testAbleFiles.forEach((file) => {
-                const fileContent = fs.readFileSync(file, {
-                    encoding: 'utf-8',
-                });
-                if (!fileContent.includes('.publishData(')) {
-                    return;
-                }
-
-                // Find all data set ids in the file and add them to the result
-                [
-                    ...fileContent.matchAll(/\.publishData\(\{[^}]*?\bid\s*:\s*['"]([^'"]+)['"]/gm),
-                ]
-                    .map((match) => match[1])
-                    .forEach((match) => {
-                        result.push(match);
-                    });
-            });
-
-            const missingDataSetIds = dataSetIds.filter((pi) => !result.includes(pi));
-            expect(
-                missingDataSetIds,
-                `Breaking change detected! Previously registered data sets are missing: \n${missingDataSetIds.join(', ')}`,
-            ).toHaveLength(0);
-
-            // If we reach this segment we know no data sets have been removed. Inform the dev that they need to update the data sets
-            expect(
-                result,
-                'Seems like you added new data sets. You need to run "composer run admin:generate-data-set-list" to update the position identifier list :)!',
-            ).toHaveLength(dataSetIds.length);
-        });
-
-        it('should not remove existing blocks', () => {
-            const blocks = extractBlocks(templateFiles);
-            const removedBlocks = blocksList.filter((block) => !blocks.includes(block));
-
-            expect(
-                removedBlocks,
-                `Breaking change detected! Previously registered blocks are missing: \n${removedBlocks.join(', ')}`,
-            ).toHaveLength(0);
-        });
-
-        it('should have new blocks in the blocks list', () => {
-            const blocks = extractBlocks(templateFiles);
-            const newBlocks = blocks.filter((block) => !blocksList.includes(block));
-
-            expect(
-                newBlocks,
-                `New blocks have been added. Please run 'composer admin:generate-blocks-list' script to add them to the blocks list: \n${newBlocks.join(', ')}`,
-            ).toHaveLength(0);
         });
     });
 

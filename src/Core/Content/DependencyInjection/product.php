@@ -5,6 +5,7 @@ namespace Shopware\Core\Content\DependencyInjection;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\Facade\ScriptPriceStubs;
+use Shopware\Core\Checkout\Cart\Price\PriceSelector;
 use Shopware\Core\Checkout\Cart\Price\QuantityPriceCalculator;
 use Shopware\Core\Content\Category\Service\CategoryBreadcrumbBuilder;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
@@ -12,6 +13,7 @@ use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
 use Shopware\Core\Content\MeasurementSystem\ProductMeasurement\ProductMeasurementUnitBuilder;
 use Shopware\Core\Content\MeasurementSystem\Unit\MeasurementUnitConverter;
 use Shopware\Core\Content\Media\UnusedMediaPurger;
+use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
 use Shopware\Core\Content\Product\AbstractIsNewDetector;
 use Shopware\Core\Content\Product\AbstractProductMaxPurchaseCalculator;
 use Shopware\Core\Content\Product\AbstractPropertyGroupSorter;
@@ -23,6 +25,10 @@ use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSell
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingTranslation\ProductCrossSellingTranslationDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCustomFieldSet\ProductCustomFieldSetDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentConfig;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentValidator;
+use Shopware\Core\Content\Product\Aggregate\ProductDocumentTranslation\ProductDocumentTranslationDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductFeatureSet\ProductFeatureSetDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductFeatureSetTranslation\ProductFeatureSetTranslationDefinition;
@@ -51,6 +57,8 @@ use Shopware\Core\Content\Product\Cleanup\CleanupProductKeywordDictionaryTask;
 use Shopware\Core\Content\Product\Cleanup\CleanupProductKeywordDictionaryTaskHandler;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedDownloadMediaTask;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedDownloadMediaTaskHandler;
+use Shopware\Core\Content\Product\Cleanup\CleanupUnusedProductDocumentMediaTask;
+use Shopware\Core\Content\Product\Cleanup\CleanupUnusedProductDocumentMediaTaskHandler;
 use Shopware\Core\Content\Product\Cms\BuyBoxCmsElementResolver;
 use Shopware\Core\Content\Product\Cms\CrossSellingCmsElementResolver;
 use Shopware\Core\Content\Product\Cms\ManufacturerLogoCmsElementResolver;
@@ -76,6 +84,9 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\StatesUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\StockUpdate\StockUpdateFilterProvider;
 use Shopware\Core\Content\Product\DataAbstractionLayer\VariantListingUpdater;
 use Shopware\Core\Content\Product\Garan\GaranLabelDurationFormatter;
+use Shopware\Core\Content\Product\Garan\GaranLabelInlineImage;
+use Shopware\Core\Content\Product\Garan\GaranLabelMailSubscriber;
+use Shopware\Core\Content\Product\Garan\GaranLabelOrderSubscriber;
 use Shopware\Core\Content\Product\Garan\GaranLabelProductValidator;
 use Shopware\Core\Content\Product\Garan\GaranLabelRenderer;
 use Shopware\Core\Content\Product\Garan\GaranLabelResolver;
@@ -90,6 +101,7 @@ use Shopware\Core\Content\Product\SalesChannel\CrossSelling\ProductCrossSellingR
 use Shopware\Core\Content\Product\SalesChannel\Detail\AvailableCombinationLoader;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
+use Shopware\Core\Content\Product\SalesChannel\Document\ProductDocumentRoute;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\FindProductVariantRoute;
 use Shopware\Core\Content\Product\SalesChannel\Garan\AbstractGaranLabelRoute;
 use Shopware\Core\Content\Product\SalesChannel\Garan\GaranLabelRoute;
@@ -140,6 +152,7 @@ use Shopware\Core\Content\Product\Subscriber\RepairDigitalProductStatesSubscribe
 use Shopware\Core\Content\Product\Util\VariantCombinationLoader;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\ProductProvider;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
@@ -150,6 +163,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecode
 use Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\Filter\TokenFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\Tokenizer;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
@@ -226,6 +240,29 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(ProductDownloadDefinition::class)
         ->tag('shopware.entity.definition');
+
+    $services->set(ProductDocumentDefinition::class)
+        ->tag('shopware.entity.definition');
+
+    $services->set(ProductDocumentTranslationDefinition::class)
+        ->tag('shopware.entity.definition');
+
+    $services->set(ProductDocumentConfig::class)
+        ->args([
+            service('event_dispatcher'),
+            param('shopware.product_documents.allowed_extensions'),
+            param('shopware.product_documents.max_file_size'),
+            service(MediaFileExtensionListProvider::class),
+        ]);
+
+    $services->set(ProductDocumentValidator::class)
+        ->args([
+            service(WriteOutcome::class),
+            service('media.repository'),
+            service(ProductDocumentConfig::class),
+            service('product_document.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
 
     $services->set(ProductTranslationDefinition::class)
         ->tag('shopware.entity.definition');
@@ -308,8 +345,26 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(GaranLabelDurationFormatter::class),
             service('product.repository'),
             service(GaranLabelResolver::class),
+            service(GaranLabelInlineImage::class),
         ])
         ->tag('twig.extension');
+
+    $services->set(GaranLabelInlineImage::class);
+
+    $services->set(GaranLabelMailSubscriber::class)
+        ->args([
+            service(GaranLabelInlineImage::class),
+            service('product.repository'),
+            service(GaranLabelResolver::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(GaranLabelOrderSubscriber::class)
+        ->args([
+            service('product.repository'),
+            service(GaranLabelResolver::class),
+        ])
+        ->tag('kernel.event_subscriber');
 
     $services->set(GaranLabelProductValidator::class)
         ->tag('kernel.event_subscriber');
@@ -318,6 +373,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
             service('parameter_bag'),
+            service(CacheInvalidator::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -328,7 +384,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AbstractKeyValueStorage::class),
             service('logger'),
         ])
-        ->tag('kernel.event_subscriber');
+        ->tag('kernel.event_subscriber')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(ProductSubscriber::class)
         ->args([
@@ -464,6 +521,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductReviewLoader::class),
             service(ScriptExecutor::class),
             service(SystemConfigService::class),
+            service(ProductDocumentRoute::class),
         ])
         ->tag('shopware.cms.data_resolver');
 
@@ -472,6 +530,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('unit.repository'),
             service(QuantityPriceCalculator::class),
             service(ExtensionDispatcher::class),
+            service(PriceSelector::class),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 
@@ -515,6 +574,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SystemConfigService::class),
             service('product_sorting.repository'),
+            service('event_dispatcher'),
         ])
         ->tag('shopware.listing.processor');
 
@@ -548,7 +608,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(ProductLineItemCommandValidator::class)
         ->args([
-            service(Connection::class),
+            service(WriteOutcome::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -560,12 +620,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service(ResolvedCriteriaProductSuggestRoute::class . '.inner'),
             service(CompositeListingProcessor::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(ProductSuggestRoute::class)
         ->public()
         ->args([
             service(ProductListingLoader::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(ProductSearchRoute::class)
@@ -573,6 +635,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(ProductSearchBuilderInterface::class),
             service(ProductListingLoader::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(ResolvedCriteriaProductSearchRoute::class)
@@ -582,6 +645,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ResolvedCriteriaProductSearchRoute::class . '.inner'),
             service('event_dispatcher'),
             service(CompositeListingProcessor::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(ResolveCriteriaProductListingRoute::class)
@@ -600,6 +664,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CacheTagCollector::class),
             service(SystemConfigService::class),
             service(ProductCloseoutFilterFactory::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     // decorated by cached route
@@ -611,6 +676,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductStreamBuilder::class),
             service(CacheTagCollector::class),
             service(ExtensionDispatcher::class),
+            service('logger'),
         ]);
 
     $services->set(ProductIndexer::class)
@@ -644,6 +710,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ManyToManyIdFieldUpdater::class),
             service('language.repository'),
             param('shopware.product_stream.indexing'),
+            service('parameter_bag'),
         ])
         ->tag('shopware.entity_indexer');
 
@@ -658,7 +725,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
             service('event_dispatcher'),
-        ]);
+        ])
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(VariantListingUpdater::class)
         ->args([
@@ -731,6 +799,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductCloseoutFilterFactory::class),
             service('event_dispatcher'),
             service(CacheTagCollector::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(ProductPurchaseLimitRoute::class)
@@ -738,6 +807,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('sales_channel.product.repository'),
             service(AbstractProductMaxPurchaseCalculator::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(ProductReviewLoader::class)
@@ -747,12 +817,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
         ]);
 
+    $services->set(ProductDocumentRoute::class)
+        ->public()
+        ->args([
+            service('sales_channel.product.repository'),
+            service('product_document.repository'),
+            service('media.repository'),
+            service(CacheTagCollector::class),
+            service(ExtensionDispatcher::class),
+        ]);
+
     $services->set(ProductReviewRoute::class)
         ->public()
         ->args([
             service('product_review.repository'),
             service(SystemConfigService::class),
             service(CacheTagCollector::class),
+            service(ExtensionDispatcher::class),
+            param('shopware.api.store.max_limit'),
+            service(CompressedCriteriaDecoder::class),
         ]);
 
     $services->set(ProductConfiguratorLoader::class)
@@ -780,6 +863,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductCloseoutFilterFactory::class),
             service(CacheTagCollector::class),
             service(Connection::class),
+            service(ExtensionDispatcher::class),
+            service('logger'),
         ]);
 
     $services->set(ProductReviewSaveRoute::class)
@@ -790,12 +875,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service('event_dispatcher'),
             service(ProductProvider::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(ProductListRoute::class)
         ->public()
         ->args([
             service('sales_channel.product.repository'),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(GaranLabelRoute::class)
@@ -803,6 +890,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('sales_channel.product.repository'),
             service(GaranLabelResolver::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->alias(AbstractGaranLabelRoute::class, GaranLabelRoute::class);
@@ -842,6 +930,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.scheduled.task');
 
     $services->set(CleanupUnusedDownloadMediaTaskHandler::class)
+        ->args([
+            service('scheduled_task.repository'),
+            service('logger'),
+            service(UnusedMediaPurger::class),
+        ])
+        ->tag('messenger.message_handler');
+
+    $services->set(CleanupUnusedProductDocumentMediaTask::class)
+        ->tag('shopware.scheduled.task');
+
+    $services->set(CleanupUnusedProductDocumentMediaTaskHandler::class)
         ->args([
             service('scheduled_task.repository'),
             service('logger'),

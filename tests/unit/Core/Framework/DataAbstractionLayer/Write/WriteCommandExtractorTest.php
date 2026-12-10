@@ -68,7 +68,7 @@ class WriteCommandExtractorTest extends TestCase
                 return new FieldCollection([
                     (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
                     (new StringField('name', 'name'))->addFlags(new Required()),
-                    (new IntField('error_count', 'errorCount', 0))->addFlags(new Required(), new WriteProtected(Context::SYSTEM_SCOPE)),
+                    (new IntField('error_count', 'errorCount', 0))->addFlags(new Required(), (new WriteProtected(Context::SYSTEM_SCOPE))->allowWriteThroughAdminApi()),
                 ]);
             }
         };
@@ -115,6 +115,7 @@ class WriteCommandExtractorTest extends TestCase
         static::assertCount(1, $violations);
         static::assertInstanceOf(ConstraintViolation::class, $violations->get(0));
         static::assertStringContainsString('This field is write-protected. (Got: "user" scope and "system" is required)', (string) $violations->get(0)->getMessage());
+        static::assertSame('/errorCount', iterator_to_array($exception->getErrors())[0]['source']['pointer']);
     }
 
     public static function writeProtectedFieldsProvider(): \Generator

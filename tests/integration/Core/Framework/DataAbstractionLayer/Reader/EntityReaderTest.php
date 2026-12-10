@@ -39,6 +39,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationFiel
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
@@ -112,8 +113,8 @@ class EntityReaderTest extends TestCase
 
         $this->connection->rollBack();
 
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `non_id_primary_key_test`');
         $this->connection->executeStatement('
-            DROP TABLE IF EXISTS `non_id_primary_key_test`;
             CREATE TABLE `non_id_primary_key_test` (
                 `test_field` BINARY(16) NOT NULL,
                 `non_pk` BINARY(16) NULL,
@@ -122,8 +123,10 @@ class EntityReaderTest extends TestCase
                 `updated_at` DATETIME(3) NULL,
                 PRIMARY KEY (`test_field`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ');
 
-            DROP TABLE IF EXISTS `acme_consists_of_mapping`;
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `acme_consists_of_mapping`');
+        $this->connection->executeStatement('
             CREATE TABLE acme_consists_of_mapping (
                 product_id         binary(16) not null,
                 product_version_id binary(16) not null,
@@ -231,8 +234,12 @@ class EntityReaderTest extends TestCase
         static::assertInstanceOf(PartialEntity::class, $partialOrder);
         static::assertSame('order1', $partialOrder->get('orderNumber'));
 
-        static::assertInstanceOf(PartialEntity::class, $partialOrder->get('orderCustomer'));
-        static::assertSame('First Name Test', $partialOrder->get('orderCustomer')->get('firstName'));
+        $partialOrderCustomer = $partialOrder->get('orderCustomer');
+        static::assertInstanceOf(PartialEntity::class, $partialOrderCustomer);
+        static::assertSame('First Name Test', $partialOrderCustomer->get('firstName'));
+        static::assertSame($ids->get('order1'), $partialOrderCustomer->get('orderId'));
+        static::assertSame($ids->get('orderCustomer'), $partialOrderCustomer->getId());
+        static::assertSame($ids->get('orderCustomer'), $partialOrderCustomer->getUniqueIdentifier());
     }
 
     public function testPartialLoadingOneToMany(): void
@@ -740,6 +747,46 @@ class EntityReaderTest extends TestCase
         $green = $products->get($greenId);
         static::assertInstanceOf(ProductEntity::class, $green);
         static::assertInstanceOf(ProductPriceCollection::class, $green->getPrices());
+    }
+
+    public function testInheritedOneToManyOfEntityWithoutParent(): void
+    {
+        $ids = new IdsCollection();
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'p1'))->price(100)->build(),
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria([$ids->get('p1')]);
+        $criteria->addAssociation('prices');
+
+        $context = Context::createDefaultContext();
+        $context->setConsiderInheritance(true);
+
+        $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
+
+        static::assertInstanceOf(ProductEntity::class, $product);
+        static::assertInstanceOf(ProductPriceCollection::class, $product->getPrices());
+        static::assertCount(0, $product->getPrices());
+    }
+
+    public function testManyToManyWithCriteriaOfEntityWithoutParent(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+
+        $this->categoryRepository->create([
+            ['id' => $ids->get('category'), 'name' => 'root'],
+        ], $context);
+
+        $criteria = new Criteria([$ids->get('category')]);
+        $criteria->getAssociation('products')->addFilter(new EqualsFilter('active', true));
+
+        $category = $this->categoryRepository->search($criteria, $context)->getEntities()->first();
+
+        static::assertInstanceOf(CategoryEntity::class, $category);
+        static::assertInstanceOf(ProductCollection::class, $category->getProducts());
+        static::assertCount(0, $category->getProducts());
     }
 
     public function testInheritanceWithPaginatedOneToMany(): void
@@ -1475,6 +1522,134 @@ class EntityReaderTest extends TestCase
         static::assertSame(['X', 'E', 'D'], array_values($streets));
     }
 
+    public function testLoadOneToManyWithPaginationSupportsSearchTerm(): void
+    {
+        $context = Context::createDefaultContext();
+        $customerId = Uuid::randomHex();
+        $defaultAddressId = Uuid::randomHex();
+
+        $this->customerRepository->upsert([[
+            'id' => $customerId,
+            'firstName' => 'Test',
+            'lastName' => 'Test',
+            'customerNumber' => 'A',
+            'salutationId' => $this->getValidSalutationId(),
+            'password' => TestDefaults::HASHED_PASSWORD,
+            'email' => 'test@test.com' . Uuid::randomHex(),
+            'defaultShippingAddressId' => $defaultAddressId,
+            'defaultBillingAddressId' => $defaultAddressId,
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+            'group' => ['name' => 'test'],
+            'addresses' => [
+                [
+                    'id' => $defaultAddressId,
+                    'street' => 'Red',
+                    'zipcode' => 'A',
+                    'city' => 'A',
+                    'salutationId' => $this->getValidSalutationId(),
+                    'firstName' => 'A',
+                    'lastName' => 'a',
+                    'countryId' => $this->getValidCountryId(),
+                ],
+                [
+                    'street' => 'Dark red',
+                    'zipcode' => 'A',
+                    'city' => 'A',
+                    'salutationId' => $this->getValidSalutationId(),
+                    'firstName' => 'A',
+                    'lastName' => 'a',
+                    'countryId' => $this->getValidCountryId(),
+                ],
+                [
+                    'street' => 'Blue',
+                    'zipcode' => 'A',
+                    'city' => 'A',
+                    'salutationId' => $this->getValidSalutationId(),
+                    'firstName' => 'A',
+                    'lastName' => 'a',
+                    'countryId' => $this->getValidCountryId(),
+                ],
+            ],
+        ]], $context);
+
+        $criteria = new Criteria([$customerId]);
+        $criteria->getAssociation('addresses')->setLimit(5)->setTerm('red');
+
+        $customer = $this->customerRepository->search($criteria, $context)->getEntities()->get($customerId);
+        static::assertInstanceOf(CustomerEntity::class, $customer);
+
+        $addresses = $customer->getAddresses();
+        static::assertInstanceOf(CustomerAddressCollection::class, $addresses);
+
+        $streets = $addresses->map(static fn (CustomerAddressEntity $address) => $address->getStreet());
+        sort($streets);
+
+        static::assertSame(['Dark red', 'Red'], $streets);
+    }
+
+    public function testLoadOneToManyWithPaginationIgnoresScoreSortingWithoutScoreQuery(): void
+    {
+        $context = Context::createDefaultContext();
+        $customerId = Uuid::randomHex();
+        $defaultAddressId = Uuid::randomHex();
+
+        $this->customerRepository->upsert([[
+            'id' => $customerId,
+            'firstName' => 'Test',
+            'lastName' => 'Test',
+            'customerNumber' => 'A',
+            'salutationId' => $this->getValidSalutationId(),
+            'password' => TestDefaults::HASHED_PASSWORD,
+            'email' => 'test@test.com' . Uuid::randomHex(),
+            'defaultShippingAddressId' => $defaultAddressId,
+            'defaultBillingAddressId' => $defaultAddressId,
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+            'group' => ['name' => 'test'],
+            'addresses' => [
+                [
+                    'id' => $defaultAddressId,
+                    'street' => 'A',
+                    'zipcode' => 'A',
+                    'city' => 'A',
+                    'salutationId' => $this->getValidSalutationId(),
+                    'firstName' => 'A',
+                    'lastName' => 'a',
+                    'countryId' => $this->getValidCountryId(),
+                ],
+                [
+                    'street' => 'B',
+                    'zipcode' => 'A',
+                    'city' => 'A',
+                    'salutationId' => $this->getValidSalutationId(),
+                    'firstName' => 'A',
+                    'lastName' => 'a',
+                    'countryId' => $this->getValidCountryId(),
+                ],
+                [
+                    'street' => 'C',
+                    'zipcode' => 'A',
+                    'city' => 'A',
+                    'salutationId' => $this->getValidSalutationId(),
+                    'firstName' => 'A',
+                    'lastName' => 'a',
+                    'countryId' => $this->getValidCountryId(),
+                ],
+            ],
+        ]], $context);
+
+        $criteria = new Criteria([$customerId]);
+        $criteria->getAssociation('addresses')
+            ->setLimit(3)
+            ->addSorting(new FieldSorting(Criteria::SCORE_FIELD));
+
+        $customer = $this->customerRepository->search($criteria, $context)->getEntities()->get($customerId);
+        static::assertInstanceOf(CustomerEntity::class, $customer);
+
+        $addresses = $customer->getAddresses();
+        static::assertInstanceOf(CustomerAddressCollection::class, $addresses);
+        static::assertCount(3, $addresses);
+    }
+
     public function testLoadOneToManySupportsPagination(): void
     {
         $context = Context::createDefaultContext();
@@ -1734,6 +1909,40 @@ class EntityReaderTest extends TestCase
 
         static::assertContains($id2, $category2->getProducts()->getIds());
         static::assertContains($id3, $category2->getProducts()->getIds());
+
+        $criteria = new Criteria([$id1, $id2]);
+        $criteria->getAssociation('products')->setIds([$id1]);
+
+        $categories = $this->categoryRepository
+            ->search($criteria, $context)
+            ->getEntities();
+
+        $category1 = $categories->get($id1);
+        $category2 = $categories->get($id2);
+
+        static::assertInstanceOf(CategoryEntity::class, $category1);
+        static::assertSame([$id1], array_values($category1->getProducts()?->getIds() ?? []));
+
+        static::assertInstanceOf(CategoryEntity::class, $category2);
+        static::assertSame([], $category2->getProducts()?->getIds() ?? []);
+
+        $criteria = new Criteria([$id1, $id2]);
+        $criteria->getAssociation('products')
+            ->setIds([$id1])
+            ->addSorting(new FieldSorting('product.name'));
+
+        $categories = $this->categoryRepository
+            ->search($criteria, $context)
+            ->getEntities();
+
+        $category1 = $categories->get($id1);
+        $category2 = $categories->get($id2);
+
+        static::assertInstanceOf(CategoryEntity::class, $category1);
+        static::assertSame([$id1], array_values($category1->getProducts()?->getIds() ?? []));
+
+        static::assertInstanceOf(CategoryEntity::class, $category2);
+        static::assertSame([], $category2->getProducts()?->getIds() ?? []);
     }
 
     public function testLoadManyToManySupportsFilter(): void
@@ -2141,6 +2350,245 @@ class EntityReaderTest extends TestCase
 
         static::assertCount(3, $product1->getCategories());
         static::assertCount(3, $product2->getCategories());
+    }
+
+    public function testLoadManyToManySupportsSortingAndPagination(): void
+    {
+        $id1 = Uuid::randomHex();
+        $id2 = Uuid::randomHex();
+
+        $context = Context::createDefaultContext();
+
+        $products = [
+            [
+                'id' => $id1,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
+                'manufacturer' => ['name' => 'test'],
+                'name' => 'test',
+                'tax' => ['taxRate' => 13, 'name' => 'green'],
+                'categories' => [
+                    ['name' => 'A'],
+                    ['name' => 'B'],
+                    ['name' => 'X'],
+                    ['name' => 'E'],
+                    ['name' => 'D'],
+                ],
+            ],
+            [
+                'id' => $id2,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
+                'manufacturer' => ['name' => 'test'],
+                'name' => 'test',
+                'tax' => ['taxRate' => 13, 'name' => 'green'],
+                'categories' => [
+                    ['name' => 'M'],
+                    ['name' => 'Z'],
+                    ['name' => 'K'],
+                    ['name' => 'L'],
+                ],
+            ],
+        ];
+
+        $this->productRepository->upsert($products, $context);
+
+        $criteria = new Criteria([$id1, $id2]);
+        $criteria->getAssociation('categories')
+            ->addSorting(new FieldSorting('name'))
+            ->setLimit(3);
+
+        $products = $this->productRepository
+            ->search($criteria, $context)
+            ->getEntities();
+
+        $product1 = $products->get($id1);
+        $product2 = $products->get($id2);
+
+        static::assertInstanceOf(ProductEntity::class, $product1);
+        static::assertInstanceOf(ProductEntity::class, $product2);
+        static::assertNotNull($product1->getCategories());
+        static::assertNotNull($product2->getCategories());
+
+        static::assertSame(['A', 'B', 'D'], array_values($product1->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['K', 'L', 'M'], array_values($product2->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+
+        $criteria = new Criteria([$id1, $id2]);
+        $criteria->getAssociation('categories')
+            ->addSorting(new FieldSorting('name', FieldSorting::DESCENDING))
+            ->setLimit(3);
+
+        $products = $this->productRepository
+            ->search($criteria, $context)
+            ->getEntities();
+
+        $product1 = $products->get($id1);
+        $product2 = $products->get($id2);
+
+        static::assertInstanceOf(ProductEntity::class, $product1);
+        static::assertInstanceOf(ProductEntity::class, $product2);
+        static::assertNotNull($product1->getCategories());
+        static::assertNotNull($product2->getCategories());
+
+        static::assertSame(['X', 'E', 'D'], array_values($product1->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['Z', 'M', 'L'], array_values($product2->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+    }
+
+    public function testLoadInheritedManyToManySupportsSortingAndPagination(): void
+    {
+        $parentId = Uuid::randomHex();
+        $redId = Uuid::randomHex();
+        $greenId = Uuid::randomHex();
+
+        $context = Context::createDefaultContext();
+
+        $products = [
+            [
+                'id' => $parentId,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
+                'manufacturer' => ['name' => 'test'],
+                'name' => 'parent',
+                'tax' => ['taxRate' => 13, 'name' => 'green'],
+                'categories' => [
+                    ['name' => 'A'],
+                    ['name' => 'B'],
+                    ['name' => 'X'],
+                    ['name' => 'E'],
+                    ['name' => 'D'],
+                    ['name' => 'F'],
+                    ['name' => 'G'],
+                    ['name' => 'H'],
+                    ['name' => 'I'],
+                    ['name' => 'J'],
+                ],
+            ],
+            [
+                'id' => $redId,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'parentId' => $parentId,
+            ],
+            [
+                'id' => $greenId,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'parentId' => $parentId,
+            ],
+        ];
+
+        $this->productRepository->create($products, $context);
+
+        $criteria = new Criteria([$redId, $greenId]);
+        $criteria->getAssociation('categories')
+            ->addSorting(new FieldSorting('name'))
+            ->setLimit(3);
+
+        $context->setConsiderInheritance(true);
+        $products = $this->productRepository
+            ->search($criteria, $context)
+            ->getEntities();
+
+        $red = $products->get($redId);
+        $green = $products->get($greenId);
+
+        static::assertInstanceOf(ProductEntity::class, $red);
+        static::assertInstanceOf(ProductEntity::class, $green);
+        static::assertNotNull($red->getCategories());
+        static::assertNotNull($green->getCategories());
+
+        static::assertSame(['A', 'B', 'D'], array_values($red->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['A', 'B', 'D'], array_values($green->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+    }
+
+    public function testLoadManyToManyPaginationCountsOnlyFilteredItems(): void
+    {
+        $id = Uuid::randomHex();
+
+        $context = Context::createDefaultContext();
+
+        $product = [
+            'id' => $id,
+            'productNumber' => Uuid::randomHex(),
+            'stock' => 1,
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
+            'manufacturer' => ['name' => 'test'],
+            'name' => 'test',
+            'tax' => ['taxRate' => 13, 'name' => 'green'],
+            'categories' => [
+                ['name' => 'A'],
+                ['name' => 'B'],
+                ['name' => 'C'],
+                ['name' => 'D'],
+                ['name' => 'E'],
+                ['name' => 'F'],
+                ['name' => 'G'],
+                ['name' => 'H'],
+                ['name' => 'I'],
+                ['name' => 'J'],
+            ],
+        ];
+
+        $this->productRepository->create([$product], $context);
+
+        $criteria = new Criteria([$id]);
+        $criteria->getAssociation('categories')
+            ->addFilter(new EqualsAnyFilter('name', ['B', 'D', 'F', 'H', 'J']))
+            ->addSorting(new FieldSorting('name'))
+            ->setLimit(3);
+
+        $product = $this->productRepository
+            ->search($criteria, $context)
+            ->getEntities()
+            ->get($id);
+
+        static::assertInstanceOf(ProductEntity::class, $product);
+        static::assertNotNull($product->getCategories());
+
+        static::assertSame(['B', 'D', 'F'], array_values($product->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+    }
+
+    public function testLoadManyToManyPaginationWithToManySorting(): void
+    {
+        $id = Uuid::randomHex();
+
+        $context = Context::createDefaultContext();
+
+        $product = [
+            'id' => $id,
+            'productNumber' => Uuid::randomHex(),
+            'stock' => 1,
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
+            'manufacturer' => ['name' => 'test'],
+            'name' => 'test',
+            'tax' => ['taxRate' => 13, 'name' => 'green'],
+            'categories' => [
+                ['name' => 'A', 'tags' => [['name' => 'tag-a'], ['name' => 'tag-b']]],
+                ['name' => 'B', 'tags' => [['name' => 'tag-c']]],
+                ['name' => 'C', 'tags' => [['name' => 'tag-d']]],
+                ['name' => 'D', 'tags' => [['name' => 'tag-e']]],
+            ],
+        ];
+
+        $this->productRepository->create([$product], $context);
+
+        $criteria = new Criteria([$id]);
+        $criteria->getAssociation('categories')
+            ->addSorting(new FieldSorting('tags.name'))
+            ->setLimit(3);
+
+        $product = $this->productRepository
+            ->search($criteria, $context)
+            ->getEntities()
+            ->get($id);
+
+        static::assertInstanceOf(ProductEntity::class, $product);
+        static::assertNotNull($product->getCategories());
+
+        static::assertSame(['A', 'B', 'C'], array_values($product->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
     }
 
     public function testReadSupportsConditions(): void

@@ -91,9 +91,11 @@ export default defineConfig({
             name: 'Platform',
             use: {
                 ...devices['Desktop Chrome'],
+                // The device default (1280x720) would hide the admin menu off-canvas
+                viewport: { width: 1920, height: 1080 },
             },
             dependencies: ['Setup'],
-            grepInvert: /@Install|@Update|@Visual|@Setup.*/,
+            grepInvert: /@Install|@Update|@PostUpdate|@Visual|@Setup.*/,
         },
         {
             name: 'Install',
@@ -107,9 +109,21 @@ export default defineConfig({
             name: 'Update',
             use: {
                 ...devices['Desktop Chrome'],
+                // The device default (1280x720) would hide the admin menu off-canvas
+                viewport: { width: 1920, height: 1080 },
             },
             dependencies: [],
             grep: /@Update/,
+            retries: 0,
+        },
+        {
+            name: 'PostUpdate',
+            use: {
+                ...devices['Desktop Chrome'],
+                viewport: { width: 1920, height: 1080 },
+            },
+            dependencies: [],
+            grep: /@PostUpdate/,
             retries: 0,
         },
         {

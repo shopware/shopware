@@ -53,7 +53,7 @@ class ElasticsearchStatusCommand extends Command
         $health = $this->client->cluster()->health();
 
         $tasks = $this->connection->fetchAllAssociative(
-            'SELECT `entity`, `index`, `alias`, `doc_count` FROM elasticsearch_index_task ORDER BY `entity`'
+            'SELECT `entity`, `index`, `alias`, `doc_count`, `total_count` FROM elasticsearch_index_task ORDER BY `entity`'
         );
 
         $table = new Table($output);
@@ -71,15 +71,17 @@ class ElasticsearchStatusCommand extends Command
         // A row only exists while an index is being built: the alias is swapped and the row removed once the
         // remaining document count reaches zero.
         $taskTable = new Table($output);
-        $taskTable->setHeaders(['Entity', 'Index', 'Alias', 'Remaining documents', 'Status']);
+        $taskTable->setHeaders(['Entity', 'Index', 'Alias', 'Indexed documents', 'Remaining documents', 'Status']);
 
         foreach ($tasks as $task) {
             $remaining = (int) $task['doc_count'];
+            $total = (int) $task['total_count'];
 
             $taskTable->addRow([
                 $task['entity'],
                 $task['index'],
                 $task['alias'],
+                $total > 0 ? \sprintf('%d/%d', max(0, $total - $remaining), $total) : '-',
                 max($remaining, 0),
                 $remaining > 0 ? 'indexing' : 'waiting for alias swap',
             ]);

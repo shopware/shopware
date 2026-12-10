@@ -8,6 +8,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Language\LanguageEntity;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductSearchKeywordEntity extends Entity
 {
@@ -16,6 +19,8 @@ class ProductSearchKeywordEntity extends Entity
     protected string $languageId;
 
     protected string $productId;
+
+    protected string $productVersionId;
 
     protected string $keyword;
 
@@ -43,6 +48,16 @@ class ProductSearchKeywordEntity extends Entity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 
     public function getKeyword(): string

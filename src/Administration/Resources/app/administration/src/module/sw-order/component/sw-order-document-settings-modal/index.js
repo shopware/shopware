@@ -1,20 +1,22 @@
-/**
- * @sw-package after-sales
- */
 import template from './sw-order-document-settings-modal.html.twig';
 import './sw-order-document-settings-modal.scss';
 
 const { Mixin, Utils } = Shopware;
 const { isEmpty } = Utils.types;
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @sw-package after-sales
+ * @deprecated tag:v6.9.0 - Removed with document generation v1.
+ */
 export default {
     template,
 
-    inject: [
-        'numberRangeService',
-        'repositoryFactory',
-    ],
+    deprecated: {
+        version: 'v6.9.0.0',
+        comment: 'Removed with document generation v1.',
+    },
+
+    inject: ['numberRangeService', 'repositoryFactory'],
 
     emits: [
         'loading-document',
@@ -24,9 +26,7 @@ export default {
         'page-leave',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         order: {

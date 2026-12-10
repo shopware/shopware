@@ -15,15 +15,20 @@ export default {
 
     emits: ['option-select'],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         product: {
             type: Object,
             required: true,
         },
+    },
+
+    data() {
+        return {
+            /** @private */
+            removedOptions: {},
+        };
     },
 
     watch: {
@@ -86,18 +91,22 @@ export default {
             const exists = this.options.find((i) => i.optionId === item.id);
 
             if (exists) {
+                this.removedOptions[item.id] = exists;
                 this.options.remove(exists.id);
-                this.addOptionCount();
-                return;
+            } else {
+                this.options.add(this.removedOptions[item.id] ?? this.createConfiguratorSetting(item));
             }
 
-            const newOption = this.configuratorSettingsRepository.create();
-            newOption.optionId = item.id;
-            newOption.option = item;
-
-            this.options.add(newOption);
-
             this.addOptionCount();
+        },
+
+        /** @private */
+        createConfiguratorSetting(option) {
+            const setting = this.configuratorSettingsRepository.create();
+            setting.optionId = option.id;
+            setting.option = option;
+
+            return setting;
         },
     },
 };

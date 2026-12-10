@@ -11,6 +11,13 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('discovery')]
 class MediaThumbnailCollection extends EntityCollection
 {
+    public function sortByWidthDescending(): self
+    {
+        $this->sort(static fn (MediaThumbnailEntity $a, MediaThumbnailEntity $b): int => $b->getWidth() <=> $a->getWidth());
+
+        return $this;
+    }
+
     public function getApiAlias(): string
     {
         return 'media_thumbnail_collection';

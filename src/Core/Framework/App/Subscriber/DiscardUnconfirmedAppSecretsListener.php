@@ -2,12 +2,9 @@
 
 namespace Shopware\Core\Framework\App\Subscriber;
 
-use Shopware\Core\Framework\App\AppCollection;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdDeletedEvent;
-use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -20,32 +17,13 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class DiscardUnconfirmedAppSecretsListener
 {
-    /**
-     * @param EntityRepository<AppCollection> $appRepository
-     */
     public function __construct(
-        private readonly EntityRepository $appRepository,
+        private readonly AppSecretStore $appSecretStore,
     ) {
     }
 
     public function __invoke(ShopIdDeletedEvent $event): void
     {
-        $context = Context::createDefaultContext();
-
-        $criteria = new Criteria();
-        $criteria->addFilter(new NotEqualsFilter('unconfirmedAppSecrets', null));
-
-        /** @var list<string> $appIds */
-        $appIds = $this->appRepository->searchIds($criteria, $context)->getIds();
-        if ($appIds === []) {
-            return;
-        }
-
-        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($appIds): void {
-            $this->appRepository->update(
-                array_map(static fn (string $appId) => ['id' => $appId, 'unconfirmedAppSecrets' => null], $appIds),
-                $context
-            );
-        });
+        $this->appSecretStore->forgetType(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED);
     }
 }

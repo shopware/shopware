@@ -18,12 +18,12 @@ export default {
         'loginService',
         'acl',
         'appAclService',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
         'ssoSettingsService',
+        'userVerificationService',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     shortcuts: {
         'SYSTEMKEY+S': 'onSave',
@@ -142,6 +142,7 @@ export default {
             this.role.name = '';
             this.role.description = '';
             this.role.privileges = [];
+            this.detailedPrivileges = [...this.privileges.getDefaultUserPrivileges()];
 
             this.isLoading = false;
         },
@@ -153,35 +154,20 @@ export default {
 
             const filteredPrivileges = this.privileges.filterPrivilegesRoles(this.role.privileges);
             const allGeneralPrivileges = this.privileges.getPrivilegesForAdminPrivilegeKeys(filteredPrivileges);
-            const defaultUserPrivileges = this.privileges.getDefaultUserPrivileges();
 
             this.detailedPrivileges = this.role.privileges.filter((privilege) => {
-                return ![
-                    ...allGeneralPrivileges,
-                    ...defaultUserPrivileges,
-                ].includes(privilege);
+                return !allGeneralPrivileges.includes(privilege);
             });
             this.role.privileges = filteredPrivileges;
         },
 
-        async onSave() {
-            let isSso = false;
-
-            try {
-                this.isLoading = true;
-                const response = await this.ssoSettingsService.isSso();
-
-                isSso = response.isSso;
-            } finally {
-                this.isLoading = false;
-            }
-
-            if (isSso) {
-                await this.saveRole({ ...Shopware.Context.api });
-                return;
-            }
-
+        onSave() {
             this.confirmPasswordModal = true;
+
+            return this.userVerificationService
+                .verify()
+                .then((context) => this.saveRole(context))
+                .catch(() => this.onCloseConfirmPasswordModal());
         },
 
         async saveRole(context) {

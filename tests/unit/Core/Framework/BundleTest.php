@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Kernel;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\Loader\PhpFileLoader;
 use Symfony\Component\Routing\RouteCollection;
@@ -65,6 +66,10 @@ class BundleTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testBuildStillLoadsXmlServiceDefinitionsWhenDeprecationsAreDisabled(): void
     {
+        if (!class_exists(XmlFileLoader::class)) {
+            static::markTestSkipped('Symfony 8 does not ship the XmlFileLoader.');
+        }
+
         $container = $this->createContainerBuilder();
 
         (new BundleStub(self::FIXTURES_DIR . '/with-xml-services'))->build($container);
@@ -79,6 +84,44 @@ class BundleTest extends TestCase
         (new BundleStub(self::FIXTURES_DIR . '/with-php-services'))->build($container);
 
         static::assertTrue($container->hasDefinition('unit_test.bundle.php_service'));
+    }
+
+    #[DataProvider('environmentCases')]
+    public function testBuildLoadsEnvironmentSpecificServiceConfiguration(string $environment, string $expectedYamlValue): void
+    {
+        $container = $this->createContainerBuilder();
+        $container->setParameter('kernel.environment', $environment);
+
+        (new BundleStub(self::FIXTURES_DIR . '/with-env-config'))->build($container);
+
+        static::assertSame('loaded', $container->getParameter('unit_test.bundle.services.base'));
+        static::assertSame($expectedYamlValue, $container->getParameter('unit_test.bundle.services.yaml_environment'));
+        static::assertSame($environment, $container->getParameter('unit_test.bundle.services.php_environment'));
+        static::assertSame($environment === 'test', $container->hasParameter('unit_test.bundle.services.test_file'));
+    }
+
+    #[DataProvider('environmentCases')]
+    public function testBuildDefaultConfigLoadsEnvironmentSpecificPackageConfiguration(string $environment, string $expectedYamlValue): void
+    {
+        $container = $this->createContainerBuilder();
+        $container->setParameter('kernel.environment', $environment);
+
+        (new BundleStub(self::FIXTURES_DIR . '/with-env-config'))->runBuildDefaultConfig($container);
+
+        static::assertSame('loaded', $container->getParameter('unit_test.bundle.packages.base'));
+        static::assertSame($expectedYamlValue, $container->getParameter('unit_test.bundle.packages.yaml_environment'));
+        static::assertSame($environment, $container->getParameter('unit_test.bundle.packages.php_environment'));
+        static::assertSame($environment === 'prod', $container->hasParameter('unit_test.bundle.packages.prod_directory'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function environmentCases(): iterable
+    {
+        yield 'production loads only the production override' => ['prod', 'prod'];
+        yield 'test loads only the test override' => ['test', 'test'];
+        yield 'development keeps the base configuration' => ['dev', 'default'];
     }
 
     /**
@@ -166,6 +209,10 @@ class BundleTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testBuildDefaultConfigStillLoadsXmlPackageConfigurationWhenDeprecationsAreDisabled(): void
     {
+        if (!class_exists(XmlFileLoader::class)) {
+            static::markTestSkipped('Symfony 8 does not ship the XmlFileLoader.');
+        }
+
         $container = $this->createContainerBuilder();
 
         (new BundleStub(self::FIXTURES_DIR . '/with-xml-packages'))->runBuildDefaultConfig($container);

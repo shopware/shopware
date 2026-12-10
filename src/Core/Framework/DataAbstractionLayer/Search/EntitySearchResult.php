@@ -6,6 +6,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesReadonly;
 use Shopware\Core\Framework\Deprecation\BCChange\ClassHierarchyChange;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -13,8 +14,6 @@ use Shopware\Core\Framework\Struct\StateAwareTrait;
 use Shopware\Core\Framework\Struct\Struct;
 
 /**
- * @final
- *
  * @template TEntityCollection of EntityCollection
  *
  * @phpstan-type TElement template-type<TEntityCollection, EntityCollection, 'TElement'>
@@ -27,47 +26,32 @@ class EntitySearchResult extends EntityCollection implements \JsonSerializable
 {
     use StateAwareTrait;
 
-    /**
-     * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-     */
+    #[BecomesReadonly(version: 'v6.8.0')]
     protected AggregationResultCollection $aggregations;
 
-    /**
-     * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-     */
+    #[BecomesReadonly(version: 'v6.8.0')]
     protected int $page;
 
-    /**
-     * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-     */
+    #[BecomesReadonly(version: 'v6.8.0')]
     protected ?int $limit = null;
 
     /**
      * @param TEntityCollection $entities
      */
     final public function __construct(
-        /**
-         * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-         */
+        #[BecomesReadonly(version: 'v6.8.0')]
         protected string $entity,
-        /**
-         * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-         */
+        #[BecomesReadonly(version: 'v6.8.0')]
         protected int $total,
         /**
-         * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-         *
          * @var TEntityCollection
          */
+        #[BecomesReadonly(version: 'v6.8.0')]
         protected EntityCollection $entities,
         ?AggregationResultCollection $aggregations,
-        /**
-         * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-         */
+        #[BecomesReadonly(version: 'v6.8.0')]
         protected Criteria $criteria,
-        /**
-         * @deprecated tag:v6.8.0 - Will become readonly in v6.8.0.
-         */
+        #[BecomesReadonly(version: 'v6.8.0')]
         protected Context $context,
     ) {
         $firstEntity = $entities->first();
@@ -346,6 +330,18 @@ class EntitySearchResult extends EntityCollection implements \JsonSerializable
     }
 
     /**
+     * @param \Closure(TElement): (scalar|null) $compute
+     *
+     * @deprecated tag:v6.8.0 - Will be removed. Use getEntities()->sortBy() instead.
+     */
+    public function sortBy(\Closure $compute, int $flags = \SORT_REGULAR): void
+    {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(static::class, __FUNCTION__, 'v6.8.0.0', 'getEntities()->sortBy()'));
+
+        parent::sortBy($compute, $flags);
+    }
+
+    /**
      * @deprecated tag:v6.8.0 - Will be removed. Use getEntities()->filterInstance() instead.
      */
     public function filterInstance(string $class): static
@@ -546,6 +542,7 @@ class EntitySearchResult extends EntityCollection implements \JsonSerializable
             $elements = new EntityCollection($elements);
         }
 
+        /** @phpstan-ignore return.type (A plain iterable is wrapped in a base EntityCollection, which cannot carry TEntityCollection. The method goes away with the collection API.) */
         return new static(
             $this->entity,
             $elements->count(),

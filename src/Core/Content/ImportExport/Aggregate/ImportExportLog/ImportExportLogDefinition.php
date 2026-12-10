@@ -21,6 +21,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\User\UserDefinition;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('fundamentals@after-sales')]
 class ImportExportLogDefinition extends EntityDefinition
 {
@@ -34,6 +37,11 @@ class ImportExportLogDefinition extends EntityDefinition
     public function getEntityClass(): string
     {
         return ImportExportLogEntity::class;
+    }
+
+    public function getCollectionClass(): string
+    {
+        return ImportExportLogCollection::class;
     }
 
     public function since(): ?string

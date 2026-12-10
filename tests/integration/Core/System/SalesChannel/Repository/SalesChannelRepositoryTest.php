@@ -178,15 +178,16 @@ class SalesChannelRepositoryTest extends TestCase
             'navigationCategoryId' => $this->getValidCategoryId(),
             'countryId' => $this->getValidCountryId(),
             'accessKey' => $id,
+            'currencies' => [['id' => Defaults::CURRENCY]],
             'languages' => [['id' => Defaults::LANGUAGE_SYSTEM]],
         ];
 
         $this->salesChannelRepository->create([$data], Context::createDefaultContext());
 
-        /** @var SalesChannelEntity $salesChannel */
         $salesChannel = $this->salesChannelRepository
             ->search(new Criteria([$id]), Context::createDefaultContext())->getEntities()
             ->first();
+        static::assertInstanceOf(SalesChannelEntity::class, $salesChannel);
 
         static::assertSame(SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL, $salesChannel->getTaxCalculationType());
     }

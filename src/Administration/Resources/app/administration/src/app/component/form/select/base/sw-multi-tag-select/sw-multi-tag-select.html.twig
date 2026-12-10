@@ -7,10 +7,11 @@
     v-bind="$attrs"
     @select-expanded="setDropDown(true)"
     @select-collapsed="setDropDown(false)"
+    @delete-key="removeLastItem"
 >
     {% block sw_multi_tag_select_base %}
     {% block sw_multi_tag_select_base_selection %}
-    <template #sw-select-selection="{ identification, error, disabled, size, expand, collapse }">
+    <template #sw-select-selection="{ identification, error, disabled, size, expand, collapse, searchInputAttrs }">
         {% block sw_multi_tag_select_base_selection_slot %}
         <sw-select-selection-list
             ref="selectionList"
@@ -19,7 +20,7 @@
             :disabled="disabled"
             label-property="value"
             value-property="value"
-            v-bind="{ size, placeholder, searchTerm, autocomplete }"
+            v-bind="{ size, placeholder, searchTerm, searchInputAttrs, autocomplete }"
             @total-count-click="expandValueLimit"
             @item-remove="remove"
             @last-item-delete="removeLastItem"
@@ -48,15 +49,15 @@
 
     {% block sw_multi_tag_select_validation %}
     <template #results-list>
+        {# Mounted only while open: sw-modal moves its element to the body, which breaks a teleport inside it when the modal closes #}
         <div
             v-if="hasFocus"
             class="sw-multi-tag-select-validation sw-select-result-list"
         >
-            <sw-popover
-                class="sw-select-result-list-popover"
-                popover-class="sw-multi-tag-select-validation-popover"
-                :z-index="1100"
-                :resize-width="true"
+            <mt-floating-ui
+                class="sw-select-result-list-popover sw-multi-tag-select-validation-popover"
+                :is-opened="true"
+                :match-reference-width="true"
             >
                 <div class="sw-select-result-list__content">
                     {% block sw_multi_tag_select_validation_valid %}
@@ -87,7 +88,7 @@
                     </div>
                     {% endblock %}
                 </div>
-            </sw-popover>
+            </mt-floating-ui>
         </div>
     </template>
     {% endblock %}

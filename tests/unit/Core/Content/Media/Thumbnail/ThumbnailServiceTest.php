@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -17,7 +18,7 @@ use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollectio
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeEntity;
-use Shopware\Core\Content\Media\DataAbstractionLayer\MediaIndexingMessage;
+use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
 use Shopware\Core\Content\Media\Event\ThumbnailGeneratedEvent;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaEntity;
@@ -29,7 +30,6 @@ use Shopware\Core\Content\Media\Thumbnail\Processor\ThumbnailProcessorInterface;
 use Shopware\Core\Content\Media\Thumbnail\ThumbnailService;
 use Shopware\Core\Content\Media\Thumbnail\ThumbnailSizeCalculator;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -52,8 +52,6 @@ class ThumbnailServiceTest extends TestCase
     private FilesystemOperator&Stub $filesystemPrivate;
 
     private EventDispatcherInterface&Stub $dispatcher;
-
-    private EntityIndexer&Stub $indexer;
 
     private Connection&Stub $connection;
 
@@ -78,7 +76,6 @@ class ThumbnailServiceTest extends TestCase
         $this->filesystemPublic = static::createStub(FilesystemOperator::class);
         $this->filesystemPrivate = static::createStub(FilesystemOperator::class);
         $this->dispatcher = static::createStub(EventDispatcherInterface::class);
-        $this->indexer = static::createStub(EntityIndexer::class);
         $this->connection = static::createStub(Connection::class);
         $this->thumbnailSizeCalculator = new ThumbnailSizeCalculator();
         $this->logger = new NullLogger();
@@ -106,11 +103,6 @@ class ThumbnailServiceTest extends TestCase
         $mediaThumbnailEntity->setMedia($mediaEntity);
         $mediaCollection = new MediaCollection([$mediaEntity]);
 
-        $indexer = $this->createMock(EntityIndexer::class);
-        $indexer->expects($this->once())
-            ->method('handle')
-            ->with(static::isInstanceOf(MediaIndexingMessage::class));
-
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
             ->method('fetchAllKeyValue')
@@ -120,7 +112,7 @@ class ThumbnailServiceTest extends TestCase
                 ];
             });
 
-        $result = $this->createThumbnailService($filesystemPublic, $indexer, $connection)->generate($mediaCollection, $this->context);
+        $result = $this->createThumbnailService($filesystemPublic, $connection)->generate($mediaCollection, $this->context);
         static::assertSame(1, $result);
 
         static::assertCount(1, $this->thumbnailRepository->deletes);
@@ -156,11 +148,6 @@ class ThumbnailServiceTest extends TestCase
         $mediaThumbnailEntity->setMedia($mediaEntity);
         $mediaCollection = new MediaCollection([$mediaEntity]);
 
-        $indexer = $this->createMock(EntityIndexer::class);
-        $indexer->expects($this->once())
-            ->method('handle')
-            ->with(static::isInstanceOf(MediaIndexingMessage::class));
-
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
             ->method('fetchAllKeyValue')
@@ -170,7 +157,7 @@ class ThumbnailServiceTest extends TestCase
                 ];
             });
 
-        $result = $this->createThumbnailService($filesystemPublic, $indexer, $connection)->generate($mediaCollection, $this->context);
+        $result = $this->createThumbnailService($filesystemPublic, $connection)->generate($mediaCollection, $this->context);
         static::assertSame(1, $result);
 
         static::assertCount(1, $this->thumbnailRepository->deletes);
@@ -204,9 +191,7 @@ class ThumbnailServiceTest extends TestCase
 
         $this->expectExceptionObject(MediaException::thumbnailAssociationNotLoaded());
 
-        $result = $this->thumbnailService->generate($mediaCollection, $this->context);
-
-        static::assertSame(0, $result);
+        $this->thumbnailService->generate($mediaCollection, $this->context);
     }
 
     public function testGenerateWithNonImageMediaTypes(): void
@@ -251,57 +236,59 @@ class ThumbnailServiceTest extends TestCase
 
     public function testUpdateWithValidMediaCollection(): void
     {
-        $expected = [
-            'id' => 'media-thumbnail-id-1',
-        ];
-
         // Use different mediaThumbnailIds, so the ThumbnailService should delete the old thumbnails and generate new ones
         $mediaThumbnailEntity = $this->createMediaThumbnailEntity('abc');
         $mediaFolderEntity = $this->createMediaFolderEntity('def');
 
-        $file = $this->filesystem->readFile(__DIR__ . '/fixtures/shopware-logo.png');
-        $filesystemPublic = $this->createMock(FilesystemOperator::class);
-        $filesystemPublic->expects($this->once())->method('read')->willReturn($file);
-
         $mediaEntity = $this->createMediaEntity($mediaThumbnailEntity, $mediaFolderEntity);
         $mediaThumbnailEntity->setMedia($mediaEntity);
 
-        $connection = $this->createMock(Connection::class);
+        // The old thumbnail path differs from the media path, so deleting the media file instead fails the test
+        $oldThumbnailPath = 'thumbnail/shopware-logo_200x200.png';
+        $mediaThumbnailEntity->setPath($oldThumbnailPath);
+        $newThumbnailPath = 'thumbnail/shopware-logo_100x100.png';
+
+        $file = $this->filesystem->readFile(__DIR__ . '/fixtures/shopware-logo.png');
+        $filesystemPublic = $this->createMock(FilesystemOperator::class);
+        $filesystemPublic->expects($this->once())->method('read')->willReturn($file);
+        $filesystemPublic->expects($this->once())
+            ->method('write')
+            ->willReturnCallback(static function (string $path) use ($newThumbnailPath): void {
+                static::assertSame($newThumbnailPath, $path);
+            });
+        // A with() mismatch is reported again when the mock is verified, so the catch around delete() cannot hide it
+        $filesystemPublic->expects($this->once())
+            ->method('delete')
+            ->with($oldThumbnailPath);
+
+        $connection = $this->createTransactionalConnection();
         $connection->expects($this->once())
             ->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
-                return [
-                    Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
-                ];
+            ->willReturnCallback(static function (string $sql, array $params) use ($newThumbnailPath): array {
+                return [Uuid::fromBytesToHex($params['ids'][0]) => $newThumbnailPath];
+            });
+        $connection->expects($this->once())
+            ->method('fetchFirstColumn')
+            ->willReturnCallback(function (string $sql, array $params) use ($newThumbnailPath): array {
+                $createdIds = array_column($this->thumbnailRepository->creates[0], 'id');
+                static::assertSame(['ids' => Uuid::fromHexToBytesList($createdIds)], $params);
+
+                return [$newThumbnailPath];
             });
 
         $thumbnailService = $this->createThumbnailService(filesystemPublic: $filesystemPublic, connection: $connection);
 
-        $mediaCollection = new MediaCollection([$mediaEntity]);
-        $thumbnailService->generate($mediaCollection, $this->context);
-
-        $newMediaEntity = $this->createMediaEntity($mediaThumbnailEntity, $mediaFolderEntity);
-        $newMediaEntity->setThumbnails(new MediaThumbnailCollection([$mediaThumbnailEntity]));
-
-        $connection->expects($this->once())
-            ->method('transactional')
-            ->willReturnCallback(function (\Closure $func) use ($expected, $newMediaEntity, $mediaFolderEntity) {
-                $reflection = new \ReflectionFunction($func);
-                $staticVars = $reflection->getStaticVariables();
-
-                static::assertCount(1, $staticVars['delete'][0]);
-                static::assertSame($newMediaEntity, $staticVars['media']);
-                static::assertSame($mediaFolderEntity->getConfiguration(), $staticVars['config']);
-                static::assertSame($this->context, $staticVars['context']);
-                static::assertInstanceOf(MediaThumbnailSizeCollection::class, $staticVars['toBeCreatedSizes']);
-                static::assertCount(1, $staticVars['toBeCreatedSizes']->getElements());
-
-                return $expected;
-            });
-
-        $actual = $thumbnailService->updateThumbnails($newMediaEntity, $this->context, false);
+        $actual = $thumbnailService->updateThumbnails($mediaEntity, $this->context, false);
 
         static::assertSame(1, $actual);
+        static::assertSame([[['id' => 'media-thumbnail-id-1']]], $this->thumbnailRepository->deletes);
+
+        static::assertCount(1, $this->thumbnailRepository->creates);
+        $created = $this->thumbnailRepository->creates[0][0];
+        static::assertSame('media-id-1', $created['mediaId']);
+        static::assertSame('def', $created['mediaThumbnailSizeId']);
+        static::assertSame(100, $created['width']);
+        static::assertSame(100, $created['height']);
     }
 
     public function testNoUpdateWithValidMediaCollection(): void
@@ -310,49 +297,24 @@ class ThumbnailServiceTest extends TestCase
         $mediaThumbnailEntity = $this->createMediaThumbnailEntity('abc');
         $mediaFolderEntity = $this->createMediaFolderEntity('abc');
 
-        $file = $this->filesystem->readFile(__DIR__ . '/fixtures/shopware-logo.png');
-        $filesystemPublic = $this->createMock(FilesystemOperator::class);
-        $filesystemPublic->expects($this->once())->method('read')->willReturn($file);
-
         $mediaEntity = $this->createMediaEntity($mediaThumbnailEntity, $mediaFolderEntity);
         $mediaThumbnailEntity->setMedia($mediaEntity);
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
-                return [
-                    Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
-                ];
-            });
+        $filesystemPublic = $this->createMock(FilesystemOperator::class);
+        $filesystemPublic->expects($this->never())->method('read');
+        $filesystemPublic->expects($this->never())->method('write');
+        $filesystemPublic->expects($this->never())->method('delete');
+
+        $connection = $this->createTransactionalConnection();
+        $connection->expects($this->never())->method('fetchAllKeyValue');
 
         $thumbnailService = $this->createThumbnailService(filesystemPublic: $filesystemPublic, connection: $connection);
 
-        $mediaCollection = new MediaCollection([$mediaEntity]);
-        $thumbnailService->generate($mediaCollection, $this->context);
-
-        $newMediaEntity = $this->createMediaEntity($mediaThumbnailEntity, $mediaFolderEntity);
-        $newMediaEntity->setThumbnails(new MediaThumbnailCollection([$mediaThumbnailEntity]));
-
-        $connection->expects($this->once())
-            ->method('transactional')
-            ->willReturnCallback(function (\Closure $func) use ($newMediaEntity, $mediaFolderEntity) {
-                $reflection = new \ReflectionFunction($func);
-                $staticVars = $reflection->getStaticVariables();
-
-                static::assertSame([], $staticVars['delete']);
-                static::assertSame($newMediaEntity, $staticVars['media']);
-                static::assertSame($mediaFolderEntity->getConfiguration(), $staticVars['config']);
-                static::assertSame($this->context, $staticVars['context']);
-                static::assertInstanceOf(MediaThumbnailSizeCollection::class, $staticVars['toBeCreatedSizes']);
-                static::assertCount(0, $staticVars['toBeCreatedSizes']->getElements());
-
-                return [];
-            });
-
-        $actual = $thumbnailService->updateThumbnails($newMediaEntity, $this->context, false);
+        $actual = $thumbnailService->updateThumbnails($mediaEntity, $this->context, false);
 
         static::assertSame(0, $actual);
+        static::assertSame([[]], $this->thumbnailRepository->deletes);
+        static::assertSame([], $this->thumbnailRepository->creates);
     }
 
     public function testUpdateThumbnailsWithForceRegeneratesExistingThumbnails(): void
@@ -364,28 +326,47 @@ class ThumbnailServiceTest extends TestCase
         $mediaEntity = $this->createMediaEntity($mediaThumbnailEntity, $mediaFolderEntity);
         $mediaThumbnailEntity->setMedia($mediaEntity);
 
-        $connection = $this->createMock(Connection::class);
+        $thumbnailPath = __DIR__ . '/fixtures/shopware-logo.png';
+
+        $file = $this->filesystem->readFile(__DIR__ . '/fixtures/shopware-logo.png');
+        $filesystemPublic = $this->createMock(FilesystemOperator::class);
+        $filesystemPublic->expects($this->once())->method('read')->willReturn($file);
+        $filesystemPublic->expects($this->once())
+            ->method('write')
+            ->willReturnCallback(static function (string $path) use ($thumbnailPath): void {
+                static::assertSame($thumbnailPath, $path);
+            });
+        // The regenerated thumbnail overwrites the previous file in place, so nothing is deleted
+        $filesystemPublic->expects($this->never())->method('delete');
+
+        $connection = $this->createTransactionalConnection();
         $connection->expects($this->once())
-            ->method('transactional')
-            ->willReturnCallback(function (\Closure $func) use ($mediaEntity, $mediaFolderEntity) {
-                $reflection = new \ReflectionFunction($func);
-                $staticVars = $reflection->getStaticVariables();
+            ->method('fetchAllKeyValue')
+            ->willReturnCallback(static function (string $sql, array $params) use ($thumbnailPath): array {
+                return [Uuid::fromBytesToHex($params['ids'][0]) => $thumbnailPath];
+            });
+        $connection->expects($this->once())
+            ->method('fetchFirstColumn')
+            ->willReturnCallback(function (string $sql, array $params) use ($thumbnailPath): array {
+                $createdIds = array_column($this->thumbnailRepository->creates[0], 'id');
+                static::assertSame(['ids' => Uuid::fromHexToBytesList($createdIds)], $params);
 
-                static::assertSame([['id' => 'media-thumbnail-id-1']], $staticVars['delete']);
-                static::assertSame($mediaEntity, $staticVars['media']);
-                static::assertSame($mediaFolderEntity->getConfiguration(), $staticVars['config']);
-                static::assertSame($this->context, $staticVars['context']);
-                static::assertInstanceOf(MediaThumbnailSizeCollection::class, $staticVars['toBeCreatedSizes']);
-                static::assertCount(1, $staticVars['toBeCreatedSizes']->getElements());
-
-                return [['id' => Uuid::randomHex()]];
+                return [$thumbnailPath];
             });
 
-        $thumbnailService = $this->createThumbnailService(connection: $connection);
+        $thumbnailService = $this->createThumbnailService(filesystemPublic: $filesystemPublic, connection: $connection);
 
         $actual = $thumbnailService->updateThumbnails($mediaEntity, $this->context, false, true);
 
         static::assertSame(1, $actual);
+        static::assertSame([[['id' => 'media-thumbnail-id-1']]], $this->thumbnailRepository->deletes);
+
+        static::assertCount(1, $this->thumbnailRepository->creates);
+        $created = $this->thumbnailRepository->creates[0][0];
+        static::assertSame('media-id-1', $created['mediaId']);
+        static::assertSame('abc', $created['mediaThumbnailSizeId']);
+        static::assertSame(100, $created['width']);
+        static::assertSame(100, $created['height']);
     }
 
     public function testDeleteThumbnailsExecutesRepository(): void
@@ -427,7 +408,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -448,7 +428,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -469,7 +448,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -497,7 +475,7 @@ class ThumbnailServiceTest extends TestCase
         $result = $this->thumbnailService->generate(new MediaCollection([$media]), $this->context);
 
         static::assertSame(0, $result);
-        static::assertEmpty($this->thumbnailRepository->deletes);
+        static::assertCount(0, $this->thumbnailRepository->deletes);
     }
 
     public function testUpdateThumbnailsSkipsExternalMedia(): void
@@ -517,7 +495,7 @@ class ThumbnailServiceTest extends TestCase
         $result = $this->thumbnailService->updateThumbnails($media, $this->context, false);
 
         static::assertSame(0, $result);
-        static::assertEmpty($this->thumbnailRepository->deletes);
+        static::assertCount(0, $this->thumbnailRepository->deletes);
     }
 
     public function testGenerateDispatchesThumbnailGeneratedEvent(): void
@@ -558,7 +536,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -568,6 +545,7 @@ class ThumbnailServiceTest extends TestCase
         $result = $service->generate($mediaCollection, $this->context);
 
         static::assertSame(1, $result);
+        static::assertNotContains(MediaIndexerEvent::class, $dispatchedEvents);
         static::assertContains(ThumbnailGeneratedEvent::class, $dispatchedEvents);
     }
 
@@ -619,7 +597,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -695,7 +672,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -739,8 +715,8 @@ class ThumbnailServiceTest extends TestCase
         $processor = $this->createMock(ThumbnailProcessorInterface::class);
         $processor->expects($this->once())->method('createImageFromString')->willReturn($image);
         $processor->expects($this->once())->method('rotate')->with($image, $angle)->willReturn($image);
-        $processor->method('getWidth')->with($image)->willReturn(1530);
-        $processor->method('getHeight')->with($image)->willReturn(1021);
+        $processor->expects($this->once())->method('getWidth')->with($image)->willReturn(1530);
+        $processor->expects($this->once())->method('getHeight')->with($image)->willReturn(1021);
         $processor->method('createNewImage')->willReturn($image);
         $processor->method('convertImage')->willReturn('thumbnail');
 
@@ -780,7 +756,6 @@ class ThumbnailServiceTest extends TestCase
 
     private function createThumbnailService(
         ?FilesystemOperator $filesystemPublic = null,
-        ?EntityIndexer $indexer = null,
         ?Connection $connection = null,
         ?ThumbnailProcessorInterface $processor = null,
     ): ThumbnailService {
@@ -790,12 +765,21 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $indexer ?? $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection ?? $this->connection,
             $processor ?? new GdImageThumbnailProcessor(),
             $this->logger
         );
+    }
+
+    private function createTransactionalConnection(): Connection&MockObject
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('transactional')
+            ->willReturnCallback(static fn (\Closure $func): mixed => $func($connection));
+
+        return $connection;
     }
 
     private function createMediaEntity(MediaThumbnailEntity $mediaThumbnailEntity, MediaFolderEntity $mediaFolderEntity): MediaEntity

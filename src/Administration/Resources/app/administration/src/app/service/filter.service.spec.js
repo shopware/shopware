@@ -187,9 +187,7 @@ describe('app/service/filter.service.js', () => {
 
     it('getStoredCriteria should return correct criteria', async () => {
         const data = await filterService.getStoredCriteria('test');
-        expect(data).toEqual([
-            { type: 'equalsAny', field: 'salutation.id', value: '123' },
-        ]);
+        expect(data).toEqual([{ type: 'equalsAny', field: 'salutation.id', value: '123' }]);
     });
 
     it('saveFilters should cache and save data correctly', async () => {
@@ -225,6 +223,11 @@ describe('app/service/filter.service.js', () => {
         ]);
     });
 
+    /**
+     * Order filters deselected on first click because reload raced the save.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15965
+     */
     it('saveFilters should resolve after the user config save finished', async () => {
         await filterService.getStoredFilters('test');
 

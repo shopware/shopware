@@ -71,10 +71,7 @@ export default Shopware.Component.wrapComponentConfig({
         'open-layout-set-as-default',
     ],
 
-    mixins: [
-        Mixin.getByName('cms-state'),
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('cms-state'), Mixin.getByName('placeholder')],
 
     props: {
         page: {
@@ -148,14 +145,9 @@ export default Shopware.Component.wrapComponentConfig({
                 return {};
             }
 
-            const blocks = Object.entries(this.cmsService.getCmsBlockRegistry()).filter(
-                ([
-                    name,
-                    block,
-                ]) => {
-                    return block && !block.hidden && this.cmsService.isBlockAllowedInPageType(name, currentPageType);
-                },
-            );
+            const blocks = Object.entries(this.cmsService.getCmsBlockRegistry()).filter(([name, block]) => {
+                return block && !block.hidden && this.cmsService.isBlockAllowedInPageType(name, currentPageType);
+            });
 
             return Object.fromEntries(blocks);
         },
@@ -267,7 +259,7 @@ export default Shopware.Component.wrapComponentConfig({
         tooltipDisabled() {
             return {
                 message: this.$t('sw-cms.detail.tooltip.cannotSelectProductPageLayout'),
-                disabled: this.page.type !== 'product_detail',
+                disabled: this.page.type !== CMS.PAGE_TYPES.PRODUCT_DETAIL,
             };
         },
 
@@ -312,7 +304,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return false;
             }
 
-            if (this.page.type === 'product_list' || this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.LISTING || this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 return !this.isDefaultLayout;
             }
 
@@ -320,7 +312,17 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         cmsBlocksBySelectedBlockCategory() {
-            const result = Object.values(this.cmsBlocks).filter((block) => block && !block.hidden);
+            const blocks = Object.values(this.cmsBlocks);
+            const collator = new Intl.Collator(Shopware.Store.get('session').currentLocale ?? undefined);
+            const sortLabel = (block: (typeof blocks)[number]) =>
+                block?.label ? this.$t(block.label) : (block?.name ?? '');
+            const result = blocks
+                .filter((block) => block && !block.hidden)
+                .sort(
+                    (first, second) =>
+                        collator.compare(sortLabel(first), sortLabel(second)) ||
+                        collator.compare(first?.name ?? '', second?.name ?? ''),
+                );
 
             if (this.currentBlockCategory === 'favorite') {
                 return result.filter((block) => block && this.cmsBlockFavorites.isFavorite(block.name));
@@ -351,7 +353,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.$emit('page-type-change', pageType);
         },
 
-        onDemoEntityChange(demoEntityId: string) {
+        onDemoEntityChange(demoEntityId: EntityKey<'product'>) {
             this.$emit('demo-entity-change', demoEntityId);
         },
 
@@ -362,7 +364,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isDisabledPageType(pageType: PageType) {
-            if (this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 return true;
             }
 
@@ -370,7 +372,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return !pageType.name.includes('custom_entity_');
             }
 
-            return pageType.name === 'product_detail' || pageType.name.includes('custom_entity_');
+            return pageType.name === CMS.PAGE_TYPES.PRODUCT_DETAIL || pageType.name.includes('custom_entity_');
         },
 
         openSectionSettings(sectionIndex: number) {
@@ -593,15 +595,10 @@ export default Shopware.Component.wrapComponentConfig({
 
                     const slotDefaultData = slotConfig.default?.data;
 
-                    if (
-                        [
-                            slotDefaultData?.media?.source,
-                            slotDefaultData?.sliderItems?.source,
-                        ].includes('default')
-                    ) {
+                    if ([slotDefaultData?.media?.source, slotDefaultData?.sliderItems?.source].includes('default')) {
                         element.config = {
                             ...(element.config as object),
-                            ...slotDefaultData,
+                            ...cloneDeep(slotDefaultData),
                         };
                     }
                 } else {
@@ -632,12 +629,12 @@ export default Shopware.Component.wrapComponentConfig({
             this.$emit('section-duplicate', section);
         },
 
-        onSectionDelete(sectionId: string) {
+        onSectionDelete(sectionId: EntityKey<'cms_section'>) {
             Shopware.Store.get('cmsPage').removeSelectedSection();
             this.page.sections!.remove(sectionId);
         },
 
-        onNavigatorSectionDelete(sectionId: string) {
+        onNavigatorSectionDelete(sectionId: EntityKey<'cms_section'>) {
             this.onSectionDelete(sectionId);
             this.$emit('page-save');
         },

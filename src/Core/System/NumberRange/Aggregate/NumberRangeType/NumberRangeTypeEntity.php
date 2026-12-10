@@ -5,34 +5,39 @@ namespace Shopware\Core\System\NumberRange\Aggregate\NumberRangeType;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\System\NumberRange\Aggregate\NumberRangeSalesChannel\NumberRangeSalesChannelEntity;
+use Shopware\Core\System\NumberRange\Aggregate\NumberRangeSalesChannel\NumberRangeSalesChannelCollection;
 use Shopware\Core\System\NumberRange\Aggregate\NumberRangeTypeTranslation\NumberRangeTypeTranslationCollection;
 use Shopware\Core\System\NumberRange\NumberRangeCollection;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('framework')]
 class NumberRangeTypeEntity extends Entity
 {
     use EntityCustomFieldsTrait;
     use EntityIdTrait;
 
-    protected string $typeName;
+    protected ?string $typeName = null;
 
-    protected string $technicalName;
+    protected ?string $technicalName = null;
 
     protected bool $global;
 
     protected ?NumberRangeCollection $numberRanges = null;
 
-    protected ?NumberRangeSalesChannelEntity $numberRangeSalesChannels = null;
+    protected ?NumberRangeSalesChannelCollection $numberRangeSalesChannels = null;
 
     protected ?NumberRangeTypeTranslationCollection $translations = null;
 
-    public function getTypeName(): string
+    public function getTypeName(): ?string
     {
         return $this->typeName;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'typeName', newType: '?string')]
     public function setTypeName(string $typeName): void
     {
         $this->typeName = $typeName;
@@ -68,22 +73,23 @@ class NumberRangeTypeEntity extends Entity
         $this->translations = $translations;
     }
 
-    public function getTechnicalName(): string
+    public function getTechnicalName(): ?string
     {
         return $this->technicalName;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'technicalName', newType: '?string')]
     public function setTechnicalName(string $technicalName): void
     {
         $this->technicalName = $technicalName;
     }
 
-    public function getNumberRangeSalesChannels(): ?NumberRangeSalesChannelEntity
+    public function getNumberRangeSalesChannels(): ?NumberRangeSalesChannelCollection
     {
         return $this->numberRangeSalesChannels;
     }
 
-    public function setNumberRangeSalesChannels(NumberRangeSalesChannelEntity $numberRangeSalesChannels): void
+    public function setNumberRangeSalesChannels(NumberRangeSalesChannelCollection $numberRangeSalesChannels): void
     {
         $this->numberRangeSalesChannels = $numberRangeSalesChannels;
     }

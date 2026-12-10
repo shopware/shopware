@@ -27,13 +27,16 @@ use Shopware\Core\Content\Category\Tree\CategoryTreePathResolver;
 use Shopware\Core\Content\Category\Validation\EntryPointValidator;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
 use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
+use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -70,6 +73,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CacheTagCollector::class),
             service(CategoryTreePathResolver::class),
             service(DefaultCategoryLevelLoader::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(DefaultCategoryLevelLoader::class)
@@ -83,6 +87,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('cache.object'),
             service('event_dispatcher'),
             service(CachedDefaultCategoryLevelLoader::class . '.inner'),
+            service(Connection::class),
+            service(EntityCacheKeyGenerator::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -103,12 +109,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(EntityCmsSlotConfigInheritanceBuilder::class),
             service(SalesChannelCategoryDefinition::class),
             service(CacheTagCollector::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(CategoryListRoute::class)
         ->public()
         ->args([
             service('sales_channel.category.repository'),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(CategoryIndexer::class)
@@ -121,8 +129,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CategoryBreadcrumbUpdater::class),
             service('event_dispatcher'),
             service('messenger.default_bus'),
+            service(ProductIndexer::class),
         ])
-        ->tag('shopware.entity_indexer');
+        // Must run before ProductIndexer so ProductCategoryDenormalizer can include parent category paths.
+        ->tag('shopware.entity_indexer', ['priority' => 105]);
 
     $services->set(CategoryBreadcrumbUpdater::class)
         ->args([

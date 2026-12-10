@@ -50,8 +50,8 @@ class ElasticsearchStatusCommandTest extends TestCase
     public function testReportsEveryIndexedEntityNotJustProduct(): void
     {
         $commandTester = new CommandTester($this->createCommand([
-            ['entity' => 'category', 'index' => 'sw_category_2000', 'alias' => 'sw_category', 'doc_count' => '0'],
-            ['entity' => 'product', 'index' => 'sw_product_2000', 'alias' => 'sw_product', 'doc_count' => '120'],
+            ['entity' => 'category', 'index' => 'sw_category_2000', 'alias' => 'sw_category', 'doc_count' => '0', 'total_count' => '40'],
+            ['entity' => 'product', 'index' => 'sw_product_2000', 'alias' => 'sw_product', 'doc_count' => '120', 'total_count' => '200'],
         ]));
         $commandTester->execute([]);
 
@@ -62,10 +62,12 @@ class ElasticsearchStatusCommandTest extends TestCase
 
         static::assertStringContainsString('category', $display);
         static::assertStringContainsString('sw_category_2000', $display);
+        static::assertStringContainsString('40/40', $display);
         static::assertStringContainsString('waiting for alias swap', $display);
 
         static::assertStringContainsString('product', $display);
         static::assertStringContainsString('sw_product_2000', $display);
+        static::assertStringContainsString('80/200', $display);
         static::assertStringContainsString('120', $display);
         static::assertStringContainsString('indexing', $display);
     }
@@ -73,7 +75,7 @@ class ElasticsearchStatusCommandTest extends TestCase
     public function testNegativeRemainingCountsAreReportedAsZero(): void
     {
         $commandTester = new CommandTester($this->createCommand([
-            ['entity' => 'product', 'index' => 'sw_product_2000', 'alias' => 'sw_product', 'doc_count' => '-5'],
+            ['entity' => 'product', 'index' => 'sw_product_2000', 'alias' => 'sw_product', 'doc_count' => '-5', 'total_count' => null],
         ]));
         $commandTester->execute([]);
 
@@ -84,7 +86,7 @@ class ElasticsearchStatusCommandTest extends TestCase
     }
 
     /**
-     * @param list<array{entity: string, index: string, alias: string, doc_count: string}> $tasks
+     * @param list<array{entity: string, index: string, alias: string, doc_count: string, total_count: string|null}> $tasks
      */
     private function createCommand(array $tasks): ElasticsearchStatusCommand
     {

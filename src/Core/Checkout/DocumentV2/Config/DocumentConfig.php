@@ -6,7 +6,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * @internal
+ * @experimental stableVersion:v6.8.0 feature:DOCUMENT_GENERATION_REWORK
  */
 #[Package('after-sales')]
 final readonly class DocumentConfig
@@ -22,6 +22,7 @@ final readonly class DocumentConfig
         public ?string $filenameSuffix = null,
         public array $filenameInfixes = [],
         public ?MediaEntity $logo = null,
+        public bool $displayInCustomerAccount = false,
     ) {
     }
 

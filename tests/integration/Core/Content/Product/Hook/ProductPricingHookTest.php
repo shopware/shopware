@@ -19,7 +19,6 @@ use Shopware\Core\Framework\Script\Execution\ScriptLoader;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Clock\NativeClock;
@@ -77,19 +76,20 @@ class ProductPricingHookTest extends TestCase
         static::assertInstanceOf(Entity::class, $p2);
         static::assertInstanceOf(Entity::class, $p3);
 
+        // keyed by name instead of id, so that the script can address the products
         $proxies = [
-            $ids->get('p1') => new ProductProxy($p1, $salesChannelContext, $stubs),
-            $ids->get('p2') => new ProductProxy($p2, $salesChannelContext, $stubs),
-            $ids->get('p3.1') => new ProductProxy($p3, $salesChannelContext, $stubs),
+            'p1' => new ProductProxy($p1, $salesChannelContext, $stubs),
+            'p2' => new ProductProxy($p2, $salesChannelContext, $stubs),
+            'p3.1' => new ProductProxy($p3, $salesChannelContext, $stubs),
         ];
 
         $salesChannelContext->considerInheritance();
-        $hook = new ProductPricingHookExtension($proxies, $salesChannelContext, $ids);
+        $hook = new ProductPricingHook($proxies, $salesChannelContext);
 
         // allows easy debugging
         $traces = new ScriptTraces(new NativeClock());
 
-        $loader = $this->createMock(ScriptLoader::class);
+        $loader = static::createStub(ScriptLoader::class);
         $loader->method('get')->willReturn([
             new Script('foo', (string) \file_get_contents(__DIR__ . '/_fixtures/pricing-cases/product-pricing.twig'), new \DateTimeImmutable()),
         ]);
@@ -103,7 +103,7 @@ class ProductPricingHookTest extends TestCase
 
         $executor->execute($hook);
 
-        static::assertNotEmpty($traces->getTraces());
+        static::assertNotCount(0, $traces->getTraces());
         static::assertArrayHasKey('product-pricing', $traces->getTraces());
         static::assertSame(
             [
@@ -127,24 +127,5 @@ class ProductPricingHookTest extends TestCase
             ],
             $traces->getOutput('product-pricing', 0)
         );
-    }
-}
-
-/**
- * @internal
- *
- * @phpstan-ignore class.extendsFinalByPhpDoc
- */
-class ProductPricingHookExtension extends ProductPricingHook
-{
-    /**
-     * @param ProductProxy[] $products
-     */
-    public function __construct(
-        array $products,
-        SalesChannelContext $salesChannelContext,
-        public readonly IdsCollection $ids
-    ) {
-        parent::__construct($products, $salesChannelContext);
     }
 }

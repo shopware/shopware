@@ -6,22 +6,24 @@ use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeEntity;
-use Shopware\Core\Checkout\Document\DocumentCollection;
 use Shopware\Core\Checkout\Document\DocumentConfiguration;
 use Shopware\Core\Checkout\Document\DocumentConfigurationFactory;
-use Shopware\Core\Checkout\Document\DocumentEntity;
 use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\DocumentIdStruct;
 use Shopware\Core\Checkout\Document\Renderer\DeliveryNoteRenderer;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
-use Shopware\Core\Checkout\Document\Renderer\RenderedDocument;
 use Shopware\Core\Checkout\Document\Renderer\StornoRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Service\HtmlRenderer;
 use Shopware\Core\Checkout\Document\Service\PdfRenderer;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
+use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
+use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
+use Shopware\Core\Checkout\DocumentV2\Event\DocumentGeneratedEvent;
+use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
+use Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Media\File\FileLoader;
 use Shopware\Core\Content\Media\MediaCollection;
@@ -39,6 +41,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Checkout\Document\DocumentTrait;
 use Symfony\Component\HttpFoundation\Request;
@@ -140,8 +143,6 @@ class DocumentGeneratorTest extends TestCase
 
     public function testPreviewWithIncorrectDeepLinkCode(): void
     {
-        $this->expectException(DocumentException::class);
-
         /** @var OrderEntity $order */
         $order = static::getContainer()->get('order.repository')->search(new Criteria([$this->orderId]), $this->context)->getEntities()->first();
 
@@ -151,9 +152,11 @@ class DocumentGeneratorTest extends TestCase
         ]);
         $documentStruct = $this->documentGenerator->preview(InvoiceRenderer::TYPE, $operation, $order->getDeepLinkCode() ?? '', $this->context);
 
-        static::assertNotEmpty($documentStruct->getContent());
+        static::assertNotSame('', $documentStruct->getContent());
 
         $operation = new DocumentGenerateOperation(Uuid::randomHex());
+
+        $this->expectExceptionObject(DocumentException::generationError());
 
         $this->documentGenerator->preview(InvoiceRenderer::TYPE, $operation, '', $this->context);
     }
@@ -168,7 +171,7 @@ class DocumentGeneratorTest extends TestCase
 
         $documentStruct = $this->documentGenerator->preview(InvoiceRenderer::TYPE, $operation, (string) $order->getDeepLinkCode(), $this->context);
 
-        static::assertNotEmpty($documentStruct->getContent());
+        static::assertNotSame('', $documentStruct->getContent());
     }
 
     public function testPreviewStorno(): void
@@ -217,7 +220,7 @@ class DocumentGeneratorTest extends TestCase
 
         $stornoStruct = $this->documentGenerator->preview(StornoRenderer::TYPE, $operation, (string) $order->getDeepLinkCode(), $this->context);
 
-        static::assertNotEmpty($stornoStruct->getContent());
+        static::assertNotSame('', $stornoStruct->getContent());
         static::assertStringContainsString('Cancellation 1000 for Invoice ' . $invoiceNumber, $stornoStruct->getContent());
         static::assertStringContainsString('Customer no. ' . $customerNo, $stornoStruct->getContent());
 
@@ -409,11 +412,47 @@ class DocumentGeneratorTest extends TestCase
         $this->documentGenerator->readDocument($documentId, $this->context);
     }
 
+    public function testReadDocumentFallsBackToV2DocumentFile(): void
+    {
+        $documentId = Uuid::randomHex();
+        $mediaId = static::getContainer()->get(MediaService::class)->saveFile(
+            'v2 document content',
+            PdfRenderer::FILE_EXTENSION,
+            PdfRenderer::FILE_CONTENT_TYPE,
+            'v2-invoice',
+            $this->context,
+            DocumentPersister::MEDIA_FOLDER,
+        );
+
+        $this->documentRepository->create([[
+            'id' => $documentId,
+            'documentTypeId' => $this->documentTypeId,
+            'fileType' => PdfRenderer::FILE_EXTENSION,
+            'orderId' => $this->orderId,
+            'orderVersionId' => Defaults::LIVE_VERSION,
+            'config' => ['documentNumber' => 'v2-invoice'],
+            'deepLinkCode' => Uuid::randomHex(),
+            'static' => true,
+        ]], $this->context);
+
+        static::getContainer()->get('document_file.repository')->create([[
+            'id' => Uuid::randomHex(),
+            'documentId' => $documentId,
+            'documentFormat' => PdfRenderer::FILE_EXTENSION,
+            'mediaId' => $mediaId,
+        ]], $this->context);
+
+        $renderedDocument = $this->documentGenerator->readDocument($documentId, $this->context);
+
+        static::assertNotNull($renderedDocument);
+        static::assertSame('v2 document content', $renderedDocument->getContent());
+        static::assertSame('v2-invoice.pdf', $renderedDocument->getName());
+        static::assertSame(PdfRenderer::FILE_CONTENT_TYPE, $renderedDocument->getContentType());
+    }
+
     public function testReadDocumentFileWithIncorrectDeepLinkCode(): void
     {
         $documentId = Uuid::randomHex();
-
-        $this->expectExceptionObject(DocumentException::documentNotFound($documentId));
 
         /** @var FilesystemOperator $fileSystem */
         $fileSystem = static::getContainer()->get('shopware.filesystem.private');
@@ -465,6 +504,8 @@ class DocumentGeneratorTest extends TestCase
         $fileSystem->write($filePath, 'test123');
 
         static::assertTrue($fileSystem->has($filePath));
+
+        $this->expectExceptionObject(DocumentException::documentNotFound($documentId));
 
         $this->documentGenerator->readDocument($document->getId(), $this->context, 'wrong code');
     }
@@ -643,14 +684,14 @@ class DocumentGeneratorTest extends TestCase
         $operationInvoice = new DocumentGenerateOperation($this->orderId, PdfRenderer::FILE_EXTENSION, $documentConfiguration->jsonSerialize());
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$this->orderId => $operationInvoice], $this->context);
 
-        static::assertEmpty($result->getErrors());
-        static::assertNotEmpty($result->getSuccess()->getElements());
+        static::assertCount(0, $result->getErrors());
+        static::assertNotCount(0, $result->getSuccess()->getElements());
 
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$this->orderId => $operationInvoice], $this->context);
-        static::assertEmpty($result->getSuccess()->getElements());
-        static::assertNotEmpty($result->getErrors());
+        static::assertCount(0, $result->getSuccess()->getElements());
+        static::assertNotCount(0, $result->getErrors());
         static::assertArrayHasKey($this->orderId, $result->getErrors());
-        static::assertSame('Document number 1001 has already been allocated.', $result->getErrors()[$this->orderId]->getMessage());
+        static::assertSame('Document number 1001 has already been allocated for document type "invoice".', $result->getErrors()[$this->orderId]->getMessage());
     }
 
     public function testCreateInvoiceIsExistingNumberPdf(): void
@@ -685,9 +726,9 @@ class DocumentGeneratorTest extends TestCase
         );
 
         $errors = $this->documentGenerator->generate(DeliveryNoteRenderer::TYPE, [$this->orderId => $operation], $this->context)->getErrors();
-        static::assertNotEmpty($errors);
+        static::assertNotCount(0, $errors);
         static::assertArrayHasKey($this->orderId, $errors);
-        static::assertSame($errors[$this->orderId]->getMessage(), 'Document number 1002 has already been allocated.');
+        static::assertSame($errors[$this->orderId]->getMessage(), 'Document number 1002 has already been allocated for document type "delivery_note".');
     }
 
     public function testGenerateStaticDocument(): void
@@ -780,6 +821,86 @@ class DocumentGeneratorTest extends TestCase
         static::assertNotNull($media);
     }
 
+    public function testReadDocumentInAFormatItIsNotGeneratedInKeepsItsFile(): void
+    {
+        $operation = new DocumentGenerateOperation($this->orderId, PdfRenderer::FILE_EXTENSION, ['fileTypes' => [PdfRenderer::FILE_EXTENSION]]);
+
+        $invoiceStruct = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$this->orderId => $operation], $this->context)->getSuccess()->first();
+        static::assertNotNull($invoiceStruct);
+        static::assertNotNull($invoiceStruct->getMediaId());
+        static::assertNull($invoiceStruct->getA11yMediaId());
+
+        $htmlDocument = $this->documentGenerator->readDocument($invoiceStruct->getId(), $this->context, $invoiceStruct->getDeepLinkCode(), HtmlRenderer::FILE_EXTENSION);
+
+        static::assertNull($htmlDocument);
+
+        $document = $this->documentRepository->search(new Criteria([$invoiceStruct->getId()]), $this->context)->getEntities()->first();
+        static::assertNotNull($document);
+        static::assertSame($invoiceStruct->getMediaId(), $document->getDocumentMediaFileId());
+        static::assertNull($document->getDocumentA11yMediaFileId());
+        static::assertSame($invoiceStruct->getDeepLinkCode(), $document->getDeepLinkCode());
+
+        $pdfDocument = $this->documentGenerator->readDocument($invoiceStruct->getId(), $this->context, $invoiceStruct->getDeepLinkCode(), PdfRenderer::FILE_EXTENSION);
+
+        static::assertInstanceOf(RenderedDocument::class, $pdfDocument);
+        static::assertSame(PdfRenderer::FILE_CONTENT_TYPE, $pdfDocument->getContentType());
+    }
+
+    public function testReadDocumentGeneratesOnlyTheMissingFile(): void
+    {
+        $operation = new DocumentGenerateOperation($this->orderId, PdfRenderer::FILE_EXTENSION, ['fileTypes' => [PdfRenderer::FILE_EXTENSION, HtmlRenderer::FILE_EXTENSION]]);
+
+        $invoiceStruct = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$this->orderId => $operation], $this->context)->getSuccess()->first();
+        static::assertNotNull($invoiceStruct);
+        $mediaId = $invoiceStruct->getMediaId();
+        static::assertNotNull($mediaId);
+        $a11yMediaId = $invoiceStruct->getA11yMediaId();
+        static::assertNotNull($a11yMediaId);
+
+        $storedDocument = $this->removePdfAndStoreOutdatedConfig($invoiceStruct, $mediaId);
+        $generatedOrderVersionIds = $this->collectGeneratedOrderVersionIds();
+
+        $pdfDocument = $this->documentGenerator->readDocument($invoiceStruct->getId(), $this->context, $invoiceStruct->getDeepLinkCode(), PdfRenderer::FILE_EXTENSION);
+
+        static::assertInstanceOf(RenderedDocument::class, $pdfDocument);
+        static::assertSame(PdfRenderer::FILE_CONTENT_TYPE, $pdfDocument->getContentType());
+
+        $document = $this->documentRepository->search(new Criteria([$invoiceStruct->getId()]), $this->context)->getEntities()->first();
+        static::assertNotNull($document);
+        static::assertNotNull($document->getDocumentMediaFileId());
+        static::assertSame($a11yMediaId, $document->getDocumentA11yMediaFileId());
+        static::assertSame($invoiceStruct->getDeepLinkCode(), $document->getDeepLinkCode());
+        static::assertSame($storedDocument->getOrderVersionId(), $document->getOrderVersionId());
+        static::assertSame($storedDocument->getConfig(), $document->getConfig());
+        static::assertSame([$document->getOrderVersionId()], $generatedOrderVersionIds->getArrayCopy());
+    }
+
+    public function testReadDocumentWithoutAnyStoredFileTakesTheNewOrderVersionAndConfig(): void
+    {
+        $operation = new DocumentGenerateOperation($this->orderId, PdfRenderer::FILE_EXTENSION, ['fileTypes' => [PdfRenderer::FILE_EXTENSION]]);
+
+        $invoiceStruct = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$this->orderId => $operation], $this->context)->getSuccess()->first();
+        static::assertNotNull($invoiceStruct);
+        $mediaId = $invoiceStruct->getMediaId();
+        static::assertNotNull($mediaId);
+        static::assertNull($invoiceStruct->getA11yMediaId());
+
+        $storedDocument = $this->removePdfAndStoreOutdatedConfig($invoiceStruct, $mediaId);
+        $generatedOrderVersionIds = $this->collectGeneratedOrderVersionIds();
+
+        $pdfDocument = $this->documentGenerator->readDocument($invoiceStruct->getId(), $this->context, $invoiceStruct->getDeepLinkCode(), PdfRenderer::FILE_EXTENSION);
+
+        static::assertInstanceOf(RenderedDocument::class, $pdfDocument);
+
+        $document = $this->documentRepository->search(new Criteria([$invoiceStruct->getId()]), $this->context)->getEntities()->first();
+        static::assertNotNull($document);
+        static::assertNotNull($document->getDocumentMediaFileId());
+        static::assertSame($invoiceStruct->getDeepLinkCode(), $document->getDeepLinkCode());
+        static::assertNotSame($storedDocument->getOrderVersionId(), $document->getOrderVersionId());
+        static::assertFalse($document->getConfig()['intraCommunityDelivery']);
+        static::assertSame([$document->getOrderVersionId()], $generatedOrderVersionIds->getArrayCopy());
+    }
+
     #[DataProvider('readDocumentDataProvider')]
     public function testReadDocument(bool $withMedia, bool $static): void
     {
@@ -845,13 +966,11 @@ class DocumentGeneratorTest extends TestCase
             $mediaFiles = $mediaRepository->search(new Criteria([$documentMediaFileId, $documentA11yMediaFileId]), $this->context)->getEntities();
             static::assertNotNull($mediaFiles);
 
-            /** @var MediaEntity $media */
             $media = $mediaFiles->get($documentMediaFileId);
-            static::assertNotNull($media);
+            static::assertInstanceOf(MediaEntity::class, $media);
 
-            /** @var MediaEntity $mediaAyy1 */
             $mediaAyy1 = $mediaFiles->get($documentA11yMediaFileId);
-            static::assertNotNull($mediaAyy1);
+            static::assertInstanceOf(MediaEntity::class, $mediaAyy1);
 
             $filePath = $media->getPath();
 
@@ -995,6 +1114,44 @@ class DocumentGeneratorTest extends TestCase
         static::assertTrue($fileSystem->has($filePath));
 
         static::assertNotNull($this->documentGenerator->readDocument($document->getId(), $this->context));
+    }
+
+    /**
+     * Removes the document's PDF, as a media cleanup would, and stores a config value its next render computes differently.
+     */
+    private function removePdfAndStoreOutdatedConfig(DocumentIdStruct $invoiceStruct, string $mediaId): DocumentEntity
+    {
+        $document = $this->documentRepository->search(new Criteria([$invoiceStruct->getId()]), $this->context)->getEntities()->first();
+        static::assertNotNull($document);
+
+        $this->documentRepository->update([[
+            'id' => $invoiceStruct->getId(),
+            'documentMediaFileId' => null,
+            'config' => [...$document->getConfig(), 'intraCommunityDelivery' => true],
+        ]], $this->context);
+        static::getContainer()->get('media.repository')->delete([['id' => $mediaId]], $this->context);
+
+        $document = $this->documentRepository->search(new Criteria([$invoiceStruct->getId()]), $this->context)->getEntities()->first();
+        static::assertNotNull($document);
+
+        return $document;
+    }
+
+    /**
+     * @return \ArrayObject<int, string> the order version id of every DocumentGeneratedEvent dispatched from now on
+     */
+    private function collectGeneratedOrderVersionIds(): \ArrayObject
+    {
+        /** @var \ArrayObject<int, string> $orderVersionIds */
+        $orderVersionIds = new \ArrayObject();
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            DocumentGeneratedEvent::class,
+            static function (DocumentGeneratedEvent $event) use ($orderVersionIds): void {
+                $orderVersionIds->append($event->getOrderVersionId());
+            },
+        );
+
+        return $orderVersionIds;
     }
 
     private function createDocumentWithFile(): DocumentEntity

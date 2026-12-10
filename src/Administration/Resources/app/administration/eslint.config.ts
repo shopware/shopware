@@ -15,6 +15,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import { fixupPluginRules } from '@eslint/compat';
 import importX from 'eslint-plugin-import-x';
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments';
 import jestPlugin from 'eslint-plugin-jest';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
@@ -25,14 +26,13 @@ import vuejsAccessibility from 'eslint-plugin-vuejs-accessibility';
 import listeners from 'eslint-plugin-listeners';
 import json from '@eslint/json';
 
-import swCoreRules from 'eslint-plugin-sw-core-rules';
 import swTestRules from 'eslint-plugin-sw-test-rules';
 import twigVue from 'eslint-plugin-twig-vue';
 // The factory is the single source of the base lint setup for admin AND
 // extensions. pluginVue/swDeprecationRules must be the factory's own objects:
 // ESLint refuses to redefine a plugin key with a different object reference,
 // and the factory blocks register these plugins for overlapping files.
-import shopwareAdminExtension, { pluginVue, swDeprecationRules } from './extension-tooling/eslint.mjs';
+import shopwareAdminExtension, { pluginVue, swCoreRules, swDeprecationRules } from './extension-tooling/eslint.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -68,6 +68,50 @@ const filenameRulesPatched = {
 
 const vueParserSetup = pluginVue.configs['flat/recommended'].find((c) => c.name === 'vue/base/setup-for-vue');
 const vueParser = vueParserSetup.languageOptions.parser;
+
+const testFiles = [
+    '**/*.spec.js',
+    '**/*.spec.ts',
+    '**/*.spec/**/*.js',
+    '**/*.spec/**/*.ts',
+    '**/fixtures/*.js',
+    'test/**/*.js',
+    'test/**/*.ts',
+];
+
+const limitRules = {
+    complexity: [
+        'error',
+        15,
+    ],
+    'max-lines-per-function': [
+        'error',
+        { max: 80, skipBlankLines: true, skipComments: true },
+    ],
+    'max-params': [
+        'error',
+        4,
+    ],
+    'max-nested-callbacks': [
+        'error',
+        3,
+    ],
+    'max-depth': [
+        'error',
+        4,
+    ],
+    'max-lines': [
+        'error',
+        { max: 500, skipBlankLines: true, skipComments: true },
+    ],
+};
+
+// Inline disables are blocked for these rules, so eslint-suppressions.json is the only way around them
+const rulesWithoutInlineDisable: string[] = [
+    ...Object.keys(limitRules),
+    'filename-rules/not-match',
+    'sw-core-rules/no-new-mixins',
+];
 
 /**
  * Shared rule policy applied to normal source files and TypeScript-specific overrides.
@@ -131,6 +175,8 @@ const baseRules = {
     // has no `--max-warnings`, so at warning level `Bad_Dir/index.vue` would pass CI.
     'sw-core-rules/native-setup-filename': 'error',
     'sw-deprecation-rules/private-feature-declarations': 'error',
+    'sw-deprecation-rules/no-manual-deprecation-notices': 'error',
+    'sw-deprecation-rules/valid-api-markers': 'error',
     'no-restricted-exports': 'off',
     'filename-rules/match': [
         2,
@@ -195,6 +241,34 @@ const baseRules = {
     ],
     'vue/prefer-import-from-vue': 'off',
     'vue/one-component-per-file': 'off',
+
+    '@eslint-community/eslint-comments/require-description': [
+        'error',
+        { ignore: ['eslint-enable'] },
+    ],
+    '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
+    '@eslint-community/eslint-comments/no-restricted-disable': [
+        'error',
+        ...rulesWithoutInlineDisable,
+        '@eslint-community/eslint-comments/*',
+    ],
+    // A rule config comment (`eslint <rule>: off` in a block comment) would bypass
+    // rulesWithoutInlineDisable and the baselines
+    '@eslint-community/eslint-comments/no-use': [
+        'error',
+        {
+            allow: [
+                'eslint-disable',
+                'eslint-disable-line',
+                'eslint-disable-next-line',
+                'eslint-enable',
+                'eslint-env',
+                'exported',
+                'global',
+                'globals',
+            ],
+        },
+    ],
 };
 
 export default [
@@ -205,10 +279,21 @@ export default [
             'config/*.js',
             'eslint.config.ts',
             'jest.config.js',
-            'jest.config.ts',
+            '_jest.config.ts',
             'scripts/**/*',
             '!scripts/extensionTooling/',
             '!scripts/extensionTooling/**/*',
+            '!scripts/generate-shopware-modules/',
+            '!scripts/generate-shopware-modules/**/*',
+            '!scripts/generate-public-api/',
+            '!scripts/generate-public-api/**/*',
+            // Fixture source trees are inputs of the generator, not Administration code.
+            'scripts/generate-public-api/testing/__fixtures__/**/*',
+            '!scripts/codemods/',
+            '!scripts/codemods/sfc-migration/',
+            '!scripts/codemods/sfc-migration/**/*',
+            // Codemod inputs are intentionally old-style Options API components.
+            'scripts/codemods/sfc-migration/__fixtures__/**/*',
             // Declaration-only type surface; admin-types imports the gitignored
             // generated entity schema, and spec-types references jest, so both
             // must stay outside the admin's own typed-lint program.
@@ -217,12 +302,20 @@ export default [
             'test/eslint/error-reference.html.twig',
             '**/*.spec.vue2.js',
             'build/vue-setup-transform/**/*.d.ts',
-            'build/vue-setup-transform/templates/**/*',
             '**/*.fixtures.js',
             // Hand-written declaration files under build/ sit outside the tsconfig program (a sibling
             // .ts of the same name shadows them), so the typed parser cannot resolve them.
             'build/**/*.d.ts',
+            // Generated and gitignored
+            'src/entity-schema-definition.d.ts',
+            'test/_helper_/componentWrapper/component-imports.js',
         ],
+    },
+
+    {
+        linterOptions: {
+            reportUnusedDisableDirectives: 'error',
+        },
     },
 
     { ...js.configs.recommended, ignores: ['**/*.json'] },
@@ -234,11 +327,14 @@ export default [
     // usage through sw-deprecation-rules instead of
     // @typescript-eslint/no-deprecated, type-checks its spec files, and runs
     // its own stricter twig pipeline below instead of the lenient legacy one.
+    // It keeps its extglobs until 6.8, because the Jest setups of extensions
+    // transform its sources with older babel-plugin-shopware-vite-meta-glob versions.
     ...shopwareAdminExtension({
         tsconfigRootDir: __dirname,
         legacyTwig: false,
         srcImportBoundary: false,
         deprecatedApiSeverity: 'off',
+        vite8DeprecationSeverity: 'off',
         specFiles: 'typed',
     }),
 
@@ -266,14 +362,15 @@ export default [
             'inclusive-language': fixupPluginRules(inclusiveLanguage),
             'file-progress': fixupPluginRules(fileProgress),
             'filename-rules': fixupPluginRules(filenameRulesPatched),
-            'sw-core-rules': fixupPluginRules(swCoreRules),
             // Deliberately not fixup-wrapped: the wrapper would be a second
-            // object under the key the factory already registers, and the
+            // object under the keys the factory already registers, and the
             // rules only use context APIs that still exist in ESLint 9.
+            'sw-core-rules': swCoreRules,
             'sw-deprecation-rules': swDeprecationRules,
             'sw-test-rules': fixupPluginRules(swTestRules),
             'twig-vue': twigVue,
             listeners: fixupPluginRules(listeners),
+            '@eslint-community/eslint-comments': eslintComments,
         },
         languageOptions: {
             ecmaVersion: 'latest',
@@ -343,6 +440,14 @@ export default [
                 },
                 extraFileExtensions: ['.vue'],
                 sourceType: 'module',
+                // The only .vue files in the admin sources are the jest-transform
+                // fixtures under app/adapter/_mocks_, and the admin tsconfig does
+                // not pull them into its program (.vue is not a TS-resolved
+                // extension). Keep them out of the project service so the factory's
+                // type-aware .vue block has nothing to resolve them against and
+                // does not error. Extensions carry their own typed .vue programs
+                // and get the full type-aware coverage through that same block.
+                projectService: false,
             },
             globals: {
                 swDefinePublic: 'readonly',
@@ -353,24 +458,21 @@ export default [
             },
         },
         rules: {
-            // typescript-eslint's projectService cannot resolve Vue script-setup macros (defineProps,
-            // swDefinePublic, useSwPreviousState, ...), so its type-aware rules report only false
-            // `no-unsafe`/error-typed positives on .vue - turn them off. This removes noise, not
-            // coverage: `lint:types` is plain tsc, which does not type-check .vue at all, and vue-tsc
-            // is not wired into CI; .vue type safety is an editor-time concern (Volar) today.
+            // No type program backs these fixtures, so the type-aware rules the
+            // factory turns on for .vue would throw "requires type information" —
+            // switch the whole type-checked set back off here.
             ...tseslint.configs.disableTypeChecked.rules,
-            // no-unused-vars (base AND typed) stays OFF for .vue. With <script setup lang="ts"> the TS
-            // sub-parser severs vue-eslint-parser's template->script reference linking, so a binding
-            // used only in <template> reads as unused (verified: plain <script setup> tracks it,
-            // lang="ts" does not). Neither rule can tell template-used from truly-unused here, so both
-            // would false-positive on ordinary components. Unused-var coverage for .vue belongs to
-            // vue-tsc, which is not yet wired into CI - so .vue has no CI unused-var gate today (Volar
-            // covers it in the editor only).
+            // Same reason: without a program, no-unused-vars cannot see the
+            // fixtures' bindings reliably, so leave unused-var coverage to the
+            // factory's typed extension path.
             'no-unused-vars': 'off',
             '@typescript-eslint/no-unused-vars': 'off',
-            'vue/script-setup-uses-vars': 'error',
             // If a binding shares the same name as a prop, the binding gets silently undefined. Erroring in ESLint will make that issue loud in most cases (not for imported prop types)
             'vue/no-dupe-keys': 'error',
+            'vue/max-template-depth': [
+                'error',
+                { maxDepth: 10 },
+            ],
         },
     },
 
@@ -385,7 +487,6 @@ export default [
             },
         },
         rules: {
-            'sw-core-rules/require-explicit-emits': 'error',
             'sw-core-rules/enforce-async-component-registers': 'error',
             'vue/require-prop-types': 'error',
             'vue/require-default-prop': 'error',
@@ -452,6 +553,21 @@ export default [
                 'enableFix',
             ],
             'sw-deprecation-rules/no-vue-options-api': 'off',
+        },
+    },
+
+    // Emits of JS and TS components
+    {
+        files: [
+            '**/*.js',
+            '**/*.ts',
+        ],
+        ignores: [
+            '**/*.spec.js',
+            '**/*.spec.ts',
+        ],
+        rules: {
+            'sw-core-rules/require-explicit-emits': 'error',
         },
     },
 
@@ -554,8 +670,13 @@ export default [
                 'enableFix',
             ],
             'sw-deprecation-rules/no-sw-tabs-usage': 'error',
+            'sw-deprecation-rules/no-sw-empty-state-usage': 'error',
             'vue/no-useless-template-attributes': 'error',
             'vue/no-lone-template': 'error',
+            'vue/max-template-depth': [
+                'error',
+                { maxDepth: 10 },
+            ],
 
             'eol-last': 'off',
             'max-len': 'off',
@@ -608,18 +729,22 @@ export default [
             'vue/no-multi-spaces': 'off',
         },
     },
+    {
+        // Mouse handlers have focus and keydown counterparts these rules do not recognise
+        files: [
+            'src/app/**/sw-admin-menu/sw-admin-menu.html.twig',
+            'src/app/**/sw-admin-menu-item/sw-admin-menu-item.html.twig',
+        ],
+        rules: {
+            'vuejs-accessibility/click-events-have-key-events': 'off',
+            'vuejs-accessibility/mouse-events-have-key-events': 'off',
+            'vuejs-accessibility/no-static-element-interactions': 'off',
+        },
+    },
 
     // Test files
     {
-        files: [
-            '**/*.spec.js',
-            '**/*.spec.ts',
-            '**/*.spec/*.js',
-            '**/*.spec/*.ts',
-            '**/fixtures/*.js',
-            'test/**/*.js',
-            'test/**/*.ts',
-        ],
+        files: testFiles,
         ...jestPlugin.configs['flat/recommended'],
         languageOptions: {
             ...jestPlugin.configs['flat/recommended'].languageOptions,
@@ -646,6 +771,7 @@ export default [
             ],
             'max-len': 0,
             'sw-deprecation-rules/private-feature-declarations': 0,
+            'sw-deprecation-rules/no-manual-deprecation-notices': 0,
             'jest/expect-expect': [
                 'error',
                 {
@@ -700,7 +826,47 @@ export default [
                 'error',
                 { max: 1000 },
             ],
+            'sw-test-rules/no-vm-access': 'error',
+            // Tagging is optional, the rule only checks tags that are present, see technical-docs/11-code-quality/04-test-annotations.md
+            'sw-test-rules/test-annotation': [
+                'error',
+                { repoRoot: path.resolve(__dirname, '../../../../..') },
+            ],
         },
+    },
+
+    // New source code is TypeScript, shared logic goes into composables
+    {
+        files: ['src/**/*.js'],
+        ignores: testFiles,
+        rules: {
+            'filename-rules/not-match': [
+                'error',
+                /\.js$/,
+            ],
+        },
+    },
+    {
+        files: [
+            'src/**/*.js',
+            'src/**/*.ts',
+        ],
+        ignores: testFiles,
+        rules: {
+            'sw-core-rules/no-new-mixins': 'error',
+        },
+    },
+
+    // Size and complexity limits for source files
+    {
+        files: [
+            'src/**/*.js',
+            'src/**/*.ts',
+            'src/**/*.tsx',
+            'src/**/*.vue',
+        ],
+        ignores: testFiles,
+        rules: limitRules,
     },
 
     // TypeScript rules on top of the factory's typed-lint bootstrap. The
@@ -715,13 +881,24 @@ export default [
         ],
         rules: {
             ...baseRules,
-            '@typescript-eslint/ban-ts-comment': 0,
+            '@typescript-eslint/ban-ts-comment': [
+                'error',
+                { minimumDescriptionLength: 10 },
+            ],
+            '@typescript-eslint/no-restricted-types': [
+                'error',
+                {
+                    types: {
+                        $TSFixMe: 'It is `any` under another name. Use the real type, or `unknown` and narrow it.',
+                        $TSFixMeFunction: 'It is `any` under another name. Use a real function type.',
+                    },
+                },
+            ],
             '@typescript-eslint/no-unsafe-member-access': 'error',
             '@typescript-eslint/no-unsafe-call': 'error',
             '@typescript-eslint/no-unsafe-assignment': 'error',
             '@typescript-eslint/no-unsafe-return': 'error',
             '@typescript-eslint/explicit-module-boundary-types': 0,
-            '@typescript-eslint/prefer-ts-expect-error': 'error',
             'no-shadow': 'off',
             '@typescript-eslint/no-shadow': ['error'],
             '@typescript-eslint/consistent-type-imports': ['error'],
@@ -748,6 +925,67 @@ export default [
         },
     },
 
+    // The TS block above re-spreads baseRules, so test files need the exemption again.
+    {
+        files: [
+            '**/*.spec.ts',
+            '**/*.spec/*.ts',
+            'test/**/*.ts',
+        ],
+        rules: {
+            'sw-deprecation-rules/no-manual-deprecation-notices': 'off',
+        },
+    },
+
+    // Runtime side of the deprecation lifecycle, see
+    // adr/2026-08-10-administration-javascript-deprecation-guards.md
+    {
+        files: [
+            'src/**/*.js',
+            'src/**/*.ts',
+        ],
+        ignores: [
+            'src/**/*.spec.js',
+            'src/**/*.spec.ts',
+            'src/**/*.spec/**',
+        ],
+        rules: {
+            'sw-deprecation-rules/require-deprecation-guard': 'error',
+        },
+    },
+
+    // Source files only, tests may cast mocks and swallow errors
+    {
+        files: [
+            '**/*.js',
+            '**/*.ts',
+            '**/*.tsx',
+            '**/*.vue',
+        ],
+        ignores: testFiles,
+        rules: {
+            'sw-core-rules/no-swallowed-errors': 'error',
+        },
+    },
+    {
+        files: [
+            '**/*.ts',
+            '**/*.tsx',
+        ],
+        ignores: testFiles,
+        rules: {
+            '@typescript-eslint/no-non-null-assertion': 'error',
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        "TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type='TSUnknownKeyword']",
+                    message: 'Avoid `as unknown as`. Fix the type, or narrow it with a type guard.',
+                },
+            ],
+        },
+    },
+
     {
         files: ['build/vue-setup-transform/**/*.ts'],
         rules: {
@@ -767,12 +1005,55 @@ export default [
         files: [
             'extension-tooling/**/*.mjs',
             'scripts/extensionTooling/**/*.ts',
+            'scripts/codemods/sfc-migration/**/*.ts',
         ],
         rules: {
             'filename-rules/match': 'off',
             'import/extensions': 'off',
             'no-console': 'off',
             'sw-deprecation-rules/private-feature-declarations': 'off',
+        },
+    },
+    {
+        files: ['scripts/codemods/sfc-migration/**/*.ts'],
+        rules: {
+            // The codemod emits and documents TODO(sfc-migration) markers by design.
+            'no-warning-comments': 'off',
+        },
+    },
+
+    // Runtime code must not import what src/Administration/.gitattributes export-ignores:
+    // a Composer dist install lacks those files, so its Administration build fails.
+    {
+        files: [
+            'src/**/*.js',
+            'src/**/*.ts',
+            'src/**/*.vue',
+        ],
+        ignores: [
+            '**/*.spec.js',
+            '**/*.spec.ts',
+            '**/*.spec/**',
+            'src/meta/**',
+        ],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            group: [
+                                'src/meta/*',
+                                '**/meta/*',
+                                'test/*',
+                                '**/test/*',
+                            ],
+                            message:
+                                'Excluded from the Composer package (src/Administration/.gitattributes export-ignore), so a dist install cannot build it.',
+                        },
+                    ],
+                },
+            ],
         },
     },
 

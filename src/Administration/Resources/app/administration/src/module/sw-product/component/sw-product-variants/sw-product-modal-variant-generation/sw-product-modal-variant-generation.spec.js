@@ -200,9 +200,7 @@ async function createWrapper({ featureActive = false } = {}) {
                     },
                     'sw-tabs-item': {
                         name: 'sw-tabs-item',
-                        emits: [
-                            'click',
-                        ],
+                        emits: ['click'],
                         props: {
                             active: {
                                 type: Boolean,
@@ -214,9 +212,7 @@ async function createWrapper({ featureActive = false } = {}) {
                     },
                     'mt-tabs': {
                         name: 'mt-tabs',
-                        emits: [
-                            'new-item-active',
-                        ],
+                        emits: ['new-item-active'],
                         props: {
                             defaultItem: {
                                 type: String,
@@ -367,7 +363,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         });
 
         wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'prices');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('prices');
         expect(wrapper.findComponent({ name: 'sw-product-variants-configurator-prices' }).exists()).toBe(true);
@@ -382,10 +378,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         const wrapper = await createWrapper();
         await wrapper.setData({
             usageOfFiles: {
-                'example.jpg': [
-                    'test-id-1',
-                    'test-id-2',
-                ],
+                'example.jpg': ['test-id-1', 'test-id-2'],
             },
 
             idToIndex: {
@@ -720,9 +713,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         );
 
         expect(item).toStrictEqual({
-            downloads: [
-                { id: 'random-id', fileName: 'example', fileExtension: 'jpg' },
-            ],
+            downloads: [{ id: 'random-id', fileName: 'example', fileExtension: 'jpg' }],
         });
     });
 
@@ -774,6 +765,39 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.get('.sw-product-variant-generation__generate-action').attributes('disabled')).toBeDefined();
     });
 
+    it('generates a digital variant without a file when external download management is on', async () => {
+        const wrapper = await createWrapper();
+        const saveVariants = jest.fn().mockResolvedValue();
+
+        await wrapper.setData({
+            variantGenerationQueue: {
+                createQueue: [{ id: 'variant-id', type: 'digital', downloads: [], options: [] }],
+                deleteQueue: [],
+            },
+            allowDigitalVariantsWithoutDownloads: true,
+            isLoading: false,
+            showUploadModal: true,
+            variantsGenerator: {
+                ...wrapper.vm.variantsGenerator,
+                saveVariants,
+                saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
+                saveConfiguratorSettings: () => Promise.resolve(),
+            },
+        });
+
+        expect(wrapper.get('.sw-product-variant-generation__generate-action').attributes('disabled')).toBeUndefined();
+
+        wrapper.vm.generateVariants();
+        await flushPromises();
+
+        expect(saveVariants).toHaveBeenCalledWith(
+            expect.objectContaining({
+                createQueue: [expect.objectContaining({ type: 'digital', downloads: [] })],
+            }),
+        );
+    });
+
     it('should generate digital variants', async () => {
         const wrapper = await createWrapper();
 
@@ -802,9 +826,12 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 ...wrapper.vm.variantsGenerator,
                 saveVariants: () => Promise.resolve(),
                 saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
                 saveConfiguratorSettings: () => Promise.resolve(),
             },
         });
+
+        const saveVariants = jest.spyOn(wrapper.vm.variantsGenerator, 'saveVariants');
 
         await wrapper.vm.generateVariants();
         await flushPromises();
@@ -813,7 +840,16 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
 
         // should generate digital variants with max purchase 1
-        expect(wrapper.vm.variantGenerationQueue.createQueue[0].maxPurchase).toBe(1);
+        expect(saveVariants).toHaveBeenCalledWith(
+            expect.objectContaining({
+                createQueue: [
+                    expect.objectContaining({
+                        maxPurchase: 1,
+                        downloads: [{ id: expect.any(String), mediaId: 'random-id' }],
+                    }),
+                ],
+            }),
+        );
     });
 
     it('should generate variants', async () => {
@@ -844,10 +880,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 generateVariants: () => Promise.resolve(),
                 saveVariants: () => Promise.resolve(),
                 saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
                 saveConfiguratorSettings: () => Promise.resolve(),
             },
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.vm.generateVariants();
         await flushPromises();
@@ -988,9 +1025,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         });
 
         const item = {
-            downloads: [
-                { id: 'random-id', fileName: 'example', fileExtension: 'jpg' },
-            ],
+            downloads: [{ id: 'random-id', fileName: 'example', fileExtension: 'jpg' }],
         };
 
         await wrapper.vm.successfulUpload(
@@ -1001,9 +1036,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         );
 
         expect(item).toStrictEqual({
-            downloads: [
-                { id: 'random-id', fileName: 'example', fileExtension: 'jpg' },
-            ],
+            downloads: [{ id: 'random-id', fileName: 'example', fileExtension: 'jpg' }],
         });
     });
 
@@ -1189,11 +1222,17 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.vm.variantGenerationQueue.createQueue[0].downloads).toContainEqual(file);
     });
 
+    /**
+     * Saving the whole product after generation cascaded deletes of configurator settings and failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/14660
+     */
     it('should not call productRepository.save after generating variants', async () => {
         const wrapper = await createWrapper();
 
         const saveMock = jest.fn().mockReturnValueOnce(Promise.resolve({}));
         const saveVariantRestrictionsMock = jest.fn(() => Promise.resolve());
+        const saveVariantListingConfigMock = jest.fn(() => Promise.resolve());
 
         await wrapper.setData({
             productRepository: {
@@ -1214,6 +1253,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
             variantsGenerator: {
                 saveVariants: () => Promise.resolve(),
                 saveVariantRestrictions: saveVariantRestrictionsMock,
+                saveVariantListingConfig: saveVariantListingConfigMock,
                 saveConfiguratorSettings: () => Promise.resolve(),
             },
         });
@@ -1225,6 +1265,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         // and swProductDetailLoadAll() reloads fresh data from server
         expect(saveMock).not.toHaveBeenCalled();
         expect(saveVariantRestrictionsMock).toHaveBeenCalledTimes(1);
+        expect(saveVariantListingConfigMock).toHaveBeenCalledTimes(1);
         // The event should still be emitted
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
     });
@@ -1248,6 +1289,9 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 deleteQueue: [],
             },
             variantsGenerator: {
+                saveConfiguratorSettings: () => Promise.resolve(),
+                saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
                 saveVariants: () => Promise.reject(new Error('Save failed')),
             },
         });

@@ -2,35 +2,35 @@
 
 namespace Shopware\Core\Checkout\DocumentV2\Controller;
 
-use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
-use Shopware\Core\Checkout\Document\DocumentCollection;
-use Shopware\Core\Checkout\Document\DocumentEntity;
-use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileCollection;
+use Shopware\Core\Checkout\DocumentV2\Config\DocumentNumberGenerator;
+use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentArchiveGenerator;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequestResolver;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerator;
-use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
-use Shopware\Core\Checkout\DocumentV2\Renderer\DocumentRendererRegistry;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentReader;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploader;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequest;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequestResolver;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Content\Media\Exception\IllegalFileNameException;
-use Shopware\Core\Content\Media\File\FileNameProvider;
-use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Content\Media\Util\PathHelper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
-use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\NumberRange\NumberRangeCollection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\HeaderUtils;
-use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,29 +38,35 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * @internal
+ * @experimental stableVersion:v6.8.0 feature:DOCUMENT_GENERATION_REWORK
  */
 #[Package('after-sales')]
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID]])]
 final class DocumentV2Controller extends AbstractController
 {
+    private const DOCUMENT_FILE_ASSOCIATIONS = [
+        'documentFiles.media',
+        'documentMediaFile',
+        'documentA11yMediaFile',
+        'documentType',
+    ];
+
     /**
      * @internal
      *
      * @param EntityRepository<DocumentCollection> $documentRepository
-     * @param EntityRepository<DocumentFileCollection> $documentFileRepository
-     * @param EntityRepository<DocumentTypeCollection> $documentTypeRepository
+     * @param EntityRepository<NumberRangeCollection> $numberRangeRepository
      */
     public function __construct(
         private readonly DocumentGenerator $documentGenerator,
-        private readonly DocumentRendererRegistry $documentRendererRegistry,
+        private readonly DocumentReader $documentReader,
         private readonly DocumentTypeRegistry $documentTypeRegistry,
         private readonly DocumentArchiveGenerator $documentArchiveGenerator,
         private readonly EntityRepository $documentRepository,
-        private readonly EntityRepository $documentFileRepository,
-        private readonly EntityRepository $documentTypeRepository,
+        private readonly DocumentUploader $documentUploader,
         private readonly MediaService $mediaService,
-        private readonly FileNameProvider $fileNameProvider,
+        private readonly EntityRepository $numberRangeRepository,
+        private readonly Filesystem $filesystem = new Filesystem(),
     ) {
     }
 
@@ -75,9 +81,17 @@ final class DocumentV2Controller extends AbstractController
         $documentTypes = [];
 
         foreach ($this->documentTypeRegistry->getTechnicalNames() as $documentType) {
-            $documentTypes[$documentType] = [
+            $entry = [
                 'formats' => $this->documentTypeRegistry->getSupportedFormats($documentType),
             ];
+
+            $label = $this->documentTypeRegistry->getAppLabel($documentType);
+
+            if ($label !== []) {
+                $entry['label'] = $label;
+            }
+
+            $documentTypes[$documentType] = $entry;
         }
 
         return new JsonResponse([
@@ -104,6 +118,7 @@ final class DocumentV2Controller extends AbstractController
         return new JsonResponse([
             'deepLinkCode' => $document->getDeepLinkCode(),
             'documentId' => $document->getId(),
+            'documentNumber' => $document->getDocumentNumber(),
             'formats' => $generationRequest->requestedFormats,
         ]);
     }
@@ -137,70 +152,30 @@ final class DocumentV2Controller extends AbstractController
         defaults: [PlatformRequest::ATTRIBUTE_ACL => ['document:create']],
         methods: [Request::METHOD_POST],
     )]
-    public function upload(Request $request, Context $context): JsonResponse
-    {
-        $payload = $request->getContentTypeFormat() === 'json' ? $request->getPayload() : $request->query;
+    public function upload(
+        #[MapRequestPayload(resolver: DocumentUploadRequestResolver::class)]
+        DocumentUploadRequest $uploadRequest,
+        Request $request,
+        Context $context,
+    ): JsonResponse {
+        $tempFile = $uploadRequest->mediaId === null ? $this->filesystem->tempnam(sys_get_temp_dir(), '') : null;
 
-        $documentType = $this->requirePayloadString($payload, 'documentType');
-        $format = $this->requirePayloadString($payload, 'format');
-
-        $this->documentTypeRegistry->validateFormats($documentType, [$format]);
-
-        $documentId = Uuid::randomHex();
-        $deepLinkCode = Random::getAlphanumericString(32);
-        $mediaId = $payload->getString('mediaId');
-
-        if ($mediaId === '') {
-            $mediaId = $context->scope(
-                Context::SYSTEM_SCOPE,
-                function (Context $scopedContext) use ($request, $payload): string {
-                    $mediaFile = $this->mediaService->fetchFile($request);
-
-                    $fileName = $this->fileNameProvider->provide(
-                        $this->resolveUploadedFileName($payload),
-                        $mediaFile->getFileExtension(),
-                        null,
-                        $scopedContext,
-                    );
-
-                    return $this->mediaService->saveMediaFile(
-                        $mediaFile,
-                        $fileName,
-                        $scopedContext,
-                        DocumentPersister::MEDIA_FOLDER,
-                    );
-                },
+        try {
+            $document = $this->documentUploader->upload(
+                $uploadRequest,
+                $tempFile !== null ? $this->mediaService->fetchFile($request, $tempFile) : null,
+                $context,
             );
+        } finally {
+            if ($tempFile !== null) {
+                $this->filesystem->remove($tempFile);
+            }
         }
 
-        $this->documentRepository->create([
-            [
-                'id' => $documentId,
-                'orderId' => $this->requirePayloadString($payload, 'orderId'),
-                'orderVersionId' => $this->requirePayloadString($payload, 'orderVersionId'),
-                'documentTypeId' => $this->getDocumentTypeId($documentType, $context),
-                'documentMediaFileId' => $mediaId,
-                'static' => true,
-                'deepLinkCode' => $deepLinkCode,
-                'config' => [
-                    'documentNumber' => $payload->getString('documentNumber'),
-                ],
-            ],
-        ], $context);
-
-        $this->documentFileRepository->create([
-            [
-                'id' => Uuid::randomHex(),
-                'documentId' => $documentId,
-                'documentFormat' => $format,
-                'mediaId' => $mediaId,
-            ],
-        ], $context);
-
         return new JsonResponse([
-            'documentId' => $documentId,
-            'deepLinkCode' => $deepLinkCode,
-            'formats' => [$format],
+            'documentId' => $document->getId(),
+            'deepLinkCode' => $document->getDeepLinkCode(),
+            'formats' => [$uploadRequest->format],
         ]);
     }
 
@@ -215,59 +190,53 @@ final class DocumentV2Controller extends AbstractController
         string $format,
         Context $context,
     ): Response {
-        $document = $this->loadDocument($documentId, $context);
-
-        if (!$document instanceof DocumentEntity) {
-            throw DocumentV2Exception::documentNotFound($documentId);
-        }
-
-        $media = $this->findMediaByFormat($document, $format);
-
-        if (!$media instanceof MediaEntity) {
-            throw DocumentV2Exception::documentFormatUnavailable($documentId, $format);
-        }
-
-        $fileExtension = $media->getFileExtension() ?? $this->documentRendererRegistry->getFileExtension($format);
-
-        if ($fileExtension === null) {
-            throw DocumentV2Exception::documentFileExtensionUnavailable($documentId, $format);
-        }
-
-        $content = $context->scope(
-            Context::SYSTEM_SCOPE,
-            fn (Context $scopedContext): string => $this->mediaService->loadFile($media->getId(), $scopedContext),
-        );
-
-        $fileName = ($media->getFileName() ?? $documentId) . '.' . $fileExtension;
+        $document = $this->documentReader->read($documentId, $context, format: $format);
 
         return $this->createResponse(
-            $fileName,
-            $content,
-            $media->getMimeType() ?? 'application/octet-stream',
+            $document->getName(),
+            $document->getContent(),
+            $document->getContentType(),
             HeaderUtils::DISPOSITION_ATTACHMENT,
         );
     }
 
     #[Route(
-        path: '/api/_action/order/document-v2/{documentId}/download-archive',
+        path: '/api/_action/order/document-v2/download-archive',
         name: 'api.action.order.document-v2.download.archive',
         defaults: [PlatformRequest::ATTRIBUTE_ACL => ['document:read']],
-        methods: [Request::METHOD_GET],
+        methods: [Request::METHOD_POST],
     )]
-    public function downloadArchive(
-        string $documentId,
-        Context $context,
-    ): Response {
-        $document = $this->loadDocument($documentId, $context);
+    public function downloadArchive(Request $request, Context $context): Response
+    {
+        $documentIds = $request->getPayload()->all()['documentIds'] ?? null;
 
-        if (!$document instanceof DocumentEntity) {
-            throw DocumentV2Exception::documentNotFound($documentId);
+        if (!\is_array($documentIds) || $documentIds === []) {
+            throw DocumentV2Exception::invalidRequestParameter('documentIds');
         }
 
-        $archive = $this->documentArchiveGenerator->archive($document, $context);
+        $documentIds = array_values(array_unique(array_filter($documentIds, \is_string(...))));
+
+        if ($documentIds === []) {
+            throw DocumentV2Exception::invalidRequestParameter('documentIds');
+        }
+
+        if (\count($documentIds) > DocumentArchiveGenerator::MAX_DOCUMENTS) {
+            throw DocumentV2Exception::documentArchiveLimitExceeded(
+                \count($documentIds),
+                DocumentArchiveGenerator::MAX_DOCUMENTS,
+            );
+        }
+
+        $documents = $this->loadDocuments($documentIds, $context);
+
+        if ($documents->count() === 0) {
+            throw DocumentV2Exception::documentArchiveUnavailable($documentIds);
+        }
+
+        $archive = $this->documentArchiveGenerator->archive($documents, $context);
 
         if ($archive === null) {
-            throw DocumentV2Exception::documentArchiveUnavailable($documentId);
+            throw DocumentV2Exception::documentArchiveUnavailable($documentIds);
         }
 
         return $this->createResponse(
@@ -278,66 +247,59 @@ final class DocumentV2Controller extends AbstractController
         );
     }
 
-    private function loadDocument(string $documentId, Context $context): ?DocumentEntity
+    #[Route(
+        path: '/api/_action/order/document-v2/number-range-pattern-collisions',
+        name: 'api.action.order.document-v2.number-range-pattern-collisions',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['number_range:read']],
+        methods: [Request::METHOD_GET],
+    )]
+    public function numberRangePatternCollisions(Request $request, Context $context): JsonResponse
     {
-        $criteria = (new Criteria([$documentId]))
-            ->addAssociation('documentFiles.media');
+        $numberRangeTypeId = $request->query->getString('numberRangeTypeId');
+        $pattern = $request->query->getString('pattern');
+        $numberRangeId = $request->query->getString('numberRangeId') ?: null;
 
-        $document = $this->documentRepository->search($criteria, $context)->getEntities()->first();
-
-        return $document instanceof DocumentEntity ? $document : null;
-    }
-
-    private function findMediaByFormat(DocumentEntity $document, string $format): ?MediaEntity
-    {
-        foreach ($document->getDocumentFiles() ?? [] as $documentFile) {
-            if ($documentFile->getDocumentFormat() !== $format) {
-                continue;
-            }
-
-            return $documentFile->getMedia();
+        if (!Uuid::isValid($numberRangeTypeId)) {
+            throw DocumentV2Exception::invalidRequestParameter('numberRangeTypeId');
+        } elseif ($pattern === '') {
+            throw DocumentV2Exception::invalidRequestParameter('pattern');
+        } elseif ($numberRangeId !== null && !Uuid::isValid($numberRangeId)) {
+            throw DocumentV2Exception::invalidRequestParameter('numberRangeId');
         }
 
-        return null;
-    }
-
-    /**
-     * @param InputBag<string|int|float|bool|null> $payload
-     */
-    private function requirePayloadString(InputBag $payload, string $key): string
-    {
-        $value = $payload->getString($key);
-
-        if ($value === '') {
-            throw DocumentV2Exception::invalidRequestParameter($key);
-        }
-
-        return $value;
-    }
-
-    /**
-     * @param InputBag<string|int|float|bool|null> $payload
-     */
-    private function resolveUploadedFileName(InputBag $payload): string
-    {
-        $fileName = $payload->getString('fileName') ?: $payload->getString('documentNumber');
-
-        return $fileName !== '' ? $fileName : Uuid::randomHex();
-    }
-
-    private function getDocumentTypeId(string $documentType, Context $context): string
-    {
         $criteria = (new Criteria())
-            ->addFilter(new EqualsFilter('technicalName', $documentType))
-            ->setLimit(1);
+            ->setLimit(100)
+            ->addFilter(
+                new EqualsFilter('typeId', $numberRangeTypeId),
+                new EqualsFilter('pattern', $pattern),
+                new PrefixFilter('type.technicalName', DocumentNumberGenerator::NUMBER_RANGE_DOCUMENT_TYPE_PREFIX),
+            );
 
-        $documentTypeId = $this->documentTypeRepository->searchIds($criteria, $context)->firstId();
-
-        if ($documentTypeId === null) {
-            throw DocumentV2Exception::documentTypeNotFound($documentType);
+        if ($numberRangeId !== null) {
+            $criteria->addFilter(new NotEqualsFilter('id', $numberRangeId));
         }
 
-        return $documentTypeId;
+        $collisions = [];
+        foreach ($this->numberRangeRepository->search($criteria, $context)->getEntities() as $numberRange) {
+            $collisions[] = [
+                'id' => $numberRange->getId(),
+                'name' => $numberRange->getTranslation('name') ?? $numberRange->getName(),
+            ];
+        }
+
+        return new JsonResponse(['collisions' => $collisions]);
+    }
+
+    /**
+     * @param list<string> $documentIds
+     */
+    private function loadDocuments(array $documentIds, Context $context): DocumentCollection
+    {
+        $criteria = (new Criteria($documentIds))
+            ->addAssociations(self::DOCUMENT_FILE_ASSOCIATIONS)
+            ->addAssociation('order');
+
+        return $this->documentRepository->search($criteria, $context)->getEntities();
     }
 
     private function createResponse(

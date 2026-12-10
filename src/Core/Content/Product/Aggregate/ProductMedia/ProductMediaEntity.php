@@ -10,6 +10,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductMediaEntity extends Entity
 {
@@ -17,6 +20,8 @@ class ProductMediaEntity extends Entity
     use EntityIdTrait;
 
     protected string $productId;
+
+    protected string $productVersionId;
 
     protected string $mediaId;
 
@@ -36,6 +41,16 @@ class ProductMediaEntity extends Entity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 
     public function getMediaId(): string

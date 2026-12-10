@@ -1,4 +1,5 @@
 import template from './sw-customer-create.html.twig';
+import EntityValidationService from 'src/app/service/entity-validation.service';
 
 /**
  * @sw-package checkout
@@ -19,33 +20,53 @@ export default {
         'numberRangeService',
         'systemConfigApiService',
         'customerValidationService',
+        'companyAccountNameFieldsService',
+        'customFieldDataProviderService',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     data() {
         return {
+            companyNamesRequired: true,
             customer: null,
             address: null,
             customerNumberPreview: '',
             isSaveSuccessful: false,
             isLoading: false,
+            customerCustomFieldSets: null,
         };
     },
 
     computed: {
-        ...mapPropertyErrors('address', [
-            'company',
-        ]),
+        ...mapPropertyErrors('address', ['company']),
 
         customerRepository() {
             return this.repositoryFactory.create('customer');
         },
 
         validCompanyField() {
-            return this.customer.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS ? this.address.company?.trim().length : true;
+            if (this.customer.accountType !== CUSTOMER.ACCOUNT_TYPE_BUSINESS) {
+                return true;
+            }
+
+            return this.resolvedCompany !== '';
+        },
+
+        resolvedCompany() {
+            return this.customer.company?.trim() || this.address.company?.trim() || '';
+        },
+
+        contactPersonRequired() {
+            return this.customer?.accountType !== CUSTOMER.ACCOUNT_TYPE_BUSINESS || this.companyNamesRequired;
+        },
+
+        validContactPersonFields() {
+            if (!this.contactPersonRequired) {
+                return true;
+            }
+
+            return Boolean(this.customer.firstName?.trim().length && this.customer.lastName?.trim().length);
         },
 
         languageRepository() {
@@ -82,15 +103,37 @@ export default {
         salutationFilter() {
             return Shopware.Filter.getByName('salutation');
         },
+
+        showCustomFieldSets() {
+            return !!this.customer && this.customerCustomFieldSets?.length > 0;
+        },
     },
 
     watch: {
         'customer.salesChannelId'(salesChannelId) {
+            this.loadCompanyNamesRequired();
+
             this.systemConfigApiService.getValues('core.systemWideLoginRegistration').then((response) => {
                 if (response['core.systemWideLoginRegistration.isCustomerBoundToSalesChannel']) {
                     this.customer.boundSalesChannelId = salesChannelId;
                 }
             });
+
+            const currentSalesChannelId = salesChannelId;
+
+            this.loadLanguage(currentSalesChannelId)
+                .then((languageId) => {
+                    if (!this.customer || this.customer.salesChannelId !== currentSalesChannelId) {
+                        return;
+                    }
+
+                    this.customer.languageId = languageId || Shopware.Context.api.languageId;
+                })
+                .catch(() => {
+                    if (this.customer && this.customer.salesChannelId === currentSalesChannelId) {
+                        this.customer.languageId = Shopware.Context.api.languageId;
+                    }
+                });
         },
 
         'customer.accountType'(value) {
@@ -107,7 +150,23 @@ export default {
     },
 
     methods: {
+        async loadCompanyNamesRequired() {
+            const salesChannelId = this.customer?.salesChannelId;
+
+            this.companyNamesRequired = true;
+
+            const required = await this.companyAccountNameFieldsService.isContactPersonRequired(salesChannelId);
+
+            if (this.customer?.salesChannelId !== salesChannelId) {
+                return;
+            }
+
+            this.companyNamesRequired = required;
+        },
+
         async createdComponent() {
+            this.loadCustomFieldSets();
+
             const defaultSalutationId = await this.getDefaultSalutation();
 
             Shopware.Store.get('context').resetLanguageToDefault();
@@ -127,7 +186,16 @@ export default {
             this.customer.password = '';
             this.customer.vatIds = [];
             this.customer.salutationId = defaultSalutationId;
+            this.customer.languageId = Shopware.Context.api.languageId;
             this.address.salutationId = defaultSalutationId;
+
+            await this.loadCompanyNamesRequired();
+        },
+
+        loadCustomFieldSets() {
+            return this.customFieldDataProviderService.getCustomFieldSets('customer').then((customFieldSets) => {
+                this.customerCustomFieldSets = customFieldSets;
+            });
         },
 
         saveFinish() {
@@ -187,12 +255,29 @@ export default {
                 hasError = true;
             }
 
+            if (!this.validContactPersonFields) {
+                this.createErrorMessageForContactPerson();
+                hasError = true;
+            }
+
             if (hasError) {
                 this.createNotificationError({
                     message: this.$t('sw-customer.detail.messageSaveError'),
                 });
                 this.isLoading = false;
                 return false;
+            }
+
+            if (this.customer.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS) {
+                this.customer.company = this.resolvedCompany;
+                this.address.company = this.resolvedCompany;
+            }
+
+            if (!this.contactPersonRequired) {
+                this.customer.firstName ??= '';
+                this.customer.lastName ??= '';
+                this.address.firstName ??= '';
+                this.address.lastName ??= '';
             }
 
             const languageId = await this.languageId;
@@ -225,13 +310,38 @@ export default {
             });
         },
 
+        createErrorMessageForContactPerson() {
+            this.isLoading = false;
+
+            [
+                'firstName',
+                'lastName',
+            ].forEach((field) => {
+                if (this.customer[field]?.trim().length) {
+                    return;
+                }
+
+                Shopware.Store.get('error').addApiError({
+                    expression: `customer.${this.customer.id}.${field}`,
+                    error: new ShopwareError({
+                        code: EntityValidationService.ERROR_CODE_REQUIRED,
+                    }),
+                });
+            });
+        },
+
         createErrorMessageForCompanyField() {
             this.isLoading = false;
-            Shopware.Store.get('error').addApiError({
-                expression: `customer_address.${this.address.id}.company`,
-                error: new Shopware.Classes.ShopwareError({
-                    code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
-                }),
+            [
+                `customer.${this.customer.id}.company`,
+                `customer_address.${this.address.id}.company`,
+            ].forEach((expression) => {
+                Shopware.Store.get('error').addApiError({
+                    expression,
+                    error: new Shopware.Classes.ShopwareError({
+                        code: EntityValidationService.ERROR_CODE_REQUIRED,
+                    }),
+                });
             });
 
             this.createNotificationError({

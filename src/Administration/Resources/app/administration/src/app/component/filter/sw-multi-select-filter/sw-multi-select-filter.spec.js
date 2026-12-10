@@ -6,13 +6,9 @@ import { mount } from '@vue/test-utils';
 
 const { Criteria, EntityCollection } = Shopware.Data;
 
-const entities = [
-    { id: 'id1', name: 'first' },
-];
+const entities = [{ id: 'id1', name: 'first' }];
 
-const translatedEntities = [
-    { id: 'id1', name: null, translated: { name: 'first' } },
-];
+const translatedEntities = [{ id: 'id1', name: null, translated: { name: 'first' } }];
 
 function getCollection() {
     return new EntityCollection(
@@ -31,10 +27,7 @@ async function createWrapper(slots) {
             stubs: {
                 'sw-base-filter': {
                     template: '<div class="sw-base-filter"><slot></slot></div>',
-                    props: [
-                        'showResetButton',
-                        'active',
-                    ],
+                    props: ['showResetButton', 'active'],
                 },
                 'sw-entity-multi-select': {
                     template:
@@ -101,11 +94,7 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
 
         await wrapper.getComponent('.sw-entity-multi-select').vm.$emit('update:entity-collection', entities);
 
-        const [
-            name,
-            criteria,
-            value,
-        ] = wrapper.emitted('filter-update')[0];
+        const [name, criteria, value] = wrapper.emitted('filter-update')[0];
 
         expect(name).toBe('category-filter');
         expect(criteria).toEqual([Criteria.equalsAny('category.id', ['id1'])]);
@@ -114,16 +103,17 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
         expect(wrapper.emitted('filter-reset')).toBeFalsy();
     });
 
+    /**
+     * Multi select filters showed entities without a translation in the current language incorrectly.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/6982
+     */
     it('should emit `filter-update` event when user chooses translated entity', async () => {
         const wrapper = await createWrapper();
 
         await wrapper.getComponent('.sw-entity-multi-select').vm.$emit('update:entity-collection', translatedEntities);
 
-        const [
-            name,
-            criteria,
-            value,
-        ] = wrapper.emitted('filter-update')[0];
+        const [name, criteria, value] = wrapper.emitted('filter-update')[0];
 
         expect(name).toBe('category-filter');
         expect(criteria).toEqual([Criteria.equalsAny('category.id', ['id1'])]);
@@ -177,7 +167,7 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
                 filterCriteria: null,
             },
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('.selected-label').exists()).toBeTruthy();
     });
@@ -202,10 +192,7 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
             label: 'Test',
             value: null,
             filterCriteria: null,
-            options: [
-                { key: 'option1' },
-                { key: 'option2' },
-            ],
+            options: [{ key: 'option1' }, { key: 'option2' }],
         };
 
         await wrapper.setProps({
@@ -227,10 +214,7 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
             label: 'Test',
             value: null,
             filterCriteria: null,
-            options: [
-                { key: 'option1' },
-                { key: 'option2' },
-            ],
+            options: [{ key: 'option1' }, { key: 'option2' }],
         };
 
         await wrapper.setProps({
@@ -239,11 +223,7 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
 
         await wrapper.getComponent('.sw-multi-select').vm.$emit('update:value', [filter.options[0].key]);
         expect(wrapper.emitted('filter-update')).toEqual([
-            [
-                'category-filter',
-                [Criteria.equalsAny('category', ['option1'])],
-                ['option1'],
-            ],
+            ['category-filter', [Criteria.equalsAny('category', ['option1'])], ['option1']],
         ]);
     });
 
@@ -259,10 +239,7 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
             label: 'Test',
             value: null,
             filterCriteria: null,
-            options: [
-                { key: 'option1' },
-                { key: 'option2' },
-            ],
+            options: [{ key: 'option1' }, { key: 'option2' }],
             existingType: true,
         };
 
@@ -274,12 +251,71 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
 
         expect(wrapper.emitted()['filter-update'][0]).toEqual([
             'category-filter',
-            [
-                Criteria.multi('or', [
-                    Criteria.not('and', [Criteria.equals('option1.id', null)]),
-                ]),
-            ],
+            [Criteria.multi('or', [Criteria.not('and', [Criteria.equals('option1.id', null)])])],
             ['option1'],
+        ]);
+    });
+
+    /**
+     * Boolean option values reached the API as the strings 'true' and 'false',
+     * which the database compares as 0, so selecting `true` listed the rows with `false`.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23836
+     */
+    describe('options with boolean values', () => {
+        /** @regression */
+        it.each([
+            { selected: [true], queries: [Criteria.equals('isTest', true)] },
+            { selected: [false], queries: [Criteria.equals('isTest', false)] },
+            {
+                selected: [false, true],
+                queries: [Criteria.equals('isTest', false), Criteria.equals('isTest', true)],
+            },
+        ])('should filter $selected with one equals per value', async ({ selected, queries }) => {
+            const wrapper = await createWrapper();
+
+            await wrapper.setProps({
+                filter: {
+                    name: 'test-order-filter',
+                    property: 'isTest',
+                    label: 'Order type',
+                    value: null,
+                    options: [
+                        { label: 'Live orders', value: false },
+                        { label: 'Test orders', value: true },
+                    ],
+                },
+            });
+
+            await wrapper.getComponent('.sw-multi-select').vm.$emit('update:value', selected);
+
+            expect(wrapper.emitted('filter-update')).toEqual([
+                ['test-order-filter', [Criteria.multi('or', queries)], selected],
+            ]);
+        });
+    });
+
+    /** @characterization */
+    it('should filter several string options with one equalsAny', async () => {
+        const wrapper = await createWrapper();
+
+        await wrapper.setProps({
+            filter: {
+                name: 'product-type-filter',
+                property: 'type',
+                label: 'Type',
+                value: null,
+                options: [
+                    { label: 'Physical', value: 'physical' },
+                    { label: 'Digital', value: 'digital' },
+                ],
+            },
+        });
+
+        await wrapper.getComponent('.sw-multi-select').vm.$emit('update:value', ['physical', 'digital']);
+
+        expect(wrapper.emitted('filter-update')).toEqual([
+            ['product-type-filter', [Criteria.equalsAny('type', ['physical', 'digital'])], ['physical', 'digital']],
         ]);
     });
 
@@ -329,10 +365,7 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
                 label: 'Test',
                 value: ['option1'],
                 filterCriteria: null,
-                options: [
-                    { key: 'option1' },
-                    { key: 'option2' },
-                ],
+                options: [{ key: 'option1' }, { key: 'option2' }],
                 existingType: true,
             },
         });
@@ -340,8 +373,6 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
         await wrapper.getComponent('.sw-multi-select').vm.$emit('update:value', []);
 
         expect(wrapper.emitted('filter-update')).toBeFalsy();
-        expect(wrapper.emitted('filter-reset')[0]).toEqual([
-            'category-filter',
-        ]);
+        expect(wrapper.emitted('filter-reset')[0]).toEqual(['category-filter']);
     });
 });

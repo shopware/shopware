@@ -17,11 +17,7 @@
         {% block sw_settings_tax_list_smart_bar_header_title %}
         <h2>
             {% block sw_settings_tax_list_smart_bar_header_title_text %}
-            {{ $t('sw-settings.index.title') }}
-            <mt-icon
-                name="regular-chevron-right-xs"
-                size="12px"
-            /> {{ $t('sw-settings-tax.list.textHeadline') }}
+            {{ $t('sw-settings-tax.list.textHeadline') }}
             {% endblock %}
 
             {% block sw_settings_tax_list_smart_bar_header_amount %}
@@ -258,8 +254,10 @@
                     <template v-if="!isLoading">
                         <mt-empty-state
                             v-if="noTaxProvidersFound"
+                            centered
                             :icon="$route.meta.$module.icon"
                             :headline="$t('sw-settings-tax.list.taxProvider.messageEmptyTitle')"
+                            description=""
                         />
 
                         <div

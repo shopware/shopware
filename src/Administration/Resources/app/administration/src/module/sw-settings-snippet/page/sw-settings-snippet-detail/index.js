@@ -15,15 +15,9 @@ const utils = Shopware.Utils;
 export default {
     template,
 
-    inject: [
-        'snippetSetService',
-        'repositoryFactory',
-        'acl',
-    ],
+    inject: ['snippetSetService', 'repositoryFactory', 'acl'],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     data() {
         return {
@@ -87,6 +81,16 @@ export default {
             return { name: 'sw.settings.snippet.index' };
         },
 
+        backLabel() {
+            const setIds = [this.$route.query?.ids ?? []].flat();
+
+            if (setIds.length !== 1) {
+                return this.$t('sw-settings-snippet.general.mainMenuItemGeneral');
+            }
+
+            return this.sets.get?.(setIds[0])?.name ?? '';
+        },
+
         invalidKeyError() {
             if (this.isInvalidKey) {
                 return new ShopwareError({
@@ -104,12 +108,7 @@ export default {
         },
 
         snippetStates() {
-            return Object.fromEntries(
-                this.snippets.map((s) => [
-                    s.setId,
-                    this.getSnippetState(s),
-                ]),
-            );
+            return Object.fromEntries(this.snippets.map((s) => [s.setId, this.getSnippetState(s)]));
         },
     },
 

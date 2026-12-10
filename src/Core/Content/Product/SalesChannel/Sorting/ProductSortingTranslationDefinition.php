@@ -9,6 +9,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductSortingTranslationDefinition extends EntityTranslationDefinition
 {
@@ -41,10 +44,8 @@ class ProductSortingTranslationDefinition extends EntityTranslationDefinition
 
     protected function defineFields(): FieldCollection
     {
-        $collection = new FieldCollection([
+        return new FieldCollection([
             (new StringField('label', 'label'))->addFlags(new ApiAware(), new Required()),
         ]);
-
-        return $collection;
     }
 }

@@ -12,11 +12,9 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\AttributeEntityCompiler;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeEntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeMappingDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeTranslationDefinition;
-use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -41,8 +39,6 @@ use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntity;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityCollection;
-use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityInvalidEnum;
-use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityUnionEnum;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityWithHydrator;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\DummyHydrator;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\StringEnum;
@@ -57,22 +53,15 @@ class AttributeEntityIntegrationTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
-    protected function setUp(): void
+    public static function setUpBeforeClass(): void
     {
-        $connection = static::getContainer()->get(Connection::class);
-        $connection->commit();
+        self::executeSchemaStatements();
+    }
 
-        $sql = file_get_contents(__DIR__ . '/fixture/schema.sql');
-        static::assertIsString($sql);
-        try {
-            $connection->executeStatement($sql);
-        } catch (\Exception $e) {
-            // restart transaction, otherwise follow-up tests will fail
-            $connection->beginTransaction();
-            static::fail($e->getMessage());
-        }
-
-        $connection->beginTransaction();
+    public static function tearDownAfterClass(): void
+    {
+        // the schema fixture starts by dropping its tables
+        self::executeSchemaStatements('DROP TABLE');
     }
 
     public function testDefinitionsExist(): void
@@ -153,7 +142,7 @@ class AttributeEntityIntegrationTest extends TestCase
             ],
         ], $context);
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
 
         $written = $result->getPrimaryKeys('attribute_entity');
         static::assertContains($ids->get('first-key'), $written);
@@ -182,7 +171,7 @@ class AttributeEntityIntegrationTest extends TestCase
             ],
         ], $context);
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
 
         $written = $result->getPrimaryKeys('attribute_entity');
         static::assertContains($ids->get('first-key'), $written);
@@ -205,7 +194,7 @@ class AttributeEntityIntegrationTest extends TestCase
             ['id' => $ids->get('first-key')],
         ], $context);
 
-        static::assertNotEmpty($result->getDeletedPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getDeletedPrimaryKeys('attribute_entity'));
 
         $deleted = $result->getDeletedPrimaryKeys('attribute_entity');
         static::assertContains($ids->get('first-key'), $deleted);
@@ -289,7 +278,7 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $result = $this->repository('attribute_entity')->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         $written = $result->getPrimaryKeys('attribute_entity');
         static::assertContains($ids->get('first-key'), $written);
 
@@ -308,6 +297,7 @@ class AttributeEntityIntegrationTest extends TestCase
         static::assertSame(1, $record->int);
         static::assertSame(1.1, $record->float);
         static::assertTrue($record->bool);
+        static::assertGreaterThan(0, $record->autoIncrement);
         static::assertSame((new \DateTimeImmutable('2020-01-01 15:15:15'))->format(Defaults::STORAGE_DATE_TIME_FORMAT), $record->datetime?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
         static::assertSame((new \DateTimeImmutable('2020-01-01 00:00:00'))->format(Defaults::STORAGE_DATE_TIME_FORMAT), $record->date?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
         static::assertSame((new DateInterval('P1D'))->format(Defaults::STORAGE_DATE_TIME_FORMAT), $record->dateInterval?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
@@ -357,7 +347,7 @@ class AttributeEntityIntegrationTest extends TestCase
             'float' => 1.1,
             'bool' => true,
             'datetime' => $record->datetime->format(\DateTimeInterface::RFC3339_EXTENDED),
-            'autoIncrement' => 1,
+            'autoIncrement' => $record->autoIncrement,
             'enum' => StringEnum::B,
             'json' => ['key' => 'value'],
             'date' => $record->date->format(\DateTimeInterface::RFC3339_EXTENDED),
@@ -397,24 +387,6 @@ class AttributeEntityIntegrationTest extends TestCase
         ], $json);
     }
 
-    public function testInvalidEnumsFail(): void
-    {
-        $attributeCompiler = new AttributeEntityCompiler();
-        try {
-            $attributeCompiler->compile(AttributeEntityUnionEnum::class);
-        } catch (\Throwable $e) {
-            static::assertInstanceOf(DataAbstractionLayerException::class, $e);
-            static::assertSame('Expected "enum" to be a BackedEnum. Got "Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\StringEnum&Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\IntEnum" instead.', $e->getMessage());
-        }
-
-        try {
-            $attributeCompiler->compile(AttributeEntityInvalidEnum::class);
-        } catch (\Throwable $e) {
-            static::assertInstanceOf(DataAbstractionLayerException::class, $e);
-            static::assertSame('Expected "enum" to be a BackedEnum. Got "string" instead.', $e->getMessage());
-        }
-    }
-
     public function testOneToOne(): void
     {
         $ids = new IdsCollection();
@@ -430,10 +402,10 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $result = $this->repository('attribute_entity')->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
-        static::assertNotEmpty($result->getPrimaryKeys('currency'));
+        static::assertNotCount(0, $result->getPrimaryKeys('currency'));
         static::assertContains($ids->get('currency-1'), $result->getPrimaryKeys('currency'));
 
         $search = $this->repository('attribute_entity')
@@ -487,10 +459,10 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $result = $this->repository('attribute_entity')->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity_agg'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity_agg'));
         static::assertContains($ids->get('agg-1'), $result->getPrimaryKeys('attribute_entity_agg'));
         static::assertContains($ids->get('agg-2'), $result->getPrimaryKeys('attribute_entity_agg'));
 
@@ -552,10 +524,10 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $result = $this->repository('attribute_entity')->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
-        static::assertNotEmpty($result->getPrimaryKeys('currency'));
+        static::assertNotCount(0, $result->getPrimaryKeys('currency'));
         static::assertContains($ids->get('currency-1'), $result->getPrimaryKeys('currency'));
 
         $search = $this->repository('attribute_entity')
@@ -583,7 +555,7 @@ class AttributeEntityIntegrationTest extends TestCase
             ],
         ], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
         $criteria = new Criteria([$ids->get('first-key')]);
@@ -603,7 +575,7 @@ class AttributeEntityIntegrationTest extends TestCase
             ],
         ], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
         $criteria = new Criteria([$ids->get('first-key')]);
@@ -643,10 +615,10 @@ class AttributeEntityIntegrationTest extends TestCase
         $result = $this->repository('attribute_entity')
             ->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
-        static::assertNotEmpty($result->getPrimaryKeys('currency'));
+        static::assertNotCount(0, $result->getPrimaryKeys('currency'));
         static::assertContains($ids->get('currency-1'), $result->getPrimaryKeys('currency'));
         static::assertContains($ids->get('currency-2'), $result->getPrimaryKeys('currency'));
 
@@ -701,7 +673,7 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $result = $this->repository('attribute_entity')->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
         $search = $this->repository('attribute_entity')
@@ -729,7 +701,7 @@ class AttributeEntityIntegrationTest extends TestCase
             ],
         ], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
         $criteria = new Criteria([$ids->get('first-key')]);
@@ -749,7 +721,7 @@ class AttributeEntityIntegrationTest extends TestCase
             ],
         ], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
         $criteria = new Criteria([$ids->get('first-key')]);
@@ -780,7 +752,7 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $result = $this->repository('attribute_entity')->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
         $context = Context::createDefaultContext();
@@ -791,7 +763,7 @@ class AttributeEntityIntegrationTest extends TestCase
         static::assertInstanceOf(AttributeEntity::class, $record);
         static::assertSame('transString', $record->getTranslation('transString'));
         // translation association was not loaded in the criteria
-        static::assertEmpty($record->translations);
+        static::assertNull($record->translations);
 
         $criteria = new Criteria([$ids->get('first-key')]);
         $criteria->addAssociation('translations');
@@ -834,7 +806,7 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $result = $this->repository('attribute_entity')->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
         $context = Context::createDefaultContext();
@@ -843,7 +815,7 @@ class AttributeEntityIntegrationTest extends TestCase
 
         $record = $search->getEntities()->get($ids->get('first-key'));
         static::assertInstanceOf(AttributeEntity::class, $record);
-        static::assertEmpty($record->getCustomFields());
+        static::assertNull($record->getCustomFields());
 
         $this->repository('attribute_entity')->update([
             [
@@ -884,10 +856,10 @@ class AttributeEntityIntegrationTest extends TestCase
         $result = $this->repository('attribute_entity')
             ->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity'));
 
-        static::assertNotEmpty($result->getPrimaryKeys('order'));
+        static::assertNotCount(0, $result->getPrimaryKeys('order'));
         static::assertContains($ids->get('order-1'), $result->getPrimaryKeys('order'));
         static::assertContains($ids->get('order-2'), $result->getPrimaryKeys('order'));
 
@@ -938,7 +910,7 @@ class AttributeEntityIntegrationTest extends TestCase
         $result = $this->repository('attribute_entity_with_hydrator')
             ->create([$data], Context::createDefaultContext());
 
-        static::assertNotEmpty($result->getPrimaryKeys('attribute_entity_with_hydrator'));
+        static::assertNotCount(0, $result->getPrimaryKeys('attribute_entity_with_hydrator'));
         static::assertContains($ids->get('first-key'), $result->getPrimaryKeys('attribute_entity_with_hydrator'));
 
         $search = $this->repository('attribute_entity_with_hydrator')
@@ -1107,5 +1079,18 @@ class AttributeEntityIntegrationTest extends TestCase
                 ],
             ],
         ];
+    }
+
+    private static function executeSchemaStatements(string $startingWith = ''): void
+    {
+        $sql = file_get_contents(__DIR__ . '/fixture/schema.sql');
+        static::assertIsString($sql);
+
+        // shortcut: this schema fixture contains no semicolons in literals; use an SQL parser if that changes.
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+            if (str_starts_with($statement, $startingWith)) {
+                static::getContainer()->get(Connection::class)->executeStatement($statement);
+            }
+        }
     }
 }

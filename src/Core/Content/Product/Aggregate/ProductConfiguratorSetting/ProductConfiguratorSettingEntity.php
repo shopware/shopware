@@ -11,6 +11,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductConfiguratorSettingEntity extends Entity
 {
@@ -18,6 +21,8 @@ class ProductConfiguratorSettingEntity extends Entity
     use EntityIdTrait;
 
     protected string $productId;
+
+    protected string $productVersionId;
 
     protected string $optionId;
 
@@ -46,6 +51,16 @@ class ProductConfiguratorSettingEntity extends Entity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 
     public function getOptionId(): string

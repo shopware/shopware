@@ -10,10 +10,7 @@ const { Mixin } = Shopware;
 export default {
     template,
 
-    mixins: [
-        Mixin.getByName('cms-element'),
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('cms-element'), Mixin.getByName('placeholder')],
 
     computed: {
         product() {
@@ -43,7 +40,7 @@ export default {
         },
 
         isProductPageType() {
-            return this.pageType === 'product_detail';
+            return this.pageType === Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL;
         },
 
         alignStyle() {

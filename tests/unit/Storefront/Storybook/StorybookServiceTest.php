@@ -13,6 +13,7 @@ use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
@@ -139,6 +140,22 @@ class StorybookServiceTest extends TestCase
         static::assertArrayNotHasKey('viewport', $result);
     }
 
+    public function testResolveComponentPropsKeepsBlockContentSeparateFromProps(): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $request = new Request();
+
+        $result = $this->createService()->resolveComponentProps($request, $salesChannelContext, [
+            'content' => 'A prop value',
+            'storybookBlockContent' => 'A formerly reserved prop value',
+        ]);
+
+        static::assertSame([
+            'content' => 'A prop value',
+            'storybookBlockContent' => 'A formerly reserved prop value',
+        ], $result);
+    }
+
     public function testResolveComponentPropsFiltersInvalidQueryParamIdentifiers(): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
@@ -147,6 +164,7 @@ class StorybookServiceTest extends TestCase
             'validProp' => 'hello',
             '123invalid' => 'bad',
             'also-invalid' => 'bad',
+            "trailing_newline\n" => 'bad',
             'valid_prop2' => 'world',
         ]);
 
@@ -156,6 +174,7 @@ class StorybookServiceTest extends TestCase
         static::assertArrayHasKey('valid_prop2', $result);
         static::assertArrayNotHasKey('123invalid', $result);
         static::assertArrayNotHasKey('also-invalid', $result);
+        static::assertArrayNotHasKey("trailing_newline\n", $result);
     }
 
     public function testResolveComponentPropsResolvesProductEntityProperty(): void
@@ -163,6 +182,7 @@ class StorybookServiceTest extends TestCase
         $salesChannelContext = Generator::generateSalesChannelContext();
 
         $product = new SalesChannelProductEntity();
+        $product->internalSetEntityData(ProductDefinition::ENTITY_NAME, new FieldVisibility([]));
         $product->setId('product-id-123');
         $product->setUniqueIdentifier('product-id-123');
 

@@ -6,16 +6,18 @@ use League\Flysystem\FilesystemOperator;
 use League\Flysystem\UnableToGenerateTemporaryUrl;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileCollection;
 use Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileEntity;
 use Shopware\Core\Content\ImportExport\ImportExportException;
 use Shopware\Core\Content\Media\Exception\IllegalFileNameException;
 use Shopware\Core\Content\Media\File\DownloadResponseGenerator;
 use Shopware\Core\Content\Media\Util\PathHelper;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
+use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,13 +34,14 @@ class DownloadService
     /**
      * @internal
      *
-     * @param EntityRepository<EntityCollection<ImportExportFileEntity>> $fileRepository
+     * @param EntityRepository<ImportExportFileCollection> $fileRepository
      */
     public function __construct(
         private readonly FilesystemOperator $filesystem,
         private readonly EntityRepository $fileRepository,
         private readonly LoggerInterface $logger,
         private readonly string $localDownloadStrategy,
+        private readonly RateLimiter $rateLimiter,
         private readonly string $localPathPrefix,
         private readonly ClockInterface $clock
     ) {
@@ -56,8 +59,16 @@ class DownloadService
         return $token;
     }
 
-    public function createFileResponse(Context $context, string $fileId, string $accessToken): Response
+    public function createFileResponse(Context $context, string $fileId, string $accessToken, string $clientIp): Response
     {
+        $cacheKey = $fileId . '-' . $clientIp;
+
+        try {
+            $this->rateLimiter->ensureAccepted(RateLimiter::IMPORT_EXPORT_FILE_DOWNLOAD, $cacheKey);
+        } catch (RateLimitExceededException $exception) {
+            throw ImportExportException::fileDownloadThrottledException($exception->getWaitTime());
+        }
+
         $entity = $this->findFile($context, $fileId);
 
         $fileAccessToken = (string) $entity->getAccessToken();
@@ -70,6 +81,8 @@ class DownloadService
             [['id' => $fileId, 'accessToken' => null]],
             $context
         );
+
+        $this->rateLimiter->reset(RateLimiter::IMPORT_EXPORT_FILE_DOWNLOAD, $cacheKey);
 
         try {
             $url = $this->filesystem->temporaryUrl(

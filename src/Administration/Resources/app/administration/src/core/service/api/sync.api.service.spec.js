@@ -16,6 +16,11 @@ function getSyncService() {
 }
 
 describe('SyncService', () => {
+    /**
+     * Undefined values in sync requests wiped all custom fields.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7131
+     */
     it('sends undefined values correctly', async () => {
         const { syncService, clientMock } = getSyncService();
         let didRequest = false;
@@ -30,10 +35,7 @@ describe('SyncService', () => {
             .reply(() => {
                 didRequest = true;
 
-                return [
-                    200,
-                    {},
-                ];
+                return [200, {}];
             });
 
         syncService.sync({

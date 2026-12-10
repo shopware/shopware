@@ -5,6 +5,8 @@ namespace Shopware\Core\Framework\Webhook\Service;
 use Doctrine\DBAL\Exception as DBALException;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterRemoval;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
 use Shopware\Core\Framework\Webhook\Outbox\DeliveryResponse;
@@ -47,10 +49,14 @@ class WebhookDeliveryService
 
     /**
      * @param list<WebhookEventMessage> $messages
-     * @param bool $forceSynchronous @deprecated tag:v6.8.0 — removed; all deliveries become async.
      */
+    #[ParameterRemoval(version: 'v6.8.0', parameterName: 'forceSynchronous', description: 'All deliveries become asynchronous.')]
     public function process(array $messages, bool $forceSynchronous = false): void
     {
+        if ($forceSynchronous) {
+            Feature::triggerDeprecationOrThrow('v6.8.0.0', '$forceSynchronous is deprecated and all deliveries become asynchronous in v6.8.0.');
+        }
+
         if ($this->isAdminWorkerEnabled || $forceSynchronous) {
             $this->deliverBatch($messages);
 
@@ -77,6 +83,12 @@ class WebhookDeliveryService
             }
 
             $request = $this->buildRequest($message, $entry);
+            if ($request === null) {
+                $this->webhookOutboxStore->markFailed($entry, null);
+
+                return;
+            }
+
             $httpResult = $this->webhookClient->send($request);
             $this->handleResult($message->getWebhookId(), $entry, $request, $httpResult);
         } catch (DBALException $e) {
@@ -89,8 +101,20 @@ class WebhookDeliveryService
         }
     }
 
-    public function buildRequest(WebhookEventMessage $message, OutboxEntry $entry): WebhookRequest
+    /**
+     * @return WebhookRequest|null null when the webhook was deleted and the delivery must not be sent
+     */
+    public function buildRequest(WebhookEventMessage $message, OutboxEntry $entry): ?WebhookRequest
     {
+        if ($message->getAppId() === null && $entry->webhookId === null) {
+            $this->logger->info('Skipping webhook delivery: webhook {webhookId} was deleted', [
+                'eventId' => $message->getWebhookEventId(),
+                'webhookId' => $message->getWebhookId(),
+            ]);
+
+            return null;
+        }
+
         $payload = $message->getPayload();
         $headers = $message->getWebhookHeaders();
         $headers = array_filter(
@@ -148,10 +172,18 @@ class WebhookDeliveryService
             if ($entry === null) {
                 continue;
             }
+
+            $request = $this->buildRequest($message, $entry);
+            if ($request === null) {
+                $this->webhookOutboxStore->markFailed($entry, null);
+
+                continue;
+            }
+
             $messagesByEventId[$message->getWebhookEventId()] = $message;
             $entries[$message->getWebhookEventId()] = $entry;
             $batchIndexesByEventId[$message->getWebhookEventId()] = $batchIndex;
-            $requests[$message->getWebhookEventId()] = $this->buildRequest($message, $entry);
+            $requests[$message->getWebhookEventId()] = $request;
         }
 
         if ($requests === []) {

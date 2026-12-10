@@ -23,6 +23,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
@@ -108,7 +109,7 @@ class ProductSerializerTest extends TestCase
 
         $serialized = iterator_to_array($serializer->serialize(new Config([], [], []), $productDefinition, $product));
 
-        static::assertNotEmpty($serialized);
+        static::assertNotCount(0, $serialized);
 
         static::assertSame($product->getId(), $serialized['id']);
         static::assertSame($product->getTranslations()?->first()?->getName(), $serialized['translations']['DEFAULT']['name']);
@@ -164,7 +165,7 @@ class ProductSerializerTest extends TestCase
     {
         $product = $this->getProduct();
 
-        $mediaService = $this->createMock(MediaService::class);
+        $mediaService = static::createStub(MediaService::class);
         $expectedMediaFile = new MediaFile(
             '/tmp/foo/bar/shopware-logo.png',
             'image/png',
@@ -187,7 +188,7 @@ class ProductSerializerTest extends TestCase
                 );
             });
 
-        $fileSaver = $this->createMock(FileSaver::class);
+        $fileSaver = static::createStub(FileSaver::class);
         $mediaSerializer = new MediaSerializer(
             $mediaService,
             $fileSaver,
@@ -196,7 +197,7 @@ class ProductSerializerTest extends TestCase
         );
         $mediaSerializer->setRegistry(static::getContainer()->get(SerializerRegistry::class));
 
-        $serializerRegistry = $this->createMock(SerializerRegistry::class);
+        $serializerRegistry = static::createStub(SerializerRegistry::class);
         $serializerRegistry->method('getEntity')
             ->willReturn($mediaSerializer);
         $serializerRegistry->method('getFieldSerializer')
@@ -336,7 +337,9 @@ class ProductSerializerTest extends TestCase
 
         /** @var EntityRepository<ProductCollection> $productRepository */
         $productRepository = static::getContainer()->get('product.repository');
-        $productRepository->create([$product], Context::createDefaultContext());
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $productRepository->create([$product], $context);
 
         $criteria = new Criteria();
         $criteria->addAssociation('translations');

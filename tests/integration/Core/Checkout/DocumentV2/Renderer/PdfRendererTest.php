@@ -81,14 +81,16 @@ class PdfRendererTest extends TestCase
         $document = $this->documentGenerator->generate($request, $this->context);
 
         $files = $this->loadDocumentFiles($document->getId());
-        static::assertCount(1, $files);
 
-        $file = $files->first();
-        static::assertInstanceOf(DocumentFileEntity::class, $file);
-        static::assertSame(DocumentFormat::PDF->value, $file->getDocumentFormat());
+        $formats = array_values($files->map(static fn (DocumentFileEntity $file) => $file->getDocumentFormat()));
+        sort($formats);
+        static::assertSame([DocumentFormat::HTML->value, DocumentFormat::PDF->value], $formats);
 
-        $bytes = $this->mediaService->loadFile($file->getMediaId(), $this->context);
-        static::assertNotEmpty($bytes);
+        $pdfFile = $files->filter(static fn (DocumentFileEntity $file) => $file->getDocumentFormat() === DocumentFormat::PDF->value)->first();
+        static::assertInstanceOf(DocumentFileEntity::class, $pdfFile);
+
+        $bytes = $this->mediaService->loadFile($pdfFile->getMediaId(), $this->context);
+        static::assertNotSame('', $bytes);
         static::assertStringStartsWith('%PDF-', $bytes);
     }
 
@@ -123,7 +125,7 @@ class PdfRendererTest extends TestCase
         static::assertSame('application/pdf', $preview->getContentType());
         static::assertSame(DocumentFormat::PDF->fileExtension(), $preview->getFileExtension());
         static::assertStringEndsWith('.pdf', $preview->getName());
-        static::assertNotEmpty($preview->getContent());
+        static::assertNotSame('', $preview->getContent());
         static::assertStringStartsWith('%PDF-', $preview->getContent());
         static::assertSame('application/pdf', (new \finfo(\FILEINFO_MIME_TYPE))->buffer($preview->getContent()));
         static::assertCount(
@@ -150,14 +152,16 @@ class PdfRendererTest extends TestCase
         $document = $this->documentGenerator->generate($request, $this->context);
 
         $files = $this->loadDocumentFiles($document->getId());
-        static::assertCount(1, $files);
 
-        $file = $files->first();
-        static::assertInstanceOf(DocumentFileEntity::class, $file);
-        static::assertSame(DocumentFormat::PDF->value, $file->getDocumentFormat());
+        $formats = array_values($files->map(static fn (DocumentFileEntity $file) => $file->getDocumentFormat()));
+        sort($formats);
+        static::assertSame([DocumentFormat::HTML->value, DocumentFormat::PDF->value], $formats);
 
-        $bytes = $this->mediaService->loadFile($file->getMediaId(), $this->context);
-        static::assertNotEmpty($bytes);
+        $pdfFile = $files->filter(static fn (DocumentFileEntity $file) => $file->getDocumentFormat() === DocumentFormat::PDF->value)->first();
+        static::assertInstanceOf(DocumentFileEntity::class, $pdfFile);
+
+        $bytes = $this->mediaService->loadFile($pdfFile->getMediaId(), $this->context);
+        static::assertNotSame('', $bytes);
         static::assertStringStartsWith('%PDF-', $bytes);
     }
 

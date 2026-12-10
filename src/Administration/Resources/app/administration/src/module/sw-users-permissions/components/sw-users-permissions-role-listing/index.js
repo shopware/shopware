@@ -14,15 +14,14 @@ export default {
     inject: [
         'repositoryFactory',
         'acl',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
         'ssoSettingsService',
+        'userVerificationService',
     ],
 
     emits: ['get-list'],
 
-    mixins: [
-        Mixin.getByName('listing'),
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('listing'), Mixin.getByName('notification')],
 
     data() {
         return {
@@ -126,20 +125,13 @@ export default {
         },
 
         onConfirmDelete() {
-            this.isLoading = true;
             this.onCloseDeleteModal();
+            this.isConfirmingPasswordModalOpen = true;
 
-            this.ssoSettingsService.isSso().then((response) => {
-                this.isLoading = false;
-
-                if (response.isSso) {
-                    this.deleteRole({ ...Shopware.Context.api });
-
-                    return;
-                }
-
-                this.isConfirmingPasswordModalOpen = true;
-            });
+            this.userVerificationService
+                .verify()
+                .then((context) => this.deleteRole(context))
+                .catch(() => this.onCloseConfirmPasswordModal());
         },
 
         deleteRole(context) {
@@ -164,16 +156,23 @@ export default {
 
                     this.$emit('get-list');
                 })
-                .catch(() => {
+                .catch((error) => {
                     this.isLoading = false;
+                    const message = this.$t(
+                        'sw-users-permissions.roles.role-grid.notification.deleteError.message',
+                        {
+                            name: role.name,
+                        },
+                        0,
+                    );
+                    const apiError = error?.response?.data?.errors?.[0];
+                    const reasonKey = `sw-users-permissions.roles.role-grid.notification.deleteError.${apiError?.code}`;
+                    const parameters = apiError?.meta?.parameters ?? {};
+
                     this.createNotificationError({
-                        message: this.$t(
-                            'sw-users-permissions.roles.role-grid.notification.deleteError.message',
-                            {
-                                name: role.name,
-                            },
-                            0,
-                        ),
+                        message: this.$te(reasonKey)
+                            ? `${message} ${this.$t(reasonKey, parameters, parameters.count ?? 1)}`
+                            : message,
                     });
                 });
         },

@@ -15,19 +15,11 @@ const { cloneDeep } = Shopware.Utils.object;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-    ],
+    inject: ['repositoryFactory'],
 
-    emits: [
-        'duplicate-price-matrix',
-        'delete-price-matrix',
-    ],
+    emits: ['duplicate-price-matrix', 'delete-price-matrix'],
 
-    mixins: [
-        Mixin.getByName('placeholder'),
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('placeholder'), Mixin.getByName('notification')],
 
     props: {
         priceGroup: {
@@ -94,6 +86,11 @@ export default {
             return Shopware.Store.get('swShippingDetail').defaultCurrency;
         },
 
+        // Only a "fixed" tax type has a known rate; "auto" and "highest" depend on the cart.
+        taxRateId() {
+            return this.shippingMethod.taxType === 'fixed' ? this.shippingMethod.taxId : null;
+        },
+
         ruleRepository() {
             return this.repositoryFactory.create('rule');
         },
@@ -151,7 +148,7 @@ export default {
                     allowResize: true,
                     primary: !!currency.isSystemDefault,
                     rawData: false,
-                    width: '200px',
+                    width: '250px',
                 };
             });
         },
@@ -184,6 +181,11 @@ export default {
          * Filter for `type` "shipping" will be removed
          */
         shippingRuleFilterCriteria() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-settings-shipping-price-matrix.shippingRuleFilterCriteria is deprecated and will be removed, use ruleFilterCriteria instead.',
+            );
+
             if (Shopware.Feature.isActive('v6.8.0.0')) {
                 return this.ruleFilterCriteria;
             }
@@ -198,6 +200,18 @@ export default {
             );
 
             return criteria;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - will be removed with `shippingRuleFilterCriteria`, bind `ruleFilterCriteria` instead
+         */
+        shippingRuleFilterCriteriaDeprecated() {
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.ruleFilterCriteria;
+            }
+
+            return Shopware.Feature.silence('V6_8_0_0', () => this.shippingRuleFilterCriteria);
         },
 
         isRuleMatrix() {
@@ -393,22 +407,24 @@ export default {
                 return;
             }
 
-            // get actual rule index
-            const actualShippingPriceIndex = this.priceGroup.prices.indexOf(shippingPrice);
+            if (!this.isRuleMatrix) {
+                // get actual rule index
+                const actualShippingPriceIndex = this.priceGroup.prices.indexOf(shippingPrice);
 
-            // if it is the last item
-            if (typeof shippingPrice.quantityEnd === 'undefined' || shippingPrice.quantityEnd === null) {
-                // get previous rule
-                const previousRule = this.priceGroup.prices[actualShippingPriceIndex - 1];
+                // if it is the last item
+                if (typeof shippingPrice.quantityEnd === 'undefined' || shippingPrice.quantityEnd === null) {
+                    // get previous rule
+                    const previousRule = this.priceGroup.prices[actualShippingPriceIndex - 1];
 
-                // set the quantityEnd from the previous rule to null
-                previousRule.quantityEnd = null;
-            } else {
-                // get next rule
-                const nextRule = this.priceGroup.prices[actualShippingPriceIndex + 1];
+                    // set the quantityEnd from the previous rule to null
+                    previousRule.quantityEnd = null;
+                } else {
+                    // get next rule
+                    const nextRule = this.priceGroup.prices[actualShippingPriceIndex + 1];
 
-                // set the quantityStart from the next rule to the quantityStart from the actual rule
-                nextRule.quantityStart = shippingPrice.quantityStart;
+                    // set the quantityStart from the next rule to the quantityStart from the actual rule
+                    nextRule.quantityStart = shippingPrice.quantityStart;
+                }
             }
 
             // delete rule
@@ -435,7 +451,7 @@ export default {
                 {
                     currencyId: this.defaultCurrency.id,
                     gross: 0,
-                    linked: false,
+                    linked: true,
                     net: 0,
                 },
             ];
@@ -461,7 +477,7 @@ export default {
             const price = {
                 currencyId: currency.id,
                 gross: value.gross,
-                linked: false,
+                linked: value.linked ?? false,
                 net: value.net,
             };
             shippingPrice.currencyPrice.push(price);
@@ -482,7 +498,7 @@ export default {
                 net: value.net * currency.factor,
                 gross: value.gross * currency.factor,
                 currencyId: currency.id,
-                linked: false,
+                linked: value.linked ?? false,
             };
         },
 

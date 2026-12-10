@@ -37,10 +37,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Search\TestAggregation;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Search\Util\DateHistogramCase;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -141,6 +142,22 @@ class EntityAggregatorTest extends TestCase
         static::assertFalse($agg->has($ids->get('white')));
         static::assertFalse($agg->has($ids->get('xs')));
         static::assertFalse($agg->has($ids->get('foo')));
+    }
+
+    /**
+     * A segment that only contains `extensions` as a substring stays intact,
+     * so the accessor is unmapped and the query is rejected while it is built.
+     */
+    public function testAggregationFieldIsResolvedPerSegment(): void
+    {
+        $accessor = 'product.mediextensions.a.media';
+
+        $criteria = new Criteria();
+        $criteria->addAggregation(new TermsAggregation('media', $accessor));
+
+        $this->expectExceptionObject(DataAbstractionLayerException::unmappedField($accessor, $this->definition));
+
+        $this->aggregator->aggregate($this->definition, $criteria, Context::createDefaultContext());
     }
 
     public function testSingleTermsAggregation(): void
@@ -279,6 +296,30 @@ class EntityAggregatorTest extends TestCase
         $bucket = $manufacturerAgg->get($this->ids->get('m-2'));
         static::assertInstanceOf(Bucket::class, $bucket);
         static::assertSame(2, $bucket->getCount());
+    }
+
+    public function testTermsAggregationCountsRowsWithoutAValueUnderAnEmptyKey(): void
+    {
+        $ids = new IdsCollection();
+
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'without-manufacturer-1'))->price(100)->build(),
+            (new ProductBuilder($ids, 'without-manufacturer-2'))->price(100)->build(),
+            (new ProductBuilder($ids, 'with-manufacturer'))->price(100)->manufacturer('manufacturer')->build(),
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('product.id', $ids->getList(['without-manufacturer-1', 'without-manufacturer-2', 'with-manufacturer'])));
+        $criteria->addAggregation(new TermsAggregation('manufacturers', 'product.manufacturerId'));
+
+        $manufacturers = $this->aggregator
+            ->aggregate($this->definition, $criteria, Context::createDefaultContext())
+            ->get('manufacturers');
+
+        static::assertInstanceOf(TermsResult::class, $manufacturers);
+        static::assertCount(2, $manufacturers->getBuckets());
+        static::assertSame(2, $manufacturers->get('')?->getCount());
+        static::assertSame(1, $manufacturers->get($ids->get('manufacturer'))?->getCount());
     }
 
     public function testTermsAggregationWithSorting(): void
@@ -857,6 +898,29 @@ class EntityAggregatorTest extends TestCase
         static::assertSame(1, $count->getCount());
     }
 
+    public function testExtensionCopiesDoNotGrowWithTheNumberOfAggregations(): void
+    {
+        static::assertSame($this->countExtensionCopies(aggregationCount: 1), $this->countExtensionCopies(aggregationCount: 5));
+    }
+
+    public function testEveryAggregationCountsWithANegatedToManyFilter(): void
+    {
+        $criteria = new Criteria($this->ids->getList(['p-1', 'p-2', 'p-3', 'p-4', 'p-5']));
+        $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [
+            new EqualsFilter('product.categories.id', $this->ids->get('c-1')),
+        ]));
+        $criteria->addAggregation(new CountAggregation('first-count', 'product.manufacturerId'));
+        $criteria->addAggregation(new CountAggregation('second-count', 'product.manufacturerId'));
+
+        $result = $this->aggregator->aggregate($this->definition, $criteria, Context::createDefaultContext());
+
+        foreach (['first-count', 'second-count'] as $name) {
+            $count = $result->get($name);
+            static::assertInstanceOf(CountResult::class, $count);
+            static::assertSame(2, $count->getCount());
+        }
+    }
+
     public function testStatsAggregation(): void
     {
         $context = Context::createDefaultContext();
@@ -1335,37 +1399,67 @@ class EntityAggregatorTest extends TestCase
         $criteria = new Criteria();
         $criteria->addAggregation(new SumAggregation('`taxRate`', 'taxRate'));
 
-        if (Feature::isActive('v6.8.0.0')) {
-            static::expectExceptionObject(DataAbstractionLayerException::invalidIdentifier('`taxRate`'));
-        } else {
-            static::expectExceptionObject(new \InvalidArgumentException('Backtick not allowed in identifier'));
+        static::expectExceptionObject(DataAbstractionLayerException::invalidAggregationName('`taxRate`'));
+
+        $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
+    }
+
+    /**
+     * @return \Generator<string, array{string}>
+     */
+    public static function provideDisallowedAggregationNames(): \Generator
+    {
+        yield 'question mark' => ['foo?foo'];
+        yield 'control character' => ["foo\nfoo"];
+        yield 'single quote' => ['foo\'foo'];
+        yield 'double quote' => ['foo"foo'];
+        yield 'double dash comment' => ['foo--foo'];
+        yield 'backslash' => ['foo\\foo'];
+        yield 'semicolon' => ['foo;foo'];
+        yield 'block comment alias t/*' => ['t/*'];
+    }
+
+    #[DataProvider('provideDisallowedAggregationNames')]
+    public function testAggregationNameWithDisallowedName(string $name): void
+    {
+        $context = Context::createDefaultContext();
+
+        $criteria = new Criteria();
+        $criteria->addAggregation(new SumAggregation($name, 'taxRate'));
+
+        static::expectExceptionObject(DataAbstractionLayerException::invalidAggregationName($name));
+
+        $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
+    }
+
+    #[DataProvider('provideDisallowedAggregationNames')]
+    public function testAggregationNameWithDisallowedNameNested(string $name): void
+    {
+        $context = Context::createDefaultContext();
+
+        $criteria = new Criteria();
+
+        $criteria->addAggregation(new BucketAggregation('bla', 'test', new SumAggregation($name, 'taxRate')));
+
+        static::expectExceptionObject(DataAbstractionLayerException::invalidAggregationName($name));
+
+        $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
+    }
+
+    private function countExtensionCopies(int $aggregationCount): int
+    {
+        $criteria = new Criteria($this->ids->getList(['p-1', 'p-2', 'p-3', 'p-4', 'p-5']));
+        $criteria->addExtension('copies', new CopyCountingStruct());
+        $criteria->getAssociation('manufacturer')->addExtension('copies', new CopyCountingStruct());
+
+        for ($i = 1; $i <= $aggregationCount; ++$i) {
+            $criteria->addAggregation(new CountAggregation('count-' . $i, 'product.manufacturerId'));
         }
-        $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
-    }
 
-    public function testAggregationNameWithDisallowedName(): void
-    {
-        $context = Context::createDefaultContext();
+        CopyCountingStruct::$copies = 0;
+        $this->aggregator->aggregate($this->definition, $criteria, Context::createDefaultContext());
 
-        $criteria = new Criteria();
-        $criteria->addAggregation(new SumAggregation('foo?foo', 'taxRate'));
-
-        static::expectExceptionObject(DataAbstractionLayerException::invalidAggregationName('foo?foo'));
-
-        $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
-    }
-
-    public function testAggregationNameWithDisallowedNameNested(): void
-    {
-        $context = Context::createDefaultContext();
-
-        $criteria = new Criteria();
-
-        $criteria->addAggregation(new BucketAggregation('bla', 'test', new SumAggregation('foo?foo', 'taxRate')));
-
-        static::expectExceptionObject(DataAbstractionLayerException::invalidAggregationName('foo?foo'));
-
-        $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
+        return CopyCountingStruct::$copies;
     }
 
     private function insertData(): void
@@ -1411,5 +1505,19 @@ class EntityAggregatorTest extends TestCase
         }
 
         return $data;
+    }
+}
+
+/**
+ * @internal
+ */
+class CopyCountingStruct extends Struct
+{
+    public static int $copies = 0;
+
+    public function __clone()
+    {
+        parent::__clone();
+        ++self::$copies;
     }
 }

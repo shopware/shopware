@@ -3,8 +3,10 @@
 namespace Shopware\Storefront\Controller;
 
 use Shopware\Core\Checkout\Cart\Address\Error\AddressErrorInterface;
+use Shopware\Core\Checkout\Cart\Address\Error\VatIdMissingError;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Error\ErrorRoute;
+use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Content\Media\MediaUrlPlaceholderHandlerInterface;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
@@ -136,10 +138,16 @@ abstract class StorefrontController extends AbstractController
             return $this->redirectToRoute('frontend.home.page', $params);
         }
 
-        if (RequestParamHelper::get($request, 'forwardTo')) {
+        $forwardTo = RequestParamHelper::get($request, 'forwardTo');
+
+        if ($forwardTo) {
             $params = $this->decodeParam($request, 'forwardParameters');
 
-            return $this->forwardToRoute(RequestParamHelper::get($request, 'forwardTo'), [], $params);
+            if (\is_string($forwardTo)) {
+                return $this->forwardToRoute($forwardTo, [], $params);
+            }
+
+            return $this->forwardToRoute('frontend.home.page', [], $params);
         }
 
         return new Response();
@@ -201,11 +209,7 @@ abstract class StorefrontController extends AbstractController
             }
         }
 
-        if ($params === null || \is_numeric($params)) {
-            $params = [];
-        }
-
-        return $params;
+        return \is_array($params) ? $params : [];
     }
 
     protected function addCartErrors(Cart $cart, ?\Closure $filter = null): void
@@ -258,7 +262,25 @@ abstract class StorefrontController extends AbstractController
                     ]);
                 }
 
+                if ($error instanceof VatIdMissingError) {
+                    $parameters['%url%'] = $this->generateUrl('frontend.account.profile.page', [
+                        'redirectTo' => 'frontend.checkout.confirm.page',
+                    ]);
+                }
+
                 $translatedMessage = $this->trans('checkout.' . $error->getMessageKey(), $parameters);
+
+                if ($error instanceof PromotionNotEligibleError && $error->getRuleIds() !== []) {
+                    foreach ($error->getRuleIds() as $ruleId) {
+                        $ruleSpecificKey = 'checkout.promotion-not-eligible-' . $ruleId;
+                        $candidate = $this->trans($ruleSpecificKey, $parameters);
+                        if ($candidate !== $ruleSpecificKey) {
+                            $translatedMessage = $candidate;
+                            break;
+                        }
+                    }
+                }
+
                 $error->setTranslatedMessage($translatedMessage);
 
                 if (\in_array($translatedMessage, $flat, true)) {

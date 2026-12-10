@@ -341,11 +341,12 @@ class StoreApiGeneratorTest extends TestCase
         $parameterNames = array_column($operation['parameters'], 'name');
         static::assertContains('page', $parameterNames);
         static::assertContains('limit', $parameterNames);
-        // sw-language-id is injected as a $ref by the generator, not as an inline parameter
+        // the shared headers are injected as a $ref by the generator, not as inline parameters
         $parameterRefs = array_column($operation['parameters'], '$ref');
         static::assertContains('#/components/parameters/swLanguageId', $parameterRefs);
+        static::assertContains('#/components/parameters/swContextSource', $parameterRefs);
         // but not left-overs of replaced parameter groups
-        static::assertCount(3, $operation['parameters']);
+        static::assertCount(4, $operation['parameters']);
     }
 
     public function testSwLanguageIdIsInjectedIntoEveryNonDeleteOperationOutsideInfo(): void
@@ -413,6 +414,58 @@ class StoreApiGeneratorTest extends TestCase
 
         static::assertTrue($assertedInjectedOperation, 'Schema should contain at least one non-DELETE operation outside /_info/ to test');
         static::assertTrue($assertedSkippedOperation, 'Schema should contain at least one DELETE or /_info/ operation to test');
+    }
+
+    public function testSwContextSourceIsInjectedIntoEveryOperationOutsideInfo(): void
+    {
+        $bundle = new BundleWithPredeclaredSwLanguageId();
+        $generator = new StoreApiGenerator(
+            new OpenApiSchemaBuilder('0.1.0'),
+            new OpenApiDefinitionSchemaBuilder(),
+            [
+                'Framework' => ['path' => __DIR__ . '/_fixtures'],
+            ],
+            new BundleSchemaPathCollection([$bundle]),
+        );
+
+        $schema = $generator->generate(
+            $this->definitionRegistry->getDefinitions(),
+            DefinitionService::STORE_API,
+            DefinitionService::TYPE_JSON_API,
+            $bundle->getName(),
+        );
+
+        static::assertArrayHasKey('swContextSource', $schema['components']['parameters']);
+        static::assertSame('session', $schema['components']['parameters']['swContextSource']['schema']['const']);
+
+        $assertedDeleteOperation = false;
+        $assertedSkippedOperation = false;
+
+        foreach ($schema['paths'] as $path => $pathDefinition) {
+            foreach (['get', 'post', 'put', 'patch', 'delete'] as $method) {
+                if (!isset($pathDefinition[$method])) {
+                    continue;
+                }
+
+                $refs = array_column($pathDefinition[$method]['parameters'] ?? [], '$ref');
+                $hasHeader = \in_array('#/components/parameters/swContextSource', $refs, true);
+                $message = \sprintf('%s %s', strtoupper($method), $path);
+
+                if (str_starts_with((string) $path, '/_info/')) {
+                    $assertedSkippedOperation = true;
+                    static::assertFalse($hasHeader, $message . ' must not advertise sw-context-source');
+
+                    continue;
+                }
+
+                // unlike sw-language-id, a DELETE resolves a context too
+                $assertedDeleteOperation = $assertedDeleteOperation || $method === 'delete';
+                static::assertTrue($hasHeader, $message . ' should advertise sw-context-source');
+            }
+        }
+
+        static::assertTrue($assertedDeleteOperation, 'Schema should contain at least one DELETE operation outside /_info/ to test');
+        static::assertTrue($assertedSkippedOperation, 'Schema should contain at least one /_info/ operation to test');
     }
 
     public function testGetSchemaThrowsUnsupportedException(): void
@@ -530,7 +583,8 @@ class StoreApiGeneratorTest extends TestCase
             foreach ($methods as $operation) {
                 if (isset($operation['operationId'], $operation['description'])
                     && str_starts_with($operation['operationId'], 'read')
-                    && str_contains($operation['description'], '**Available Associations:**')) {
+                    && str_contains($operation['description'], '**Available Associations:**')
+                ) {
                     ++$operationsWithAssociationsCount;
                     // Count occurrences of the associations header
                     $count = substr_count($operation['description'], '**Available Associations:**');
@@ -545,7 +599,7 @@ class StoreApiGeneratorTest extends TestCase
 
         // The test fixtures may not have entities with associations, so we just verify the logic works
         // by checking that IF there are associations, they don't appear twice
-        static::assertGreaterThanOrEqual(0, $operationsWithAssociationsCount, 'Verified no duplicate associations in operations');
+        static::assertSame(0, $operationsWithAssociationsCount, 'Verified no duplicate associations in operations');
     }
 
     public function testAssociationDocumentationOnlyForEntitiesWithAssociations(): void
@@ -571,7 +625,7 @@ class StoreApiGeneratorTest extends TestCase
         }
 
         // Should have operations without associations (entities that don't have associations)
-        static::assertNotEmpty($operationsWithoutAssociations, 'Should have operations without associations');
+        static::assertNotCount(0, $operationsWithoutAssociations, 'Should have operations without associations');
     }
 
     #[DataProvider('supportsDataProvider')]

@@ -1,9 +1,19 @@
 /**
  * @sw-package discovery
  */
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
+import { findLinkedVideo } from 'src/app/service/video-caption.service';
+
+jest.mock('src/app/service/video-caption.service', () => ({
+    ...jest.requireActual('src/app/service/video-caption.service'),
+    findLinkedVideo: jest.fn(() => Promise.resolve(null)),
+}));
 
 describe('components/media/sw-media-modal-delete', () => {
+    beforeEach(() => {
+        findLinkedVideo.mockClear();
+    });
+
     const itemDeleteMock = (options = {}) => {
         return {
             getEntityName: () => {
@@ -35,6 +45,10 @@ describe('components/media/sw-media-modal-delete', () => {
                 renderStubDefaultSlot: true,
                 stubs: {
                     'sw-modal': true,
+                    'i18n-t': {
+                        props: ['keypath'],
+                        template: '<p>{{ keypath }} <slot name="video" /> <slot name="language" /></p>',
+                    },
                     'sw-media-quickinfo-usage': {
                         template: '<div class="sw-media-quickinfo-usage"></div>',
                     },
@@ -61,14 +75,10 @@ describe('components/media/sw-media-modal-delete', () => {
             },
         };
 
-        const wrapper = await createWrapper([
-            itemDeleteMock({ productMedia: [productMediaMock] }),
-        ]);
+        const wrapper = await createWrapper([itemDeleteMock({ productMedia: [productMediaMock] })]);
 
         expect(wrapper.vm.mediaQuickInfo.fileName).toMatch(itemDeleteMock().fileName);
-        expect(wrapper.vm.mediaQuickInfo.productMedia).toEqual([
-            productMediaMock,
-        ]);
+        expect(wrapper.vm.mediaQuickInfo.productMedia).toEqual([productMediaMock]);
         expect(wrapper.vm.mediaInUsages).toHaveLength(0);
         expect(wrapper.find('.sw-media-quickinfo-usage').exists()).toBeTruthy();
         expect(wrapper.find('.sw-media-media-item').exists()).toBeFalsy();
@@ -119,22 +129,12 @@ describe('components/media/sw-media-modal-delete', () => {
         expect(wrapper.vm.mediaInUsages).toHaveLength(0);
         expect(wrapper.vm.mediaQuickInfo.avatarUsers).toEqual([avatarUser]);
         expect(wrapper.vm.mediaQuickInfo.categories).toEqual([category]);
-        expect(wrapper.vm.mediaQuickInfo.productManufacturers).toEqual([
-            productManufacturer,
-        ]);
+        expect(wrapper.vm.mediaQuickInfo.productManufacturers).toEqual([productManufacturer]);
         expect(wrapper.vm.mediaQuickInfo.productMedia).toEqual([productMedia]);
-        expect(wrapper.vm.mediaQuickInfo.mailTemplateMedia).toEqual([
-            mailTemplateMedia,
-        ]);
-        expect(wrapper.vm.mediaQuickInfo.documentBaseConfigs).toEqual([
-            documentBaseConfig,
-        ]);
-        expect(wrapper.vm.mediaQuickInfo.paymentMethods).toEqual([
-            paymentMethod,
-        ]);
-        expect(wrapper.vm.mediaQuickInfo.shippingMethods).toEqual([
-            shippingMethod,
-        ]);
+        expect(wrapper.vm.mediaQuickInfo.mailTemplateMedia).toEqual([mailTemplateMedia]);
+        expect(wrapper.vm.mediaQuickInfo.documentBaseConfigs).toEqual([documentBaseConfig]);
+        expect(wrapper.vm.mediaQuickInfo.paymentMethods).toEqual([paymentMethod]);
+        expect(wrapper.vm.mediaQuickInfo.shippingMethods).toEqual([shippingMethod]);
         expect(wrapper.vm.mediaQuickInfo.cmsBlocks).toEqual([cmsBlock]);
         expect(wrapper.vm.mediaQuickInfo.cmsSections).toEqual([cmsSection]);
         expect(wrapper.vm.mediaQuickInfo.cmsPages).toEqual([cmsPage]);
@@ -168,6 +168,52 @@ describe('components/media/sw-media-modal-delete', () => {
         wrapper.vm.mediaInUsages.forEach((mediaInUsage) => {
             expect(mediaInUsage.fileName).toMatch(itemDeleteMock().fileName);
         });
+    });
+
+    /** @characterization */
+    it('should warn that deleting a linked caption file removes the captions from its video', async () => {
+        Shopware.Store.get('session').currentLocale = 'en-GB';
+        findLinkedVideo.mockResolvedValueOnce({
+            video: {
+                fileName: 'brand-story-fjord',
+                fileExtension: 'mp4',
+                metaData: { video: { captions: [{ mediaId: 'caption-file', language: 'en', default: true }] } },
+            },
+            caption: { mediaId: 'caption-file', language: 'en', label: null, default: true },
+        });
+
+        const wrapper = await createWrapper([
+            itemDeleteMock({ id: 'caption-file', fileName: 'brand-story-fjord.en', fileExtension: 'vtt' }),
+        ]);
+        await flushPromises();
+
+        expect(findLinkedVideo).toHaveBeenCalledWith('caption-file');
+        expect(wrapper.find('sw-modal-stub').attributes('title')).toBe('global.sw-media-modal-delete.captionFile.title');
+        const warning = wrapper.find('.sw-media-modal-delete__caption-file-warning');
+
+        expect(warning.text()).toBe(
+            'global.sw-media-modal-delete.captionFile.messageLastCaption brand-story-fjord.mp4 English',
+        );
+        expect(warning.find('strong').text()).toBe('brand-story-fjord.mp4');
+    });
+
+    /** @characterization */
+    it('should not warn when the caption file is not linked to a video', async () => {
+        const wrapper = await createWrapper([
+            itemDeleteMock({ id: 'caption-file', fileName: 'captions-final-v2', fileExtension: 'vtt' }),
+        ]);
+        await flushPromises();
+
+        expect(wrapper.find('sw-modal-stub').attributes('title')).toBe('global.default.warning');
+        expect(wrapper.find('.sw-media-modal-delete__caption-file-warning').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('should not look for a linked video when the file is no caption file', async () => {
+        await createWrapper();
+        await flushPromises();
+
+        expect(findLinkedVideo).not.toHaveBeenCalled();
     });
 
     it('should not return media in usage when it is a folder', async () => {

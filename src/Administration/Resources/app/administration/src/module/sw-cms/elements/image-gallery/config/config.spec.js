@@ -84,10 +84,7 @@ async function createWrapper({ activeTab = 'content', featureActive = false } = 
                     'sw-select-field': {
                         template:
                             '<select class="sw-select-field" :value="value" @change="$emit(\'change\', $event.target.value)"><slot></slot></select>',
-                        props: [
-                            'value',
-                            'options',
-                        ],
+                        props: ['value', 'options'],
                     },
                     'sw-text-field': true,
 
@@ -241,7 +238,7 @@ describe('src/module/sw-cms/elements/image-gallery/config', () => {
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         await tabs.vm.$emit('new-item-active', 'settings');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('settings');
         expect(wrapper.find('.sw-media-list-selection-v2').exists()).toBe(false);
@@ -261,6 +258,11 @@ describe('src/module/sw-cms/elements/image-gallery/config', () => {
         expect(mappingPreview.exists()).toBeFalsy();
     });
 
+    /**
+     * Image gallery uploads stalled at 0% because the upload never ran.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14506
+     */
     it('should have upload listener with auto-upload', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -329,7 +331,7 @@ describe('src/module/sw-cms/elements/image-gallery/config', () => {
             mediaListSelectionV2Vm.mediaItems[2],
             true,
         );
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const items = wrapper.findAll('.sw-media-item');
 
@@ -340,6 +342,11 @@ describe('src/module/sw-cms/elements/image-gallery/config', () => {
         expect(items.at(3).text()).toBe('3');
     });
 
+    /**
+     * Uploaded images never reached the image gallery config.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14506
+     */
     it('should resolve media upload payloads via repository', async () => {
         const wrapper = await createWrapper({ activeTab: 'content' });
         await flushPromises();

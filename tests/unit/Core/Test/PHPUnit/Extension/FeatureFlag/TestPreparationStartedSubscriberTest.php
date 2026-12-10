@@ -4,12 +4,6 @@ namespace Shopware\Tests\Unit\Core\Test\PHPUnit\Extension\FeatureFlag;
 
 use PHPUnit\Event\Code\TestDox;
 use PHPUnit\Event\Code\TestMethod;
-use PHPUnit\Event\Telemetry\Duration;
-use PHPUnit\Event\Telemetry\GarbageCollectorStatus;
-use PHPUnit\Event\Telemetry\HRTime;
-use PHPUnit\Event\Telemetry\Info;
-use PHPUnit\Event\Telemetry\MemoryUsage;
-use PHPUnit\Event\Telemetry\Snapshot;
 use PHPUnit\Event\Test\PreparationStarted;
 use PHPUnit\Event\TestData\TestDataCollection;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -17,18 +11,21 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox as TestDoxAttribute;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Metadata\MetadataCollection;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\SavedConfig;
 use Shopware\Core\Test\PHPUnit\Extension\FeatureFlag\Subscriber\TestPreparationStartedSubscriber;
 use Shopware\Tests\Integration\Core\Test\PHPUnit\Extension\FeatureFlag\_fixtures\ClassLevelOffender;
 use Shopware\Tests\Integration\Core\Test\PHPUnit\Extension\FeatureFlag\_fixtures\CleanFixture;
 use Shopware\Tests\Integration\Core\Test\PHPUnit\Extension\FeatureFlag\_fixtures\MethodLevelOffender;
+use Shopware\Tests\Unit\Core\Test\PHPUnit\TelemetryInfoFactory;
 
 /**
  * @internal
  */
 #[Package('framework')]
 #[CoversClass(TestPreparationStartedSubscriber::class)]
+#[CoversClass(SavedConfig::class)]
 class TestPreparationStartedSubscriberTest extends TestCase
 {
     /**
@@ -41,7 +38,7 @@ class TestPreparationStartedSubscriberTest extends TestCase
         $subscriber = new TestPreparationStartedSubscriber(new SavedConfig());
 
         $this->expectExceptionObject(new \RuntimeException(\sprintf(
-            '#[DisabledFeatures] on %s::testSomething has no effect in the integration suite. Feature state there comes from the job configuration: the default integration job runs with feature flags off, integration-major runs with FEATURE_ALL=major. Remove the attribute; if the test must not run under an active major flag, guard it with Feature::skipTestIfActive() instead.',
+            '#[DisabledFeatures] on %s::testSomething has no effect in the integration suite. Feature state there comes from the job configuration: the default integration job runs with feature flags off, integration-major enables the version flag. Remove the attribute; if the test must not run under an active major flag, guard it with Feature::skipTestIfActive() instead.',
             $class
         )));
 
@@ -68,27 +65,62 @@ class TestPreparationStartedSubscriberTest extends TestCase
         static::assertNull($savedConfig->savedFeatureConfig, 'a non-allowed namespace must not reach the flag-rewriting path');
     }
 
+    #[TestDoxAttribute('The flags of a previous test that was never finished are restored first')]
+    public function testUnfinishedPreviousTestIsRestored(): void
+    {
+        $originalFeatures = Feature::getRegisteredFeatures();
+        $originalServerVars = $_SERVER;
+
+        $savedConfig = new SavedConfig();
+        $savedConfig->savedFeatureConfig = ['RESTORED_FLAG' => ['default' => true]];
+        $savedConfig->savedServerVars = [...$_SERVER, 'RESTORED_MARKER' => '1'];
+        $subscriber = new TestPreparationStartedSubscriber($savedConfig);
+
+        try {
+            $subscriber->notify($this->preparationStartedFor(CleanFixture::class, 'testSomething'));
+
+            static::assertSame('1', $_SERVER['RESTORED_MARKER']);
+            static::assertArrayHasKey('RESTORED_FLAG', Feature::getRegisteredFeatures());
+            static::assertNull($savedConfig->savedFeatureConfig);
+        } finally {
+            $_SERVER = $originalServerVars;
+            Feature::resetRegisteredFeatures();
+            Feature::registerFeatures($originalFeatures);
+        }
+    }
+
+    #[TestDoxAttribute('The flags of a previous test that was never finished are restored before a unit test is snapshotted')]
+    public function testUnfinishedPreviousTestIsRestoredBeforeUnitTestSnapshot(): void
+    {
+        $originalFeatures = Feature::getRegisteredFeatures();
+        $originalServerVars = $_SERVER;
+
+        $savedConfig = new SavedConfig();
+        $savedConfig->savedFeatureConfig = ['RESTORED_FLAG' => ['default' => true]];
+        $savedConfig->savedServerVars = [...$_SERVER, 'RESTORED_MARKER' => '1'];
+        $subscriber = new TestPreparationStartedSubscriber($savedConfig);
+
+        try {
+            $subscriber->notify($this->preparationStartedFor(self::class, __FUNCTION__));
+
+            static::assertNotNull($savedConfig->savedFeatureConfig);
+            static::assertArrayHasKey('RESTORED_FLAG', $savedConfig->savedFeatureConfig);
+            static::assertSame('1', $savedConfig->savedServerVars['RESTORED_MARKER']);
+        } finally {
+            $_SERVER = $originalServerVars;
+            Feature::resetRegisteredFeatures();
+            Feature::registerFeatures($originalFeatures);
+        }
+    }
+
     /**
      * @param class-string $class
      * @param non-empty-string $method
      */
     private function preparationStartedFor(string $class, string $method): PreparationStarted
     {
-        $snapshot = new Snapshot(
-            HRTime::fromSecondsAndNanoseconds(0, 0),
-            MemoryUsage::fromBytes(0),
-            MemoryUsage::fromBytes(0),
-            new GarbageCollectorStatus(0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, false, false, false, 0),
-        );
-
         return new PreparationStarted(
-            new Info(
-                $snapshot,
-                Duration::fromSecondsAndNanoseconds(0, 0),
-                MemoryUsage::fromBytes(0),
-                Duration::fromSecondsAndNanoseconds(0, 0),
-                MemoryUsage::fromBytes(0),
-            ),
+            TelemetryInfoFactory::create(),
             new TestMethod(
                 $class,
                 $method,

@@ -3,6 +3,7 @@
  */
 import { mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
+import RuleConditionService from 'src/app/service/rule-condition.service';
 
 const createCondition = jest.fn();
 const insertNodeIntoTree = jest.fn();
@@ -42,13 +43,13 @@ async function createWrapper(customProps = {}, customProvide = {}, customStubs =
                     ...customStubs,
                 },
                 provide: {
-                    conditionDataProviderService: {
+                    conditionDataProviderService: Object.assign(new RuleConditionService(), {
                         getByType: () => {
                             return {
                                 component: 'sw-condition-goods-price',
                             };
                         },
-                    },
+                    }),
                     createCondition,
                     insertNodeTree: {},
                     insertNodeIntoTree,
@@ -80,6 +81,11 @@ describe('src/app/component/rule/sw-condition-all-line-items-container', () => {
         expect(conditionTreeNode.attributes().disabled).toBe('true');
     });
 
+    /**
+     * Deleting the last child left an empty all-line-items container that broke the rule page.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10532
+     */
     it('should trigger childrenLength watcher when children length becomes 0', async () => {
         const wrapper = await createWrapper();
         const condition = { ...wrapper.props().condition };
@@ -109,6 +115,33 @@ describe('src/app/component/rule/sw-condition-all-line-items-container', () => {
         expect(insertNodeIntoTree).toHaveBeenCalled();
     });
 
+    it('should keep the app script of a condition it unwraps', async () => {
+        const wrapper = await createWrapper();
+        const condition = { ...wrapper.props().condition };
+        const appScriptCondition = { id: 'app-script-condition-id' };
+        condition.children = new EntityCollection('', 'rule_condition', Shopware.Context.api, null, [
+            {
+                type: 'scriptRule',
+                scriptId: 'script-id',
+                appScriptCondition,
+                value: null,
+            },
+        ]);
+
+        await wrapper.setProps({ condition });
+
+        expect(createCondition).toHaveBeenLastCalledWith(
+            expect.objectContaining({ type: 'scriptRule', scriptId: 'script-id', appScriptCondition }),
+            'foo',
+            undefined,
+        );
+    });
+
+    /**
+     * Deleting the last child left an empty all-line-items container that broke the rule page.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10532
+     */
     it('should remove empty wrapper when children are deleted', async () => {
         const removeNodeFromTreeUi = jest.fn((condition, node) => {
             condition.children = condition.children
@@ -186,12 +219,9 @@ describe('src/app/component/rule/sw-condition-all-line-items-container', () => {
                 }),
                 'sw-condition-type-select': true,
                 'sw-field-error': true,
-                'sw-popover': {
-                    template: `
-                            <div class="sw-popover sw-context-button__menu-popover">
-                                <slot></slot>
-                            </div>
-                        `,
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
                 'router-link': true,
             },
@@ -220,18 +250,12 @@ describe('src/app/component/rule/sw-condition-all-line-items-container', () => {
         expect(removeNodeFromTreeUi).toHaveBeenCalledTimes(2);
 
         // first call removes child from container
-        const [
-            parentCondition1,
-            condition1,
-        ] = removeNodeFromTreeUi.mock.calls[0];
+        const [parentCondition1, condition1] = removeNodeFromTreeUi.mock.calls[0];
         expect(parentCondition1.type).toBe('allLineItemsContainer');
         expect(condition1.type).toBe('cartLineItemInCategory');
 
         // second call removes empty wrapper container
-        const [
-            parentCondition2,
-            condition2,
-        ] = removeNodeFromTreeUi.mock.calls[1];
+        const [parentCondition2, condition2] = removeNodeFromTreeUi.mock.calls[1];
         expect(parentCondition2.type).toBe('andContainer');
         expect(condition2.type).toBe('allLineItemsContainer');
 

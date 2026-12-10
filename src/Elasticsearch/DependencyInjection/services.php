@@ -45,6 +45,8 @@ use Shopware\Elasticsearch\Admin\Indexer\PromotionAdminSearchIndexer;
 use Shopware\Elasticsearch\Admin\Indexer\PropertyGroupAdminSearchIndexer;
 use Shopware\Elasticsearch\Admin\Indexer\SalesChannelAdminSearchIndexer;
 use Shopware\Elasticsearch\Admin\Indexer\ShippingMethodAdminSearchIndexer;
+use Shopware\Elasticsearch\Admin\Subscriber\ProductAdminSearchChangeSetSubscriber;
+use Shopware\Elasticsearch\Admin\Subscriber\ProductInheritanceSubscriber;
 use Shopware\Elasticsearch\Admin\Subscriber\RefreshIndexSubscriber;
 use Shopware\Elasticsearch\ExplainFieldQueryBuilder;
 use Shopware\Elasticsearch\FieldQueryBuilder;
@@ -85,6 +87,7 @@ use Shopware\Elasticsearch\Framework\Indexing\IndexManager;
 use Shopware\Elasticsearch\Framework\Indexing\IndexMappingProvider;
 use Shopware\Elasticsearch\Framework\Indexing\IndexMappingUpdater;
 use Shopware\Elasticsearch\Framework\Subscriber\InvalidateExpiredCacheSubscriber;
+use Shopware\Elasticsearch\Framework\SystemInstallListener;
 use Shopware\Elasticsearch\Framework\SystemUpdateListener;
 use Shopware\Elasticsearch\NestedFieldQueryBuilder;
 use Shopware\Elasticsearch\Product\AbstractProductSearchQueryBuilder;
@@ -156,6 +159,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CriteriaParser::class),
             service('shopware.elasticsearch.logger'),
             service(SystemConfigService::class),
+            param('elasticsearch.search.term_max_words'),
+            service(ElasticsearchTokenizer::class),
         ]);
 
     $services->set(ElasticsearchIndexingUtils::class)
@@ -326,7 +331,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SearchKeywordReplacement::class . '.inner'),
             service(ElasticsearchHelper::class),
-        ]);
+        ])
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(ProductSearchBuilder::class)
         ->decorate(ProductSearchBuilderInterface::class, null, -50000)
@@ -392,6 +398,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AbstractTokenQueryBuilder::class),
             service(ElasticsearchTokenizer::class),
         ]);
+
+    // @deprecated tag:v6.8.0 Will be removed
+    $services->alias(
+        'Shopware\Elasticsearch\Product\SearchConfigLoader',
+        SearchConfigLoader::class,
+    )->deprecate('shopware/elasticsearch', '6.7.2.0', 'The "%alias_id%" service alias is deprecated and will be removed in v6.8.0. Use Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader instead.');
 
     $services->set(AbstractFieldQueryBuilder::class, FieldQueryBuilder::class)
         ->args([
@@ -539,6 +551,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ElasticsearchHelper::class),
             service(ElasticsearchRegistry::class),
             service(Client::class),
+            service(AbstractKeyValueStorage::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -574,12 +587,32 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('kernel.event_subscriber');
 
+    $services->set(ProductAdminSearchChangeSetSubscriber::class)
+        ->args([
+            service(AdminElasticsearchHelper::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(ProductInheritanceSubscriber::class)
+        ->args([
+            service(AdminSearchRegistry::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(SystemInstallListener::class)
+        ->args([
+            service(ElasticsearchIndexer::class),
+        ])
+        ->tag('kernel.event_listener');
+
     $services->set(SystemUpdateListener::class)
         ->args([
             service(AbstractKeyValueStorage::class),
             service(ElasticsearchIndexer::class),
             service('messenger.default_bus'),
             service(IndexMappingUpdater::class),
+            service('shopware.elasticsearch.logger'),
+            service(ElasticsearchRegistry::class),
         ])
         ->tag('kernel.event_listener');
 
@@ -641,6 +674,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('elasticsearch.administration.index.mapping'),
             param('kernel.environment'),
             service(ClockInterface::class),
+            param('elasticsearch.administration.indexing_batch_size'),
         ])
         ->tag('kernel.event_subscriber')
         ->tag('messenger.message_handler');
@@ -810,7 +844,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(AbstractKeyValueStorage::class),
         ])
-        ->tag('kernel.event_subscriber');
+        ->tag('kernel.event_subscriber')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(AdminElasticsearchEntitySearcher::class)
         ->decorate(EntitySearcherInterface::class, null, 500)

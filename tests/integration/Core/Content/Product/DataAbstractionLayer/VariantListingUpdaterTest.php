@@ -32,6 +32,45 @@ class VariantListingUpdaterTest extends TestCase
         $this->updater = new VariantListingUpdater($this->connection);
     }
 
+    public function testBatchUpdateDisplaysStandaloneProductsAndGroupsSimpleVariants(): void
+    {
+        $version = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+        $ids = [];
+        $expected = [];
+        for ($index = 0; $index < 501; ++$index) {
+            $standalone = Uuid::randomHex();
+            $parent = Uuid::randomHex();
+            $variant = Uuid::randomHex();
+            $ids[] = $standalone;
+            $ids[] = $parent;
+            foreach ([$standalone, $parent, $variant] as $id) {
+                $this->connection->insert('product', [
+                    'id' => Uuid::fromHexToBytes($id),
+                    'version_id' => $version,
+                    'product_number' => $id,
+                    'stock' => 1,
+                    'parent_id' => $id === $variant ? Uuid::fromHexToBytes($parent) : null,
+                    'parent_version_id' => $id === $variant ? $version : null,
+                    'display_group' => 'stale',
+                ]);
+            }
+            $expected[$standalone] = hash('sha256', strtoupper($standalone));
+            $expected[$parent] = null;
+            $expected[$variant] = hash('sha256', strtoupper($parent));
+        }
+
+        $this->updater->update($ids, Context::createDefaultContext());
+
+        $actual = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(id)), display_group FROM product WHERE id IN (:ids) AND version_id = :version',
+            ['ids' => Uuid::fromHexToBytesList(array_keys($expected)), 'version' => $version],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+        ksort($expected);
+        ksort($actual);
+        static::assertSame($expected, $actual);
+    }
+
     public function testUpdateAppliesSha256DisplayGroupForListingGroupConfiguration(): void
     {
         $liveVersion = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
@@ -191,6 +230,71 @@ class VariantListingUpdaterTest extends TestCase
             [$variantAId, $variantBId, $parentId],
             [$optionRedBytes, $optionGreenBytes],
             $groupBytes
+        );
+    }
+
+    public function testUpdateRepairsSingleVariantWhoseDisplayGroupWasLost(): void
+    {
+        $liveVersion = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+
+        $parentId = Uuid::randomBytes();
+        $parentHex = strtolower(bin2hex($parentId));
+        $expected = hash('sha256', strtoupper($parentHex));
+
+        $variantIds = [Uuid::randomBytes(), Uuid::randomBytes(), Uuid::randomBytes()];
+
+        // no configuratorGroupConfig, so all variants share the parent based display group
+        $this->connection->insert('product', [
+            'id' => $parentId,
+            'version_id' => $liveVersion,
+            'product_number' => 'vl-repair-parent',
+            'stock' => 10,
+            'variant_listing_config' => json_encode([
+                'displayParent' => null,
+                'mainVariantId' => null,
+                'configuratorGroupConfig' => [],
+            ], \JSON_THROW_ON_ERROR),
+            'display_group' => null,
+        ]);
+
+        foreach ($variantIds as $index => $variantId) {
+            $this->connection->insert('product', [
+                'id' => $variantId,
+                'version_id' => $liveVersion,
+                'parent_id' => $parentId,
+                'parent_version_id' => $liveVersion,
+                'product_number' => 'vl-repair-variant-' . $index,
+                'stock' => 10,
+                'display_group' => null,
+            ]);
+        }
+
+        $this->updater->update([$parentHex], Context::createDefaultContext());
+
+        // one variant loses its display group, e.g. because it was created after the last indexing run
+        $brokenId = $variantIds[0];
+        $this->connection->executeStatement(
+            'UPDATE product SET display_group = NULL WHERE id = :id AND version_id = :version',
+            ['id' => $brokenId, 'version' => $liveVersion]
+        );
+
+        $this->updater->update([$parentHex], Context::createDefaultContext());
+
+        $displayGroups = $this->connection->fetchAllKeyValue(
+            'SELECT product_number, display_group FROM product WHERE id IN (:ids) AND version_id = :version',
+            ['ids' => $variantIds, 'version' => $liveVersion],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        static::assertSame(
+            ['vl-repair-variant-0' => $expected, 'vl-repair-variant-1' => $expected, 'vl-repair-variant-2' => $expected],
+            $displayGroups
+        );
+
+        $this->connection->executeStatement(
+            'DELETE FROM product WHERE id IN (:ids)',
+            ['ids' => [...$variantIds, $parentId]],
+            ['ids' => ArrayParameterType::BINARY]
         );
     }
 

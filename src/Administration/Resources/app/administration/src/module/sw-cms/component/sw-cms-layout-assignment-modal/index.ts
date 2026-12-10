@@ -6,6 +6,7 @@ import './sw-cms-layout-assignment-modal.scss';
 
 const { cloneDeep } = Shopware.Utils.object;
 const { Criteria } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 /**
  * @private
@@ -23,9 +24,7 @@ export default Shopware.Component.wrapComponentConfig({
 
     emits: ['modal-close'],
 
-    mixins: [
-        Shopware.Mixin.getByName('notification'),
-    ],
+    mixins: [Shopware.Mixin.getByName('notification')],
 
     props: {
         page: {
@@ -77,14 +76,14 @@ export default Shopware.Component.wrapComponentConfig({
                 disabled?: boolean;
             }> = [];
 
-            if (this.page.type === 'page' || this.page.type === 'landingpage') {
+            if (this.page.type === CMS.PAGE_TYPES.SHOP || this.page.type === CMS.PAGE_TYPES.LANDING) {
                 tabs.push({
                     label: this.$t('sw-cms.components.cmsLayoutAssignmentModal.tabCategories'),
                     name: 'categories',
                 });
             }
 
-            if (this.page.type === 'page') {
+            if (this.page.type === CMS.PAGE_TYPES.SHOP) {
                 tabs.push({
                     label: this.$t('sw-cms.components.cmsLayoutAssignmentModal.tabShopPages'),
                     name: 'shop_pages',
@@ -92,11 +91,10 @@ export default Shopware.Component.wrapComponentConfig({
                 });
             }
 
-            if (this.page.type === 'landingpage') {
+            if (this.page.type === CMS.PAGE_TYPES.LANDING) {
                 tabs.push({
                     label: this.$t('sw-cms.components.cmsLayoutAssignmentModal.tabLandingPages'),
                     name: 'landing_pages',
-                    disabled: !this.acl.can('system.system_config'),
                 });
             }
 
@@ -173,10 +171,16 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isProductDetailPage() {
-            return this.page.type === 'product_detail';
+            return this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL;
         },
 
+        /** @deprecated tag:v6.8.0 - Will be removed, use Shopware.Filter.getByName('asset') instead. */
         assetFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                "sw-cms-layout-assignment-modal.assetFilter is deprecated. Use Shopware.Filter.getByName('asset') instead.",
+            );
+
             return Shopware.Filter.getByName('asset');
         },
 
@@ -253,7 +257,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         saveShopPages() {
-            if (this.page.type !== 'page' || !this.acl.can('system.system_config')) {
+            if (this.page.type !== CMS.PAGE_TYPES.SHOP || !this.acl.can('system.system_config')) {
                 return Promise.resolve();
             }
 
@@ -300,7 +304,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         loadSystemConfig() {
-            if (this.page.type !== 'page' || !this.acl.can('system.system_config')) {
+            if (this.page.type !== CMS.PAGE_TYPES.SHOP || !this.acl.can('system.system_config')) {
                 return false;
             }
 
@@ -329,7 +333,9 @@ export default Shopware.Component.wrapComponentConfig({
                         this.selectedShopPages[this.shopPageSalesChannelId!] = pages;
                     } else this.selectedShopPages[this.shopPageSalesChannelId!] = null;
 
-                    this.previousShopPages = cloneDeep(this.selectedShopPages);
+                    // Only set the baseline of the loaded scope, changes in other scopes must still be saved
+                    const loadedSalesChannelId = this.shopPageSalesChannelId as string;
+                    this.previousShopPages[loadedSalesChannelId] = cloneDeep(this.selectedShopPages[loadedSalesChannelId]);
                 })
                 .catch(() => {
                     this.createNotificationError({
@@ -507,7 +513,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         discardShopPageChanges() {
-            if (this.page.type !== 'page') {
+            if (this.page.type !== CMS.PAGE_TYPES.SHOP) {
                 return;
             }
 

@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
  * @sw-package inventory
  */
 
-async function createWrapper({ featureActive = false } = {}) {
+async function createWrapper() {
     return mount(
         await wrapTestComponent('sw-settings-tag-detail-modal', {
             sync: true,
@@ -26,9 +26,6 @@ async function createWrapper({ featureActive = false } = {}) {
                     },
                     syncService: {
                         sync: jest.fn(),
-                    },
-                    feature: {
-                        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
                     },
                     acl: {
                         can: () => {
@@ -73,15 +70,16 @@ async function createWrapper({ featureActive = false } = {}) {
 }
 
 describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => {
-    it('should render the deprecated tabs when the major feature flag is inactive', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-tabs branch.
+    it.deprecated('v6.8.0.0')('should render the deprecated tabs', async () => {
         const wrapper = await createWrapper();
 
         expect(wrapper.find('.sw-tabs').exists()).toBe(true);
         expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
     });
 
-    it('should render meteor tabs with the expected item API when the major feature flag is active', async () => {
-        const wrapper = await createWrapper({ featureActive: true });
+    it.activeFeatureFlags(['v6.8.0.0'])('should render meteor tabs with the expected item API', async () => {
+        const wrapper = await createWrapper();
 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
@@ -100,11 +98,11 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => 
         expect(wrapper.find('.sw-tabs').exists()).toBe(false);
     });
 
-    it('should switch active content when meteor tabs emit a new active item', async () => {
-        const wrapper = await createWrapper({ featureActive: true });
+    it.activeFeatureFlags(['v6.8.0.0'])('should switch active content when meteor tabs emit a new active item', async () => {
+        const wrapper = await createWrapper();
 
         await wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'assignments');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.initialTab).toBe('assignments');
         expect(wrapper.find('sw-settings-tag-detail-assignments-stub').exists()).toBe(true);
@@ -113,7 +111,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => 
 
     it('should set tag, to be added and to be deleted on create', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.tag).not.toBeNull();
 
@@ -135,7 +133,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => 
 
     it('should emit event on save', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.setData({
             assignmentsToBeDeleted: {
@@ -154,7 +152,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => 
 
     it('should emit event on cancel', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.onCancel();
 
@@ -164,7 +162,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => 
 
     it('should increase and decrease counts from to be added and to be deleted', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.setProps({
             counts: { products: 7 },
@@ -188,7 +186,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => 
 
     it('should add and remove assignments', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.setData({
             assignmentsToBeDeleted: {

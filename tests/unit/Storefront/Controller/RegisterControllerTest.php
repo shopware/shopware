@@ -3,8 +3,10 @@
 namespace Shopware\Tests\Unit\Storefront\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
@@ -18,10 +20,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\Controller\RegisterController;
 use Shopware\Storefront\Framework\AffiliateTracking\AffiliateTrackingListener;
+use Shopware\Storefront\Framework\Guard\DoubleSubmitGuard;
 use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Page\Account\CustomerGroupRegistration\CustomerGroupRegistrationPage;
 use Shopware\Storefront\Page\Account\CustomerGroupRegistration\CustomerGroupRegistrationPageLoadedHook;
@@ -34,11 +38,15 @@ use Shopware\Storefront\Page\Checkout\Register\CheckoutRegisterPageLoadedHook;
 use Shopware\Storefront\Page\Checkout\Register\CheckoutRegisterPageLoader;
 use Shopware\Storefront\Pagelet\Footer\FooterPageletLoaderInterface;
 use Shopware\Storefront\Pagelet\Header\HeaderPageletLoaderInterface;
+use Shopware\Tests\Unit\Storefront\Controller\Stub\RegisterControllerStub;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Validator\Constraints\EqualTo;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -50,7 +58,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
 #[CoversClass(RegisterController::class)]
 class RegisterControllerTest extends TestCase
 {
-    private RegisterControllerTestClass $controller;
+    private RegisterControllerStub $controller;
 
     private AccountLoginPageLoader&Stub $accountLoginPageLoader;
 
@@ -94,12 +102,12 @@ class RegisterControllerTest extends TestCase
 
         $controller->accountRegisterPage($request, $dataBag, $context);
 
-        static::assertSame($page, $controller->renderStorefrontParameters['page']);
-        static::assertSame($dataBag, $controller->renderStorefrontParameters['data']);
-        static::assertSame('frontend.account.home.page', $controller->renderStorefrontParameters['redirectTo'] ?? '');
-        static::assertSame('[]', $controller->renderStorefrontParameters['redirectParameters'] ?? '');
-        static::assertSame('frontend.account.register.page', $controller->renderStorefrontParameters['errorRoute'] ?? '');
-        static::assertInstanceOf(AccountRegisterPageLoadedHook::class, $controller->calledHook);
+        static::assertSame($page, $controller->recorder()->renderStorefrontParameters['page']);
+        static::assertSame($dataBag, $controller->recorder()->renderStorefrontParameters['data']);
+        static::assertSame('frontend.account.home.page', $controller->recorder()->renderStorefrontParameters['redirectTo'] ?? '');
+        static::assertSame('[]', $controller->recorder()->renderStorefrontParameters['redirectParameters'] ?? '');
+        static::assertSame('frontend.account.register.page', $controller->recorder()->renderStorefrontParameters['errorRoute'] ?? '');
+        static::assertInstanceOf(AccountRegisterPageLoadedHook::class, $controller->recorder()->calledHook);
     }
 
     public function testCheckoutRegister(): void
@@ -129,12 +137,12 @@ class RegisterControllerTest extends TestCase
 
         $controller->checkoutRegisterPage($request, $dataBag, $context);
 
-        static::assertSame($page, $controller->renderStorefrontParameters['page']);
-        static::assertSame($dataBag, $controller->renderStorefrontParameters['data']);
-        static::assertSame('frontend.checkout.confirm.page', $controller->renderStorefrontParameters['redirectTo'] ?? '');
-        static::assertSame('frontend.checkout.register.page', $controller->renderStorefrontParameters['errorRoute'] ?? '');
-        static::assertFalse($controller->renderStorefrontParameters['loginError'] ?? null);
-        static::assertInstanceOf(CheckoutRegisterPageLoadedHook::class, $controller->calledHook);
+        static::assertSame($page, $controller->recorder()->renderStorefrontParameters['page']);
+        static::assertSame($dataBag, $controller->recorder()->renderStorefrontParameters['data']);
+        static::assertSame('frontend.checkout.confirm.page', $controller->recorder()->renderStorefrontParameters['redirectTo'] ?? '');
+        static::assertSame('frontend.checkout.register.page', $controller->recorder()->renderStorefrontParameters['errorRoute'] ?? '');
+        static::assertFalse($controller->recorder()->renderStorefrontParameters['loginError'] ?? null);
+        static::assertInstanceOf(CheckoutRegisterPageLoadedHook::class, $controller->recorder()->calledHook);
     }
 
     public function testCheckoutRegisterForwardsLoginError(): void
@@ -160,8 +168,115 @@ class RegisterControllerTest extends TestCase
 
         $controller->checkoutRegisterPage($request, $dataBag, $context);
 
-        static::assertTrue($controller->renderStorefrontParameters['loginError'] ?? null);
-        static::assertSame(5, $controller->renderStorefrontParameters['waitTime'] ?? null);
+        static::assertTrue($controller->recorder()->renderStorefrontParameters['loginError'] ?? null);
+        static::assertSame(5, $controller->recorder()->renderStorefrontParameters['waitTime'] ?? null);
+    }
+
+    /**
+     * @param array<string, string>|string $redirectParameters
+     */
+    #[DataProvider('checkoutRegisterRedirectParametersProvider')]
+    public function testCheckoutRegisterPassesRedirectParametersToTemplate(array|string $redirectParameters): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->assign(['customer' => null]);
+        $request = new Request(query: [
+            'redirectTo' => 'frontend.checkout.finish.page',
+            'redirectParameters' => $redirectParameters,
+        ]);
+        $cart = new Cart(Uuid::randomHex());
+        $cart->add(new LineItem('test', 'test'));
+
+        $cartService = static::createStub(CartService::class);
+        $cartService->method('getCart')->willReturn($cart);
+
+        $controller = $this->createController(cartService: $cartService);
+
+        $controller->checkoutRegisterPage($request, new RequestDataBag(), $context);
+
+        static::assertSame('frontend.checkout.finish.page', $controller->recorder()->renderStorefrontParameters['redirectTo'] ?? null);
+        static::assertSame('{"orderId":"order-id"}', $controller->recorder()->renderStorefrontParameters['redirectParameters'] ?? null);
+    }
+
+    public static function checkoutRegisterRedirectParametersProvider(): \Generator
+    {
+        yield 'preserve JSON from the query' => ['{"orderId":"order-id"}'];
+        yield 'encode an array from the query as JSON' => [['orderId' => 'order-id']];
+    }
+
+    public function testCheckoutRegisterRedirectsLoggedInCustomerWithRedirectParameters(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $request = new Request(query: [
+            'redirectTo' => 'frontend.checkout.finish.page',
+            'redirectParameters' => '{"orderId":"order-id"}',
+        ]);
+
+        $controller = $this->createController();
+
+        $controller->checkoutRegisterPage($request, new RequestDataBag(), $context);
+
+        static::assertSame(
+            [['parameters' => ['orderId' => 'order-id'], 'status' => Response::HTTP_FOUND]],
+            $controller->recorder()->redirected['frontend.checkout.finish.page'] ?? null
+        );
+    }
+
+    /**
+     * @param \Closure(RegisterControllerStub, Request, SalesChannelContext): void $loadPage
+     */
+    #[DataProvider('registerPageProvider')]
+    public function testRegisterPageKeepsRedirectTargetOfForwardedRequest(\Closure $loadPage): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->assign(['customer' => null]);
+
+        // A failed login or registration forwards with the submitted form data in the request body
+        $request = new Request(request: [
+            'redirectTo' => 'frontend.checkout.finish.page',
+            'redirectParameters' => '{"orderId":"order-id"}',
+        ]);
+
+        $cart = new Cart(Uuid::randomHex());
+        $cart->add(new LineItem('test', 'test'));
+        $cartService = static::createStub(CartService::class);
+        $cartService->method('getCart')->willReturn($cart);
+
+        $customerGroupPage = new CustomerGroupRegistrationPage();
+        $customerGroupPage->setGroup(new CustomerGroupEntity());
+        $customerGroupRegistrationPageLoader = static::createStub(CustomerGroupRegistrationPageLoader::class);
+        $customerGroupRegistrationPageLoader->method('load')->willReturn($customerGroupPage);
+
+        $controller = $this->createController(
+            cartService: $cartService,
+            customerGroupRegistrationPageLoader: $customerGroupRegistrationPageLoader,
+        );
+
+        $loadPage($controller, $request, $context);
+
+        static::assertSame('frontend.checkout.finish.page', $controller->recorder()->renderStorefrontParameters['redirectTo'] ?? null);
+        static::assertSame('{"orderId":"order-id"}', $controller->recorder()->renderStorefrontParameters['redirectParameters'] ?? null);
+    }
+
+    public static function registerPageProvider(): \Generator
+    {
+        yield 'account register page' => [
+            static function (RegisterControllerStub $controller, Request $request, SalesChannelContext $context): void {
+                $controller->accountRegisterPage($request, new RequestDataBag(), $context);
+            },
+        ];
+
+        yield 'customer group registration page' => [
+            static function (RegisterControllerStub $controller, Request $request, SalesChannelContext $context): void {
+                $controller->customerGroupRegistration(Uuid::randomHex(), $request, new RequestDataBag(), $context);
+            },
+        ];
+
+        yield 'checkout register page' => [
+            static function (RegisterControllerStub $controller, Request $request, SalesChannelContext $context): void {
+                $controller->checkoutRegisterPage($request, new RequestDataBag(), $context);
+            },
+        ];
     }
 
     public function testCustomerGroupRegistration(): void
@@ -184,12 +299,12 @@ class RegisterControllerTest extends TestCase
 
         $controller->customerGroupRegistration($customerGroupId, $request, $dataBag, $context);
 
-        static::assertSame($page, $controller->renderStorefrontParameters['page']);
-        static::assertSame($dataBag, $controller->renderStorefrontParameters['data']);
-        static::assertSame('frontend.account.home.page', $controller->renderStorefrontParameters['redirectTo'] ?? '');
-        static::assertSame('frontend.account.customer-group-registration.page', $controller->renderStorefrontParameters['errorRoute'] ?? '');
-        static::assertSame(json_encode(['customerGroupId' => $customerGroupId], \JSON_THROW_ON_ERROR), $controller->renderStorefrontParameters['errorParameters'] ?? '');
-        static::assertInstanceOf(CustomerGroupRegistrationPageLoadedHook::class, $controller->calledHook);
+        static::assertSame($page, $controller->recorder()->renderStorefrontParameters['page']);
+        static::assertSame($dataBag, $controller->recorder()->renderStorefrontParameters['data']);
+        static::assertSame('frontend.account.home.page', $controller->recorder()->renderStorefrontParameters['redirectTo'] ?? '');
+        static::assertSame('frontend.account.customer-group-registration.page', $controller->recorder()->renderStorefrontParameters['errorRoute'] ?? '');
+        static::assertSame(json_encode(['customerGroupId' => $customerGroupId], \JSON_THROW_ON_ERROR), $controller->recorder()->renderStorefrontParameters['errorParameters'] ?? '');
+        static::assertInstanceOf(CustomerGroupRegistrationPageLoadedHook::class, $controller->recorder()->calledHook);
     }
 
     public function testRegisterSuccess(): void
@@ -260,7 +375,7 @@ class RegisterControllerTest extends TestCase
 
         $response = $controller->register($request, $dataBag, $context);
 
-        static::assertSame(['success' => ['account.optInRegistrationAlert']], $controller->flashBag);
+        static::assertSame(['success' => ['account.optInRegistrationAlert']], $controller->recorder()->flashBag);
         static::assertInstanceOf(RedirectResponse::class, $response);
         static::assertSame('frontend.account.register.page', $response->getTargetUrl());
         static::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
@@ -286,7 +401,7 @@ class RegisterControllerTest extends TestCase
 
         $response = $controller->register($request, $dataBag, $context);
 
-        static::assertSame(['success' => ['account.optInGuestAlert']], $controller->flashBag);
+        static::assertSame(['success' => ['account.optInGuestAlert']], $controller->recorder()->flashBag);
         static::assertInstanceOf(RedirectResponse::class, $response);
         static::assertSame('frontend.account.register.page', $response->getTargetUrl());
         static::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
@@ -379,12 +494,18 @@ class RegisterControllerTest extends TestCase
         ?CartService $cartService = null,
         ?CheckoutRegisterPageLoader $checkoutRegisterPageLoader = null,
         ?CustomerGroupRegistrationPageLoader $customerGroupRegistrationPageLoader = null,
-    ): RegisterControllerTestClass {
+    ): RegisterControllerStub {
         $registerConfirmRoute = static::createStub(RegisterConfirmRoute::class);
         $customerRepository = static::createStub(EntityRepository::class);
         $domainRepository = static::createStub(EntityRepository::class);
 
-        return new RegisterControllerTestClass(
+        $doubleSubmitGuard = new DoubleSubmitGuard(
+            new LockFactory(new InMemoryStore()),
+            new ArrayAdapter(),
+            new NullLogger(),
+        );
+
+        return new RegisterControllerStub(
             $accountLoginPageLoader ?? $this->accountLoginPageLoader,
             $registerRoute ?? $this->registerRoute,
             $registerConfirmRoute,
@@ -396,6 +517,7 @@ class RegisterControllerTest extends TestCase
             $domainRepository,
             static::createStub(HeaderPageletLoaderInterface::class),
             static::createStub(FooterPageletLoaderInterface::class),
+            $doubleSubmitGuard,
         );
     }
 
@@ -407,12 +529,4 @@ class RegisterControllerTest extends TestCase
 
         return $request;
     }
-}
-
-/**
- * @internal
- */
-class RegisterControllerTestClass extends RegisterController
-{
-    use StorefrontControllerMockTrait;
 }

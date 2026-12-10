@@ -92,6 +92,11 @@ export default function createRouter(Router, View, moduleFactory, LoginService) 
                 return true;
             }
 
+            const ssoPreviousRoute = consumeSsoPreviousRoute(loggedIn);
+            if (ssoPreviousRoute && ssoPreviousRoute !== to.fullPath) {
+                return ssoPreviousRoute;
+            }
+
             // The login route will be called and the user is not logged in, let him see the login.
             if (
                 !loggedIn &&
@@ -148,6 +153,32 @@ export default function createRouter(Router, View, moduleFactory, LoginService) 
         });
 
         return router;
+    }
+
+    /**
+     * The SSO login always returns to the plain Administration URL. Returns the route which was
+     * requested before the SSO forwarding, so the user continues there instead of the dashboard.
+     *
+     * @param {boolean} loggedIn
+     * @returns {string|null}
+     */
+    function consumeSsoPreviousRoute(loggedIn) {
+        if (!loggedIn || !sessionStorage.getItem('sw-sso-restore-previous-route')) {
+            return null;
+        }
+
+        sessionStorage.removeItem('sw-sso-restore-previous-route');
+
+        let previousRoute = null;
+        try {
+            previousRoute = JSON.parse(sessionStorage.getItem('sw-admin-previous-route'));
+        } catch {
+            return null;
+        } finally {
+            sessionStorage.removeItem('sw-admin-previous-route');
+        }
+
+        return typeof previousRoute?.fullPath === 'string' ? previousRoute.fullPath : null;
     }
 
     function addModuleInfoToTarget(to) {
@@ -249,17 +280,18 @@ export default function createRouter(Router, View, moduleFactory, LoginService) 
 
         core.map((route) => {
             if (route.root === true) {
-                route.children = moduleNormalRoutes;
+                // Keep children defined on the root route itself, e.g. the catch-all route for unknown URLs.
+                // The login-only boot has no module routes, so the catch-all would match every Administration URL there.
+                route.children = LoginService.isLoggedIn()
+                    ? [...moduleNormalRoutes, ...(route.children ?? [])]
+                    : moduleNormalRoutes;
             }
 
             return route;
         });
 
         // Merge the module core routes with the routes from the routes file
-        core = [
-            ...core,
-            ...moduleRootRoutes,
-        ];
+        core = [...core, ...moduleRootRoutes];
         return core;
     }
 
@@ -324,6 +356,7 @@ export default function createRouter(Router, View, moduleFactory, LoginService) 
 
         if (typeof route.component === 'string') {
             route.component = getViewComponent(route.component);
+            route = iterateChildRoutes(route);
         }
 
         return route;
@@ -373,24 +406,45 @@ export default function createRouter(Router, View, moduleFactory, LoginService) 
     }
 
     function setModuleFavicon(routeDestination, assetsPath) {
-        const moduleInfo = getModuleInfo(routeDestination);
-        if (!moduleInfo) {
-            return false;
-        }
-        const favicon = moduleInfo.manifest.favicon || null;
         const favRef = document.getElementById('dynamic-favicon');
+        const moduleInfo = getModuleInfo(routeDestination);
 
-        favRef.rel = 'shortcut icon';
-
-        const faviconSrc = moduleInfo.manifest.faviconSrc || 'administration';
-        if (assetsPath.length !== 0) {
-            assetsPath = `${assetsPath}${faviconSrc}/`;
+        // A plugin may override the `administration_favicons` block without the link element.
+        if (!favRef) {
+            return !!moduleInfo;
         }
 
-        favRef.href = favicon
-            ? `${assetsPath}administration/static/img/favicon/modules/${favicon}`
-            : `${assetsPath}administration/static/img/favicon/favicon-32x32.png`;
+        const favicon = moduleInfo?.manifest.favicon;
+        // The logo always ships with the Administration, only module icons may live in a plugin bundle.
+        const bundle = (favicon && moduleInfo.manifest.faviconSrc) || 'administration';
+        const file = favicon ? `modules/${favicon}` : 'favicon.svg';
+        // Plugin modules may still ship PNG favicons.
+        const isSvg = file.toLowerCase().endsWith('.svg');
 
-        return true;
+        const attributes = {
+            rel: 'icon',
+            type: isSvg ? 'image/svg+xml' : 'image/png',
+            // Only our own SVG's size is known; a plugin PNG can be any size, so claim nothing.
+            sizes: isSvg ? 'any' : null,
+            // `administration` twice is intended: <assetsPath><bundle>/ is the bundle's public mount,
+            // `administration/static/…` its build output directory inside that bundle.
+            href: `${assetsPath}${bundle}/administration/static/img/favicon/${file}`,
+        };
+
+        // Writing an unchanged attribute makes the browser drop the icon and flash the default one.
+        Object.entries(attributes).forEach(([name, value]) => {
+            if (value === null) {
+                if (favRef.hasAttribute(name)) {
+                    favRef.removeAttribute(name);
+                }
+                return;
+            }
+
+            if (favRef.getAttribute(name) !== value) {
+                favRef.setAttribute(name, value);
+            }
+        });
+
+        return !!moduleInfo;
     }
 }

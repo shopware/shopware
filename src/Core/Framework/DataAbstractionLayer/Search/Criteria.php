@@ -7,10 +7,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaI
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SingleFieldFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\StateAwareTrait;
 use Shopware\Core\Framework\Struct\Struct;
@@ -30,7 +32,15 @@ class Criteria extends Struct implements \Stringable
 
     final public const STATE_DISABLE_SEARCH_INFO = 'disableSearchInfo';
 
+    /**
+     * Score ranked grouping is applied to every grouped score query, this state has no effect anymore.
+     */
     final public const STATE_SCORE_RANKED_GROUPING = 'scoreRankedGrouping';
+
+    /**
+     * Each group is positioned by and represented by its first entity in sorting order.
+     */
+    final public const STATE_SORTING_RANKED_GROUPING = 'sortingRankedGrouping';
 
     final public const SCORE_FIELD = '_score';
 
@@ -208,11 +218,29 @@ class Criteria extends Struct implements \Stringable
     }
 
     /**
+     * @deprecated tag:v6.9.0 - Will be removed. Use hasFilter(EqualsFilter::class, $field) instead.
+     *
      * @param string $field
      */
     public function hasEqualsFilter($field): bool
     {
-        return array_filter($this->filters, static fn (Filter $filter) /* EqualsFilter $filter */ => $filter instanceof EqualsFilter && $filter->getField() === $field) !== [];
+        Feature::triggerDeprecationOrThrow('v6.9.0.0', Feature::deprecatedMethodMessage(self::class, __FUNCTION__, 'v6.9.0.0', 'hasFilter()'), silentUntil: 'v6.8.0.0');
+
+        return $this->hasFilter(EqualsFilter::class, $field);
+    }
+
+    /**
+     * @param class-string<SingleFieldFilter> $filterClass
+     */
+    public function hasFilter(string $filterClass, string $field): bool
+    {
+        foreach ($this->filters as $filter) {
+            if ($filter instanceof $filterClass && $filter->getField() === $field) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

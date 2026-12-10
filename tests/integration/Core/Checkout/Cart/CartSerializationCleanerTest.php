@@ -21,10 +21,10 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\EventDispatcherBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\System\Country\CountryEntity;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -33,7 +33,6 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 #[Package('checkout')]
 class CartSerializationCleanerTest extends TestCase
 {
-    use EventDispatcherBehaviour;
     use KernelTestBehaviour;
 
     /**
@@ -48,7 +47,7 @@ class CartSerializationCleanerTest extends TestCase
         $listener = $this->createMock(CallableClass::class);
         $listener->expects($this->once())->method('__invoke');
 
-        $this->addEventListener($dispatcher, CartBeforeSerializationEvent::class, $listener);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(CartBeforeSerializationEvent::class, $listener);
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('fetchFirstColumn')->willReturn($allowed);
@@ -74,7 +73,7 @@ class CartSerializationCleanerTest extends TestCase
     #[DataProvider('cleanupCoversProvider')]
     public function testLineItemCovers(Cart $cart, ?MediaEntity $expectedCover): void
     {
-        $dispatcher = $this->createMock(EventDispatcher::class);
+        $dispatcher = static::createStub(EventDispatcher::class);
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('fetchFirstColumn');
 
@@ -121,8 +120,8 @@ class CartSerializationCleanerTest extends TestCase
     public static function cleanupCoversProvider(): \Generator
     {
         yield 'Test cover thumbnailRo cleanup' => [
-            self::coverCart('foo', 'test'),
-            self::coverItem('foo', '')->getCover(),
+            self::coverCart('foo', [['width' => 200]]),
+            self::coverItem('foo', null)->getCover(),
         ];
 
         yield 'Test cover thumbnailRo cleanup without ro data' => [
@@ -152,7 +151,10 @@ class CartSerializationCleanerTest extends TestCase
         return $item;
     }
 
-    private static function coverItem(string $id, ?string $thumbnailString, bool $skipCover = false): LineItem
+    /**
+     * @param list<array<string, mixed>>|null $thumbnailRows
+     */
+    private static function coverItem(string $id, ?array $thumbnailRows, bool $skipCover = false): LineItem
     {
         $item = new LineItem($id, 'foo');
         $childItem = new LineItem($id . 'child', 'foo');
@@ -164,15 +166,15 @@ class CartSerializationCleanerTest extends TestCase
         }
 
         $cover = new MediaEntity();
-        if ($thumbnailString !== null) {
-            $cover->setThumbnailsRo($thumbnailString);
+        if ($thumbnailRows !== null) {
+            $cover->setThumbnailsRo($thumbnailRows);
         }
 
         $item->setCover($cover);
 
         $coverChild = new MediaEntity();
-        if ($thumbnailString !== null) {
-            $coverChild->setThumbnailsRo($thumbnailString);
+        if ($thumbnailRows !== null) {
+            $coverChild->setThumbnailsRo($thumbnailRows);
         }
 
         $childItem->setCover($cover);
@@ -191,10 +193,13 @@ class CartSerializationCleanerTest extends TestCase
         return $cart;
     }
 
-    private static function coverCart(string $id, ?string $thumbnailString, bool $skipCover = false): Cart
+    /**
+     * @param list<array<string, mixed>>|null $thumbnailRows
+     */
+    private static function coverCart(string $id, ?array $thumbnailRows, bool $skipCover = false): Cart
     {
-        $cart = (new Cart('test'))->add(self::coverItem($id, $thumbnailString, $skipCover));
-        $cart->addDeliveries(self::itemDelivery(self::coverItem($id, $thumbnailString, $skipCover)));
+        $cart = (new Cart('test'))->add(self::coverItem($id, $thumbnailRows, $skipCover));
+        $cart->addDeliveries(self::itemDelivery(self::coverItem($id, $thumbnailRows, $skipCover)));
 
         return $cart;
     }
@@ -216,7 +221,8 @@ class CartSerializationCleanerTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(1.0, 1.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(1.0, 1.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         return new DeliveryCollection([$delivery]);

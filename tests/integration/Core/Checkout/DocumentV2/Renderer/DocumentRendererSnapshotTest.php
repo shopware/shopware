@@ -339,6 +339,7 @@ class DocumentRendererSnapshotTest extends TestCase
             DocumentType::CANCELLATION_INVOICE => [CancellationInvoiceDataProvider::KEY => $this->buildCancellationInvoiceRenderData($order)],
             DocumentType::CREDIT_NOTE => [CreditNoteDataProvider::KEY => $this->buildCreditNoteRenderData($order)],
             DocumentType::DELIVERY_NOTE => [DeliveryNoteDataProvider::KEY => $this->buildDeliveryNoteRenderData()],
+            default => throw new \LogicException(\sprintf('The document type "%s" has no render data in this test.', $documentType->value)),
         };
 
         return $data;
@@ -457,7 +458,7 @@ class DocumentRendererSnapshotTest extends TestCase
         $cfg = $this->getDemoInvoiceLegacyConfig();
 
         $lineItems = LineItemView::listFromOrder($order);
-        $allowanceCharges = AllowanceChargeView::listFromOrder($order);
+        $allowanceCharges = AllowanceChargeView::listFromOrder($order, $lineItems);
 
         return new InvoiceRenderData(
             typeCode: TypeCode::INVOICE,

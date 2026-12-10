@@ -12,27 +12,14 @@ import pluginVue from 'eslint-plugin-vue';
 import tseslint from 'typescript-eslint';
 import swDeprecationRules from 'eslint-plugin-sw-deprecation-rules';
 import swPluginRules from 'eslint-plugin-plugin-rules';
-import { legacyTwigConfig, defaultTwigFiles } from './legacy-twig.mjs';
+import swCoreRules from 'eslint-plugin-sw-core-rules';
+import { legacyTwigConfig, defaultTwigFiles, resolveVueParser } from './legacy-twig.mjs';
 
-const javascriptFilePatterns = [
-    '**/*.js',
-    '**/*.mjs',
-    '**/*.cjs',
-];
-const typescriptFilePatterns = [
-    '**/*.ts',
-    '**/*.tsx',
-];
+const javascriptFilePatterns = ['**/*.js', '**/*.mjs', '**/*.cjs'];
+const typescriptFilePatterns = ['**/*.ts', '**/*.tsx'];
 const vueFilePatterns = ['**/*.vue'];
-const specFilePatterns = [
-    '**/*.spec.ts',
-    '**/*.spec.tsx',
-    '**/*.spec.js',
-];
-const templateFilePatterns = [
-    ...vueFilePatterns,
-    ...defaultTwigFiles,
-];
+const specFilePatterns = ['**/*.spec.ts', '**/*.spec.tsx', '**/*.spec.js'];
+const templateFilePatterns = [...vueFilePatterns, ...defaultTwigFiles];
 /** Extensions consume the Administration through the global Shopware object, never through its sources. */
 const NO_ADMIN_INTERNALS_RULE = [
     'error',
@@ -51,8 +38,7 @@ const NO_ADMIN_INTERNALS_RULE = [
     },
 ];
 const typedRules = Object.assign({}, ...tseslint.configs.recommendedTypeChecked.map((config) => config.rules ?? {}));
-const vueParserSetup = pluginVue.configs['flat/recommended'].find((config) => config.name === 'vue/base/setup-for-vue');
-const vueParser = vueParserSetup.languageOptions.parser;
+const vueParser = resolveVueParser();
 
 /**
  * Creates the shared flat config for Administration extensions.
@@ -67,8 +53,11 @@ const vueParser = vueParserSetup.languageOptions.parser;
  * - `legacyTwig`: lint `.html.twig` component templates through the Twig-Vue
  *   processor. Disable for SFC-only extensions.
  * - `internalApiSeverity`: umbrella severity for the API-boundary rules
- *   (usage of `@deprecated` members). Internal plugins that intentionally
+ *   (usage of `@deprecated` members, including the deprecated i18n
+ *   syntax). Internal plugins that intentionally
  *   consume internal APIs may lower this in their own config.
+ * - `vite8DeprecationSeverity`: severity of the rules for code that breaks
+ *   with Vite 8, the build tool of Shopware 6.8 (defaults to `warn`).
  * - `ignores`: additional global ignore patterns.
  *
  * Host options — the Administration's own config composes this factory too
@@ -94,6 +83,7 @@ export function shopwareAdminExtension(options = {}) {
         extensionRoots = [],
         legacyTwig = true,
         internalApiSeverity = 'error',
+        vite8DeprecationSeverity = 'warn',
         ignores = [],
         deprecatedApiSeverity = internalApiSeverity,
         templateDeprecationSeverity = internalApiSeverity,
@@ -182,20 +172,37 @@ export function shopwareAdminExtension(options = {}) {
             },
             rules: {
                 ...typedRules,
-                'vue/html-indent': [
-                    'error',
-                    4,
-                    { baseIndent: 1 },
-                ],
+                'vue/html-indent': ['error', 4, { baseIndent: 1 }],
+            },
+        },
+        {
+            name: 'shopware/admin-extension/native-setup',
+            files: scope(vueFilePatterns),
+            languageOptions: {
+                // Compile-time macros the Shopware setup transform removes: they
+                // are never real runtime values, so they are declared globals to
+                // keep no-undef from flagging them.
+                globals: {
+                    swDefinePublic: 'readonly',
+                    swDefineOverride: 'readonly',
+                    useSwPreviousState: 'readonly',
+                    useSwProps: 'readonly',
+                    useSwContext: 'readonly',
+                },
+            },
+            plugins: {
+                'sw-core-rules': swCoreRules,
+            },
+            rules: {
+                // Native-setup correctness guards. vue/no-dupe-keys — the third
+                // native-setup guard — is already error via vue/essential.
+                'sw-core-rules/valid-shopware-setup': 'error',
+                'sw-core-rules/native-setup-filename': 'error',
             },
         },
         {
             name: 'shopware/admin-extension/runtime-contract',
-            files: scope([
-                ...javascriptFilePatterns,
-                ...typescriptFilePatterns,
-                ...vueFilePatterns,
-            ]),
+            files: scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...vueFilePatterns]),
             languageOptions: {
                 ecmaVersion: 'latest',
                 sourceType: 'module',
@@ -214,12 +221,30 @@ export function shopwareAdminExtension(options = {}) {
         },
         {
             name: 'shopware/admin-extension/api-boundary',
-            files: scope([
-                ...typescriptFilePatterns,
-                ...vueFilePatterns,
-            ]),
+            files: scope([...typescriptFilePatterns, ...vueFilePatterns]),
             rules: {
                 '@typescript-eslint/no-deprecated': deprecatedApiSeverity,
+            },
+        },
+        {
+            name: 'shopware/admin-extension/i18n-deprecations',
+            files: scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]),
+            plugins: {
+                'sw-core-rules': swCoreRules,
+            },
+            rules: {
+                // Autofixes the deprecated `$tc()` / `Shopware.Snippet.tc()` calls and the vue-i18n 8 argument order.
+                'sw-core-rules/no-tc-translation': internalApiSeverity,
+            },
+        },
+        {
+            name: 'shopware/admin-extension/vite-8-deprecations',
+            files: scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...vueFilePatterns]),
+            plugins: {
+                'sw-deprecation-rules': swDeprecationRules,
+            },
+            rules: {
+                'sw-deprecation-rules/no-import-meta-glob-extglob': vite8DeprecationSeverity,
             },
         },
         {
@@ -231,6 +256,48 @@ export function shopwareAdminExtension(options = {}) {
             rules: {
                 'sw-deprecation-rules/no-deprecated-components': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-deprecated-component-usage': templateDeprecationSeverity,
+                'sw-deprecation-rules/no-sw-empty-state-usage': templateDeprecationSeverity,
+            },
+        },
+        // typescript-eslint types `.vue` SFCs only partially — without the Vue
+        // language service the program falls back to `any` for some Vue surfaces
+        // (component instances, `defineExpose`/`useTemplateRef`, async components),
+        // which makes the `no-unsafe-*` family fire on idiomatic Vue. Turn just
+        // those five off for `.vue`, after the `vue-typescript` block so this
+        // overrides the entries `recommendedTypeChecked` set there — the same
+        // trade-off `@vue/eslint-config-typescript` makes via its
+        // `allowComponentTypeUnsafety` default. The resolvable type-aware rules
+        // (no-deprecated, no-floating-promises) and no-unused-vars stay on.
+        {
+            name: 'shopware/admin-extension/vue-component-type-unsafety',
+            files: scope(vueFilePatterns),
+            rules: {
+                '@typescript-eslint/no-unsafe-argument': 'off',
+                '@typescript-eslint/no-unsafe-assignment': 'off',
+                '@typescript-eslint/no-unsafe-call': 'off',
+                '@typescript-eslint/no-unsafe-member-access': 'off',
+                '@typescript-eslint/no-unsafe-return': 'off',
+            },
+        },
+        {
+            name: 'shopware/admin-extension/code-quality',
+            files: scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...vueFilePatterns]),
+            rules: {
+                // Options follow eslint-config-airbnb-base, which the Administration used before ESLint 9.
+                'no-else-return': ['error', { allowElseIf: false }],
+                'no-useless-return': 'error',
+                'no-lonely-if': 'error',
+                'no-unneeded-ternary': ['error', { defaultAssignment: false }],
+            },
+        },
+        // Placed before the spec-files block, which switches these type-aware rules off again for untyped specs.
+        {
+            name: 'shopware/admin-extension/typed-code-quality',
+            files: scope([...typescriptFilePatterns, ...vueFilePatterns]),
+            rules: {
+                '@typescript-eslint/no-unnecessary-boolean-literal-compare': 'error',
+                '@typescript-eslint/no-unnecessary-template-expression': 'error',
+                '@typescript-eslint/no-unnecessary-type-conversion': 'error',
             },
         },
         ...(specFiles === 'typed' ? [] : [specFilesConfig]),
@@ -243,6 +310,6 @@ export function shopwareAdminExtension(options = {}) {
     return config;
 }
 
-export { legacyTwigConfig, pluginVue, swDeprecationRules, swPluginRules, tseslint };
+export { legacyTwigConfig, pluginVue, swCoreRules, swDeprecationRules, swPluginRules, tseslint };
 
 export default shopwareAdminExtension;

@@ -17,6 +17,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Language\LanguageDefinition;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductSearchKeywordDefinition extends EntityDefinition
 {
@@ -60,7 +63,7 @@ class ProductSearchKeywordDefinition extends EntityDefinition
             (new FkField('language_id', 'languageId', LanguageDefinition::class))->addFlags(new PrimaryKey(), new Required())->setDescription('Unique identity of language.'),
             (new FkField('product_id', 'productId', ProductDefinition::class))->addFlags(new Required())->setDescription('Unique identity of Product.'),
             (new ReferenceVersionField(ProductDefinition::class))->addFlags(new Required()),
-            (new StringField('keyword', 'keyword'))->addFlags(new Required())->setDescription('The keywords that help to search the product.'),
+            (new StringField('keyword', 'keyword', 500))->addFlags(new Required())->setDescription('The keywords that help to search the product.'),
             (new FloatField('ranking', 'ranking'))->addFlags(new Required())->setDescription('Search ranking.'),
             new ManyToOneAssociationField('product', 'product_id', ProductDefinition::class, 'id', false),
             new ManyToOneAssociationField('language', 'language_id', LanguageDefinition::class, 'id', false),

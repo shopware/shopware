@@ -2,15 +2,18 @@
 
 namespace Shopware\Core\System\SalesChannel;
 
+use Mcp\Exception\ResourceNotFoundException;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByIdException;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Payment\PaymentException;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDeleteViolationException;
 use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\SalesChannel\Exception\NoContextDataException;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,6 +33,7 @@ class SalesChannelException extends HttpException
     final public const NO_CONTEXT_DATA_EXCEPTION = 'SYSTEM__NO_CONTEXT_DATA_EXCEPTION';
     final public const LANGUAGE_NOT_FOUND = 'SYSTEM__LANGUAGE_NOT_FOUND';
     final public const SALES_CHANNEL_DOMAIN_IN_USE = 'SYSTEM__SALES_CHANNEL_DOMAIN_IN_USE';
+    final public const CRITERIA_TOO_MANY_NESTED_CRITERIA = 'SYSTEM__CRITERIA_TOO_MANY_NESTED_CRITERIA';
     final public const INVALID_TYPE = 'FRAMEWORK__INVALID_TYPE';
     final public const CURRENCY_INVALID_EXCEPTION = 'SYSTEM__CURRENCY_INVALID_EXCEPTION';
     final public const COUNTRY_INVALID_EXCEPTION = 'SYSTEM__COUNTRY_INVALID_EXCEPTION';
@@ -47,7 +51,19 @@ class SalesChannelException extends HttpException
     final public const SALES_CHANNEL_FILE_INVALID_TEMPLATE_OVERRIDES = 'FRAMEWORK__SALES_CHANNEL_FILE_INVALID_TEMPLATE_OVERRIDES';
     final public const SALES_CHANNEL_FILE_NOT_FOUND = 'FRAMEWORK__SALES_CHANNEL_FILE_NOT_FOUND';
     final public const SALES_CHANNEL_UNEXPECTED_COMBINED_PRIMARY_KEY = 'FRAMEWORK__SALES_CHANNEL_UNEXPECTED_COMBINED_PRIMARY_KEY';
+    final public const PROSPECTIVE_ADDRESS_WITH_CUSTOMER = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_CUSTOMER';
+    final public const PROSPECTIVE_ADDRESS_WITH_COUNTRY = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_COUNTRY';
     private const INVALID_UUID_MESSAGE_TEMPLATE = 'Provided %s is not a valid UUID';
+
+    public static function tooManyNestedCriteria(int $limit): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CRITERIA_TOO_MANY_NESTED_CRITERIA,
+            'The criteria contains more than {{ limit }} nested criteria.',
+            ['limit' => $limit]
+        );
+    }
 
     public static function salesChannelNotFound(string $salesChannelId): self
     {
@@ -182,7 +198,7 @@ class SalesChannelException extends HttpException
     public static function invalidType(string $message): self
     {
         return new self(
-            Response::HTTP_INTERNAL_SERVER_ERROR,
+            Response::HTTP_BAD_REQUEST,
             self::INVALID_TYPE,
             $message
         );
@@ -218,6 +234,26 @@ class SalesChannelException extends HttpException
     public static function customerNotLoggedIn(): CartException
     {
         return CartException::customerNotLoggedIn();
+    }
+
+    public static function prospectiveAddressWithCustomer(string $field): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::PROSPECTIVE_ADDRESS_WITH_CUSTOMER,
+            'The field "{{ field }}" is only accepted without a logged in customer, use "{{ field }}Id" instead.',
+            ['field' => $field],
+        );
+    }
+
+    public static function prospectiveAddressWithCountry(string $field): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::PROSPECTIVE_ADDRESS_WITH_COUNTRY,
+            'The field "{{ field }}" can not be sent together with "shippingAddress", the context country is taken from the shipping address.',
+            ['field' => $field],
+        );
     }
 
     public static function contextPermissionsLocked(): self
@@ -360,6 +396,14 @@ class SalesChannelException extends HttpException
         );
     }
 
+    /**
+     * @param list<string> $permissions
+     */
+    public static function missingPrivileges(array $permissions): ShopwareHttpException
+    {
+        return new MissingPrivilegeException($permissions);
+    }
+
     public static function unexpectedCombinedPrimaryKey(string $entityName): self
     {
         return new self(
@@ -368,5 +412,13 @@ class SalesChannelException extends HttpException
             'Expected a single field primary key for entity "{{ entityName }}", but got a combined primary key.',
             ['entityName' => $entityName]
         );
+    }
+
+    /**
+     * The Store API MCP server reports a missing tool result like the Admin API server does.
+     */
+    public static function mcpToolResultNotFound(string $id): ResourceNotFoundException
+    {
+        return McpException::toolResultNotFound($id);
     }
 }

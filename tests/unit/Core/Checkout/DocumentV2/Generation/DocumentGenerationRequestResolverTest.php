@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequestResolver;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
+use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataValidator;
@@ -28,6 +29,16 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(DocumentGenerationRequestResolver::class)]
 class DocumentGenerationRequestResolverTest extends TestCase
 {
+    private AppFeatureStorage $appFeatureStorage;
+
+    protected function setUp(): void
+    {
+        $storage = static::createStub(AppFeatureStorage::class);
+        $storage->method('forActiveApps')->willReturn([]);
+
+        $this->appFeatureStorage = $storage;
+    }
+
     public function testResolveBuildsDocumentGenerationRequest(): void
     {
         $request = $this->createRequest([
@@ -42,6 +53,7 @@ class DocumentGenerationRequestResolverTest extends TestCase
             'documentDate' => '2026-07-13T00:00:00.000+00:00',
             'deliveryDate' => '2026-07-15T00:00:00.000+00:00',
             'referencedDocumentId' => '018f5972f9ea72a0be49f7c39f72a2a2',
+            'orderDeliveryId' => '018f5972f9ea72a0be49f7c39f72a2a3',
         ]);
 
         $result = $this->resolveRequest($request);
@@ -54,6 +66,7 @@ class DocumentGenerationRequestResolverTest extends TestCase
         static::assertSame('2026-07-13T00:00:00.000+00:00', $result->documentDate);
         static::assertSame('2026-07-15T00:00:00.000+00:00', $result->deliveryDate);
         static::assertSame('018f5972f9ea72a0be49f7c39f72a2a2', $result->referencedDocumentId);
+        static::assertSame('018f5972f9ea72a0be49f7c39f72a2a3', $result->orderDeliveryId);
     }
 
     public function testResolveBuildsDocumentGenerationRequestFromPreviewPayload(): void
@@ -74,6 +87,7 @@ class DocumentGenerationRequestResolverTest extends TestCase
         static::assertNull($result->documentComment);
         static::assertNull($result->deliveryDate);
         static::assertNull($result->referencedDocumentId);
+        static::assertNull($result->orderDeliveryId);
     }
 
     #[DataProvider('malformedDateProvider')]
@@ -127,18 +141,28 @@ class DocumentGenerationRequestResolverTest extends TestCase
         yield 'date without time' => ['2026-07-13'];
     }
 
-    public function testResolveRejectsAMalformedReferencedDocumentId(): void
+    #[DataProvider('malformedIdProvider')]
+    public function testResolveRejectsAMalformedId(string $field): void
     {
         $request = $this->createRequest([
             'orderId' => '018f5972f9ea72a0be49f7c39f72a2a0',
             'documentType' => DocumentType::INVOICE->value,
             'format' => DocumentFormat::HTML->value,
-            'referencedDocumentId' => 'not-a-uuid',
+            $field => 'not-a-uuid',
         ]);
 
         $this->expectException(ConstraintViolationException::class);
 
         $this->resolveRequest($request);
+    }
+
+    /**
+     * @return \Generator<string, array{string}>
+     */
+    public static function malformedIdProvider(): \Generator
+    {
+        yield 'referencedDocumentId must be a UUID' => ['referencedDocumentId'];
+        yield 'orderDeliveryId must be a UUID' => ['orderDeliveryId'];
     }
 
     public function testResolveRejectsUnsupportedFormats(): void
@@ -163,7 +187,7 @@ class DocumentGenerationRequestResolverTest extends TestCase
             $request,
             new DocumentTypeRegistry([
                 new StaticDocumentType(DocumentType::INVOICE->value, [DocumentFormat::HTML->value]),
-            ]),
+            ], $this->appFeatureStorage),
         );
     }
 
@@ -186,7 +210,7 @@ class DocumentGenerationRequestResolverTest extends TestCase
             $request,
             new DocumentTypeRegistry([
                 new StaticDocumentType(DocumentType::INVOICE->value, [DocumentFormat::HTML->value]),
-            ]),
+            ], $this->appFeatureStorage),
         );
     }
 
@@ -231,7 +255,7 @@ class DocumentGenerationRequestResolverTest extends TestCase
                     DocumentFormat::HTML->value,
                     DocumentFormat::PDF->value,
                 ]),
-            ]),
+            ], $this->appFeatureStorage),
         );
     }
 

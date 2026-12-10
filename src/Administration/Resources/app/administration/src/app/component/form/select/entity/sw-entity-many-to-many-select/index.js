@@ -19,10 +19,7 @@ export default {
 
     inheritAttrs: false,
 
-    inject: [
-        'repositoryFactory',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'feature'],
 
     emits: [
         'search',
@@ -106,6 +103,7 @@ export default {
             totalAssigned: 0,
             displayItemLimit: this.valueLimit,
             isAdvancedSelectionModalVisible: false,
+            latestRequestId: 0,
         };
     },
 
@@ -228,6 +226,12 @@ export default {
         sendSearchRequest() {
             this.isLoading = true;
 
+            // Only a reset of the results starts a new request, pagination appends to the current one
+            if (!this.resultCollection) {
+                this.latestRequestId += 1;
+            }
+            const requestId = this.latestRequestId;
+
             if (this.criteria) {
                 this.searchCriteria.filters = this.criteria.filters;
                 this.searchCriteria.associations = this.criteria.associations;
@@ -235,6 +239,10 @@ export default {
             }
 
             return this.searchRepository.search(this.searchCriteria, Shopware.Context.api).then((searchResult) => {
+                if (requestId !== this.latestRequestId) {
+                    return searchResult;
+                }
+
                 if (searchResult.length <= 0) {
                     this.isLoading = false;
                     return searchResult;
@@ -251,10 +259,15 @@ export default {
         },
 
         findAssignedEntities(ids, searchResult) {
+            const requestId = this.latestRequestId;
             const criteria = new Criteria(1, 25);
             criteria.setIds(ids);
 
             return this.repository.searchIds(criteria, this.entityCollection.context).then((assigned) => {
+                if (requestId !== this.latestRequestId) {
+                    return searchResult;
+                }
+
                 assigned.data.forEach((id) => {
                     if (!this.entityCollection.has(id)) {
                         this.entityCollection.add(searchResult.get(id));
@@ -336,10 +349,7 @@ export default {
 
             this.$emit('item-add', item);
 
-            this.selectedIds = [
-                ...this.selectedIds,
-                item.id,
-            ];
+            this.selectedIds = [...this.selectedIds, item.id];
 
             this.$refs.selectionList.select();
             this.$refs.selectionList.focus();
@@ -453,10 +463,7 @@ export default {
             const addPromises = added.map((item) => {
                 this.$emit('item-add', item);
 
-                this.selectedIds = [
-                    ...this.selectedIds,
-                    item.id,
-                ];
+                this.selectedIds = [...this.selectedIds, item.id];
 
                 if (this.localMode) {
                     this.totalAssigned += 1;
@@ -484,10 +491,7 @@ export default {
                 });
             });
 
-            Promise.all([
-                ...addPromises,
-                ...removePromises,
-            ]).then(() => {
+            Promise.all([...addPromises, ...removePromises]).then(() => {
                 this.$refs.selectionList.select();
                 this.$refs.selectionList.focus();
                 this.isLoading = false;

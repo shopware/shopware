@@ -6,6 +6,9 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Event\NestedEvent;
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('inventory')]
 class ProductIndexerEvent extends NestedEvent implements ProductChangedEventInterface
 {
@@ -18,7 +21,8 @@ class ProductIndexerEvent extends NestedEvent implements ProductChangedEventInte
     public function __construct(
         private readonly array $ids,
         private readonly Context $context,
-        private readonly array $skip = []
+        private readonly array $skip = [],
+        public readonly bool $isFullIndexing = false,
     ) {
     }
 

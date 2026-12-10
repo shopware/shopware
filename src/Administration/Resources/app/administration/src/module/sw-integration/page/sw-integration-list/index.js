@@ -20,9 +20,7 @@ export default {
         'feature',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     data() {
         return {
@@ -52,12 +50,7 @@ export default {
             const criteria = new Criteria(1, 25);
 
             criteria.addFilter(Criteria.equals('deletedAt', null));
-            criteria.addFilter(
-                Criteria.multi('OR', [
-                    Criteria.equals('app.id', null),
-                    Criteria.equals('app.active', true),
-                ]),
-            );
+            criteria.addFilter(Criteria.multi('OR', [Criteria.equals('app.id', null), Criteria.equals('app.active', true)]));
             criteria.addSorting(Criteria.sort('label', 'ASC'));
             criteria.addAssociation('aclRoles');
             criteria.addAssociation('app');
@@ -134,18 +127,12 @@ export default {
 
         updateIntegration(integration) {
             this.isModalLoading = true;
-            const shouldSaveAdminFlag = this.shouldSaveAdminFlag(integration);
 
             this.integrationRepository
                 .save(integration)
                 .then(() => {
-                    return this.updateAdminFlagIfNecessary(integration, shouldSaveAdminFlag);
-                })
-                .then(() => {
-                    return this.getList();
-                })
-                .then(() => {
                     this.createSavedSuccessNotification();
+                    this.getList();
                     this.onCloseDetailModal();
                 })
                 .catch(() => {
@@ -161,19 +148,12 @@ export default {
             }
 
             this.isModalLoading = true;
-            const integration = this.currentIntegration;
-            const shouldSaveAdminFlag = this.shouldSaveAdminFlag(integration);
 
             this.integrationRepository
-                .save(integration)
-                .then(() => {
-                    return this.updateAdminFlagIfNecessary(integration, shouldSaveAdminFlag);
-                })
-                .then(() => {
-                    return this.getList();
-                })
+                .save(this.currentIntegration)
                 .then(() => {
                     this.createSavedSuccessNotification();
+                    this.getList();
                 })
                 .catch(() => {
                     this.createSavedErrorNotification();
@@ -183,24 +163,6 @@ export default {
                         this.onCloseDetailModal();
                     });
                 });
-        },
-
-        shouldSaveAdminFlag(integration) {
-            if (!integration || typeof integration.getOrigin !== 'function') {
-                return false;
-            }
-
-            const origin = integration.getOrigin();
-
-            return Boolean(origin?.admin) !== Boolean(integration.admin);
-        },
-
-        updateAdminFlagIfNecessary(integration, shouldSaveAdminFlag) {
-            if (!shouldSaveAdminFlag) {
-                return Promise.resolve();
-            }
-
-            return this.integrationService.updateAdmin(integration.id, integration.admin);
         },
 
         createSavedSuccessNotification() {
@@ -272,7 +234,7 @@ export default {
             this.integrationService
                 .saveMcpAllowlist(this.mcpIntegration.id, this.pendingMcpAllowlist)
                 .then(() => {
-                    this.mcpIntegration.mcpAllowlist = this.pendingMcpAllowlist;
+                    this.getList();
                     this.createSavedSuccessNotification();
                     this.onCloseMcpModal();
                 })

@@ -116,6 +116,7 @@
                         "showBirthdayField",
                         "birthdayFieldRequired",
                         "showAccountTypeSelection",
+                        "nameFieldsRequiredForCompanyAccounts",
                         "showAdditionalAddressField1",
                         "additionalAddressField1Required",
                         "showAdditionalAddressField2",
@@ -180,6 +181,10 @@
                         "showAccountTypeSelection": {
                           "type": "boolean",
                           "description": "Whether the selection between a private and a commercial (company) account is shown"
+                        },
+                        "nameFieldsRequiredForCompanyAccounts": {
+                          "type": "boolean",
+                          "description": "Whether the first and last name fields are required for a commercial (company) account. The fields are always shown."
                         },
                         "showAdditionalAddressField1": {
                           "type": "boolean",
@@ -299,6 +304,7 @@
                         "hideCloseoutProductsWhenOutOfStock",
                         "showVariantOptionInSearchSuggestionResult",
                         "findBestVariant",
+                        "ignoreMainVariantOnPriceSorting",
                         "autoplayVideoInListing",
                         "beforeListPriceSnippetKey",
                         "afterListPriceSnippetKey"
@@ -342,7 +348,11 @@
                         },
                         "findBestVariant": {
                           "type": "boolean",
-                          "description": "Whether the best matching variant is previewed in search results and filtered listings"
+                          "description": "Whether the best matching variant is previewed in search results"
+                        },
+                        "ignoreMainVariantOnPriceSorting": {
+                          "type": "boolean",
+                          "description": "Whether price sorted listings display the variant which determines the position instead of the configured main variant or main product"
                         },
                         "autoplayVideoInListing": {
                           "type": "boolean",

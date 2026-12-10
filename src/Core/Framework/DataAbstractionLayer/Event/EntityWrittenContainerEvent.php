@@ -174,7 +174,7 @@ class EntityWrittenContainerEvent extends NestedEvent
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0'),
         );
 
-        return $this->findPrimaryKeys($entity, static function (EntityWriteResult $result) {
+        return $this->findPrimaryKeys($entity, static function (EntityWriteResult $result): bool {
             if ($result->getOperation() === EntityWriteResult::OPERATION_DELETE) {
                 return true;
             }
@@ -190,7 +190,7 @@ class EntityWrittenContainerEvent extends NestedEvent
      */
     public function getPrimaryKeysWithPayloadIgnoringFields(string $entity, array $ignoredFields): array
     {
-        return $this->findPrimaryKeys($entity, static function (EntityWriteResult $result) use ($ignoredFields) {
+        return $this->findPrimaryKeys($entity, static function (EntityWriteResult $result) use ($ignoredFields): bool {
             if ($result->getOperation() === EntityWriteResult::OPERATION_DELETE) {
                 return true;
             }

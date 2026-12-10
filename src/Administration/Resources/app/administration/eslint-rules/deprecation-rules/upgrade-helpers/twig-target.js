@@ -18,7 +18,7 @@
 const path = require('path');
 const { isTwigFile } = require('./todo-comment');
 const { fileTargets } = require('./override-target');
-const { readScripts, registeredAs } = require('./registering-calls');
+const { lazyOwner, readScripts } = require('./registering-calls');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const CALL = /Component\s*\.\s*(override|extend)\(\s*(['"`])([\w-]+)\2\s*(?:,\s*(['"`])([\w-]+)\4)?/g;
@@ -82,13 +82,13 @@ function templateOwner(context) {
         return { targets: calls.length > 0 ? [...new Set(calls)] : coreComponentNames(filename), ownComponent: false };
     }
 
-    const registration = scripts.map(({ file }) => registeredAs(file)).find(Boolean);
+    const owner = scripts.map(({ file }) => lazyOwner(file)).find(Boolean);
 
-    if (registersComponent(siblings) || registration?.method === 'register') {
+    if (registersComponent(siblings) || owner?.ownComponent) {
         return { targets: coreComponentNames(filename), ownComponent: true };
     }
 
-    return registration ? { targets: [registration.target], ownComponent: false } : ownerByName(filename);
+    return owner ?? ownerByName(filename);
 }
 
 /**

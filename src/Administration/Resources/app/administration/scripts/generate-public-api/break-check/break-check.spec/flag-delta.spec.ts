@@ -12,7 +12,12 @@ import { explainFlagDelta } from '../break-check';
 import { summary } from './sources';
 
 function delta(tree: SourceTree): string[] {
-    return summary(explainFlagDelta(buildModel(tree, OPTIONS)));
+    return summary(
+        explainFlagDelta(buildModel(tree, OPTIONS)).map(({ unitId, finding }) => ({
+            ...finding,
+            element: [unitId, finding.element].filter(Boolean).join('/'),
+        })),
+    );
 }
 
 const LEGACY_BLOCK = `

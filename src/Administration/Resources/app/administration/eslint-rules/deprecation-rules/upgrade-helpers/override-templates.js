@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { lineIndentation } = require('./todo-comment');
 const { physicalFilename, readScripts, overrideTargets, registersComponent, coreComponentNames, twigTargets } = require('./twig-target');
-const { registeredAs } = require('./registering-calls');
+const { lazyOwner } = require('./registering-calls');
 
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
 
@@ -45,13 +45,7 @@ function scriptTargets({ file, source }, names) {
         return [];
     }
 
-    const registration = registeredAs(file);
-
-    if (registration) {
-        return registration.method === 'register' ? [] : [registration.target];
-    }
-
-    return names;
+    return lazyOwner(file)?.targets ?? names;
 }
 
 /**

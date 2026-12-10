@@ -18,7 +18,7 @@
 
 const path = require('path');
 const { walk, readComponentCall } = require('./component-tags');
-const { registeredAs } = require('./registering-calls');
+const { lazyOwner } = require('./registering-calls');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const cache = new WeakMap();
@@ -60,10 +60,10 @@ function exportDefaultOptions(ast) {
  */
 function exportTarget(context) {
     const filename = context.physicalFilename ?? context.filename ?? '';
-    const registration = registeredAs(filename);
+    const owner = lazyOwner(filename);
 
-    if (registration) {
-        return registration.method === 'register' ? null : registration.target;
+    if (owner) {
+        return owner.targets[0] ?? null;
     }
 
     const folder = path.basename(path.dirname(filename));

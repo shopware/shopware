@@ -41,6 +41,26 @@ const typedRules = Object.assign({}, ...tseslint.configs.recommendedTypeChecked.
 const vueParser = resolveVueParser();
 
 /**
+ * The check against the next major. Without a target it is off, so a plain
+ * `check` and the editor stay as they are.
+ */
+function publicApiConfig(files, { apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined, severity }) {
+    const effectiveSeverity = severity ?? (apiTarget ? 'warn' : 'off');
+
+    return {
+        name: 'shopware/admin-extension/public-api',
+        files,
+        plugins: {
+            'sw-deprecation-rules': swDeprecationRules,
+        },
+        rules: {
+            'sw-deprecation-rules/no-removed-public-api':
+                effectiveSeverity === 'off' ? 'off' : [effectiveSeverity, { target: apiTarget }],
+        },
+    };
+}
+
+/**
  * Creates the shared flat config for Administration extensions.
  *
  * - `tsconfigRootDir` (required): the directory ESLint resolves tsconfigs
@@ -91,8 +111,8 @@ export function shopwareAdminExtension(options = {}) {
         legacyTwig = true,
         internalApiSeverity = 'error',
         vite8DeprecationSeverity = 'warn',
-        apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined,
-        publicApiTargetSeverity = apiTarget ? 'warn' : 'off',
+        apiTarget,
+        publicApiTargetSeverity,
         ignores = [],
         deprecatedApiSeverity = internalApiSeverity,
         templateDeprecationSeverity = internalApiSeverity,
@@ -268,17 +288,10 @@ export function shopwareAdminExtension(options = {}) {
                 'sw-deprecation-rules/no-sw-empty-state-usage': templateDeprecationSeverity,
             },
         },
-        {
-            name: 'shopware/admin-extension/public-api',
-            files: scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]),
-            plugins: {
-                'sw-deprecation-rules': swDeprecationRules,
-            },
-            rules: {
-                'sw-deprecation-rules/no-removed-public-api':
-                    publicApiTargetSeverity === 'off' ? 'off' : [publicApiTargetSeverity, { target: apiTarget }],
-            },
-        },
+        publicApiConfig(scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]), {
+            apiTarget,
+            severity: publicApiTargetSeverity,
+        }),
         // typescript-eslint types `.vue` SFCs only partially — without the Vue
         // language service the program falls back to `any` for some Vue surfaces
         // (component instances, `defineExpose`/`useTemplateRef`, async components),

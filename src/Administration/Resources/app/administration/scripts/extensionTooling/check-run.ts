@@ -227,6 +227,11 @@ async function runTypeScriptStream(context: {
     return { result, commands: program.commands };
 }
 
+/** With `--target`, the environment that switches the public API rule of the preset on. */
+function eslintEnvironmentFor(target: string | undefined): NodeJS.ProcessEnv | undefined {
+    return target === undefined ? undefined : { ...process.env, [API_TARGET_ENV]: target };
+}
+
 /**
  * Runs ESLint for an extension across its config groups and interprets the
  * outcome through the baseline. Vendor extensions are not ours to rewrite, so
@@ -292,8 +297,7 @@ async function runEslintStream(context: {
         );
     }
 
-    const eslintEnvironment =
-        options.target === undefined ? undefined : { ...process.env, [API_TARGET_ENV]: options.target };
+    const eslintEnvironment = eslintEnvironmentFor(options.target);
     const eslintGroups = groupTargetsByConfig(
         projectRoot,
         eslintTargets,

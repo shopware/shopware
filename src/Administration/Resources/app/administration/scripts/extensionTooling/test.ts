@@ -251,7 +251,7 @@ function declaresJest(packageJsonPath: string): boolean {
 export function createJestRunner(administrationRoot: string, stdio: StdioOptions = 'inherit'): JestRunner {
     const administrationJestBin = path.join(administrationRoot, 'node_modules', 'jest', 'bin', 'jest.js');
 
-    return async (configPath, jestArgs, ownJestBin, env = {}) => {
+    return async (configPath, jestArgs, ownJestBin, env) => {
         const countsTests =
             !isWatchRun(jestArgs) &&
             !jestArgs.some((arg) => new RegExp(`^--(?:${optionPattern('testResultsProcessor')})(=|$)`).test(arg)) &&

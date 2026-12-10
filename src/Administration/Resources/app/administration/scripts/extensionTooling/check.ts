@@ -35,7 +35,7 @@ import {
     resolveApiTarget,
     resolveToolingCommands,
 } from './shared';
-import type { ExtensionToolingProject, SetupWarning, ToolingCommands } from './shared';
+import type { ExtensionToolingManifest, ExtensionToolingProject, SetupWarning, ToolingCommands } from './shared';
 import { CliUsageError, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
 import { createLimiter, runPool } from './check-pipeline';
@@ -94,6 +94,20 @@ export function selectedSetupWarnings(
         .map((warning) => warning.message);
 }
 
+/** The major of `--target` as `6.8`, none without the flag, or why the value is no valid target. */
+function checkTarget(
+    target: string | undefined,
+    manifest: ExtensionToolingManifest,
+): { apiTarget: string | undefined } | { error: string } {
+    if (target === undefined) {
+        return { apiTarget: undefined };
+    }
+
+    const resolved = resolveApiTarget(target, manifest.publicApi);
+
+    return 'error' in resolved ? resolved : { apiTarget: resolved.target.name };
+}
+
 export async function checkExtensions(options: CheckExtensionsOptions): Promise<CheckExtensionsResult> {
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
@@ -109,14 +123,19 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
         fatalDiagnostics.push(selection.fatalDiagnostic);
     }
 
-    const resolvedTarget =
-        options.target === undefined ? undefined : resolveApiTarget(options.target, setupResult.manifest.publicApi);
+    const resolvedTarget = checkTarget(options.target, setupResult.manifest);
 
-    if (resolvedTarget !== undefined && 'error' in resolvedTarget) {
-        return { results: [], fatalDiagnostics: [resolvedTarget.error], warnings, baselineUpdates: [], exitCode: 2 };
+    if ('error' in resolvedTarget) {
+        return {
+            results: [],
+            fatalDiagnostics: [...fatalDiagnostics, resolvedTarget.error],
+            warnings,
+            baselineUpdates: [],
+            exitCode: 2,
+        };
     }
 
-    const apiTarget = resolvedTarget?.target.name;
+    const { apiTarget } = resolvedTarget;
 
     const eslintBaseArguments =
         readEslintMajorVersion(administrationRoot) < 10 ? ['--flag', 'v10_config_lookup_from_file'] : [];
@@ -188,7 +207,7 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
         warnings,
         baselineUpdates,
         exitCode: computeExitCode(results, options, fatalDiagnostics.length > 0),
-        ...(apiTarget === undefined ? {} : { apiTarget }),
+        apiTarget,
     };
 }
 

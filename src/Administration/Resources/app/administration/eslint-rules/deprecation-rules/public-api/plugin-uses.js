@@ -19,6 +19,7 @@
  */
 
 const { walk } = require('../upgrade-helpers/component-tags');
+const { mergeVisitors } = require('../upgrade-helpers/create-todo-rule');
 const {
     declaredMembers,
     destructuredThisMembers,
@@ -225,26 +226,6 @@ function templateUses(context, emit) {
     };
 }
 
-/** Joins visitors of the same node type, so each one runs. */
-function joinVisitors(...visitorSets) {
-    const joined = {};
-
-    visitorSets.forEach((visitors) =>
-        Object.entries(visitors).forEach(([type, visit]) => {
-            const known = joined[type];
-
-            joined[type] = known
-                ? (node) => {
-                      known(node);
-                      visit(node);
-                  }
-                : visit;
-        }),
-    );
-
-    return joined;
-}
-
 /**
  * The ESLint visitors that call `onUse(use)` for every use of the linted file.
  */
@@ -276,10 +257,10 @@ function definePluginUses(context, onUse) {
     const parserServices = context.sourceCode.parserServices;
 
     if (!parserServices?.defineTemplateBodyVisitor) {
-        return joinVisitors(scriptVisitors, stringVisitors);
+        return mergeVisitors(scriptVisitors, stringVisitors);
     }
 
-    return joinVisitors(
+    return mergeVisitors(
         stringVisitors,
         parserServices.defineTemplateBodyVisitor(templateUses(context, emit), scriptVisitors),
     );

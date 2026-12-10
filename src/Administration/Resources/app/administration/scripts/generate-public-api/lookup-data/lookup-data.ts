@@ -6,10 +6,10 @@
  * ESLint rule reads, so a plugin learns before the update which of its uses the next major breaks.
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
-import { announcesRemoval } from '../break-check/announcements';
+import { announcesRemoval, isDueWithMajor } from '../break-check/announcements';
 import { explainFlagDelta } from '../break-check/break-check';
+import type { UnitDeltaFinding } from '../break-check/break-check';
 import type { OwnFacts } from '../break-check/facts/unit-facts';
-import type { ExplainedFinding } from '../break-check/finding';
 import { checkedUnits } from '../break-check/units';
 import type { CheckedUnit } from '../break-check/units';
 import type { FlagContext } from '../model/flag-states';
@@ -90,15 +90,8 @@ function lineOf(at: SourceLine | undefined): string | undefined {
     return at && `${at.file}:${at.line}`;
 }
 
-/** A marker is due when it names the next major or an earlier version. */
-function dueMarker(markers: Marker[], { majorVersion }: FlagContext): Marker | undefined {
-    const [nextMajor, nextMinor] = majorVersion.slice(1).split('.').map(Number);
-
-    return markers.filter(announcesRemoval).find(({ version }) => {
-        const [major, minor] = version.slice(1).split('.').map(Number);
-
-        return major < nextMajor || (major === nextMajor && minor <= nextMinor);
-    });
+function dueMarker(markers: Marker[], flags: FlagContext): Marker | undefined {
+    return markers.filter(announcesRemoval).find((marker) => isDueWithMajor(marker, flags));
 }
 
 function markerChange(subject: string, markers: Marker[], at: SourceLine | undefined, flags: FlagContext) {
@@ -165,25 +158,13 @@ function elementOf(id: string): { element: string; mentions?: string } {
 }
 
 /** The changes of the flag delta by unit id and by element id below it, `''` for the unit as a whole. */
-function deltaByElement(findings: ExplainedFinding[], unitIds: ReadonlySet<string>) {
+function deltaByElement(findings: UnitDeltaFinding[]) {
     const byUnit = new Map<string, Map<string, TargetChange[]>>();
-    const unitIdOf = (element: string): string | undefined => {
-        const ends = [...element.matchAll(/\//g)].map(({ index }) => index).reverse();
-
-        return [element.length, ...ends].map((end) => element.slice(0, end)).find((prefix) => unitIds.has(prefix));
-    };
 
     findings
-        .filter(({ group }) => group === 'Break' || group === 'Allowed' || group === 'Private')
-        .forEach(({ rule, explanation, at, element }) => {
-            const unitId = unitIdOf(element);
-
-            if (unitId === undefined) {
-                return;
-            }
-
-            const below = element.slice(unitId.length + 1);
-            const { element: id, mentions } = below === '' ? { element: '' } : elementOf(below);
+        .filter(({ finding: { group } }) => group === 'Break' || group === 'Allowed' || group === 'Private')
+        .forEach(({ unitId, finding: { rule, explanation, at, element } }) => {
+            const { element: id, mentions } = element === '' ? { element: '' } : elementOf(element);
             const changes = byUnit.get(unitId) ?? new Map<string, TargetChange[]>();
 
             changes.set(id, [
@@ -259,7 +240,7 @@ function mergeShared(known: LookupElement | undefined, element: LookupElement): 
  */
 export function lookupDataOf(model: Model): LookupData {
     const units = checkedUnits(model);
-    const delta = deltaByElement(explainFlagDelta(model), new Set(units.keys()));
+    const delta = deltaByElement(explainFlagDelta(model));
     const data: LookupData = {
         version: 1,
         majorFlag: model.flags.majorFlag,

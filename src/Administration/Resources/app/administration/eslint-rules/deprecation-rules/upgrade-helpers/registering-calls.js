@@ -65,7 +65,6 @@ function lazyCalls({ file, source }) {
         return [
             {
                 method,
-                name,
                 target: method === 'extend' ? base : name,
                 imports: path.resolve(path.dirname(file), specifier).replace(SOURCE_EXTENSION, ''),
             },
@@ -124,8 +123,8 @@ function importedAs(filename) {
 }
 
 /**
- * The lazy `Component.register|override|extend` call that imports the file, as `{ method, name, target }`, or
- * `null`. `target` is the component an override or an extension builds on, and the own name for `register`.
+ * The lazy `Component.register|override|extend` call that imports the file, as `{ method, target }`, or `null`.
+ * `target` is the component an override or an extension builds on.
  */
 function registeredAs(filename) {
     const names = importedAs(path.resolve(filename));
@@ -136,7 +135,7 @@ function registeredAs(filename) {
         const call = calls.find(({ imports }) => names.includes(imports));
 
         if (call) {
-            return { method: call.method, name: call.name, target: call.target };
+            return { method: call.method, target: call.target };
         }
 
         const parent = path.dirname(directory);
@@ -151,7 +150,24 @@ function registeredAs(filename) {
     return null;
 }
 
+/**
+ * Who the file belongs to by the call that registers it lazily: `{ targets: [<component>], ownComponent: false }`
+ * for an override or an extension, `{ targets: [], ownComponent: true }` for a component of the extension, `null`
+ * without such a call.
+ */
+function lazyOwner(filename) {
+    const registration = registeredAs(filename);
+
+    if (registration === null) {
+        return null;
+    }
+
+    return registration.method === 'register'
+        ? { targets: [], ownComponent: true }
+        : { targets: [registration.target], ownComponent: false };
+}
+
 module.exports = {
     readScripts,
-    registeredAs,
+    lazyOwner,
 };

@@ -25,7 +25,6 @@ const KNOWN_MARKER_GAPS = [
     'no-product-advanced-mode.data.js: sw-product-deliverability-downloadable-form/member:showModeSetting',
     'no-product-advanced-mode.data.js: sw-product-category-form/member:showModeSetting',
     'no-product-states.data.js: sw-product-list/member:productTypeOptions',
-    'no-removed-twig-blocks.data.js: sw-order-detail-details/block:sw_order_detail_details_order_promotion',
     'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text',
     'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text_child',
     'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text_inherited',

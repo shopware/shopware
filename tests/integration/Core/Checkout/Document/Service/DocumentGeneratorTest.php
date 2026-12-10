@@ -651,7 +651,7 @@ class DocumentGeneratorTest extends TestCase
 
         static::assertCount(2, $documents);
 
-        $invoiceDoc = $documents->filter(static function (DocumentEntity $doc) {
+        $invoiceDoc = $documents->filter(static function (DocumentEntity $doc): bool {
             $type = $doc->getDocumentType();
             static::assertNotNull($type);
 
@@ -663,7 +663,7 @@ class DocumentGeneratorTest extends TestCase
         static::assertNotNull($invoiceDoc->getDocumentMediaFile());
         static::assertSame(PdfRenderer::FILE_EXTENSION, $invoiceDoc->getDocumentMediaFile()->getFileExtension());
 
-        $deliveryDoc = $documents->filter(static function (DocumentEntity $doc) {
+        $deliveryDoc = $documents->filter(static function (DocumentEntity $doc): bool {
             $type = $doc->getDocumentType();
             static::assertNotNull($type);
 

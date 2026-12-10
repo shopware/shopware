@@ -624,11 +624,17 @@ class ShippingMethodStateConnection extends FakeConnection
      */
     public array $states = [];
 
+    /**
+     * @return list<array{string|null, string|null, int}>
+     */
     public function fetchAllNumeric(string $query, array $params = [], array $types = []): array
     {
         return $this->priceOwners;
     }
 
+    /**
+     * @return list<array{id: string, active: int, price_count: int}>
+     */
     public function fetchAllAssociative(string $query, array $params = [], array $types = []): array
     {
         return $this->states;

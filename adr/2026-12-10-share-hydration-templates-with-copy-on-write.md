@@ -164,7 +164,6 @@ Each HTTP request starts with fresh service state; the original cache's kernel-r
 All 1,008 measured requests returned HTTP 200.
 Trunk and the current approach returned correct, byte-identical JSON in every measured case.
 The original cache produced 24 incorrect responses in the two shared, fully modified cases and exposed aliased container objects in 120 measured responses.
-The [machine-readable summary](assets/2026-12-10-hydration-cache-benchmarks.json) contains all 28 cases, source revisions, p95 latencies, distinct-container counts, correctness results and descriptive paired bootstrap intervals.
 
 Selected medians below use **trunk / original cache / current** order within each cell.
 Memory is median per-request peak PHP used memory, not retained container size or process RSS.

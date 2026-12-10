@@ -174,12 +174,16 @@ describe('scripts/extensionTooling/check against the installed Administration', 
         const check = await checkExtensions({ projectRoot, administrationRoot });
 
         expect(check.exitCode).toBe(0);
-        expect(extensionReport(check, 'AcmeLoud')).toMatch(/warning +Private API, no compatibility promise: Component sw-example-card is private/);
+        expect(extensionReport(check, 'AcmeLoud')).toMatch(
+            /warning +Private API, no compatibility promise: Component sw-example-card is private/,
+        );
         expect(extensionReport(check, 'AcmeLoud')).toContain('    Installed Administration: 2 use(s) not found or private.');
         expect(extensionReport(check, 'AcmeQuiet')).not.toContain(RULE);
         expect(extensionReport(check, 'AcmeQuiet')).not.toContain('Installed Administration');
         expect(extensionReport(check, 'AcmeGone')).not.toContain('is private');
-        expect(extensionReport(check, 'AcmeGone')).toMatch(/warning +Block sw_example_card_gone not found in sw-example-card/);
+        expect(extensionReport(check, 'AcmeGone')).toMatch(
+            /warning +Block sw_example_card_gone not found in sw-example-card/,
+        );
         expect(extensionReport(check, 'AcmeGone')).toContain('    Installed Administration: 1 use(s) not found or private.');
     }, 60000);
 });

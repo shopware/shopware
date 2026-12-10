@@ -414,6 +414,13 @@ After a customer logs out, the storefront session now holds the context token th
 
 # API
 
+## Product export validation returns HTTP 422 for invalid exports
+
+`POST /api/_action/product-export/validate` changed from HTTP 200 to HTTP 422 when the export renders but fails validation.
+Handle HTTP 422 in your client's error path and read `content` and `errors[].message` from the response body.
+Template rendering failures return the standard HTTP 400 error response.
+Successful validation returns HTTP 204.
+
 ## Business account registration requires a company
 
 `POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.

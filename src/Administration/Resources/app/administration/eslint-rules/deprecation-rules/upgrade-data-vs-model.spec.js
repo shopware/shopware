@@ -26,7 +26,6 @@ const KNOWN_MARKER_GAPS = [
     'no-product-advanced-mode.data.js: sw-product-category-form/member:showModeSetting',
     'no-product-states.data.js: sw-product-list/member:productTypeOptions',
     'no-removed-twig-blocks.data.js: sw-property-search/block:sw_property_search_empty_image',
-    'no-removed-twig-blocks.data.js: sw-tax-rule-card/block:sw_tax_rule_card_empty_state_label',
 ];
 
 /** Components of the Storefront bundle, whose Administration sources the model does not read. */

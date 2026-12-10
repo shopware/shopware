@@ -327,6 +327,7 @@ function renderTargetVerdict(
 
 function renderExtension(result: ExtensionCheckResult, options: RenderOptions, apiTarget?: string): string[] {
     const verbose = options.verbose === true;
+    const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
     const location = result.project.vendor ? 'vendor' : result.project.basePath;
     const moduleCount = result.project.technicalNames.length;
     const moduleNote = moduleCount > 1 ? colors.dim(` (${moduleCount} modules)`) : '';
@@ -347,10 +348,10 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions, a
     }
 
     if (anyUnmanaged) {
-        lines.push(...renderUnmanagedNote(result, options.commands ?? DEFAULT_TOOLING_COMMANDS));
+        lines.push(...renderUnmanagedNote(result, commands));
     }
 
-    lines.push(...renderTargetVerdict(result, apiTarget, options.commands ?? DEFAULT_TOOLING_COMMANDS));
+    lines.push(...renderTargetVerdict(result, apiTarget, commands));
 
     if (options.showCommands === true) {
         lines.push(...renderReproductionCommands(result));

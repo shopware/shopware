@@ -94,6 +94,11 @@ export function selectedSetupWarnings(
         .map((warning) => warning.message);
 }
 
+/** Why the selection cannot run, such as an unknown name in --only. */
+function selectionDiagnostics({ fatalDiagnostic }: ReturnType<typeof filterSelectedProjects>): string[] {
+    return fatalDiagnostic ? [fatalDiagnostic] : [];
+}
+
 /** The major of `--target` as `6.8`, none without the flag, or why the value is no valid target. */
 function checkTarget(
     target: string | undefined,
@@ -113,16 +118,11 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
     const administrationRoot = path.resolve(options.administrationRoot);
     const commands = resolveToolingCommands(projectRoot, administrationRoot);
     const setupResult = setupExtensionTooling({ projectRoot, administrationRoot });
-    const fatalDiagnostics = collectSetupDiagnostics(setupResult, commands);
     const selected = normalizeSelection(options.only);
     const selection = filterSelectedProjects(setupResult.manifest.projects, selected);
+    const fatalDiagnostics = [...collectSetupDiagnostics(setupResult, commands), ...selectionDiagnostics(selection)];
     const projects = selection.projects;
     const warnings: string[] = selectedSetupWarnings(setupResult.warnings, setupResult.manifest.projects, selected);
-
-    if (selection.fatalDiagnostic) {
-        fatalDiagnostics.push(selection.fatalDiagnostic);
-    }
-
     const resolvedTarget = checkTarget(options.target, setupResult.manifest);
 
     if ('error' in resolvedTarget) {

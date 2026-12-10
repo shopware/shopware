@@ -211,8 +211,9 @@ final class CartOrderConversionStub
                         'extensions' => [],
                         'customFields' => null,
                         'appShippingMethod' => null,
-                        'active' => null,
-                        'position' => null,
+                        'active' => false,
+                        'position' => 1,
+                        'taxType' => 'auto',
                     ],
                     'shippingCosts' => [
                         'unitPrice' => 1,

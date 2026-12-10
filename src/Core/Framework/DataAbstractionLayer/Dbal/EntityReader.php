@@ -162,7 +162,7 @@ class EntityReader implements EntityReaderInterface
         // Do not re-use `$isPartialLoading` here, as this method could be called for associations
         // and only the initial call is relevant for marking the whole read as partial
         if ($fieldsForPartialLoading !== []) {
-            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading) {
+            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading): bool {
                 if ($field->getFlag(PrimaryKey::class)) {
                     $fieldsForPartialLoading[$field->getPropertyName()] = [];
 
@@ -224,7 +224,7 @@ class EntityReader implements EntityReaderInterface
     ): void {
         $isPartial = $fieldsForPartialLoading !== [];
         $excludedFields = $criteria?->getExcludedFields() ?? [];
-        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading) {
+        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading): bool {
             if ($field->is(Runtime::class)) {
                 return false;
             }

@@ -7,6 +7,7 @@ use OpenSearch\Client;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\Admin\AdminElasticsearchHelper;
 use Shopware\Elasticsearch\ElasticsearchException;
+use Shopware\Elasticsearch\Framework\Indexing\AliasLookup;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
@@ -112,11 +113,11 @@ class ElasticsearchAdminStatusCommand extends Command
         $live = [];
 
         foreach ($aliases as $alias) {
-            if (!$this->client->indices()->existsAlias(['name' => $alias])) {
+            if (!AliasLookup::exists($this->client, $alias)) {
                 continue;
             }
 
-            $live = array_merge($live, array_keys($this->client->indices()->getAlias(['name' => $alias])));
+            $live = array_merge($live, array_keys(AliasLookup::get($this->client, $alias)));
         }
 
         return $live;

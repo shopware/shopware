@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Elasticsearch\Admin;
 
 use Doctrine\DBAL\Connection;
 use OpenSearch\Client;
+use OpenSearch\Exception\ForbiddenHttpException;
 use OpenSearch\Exception\RuntimeException;
 use OpenSearch\Namespaces\IndicesNamespace;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -454,6 +455,39 @@ class AdminSearchRegistryTest extends TestCase
         $connection->method('fetchAllAssociative')->willReturn([
             ['alias' => 'sw-admin-promotion-listing', 'index' => 'sw-admin-promotion-listing_2000'],
             ['alias' => 'sw-admin-promotion-listing', 'index' => 'sw-admin-promotion-listing_3000'],
+        ]);
+
+        $registry = $this->createRegistry(['promotion' => $this->indexer], $client, $connection);
+
+        $registry->swapFinishedAliases();
+    }
+
+    public function testSwapFinishedAliasesPromotesWhenLookupsOnAllIndicesAreForbidden(): void
+    {
+        $client = static::createStub(Client::class);
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices
+            ->method('existsAlias')
+            ->willReturnCallback(static fn (array $arguments): bool => isset($arguments['index']) ? true : throw new ForbiddenHttpException());
+        $indices
+            ->method('getAlias')
+            ->willReturnCallback(static fn (array $arguments): array => isset($arguments['index'])
+                ? ['sw-admin-promotion-listing_1000' => ['aliases' => ['sw-admin-promotion-listing' => []]]]
+                : throw new ForbiddenHttpException());
+        $indices
+            ->expects($this->once())
+            ->method('putAlias')
+            ->with(['index' => 'sw-admin-promotion-listing_2000', 'name' => 'sw-admin-promotion-listing']);
+        $indices
+            ->expects($this->once())
+            ->method('delete')
+            ->with(['index' => 'sw-admin-promotion-listing_1000']);
+
+        $client->method('indices')->willReturn($indices);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['alias' => 'sw-admin-promotion-listing', 'index' => 'sw-admin-promotion-listing_2000'],
         ]);
 
         $registry = $this->createRegistry(['promotion' => $this->indexer], $client, $connection);

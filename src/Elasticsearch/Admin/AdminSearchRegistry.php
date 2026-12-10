@@ -210,13 +210,13 @@ class AdminSearchRegistry implements EventSubscriberInterface
     public function swapFinishedAliases(): void
     {
         foreach ($this->getFinishedTargets() as $alias => $indices) {
-            if (!$this->client->indices()->existsAlias(['name' => $alias])) {
+            if (!AliasLookup::exists($this->client, $alias)) {
                 $this->promote($alias, $this->newest($indices), []);
 
                 continue;
             }
 
-            $live = array_keys($this->client->indices()->getAlias(['name' => $alias]));
+            $live = array_keys(AliasLookup::get($this->client, $alias));
 
             $finished = array_values(array_diff($indices, $live));
 

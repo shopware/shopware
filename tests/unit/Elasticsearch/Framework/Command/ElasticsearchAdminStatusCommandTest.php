@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Elasticsearch\Framework\Command;
 
 use Doctrine\DBAL\Connection;
 use OpenSearch\Client;
+use OpenSearch\Exception\ForbiddenHttpException;
 use OpenSearch\Namespaces\ClusterNamespace;
 use OpenSearch\Namespaces\IndicesNamespace;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -81,21 +82,40 @@ class ElasticsearchAdminStatusCommandTest extends TestCase
         static::assertStringContainsString('waiting for alias swap', $display);
     }
 
+    public function testReportsTheLiveIndexWhenLookupsOnAllIndicesAreForbidden(): void
+    {
+        $commandTester = new CommandTester($this->createCommand(
+            [
+                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0'],
+            ],
+            ['sw-admin-promotion-listing' => ['sw-admin-promotion-listing_1000']],
+            lookupsOnAllIndicesForbidden: true
+        ));
+        $commandTester->execute([]);
+
+        static::assertSame(Command::SUCCESS, $commandTester->getStatusCode());
+        static::assertStringContainsString('live', $commandTester->getDisplay());
+    }
+
     /**
      * @param list<array{entity: string, index: string, alias: string, doc_count: string}> $tasks
      * @param array<string, list<string>> $aliases
      */
-    private function createCommand(array $tasks, array $aliases, bool $enabled = true): ElasticsearchAdminStatusCommand
+    private function createCommand(array $tasks, array $aliases, bool $enabled = true, bool $lookupsOnAllIndicesForbidden = false): ElasticsearchAdminStatusCommand
     {
         $cluster = static::createStub(ClusterNamespace::class);
         $cluster->method('health')->willReturn(['status' => 'green', 'number_of_nodes' => 1]);
 
         $indices = static::createStub(IndicesNamespace::class);
         $indices->method('existsAlias')->willReturnCallback(
-            static fn (array $arguments): bool => isset($aliases[$arguments['name']])
+            static fn (array $arguments): bool => $lookupsOnAllIndicesForbidden && !isset($arguments['index'])
+                ? throw new ForbiddenHttpException()
+                : isset($aliases[$arguments['name']])
         );
         $indices->method('getAlias')->willReturnCallback(
-            static fn (array $arguments): array => array_fill_keys($aliases[$arguments['name']] ?? [], ['aliases' => []])
+            static fn (array $arguments): array => $lookupsOnAllIndicesForbidden && !isset($arguments['index'])
+                ? throw new ForbiddenHttpException()
+                : array_fill_keys($aliases[$arguments['name']] ?? [], ['aliases' => []])
         );
 
         $client = static::createStub(Client::class);

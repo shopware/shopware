@@ -91,7 +91,7 @@ class PriceCollectionFacade implements \IteratorAggregate, \Countable
     public function getIterator(): \Traversable
     {
         return new \ArrayIterator(
-            $this->prices->map(function (CalculatedPrice $price) {
+            $this->prices->map(function (CalculatedPrice $price): PriceFacade {
                 return new PriceFacade($this->product, $price, $this->priceStubs, $this->context);
             })
         );

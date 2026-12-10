@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Product\Aggregate\ProductContentLayou
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutHydrator;
 use Shopware\Core\Content\Product\ContentSystem\DataLoader\CrossSellingDataLoader;
 use Shopware\Core\Content\Product\ContentSystem\DataLoader\CrossSellingLoaderConfig;
 use Shopware\Core\Content\Product\ContentSystem\DataLoader\ProductConfiguratorDataLoader;
@@ -47,6 +48,11 @@ class ProductContentLayoutDefinitionTest extends TestCase
             new ProductConfiguratorLoaderConfig(productId: 'productId'),
             $configuratorSettings->config,
         );
+    }
+
+    public function testUsesGeneratedHydrator(): void
+    {
+        static::assertSame(ProductContentLayoutHydrator::class, (new ProductContentLayoutDefinition())->getHydratorClass());
     }
 
     public function testProvidesCrossSellingsAsPageDataRequirement(): void

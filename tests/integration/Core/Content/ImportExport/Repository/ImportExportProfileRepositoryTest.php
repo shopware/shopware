@@ -164,7 +164,7 @@ class ImportExportProfileRepositoryTest extends TestCase
                 }
             }
 
-            $missingPropertyPaths = array_map(static fn ($property) => '/' . $property, $requiredProperties);
+            $missingPropertyPaths = array_map(static fn (string $property): string => '/' . $property, $requiredProperties);
 
             static::assertSame($missingPropertyPaths, $foundViolations);
         }
@@ -407,7 +407,7 @@ class ImportExportProfileRepositoryTest extends TestCase
     {
         return array_reduce(
             $this->connection->fetchAllAssociative('SELECT * FROM import_export_profile_translation'),
-            static function ($carry, $translationRecord) {
+            static function (array $carry, array $translationRecord) {
                 $carry[$translationRecord['import_export_profile_id']] = $translationRecord;
 
                 return $carry;

@@ -69,6 +69,7 @@ class Configuration implements ConfigurationInterface
                 ->append($this->createAppSystemSection())
                 ->append($this->createWebhookSection())
                 ->append($this->createTranslationSection())
+                ->append($this->createSystemCheckSection())
             ->end();
 
         return $treeBuilder;
@@ -1882,6 +1883,23 @@ class Configuration implements ConfigurationInterface
                             ->thenInvalid('"%s" is not a valid IP address.')
                         ->end()
                     ->end()
+                ->end()
+            ->end();
+
+        return $rootNode;
+    }
+
+    private function createSystemCheckSection(): ArrayNodeDefinition
+    {
+        $treeBuilder = new TreeBuilder('system_check');
+
+        $rootNode = $treeBuilder->getRootNode();
+        $rootNode
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->arrayNode('disabled')
+                    ->info('Names of the system checks that never run, e.g. because the hosting covers them.')
+                    ->scalarPrototype()->cannotBeEmpty()->end()
                 ->end()
             ->end();
 

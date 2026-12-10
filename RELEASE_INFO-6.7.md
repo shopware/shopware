@@ -332,6 +332,8 @@ Orders have a new field `isTest`, which only the system scope can write: the Adm
 `OrderConverter::convertToOrder()` adds `isTest: true` while the sales channel context has the state `Shopware\Core\Checkout\TestOrder\CheckoutTestMode::STATE` (`test-mode`); live orders carry no `isTest` key.
 Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
 `OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
+`PaymentProcessor::pay()` does the same while the payment handler runs, so handlers that start after the order was placed see the order's mode too.
+Payment handlers read `isTest` from the transaction's order, and before the order exists from the state.
 Test orders leave stock and product sales untouched.
 Extensions that change stock or sales themselves, for example on `CheckoutOrderPlacedEvent`, should skip orders with `isTest`.
 Test orders don't count as promotion redemptions.
@@ -464,6 +466,13 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
+
+### Apps know about test checkouts before the order exists
+
+While a checkout runs in test mode, the sales channel context in the payment validation, checkout gateway, context gateway and tax provider payloads contains `"testMode": true`, and so does the token for app requests from the Storefront.
+Both are absent in live checkouts.
+They describe the visitor's session, which can differ from the order.
+Once the order exists, read `order.isTest` instead, for example from the payment payloads, also on pages after the order, such as when a placed order is paid again.
 
 ### Subscription IDs in the payment payload
 

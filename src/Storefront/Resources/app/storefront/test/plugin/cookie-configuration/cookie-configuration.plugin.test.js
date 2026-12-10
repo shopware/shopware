@@ -1937,3 +1937,40 @@ describe('Cookie configuration additions and removals', () => {
         expect(CookieStorage.getItem('cookie-preference')).toBeFalsy();
     });
 });
+
+describe('Cookie configuration link of a domain with a language prefix', () => {
+    let customLinkSelector;
+
+    beforeEach(() => {
+        window.router = {
+            'frontend.cookie.offcanvas': '/en/cookie/offcanvas',
+        };
+
+        jest.isolateModules(() => {
+            const { default: IsolatedCookieConfiguration } = require('src/plugin/cookie/cookie-configuration.plugin');
+            customLinkSelector = IsolatedCookieConfiguration.options.customLinkSelector;
+        });
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    test.each([
+        '/en/cookie/offcanvas',
+        '/cookie/offcanvas',
+    ])('handles a link to %s as cookie configuration link', (href) => {
+        document.body.innerHTML = `<a href="${href}"><span>Cookie settings</span></a>`;
+
+        expect(document.querySelector('span').closest(customLinkSelector)).toBe(document.querySelector('a'));
+    });
+
+    test.each([
+        '/cookie/offcanvas-info',
+        '/de/cookie/offcanvas',
+    ])('does not handle a link to %s as cookie configuration link', (href) => {
+        document.body.innerHTML = `<a href="${href}"><span>Cookie info</span></a>`;
+
+        expect(document.querySelector('span').closest(customLinkSelector)).toBeNull();
+    });
+});

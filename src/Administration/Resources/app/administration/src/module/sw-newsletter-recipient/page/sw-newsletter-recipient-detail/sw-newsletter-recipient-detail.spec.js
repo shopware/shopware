@@ -27,7 +27,10 @@ const recipientMock = [
     },
 ];
 
-async function createWrapper(route = { params: { id: '92618290af63445b973cc1021d60e3f5' } }, search = null) {
+async function createWrapper(
+    route = { params: { id: '92618290af63445b973cc1021d60e3f5' } },
+    searchMock = () => Promise.resolve({ first: () => recipientMock[0] }),
+) {
     return mount(
         await wrapTestComponent('sw-newsletter-recipient-detail', {
             sync: true,
@@ -73,7 +76,7 @@ async function createWrapper(route = { params: { id: '92618290af63445b973cc1021d
                     stateStyleDataProviderService: {},
                     repositoryFactory: {
                         create: () => ({
-                            search: search ?? (() => Promise.resolve({ first: () => recipientMock[0] })),
+                            search: searchMock,
                             save: () => Promise.resolve(),
                         }),
                     },
@@ -165,5 +168,26 @@ describe('src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-detail
         expect(search).toHaveBeenCalledTimes(2);
         expect(searchedId(1)).toBe('second-id');
         expect(emailValue()).toBe('second-id@example.com');
+    });
+
+    /**
+     * Saving did not reload the recipient, so its tags and language kept a stale origin and
+     * changing them back to the original value afterwards was not sent to the server.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1012
+     * @see https://github.com/shopware/shopware/issues/1094
+     */
+    it('should reload the newsletter recipient after saving', async () => {
+        global.activeAclRoles = ['newsletter_recipient.editor'];
+        const searchMock = jest.fn(() => Promise.resolve({ first: () => recipientMock[0] }));
+        const wrapper = await createWrapper(undefined, searchMock);
+        await flushPromises();
+
+        expect(searchMock).toHaveBeenCalledTimes(1);
+
+        await wrapper.find('sw-button-process-stub').trigger('click');
+        await flushPromises();
+
+        expect(searchMock).toHaveBeenCalledTimes(2);
     });
 });

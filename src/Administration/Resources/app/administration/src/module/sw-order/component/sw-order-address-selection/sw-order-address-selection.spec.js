@@ -470,6 +470,34 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(secondSelection.findAll('p').at(3).text()).toBe('Buzbach');
     });
 
+    /**
+     * The address options listed street, zipcode and city, but dropped both additional address lines.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4248
+     */
+    it('should show the additional address lines in the address options', async () => {
+        wrapper = await createWrapper({
+            address: {
+                ...wrapper.props('address'),
+                additionalAddressLine1: 'Building 7',
+                additionalAddressLine2: 'Second floor',
+            },
+        });
+
+        await flushPromises();
+
+        await wrapper.find('.sw-select__selection').trigger('click');
+        await flushPromises();
+
+        const list = new DOMWrapper(document.body).get('.sw-select-result-list__item-list');
+        const firstAddress = list.get('.sw-select-result .sw-order-address-selection__information');
+        const secondAddress = list.findAll('.sw-select-result .sw-order-address-selection__information').at(1);
+
+        expect(firstAddress.text()).toContain('Building 7');
+        expect(firstAddress.text()).toContain('Second floor');
+        expect(secondAddress.text()).not.toContain('Building 7');
+    });
+
     it('should be able to get the options with not props', async () => {
         wrapper = await createWrapper({
             address: null,

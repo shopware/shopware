@@ -97,7 +97,6 @@ class CheapestPriceContainer extends Struct
 
         $hasRange = (bool) $cheapest['is_ranged'];
 
-        // @codeCoverageIgnoreStart - This is covered randomly
         foreach ($prices as $price) {
             $current = $this->getPriceValue($price, $context);
 
@@ -114,7 +113,6 @@ class CheapestPriceContainer extends Struct
                 $cheapest = $price;
             }
         }
-        // @codeCoverageIgnoreEnd
 
         $object = new CheapestPrice();
         $object->setRuleId($cheapest['rule_id']);

@@ -715,6 +715,11 @@ The warnings come from the new ESLint rule `sw-deprecation-rules/no-unknown-publ
 When an extension has such a warning, the check shows its ESLint output and a line such as `Installed Administration: 2 use(s) not found or private.`
 A block that another extension adds to a core component is reported as not found, because the check only knows the core.
 Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the rule off, or `'error'` to fail on it.
+The hints on private components and members are shown by default. Pass `publicApiPrivateHints: false` to hide them and keep the other warnings:
+
+```js
+export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });
+```
 
 ### Position identifiers and data sets are part of the public API snapshot
 

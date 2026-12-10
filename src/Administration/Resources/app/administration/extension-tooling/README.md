@@ -137,6 +137,19 @@ Two ESLint rules of the preset read it:
 Both report warnings, so they never fail the check and never go into the baseline.
 When one of them finds something, the check shows the ESLint output of the extension, which a passing run hides otherwise, and a line such as `Installed Administration: 2 use(s) not found or private.`
 Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the check against the installed Administration off, or `'error'` to fail on it.
+
+The hints on private components and members are shown by default.
+To hide them and keep the other warnings, pass `publicApiPrivateHints: false`:
+
+```js
+export default shopwareAdminExtension({
+    tsconfigRootDir: import.meta.dirname,
+    publicApiPrivateHints: false,
+});
+```
+
+The check lints with this config, so an extension whose only findings are such hints prints the same as one without findings.
+If you configure the rule yourself, the option is `privateHints: false`.
 Without a `public-api.json`, for example in an editor before the first setup run, neither rule reports anything.
 
 What the check cannot know:

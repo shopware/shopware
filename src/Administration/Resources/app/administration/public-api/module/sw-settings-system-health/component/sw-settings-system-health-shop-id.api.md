@@ -20,10 +20,8 @@ data
 
 computed
   appsOnHold: string[]  [private]
-  columns: Array<{ property: string; label: string }>  [private]
-  fingerprints: Fingerprint[]  [private]
+  fingerprints: FingerprintComparisonResult | null  [private]
   impact: string  [private]
-  rows: Fingerprint[]  [private]
   summary: string | null  [private]
 
 methods

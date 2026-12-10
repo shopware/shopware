@@ -38,8 +38,6 @@ methods
   confirm(): Promise<any>  [private]
   fetchStrategies(): Promise<any>  [private]
   getActiveStyle(arg0: Strategy): any  [private]
-  getFingerprintDescription(identifier: string): any  [private]
-  getHumanReadableFingerprintName(identifier: string): any  [private]
   getStrategyDescription(arg0: Strategy): any  [private]
   getStrategyLabel(arg0: Strategy): any  [private]
   isSelected(arg0: Strategy): any  [private]

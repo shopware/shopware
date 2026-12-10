@@ -227,6 +227,12 @@
             "extends": null,
             "blocks": []
         },
+        "sw-app-shop-id-fingerprints": {
+            "file": "app/component/app/sw-app-shop-id-fingerprints",
+            "visibility": "private",
+            "extends": null,
+            "blocks": []
+        },
         "sw-app-topbar-button": {
             "file": "app/component/app/sw-app-topbar-button",
             "visibility": "private",
@@ -45230,9 +45236,6 @@
         "sw-settings-system-health.section.what-to-do": [
             "sw-settings-system-health"
         ],
-        "sw-settings-system-health.shop-id.app-url-missing": [
-            "sw-settings-system-health"
-        ],
         "sw-settings-system-health.shop-id.apps-on-hold": [
             "sw-settings-system-health"
         ],
@@ -45243,27 +45246,6 @@
             "sw-settings-system-health"
         ],
         "sw-settings-system-health.shop-id.changed.other": [
-            "sw-settings-system-health"
-        ],
-        "sw-settings-system-health.shop-id.column.currentValue": [
-            "sw-settings-system-health"
-        ],
-        "sw-settings-system-health.shop-id.column.identifier": [
-            "sw-settings-system-health"
-        ],
-        "sw-settings-system-health.shop-id.column.matches": [
-            "sw-settings-system-health"
-        ],
-        "sw-settings-system-health.shop-id.column.storedValue": [
-            "sw-settings-system-health"
-        ],
-        "sw-settings-system-health.shop-id.match": [
-            "sw-settings-system-health"
-        ],
-        "sw-settings-system-health.shop-id.mismatch": [
-            "sw-settings-system-health"
-        ],
-        "sw-settings-system-health.shop-id.no-apps-on-hold": [
             "sw-settings-system-health"
         ],
         "sw-settings-system-health.status.FAILURE": [

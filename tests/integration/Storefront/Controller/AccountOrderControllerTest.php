@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderStates;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
@@ -436,6 +437,34 @@ class AccountOrderControllerTest extends TestCase
 
         static::assertSame('checked', $crawler->filter('#paymentMethod' . $paymentMethodId)->attr('checked'));
         static::assertSame($paymentMethodId, $crawler->filter('#confirmOrderForm input[name="paymentMethodId"]')->attr('value'));
+    }
+
+    /**
+     * @see https://github.com/shopware/shopware/issues/1809
+     */
+    public function testEditOrderPageShowsTheCustomerCommentOfTheOrderReadOnly(): void
+    {
+        $context = Context::createDefaultContext();
+        $customer = $this->createCustomer($context);
+        $salesChannelId = $this->getStorefrontSalesChannelId($context);
+
+        static::getContainer()->get(SystemConfigService::class)->set('core.cart.showCustomerComment', true);
+
+        $orderId = Uuid::randomHex();
+        $orderData = $this->getOrderData($orderId, $context);
+        $orderData[0]['orderCustomer']['customer']['id'] = $customer->getId();
+        $orderData[0]['orderCustomer']['customer']['guest'] = false;
+        $orderData[0]['salesChannelId'] = $salesChannelId;
+        $orderData[0]['deepLinkCode'] = Uuid::randomHex();
+        $orderData[0]['customerComment'] = 'Leave the parcel at the garage';
+        static::getContainer()->get('order.repository')->create([$orderData[0]], $context);
+
+        $browser = $this->login($customer->getEmail());
+        $crawler = $browser->request('GET', '/account/order/edit/' . $orderId);
+
+        static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertCount(0, $crawler->filter('textarea[name="' . OrderService::CUSTOMER_COMMENT_KEY . '"]'));
+        static::assertStringContainsString('Leave the parcel at the garage', $crawler->filter('.checkout-customer-comment-control')->text());
     }
 
     public function testEditOrderPageShowsThePaymentMethodTheCustomerSelected(): void

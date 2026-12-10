@@ -22,7 +22,7 @@ class TestExtensionsCommandTest extends TestCase
 {
     public function testTestCommandRunsTheTestEntryScriptWithTheJestOptions(): void
     {
-        $command = new class($this->kernel(), __DIR__ . '/_fixtures/administration-root') extends TestExtensionsCommand {
+        $command = new class(static::createStub(KernelInterface::class), __DIR__ . '/_fixtures/administration-root') extends TestExtensionsCommand {
             /**
              * @var list<string>|null
              */
@@ -42,13 +42,5 @@ class TestExtensionsCommandTest extends TestCase
         static::assertStringEndsWith('scripts/extensionTooling/test.ts', $command->spawned[2]);
         static::assertContains('--only=MyPlugin', $command->spawned);
         static::assertContains('--watch', $command->spawned);
-    }
-
-    private function kernel(): KernelInterface
-    {
-        $kernel = static::createStub(KernelInterface::class);
-        $kernel->method('getProjectDir')->willReturn('/shop');
-
-        return $kernel;
     }
 }

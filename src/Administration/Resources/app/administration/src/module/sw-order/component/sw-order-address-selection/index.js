@@ -261,7 +261,6 @@ export default {
 
             this.customer.addresses.push(address);
 
-            // Defaults are only collected while the modal is open, so a canceled draft never reaches the shared customer.
             Object.assign(this.customer, this.pendingDefaultAddressIds);
 
             const customerId = this.customer.id;

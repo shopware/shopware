@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
@@ -32,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MinAg
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\RangeAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\BucketResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\DateHistogramResult;
@@ -1699,6 +1701,85 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    #[DataProvider('bucketSubAggregationNestingProvider')]
+    public function testBucketSubAggregationOnAnotherNestingLevelMatchesDal(Aggregation $aggregation): void
+    {
+        $criteria = new Criteria(self::$indexedIds->getList(['product-1', 'product-2', 'product-3', 'product-4']));
+        $criteria->addAggregation($aggregation);
+
+        $dal = $this->productRepository->aggregate($criteria, $this->context)->get($aggregation->getName());
+
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $es = $this->createEntityAggregator()->aggregate($this->productDefinition, $criteria, $this->context)->get($aggregation->getName());
+
+        $expected = $this->bucketsByKey($dal);
+        static::assertNotSame([], $expected);
+        static::assertSame($expected, $this->bucketsByKey($es));
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation}>
+     */
+    public static function bucketSubAggregationNestingProvider(): iterable
+    {
+        yield 'root terms with a metric on a nested field' => [
+            new TermsAggregation('manufacturer-ids', 'product.manufacturerId', null, null, new MaxAggregation('max-visibility', 'product.visibilities.visibility')),
+        ];
+
+        yield 'nested terms with a metric on a root field' => [
+            new TermsAggregation('property-ids', 'product.properties.id', null, null, new SumAggregation('stock-sum', 'product.stock')),
+        ];
+
+        yield 'nested terms with a metric on another nested field' => [
+            new TermsAggregation('property-ids', 'product.properties.id', null, null, new MaxAggregation('max-visibility', 'product.visibilities.visibility')),
+        ];
+
+        yield 'nested terms with terms one nesting level deeper' => [
+            new TermsAggregation('property-ids', 'product.properties.id', null, null, new TermsAggregation('group-ids', 'product.properties.group.id')),
+        ];
+
+        yield 'deeper nested terms with terms on its parent nesting level' => [
+            new TermsAggregation('group-ids', 'product.properties.group.id', null, null, new TermsAggregation('property-ids', 'product.properties.id')),
+        ];
+
+        yield 'sorted nested terms with a metric on a root field' => [
+            new TermsAggregation('property-ids', 'product.properties.id', null, new FieldSorting('product.properties.groupId'), new SumAggregation('stock-sum', 'product.stock')),
+        ];
+
+        yield 'root date histogram with a metric on a nested field' => [
+            new DateHistogramAggregation('release-histogram', 'product.releaseDate', DateHistogramAggregation::PER_MONTH, null, new SumAggregation('visibility-sum', 'product.visibilities.visibility')),
+        ];
+
+        yield 'nested terms with a filter on a root field' => [
+            new TermsAggregation('property-ids', 'product.properties.id', null, null, new FilterAggregation('active-filter', new MaxAggregation('max-stock', 'product.stock'), [new EqualsFilter('product.active', true)])),
+        ];
+
+        yield 'nested terms with terms on the same nested path' => [
+            new TermsAggregation('property-ids', 'product.properties.id', null, null, new TermsAggregation('group-ids', 'product.properties.groupId')),
+        ];
+
+        yield 'root terms with a metric on a root field' => [
+            new TermsAggregation('manufacturer-ids', 'product.manufacturerId', null, null, new SumAggregation('stock-sum', 'product.stock')),
+        ];
+    }
+
+    public function testRootTermsWithNestedTermsMatchesDalExceptJoinMultipliedCounts(): void
+    {
+        $criteria = new Criteria(self::$indexedIds->getList(['product-1', 'product-2', 'product-3', 'product-4']));
+        $criteria->addAggregation(
+            new TermsAggregation('manufacturer-ids', 'product.manufacturerId', null, null, new TermsAggregation('property-ids', 'product.properties.id'))
+        );
+
+        $dal = $this->productRepository->aggregate($criteria, $this->context)->get('manufacturer-ids');
+
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $es = $this->createEntityAggregator()->aggregate($this->productDefinition, $criteria, $this->context)->get('manufacturer-ids');
+
+        $expected = $this->bucketsByKey($dal, withCount: false);
+        static::assertNotSame([], $expected);
+        static::assertSame($expected, $this->bucketsByKey($es, withCount: false));
+    }
+
     public function testFilterCustomTextField(): void
     {
         $data = self::$indexedIds;
@@ -3202,5 +3283,30 @@ class ElasticsearchProductTest extends TestCase
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
 
         return $criteria;
+    }
+
+    /**
+     * @return array<string, mixed>|float
+     */
+    private function bucketsByKey(?AggregationResult $result, bool $withCount = true): array|float
+    {
+        if ($result instanceof MaxResult) {
+            return (float) $result->getMax();
+        }
+
+        if ($result instanceof SumResult) {
+            return $result->getSum();
+        }
+
+        static::assertInstanceOf(BucketResult::class, $result);
+
+        $buckets = [];
+        foreach ($result->getBuckets() as $bucket) {
+            $subResult = $bucket->getResult() ? $this->bucketsByKey($bucket->getResult()) : null;
+            $buckets[(string) $bucket->getKey()] = $withCount ? [$bucket->getCount(), $subResult] : $subResult;
+        }
+        ksort($buckets);
+
+        return $buckets;
     }
 }

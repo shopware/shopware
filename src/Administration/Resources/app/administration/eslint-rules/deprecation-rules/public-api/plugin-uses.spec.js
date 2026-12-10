@@ -301,6 +301,10 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         ]);
     });
 
+    it('finds no string that is an operand of +, which only starts or ends the name', () => {
+        expect(usesOf('src/strings.js', "const key = 'sw-order.list.' + name; const end = prefix + `sw-order.title`;")).toEqual([]);
+    });
+
     /** @characterization */
     it('finds nothing in a spec file', () => {
         expect(usesOf('src/overrides.spec.js', "Shopware.Component.override('sw-order-list', {}); const key = 'a.b';")).toEqual([]);

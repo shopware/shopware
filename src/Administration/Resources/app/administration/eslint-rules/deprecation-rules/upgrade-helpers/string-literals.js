@@ -15,10 +15,17 @@ function isString(node) {
 }
 
 /**
- * Whether the string node is a whole string, and not a fixed part of a template literal with expressions.
+ * Whether the string node is a whole string, and not a fixed part of a template literal with expressions or an
+ * operand of `+`, which builds a longer string at runtime.
  */
 function isWholeString(node) {
-    return node.type !== 'TemplateElement' || !(node.parent?.expressions?.length > 0);
+    const string = node.type === 'TemplateElement' ? node.parent : node;
+
+    if (string?.expressions?.length > 0) {
+        return false;
+    }
+
+    return !(string?.parent?.type === 'BinaryExpression' && string.parent.operator === '+');
 }
 
 /**

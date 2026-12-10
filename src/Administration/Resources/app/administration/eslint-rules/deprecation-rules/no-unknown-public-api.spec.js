@@ -117,6 +117,11 @@ describe('no-unknown-public-api', () => {
                 options,
             },
             {
+                name: 'the prefix of a key built at runtime',
+                code: "const label = this.$tc('sw-order.missing.label' + this.suffix);",
+                options,
+            },
+            {
                 name: 'a position identifier',
                 code: "const position = 'sw-order-detail-base';",
                 options,

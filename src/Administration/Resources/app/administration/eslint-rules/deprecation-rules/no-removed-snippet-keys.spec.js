@@ -36,6 +36,7 @@ scriptTester.run('no-removed-snippet-keys (scripts)', rule, {
             code: lines(
                 "const prefix = 'global.sw-condition.condition.cartTaxDisplay.gross.hint';",
                 'const key = `global.sw-condition.condition.cartTaxDisplay.${type}`;',
+                "const longer = this.$tc('global.sw-condition.condition.cartTaxDisplay.gross' + suffix);",
             ),
         },
     ],

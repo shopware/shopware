@@ -342,11 +342,10 @@ class SendMailAction extends FlowAction implements DelayableAction
             return;
         }
 
-        $data->set(
-            'senderName',
-            '{% if contactFormData.firstName is defined %}{{ contactFormData.firstName }}{% endif %} '
-            . '{% if contactFormData.lastName is defined %}{{ contactFormData.lastName }}{% endif %}'
-        );
-        $data->set('senderMail', $contactFormEmail);
+        $firstName = $contactFormData['firstName'] ?? '';
+        $lastName = $contactFormData['lastName'] ?? '';
+        $contactFormName = trim((\is_string($firstName) ? $firstName : '') . ' ' . (\is_string($lastName) ? $lastName : ''));
+
+        $data->set('replyTo', [$contactFormEmail => $contactFormName !== '' ? $contactFormName : null]);
     }
 }

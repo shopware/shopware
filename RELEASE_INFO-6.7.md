@@ -24,6 +24,13 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Contact form mails keep the shop sender and reply to the inquirer
+
+When the "Send email" flow action uses "Inquirer" as its sender, the mail was sent with the inquirer's address in the `From` header.
+Many mail providers reject such mails, because the shop may not send in the name of another domain.
+The mail is now sent from the shop's sender address, and the inquirer's name and address are set as the `Reply-To` header, so answering the mail still goes to the inquirer.
+A custom sender address configured in the action is still used as the `From` address.
+
 ### Guest customers get their own HTTP cache hash
 
 With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.

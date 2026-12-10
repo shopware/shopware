@@ -142,6 +142,29 @@ describe('scripts/generate-public-api/lookup-data/lookup-data', () => {
     });
 
     /** @characterization */
+    it('reports a component marked for removal with the next major as a whole', () => {
+        const data = dataOf(componentsTree({ 'sw-example-card': { preamble: '/** @deprecated tag:v6.8.0 - Will be removed. */' } }));
+
+        expect(data.units['component:sw-example-card'].inTarget).toEqual([
+            expect.objectContaining({
+                rule: 'deprecated_removal',
+                text: 'The component sw-example-card carries @deprecated tag:v6.8.0, so it goes away with v6.8.0.',
+            }),
+        ]);
+    });
+
+    /**
+     * A plugin that overrides a component which only becomes private was told that the component goes away.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('reports no change for a component that only becomes private with the next major', () => {
+        const data = dataOf(componentsTree({ 'sw-example-card': { preamble: '/** @deprecated tag:v6.8.0 - Will be private */' } }));
+
+        expect(data.units['component:sw-example-card']).toEqual(expect.objectContaining({ existsNow: true, inTarget: [] }));
+    });
+
+    /** @characterization */
     it('lists a snippet key among the names that every unit shares', () => {
         const { shared } = dataOf(exampleSnippets({ 'sw-example': { title: 'Title' } }));
 

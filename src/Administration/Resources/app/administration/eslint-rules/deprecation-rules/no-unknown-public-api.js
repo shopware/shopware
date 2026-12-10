@@ -3,9 +3,10 @@
  *
  * Warns about a use of the installed Administration that it does not have: a block an override template overrides,
  * a name passed to `$super`, and a snippet key in a namespace of the core that the extension does not define
- * itself. It hints at the override of a private component and at a private member of a public one. The names come from the public API data that
- * `admin:setup-extension-tooling` writes, see `public-api/lookup-data.js`; a name of any flag state counts. Without
- * that file the rule reports nothing.
+ * itself. It hints at the override of a private component and at a private member of a public one, unless the
+ * option `privateHints` is `false`. The names come from the public API data that `admin:setup-extension-tooling`
+ * writes, see `public-api/lookup-data.js`; a name of any flag state counts. Without that file the rule reports
+ * nothing.
  *
  * A name the core lacks can come from another plugin, so a component the data does not know is never judged, and
  * the findings are warnings.
@@ -41,6 +42,19 @@ const FINDINGS = {
             ? [`Snippet key ${use.name} not found in the Administration.`]
             : [];
     },
+    block(use, lookup) {
+        return !use.nested && isUnknown(lookup)
+            ? [`Block ${use.name} not found in ${lookup.missingIn.join(' or ')}.`]
+            : [];
+    },
+    member(use, lookup) {
+        return use.via === 'super' && isUnknown(lookup)
+            ? [`$super('${use.name}'): ${use.name} not found in ${lookup.missingIn.join(' or ')}.`]
+            : [];
+    },
+};
+
+const PRIVATE_HINTS = {
     component(use, { found }, data, file) {
         if (!found[0]?.isPrivate || file.privateComponents.has(use.name)) {
             return [];
@@ -50,17 +64,8 @@ const FINDINGS = {
 
         return [`${PRIVATE_PREFIX}Component ${use.name} is private.`];
     },
-    block(use, lookup) {
-        return !use.nested && isUnknown(lookup)
-            ? [`Block ${use.name} not found in ${lookup.missingIn.join(' or ')}.`]
-            : [];
-    },
-    member(use, lookup) {
-        if (use.via === 'super' && isUnknown(lookup)) {
-            return [`$super('${use.name}'): ${use.name} not found in ${lookup.missingIn.join(' or ')}.`];
-        }
-
-        return lookup.found
+    member(use, { found }) {
+        return found
             .filter(({ isPrivate, inPrivateUnit }) => isPrivate && !inPrivateUnit)
             .map(({ subject }) => `${PRIVATE_PREFIX}${subject} is private.`);
     },
@@ -75,7 +80,7 @@ module.exports = {
         schema: [
             {
                 type: 'object',
-                properties: { dataFile: { type: 'string' } },
+                properties: { dataFile: { type: 'string' }, privateHints: { type: 'boolean' } },
                 additionalProperties: false,
             },
         ],
@@ -88,11 +93,14 @@ module.exports = {
         }
 
         const file = { name: context.physicalFilename ?? context.filename, privateComponents: new Set() };
+        const tables = context.options[0]?.privateHints === false ? [FINDINGS] : [FINDINGS, PRIVATE_HINTS];
 
         return definePluginUses(context, (use) => {
-            FINDINGS[use.kind](use, lookUp(use, data), data, file).forEach((message) =>
-                context.report({ loc: use.loc, message }),
-            );
+            const lookup = lookUp(use, data);
+
+            tables
+                .flatMap((table) => table[use.kind]?.(use, lookup, data, file) ?? [])
+                .forEach((message) => context.report({ loc: use.loc, message }));
         });
     },
 };

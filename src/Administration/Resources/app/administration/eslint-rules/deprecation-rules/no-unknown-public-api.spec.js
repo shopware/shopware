@@ -136,8 +136,25 @@ describe('no-unknown-public-api', () => {
                 code: "Shopware.Component.override('sw-order-internal', { methods: { a() { this.$super('gone'); } } });",
                 options: [{ dataFile: path.join(directory, 'missing.json') }],
             },
+            {
+                name: 'no hint on a private component or a private member with privateHints off',
+                code: [
+                    "Shopware.Component.override('sw-order-internal', { methods: { refresh() { return this.$super('refresh'); } } });",
+                    "Shopware.Component.override('sw-order-detail', { methods: { a() { return this.loadOrder(); } } });",
+                ].join('\n'),
+                options: [{ dataFile, privateHints: false }],
+            },
         ],
         invalid: [
+            {
+                name: 'a name not found with privateHints off, next to uses that only get a hint',
+                code: [
+                    "Shopware.Component.override('sw-order-internal', {});",
+                    'Shopware.Component.override(\'sw-order-detail\', { methods: { onCancel() { this.loadOrder(); return this.$super(\'onCancel\'); } } });',
+                ].join('\n'),
+                options: [{ dataFile, privateHints: false }],
+                errors: [{ message: "$super('onCancel'): onCancel not found in sw-order-detail.", line: 2 }],
+            },
             {
                 name: '$super of a name the component does not have',
                 code: "Shopware.Component.override('sw-order-detail', { methods: { onCancel() { return this.$super('onCancel'); } } });",

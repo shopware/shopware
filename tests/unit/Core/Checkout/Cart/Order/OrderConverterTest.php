@@ -50,6 +50,7 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadEntity;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\State;
@@ -206,6 +207,74 @@ class OrderConverterTest extends TestCase
         static::assertSame($lineItems['parent']['id'], $lineItems['child']['parentId']);
         static::assertSame($versionId, $lineItems['child']['parentVersionId']);
         static::assertArrayNotHasKey('parentVersionId', $lineItems['parent']);
+    }
+
+    public function testConvertToOrderMarksTheOrderAsTestOrderBeforeListenersSeeIt(): void
+    {
+        $dispatcher = new CollectingEventDispatcher();
+        $context = $this->getSalesChannelContext(true);
+        $context->addState(CheckoutTestMode::STATE);
+
+        $result = $this->getOrderConverter(eventDispatcher: $dispatcher)
+            ->convertToOrder($this->getCart(), $context, new OrderConversionContext());
+
+        static::assertTrue($result['isTest']);
+
+        $event = $dispatcher->getEvents()[0] ?? null;
+        static::assertInstanceOf(CartConvertedEvent::class, $event);
+        static::assertTrue($event->getConvertedCart()['isTest']);
+    }
+
+    public function testConvertToOrderMarksTestOrdersAlsoWhenTheConversionLeavesOutTheOrderNumber(): void
+    {
+        $context = $this->getSalesChannelContext(true);
+        $context->addState(CheckoutTestMode::STATE);
+
+        $conversionContext = (new OrderConversionContext())
+            ->setIncludeOrderNumber(false)
+            ->setIncludePersistentData(false);
+
+        $result = $this->orderConverter->convertToOrder($this->getCart(), $context, $conversionContext);
+
+        static::assertTrue($result['isTest']);
+    }
+
+    public function testConvertToOrderLeavesTheTestFlagOutOfLiveOrders(): void
+    {
+        $result = $this->orderConverter->convertToOrder($this->getCart(), $this->getSalesChannelContext(true), new OrderConversionContext());
+
+        // the field is write-protected to the system scope, so live orders must not carry the key at all
+        static::assertArrayNotHasKey('isTest', $result);
+    }
+
+    public function testAssembleSalesChannelContextAddsTheTestStateForATestOrder(): void
+    {
+        $order = $this->getOrder();
+        $order->setIsTest(true);
+
+        $salesChannelContext = $this->getOrderConverter(
+            [$this->getCustomer(false)],
+            [$this->getOrderAddress()],
+            fn (): SalesChannelContext => $this->getSalesChannelContext(true),
+        )->assembleSalesChannelContext($order, Context::createDefaultContext());
+
+        static::assertTrue($salesChannelContext->hasState(CheckoutTestMode::STATE));
+    }
+
+    public function testAssembleSalesChannelContextDropsTheCallersTestStateForALiveOrder(): void
+    {
+        $callerContext = Context::createDefaultContext();
+        $callerContext->addState(CheckoutTestMode::STATE, 'caller-state');
+
+        $salesChannelContext = $this->getOrderConverter(
+            [$this->getCustomer(false)],
+            [$this->getOrderAddress()],
+            fn (): SalesChannelContext => $this->getSalesChannelContext(true),
+        )->assembleSalesChannelContext($this->getOrder(), $callerContext);
+
+        static::assertFalse($salesChannelContext->hasState(CheckoutTestMode::STATE));
+        static::assertTrue($salesChannelContext->hasState('caller-state'));
+        static::assertTrue($callerContext->hasState(CheckoutTestMode::STATE), 'the caller keeps its own context');
     }
 
     public function testConvertToOrderWithoutDeliveries(): void

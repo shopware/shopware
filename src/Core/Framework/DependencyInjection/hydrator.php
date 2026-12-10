@@ -7,6 +7,8 @@ use Shopware\Core\Content\Media\MediaHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsHydrator;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentHydrator;
+use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductFeatureSet\ProductFeatureSetHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductKeywordDictionary\ProductKeywordDictionaryHydrator;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerHydrator;
@@ -32,6 +34,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services = $containerConfigurator->services();
 
     $services->set(CategoryHydrator::class)
+        ->public()
+        ->args([
+            service('service_container'),
+        ]);
+
+    $services->set(MediaHydrator::class)
         ->public()
         ->args([
             service('service_container'),
@@ -80,6 +88,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(ProductMediaHydrator::class)
+        ->public()
+        ->args([
+            service('service_container'),
+        ]);
+
+    $services->set(ProductDownloadHydrator::class)
+        ->public()
+        ->args([
+            service('service_container'),
+        ]);
+
+    $services->set(ProductDocumentHydrator::class)
         ->public()
         ->args([
             service('service_container'),
@@ -152,12 +172,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(PropertyGroupOptionHydrator::class)
-        ->public()
-        ->args([
-            service('service_container'),
-        ]);
-
-    $services->set(MediaHydrator::class)
         ->public()
         ->args([
             service('service_container'),

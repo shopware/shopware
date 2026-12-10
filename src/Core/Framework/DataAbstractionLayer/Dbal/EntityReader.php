@@ -212,7 +212,7 @@ class EntityReader implements EntityReaderInterface
                 $fieldsForPartialLoading = $this->addParentIdForInheritedToManyFields($definition, $fieldsForPartialLoading);
             }
 
-            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading) {
+            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading): bool {
                 if ($field->getFlag(PrimaryKey::class)) {
                     $fieldsForPartialLoading[$field->getPropertyName()] = [];
 
@@ -274,7 +274,7 @@ class EntityReader implements EntityReaderInterface
     ): void {
         $isPartial = $fieldsForPartialLoading !== [];
         $excludedFields = $criteria?->getExcludedFields() ?? [];
-        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading) {
+        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading): bool {
             if ($field->is(Runtime::class)) {
                 return false;
             }

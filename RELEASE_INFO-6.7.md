@@ -29,6 +29,7 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
+
 ### Guest customers get their own HTTP cache hash
 
 With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.
@@ -343,6 +344,13 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
+
+### Admin search indexers can be switched off at runtime
+
+`AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
+It returns `true` by default.
+Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
+Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
 ## API
 
@@ -742,6 +750,11 @@ A `@deprecated` above a dependency or a privilege in the lists of a role announc
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
 ## Storefront
+
+### Shared default address shown as one card in the address book
+
+When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.
+If your theme overrides the block `address_item_badge`, also render the billing badge when both `defaultShipping` and `defaultBilling` are set.
 
 ### Videos render their caption tracks
 

@@ -42,7 +42,7 @@ class FailedMessageSubscriberTest extends TestCase
             ->method('insert')
             ->with(
                 static::equalTo('log_entry'),
-                static::callback(static function (array $entry) use ($metadata) {
+                static::callback(static function (array $entry) use ($metadata): bool {
                     static::assertArrayHasKey('id', $entry);
                     static::assertArrayHasKey('message', $entry);
                     static::assertArrayHasKey('level', $entry);

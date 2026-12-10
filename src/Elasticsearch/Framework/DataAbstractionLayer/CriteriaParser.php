@@ -261,13 +261,10 @@ class CriteriaParser
         $root = $mapped;
         foreach ($filters as $filter) {
             if ($parent === null) {
-                $parent = $filter;
                 $root = $filter;
-
-                continue;
+            } else {
+                $parent->addAggregation($filter);
             }
-
-            $parent->addAggregation($filter);
 
             if (!$filter instanceof NestedAggregation) {
                 $parent = $filter;

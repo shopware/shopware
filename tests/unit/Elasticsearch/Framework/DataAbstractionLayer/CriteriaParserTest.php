@@ -23,7 +23,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MaxAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -123,6 +126,165 @@ class CriteriaParserTest extends TestCase
                 'size' => 10000,
             ],
         ], $esAgg->toArray());
+    }
+
+    /**
+     * @param list<Filter> $filters
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('filterAggregationProvider')]
+    public function testParseFilterAggregation(Aggregation $aggregation, array $filters, array $expected): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $esAgg = $parser->parseAggregation(
+            new FilterAggregation('filter', $aggregation, $filters),
+            $this->getDefinition(),
+            Context::createDefaultContext()
+        );
+
+        static::assertNotNull($esAgg);
+        static::assertEquals($expected, $esAgg->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation, list<Filter>, array<string, mixed>}>
+     */
+    public static function filterAggregationProvider(): iterable
+    {
+        yield 'nested filter first: inner aggregation runs on the root documents that match it' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'nested' => ['path' => 'manufacturer'],
+                'aggregations' => [
+                    'filter' => [
+                        'filter' => ['term' => ['manufacturer.id' => 'm1']],
+                        'aggregations' => [
+                            'filter' => [
+                                'reverse_nested' => new \stdClass(),
+                                'aggregations' => [
+                                    'max-stock' => ['max' => ['field' => 'stock']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'plain filter before a nested filter' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('productNumber', 'SW-1'), new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'filter' => ['term' => ['productNumber' => 'SW-1']],
+                'aggregations' => [
+                    'filter' => [
+                        'nested' => ['path' => 'manufacturer'],
+                        'aggregations' => [
+                            'filter' => [
+                                'filter' => ['term' => ['manufacturer.id' => 'm1']],
+                                'aggregations' => [
+                                    'filter' => [
+                                        'reverse_nested' => new \stdClass(),
+                                        'aggregations' => [
+                                            'max-stock' => ['max' => ['field' => 'stock']],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'two nested filters on different associations are chained' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+            [
+                'nested' => ['path' => 'manufacturer'],
+                'aggregations' => [
+                    'filter' => [
+                        'filter' => ['term' => ['manufacturer.id' => 'm1']],
+                        'aggregations' => [
+                            'filter' => [
+                                'reverse_nested' => new \stdClass(),
+                                'aggregations' => [
+                                    'filter' => [
+                                        'nested' => ['path' => 'unit'],
+                                        'aggregations' => [
+                                            'filter' => [
+                                                'filter' => ['term' => ['unit.id' => 'u1']],
+                                                'aggregations' => [
+                                                    'filter' => [
+                                                        'reverse_nested' => new \stdClass(),
+                                                        'aggregations' => [
+                                                            'max-stock' => ['max' => ['field' => 'stock']],
+                                                        ],
+                                                    ],
+                                                ],
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'filter on the association of the inner aggregation shares its nesting' => [
+            new TermsAggregation('units', 'unit.id'),
+            [new EqualsFilter('unit.id', 'u1')],
+            [
+                'nested' => ['path' => 'unit'],
+                'aggregations' => [
+                    'filter' => [
+                        'filter' => ['term' => ['unit.id' => 'u1']],
+                        'aggregations' => [
+                            'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'nested filter first and a filter on the association of the inner aggregation' => [
+            new TermsAggregation('units', 'unit.id'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+            [
+                'nested' => ['path' => 'manufacturer'],
+                'aggregations' => [
+                    'filter' => [
+                        'filter' => ['term' => ['manufacturer.id' => 'm1']],
+                        'aggregations' => [
+                            'filter' => [
+                                'reverse_nested' => new \stdClass(),
+                                'aggregations' => [
+                                    'filter' => [
+                                        'nested' => ['path' => 'unit'],
+                                        'aggregations' => [
+                                            'filter' => [
+                                                'filter' => ['term' => ['unit.id' => 'u1']],
+                                                'aggregations' => [
+                                                    'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
+                                                ],
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
     }
 
     /**

@@ -122,4 +122,47 @@ class KernelTest extends TestCase
             $activeKernel->shutdown();
         }
     }
+
+    public function testBootOnAWarmCacheRegistersTheBundlesOfTheKernel(): void
+    {
+        $kernel = KernelLifecycleManager::createKernel();
+
+        try {
+            $kernel->boot();
+            $bundleNames = array_keys($kernel->getBundles());
+        } finally {
+            $kernel->shutdown();
+        }
+
+        // the second kernel finds the container that the first one dumped
+        $warmKernel = KernelLifecycleManager::createKernel();
+
+        try {
+            $warmKernel->boot();
+
+            static::assertSame($bundleNames, array_keys($warmKernel->getBundles()));
+
+            // the plugin loader is a bundle with constructor arguments, it must be the instance of the kernel
+            $pluginLoader = $warmKernel->getPluginLoader();
+            static::assertSame($pluginLoader, $warmKernel->getBundle($pluginLoader->getName()));
+        } finally {
+            $warmKernel->shutdown();
+        }
+    }
+
+    public function testRebootRegistersTheBundlesAgain(): void
+    {
+        $kernel = KernelLifecycleManager::createKernel();
+
+        try {
+            $kernel->boot();
+            $bundleNames = array_keys($kernel->getBundles());
+
+            $kernel->reboot(null);
+
+            static::assertSame($bundleNames, array_keys($kernel->getBundles()));
+        } finally {
+            $kernel->shutdown();
+        }
+    }
 }

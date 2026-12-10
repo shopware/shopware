@@ -53,7 +53,7 @@ class CreateAliasTaskHandler extends ScheduledTaskHandler
 
     private function createAlias(string $index, string $alias): void
     {
-        $exist = $this->client->indices()->existsAlias(IndexCreator::aliasLookup($alias));
+        $exist = AliasLookup::exists($this->client, $alias);
 
         if (!$exist) {
             $this->client->indices()->refresh([
@@ -64,7 +64,7 @@ class CreateAliasTaskHandler extends ScheduledTaskHandler
             return;
         }
 
-        $current = $this->client->indices()->getAlias(IndexCreator::aliasLookup($alias));
+        $current = AliasLookup::get($this->client, $alias);
         $current = array_keys($current);
 
         $actions = [];

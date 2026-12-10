@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework\Indexing;
 
 use OpenSearch\Client;
+use OpenSearch\Exception\ForbiddenHttpException;
 use OpenSearch\Namespaces\IndicesNamespace;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -47,7 +48,7 @@ class IndexCreatorTest extends TestCase
             ]);
 
         // Alias does not exist, swap directly
-        $indices->expects($this->once())->method('existsAlias')->with(['index' => 'bla_*', 'name' => 'bla'])->willReturn(false);
+        $indices->expects($this->once())->method('existsAlias')->with(['name' => 'bla'])->willReturn(false);
         $indices->expects($this->once())->method('refresh')->with(['index' => 'foo']);
         $indices->expects($this->once())->method('putAlias')->with(['index' => 'foo', 'name' => 'bla']);
 
@@ -86,7 +87,7 @@ class IndexCreatorTest extends TestCase
             });
 
         // Alias does not exist, swap directly
-        $indices->expects($this->once())->method('existsAlias')->with(['index' => 'bla_*', 'name' => 'bla'])->willReturn(false);
+        $indices->expects($this->once())->method('existsAlias')->with(['name' => 'bla'])->willReturn(false);
         $indices->expects($this->once())->method('refresh')->with(['index' => 'foo']);
         $indices->expects($this->once())->method('putAlias')->with(['index' => 'foo', 'name' => 'bla']);
 
@@ -194,7 +195,7 @@ class IndexCreatorTest extends TestCase
             ]);
 
         // Alias does not exist, swap directly
-        $indices->expects($this->once())->method('existsAlias')->with(['index' => 'bla_*', 'name' => 'bla'])->willReturn(true);
+        $indices->expects($this->once())->method('existsAlias')->with(['name' => 'bla'])->willReturn(true);
         $indices->expects($this->never())->method('refresh');
         $indices->expects($this->never())->method('putAlias');
 
@@ -221,12 +222,8 @@ class IndexCreatorTest extends TestCase
     public function testAliasExists(): void
     {
         $client = static::createStub(Client::class);
-        $indices = $this->createMock(IndicesNamespace::class);
-        $indices
-            ->expects($this->once())
-            ->method('existsAlias')
-            ->with(['index' => 'foo_*', 'name' => 'foo'])
-            ->willReturn(true);
+        $indices = static::createStub(IndicesNamespace::class);
+        $indices->method('existsAlias')->willReturn(true);
 
         $client
             ->method('indices')
@@ -241,6 +238,35 @@ class IndexCreatorTest extends TestCase
             static::createStub(IndexMappingProvider::class),
             new EventDispatcher(),
             $helper
+        );
+
+        static::assertTrue($index->aliasExists('foo'));
+    }
+
+    public function testAliasExistsLooksUpTheAliasOnItsOwnIndicesWhenForbidden(): void
+    {
+        $client = static::createStub(Client::class);
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices->expects($this->exactly(2))
+            ->method('existsAlias')
+            ->willReturnCallback(static function (array $params): bool {
+                if (!isset($params['index'])) {
+                    throw new ForbiddenHttpException('no permissions for [indices:admin/aliases/get]');
+                }
+
+                return $params === ['index' => 'foo_*', 'name' => 'foo'];
+            });
+
+        $client
+            ->method('indices')
+            ->willReturn($indices);
+
+        $index = new IndexCreator(
+            $client,
+            [],
+            static::createStub(IndexMappingProvider::class),
+            new EventDispatcher(),
+            static::createStub(ElasticsearchHelper::class)
         );
 
         static::assertTrue($index->aliasExists('foo'));

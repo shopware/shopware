@@ -35,9 +35,7 @@ class ElasticsearchStatusCommandTest extends TestCase
         $cluster = static::createStub(ClusterNamespace::class);
         $cluster->method('health')->willReturn(['status' => 'green', 'number_of_nodes' => 1]);
         $indices = static::createStub(IndicesNamespace::class);
-        $indices->method('getAlias')->willReturnMap([
-            [['index' => 'product_*', 'name' => 'product'], ['product_1' => []]],
-        ]);
+        $indices->method('getAlias')->willReturn(['product_1' => []]);
         $client = static::createStub(Client::class);
         $client->method('ping')->willReturn(true);
         $client->method('cluster')->willReturn($cluster);

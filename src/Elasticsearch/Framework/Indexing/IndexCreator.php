@@ -101,17 +101,7 @@ class IndexCreator
 
     public function aliasExists(string $alias): bool
     {
-        return $this->client->indices()->existsAlias(self::aliasLookup($alias));
-    }
-
-    /**
-     * @internal
-     *
-     * @return array{index: string, name: string}
-     */
-    public static function aliasLookup(string $alias): array
-    {
-        return ['index' => $alias . '_*', 'name' => $alias];
+        return AliasLookup::exists($this->client, $alias);
     }
 
     private function indexExists(string $index): bool
@@ -167,7 +157,7 @@ class IndexCreator
 
     private function createAliasIfNotExisting(string $index, string $alias): void
     {
-        $exist = $this->aliasExists($alias);
+        $exist = AliasLookup::exists($this->client, $alias);
 
         if ($exist) {
             return;

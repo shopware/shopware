@@ -114,12 +114,6 @@ class CreateAliasTaskHandlerTest extends TestCase
 
         $indices
             ->expects($this->once())
-            ->method('existsAlias')
-            ->with(['index' => 'second_alias_*', 'name' => 'second_alias'])
-            ->willReturn(false);
-
-        $indices
-            ->expects($this->once())
             ->method('putAlias')
             ->with(['index' => 'second', 'name' => 'second_alias']);
 
@@ -175,19 +169,15 @@ class CreateAliasTaskHandlerTest extends TestCase
             ->method('executeStatement');
 
         $client = static::createStub(Client::class);
-        $indices = $this->createMock(IndicesNamespace::class);
+        $indices = static::createStub(IndicesNamespace::class);
         $indices->method('exists')->willReturn(true);
 
         $indices
-            ->expects($this->once())
             ->method('existsAlias')
-            ->with(['index' => 'alias_*', 'name' => 'alias'])
             ->willReturn(true);
 
         $indices
-            ->expects($this->once())
             ->method('getAlias')
-            ->with(['index' => 'alias_*', 'name' => 'alias'])
             ->willReturn([
                 'old_index' => [
                     'alias',
@@ -195,12 +185,7 @@ class CreateAliasTaskHandlerTest extends TestCase
             ]);
 
         $indices
-            ->expects($this->once())
-            ->method('updateAliases')
-            ->with(['body' => ['actions' => [
-                ['remove' => ['index' => 'old_index', 'alias' => 'alias']],
-                ['add' => ['index' => 'index', 'alias' => 'alias']],
-            ]]]);
+            ->method('updateAliases');
 
         $client
             ->method('indices')

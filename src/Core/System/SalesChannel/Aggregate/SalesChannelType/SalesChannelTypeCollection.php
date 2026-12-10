@@ -17,7 +17,7 @@ class SalesChannelTypeCollection extends EntityCollection
     public function getSalesChannels(): SalesChannelCollection
     {
         return new SalesChannelCollection(
-            $this->flatMap(static fn (SalesChannelTypeEntity $salesChannel): ?\Shopware\Core\System\SalesChannel\SalesChannelCollection => $salesChannel->getSalesChannels())
+            $this->flatMap(static fn (SalesChannelTypeEntity $salesChannel): ?SalesChannelCollection => $salesChannel->getSalesChannels())
         );
     }
 

@@ -33,6 +33,8 @@ const variants = {
     },
     umbrella: { internalApiSeverity: 'warn' },
     vite8Off: { vite8DeprecationSeverity: 'off' },
+    publicApiOff: { publicApiSeverity: 'off' },
+    publicApiError: { publicApiSeverity: 'error' },
 };
 
 const { shopwareAdminExtension } = await import(${JSON.stringify(factoryUrl)});
@@ -120,6 +122,15 @@ describe('extension-tooling eslint factory host options', () => {
                 'sw-deprecation-rules/no-import-meta-glob-extglob',
             ),
         ).toBe('off');
+    });
+
+    it('warns about uses the installed Administration does not have by default, as publicApiSeverity says', () => {
+        const severityIn = (variant: string) =>
+            ruleSeverity(variants[variant], 'shopware/admin-extension/public-api', 'sw-deprecation-rules/no-unknown-public-api');
+
+        expect(severityIn('defaults')).toBe('warn');
+        expect(severityIn('publicApiOff')).toBe('off');
+        expect(severityIn('publicApiError')).toBe('error');
     });
 
     it('follows the umbrella severity for the deprecated i18n syntax', () => {

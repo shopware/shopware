@@ -173,10 +173,10 @@ interface ToolRow {
 const SPEC_RUN_STATUSES = ['passed', 'failed', 'tooling-error'];
 
 /**
- * The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. With
- * `--target`, a passing ESLint run shows the warnings of the target check, which nothing else prints.
+ * The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. A
+ * passing ESLint run shows the warnings of the public API checks, which nothing else prints.
  */
-function toolRows(result: ExtensionCheckResult, apiTarget: string | undefined): ToolRow[] {
+function toolRows(result: ExtensionCheckResult): ToolRow[] {
     const rows: ToolRow[] = [
         { label: 'TypeScript', tool: 'TypeScript', run: result.typescript, resolution: result.tsResolution },
     ];
@@ -198,7 +198,7 @@ function toolRows(result: ExtensionCheckResult, apiTarget: string | undefined): 
         tool: 'ESLint',
         run: result.eslint,
         resolution: result.eslintResolution,
-        revealsOutput: apiTarget !== undefined && targetFindings(result).length > 0,
+        revealsOutput: Object.values(PUBLIC_API_RULES).some((rule) => findingsOf(result, rule).length > 0),
     });
 
     return rows;
@@ -292,11 +292,23 @@ function renderReproductionCommands(result: ExtensionCheckResult): string[] {
         .map((command) => colors.dim(`      $ ${command}`));
 }
 
-const PUBLIC_API_RULE = 'sw-deprecation-rules/no-removed-public-api';
+/** The rule of the check against the installed Administration, and the one only `--target` switches on. */
+const PUBLIC_API_RULES = {
+    installed: 'sw-deprecation-rules/no-unknown-public-api',
+    target: 'sw-deprecation-rules/no-removed-public-api',
+};
 
-/** The findings of the public API rule, which only `--target` switches on. */
-function targetFindings(result: ExtensionCheckResult): EslintFinding[] {
-    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === PUBLIC_API_RULE);
+function findingsOf(result: ExtensionCheckResult, rule: string): EslintFinding[] {
+    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === rule);
+}
+
+/** What the check against the installed Administration found for the extension, after its findings, if anything. */
+function renderInstalledVerdict(result: ExtensionCheckResult): string[] {
+    const findings = findingsOf(result, PUBLIC_API_RULES.installed);
+
+    return findings.length === 0
+        ? []
+        : [colors.yellow(`    Installed Administration: ${findings.length} use(s) not found or private.`)];
 }
 
 /** What `--target` found for the extension, after its findings: the count, or `ok`. Nothing without `--target`. */
@@ -313,7 +325,7 @@ function renderTargetVerdict(
         return [colors.yellow(`    ${apiTarget}: not checked, ESLint did not run`)];
     }
 
-    const findings = targetFindings(result);
+    const findings = findingsOf(result, PUBLIC_API_RULES.target);
 
     if (findings.length === 0) {
         return [`    ${colors.green(`${apiTarget}: ok`)}`];
@@ -340,7 +352,7 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions, a
     const skipped = result.skippedTargets ?? collectSkippedTargets(result.project);
     let anyUnmanaged = false;
 
-    for (const row of toolRows(result, apiTarget)) {
+    for (const row of toolRows(result)) {
         const rendered = renderToolRow(result, row, skipped, verbose);
 
         lines.push(...rendered.lines);
@@ -351,7 +363,7 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions, a
         lines.push(...renderUnmanagedNote(result, commands));
     }
 
-    lines.push(...renderTargetVerdict(result, apiTarget, commands));
+    lines.push(...renderInstalledVerdict(result), ...renderTargetVerdict(result, apiTarget, commands));
 
     if (options.showCommands === true) {
         lines.push(...renderReproductionCommands(result));

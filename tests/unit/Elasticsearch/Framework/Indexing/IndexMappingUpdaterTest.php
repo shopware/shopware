@@ -148,7 +148,7 @@ class IndexMappingUpdaterTest extends TestCase
             ->willReturn(['foo' => '1']);
 
         $elasticsearchHelper->expects($this->once())->method('logAndThrowException')->with(
-            static::callback(static function (ElasticsearchProductException $exception) {
+            static::callback(static function (ElasticsearchProductException $exception): bool {
                 return $exception->getMessage() === 'One or more fields already exist in the index with different types. Please reset the index and rebuild it.';
             }),
         );
@@ -300,7 +300,7 @@ class IndexMappingUpdaterTest extends TestCase
             ->willReturn(['foo' => '1']);
 
         $elasticsearchHelper->expects($this->once())->method('logAndThrowException')->with(
-            static::callback(static function (NotFoundHttpException $exception) {
+            static::callback(static function (NotFoundHttpException $exception): bool {
                 return $exception->getMessage() === 'no such index [index]';
             }),
         );
@@ -354,7 +354,7 @@ class IndexMappingUpdaterTest extends TestCase
             ->willReturn(['foo' => '1']);
 
         $elasticsearchHelper->expects($this->once())->method('logAndThrowException')->with(
-            static::callback(static function (ElasticsearchProductException $exception) {
+            static::callback(static function (ElasticsearchProductException $exception): bool {
                 return $exception->getMessage() === 'One or more fields already exist in the index with different types. Please reset the index and rebuild it.';
             }),
         );
@@ -413,7 +413,7 @@ class IndexMappingUpdaterTest extends TestCase
             ->willReturn(['foo' => '1']);
 
         $elasticsearchHelper->expects($this->once())->method('logAndThrowException')->with(
-            static::callback(static function (ElasticsearchProductException $exception) {
+            static::callback(static function (ElasticsearchProductException $exception): bool {
                 return $exception->getMessage() === 'One or more fields already exist in the index with different types. Please reset the index and rebuild it.';
             }),
         );
@@ -472,7 +472,7 @@ class IndexMappingUpdaterTest extends TestCase
             ->willReturn(['foo' => '1']);
 
         $elasticsearchHelper->expects($this->once())->method('logAndThrowException')->with(
-            static::callback(static function (ElasticsearchProductException $exception) {
+            static::callback(static function (ElasticsearchProductException $exception): bool {
                 return $exception->getMessage() === 'One or more fields already exist in the index with different types. Please reset the index and rebuild it.';
             }),
         );

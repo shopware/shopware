@@ -30,7 +30,7 @@ class EntityTelemetrySubscriberTest extends TestCase
         $meter = $this->createMock(Meter::class);
         $meter->expects($this->once())
             ->method('emit')
-            ->with(static::callback(static function (ConfiguredMetric $metric) {
+            ->with(static::callback(static function (ConfiguredMetric $metric): bool {
                 return $metric->name === 'dal.associations.count' && $metric->value === 2;
             }));
 

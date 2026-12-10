@@ -160,7 +160,6 @@ class StoreApiSeoResolver implements EventSubscriberInterface
         foreach ($data->getEntities() as $definition) {
             $definition = (string) $definition;
 
-            $ids = $data->getIds($definition);
             $routeNames = $this->getRouteNames($definition, $context);
             if ($routeNames === []) {
                 continue;
@@ -169,7 +168,7 @@ class StoreApiSeoResolver implements EventSubscriberInterface
             $criteria = new Criteria();
             $criteria->addFilter(new EqualsFilter('isCanonical', true));
             $criteria->addFilter(new EqualsAnyFilter('routeName', $routeNames));
-            $criteria->addFilter(new EqualsAnyFilter('foreignKey', $ids));
+            $criteria->addFilter(new EqualsAnyFilter('foreignKey', array_values($data->getIds($definition))));
             $criteria->addFilter(new EqualsFilter('languageId', $context->getLanguageId()));
             $criteria->addSorting(new FieldSorting('salesChannelId'));
 

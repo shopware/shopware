@@ -25,6 +25,7 @@ export default {
         'repositoryFactory',
         'acl',
         'feature',
+        'userVerificationService',
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('salutation')],
@@ -464,6 +465,8 @@ export default {
 
         onSave() {
             this.confirmPasswordModal = true;
+
+            this.userVerificationService.verify().then(this.saveUser).catch(this.onCloseConfirmPasswordModal);
         },
 
         async saveUser(context) {

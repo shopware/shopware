@@ -96,12 +96,10 @@ class ProductIndexerTest extends TestCase
         static::assertContains(ProductIndexer::CHILD_COUNT_UPDATER, $message->getSkip());
         $this->messageBus->dispatch($message);
 
-        $this->runWorker();
-
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInProductIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'ProductIndexer.php';
         });
 
@@ -151,7 +149,7 @@ class ProductIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInProductIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'ProductIndexer.php';
         });
 

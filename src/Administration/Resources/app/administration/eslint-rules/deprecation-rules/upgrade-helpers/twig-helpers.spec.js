@@ -69,6 +69,42 @@ describe('twig-target', () => {
         expect(templateOwner(contextFor('acme-list/acme-list.html.twig'))).toEqual({ targets: ['sw-order-list'], ownComponent: false });
     });
 
+    /**
+     * The template of a component the extension registers itself was given to an override in the same folder, so its
+     * blocks were looked up in that core component.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('gives a template to the call that receives it, not to an override next to it', () => {
+        write(
+            'acme-list/index.js',
+            [
+                "import template from './acme-list.html.twig';",
+                "Shopware.Component.override('sw-modal', { computed: { size() { return 'large'; } } });",
+                "Shopware.Component.register('acme-list', {",
+                '    template,',
+                '});',
+            ].join('\n'),
+        );
+        write(
+            'acme-detail/index.js',
+            [
+                "import seoTemplate from './sw-product-seo-form.html.twig';",
+                "import './acme-panel';",
+                "Shopware.Component.override('sw-product-seo-form', { template: seoTemplate });",
+                "Shopware.Component.override('sw-product-detail', {});",
+            ].join('\n'),
+        );
+        write('acme-detail/acme-panel.js', "import template from './acme-panel.html.twig';\nShopware.Component.register('acme-panel', { template });");
+
+        expect(templateOwner(contextFor('acme-list/acme-list.html.twig'))).toEqual({ targets: [], ownComponent: true });
+        expect(templateOwner(contextFor('acme-detail/acme-panel.html.twig'))).toEqual({ targets: [], ownComponent: true });
+        expect(templateOwner(contextFor('acme-detail/sw-product-seo-form.html.twig'))).toEqual({
+            targets: ['sw-product-seo-form'],
+            ownComponent: false,
+        });
+    });
+
     describe('with a lazy registration in a folder above', () => {
         beforeEach(() => {
             write('src/main.ts', "import './module/acme';");

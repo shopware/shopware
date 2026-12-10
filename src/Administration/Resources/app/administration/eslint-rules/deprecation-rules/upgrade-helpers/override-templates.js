@@ -12,24 +12,19 @@
 const fs = require('fs');
 const path = require('path');
 const { lineIndentation } = require('./todo-comment');
-const { physicalFilename, readScripts, overrideTargets, registersComponent, coreComponentNames, twigTargets } = require('./twig-target');
+const {
+    escapeRegExp,
+    importingScripts,
+    overrideTargets,
+    physicalFilename,
+    registersComponent,
+    coreComponentNames,
+    ownerByCall,
+    twigTargets,
+} = require('./twig-target');
 const { lazyOwner } = require('./registering-calls');
 
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
-
-function escapeRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * The scripts in the folder of the linted template that import it.
- */
-function importingScripts(context) {
-    const filename = physicalFilename(context);
-    const importsTemplate = new RegExp(`(['"\`])\\./${escapeRegExp(path.basename(filename))}\\1`);
-
-    return readScripts(path.dirname(filename)).filter(({ source }) => importsTemplate.test(source));
-}
 
 /**
  * The core components one script that imports the template passes it to.
@@ -51,12 +46,19 @@ function scriptTargets({ file, source }, names) {
 /**
  * The core components the linted template overrides.
  *
- * Uses the scripts that import the template: the target of their `Component.override/extend` call, nothing for a
- * script that registers its own component, and for an `export default {…}` that is passed to an override
- * elsewhere the target of the call that registers the script lazily, otherwise the core component name of the
- * file or folder. Without an importing script it falls back to `twigTargets()`.
+ * Uses the scripts that import the template: the calls they pass it to as `template`, otherwise per script the
+ * target of its `Component.override/extend` call, nothing for a script that registers its own component, and for
+ * an `export default {…}` that is passed to an override elsewhere the target of the call that registers the
+ * script lazily, otherwise the core component name of the file or folder. Without an importing script it falls
+ * back to `twigTargets()`.
  */
 function templateTargets(context) {
+    const passed = ownerByCall(context);
+
+    if (passed !== null) {
+        return passed.targets;
+    }
+
     const scripts = importingScripts(context);
 
     if (scripts.length === 0) {

@@ -413,7 +413,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
     private function runTransactionStub(): Connection
     {
         $connection = static::createStub(Connection::class);
-        $connection->method('transactional')->willReturnCallback(static function (\Closure $work) {
+        $connection->method('transactional')->willReturnCallback(static function (\Closure $work): null {
             $work();
 
             return null;

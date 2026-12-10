@@ -13,6 +13,9 @@ on:
       - ".github/zizmor.yml"
       - ".github/bin/lint-actions.bash"
       - ".github/bin/js/**"
+      # read by issue-labeler-config.test.ts
+      - ".github/labeler.yml"
+      - ".github/ISSUE_TEMPLATE/**"
       - ".github/**/*.ts"
       - ".github/**/*.*js"
       - ".yamlfmt"
@@ -73,12 +76,12 @@ jobs:
       - name: Lint workflows
         run: .github/bin/lint-actions.bash
 
-      - name: Test automation scripts
-        run: cd .github/bin/js && node --test
-
       - name: Install automation script dependencies
         working-directory: .github/bin/js
         run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Test automation scripts
+        run: cd .github/bin/js && node --test
 
       # Both fail when their glob matches no file, so a moved script cannot silently drop out of the check.
       - name: Check formatting of automation scripts

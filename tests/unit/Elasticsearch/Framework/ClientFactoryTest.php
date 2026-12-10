@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\HandlerStack;
 use OpenSearch\Client;
 use OpenSearch\HttpTransport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -42,6 +43,26 @@ class ClientFactoryTest extends TestCase
 
         static::assertSame('http://test:9200/', (string) $config['base_uri']);
         static::assertFalse($config['verify']);
+    }
+
+    public function testBuildClientWithoutHttpCompressionKeepsGuzzleDefaults(): void
+    {
+        $client = ClientFactory::createClient('test', new NullLogger(), false, ['verify_server_cert' => true, 'sigV4' => ['enabled' => false]]);
+        $config = $this->getGuzzleConfig($client);
+
+        static::assertTrue($config['decode_content']);
+        static::assertInstanceOf(HandlerStack::class, $config['handler']);
+        static::assertStringNotContainsString('Name: \'gzip_request\'', (string) $config['handler']);
+    }
+
+    public function testBuildClientWithHttpCompressionUsesGzipForRequestsAndResponses(): void
+    {
+        $client = ClientFactory::createClient('test', new NullLogger(), false, ['verify_server_cert' => true, 'sigV4' => ['enabled' => false]], true);
+        $config = $this->getGuzzleConfig($client);
+
+        static::assertSame('gzip', $config['decode_content']);
+        static::assertInstanceOf(HandlerStack::class, $config['handler']);
+        static::assertStringContainsString('Name: \'gzip_request\'', (string) $config['handler']);
     }
 
     public function testBuildClientWithoutConfiguredHostFallsBackToLocalhost(): void

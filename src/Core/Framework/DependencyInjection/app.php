@@ -12,6 +12,7 @@ use Shopware\Core\Content\Media\File\TrustedUrlResolver;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
+use Shopware\Core\Framework\Adapter\Guzzle\AcceptGzipEncodingMiddleware;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\ActionButton\ActionButtonLoader;
@@ -683,6 +684,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                     ])
                     ->call('push', [
                         service('shopware.app_system.guzzle.middleware'),
+                    ])
+                    ->call('push', [
+                        service(AcceptGzipEncodingMiddleware::class),
+                        'accept_gzip_encoding',
                     ]),
             ],
         ]);

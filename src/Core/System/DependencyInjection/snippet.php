@@ -4,11 +4,13 @@ namespace Shopware\Core\System\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use GuzzleHttp\Client;
+use GuzzleHttp\HandlerStack;
 use League\Flysystem\FilesystemOperator;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Adapter\Filesystem\FilesystemFactory;
+use Shopware\Core\Framework\Adapter\Guzzle\AcceptGzipEncodingMiddleware;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
@@ -154,6 +156,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 'timeout' => 30,
                 'connect_timeout' => 5,
+                'handler' => inline_service(HandlerStack::class)
+                    ->factory([HandlerStack::class, 'create'])
+                    ->call('push', [
+                        service(AcceptGzipEncodingMiddleware::class),
+                        'accept_gzip_encoding',
+                    ]),
             ],
         ]);
 

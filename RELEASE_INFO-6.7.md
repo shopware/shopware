@@ -24,6 +24,15 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Optional gzip compression for outbound HTTP requests
+
+Outbound HTTP clients can use gzip to reduce transferred data. Both options are disabled by default.
+
+* `OPENSEARCH_HTTP_COMPRESSION=1` (`elasticsearch.http_compression`) makes the OpenSearch/Elasticsearch client request gzip-compressed responses and gzip-compress request bodies of 1 KiB and more, for example bulk indexing. Requests to `_cluster/settings` stay uncompressed. Proxies between Shopware and OpenSearch/Elasticsearch must forward requests with `Content-Encoding: gzip`. This applies to a single configured host only.
+* `shopware.http_client.compression: true` makes the app system, webhook, Store and translation clients send `Accept-Encoding: gzip`, so servers can answer with gzip-compressed responses.
+
+`ClientFactory::createClient()` has a new optional `$httpCompression` parameter, which becomes part of the signature with 6.8.
+
 ### Guest customers get their own HTTP cache hash
 
 With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.

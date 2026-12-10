@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyServiceFactor
 use Shopware\Core\Framework\Adapter\Command\S3FilesystemVisibilityCommand;
 use Shopware\Core\Framework\Adapter\Database\MySQLFactory;
 use Shopware\Core\Framework\Adapter\Database\ReplicaConnectionResetter;
+use Shopware\Core\Framework\Adapter\Guzzle\AcceptGzipEncodingMiddleware;
 use Shopware\Core\Framework\Adapter\Kernel\EnvIntOrNullProcessor;
 use Shopware\Core\Framework\Adapter\Kernel\HttpCacheKernel;
 use Shopware\Core\Framework\Adapter\Kernel\HttpKernel;
@@ -228,6 +229,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     ]);
 
     $services = $containerConfigurator->services();
+
+    $services->set(AcceptGzipEncodingMiddleware::class)
+        ->args([
+            param('shopware.http_client.compression'),
+        ]);
 
     // Database / Doctrine
     $services->set(Connection::class)

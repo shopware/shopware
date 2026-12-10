@@ -34,6 +34,18 @@ class StoreClientFactoryTest extends TestCase
         static::assertSame('http://shopware.swag/swplatform/licenses', (string) $request->getUri());
         static::assertSame('application/json', $request->getHeaderLine('Content-Type'));
         static::assertSame('application/vnd.api+json,application/json', $request->getHeaderLine('Accept'));
+        static::assertFalse($request->hasHeader('Accept-Encoding'));
+    }
+
+    public function testCreatedClientRequestsGzipResponsesWithCompressionEnabled(): void
+    {
+        $recorder = new RecordingMiddleware();
+
+        $factory = new StoreClientFactory(new StaticSystemConfigService(['core.store.apiUri' => 'http://shopware.swag']), true);
+        $factory->create([$recorder])->request('GET', '/swplatform/licenses');
+
+        static::assertCount(1, $recorder->requests);
+        static::assertSame('gzip', $recorder->requests[0]->getHeaderLine('Accept-Encoding'));
     }
 
     public function testCreatedClientRunsEveryGivenMiddlewareInOrder(): void

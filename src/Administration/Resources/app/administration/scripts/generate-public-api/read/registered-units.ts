@@ -138,8 +138,15 @@ export interface UnitDoc {
  * the one above its default export, where the sources often write it. `null` is no declaration.
  */
 export function unitDoc(...holders: (Located | null)[]): UnitDoc {
-    const docs = holders.flatMap((holder) => (holder === null ? [] : declarationDocs(holder.node, holder.source)));
+    return docOf(holders.flatMap((holder) => (holder === null ? [] : declarationDocs(holder.node, holder.source))));
+}
 
+/**
+ * @private
+ *
+ * What these comments say about what they stand above.
+ */
+export function docOf(docs: string[]): UnitDoc {
     return { isPrivate: docs.some(isPrivateDoc), markers: docs.flatMap(markersIn) };
 }
 

@@ -18,7 +18,9 @@ export default {
         'loginService',
         'acl',
         'appAclService',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
         'ssoSettingsService',
+        'userVerificationService',
     ],
 
     mixins: [Mixin.getByName('notification')],
@@ -159,24 +161,13 @@ export default {
             this.role.privileges = filteredPrivileges;
         },
 
-        async onSave() {
-            let isSso = false;
-
-            try {
-                this.isLoading = true;
-                const response = await this.ssoSettingsService.isSso();
-
-                isSso = response.isSso;
-            } finally {
-                this.isLoading = false;
-            }
-
-            if (isSso) {
-                await this.saveRole({ ...Shopware.Context.api });
-                return;
-            }
-
+        onSave() {
             this.confirmPasswordModal = true;
+
+            return this.userVerificationService
+                .verify()
+                .then((context) => this.saveRole(context))
+                .catch(() => this.onCloseConfirmPasswordModal());
         },
 
         async saveRole(context) {

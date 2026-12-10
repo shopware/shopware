@@ -166,7 +166,7 @@ class SalesChannelDomainUtilTest extends TestCase
         static::assertSame(Response::HTTP_OK, $result->responseCode);
     }
 
-    public function testHandleRequestMarksRequestsAndRedirectsAsNoStore(): void
+    public function testHandleRequestMarksRequestsAndRedirectsAsSystemCheckProbe(): void
     {
         $handledRequests = [];
         $this->kernel->method('handle')->willReturnCallback(static function (Request $request) use (&$handledRequests): Response {
@@ -181,7 +181,7 @@ class SalesChannelDomainUtilTest extends TestCase
 
         static::assertCount(2, $handledRequests);
         foreach ($handledRequests as $request) {
-            static::assertTrue($request->attributes->getBoolean(PlatformRequest::ATTRIBUTE_NO_STORE));
+            static::assertTrue($request->attributes->getBoolean(PlatformRequest::ATTRIBUTE_SYSTEM_CHECK_PROBE));
         }
     }
 

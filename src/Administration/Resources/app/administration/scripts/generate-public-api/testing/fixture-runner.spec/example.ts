@@ -161,6 +161,46 @@ const SNIPPET_REPORT = [
     '',
 ].join('\n');
 
+/** The report of a folder that registers one member. */
+function folderReport(title: string, header: string, source: string, section: string, member: string): string {
+    return [
+        `# ${title}`,
+        '',
+        '```text',
+        header,
+        `  source ${source}`,
+        '',
+        section,
+        `  ${member}`,
+        '```',
+        '',
+    ].join('\n');
+}
+
+const FILTER_REPORT = folderReport(
+    'Filters of src/app/filter',
+    'filters app',
+    'src/app/filter/price.filter.ts',
+    'signatures',
+    'price(value: number): string',
+);
+
+const DIRECTIVE_REPORT = folderReport(
+    'Directives of src/app/directive',
+    'directives app',
+    'src/app/directive/tooltip.directive.ts',
+    'names',
+    'tooltip',
+);
+
+const ACL_REPORT = folderReport(
+    'ACL privileges of src/module/sw-example/acl',
+    'acl sw-example',
+    'src/module/sw-example/acl/index.js',
+    'privileges',
+    'example.viewer  category=permissions  parent=examples',
+);
+
 const INDEX = `${JSON.stringify(
     {
         components: {
@@ -181,6 +221,9 @@ const INDEX = `${JSON.stringify(
         snippetFiles: {
             'sw-example': { file: 'module/sw-example/snippet', sources: ['src/module/sw-example/snippet/en.json'] },
         },
+        filterFiles: { app: { file: 'app/filter', sources: ['src/app/filter/price.filter.ts'] } },
+        directiveFiles: { app: { file: 'app/directive', sources: ['src/app/directive/tooltip.directive.ts'] } },
+        aclFiles: { 'sw-example': { file: 'module/sw-example/acl', sources: ['src/module/sw-example/acl/index.js'] } },
         mixins: {},
     },
     null,
@@ -300,6 +343,23 @@ export const SNIPPET_FINDING: Finding = {
     explanation: 'The snippet key sw-example.list.title is gone.',
 };
 
+/**
+ * @private
+ *
+ * One finding per kind of member that a folder registers.
+ */
+export const [FILTER_FINDING, DIRECTIVE_FINDING, PRIVILEGE_FINDING]: Finding[] = [
+    'filters:app/filter:price',
+    'directives:app/directive:tooltip',
+    'acl:sw-example/privilege:example.viewer',
+].map((element) => ({
+    group: 'Break',
+    rule: 'visibility_became_private',
+    element,
+    states: ['current', 'major'],
+    explanation: 'It became private.',
+}));
+
 /** @private */
 export const FINDINGS = [
     BLOCK_FINDING,
@@ -310,6 +370,9 @@ export const FINDINGS = [
     ...GLOBAL_FINDINGS,
     ...MODULE_FINDINGS,
     SNIPPET_FINDING,
+    FILTER_FINDING,
+    DIRECTIVE_FINDING,
+    PRIVILEGE_FINDING,
 ];
 
 /** @private */
@@ -327,6 +390,9 @@ export const FILES = {
     'core/shopware.api.md': GLOBAL_REPORT,
     'module/sw-example/module.api.md': MODULE_REPORT,
     'module/sw-example/snippet.api.md': SNIPPET_REPORT,
+    'app/filter.api.md': FILTER_REPORT,
+    'app/directive.api.md': DIRECTIVE_REPORT,
+    'module/sw-example/acl.api.md': ACL_REPORT,
     'index.json': INDEX,
     'current.d.ts': '/// <reference path="./app/component/base/sw-example-card.d.ts" />\n',
 };
@@ -387,6 +453,12 @@ export const VIEWS = [
     'module-members',
     'snippet-units',
     'snippet-members',
+    'filter-units',
+    'filter-members',
+    'directive-units',
+    'directive-members',
+    'privilege-units',
+    'privilege-members',
     'complete',
 ];
 

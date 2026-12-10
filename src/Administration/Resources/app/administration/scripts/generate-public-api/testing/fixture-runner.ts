@@ -10,6 +10,9 @@ import path from 'node:path';
 import ts from 'typescript';
 import type { Finding } from '../break-check/finding';
 import { BLOCK_ORIGINS } from '../model/blocks';
+import { MEMBER_KINDS } from '../model/members';
+import { FOLDER_KIND_NAMES, FOLDER_KINDS } from '../model/model';
+import type { FolderKind } from '../model/model';
 import type { SnapshotOptions } from '../read/build-model';
 import type { SnapshotFiles } from '../snapshot/snapshot';
 
@@ -101,14 +104,17 @@ interface Parts {
  * The units a unit kind is about, with the key of their entries in `index.json`: `component` reads the outlines
  * that start with `component` and the entries below `components`, and so on.
  */
-const OWNERS = {
+const OWNERS: Record<'component' | 'service' | 'store' | 'global' | 'module' | FolderKind, string> = {
     component: 'components',
     service: 'services',
     store: 'stores',
     global: 'globals',
     module: 'modules',
-    snippets: 'snippetFiles',
-} as const;
+    ...(Object.fromEntries(FOLDER_KIND_NAMES.map((kind) => [kind, FOLDER_KINDS[kind].indexKey])) as Record<
+        FolderKind,
+        string
+    >),
+};
 
 type Owner = keyof typeof OWNERS;
 
@@ -132,12 +138,25 @@ const PART_LABELS: Record<keyof Parts, (value: string) => string> = {
  */
 const BLOCK_CONTEXT = { reportSection: 'block-context', contractMember: 'blockContext' } as const;
 
+/** The two views of a kind of folder, `<member kind>-units` and `<member kind>-members`. */
+function folderViews(owner: FolderKind): [string, UnitKind][] {
+    const { member } = FOLDER_KINDS[owner];
+
+    return [
+        [`${member}-units`, { ...NO_PARTS, owner, reportSections: [owner], indexKeys: ['file', 'sources'] }],
+        [
+            `${member}-members`,
+            { ...NO_PARTS, owner, reportSections: [MEMBER_KINDS[member].heading], elementKinds: [member] },
+        ],
+    ];
+}
+
 /*
  * The block tree, its contract, the block structure and the findings on blocks are built in separate steps, and
  * so are the members of a component, their contract and the findings on them. A service, a store, an object of the
- * `Shopware` object, a module and a snippet folder are built in two each: the unit, and its members. A part can
- * only be listed once a case expects it: the `mixins`, `provide` and `notes` sections of a report are covered by
- * the specs instead.
+ * `Shopware` object, a module and a folder of snippets, filters, directives or privileges are built in two each:
+ * the unit, and its members. A part can only be listed once a case expects it: the `mixins`, `provide` and `notes`
+ * sections of a report are covered by the specs instead.
  */
 const UNIT_KINDS: Record<string, UnitKind> = {
     'block-tree': {
@@ -304,21 +323,7 @@ const UNIT_KINDS: Record<string, UnitKind> = {
             'navigation',
         ],
     },
-    'snippet-units': {
-        ...NO_PARTS,
-        owner: 'snippets',
-        reportSections: ['snippets'],
-        indexKeys: [
-            'file',
-            'sources',
-        ],
-    },
-    'snippet-members': {
-        ...NO_PARTS,
-        owner: 'snippets',
-        reportSections: ['keys'],
-        elementKinds: ['snippet'],
-    },
+    ...Object.fromEntries(FOLDER_KIND_NAMES.flatMap(folderViews)),
 };
 
 // Without the line break before the closing fence, which would otherwise belong to whatever section comes last.

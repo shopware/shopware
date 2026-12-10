@@ -339,6 +339,13 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Admin search indexers can be switched off at runtime
+
+`AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
+It returns `true` by default.
+Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
+Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
 ## API
 
 ### Sales channel short name validation
@@ -442,6 +449,28 @@ The `recurring` object of the payment payload has a new `subscriptionIds` field 
 It replaces the deprecated `subscriptionId` field.
 
 ## Administration
+
+### User verification before sensitive actions through `userVerificationService`
+
+The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
+`verify()` returns a promise that resolves with the API context carrying the verified token.
+It opens the verify user modal: a password session confirms its password, an SSO session signs in again at the identity provider in a separate window.
+The promise rejects with a `UserVerificationError` when the user closes the modal.
+Its `isCancelled` property tells that rejection apart from an error of the action itself.
+
+```ts
+this.userVerificationService.verify()
+    .then((context) => this.repository.save(this.entity, context))
+    .catch((error) => {
+        if (!error.isCancelled) {
+            throw error;
+        }
+    });
+```
+
+Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
+New code should request the verification through the service.
+The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
 
 ### Captions for videos in the Media module
 
@@ -704,7 +733,22 @@ A snippet key has no comment for a `@deprecated` marker, so core announces the r
 The server does not load that file.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
+### Filters, directives and ACL privileges are part of the public API snapshot
+
+The Administration now has one report per folder that registers filters, directives or ACL privileges in `public-api/`, for example `public-api/app/filter.api.md`, `public-api/app/directive.api.md` and `public-api/module/sw-order/acl.api.md`.
+A filter is listed with its parameters and its return type, a directive by its name, and a privilege as `<key>.<role>`, for example `order.viewer`, with its category and parent, its dependencies and the privileges it grants.
+`public-api/index.json` lists the folders under `filterFiles`, `directiveFiles` and `aclFiles`, and maps every name to the folders that register it under `filters`, `directives` and `privileges`.
+A filter, a directive or a privilege that is marked `@private` itself is left out of the index.
+Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
+A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
 ## Storefront
+
+### Shared default address shown as one card in the address book
+
+When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.
+If your theme overrides the block `address_item_badge`, also render the billing badge when both `defaultShipping` and `defaultBilling` are set.
 
 ### Videos render their caption tracks
 

@@ -6,10 +6,10 @@ import { buildModel } from '../read/build-model';
 import type { SnapshotOptions } from '../read/build-model';
 import { readSourceTree } from '../source/source-tree';
 import type { SourceTree } from '../source/source-tree';
+import { printFolderReports } from './print-folder-reports';
 import { printIndex } from './print-index';
 import { printReport } from './print-report';
 import { printRegisteredReports } from './print-registered-reports';
-import { printSnippetReports } from './print-snippet-reports';
 
 /**
  * @private
@@ -47,7 +47,8 @@ function assertEveryTemplateIsUsed({ unusedBlocks }: Model): void {
  * @private
  *
  * The snapshot of a source tree that is already read. It holds the unit kinds built so far: the registered
- * components, services, stores, objects of the `Shopware` object and modules, and the snippet folders.
+ * components, services, stores, objects of the `Shopware` object and modules, and the folders of snippets,
+ * filters, directives and ACL privileges.
  * `testing/expected-failures.ts` lists what is missing.
  */
 export function snapshotOf(tree: SourceTree, options: SnapshotOptions): Snapshot {
@@ -57,7 +58,7 @@ export function snapshotOf(tree: SourceTree, options: SnapshotOptions): Snapshot
     const reports = [
         ...model.components.map((unit): [string, string] => [unit.file, printReport(unit, model.flags)]),
         ...printRegisteredReports(model),
-        ...printSnippetReports(model),
+        ...printFolderReports(model),
     ];
     const files: Record<string, string> = { 'index.json': printIndex(model) };
 

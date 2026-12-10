@@ -166,6 +166,19 @@ describe('no-unknown-public-api', () => {
                 name: 'a private member of a public component, per use',
                 code: [
                     "Shopware.Component.override('sw-order-detail', {",
+                    '    methods: { a() { return this.loadOrder() || this.loadOrder(); } },',
+                    '});',
+                ].join('\n'),
+                options,
+                errors: [
+                    { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 29 },
+                    { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 49 },
+                ],
+            },
+            {
+                name: 'a private member the override redeclares, at its declaration and its super call',
+                code: [
+                    "Shopware.Component.override('sw-order-detail', {",
                     '    methods: { loadOrder() { return this.$super(\'loadOrder\'); }, a() { return this.loadOrder(); } },',
                     '});',
                 ].join('\n'),
@@ -173,7 +186,6 @@ describe('no-unknown-public-api', () => {
                 errors: [
                     { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 16 },
                     { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 49 },
-                    { message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.`, column: 79 },
                 ],
             },
             {

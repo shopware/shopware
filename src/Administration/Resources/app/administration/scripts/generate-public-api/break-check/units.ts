@@ -6,16 +6,27 @@
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagState, FlagStates } from '../model/flag-states';
-import type { ComponentUnit, GlobalUnit, RegisteredUnit, Model } from '../model/model';
+import type { ComponentUnit, FolderKind, GlobalUnit, RegisteredUnit, Model } from '../model/model';
 import type { SourceLine } from '../model/source-line';
 import { withInheritedMembers } from './facts/member-facts';
 import { factsOf } from './facts/unit-facts';
 import type { FactSource, OwnFacts } from './facts/unit-facts';
-import { classUse, componentUse, globalUse, moduleUse, serviceUse, snippetFolderUse, storeUse } from './plugin-use';
+import {
+    aclFolderUse,
+    classUse,
+    componentUse,
+    directiveFolderUse,
+    filterFolderUse,
+    globalUse,
+    moduleUse,
+    serviceUse,
+    snippetFolderUse,
+    storeUse,
+} from './plugin-use';
 import type { PluginUse } from './plugin-use';
 
 /** @private */
-export type UnitKind = 'component' | 'service' | 'store' | 'global' | 'module' | 'snippets' | 'class';
+export type UnitKind = 'component' | 'service' | 'store' | 'global' | 'module' | FolderKind | 'class';
 
 /**
  * What a kind says about one of its units. `parent` is the id of the unit it inherits its elements from, which
@@ -46,7 +57,7 @@ export interface CheckedUnit extends UnitOfKind {
 
 /**
  * What a unit of the kind is to plugin code. Plugins use an `api` unit, and `reportedAsWhole` says whether one that
- * only one commit has, or that became private, is a finding. A component or a snippet folder that comes or goes
+ * only one commit has, or that became private, is a finding. A component or a folder that comes or goes
  * is none so far, only what it holds under a name that all units share. A `grouping` unit is no API of its own
  * and only reports a change that at least two units below it share.
  */
@@ -112,6 +123,15 @@ function serviceClasses(model: Model): UnitOfKind[] {
     }));
 }
 
+/** Plugin code uses what a folder holds without the folder, so a folder that comes or goes is no finding. */
+function folderKind(kind: FolderKind, use: UnitKindDefinition['use']): UnitKindDefinition {
+    return {
+        units: ({ folders }) => folders[kind].map((unit) => unitOfKind(unit)),
+        use,
+        role: { is: 'api', reportedAsWhole: false },
+    };
+}
+
 /**
  * @private
  *
@@ -140,11 +160,10 @@ export const UNIT_KINDS: Record<UnitKind, UnitKindDefinition> = {
         use: moduleUse,
         role: { is: 'api', reportedAsWhole: true },
     },
-    snippets: {
-        units: ({ snippets }) => snippets.map((unit) => unitOfKind(unit)),
-        use: snippetFolderUse,
-        role: { is: 'api', reportedAsWhole: false },
-    },
+    snippets: folderKind('snippets', snippetFolderUse),
+    filters: folderKind('filters', filterFolderUse),
+    directives: folderKind('directives', directiveFolderUse),
+    acl: folderKind('acl', aclFolderUse),
     class: { units: serviceClasses, use: classUse, role: { is: 'grouping' } },
 };
 

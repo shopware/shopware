@@ -22,6 +22,7 @@ inject
   repositoryFactory
   userService
   userValidationService
+  userVerificationService
 
 data
   confirmPasswordModal: any

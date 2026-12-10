@@ -79,7 +79,7 @@ class OrderPersisterTest extends TestCase
         $repository->expects($this->once())
             ->method('create')
             ->with(
-                static::callback(static function (array $payload) use ($positionByIdentifier) {
+                static::callback(static function (array $payload) use ($positionByIdentifier): bool {
                     foreach ($payload[0]['lineItems'] as $lineItem) {
                         if ($positionByIdentifier[$lineItem['identifier']] !== $lineItem['position']) {
                             return false;

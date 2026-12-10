@@ -71,6 +71,11 @@ blocks
     sw_meteor_page_smart_bar_tabs  [private]
     sw_meteor_page_smart_bar_title  [private]
 
+position-ids
+  sw-meteor-page  tabs  host=sw-tabs>mt-tabs  block=sw_meteor_page_smart_bar_tabs  [until v6.8.0] [public]
+  sw-meteor-page  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_meteor_page_smart_bar_tabs  [until v6.8.0] [public]
+  sw-meteor-page  tabs  host=mt-tabs  block=sw_meteor_page_smart_bar_tabs  [from v6.8.0] [public]
+
 refs
   pageBody  -> div  block=sw_meteor_page  [private]
   pageHeader  -> header  block=sw_meteor_page  [private]

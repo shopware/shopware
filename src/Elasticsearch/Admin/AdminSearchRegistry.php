@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Elasticsearch\Admin\Indexer\AbstractAdminIndexer;
 use Shopware\Elasticsearch\ElasticsearchException;
 use Shopware\Elasticsearch\Framework\AbstractElasticsearchDefinition;
+use Shopware\Elasticsearch\Framework\Indexing\IndexCreator;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -372,7 +373,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
         foreach ($this->indexer as $indexer) {
             $alias = $this->adminEsHelper->getIndex($indexer->getName());
 
-            if ($this->client->indices()->existsAlias(['index' => $alias . '_*', 'name' => $alias])) {
+            if ($this->client->indices()->existsAlias(IndexCreator::aliasLookup($alias))) {
                 continue;
             }
 
@@ -451,7 +452,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
 
     private function createAliasIfNotExisting(string $index, string $alias): void
     {
-        if ($this->client->indices()->existsAlias(['index' => $alias . '_*', 'name' => $alias])) {
+        if ($this->client->indices()->existsAlias(IndexCreator::aliasLookup($alias))) {
             return;
         }
 
@@ -464,13 +465,13 @@ class AdminSearchRegistry implements EventSubscriberInterface
     private function swapAlias(array $indices): void
     {
         foreach ($indices as $alias => $index) {
-            if (!$this->client->indices()->existsAlias(['index' => $alias . '_*', 'name' => $alias])) {
+            if (!$this->client->indices()->existsAlias(IndexCreator::aliasLookup($alias))) {
                 $this->putAlias($index, $alias);
 
                 continue;
             }
 
-            $current = $this->client->indices()->getAlias(['index' => $alias . '_*', 'name' => $alias]);
+            $current = $this->client->indices()->getAlias(IndexCreator::aliasLookup($alias));
 
             if (!isset($current[$index])) {
                 $this->putAlias($index, $alias);

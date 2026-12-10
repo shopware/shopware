@@ -7,6 +7,7 @@ use OpenSearch\Client;
 use Shopware\Core\Framework\DataAbstractionLayer\Command\ConsoleProgressTrait;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\ElasticsearchException;
+use Shopware\Elasticsearch\Framework\Indexing\IndexCreator;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
@@ -86,7 +87,7 @@ class ElasticsearchStatusCommand extends Command
         }
 
         /** @var list<string> $usedIndices */
-        $usedIndices = array_keys($this->client->indices()->getAlias(['index' => $indexTask['alias'] . '_*', 'name' => $indexTask['alias']]));
+        $usedIndices = array_keys($this->client->indices()->getAlias(IndexCreator::aliasLookup($indexTask['alias'])));
 
         $indexName = $indexTask['index'];
         \assert(\is_string($indexName));

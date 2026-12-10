@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Content\ProductExport\Api;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -12,7 +13,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
@@ -26,7 +28,8 @@ use Symfony\Component\HttpFoundation\Response;
 class ProductExportControllerTest extends TestCase
 {
     use AdminApiTestBehaviour;
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     private Context $context;
 
@@ -125,7 +128,48 @@ class ProductExportControllerTest extends TestCase
             $content
         );
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        $responseContent = $response->getContent();
+        static::assertIsString($responseContent);
+        $body = json_decode($responseContent, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertArrayNotHasKey('content', $body);
+        static::assertSame('400', $body['errors'][0]['status']);
+        static::assertSame(ProductExportException::RENDER_PRODUCT_EXCEPTION, $body['errors'][0]['code']);
+        static::assertIsString($body['errors'][0]['title']);
+        static::assertIsString($body['errors'][0]['detail']);
+        static::assertNotSame('', $body['errors'][0]['detail']);
+    }
+
+    public function testValidateReturnsRenderedContentAndXmlErrors(): void
+    {
+        $this->createProductStream();
+
+        $browser = $this->getBrowser();
+        $browser->jsonRequest('POST', '/api/_action/product-export/validate', [
+            'salesChannelId' => $this->getSalesChannelDomain()->getSalesChannelId(),
+            'salesChannelDomainId' => $this->getSalesChannelDomainId(),
+            'productStreamId' => '137b079935714281ba80b40f83f8d7eb',
+            'bodyTemplate' => '<product>{{ product.name }}',
+            'includeVariants' => false,
+            'encoding' => 'UTF-8',
+            'fileFormat' => 'xml',
+            'fileName' => 'test.xml',
+            'accessKey' => 'test',
+            'currencyId' => Defaults::CURRENCY,
+        ]);
+
+        $response = $browser->getResponse();
+        $expectedStatus = Feature::isActive('v6.8.0.0') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK;
+        static::assertSame($expectedStatus, $response->getStatusCode());
+        $responseContent = $response->getContent();
+        static::assertIsString($responseContent);
+        $body = json_decode($responseContent, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertStringContainsString('<product>', $body['content']);
+        static::assertIsString($body['errors'][0]['message']);
+        static::assertNotSame('', $body['errors'][0]['message']);
+        static::assertIsInt($body['errors'][0]['line']);
+        static::assertArrayHasKey('column', $body['errors'][0]);
     }
 
     public function testValidateReturnsStructuredProviderErrors(): void

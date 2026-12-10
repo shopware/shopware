@@ -25,7 +25,6 @@ const KNOWN_MARKER_GAPS = [
     'no-product-advanced-mode.data.js: sw-product-deliverability-downloadable-form/member:showModeSetting',
     'no-product-advanced-mode.data.js: sw-product-category-form/member:showModeSetting',
     'no-product-states.data.js: sw-product-list/member:productTypeOptions',
-    'no-removed-twig-blocks.data.js: sw-property-search/block:sw_property_search_empty_image',
 ];
 
 /** Components of the Storefront bundle, whose Administration sources the model does not read. */

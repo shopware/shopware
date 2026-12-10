@@ -64,6 +64,7 @@ class DataAbstractionLayerException extends HttpException
     public const VERSION_NOT_EXISTS = 'FRAMEWORK__VERSION_NOT_EXISTS';
     public const ENTITY_NOT_VERSION_AWARE = 'FRAMEWORK__ENTITY_NOT_VERSION_AWARE';
     public const MIGRATION_STUB_NOT_FOUND = 'FRAMEWORK__MIGRATION_STUB_NOT_FOUND';
+    public const DAL_MIGRATION_PLUGIN_NOT_UNIQUE = 'FRAMEWORK__DAL_MIGRATION_PLUGIN_NOT_UNIQUE';
     /**
      * @deprecated tag:v6.8.0 - Will be removed with the next major as it is unused
      */
@@ -155,6 +156,8 @@ class DataAbstractionLayerException extends HttpException
     public const TREE_UPDATER_ERROR = 'FRAMEWORK__DAL_TREE_UPDATER_ERROR';
     public const ASSOCIATION_NOT_INHERITED = 'FRAMEWORK__DAL_ASSOCIATION_NOT_INHERITED';
     public const ENTITY_HYDRATOR_ERROR = 'FRAMEWORK__DAL_ENTITY_HYDRATOR_ERROR';
+    public const TRANSLATION_DEFINITION_PARENT_MISSING = 'FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_MISSING';
+    public const TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED = 'FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED';
     public const UNABLE_TO_LOAD_PATH = 'FRAMEWORK__DAL_UNABLE_TO_LOAD_PATH';
 
     public const CRITERIA_FIELDS_AND_EXCLUDED_FIELDS_MUTUALLY_EXCLUSIVE = 'FRAMEWORK__DAL_CRITERIA_FIELDS_AND_EXCLUDED_FIELDS_MUTUALLY_EXCLUSIVE';
@@ -446,6 +449,23 @@ class DataAbstractionLayerException extends HttpException
             self::MIGRATION_STUB_NOT_FOUND,
             'Unable to load stub file from: {{ path }}.',
             ['path' => $path]
+        );
+    }
+
+    /**
+     * @param list<string> $matchingPluginNames
+     */
+    public static function migrationPluginNotUnique(string $pluginName, array $matchingPluginNames): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::DAL_MIGRATION_PLUGIN_NOT_UNIQUE,
+            'Expected exactly one plugin matching "{{ pluginName }}", but found {{ count }}: {{ plugins }}',
+            [
+                'pluginName' => $pluginName,
+                'count' => \count($matchingPluginNames),
+                'plugins' => implode(';', $matchingPluginNames),
+            ],
         );
     }
 
@@ -1364,6 +1384,24 @@ class DataAbstractionLayerException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::ENTITY_HYDRATOR_ERROR,
             $message,
+        );
+    }
+
+    public static function translationDefinitionParentMissing(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TRANSLATION_DEFINITION_PARENT_MISSING,
+            'Translation entity definitions always need a parent definition',
+        );
+    }
+
+    public static function translationDefinitionParentClassNotImplemented(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED,
+            '`getParentDefinitionClass` not implemented',
         );
     }
 

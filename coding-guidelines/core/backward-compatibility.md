@@ -68,7 +68,7 @@ Every public extension point is a long-term compatibility promise:
   DAL entity definitions are public because they map to the generic CRUD API.
 - Storefront Twig: template paths, blocks, functions, filters, globals and the variables available in each block scope.
 - Storefront assets: JS plugins with their names, options and emitted events; JS services and helpers; CSS selectors; SCSS variables and mixins; theme config variables; snippet keys.
-- Administration: components, props, events, slots, Twig blocks, module routes, `Shopware.*` globals, services, stores and Meteor SDK position identifiers.
+- Administration: components, props, events, slots, Twig blocks, module routes, `Shopware.*` globals, services, stores, Meteor SDK position identifiers, snippet keys, filters, directives and ACL privileges.
 - App system: the manifest schema, app script hooks and the services available in them, webhook event names and payloads.
 - Configuration: `shopware.yaml` keys, system config keys, environment variables and their defaults; CLI command names, options and machine-readable output.
 - Major feature flag names, such as `v6.8.0.0`.
@@ -253,6 +253,7 @@ Clients and SDKs are generated from the OpenAPI schema, so an imprecise schema i
 - Allowed: add optional trailing parameters, or new keys to a destructured object parameter.
 - Allowed: change `@private` and `_`-prefixed members freely ([ADR](../../adr/2026-08-10-administration-javascript-deprecation-guards.md)).
 - Not in a minor: rename or remove components, props, slots, Twig blocks, events, methods, module routes or route parameters.
+- Not in a minor: rename or remove snippet keys, filters, directives or ACL privileges, or add a placeholder to a snippet key.
 - Not in a minor: add a required prop.
   Add it as optional and warn when it is missing.
 - Not in a minor: change `ref` attributes, `v-if`, `v-model` or `v-bind` bindings that overrides rely on.

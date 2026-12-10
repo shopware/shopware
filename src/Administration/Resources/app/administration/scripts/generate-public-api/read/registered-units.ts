@@ -18,7 +18,7 @@ import { guardStates } from './flag-conditions';
 import { markersIn } from './member-reading';
 import { isScriptFile, scriptLanguage, withoutScriptExtension } from './modules';
 import type { ResolvedObject } from './resolved-object';
-import { collect, declarationDocs, isPrivateDoc, lineOf } from './script-nodes';
+import { collect, declarationDocs, isMethodCall, isPrivateDoc, lineOf } from './script-nodes';
 import type { MethodCall } from './script-nodes';
 
 /**
@@ -49,6 +49,18 @@ export interface RegistrationCalls<Registration extends { name: string }> {
     read: (call: MethodCall, source: ts.SourceFile) => Registration | undefined;
     forwardingFiles: readonly string[];
     needs: string;
+}
+
+/**
+ * @private
+ *
+ * Accepts the calls of `register` on what `accessor` matches, as `Shopware.Store.register(...)`.
+ */
+export function registerCallOn(accessor: RegExp): (node: ts.Node) => node is MethodCall {
+    return (node): node is MethodCall =>
+        isMethodCall(node) &&
+        node.expression.name.text === 'register' &&
+        accessor.test(node.expression.expression.getText());
 }
 
 /**
@@ -93,6 +105,25 @@ export function findRegistrations<Registration extends { name: string }>(
 /**
  * @private
  *
+ * A second registration of a name would replace the first, and the snapshot could list only one of them.
+ */
+export function assertUniqueNames(word: string, registrations: Registered[]): void {
+    const registeredIn = new Map<string, string>();
+
+    registrations.forEach(({ name, registeredIn: file }) => {
+        const first = registeredIn.get(name);
+
+        if (first !== undefined) {
+            throw new Error(`The ${word} ${name} is registered twice, in ${first} and in ${file}.`);
+        }
+
+        registeredIn.set(name, file);
+    });
+}
+
+/**
+ * @private
+ *
  * What the comments about a unit as a whole say.
  */
 export interface UnitDoc {
@@ -107,8 +138,15 @@ export interface UnitDoc {
  * the one above its default export, where the sources often write it. `null` is no declaration.
  */
 export function unitDoc(...holders: (Located | null)[]): UnitDoc {
-    const docs = holders.flatMap((holder) => (holder === null ? [] : declarationDocs(holder.node, holder.source)));
+    return docOf(holders.flatMap((holder) => (holder === null ? [] : declarationDocs(holder.node, holder.source))));
+}
 
+/**
+ * @private
+ *
+ * What these comments say about what they stand above.
+ */
+export function docOf(docs: string[]): UnitDoc {
     return { isPrivate: docs.some(isPrivateDoc), markers: docs.flatMap(markersIn) };
 }
 
@@ -179,7 +217,7 @@ export type RegisteredObject = Pick<UnitParts, 'members' | 'notes' | 'doc' | 'se
  * @private
  *
  * The unit of a registration with the object behind it, in the report of its source. An object without a home
- * has the registration as its source.
+ * has the registration as its source, and the comment above the registration speaks for it.
  */
 export function registeredUnit(registration: Registered, { home, ...object }: RegisteredObject): RegisteredUnit {
     const source = home?.source.fileName ?? registration.registeredIn;
@@ -192,6 +230,6 @@ export function registeredUnit(registration: Registered, { home, ...object }: Re
         reportedIn: source,
         source,
         at: home === null ? registration.at : lineOf(home.node, home.source),
-        privateThrough: 'export',
+        privateThrough: home === null ? 'registration' : 'export',
     });
 }

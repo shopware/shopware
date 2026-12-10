@@ -55,11 +55,11 @@ class OrderSerializerTest extends TestCase
     }
 
     /**
-     * @param array<mixed>|Struct|null $entity
+     * @param array<mixed>|OrderEntity|null $entity
      * @param array<mixed> $expected
      */
     #[DataProvider('serializeDataProvider')]
-    public function testSerialize($entity, array $expected): void
+    public function testSerialize(array|OrderEntity|null $entity, array $expected): void
     {
         $logEntity = new ImportExportLogEntity();
         $logEntity->setId(Uuid::randomHex());

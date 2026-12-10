@@ -100,8 +100,8 @@ The entry's destructor checks the exact weak-reference identity before removing 
    Small bookkeeping overhead per live copy is acceptable; a second data-size allocation is not.
 4. Native serialization preserves data and excludes callbacks; normal cloning preserves existing semantics and does not retain the template unnecessarily.
    Private/readonly state, inherited state, independent extensions, explicit opt-outs and declined cache hits have regression coverage.
-5. Representative Store API reads validate status, product count, expected prices and identical response JSON against the unoptimized implementation.
-   A lower time or memory measurement from an incorrect response cannot satisfy the performance criteria.
+5. Existing behavior must remain unchanged, including response data and mutation isolation.
+   An optimization that changes behavior is not accepted, regardless of improvements in time or memory usage.
 6. Performance evaluation covers small/large families, small/large result sets, shared/unique payloads and modification.
    Report complete HTTP latency, PHP CPU and peak PHP memory with pinned sources and balanced samples.
    Investigate and disclose repeatable workload-specific regressions instead of hiding them in an aggregate or inventing a universal speedup claim.

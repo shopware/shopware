@@ -1,0 +1,38 @@
+.sw-sales-channel-detail-test-mode {
+    // A 32px icon instead of the card's 40px avatar
+    .mt-card__header .mt-card__avatar {
+        width: var(--scale-size-32);
+        height: var(--scale-size-32);
+        border-radius: var(--border-radius-s);
+    }
+
+    &__icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        background: var(--color-background-attention-default);
+        color: var(--color-icon-attention-default);
+    }
+
+    // Wraps the headline, so the card's styles for headings in its content don't apply to it
+    &__description {
+        margin: 0 0 var(--scale-size-12);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+    }
+
+    &__headline {
+        margin: 0;
+        font-size: inherit;
+        font-weight: var(--font-weight-semibold);
+        line-height: inherit;
+        color: var(--color-text-primary-default);
+    }
+
+    &__text {
+        margin: 0;
+        color: var(--color-text-secondary-default);
+    }
+}

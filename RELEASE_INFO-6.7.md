@@ -467,6 +467,21 @@ The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
+## Features
+
+### Test orders
+
+Merchants can run through their checkout in a live shop without producing real orders.
+An order placed in a test session, or created in the Administration with the new "Test order" switch, is a test order: `order.isTest` is set.
+Test orders get normal order numbers, but they leave stock, sales, promotion redemptions and the customer's order statistics untouched, and their documents get numbers like `TEST-10001` instead of numbers from the document number ranges.
+The dashboard statistics, the usage data and the order telemetry metrics leave them out.
+Flows run as usual, mails about a test order get `[TEST]` in front of their subject, and the new flow rule "Test order" tells them apart.
+Payments are real unless the payment extension supports test orders: core only flags the order, and each payment extension decides whether to use its sandbox.
+In the Administration, the order list and a customer's order tab mark test orders with a "Test" badge, the order list can filter them, the order detail shows a badge, a banner and a "TEST ORDER" stamp, and the General tab of a Storefront sales channel opens the Storefront in a test session for each domain.
+The Storefront then shows a bar with an "End test session" button.
+Starting test sessions and creating test orders needs the new permission "Create test orders and start test sessions", which no existing role gets automatically.
+The decisions behind it are documented in `adr/2026-10-29-make-test-orders-a-core-order-property.md`.
+
 ## App System
 
 ### Deprecated the old shop ID format

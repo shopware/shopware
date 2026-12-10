@@ -291,6 +291,20 @@ keys
   sw-sales-channel.detail.taxCalculation.horizontalName
   sw-sales-channel.detail.taxCalculation.verticalDescription
   sw-sales-channel.detail.taxCalculation.verticalName
+  sw-sales-channel.detail.testMode.buttonOpen
+  sw-sales-channel.detail.testMode.cardTitle
+  sw-sales-channel.detail.testMode.description
+  sw-sales-channel.detail.testMode.headline
+  sw-sales-channel.detail.testMode.modal.description
+  sw-sales-channel.detail.testMode.modal.errorCreateSession
+  sw-sales-channel.detail.testMode.modal.infoInactive
+  sw-sales-channel.detail.testMode.modal.infoMaintenance
+  sw-sales-channel.detail.testMode.modal.infoNoDomains
+  sw-sales-channel.detail.testMode.modal.infoPayments
+  sw-sales-channel.detail.testMode.modal.notificationError
+  sw-sales-channel.detail.testMode.modal.notificationRenewed
+  sw-sales-channel.detail.testMode.modal.title
+  sw-sales-channel.detail.testMode.modal.validUntil  {date}
   sw-sales-channel.detail.textActiveDescription
   sw-sales-channel.detail.textApiAccessDescription
   sw-sales-channel.detail.textConfirmDelete

@@ -406,7 +406,6 @@ const missingTests = [
     'src/module/sw-review/index.js',
     'src/module/sw-sales-channel/component/sw-sales-channel-modal-detail/index.js',
     'src/module/sw-sales-channel/default-search-configuration.js',
-    'src/module/sw-sales-channel/index.js',
     'src/module/sw-sales-channel/agentic-product-export-templates/index.js',
     'src/module/sw-sales-channel/agentic-product-export-templates/open-ai/index.js',
     'src/module/sw-sales-channel/agentic-product-export-templates/google/index.js',

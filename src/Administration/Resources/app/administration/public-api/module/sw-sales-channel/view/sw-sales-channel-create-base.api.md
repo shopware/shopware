@@ -21,7 +21,7 @@ methods
 blocks
   sw_sales_channel_detail_base  [inherited]
     sw_sales_channel_detail_agentic_commerce_tracking  [inherited] [after v-if]
-    sw_sales_channel_detail_base_general  [inherited]
+    sw_sales_channel_detail_base_general  [inherited] [after v-if]
       sw_sales_channel_detail_base_disabled_countries_warning  [inherited] [after v-if]
       sw_sales_channel_detail_base_general_input_business_time_zone  [inherited] [after v-if]
       sw_sales_channel_detail_base_general_input_countries  [inherited] [after v-if]
@@ -71,6 +71,7 @@ blocks
       sw_sales_channel_detail_base_options_status_description  [inherited]
       sw_sales_channel_detail_base_settings_link  [inherited]
       sw_sales_channel_detail_base_status_input_active  [keepsParent]
+    sw_sales_channel_detail_base_test_mode  [inherited]
     sw_sales_channel_detail_custom_field_sets  [inherited] [after v-if]
     sw_sales_channel_shipping_payment  [inherited] [after v-if]
       sw_sales_channel_detail_base_disabled_payments_methods_warning  [inherited]

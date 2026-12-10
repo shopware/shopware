@@ -315,6 +315,63 @@ class PromotionRedemptionUpdaterTest extends TestCase
         static::assertSame(2, $this->fetchPromotion($this->ids->get('voucherA'))->getOrderCount());
     }
 
+    public function testTestOrdersDoNotCountTowardsTheRedemptions(): void
+    {
+        $this->createPromotionsAndOrder();
+        $liveCustomer = $this->ids->get('customer');
+        $voucherA = $this->ids->get('voucherA');
+
+        $testCustomer = $this->createCustomer('test-order@example.com');
+        $testOrderLineItemId = $this->createOrderWithPromotion($testCustomer, $voucherA, isTest: true);
+
+        $this->assertRedemptions($voucherA, orderCount: 1, customerCounts: [$liveCustomer => 1]);
+
+        // what the promotion indexer recounts
+        static::getContainer()->get(PromotionRedemptionUpdater::class)->update([$voucherA], Context::createDefaultContext());
+
+        $this->assertRedemptions($voucherA, orderCount: 1, customerCounts: [$liveCustomer => 1]);
+
+        static::getContainer()
+            ->get('order_line_item.repository')
+            ->delete([['id' => $testOrderLineItemId]], Context::createDefaultContext());
+
+        $this->assertRedemptions($voucherA, orderCount: 1, customerCounts: [$liveCustomer => 1]);
+    }
+
+    public function testAPromotionRedeemedOnlyByTestOrdersHasNoRedemptions(): void
+    {
+        /** @var EntityRepository<PromotionCollection> $promotionRepository */
+        $promotionRepository = static::getContainer()->get('promotion.repository');
+
+        $promotionId = $this->ids->create('test-order-promotion');
+        $this->createPromotion($promotionId, $promotionId, $promotionRepository, $this->salesChannelContext);
+
+        $this->createOrderWithPromotion($this->createCustomer('first-test-order@example.com'), $promotionId, isTest: true);
+        $this->createOrderWithPromotion($this->createCustomer('second-test-order@example.com'), $promotionId, isTest: true);
+
+        static::assertSame(0, $this->fetchPromotion($promotionId)->getOrderCount());
+
+        // what the promotion indexer recounts
+        static::getContainer()->get(PromotionRedemptionUpdater::class)->update([$promotionId], Context::createDefaultContext());
+
+        static::assertSame(0, $this->fetchPromotion($promotionId)->getOrderCount());
+    }
+
+    /**
+     * @param array<string, int> $customerCounts
+     */
+    private function assertRedemptions(string $promotionId, int $orderCount, array $customerCounts): void
+    {
+        $promotion = $this->fetchPromotion($promotionId);
+
+        static::assertSame($orderCount, $promotion->getOrderCount());
+
+        // @deprecated tag:v6.8.0 - remove the per-customer assertion together with orders_per_customer_count
+        if (!Feature::isActive('PROMOTION_REDEMPTION_OPTIMIZATION')) {
+            static::assertSame($customerCounts, Feature::silent('v6.8.0.0', static fn (): ?array => $promotion->getOrdersPerCustomerCount()));
+        }
+    }
+
     private function fetchPromotion(string $promotionId): PromotionEntity
     {
         /** @var EntityRepository<PromotionCollection> $promotionRepository */
@@ -544,13 +601,14 @@ class PromotionRedemptionUpdaterTest extends TestCase
         );
     }
 
-    private function createOrderWithPromotion(string $customerId, string $promotionId): string
+    private function createOrderWithPromotion(string $customerId, string $promotionId, bool $isTest = false): string
     {
         $lineItemId = Uuid::randomHex();
 
         static::getContainer()->get('order.repository')->create(
             [[
                 'id' => Uuid::randomHex(),
+                'isTest' => $isTest,
                 'itemRounding' => json_decode(json_encode(new CashRoundingConfig(2, 0.01, true), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR),
                 'totalRounding' => json_decode(json_encode(new CashRoundingConfig(2, 0.01, true), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR),
                 'orderDateTime' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),

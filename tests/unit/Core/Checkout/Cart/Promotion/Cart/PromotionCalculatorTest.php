@@ -385,7 +385,7 @@ class PromotionCalculatorTest extends TestCase
         $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
         $absolutePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (float $price) {
+            ->willReturnCallback(static function (float $price): CalculatedPrice {
                 return new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 

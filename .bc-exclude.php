@@ -295,5 +295,35 @@ return [
             ['default', 'NULL', 'true', ['active']],
             ['property', 'bool', null, ['admin']],
         ]),
+        $entityExclusions('Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity', [
+            ['default', 'NULL', 'true', ['displayGross']],
+            ['default', 'NULL', 'false', ['registrationActive']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\DocumentV2\DocumentEntity', [
+            ['default', 'NULL', 'false', ['sent', 'static']],
+            ['default', 'NULL', var_export([], true), ['config']],
+            ['property', 'array', null, ['config']],
+            ['property', 'string', null, ['orderId', 'orderVersionId']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity', [
+            ['default', 'NULL', 'true', ['good', 'removable', 'stackable']],
+            ['default', 'NULL', '1', ['position']],
+            ['property', 'array', null, ['states']],
+            ['property', 'string', null, ['parentVersionId', 'productVersionId']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity', [
+            ['property', 'array', null, ['validationData']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Promotion\PromotionEntity', [
+            ['default', 'NULL', 'false', ['active', 'exclusive', 'useIndividualCodes']],
+            ['default', 'NULL', '1', ['priority']],
+            ['default', 'NULL', '0', ['orderCount']],
+            ['property', 'array', null, ['exclusionIds']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Shipping\ShippingMethodEntity', [
+            ['default', 'NULL', 'false', ['active']],
+            ['default', 'NULL', '1', ['position']],
+            ['default', 'NULL', '\'auto\'', ['taxType']],
+        ]),
     ],
 ];

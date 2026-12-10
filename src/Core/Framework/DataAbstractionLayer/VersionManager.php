@@ -185,7 +185,7 @@ class VersionManager
         $writes = $this->buildWrites($commits, $versionId, $targetVersionId);
 
         $this->eventDispatcher->dispatch($event = new BeforeVersionMergeEvent($writes));
-        $writes = $event->filterWrites(static function ($operation) {
+        $writes = $event->filterWrites(static function ($operation): bool {
             return $operation !== [];
         });
 

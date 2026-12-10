@@ -108,7 +108,7 @@ class ClientRepositoryTest extends TestCase
         $this->connection
             ->method('fetchAssociative')
             ->willReturnCallback(
-                static function () {
+                static function (): array {
                     return [
                         'id' => '123',
                         'active' => true,

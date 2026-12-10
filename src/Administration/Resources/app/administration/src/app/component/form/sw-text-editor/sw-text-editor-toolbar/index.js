@@ -337,8 +337,9 @@ export default {
                 });
             }
 
-            // The search input of a searchable dropdown holds the focus, so the live selection is not in the editor.
-            this.keepSelection(!!parent?.searchable);
+            // The search input of a searchable dropdown and the number fields of the table menu hold the focus,
+            // so the live selection is not in the editor.
+            this.keepSelection(!!parent?.searchable || button.type === 'table');
 
             if (button.handler) {
                 button.handler(button, parent);

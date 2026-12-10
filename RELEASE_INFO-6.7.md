@@ -707,6 +707,15 @@ bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
 The check only knows what the installed Administration announces, so a newer 6.7 minor finds more.
 The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
 
+### `check-extensions` warns about uses the installed Administration does not have
+
+`administration:check-extensions` now warns about a Twig block that an override template overrides and that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core that neither the core nor the extension defines.
+It also hints at the override of a private component and at the use of a private member of a public component.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-unknown-public-api`, which the extension preset switches on. They never fail the check and never go into the baseline.
+When an extension has such a warning, the check shows its ESLint output and a line such as `Installed Administration: 2 use(s) not found or private.`
+A block that another extension adds to a core component is reported as not found, because the check only knows the core.
+Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the rule off, or `'error'` to fail on it.
+
 ### Position identifiers and data sets are part of the public API snapshot
 
 `public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.

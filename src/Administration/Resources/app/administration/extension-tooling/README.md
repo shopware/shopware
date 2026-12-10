@@ -124,6 +124,29 @@ generated configs.
 - A bridge that cannot be written (a read-only vendor directory, say) degrades to
   a warning — those sources stay covered by the root `tsconfig.json`.
 
+## Uses of the Administration that it does not have
+
+`administration:check-extensions` looks the uses of the Administration in your extension up in the `public-api.json` that setup writes for the installed Administration.
+Two ESLint rules of the preset read it:
+
+- `sw-deprecation-rules/no-unknown-public-api` is on by default. It warns about a block your override template overrides that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core, such as `sw-order.…`, that neither the core nor your extension defines.
+  It also hints at the override of a private component, once per file, and at each use of a private member of a public component, with the prefix `Private API, no compatibility promise:`.
+  This is the check that still works after an update, when the removed names and their deprecations are gone.
+- `sw-deprecation-rules/no-removed-public-api` only runs with `--target`, see [Upgrading to a new Shopware major](#upgrading-to-a-new-shopware-major).
+
+Both report warnings, so they never fail the check and never go into the baseline.
+When one of them finds something, the check shows the ESLint output of the extension, which a passing run hides otherwise, and a line such as `Installed Administration: 2 use(s) not found or private.`
+Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the check against the installed Administration off, or `'error'` to fail on it.
+Without a `public-api.json`, for example in an editor before the first setup run, neither rule reports anything.
+
+What the check cannot know:
+
+- **Names of other extensions.** It only knows the core. A block that another extension adds to a core component, and that your extension overrides, is reported as not found. A component that is no core component, such as one of another extension, is never checked.
+- **Keys outside your snippet files.** A snippet key counts as your own when a `.json` file in a `snippet` or `snippets` folder below your `main.js` or `main.ts` defines it. A key that another bundle of the same plugin or another extension defines is reported.
+- **What the Administration model does not read.** Members that a component gets from a mixin or from the component it extends are not part of it, so `$super` of such a name is reported. Uses in `<script setup>` components are not found.
+- **Unresolved targets.** A file whose override target cannot be resolved, for example a registration through a function of your own, gives no block and no member use.
+- **Dynamic names.** A snippet key built at runtime, such as `` `sw-order.${name}` ``, is not checked.
+
 ## Upgrading to a new Shopware major
 
 `administration:check-extensions -- --target=6.8` also warns about every use of the Administration in your extension that the next major removes or changes:

@@ -98,13 +98,10 @@ describe('element-replace.helper', () => {
                 'text/html'
             );
 
-            let result;
-            expect(() => {
-                result = ElementReplaceHelper.replaceElement(
-                    listEntries.querySelectorAll('li.replaced-item'),
-                    document.querySelectorAll('li.replaceable-item')
-                );
-            }).not.toThrow();
+            const result = ElementReplaceHelper.replaceElement(
+                listEntries.querySelectorAll('li.replaced-item'),
+                document.querySelectorAll('li.replaceable-item')
+            );
 
             expect(result).toBe(true);
             const replacedItems = document.querySelectorAll('li.replaceable-item');

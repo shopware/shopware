@@ -339,7 +339,19 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Admin search indexers can be switched off at runtime
+
+`AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
+It returns `true` by default.
+Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
+Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
 ## API
+
+### Product export validation status change
+
+With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
+Read the rendered export from `content` and the validation messages from `errors[].message`.
 
 ### Sales channel short name validation
 
@@ -737,6 +749,11 @@ A `@deprecated` above a dependency or a privilege in the lists of a role announc
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
 ## Storefront
+
+### Shared default address shown as one card in the address book
+
+When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.
+If your theme overrides the block `address_item_badge`, also render the billing badge when both `defaultShipping` and `defaultBilling` are set.
 
 ### Videos render their caption tracks
 

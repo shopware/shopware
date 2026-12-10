@@ -457,7 +457,7 @@ class MeterTest extends TestCase
             'description' => 'test',
             'unit' => 'unit',
         ]);
-        $transportCall = static::callback(static function (Metric $inputMetric) use ($metric) {
+        $transportCall = static::callback(static function (Metric $inputMetric) use ($metric): bool {
             self::assertEquals($metric, $inputMetric);
 
             return true;

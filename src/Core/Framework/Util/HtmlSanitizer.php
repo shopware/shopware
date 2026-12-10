@@ -207,7 +207,7 @@ class HtmlSanitizer implements ResetInterface
                     $allowedElements = array_merge($allowedElements, $this->sets[$set]['tags']);
                 }
                 if (isset($this->sets[$set]['custom_tags'])) {
-                    $allowedTags = array_map(static fn ($customElement) => $customElement['tag'], $this->sets[$set]['custom_tags']);
+                    $allowedTags = array_map(static fn (array $customElement) => $customElement['tag'], $this->sets[$set]['custom_tags']);
                     $allowedElements = array_merge($allowedElements, $allowedTags);
                     foreach ($this->sets[$set]['custom_tags'] as $customTag) {
                         $allowedAttributes = array_merge($allowedAttributes, $customTag['attributes']);

@@ -1,11 +1,6 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
-import {
-    getStorefrontContext,
-    placeStoreApiOrder,
-    readUpdateEntities,
-    seedUpdateData,
-    writeUpdateSnapshot,
-} from '@helpers/update-helpers';
+import { getStorefrontContext, placeStoreApiOrder, seedUpdateData } from '@helpers/update/seed';
+import { readUpdateEntities, writeUpdateSnapshot } from '@helpers/update/snapshot';
 
 // Runs on the source shop before Update.spec.ts. PostUpdate.spec.ts compares the stored snapshot with
 // the same entities on the updated shop (https://github.com/shopware/shopware/issues/22863).

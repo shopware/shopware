@@ -1,7 +1,7 @@
 /**
  * Collects the input of a base-adoption audit for the repository in the current directory: the
- * range of base commits to audit, the files the branch owns, one item per class and path the range
- * changed, and the pull request provenance of the head. Prints the path of the written
+ * range of base commits to audit, the files the branch owns, one item per gate and one per class and
+ * path for the other classes that the range changed, and the pull request provenance of the head. Prints the path of the written
  * base-adoption-input.json.
  *
  *   node run.ts --base <ref> [--head <ref>] [--merge <ref>] [--since <ref>] [--out <dir>]
@@ -48,6 +48,7 @@ export const GATE_RULES = [
     { pattern: /^(.*\/)?\.fallowrc\.json$/, gate: 'fallow' },
     { pattern: /^src\/Administration\/Resources\/app\/administration\/scripts\/generate-public-api\//, gate: 'admin-public-api' },
     { pattern: /^src\/Administration\/Resources\/app\/administration\/scripts\/generate-shopware-modules\//, gate: 'admin-shopware-modules' },
+    { pattern: /^tests\/devops\/.*Test\.php$/, gate: 'devops-tests' },
 ] as const;
 
 type GateId = (typeof GATE_RULES)[number]['gate'] | 'unmapped';
@@ -97,14 +98,24 @@ export const CLASS_RULES: ReadonlyArray<PatternRule | GateTableRule> = [
 type Change = { letter: string; path: string };
 type Commit = { sha: string; changes: Change[] };
 
-type Item = {
+type PathItem = {
     id: string;
-    class: ItemClass;
+    class: Exclude<ItemClass, 'gate'>;
     path: string;
     commits: string[];
     detail: string;
     rank?: number;
 };
+
+type GateItem = {
+    id: string;
+    class: 'gate';
+    paths: string[];
+    commits: string[];
+    detail: GateId;
+};
+
+type Item = PathItem | GateItem;
 
 type HeadPr = { number: number; author: string; head_matches: boolean } | null;
 
@@ -176,9 +187,10 @@ function compareStrings(a: string, b: string): number {
 }
 
 /**
- * Builds the items of the range from its commits, newest first: one item per class and path
- * listing every commit that changed it, and one reusable-surface item per added source file or
- * test stub, ranked by the number of files its commit modified.
+ * Builds the items of the range from its commits, newest first: one item per gate listing its
+ * changed paths and every commit that changed them, one item per path for the other classes listing
+ * every commit that changed it, and one reusable-surface item per added source file or test stub,
+ * ranked by the number of files its commit modified.
  */
 export function buildItems(commits: Commit[]): Item[] {
     const items = new Map<string, Item>();
@@ -189,6 +201,22 @@ export function buildItems(commits: Commit[]): Item[] {
             if (itemClass === undefined) {
                 continue;
             }
+            if (itemClass === 'gate') {
+                const gate = gateOf(change.path);
+                const id = `gate:${gate}`;
+                let gateItem = items.get(id) as GateItem | undefined;
+                if (gateItem === undefined) {
+                    gateItem = { id, class: 'gate', paths: [], commits: [], detail: gate };
+                    items.set(id, gateItem);
+                }
+                if (!gateItem.paths.includes(change.path)) {
+                    gateItem.paths.push(change.path);
+                }
+                if (!gateItem.commits.includes(commit.sha)) {
+                    gateItem.commits.push(commit.sha);
+                }
+                continue;
+            }
             if (itemClass === 'reusable-surface') {
                 const id = `${itemClass}:${commit.sha.slice(0, 12)}:${change.path}`;
                 items.set(id, { id, class: itemClass, path: change.path, commits: [commit.sha], detail: symbolOf(change.path), rank: modified });
@@ -196,10 +224,9 @@ export function buildItems(commits: Commit[]): Item[] {
             }
             const path = itemPath(itemClass, change.path);
             const id = `${itemClass}:${path}`;
-            const item = items.get(id);
+            const item = items.get(id) as PathItem | undefined;
             if (item === undefined) {
-                const detail = itemClass === 'gate' ? gateOf(path) : change.letter;
-                items.set(id, { id, class: itemClass, path, commits: [commit.sha], detail });
+                items.set(id, { id, class: itemClass, path, commits: [commit.sha], detail: change.letter });
                 continue;
             }
             if (!item.commits.includes(commit.sha)) {
@@ -208,10 +235,17 @@ export function buildItems(commits: Commit[]): Item[] {
         }
     }
 
+    for (const item of items.values()) {
+        if (item.class === 'gate') {
+            item.paths.sort(compareStrings);
+        }
+    }
+    const sortKey = (item: Item): string => (item.class === 'gate' ? item.detail : item.path);
+
     return [...items.values()].sort((a, b) =>
         compareStrings(a.class, b.class)
-        || (b.rank ?? 0) - (a.rank ?? 0)
-        || compareStrings(a.path, b.path)
+        || ((b.class === 'gate' ? 0 : b.rank ?? 0) - (a.class === 'gate' ? 0 : a.rank ?? 0))
+        || compareStrings(sortKey(a), sortKey(b))
         || compareStrings(a.id, b.id));
 }
 
@@ -462,7 +496,7 @@ function collect(args: Args, env: Env, cwd: string): object {
     const viewer = gh(ghExecutable, ['api', 'user', '--jq', '.login'], root).trim();
 
     return {
-        schema: 2,
+        schema: 3,
         scope: {
             mode: scope.mode,
             head: scope.head,

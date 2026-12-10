@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-type Item = { class: string; path: string; detail: string; rank?: number };
+type Item = { class: string; path?: string; paths?: string[]; detail: string; rank?: number };
 type Input = { scope: { mode: string; commit_count: number }; items: Item[] };
 
 const RUN_TS = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'run.ts');
@@ -52,7 +52,7 @@ try {
     check('739cc2fcc10 mode is merge', small.scope.mode === 'merge');
     check('739cc2fcc10 has 3 commits', small.scope.commit_count === 3);
     check('739cc2fcc10 gate item eslint-admin for the Administration eslint.config.ts', small.items.some((item) =>
-        item.class === 'gate' && item.path === 'src/Administration/Resources/app/administration/eslint.config.ts' && item.detail === 'eslint-admin'));
+        item.class === 'gate' && item.detail === 'eslint-admin' && item.paths?.includes('src/Administration/Resources/app/administration/eslint.config.ts') === true));
     check('739cc2fcc10 dependency item for composer.json', small.items.some((item) => item.class === 'dependency' && item.path === 'composer.json'));
 
     const xml = runMerge('db71347e88d');
@@ -68,10 +68,12 @@ try {
     const wide = runMerge('739cc2fcc10', '--since', '7147377736a');
     check('739cc2fcc10 since 7147377736a has 1554 commits', wide.scope.commit_count === 1554);
     const perPath = wide.items
-        .filter((item) => ['gate', 'guideline', 'bc-convention', 'migration-tooling'].includes(item.class))
+        .filter((item) => ['guideline', 'bc-convention', 'migration-tooling'].includes(item.class))
         .map((item) => `${item.class}\t${item.path}`);
-    check('739cc2fcc10 since 7147377736a has one item per class and path for gate, guideline, bc-convention and migration-tooling',
-        perPath.length === new Set(perPath).size && new Set(perPath.map((key) => key.split('\t')[0])).size === 4);
+    check('739cc2fcc10 since 7147377736a has one item per class and path for guideline, bc-convention and migration-tooling',
+        perPath.length === new Set(perPath).size && new Set(perPath.map((key) => key.split('\t')[0])).size === 3);
+    const gateDetails = wide.items.filter((item) => item.class === 'gate').map((item) => item.detail);
+    check('739cc2fcc10 since 7147377736a has one gate item per gate id', gateDetails.length > 0 && gateDetails.length === new Set(gateDetails).size);
     process.stdout.write(`INFO items ${wide.items.length}\n`);
 } finally {
     rmSync(out, { recursive: true, force: true });

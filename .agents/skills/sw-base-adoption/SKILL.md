@@ -89,7 +89,7 @@ Read the `base-adoption-input.json` whose path it prints, using these keys:
   The match is by head branch name, so an open pull request from a fork with the same branch name can match; two or more matches stop run.ts with an error naming the pull requests, and `head_matches: false` says the pull request head is not the audited commit.
 - `scope.viewer`: the GitHub login of the user running the skill.
 - `owned_files`: list of paths.
-- `items[]`: `id`, `class`, `path`, `commits` (every commit of the range that produced the item, newest first), `detail`, and `rank` on `reusable-surface` items only.
+- `items[]`: `id`, `class`, `commits` (every commit of the range that produced the item, newest first), `detail`, `paths` on `gate` items and `path` on all others, and `rank` on `reusable-surface` items only.
   `detail` is the change status letter of the newest commit where no class paragraph below defines it.
 - `scope.head`, `scope.base`, `scope.range_from` and `scope.range_to` are commit ids, and every later command in this skill and in `references/MERGE.md` that takes the head or the base uses them in place of the user's ref names.
 
@@ -131,28 +131,30 @@ Load `references/MERGE.md` and follow it.
 
 Audit only paths in `owned_files`.
 
-**gate** (`detail` is the gate id of the gate table below):
-Read the item's diff in every commit of `commits` and list each rule it adds or tightens.
+**gate** (one item per gate id of the gate table below: `detail` is the gate id, `paths` the files of that gate the range changed):
+Read the diff of `paths` in every commit of `commits` and list each rule it adds or tightens.
 Search the gate's exemptions (baseline files, suppression files, inline ignore and disable comments) for entries that apply such a rule to an owned file.
 Each entry that the base at `range_to` does not have is an `adoption` finding.
-Where gates run, run the gate's row of the gate table, scoped to the owned files its tool checks.
-Each error in an owned file is a `required-for-green` finding.
+Where gates run, run the command of the gate's row as the row gives it, and add no owned path to a command that names none.
+Each error it reports in an owned file is a `required-for-green` finding; an error in any other file is none.
 For a generator gate, an owned generated file that the regeneration changes, adds or removes is a `required-for-green` finding; discard the regenerated files unless the user asked for the merge or the fix.
-For `unmapped`, state which owned files the changed configuration reaches.
+For `devops-tests`, a failing test that an owned file causes is a `required-for-green` finding; report any other failing test with its output.
+For `unmapped`, state per path which owned files the changed configuration reaches.
 
 | Gate | Tool | Command |
 |---|---|---|
 | `phpstan` | PHPStan | `composer phpstan` |
 | `cs` | PHP-CS-Fixer | `composer cs` |
 | `rector` | Rector | `composer rector` |
-| `phpunit` | PHPUnit | `composer phpunit` |
-| `eslint-admin` | ESLint | `composer eslint:admin` |
+| `phpunit` | PHPUnit | `composer phpunit -- '<directory>'`, once per directory that holds an owned PHPUnit test file, no run without one |
+| `eslint-admin` | tsc, ESLint, fallow, Stylelint, Prettier | `composer eslint:admin` |
 | `eslint-storefront` | ESLint | `composer eslint:storefront` |
 | `eslint-storefront-admin-modules` | ESLint | `composer eslint:storefront:admin-modules` |
 | `stylelint` | Stylelint | `composer stylelint` |
 | `fallow` | fallow | `composer fallow:admin` |
 | `admin-public-api` | generator, then Jest | `composer admin:generate-public-api`, then in `src/Administration/Resources/app/administration`: `npm run unit-setup` and `npm run unit -- scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` |
 | `admin-shopware-modules` | generator, then Jest | `composer admin:generate-shopware-modules`, then in `src/Administration/Resources/app/administration`: `npm run unit-setup` and `npm run unit -- scripts/generate-shopware-modules/generate-shopware-modules.spec.ts` |
+| `devops-tests` | PHPUnit | `composer phpunit -- --testsuite devops` |
 | `unmapped` | none | none |
 
 **dependency** (`path` is the manifest):
@@ -180,8 +182,9 @@ Give every item a verdict and every finding a class as the policy defines.
 
 ### Confirm findings
 
-Have every finding checked by a reader that did not produce it, instructed to refute it against each condition of the policy's criterion: a subagent where the runtime offers one, else a second pass from the files only.
-Report a finding that is not confirmed as `cannot_determine`.
+Have every finding, and every candidate dropped because nothing enforces it, checked by a reader that did not produce it: a subagent where the runtime offers one, else a second pass from the files only.
+Instruct the reader to refute a finding against each condition of the policy's criterion, and to refute "nothing enforces it" by searching the base at `range_to` for a test, gate or generator check whose scope reaches the owned file.
+Report a finding that is not confirmed as `cannot_determine`, and a dropped candidate whose "nothing enforces it" is refuted as a finding.
 
 ### Report
 

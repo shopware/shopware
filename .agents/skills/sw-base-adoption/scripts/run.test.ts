@@ -126,6 +126,9 @@ const classCases: Array<[string, string, string, Array<{ class: string; detail: 
     ['shopware-modules generator', 'M', 'src/Administration/Resources/app/administration/scripts/generate-shopware-modules/index.ts', [{ class: 'gate', detail: 'admin-shopware-modules' }]],
     ['CI workflow', 'M', '.github/workflows/php.yml', [{ class: 'gate', detail: 'unmapped' }]],
     ['GitHub automation script', 'A', '.github/bin/check.php', [{ class: 'gate', detail: 'unmapped' }]],
+    ['devops test', 'A', 'tests/devops/Core/Framework/DataAbstractionLayer/Command/CreateHydratorCommandTest.php', [{ class: 'gate', detail: 'devops-tests' }]],
+    ['unit test outside the devops suite', 'A', 'tests/unit/Core/Content/Product/ProductHydratorTest.php', []],
+    ['devops test fixture that is no test', 'M', 'tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/CoversAttributeRule/Unit/ConfiguredUnitFixture.php', []],
     ['package.json under .github/bin', 'M', '.github/bin/js/package.json', [{ class: 'dependency', detail: 'M' }]],
     ['BC checker exclusions', 'M', '.bc-exclude.php', [{ class: 'bc-convention', detail: 'M' }]],
     ['release notes', 'M', 'RELEASE_INFO-6.7.md', [{ class: 'release-note', detail: 'M' }]],
@@ -170,6 +173,30 @@ test('buildItems gives a path changed by two commits one item listing both commi
     assert.deepEqual(items, [{ id: 'guideline:coding-guidelines/core/x.md', class: 'guideline', path: 'coding-guidelines/core/x.md', commits: [newer, older], detail: 'M' }]);
 });
 
+test('buildItems groups the paths and commits of one gate into one item, ordered by gate id', () => {
+    const newer = 'b'.repeat(40);
+    const older = 'a'.repeat(40);
+    const admin = 'src/Administration/Resources/app/administration';
+
+    const items = buildItems([
+        { sha: newer, changes: [{ letter: 'M', path: `${admin}/scripts/generate-public-api/z.ts` }, { letter: 'M', path: 'phpstan.neon.dist' }] },
+        { sha: older, changes: [{ letter: 'A', path: `${admin}/scripts/generate-public-api/a.ts` }, { letter: 'M', path: `${admin}/scripts/generate-public-api/z.ts` }] },
+    ]);
+
+    assert.deepEqual(items, [
+        { id: 'gate:admin-public-api', class: 'gate', paths: [`${admin}/scripts/generate-public-api/a.ts`, `${admin}/scripts/generate-public-api/z.ts`], commits: [newer, older], detail: 'admin-public-api' },
+        { id: 'gate:phpstan', class: 'gate', paths: ['phpstan.neon.dist'], commits: [newer], detail: 'phpstan' },
+    ]);
+});
+
+test('buildItems gives every unmapped gate path to one gate:unmapped item', () => {
+    const sha = 'c'.repeat(40);
+
+    const items = buildItems([{ sha, changes: [{ letter: 'M', path: '.github/workflows/php.yml' }, { letter: 'A', path: '.github/bin/check.php' }] }]);
+
+    assert.deepEqual(items, [{ id: 'gate:unmapped', class: 'gate', paths: ['.github/bin/check.php', '.github/workflows/php.yml'], commits: [sha], detail: 'unmapped' }]);
+});
+
 test('buildItems ranks reusable-surface items by the modified files of their commit, then orders them by path', () => {
     const items = buildItems([
         { sha: 'c'.repeat(40), changes: [{ letter: 'A', path: 'src/Core/Alpha.php' }] },
@@ -201,7 +228,7 @@ test('run.ts writes the pending range, the owned files, the items and the proven
     const result = repo.run('--head', 'feat/x', '--base', 'trunk', '--out', join(repo.root, 'out'));
 
     assert.deepEqual(result.json(), {
-        schema: 2,
+        schema: 3,
         scope: {
             mode: 'pending',
             head: feat,
@@ -216,7 +243,7 @@ test('run.ts writes the pending range, the owned files, the items and the proven
         },
         owned_files: ['src/Feature/Own.php'],
         items: [
-            { id: 'gate:phpstan.neon.dist', class: 'gate', path: 'phpstan.neon.dist', commits: [gate], detail: 'phpstan' },
+            { id: 'gate:phpstan', class: 'gate', paths: ['phpstan.neon.dist'], commits: [gate], detail: 'phpstan' },
             { id: `reusable-surface:${helper.slice(0, 12)}:src/Core/Helper.php`, class: 'reusable-surface', path: 'src/Core/Helper.php', commits: [helper], detail: 'Helper', rank: 2 },
         ],
     });

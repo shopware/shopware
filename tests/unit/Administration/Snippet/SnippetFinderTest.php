@@ -217,7 +217,7 @@ class SnippetFinderTest extends TestCase
         /** @var array<string, mixed> $allowedIntersectingFirstLevelSnippets */
         $allowedIntersectingFirstLevelSnippets = array_reduce(
             SnippetFinder::ALLOWED_INTERSECTING_FIRST_LEVEL_SNIPPET_KEYS,
-            static function ($accumulator, $value) {
+            static function (array $accumulator, string $value) {
                 $accumulator[$value] = [];
 
                 return $accumulator;

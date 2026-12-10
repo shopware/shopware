@@ -48,6 +48,9 @@ class ScheduledTaskDefinition extends EntityDefinition
         return ScheduledTaskEntity::class;
     }
 
+    /**
+     * @return \DateTimeImmutable[]
+     */
     public function getDefaults(): array
     {
         return ['nextExecutionTime' => Clock::get()->now()];

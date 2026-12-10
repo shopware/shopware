@@ -22,6 +22,9 @@ final class Detail extends ConfigXmlElement
         return $this->tabs;
     }
 
+    /**
+     * @return \Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\XmlElements\Tabs[]
+     */
     protected static function parse(\DOMElement $element): array
     {
         return ['tabs' => Tabs::fromXml($element)];

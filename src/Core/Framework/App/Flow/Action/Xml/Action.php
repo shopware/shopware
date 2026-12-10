@@ -62,6 +62,9 @@ class Action extends XmlElement
         ]);
     }
 
+    /**
+     * @return array<string, \Shopware\Core\Framework\App\Manifest\Xml\XmlElement>
+     */
     protected static function parse(\DOMElement $element): array
     {
         $values = [];

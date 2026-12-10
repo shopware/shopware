@@ -12,6 +12,9 @@ use Shopware\Tests\Unit\Core\Framework\Plugin\_fixtures\ExampleBundle\FeatureB\F
  */
 class ExampleBundle extends Plugin
 {
+    /**
+     * @return \Shopware\Core\Framework\Bundle[]
+     */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {
         return [

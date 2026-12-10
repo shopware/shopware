@@ -83,6 +83,9 @@ class SwagTestPlugin extends Plugin
         return $_SERVER['FAKE_MIGRATION_NAMESPACE'] ?? parent::getMigrationNamespace();
     }
 
+    /**
+     * @return \Symfony\Component\HttpKernel\Bundle\Bundle[]
+     */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {
         require_once __DIR__ . '/../../../bundles/FooBarBundle.php';

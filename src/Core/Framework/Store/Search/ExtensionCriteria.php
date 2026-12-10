@@ -29,6 +29,9 @@ class ExtensionCriteria extends Struct
      */
     private array $filter = [];
 
+    /**
+     * @param array<string, mixed> $parameter
+     */
     public static function fromArray(array $parameter): ExtensionCriteria
     {
         $criteria = new ExtensionCriteria();

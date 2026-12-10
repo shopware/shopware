@@ -44,6 +44,9 @@ class EmailFieldSerializer extends AbstractFieldSerializer
         return $value;
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         $constraints = [new Email()];

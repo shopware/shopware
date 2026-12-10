@@ -250,6 +250,9 @@ class DoNothingResolver extends AbstractFkResolver
         return 'do-nothing';
     }
 
+    /**
+     * @return \Shopware\Core\Framework\Api\Sync\FkReference[]
+     */
     public function resolve(array $map): array
     {
         return $map;

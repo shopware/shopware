@@ -74,6 +74,9 @@ class CronIntervalFieldSerializer extends AbstractFieldSerializer
         return new CronInterval($value);
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

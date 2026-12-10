@@ -59,7 +59,7 @@ class OrderSerializerTest extends TestCase
      * @param array<mixed> $expected
      */
     #[DataProvider('serializeDataProvider')]
-    public function testSerialize($entity, array $expected): void
+    public function testSerialize(array|\Shopware\Core\Checkout\Order\OrderEntity|null $entity, array $expected): void
     {
         $logEntity = new ImportExportLogEntity();
         $logEntity->setId(Uuid::randomHex());

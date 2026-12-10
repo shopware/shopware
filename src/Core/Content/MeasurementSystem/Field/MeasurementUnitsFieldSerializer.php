@@ -64,6 +64,9 @@ class MeasurementUnitsFieldSerializer extends JsonFieldSerializer
         return new MeasurementUnits($system, $units);
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

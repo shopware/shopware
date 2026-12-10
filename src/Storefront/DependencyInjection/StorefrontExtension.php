@@ -38,6 +38,9 @@ class StorefrontExtension extends Extension
         }
     }
 
+    /**
+     * @param array<string, mixed> $theme
+     */
     private function registerThemeServiceAliases(array $theme, ContainerBuilder $container): void
     {
         $container->setAlias(AbstractThemePathBuilder::class, $theme['theme_path_builder_id']);

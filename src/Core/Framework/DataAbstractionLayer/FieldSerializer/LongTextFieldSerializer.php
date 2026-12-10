@@ -78,6 +78,9 @@ class LongTextFieldSerializer extends AbstractFieldSerializer
         return (string) $value;
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         $constraints = [

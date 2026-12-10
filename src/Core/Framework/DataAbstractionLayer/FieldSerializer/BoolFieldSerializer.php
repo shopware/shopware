@@ -45,6 +45,9 @@ class BoolFieldSerializer extends AbstractFieldSerializer
         return (bool) $value;
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         $constraints = [new Type('bool')];

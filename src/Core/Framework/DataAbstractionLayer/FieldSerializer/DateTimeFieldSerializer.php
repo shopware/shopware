@@ -59,6 +59,9 @@ class DateTimeFieldSerializer extends AbstractFieldSerializer
         return $value === null ? null : new \DateTimeImmutable($value);
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

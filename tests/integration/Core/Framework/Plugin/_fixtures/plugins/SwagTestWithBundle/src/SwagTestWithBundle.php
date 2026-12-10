@@ -9,6 +9,9 @@ use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 
 class SwagTestWithBundle extends Plugin
 {
+    /**
+     * @return \Symfony\Component\HttpKernel\Bundle\Bundle[]
+     */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {
         require_once __DIR__ . '/../../../bundles/FooBarBundle.php';

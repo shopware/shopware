@@ -52,6 +52,9 @@ abstract class EntityTranslationDefinition extends EntityDefinition
         throw new \RuntimeException('`getParentDefinitionClass` not implemented');
     }
 
+    /**
+     * @return \Shopware\Core\Framework\DataAbstractionLayer\Field\Field[]
+     */
     protected function getBaseFields(): array
     {
         $translatedDefinition = $this->getParentDefinition();

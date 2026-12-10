@@ -81,6 +81,9 @@ class DateIntervalFieldSerializer extends AbstractFieldSerializer
         return $dateInterval;
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

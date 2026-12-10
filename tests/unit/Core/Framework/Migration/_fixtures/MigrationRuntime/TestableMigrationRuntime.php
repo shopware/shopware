@@ -26,12 +26,18 @@ class TestableMigrationRuntime extends MigrationRuntime
 
     public bool $storageEngineSet = false;
 
+    /**
+     * @return list<string>
+     */
     public function getExecutableMigrations(MigrationSource $source, ?int $until = null, ?int $limit = null): array
     {
         /** @var array<class-string<MigrationStep>> */
         return $this->executableMigrations;
     }
 
+    /**
+     * @return list<string>
+     */
     public function getExecutableDestructiveMigrations(MigrationSource $source, ?int $until = null, ?int $limit = null): array
     {
         /** @var array<class-string<MigrationStep>> */

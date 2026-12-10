@@ -107,6 +107,9 @@ class JsonFieldSerializer extends AbstractFieldSerializer
         return $decoded;
     }
 
+    /**
+     * @return \Symfony\Component\Validator\Constraint[]
+     */
     protected function getConstraints(Field $field): array
     {
         return [

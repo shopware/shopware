@@ -45,6 +45,9 @@ class StaticFileConfigLoader extends AbstractConfigLoader
         return $config;
     }
 
+    /**
+     * @param array<string, mixed> $fileObject
+     */
     private function prepareCollections(array $fileObject): array
     {
         $fileObject['styleFiles'] = array_map(static fn (array $file) => (new File(''))->assign($file), $fileObject['styleFiles']);

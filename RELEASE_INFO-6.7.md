@@ -30,6 +30,14 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 Filters nested in a `MultiFilter` and post filters are not checked.
 `Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
+### Elasticsearch: search keeps letter-digit words like "G6" whole
+
+Multi-word searches containing a word like "G6", "C9" or "and/or" now get the exact phrase boost.
+The Elasticsearch search analyzers keep such letter-digit words whole and remove stop words before splitting words.
+
+Run `bin/console es:index` and `bin/console es:admin:index` after deploying.
+Until then, search behaves as before.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

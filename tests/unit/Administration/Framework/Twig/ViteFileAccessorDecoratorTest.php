@@ -29,6 +29,8 @@ use Symfony\Component\HttpKernel\Bundle\Bundle as SymfonyBundle;
 #[CoversClass(ViteFileAccessorDecorator::class)]
 class ViteFileAccessorDecoratorTest extends TestCase
 {
+    private const ADMINISTRATION_ENTRYPOINTS = '{"entryPoints":{"administration":{"js":["/bundles/administration/administration/assets/app.js"]}}}';
+
     /**
      * @var array<string, array<string, string>>
      */
@@ -45,8 +47,8 @@ class ViteFileAccessorDecoratorTest extends TestCase
     protected function setUp(): void
     {
         $kernel = new StubKernel([
-            new BundleFixture('Administration', __DIR__ . '/Fixtures/Administration'),
-            new BundleFixture('TestBundle', __DIR__ . '/Fixtures/TestBundle'),
+            new BundleFixture('Administration', '/Administration'),
+            new BundleFixture('TestBundle', '/TestBundle'),
         ]);
 
         $this->packageMock = static::createStub(UrlPackage::class);
@@ -57,7 +59,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
             $this->configs,
             $this->packageMock,
             $kernel,
-            new Filesystem(),
+            $this->localFilesystem(),
             new FlysystemFilesystem(new InMemoryFilesystemAdapter()),
             new TagAwareAdapter(new ArrayAdapter()),
         );
@@ -156,7 +158,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
 
     public function testGetBundleDataReturnsEntrypoints(): void
     {
-        $bundle = new BundleFixture('Administration', __DIR__ . '/Fixtures/Administration');
+        $bundle = new BundleFixture('Administration', '/Administration');
 
         $result = $this->decorator->getBundleData($bundle);
 
@@ -167,15 +169,15 @@ class ViteFileAccessorDecoratorTest extends TestCase
     {
         // plain Symfony bundle (not ShopwareBundle) always returns []
         $kernel = new StubKernel([
-            new BundleFixture('Administration', __DIR__ . '/Fixtures/Administration'),
-            new PlainSymfonyBundle('PlainBundle', __DIR__ . '/Fixtures/Administration'),
+            new BundleFixture('Administration', '/Administration'),
+            new PlainSymfonyBundle('PlainBundle', '/Administration'),
         ]);
 
         $decorator = new ViteFileAccessorDecorator(
             $this->configs,
             $this->packageMock,
             $kernel,
-            new Filesystem(),
+            $this->localFilesystem(),
             new FlysystemFilesystem(new InMemoryFilesystemAdapter()),
             new TagAwareAdapter(new ArrayAdapter()),
         );
@@ -187,14 +189,14 @@ class ViteFileAccessorDecoratorTest extends TestCase
     {
         // ShopwareBundle with no vite file returns []
         $kernel = new StubKernel([
-            new BundleFixture('NoViteBundle', __DIR__ . '/Fixtures'),
+            new BundleFixture('NoViteBundle', '/NoViteBundle'),
         ]);
 
         $decorator = new ViteFileAccessorDecorator(
             $this->configs,
             $this->packageMock,
             $kernel,
-            new Filesystem(),
+            $this->localFilesystem(),
             new FlysystemFilesystem(new InMemoryFilesystemAdapter()),
             new TagAwareAdapter(new ArrayAdapter()),
         );
@@ -205,7 +207,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     public function testReadsManifestFromAssetFilesystemWhenLocalFileIsMissing(): void
     {
         $assetFilesystem = $this->remoteFilesystem('bundles/administration/administration/.vite/entrypoints.json');
-        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal'));
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', '/NoLocal'));
 
         static::assertTrue($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
         static::assertSame(
@@ -217,7 +219,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     public function testBundleSuffixIsStrippedInRemoteKey(): void
     {
         $assetFilesystem = $this->remoteFilesystem('bundles/test/administration/.vite/entrypoints.json');
-        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('TestBundle', __DIR__ . '/Fixtures/NoLocal'));
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('TestBundle', '/NoLocal'));
 
         static::assertTrue($decorator->hasFile('TestBundle', FileAccessor::ENTRYPOINTS));
     }
@@ -226,7 +228,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     {
         $assetFilesystem = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
         $assetFilesystem->write('bundles/administration/administration/.vite/entrypoints.json', '{"entryPoints":{"administration":{"js":["/remote.js"]}}}');
-        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', __DIR__ . '/Fixtures/Administration'));
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', '/Administration'));
 
         static::assertSame(
             'https:://shopware.com/bundles/administration/administration/assets/app.js',
@@ -238,7 +240,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     {
         $decorator = $this->createDecorator(
             new FlysystemFilesystem(new InMemoryFilesystemAdapter()),
-            new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal')
+            new BundleFixture('Administration', '/NoLocal')
         );
 
         static::assertFalse($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
@@ -250,7 +252,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
         $assetFilesystem = static::createStub(FilesystemOperator::class);
         $assetFilesystem->method('fileExists')->willThrowException(new class('storage down') extends \RuntimeException implements FilesystemException {
         });
-        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal'));
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', '/NoLocal'));
 
         static::assertFalse($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
         static::assertSame([], $decorator->getData('_default', FileAccessor::ENTRYPOINTS));
@@ -261,7 +263,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
         $assetFilesystem = $this->createMock(FilesystemOperator::class);
         $assetFilesystem->expects($this->never())->method('fileExists');
         $assetFilesystem->expects($this->never())->method('read');
-        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal'));
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', '/NoLocal'));
 
         static::assertFalse($decorator->hasFile('_default', FileAccessor::MANIFEST));
         static::assertSame([], $decorator->getData('_default', FileAccessor::MANIFEST));
@@ -271,7 +273,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     {
         $assetFilesystem = $this->createMock(FilesystemOperator::class);
         $assetFilesystem->expects($this->once())->method('fileExists')->willReturn(false);
-        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal'));
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', '/NoLocal'));
 
         static::assertFalse($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
         static::assertFalse($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
@@ -281,7 +283,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     public function testRemoteManifestIsServedFromCacheForNextInstance(): void
     {
         $cache = new TagAwareAdapter(new ArrayAdapter());
-        $bundle = new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal');
+        $bundle = new BundleFixture('Administration', '/NoLocal');
         $this->createDecorator($this->remoteFilesystem('bundles/administration/administration/.vite/entrypoints.json'), $bundle, $cache)
             ->getData('_default', FileAccessor::ENTRYPOINTS);
 
@@ -297,7 +299,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     public function testMissingRemoteManifestIsServedFromCacheForNextInstance(): void
     {
         $cache = new TagAwareAdapter(new ArrayAdapter());
-        $bundle = new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal');
+        $bundle = new BundleFixture('Administration', '/NoLocal');
         $this->createDecorator(new FlysystemFilesystem(new InMemoryFilesystemAdapter()), $bundle, $cache)
             ->hasFile('_default', FileAccessor::ENTRYPOINTS);
 
@@ -310,7 +312,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     public function testAssetMetaDataTagInvalidationReadsRemoteAgain(): void
     {
         $cache = new TagAwareAdapter(new ArrayAdapter());
-        $bundle = new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal');
+        $bundle = new BundleFixture('Administration', '/NoLocal');
         $empty = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
         static::assertFalse($this->createDecorator($empty, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
         $cache->commit();
@@ -326,7 +328,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     public function testDifferentAssetUrlReadsRemoteAgain(): void
     {
         $cache = new TagAwareAdapter(new ArrayAdapter());
-        $bundle = new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal');
+        $bundle = new BundleFixture('Administration', '/NoLocal');
         $this->createDecorator(new FlysystemFilesystem(new InMemoryFilesystemAdapter()), $bundle, $cache)
             ->hasFile('_default', FileAccessor::ENTRYPOINTS);
         $cache->commit();
@@ -342,7 +344,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
     public function testFilesystemExceptionIsNotCached(): void
     {
         $cache = new TagAwareAdapter(new ArrayAdapter());
-        $bundle = new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal');
+        $bundle = new BundleFixture('Administration', '/NoLocal');
         $failing = static::createStub(FilesystemOperator::class);
         $failing->method('fileExists')->willThrowException(new class('storage down') extends \RuntimeException implements FilesystemException {
         });
@@ -357,7 +359,23 @@ class ViteFileAccessorDecoratorTest extends TestCase
     private function remoteFilesystem(string $path): FilesystemOperator
     {
         $filesystem = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
-        $filesystem->write($path, (string) file_get_contents(__DIR__ . '/Fixtures/Administration/Resources/public/administration/.vite/entrypoints.json'));
+        $filesystem->write($path, self::ADMINISTRATION_ENTRYPOINTS);
+
+        return $filesystem;
+    }
+
+    private function localFilesystem(): Filesystem
+    {
+        $files = [
+            '/Administration/Resources/public/administration/.vite/entrypoints.json' => self::ADMINISTRATION_ENTRYPOINTS,
+            '/Administration/Resources/public/administration/.vite/manifest.json' => '{}',
+            '/TestBundle/Resources/public/administration/.vite/entrypoints.json' => '{"entryPoints":{"test-bundle":{"js":["/bundles/test/administration/assets/app.js"]}}}',
+            '/TestBundle/Resources/public/administration/.vite/manifest.json' => '{}',
+        ];
+
+        $filesystem = static::createStub(Filesystem::class);
+        $filesystem->method('exists')->willReturnCallback(static fn (string $path): bool => isset($files[$path]));
+        $filesystem->method('readFile')->willReturnCallback(static fn (string $path): string => $files[$path]);
 
         return $filesystem;
     }
@@ -372,7 +390,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
             $this->configs,
             $package ?? $this->packageMock,
             new StubKernel([$bundle]),
-            new Filesystem(),
+            $this->localFilesystem(),
             $assetFilesystem,
             $cache ?? new TagAwareAdapter(new ArrayAdapter()),
         );

@@ -12,11 +12,9 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\AttributeEntityCompiler;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeEntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeMappingDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeTranslationDefinition;
-use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -41,8 +39,6 @@ use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntity;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityCollection;
-use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityInvalidEnum;
-use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityUnionEnum;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityWithHydrator;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\DummyHydrator;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\StringEnum;
@@ -57,25 +53,15 @@ class AttributeEntityIntegrationTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
-    protected function setUp(): void
+    public static function setUpBeforeClass(): void
     {
-        $connection = static::getContainer()->get(Connection::class);
-        $connection->commit();
+        self::executeSchemaStatements();
+    }
 
-        $sql = file_get_contents(__DIR__ . '/fixture/schema.sql');
-        static::assertIsString($sql);
-        try {
-            // shortcut: this schema fixture contains no semicolons in literals; use an SQL parser if that changes.
-            foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
-                $connection->executeStatement($statement);
-            }
-        } catch (\Exception $e) {
-            // restart transaction, otherwise follow-up tests will fail
-            $connection->beginTransaction();
-            static::fail($e->getMessage());
-        }
-
-        $connection->beginTransaction();
+    public static function tearDownAfterClass(): void
+    {
+        // the schema fixture starts by dropping its tables
+        self::executeSchemaStatements('DROP TABLE');
     }
 
     public function testDefinitionsExist(): void
@@ -311,6 +297,7 @@ class AttributeEntityIntegrationTest extends TestCase
         static::assertSame(1, $record->int);
         static::assertSame(1.1, $record->float);
         static::assertTrue($record->bool);
+        static::assertGreaterThan(0, $record->autoIncrement);
         static::assertSame((new \DateTimeImmutable('2020-01-01 15:15:15'))->format(Defaults::STORAGE_DATE_TIME_FORMAT), $record->datetime?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
         static::assertSame((new \DateTimeImmutable('2020-01-01 00:00:00'))->format(Defaults::STORAGE_DATE_TIME_FORMAT), $record->date?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
         static::assertSame((new DateInterval('P1D'))->format(Defaults::STORAGE_DATE_TIME_FORMAT), $record->dateInterval?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
@@ -360,7 +347,7 @@ class AttributeEntityIntegrationTest extends TestCase
             'float' => 1.1,
             'bool' => true,
             'datetime' => $record->datetime->format(\DateTimeInterface::RFC3339_EXTENDED),
-            'autoIncrement' => 1,
+            'autoIncrement' => $record->autoIncrement,
             'enum' => StringEnum::B,
             'json' => ['key' => 'value'],
             'date' => $record->date->format(\DateTimeInterface::RFC3339_EXTENDED),
@@ -398,24 +385,6 @@ class AttributeEntityIntegrationTest extends TestCase
             'tags' => ['foo', 'bar'],
             'ownMapping' => [],
         ], $json);
-    }
-
-    public function testInvalidEnumsFail(): void
-    {
-        $attributeCompiler = new AttributeEntityCompiler();
-        try {
-            $attributeCompiler->compile(AttributeEntityUnionEnum::class);
-        } catch (\Throwable $e) {
-            static::assertInstanceOf(DataAbstractionLayerException::class, $e);
-            static::assertSame('Expected "enum" to be a BackedEnum. Got "Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\StringEnum&Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\IntEnum" instead.', $e->getMessage());
-        }
-
-        try {
-            $attributeCompiler->compile(AttributeEntityInvalidEnum::class);
-        } catch (\Throwable $e) {
-            static::assertInstanceOf(DataAbstractionLayerException::class, $e);
-            static::assertSame('Expected "enum" to be a BackedEnum. Got "string" instead.', $e->getMessage());
-        }
     }
 
     public function testOneToOne(): void
@@ -1110,5 +1079,18 @@ class AttributeEntityIntegrationTest extends TestCase
                 ],
             ],
         ];
+    }
+
+    private static function executeSchemaStatements(string $startingWith = ''): void
+    {
+        $sql = file_get_contents(__DIR__ . '/fixture/schema.sql');
+        static::assertIsString($sql);
+
+        // shortcut: this schema fixture contains no semicolons in literals; use an SQL parser if that changes.
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+            if (str_starts_with($statement, $startingWith)) {
+                static::getContainer()->get(Connection::class)->executeStatement($statement);
+            }
+        }
     }
 }

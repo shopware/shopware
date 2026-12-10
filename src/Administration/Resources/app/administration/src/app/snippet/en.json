@@ -848,6 +848,7 @@
         "orderTrackingCodeRule": "Tracking code",
         "orderDeliveryStatusRule": "Delivery status",
         "orderCreatedByAdminRule": "Order created by administrator",
+        "orderIsTestRule": "Test order",
         "adminSalesChannelSourceRule": "Applicable in Administration",
         "orderTransactionStatusRule": "Payment status",
         "orderStatusRule": "Order status",

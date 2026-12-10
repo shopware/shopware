@@ -490,6 +490,7 @@ keys
   global.sw-condition.condition.orderDeliveryStatusRule
   global.sw-condition.condition.orderDocumentTypeRule
   global.sw-condition.condition.orderDocumentTypeSentRule
+  global.sw-condition.condition.orderIsTestRule
   global.sw-condition.condition.orderStatusRule
   global.sw-condition.condition.orderTagRule
   global.sw-condition.condition.orderTotalAmountRule

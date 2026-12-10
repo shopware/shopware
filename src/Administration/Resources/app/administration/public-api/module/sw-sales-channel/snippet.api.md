@@ -173,6 +173,7 @@ keys
   sw-sales-channel.detail.messageMeasurementUnitsSetError
   sw-sales-channel.detail.messageSaveError  {name}
   sw-sales-channel.detail.messageSaveSuccess  {name}
+  sw-sales-channel.detail.messageStoreApiMcpLoadError
   sw-sales-channel.detail.messageStoreApiMcpSaveError  {name}
   sw-sales-channel.detail.navigation
   sw-sales-channel.detail.navigationCategoryDepth

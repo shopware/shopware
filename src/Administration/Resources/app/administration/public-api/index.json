@@ -39901,6 +39901,9 @@
         "sw-sales-channel.detail.messageSaveSuccess": [
             "sw-sales-channel"
         ],
+        "sw-sales-channel.detail.messageStoreApiMcpLoadError": [
+            "sw-sales-channel"
+        ],
         "sw-sales-channel.detail.messageStoreApiMcpSaveError": [
             "sw-sales-channel"
         ],

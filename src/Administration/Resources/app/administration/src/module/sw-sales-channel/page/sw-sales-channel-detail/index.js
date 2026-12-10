@@ -477,7 +477,7 @@ export default {
             this.isLoading = true;
             this.salesChannelRepository
                 .get(this.$route.params.id.toLowerCase(), Context.api, this.getLoadSalesChannelCriteria())
-                .then((entity) => {
+                .then(async (entity) => {
                     this.salesChannel = entity;
 
                     if (!this.salesChannel.maintenanceIpAllowlist) {
@@ -494,7 +494,7 @@ export default {
                     }
 
                     this.detectCurrentTemplate();
-                    void this.loadStoreApiMcpEnabled();
+                    await this.loadStoreApiMcpEnabled();
 
                     this.isLoading = false;
                 });
@@ -852,6 +852,9 @@ export default {
                 this.storeApiMcpEnabledOnLoad = this.storeApiMcpEnabled;
             } catch {
                 // The switch stays off and is only saved when it is switched on.
+                this.createNotificationError({
+                    message: this.$t('sw-sales-channel.detail.messageStoreApiMcpLoadError'),
+                });
             }
         },
 

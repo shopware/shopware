@@ -114,6 +114,24 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail store API MCP
     });
 
     /** @behavior */
+    it('should report a value that could not be loaded', async () => {
+        mockGetSystemConfigValues.mockRejectedValue(new Error('forbidden'));
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+
+        const wrapper = await createSwitchWrapper();
+
+        expect(createNotification).toHaveBeenCalledWith(
+            expect.objectContaining({
+                variant: 'error',
+                message: 'sw-sales-channel.detail.messageStoreApiMcpLoadError',
+            }),
+        );
+        expect(wrapper.getComponent({ name: 'routed-view' }).props('storeApiMcpEnabled')).toBe(false);
+
+        createNotification.mockRestore();
+    });
+
+    /** @behavior */
     it('should report a failed save of the value', async () => {
         mockSaveSystemConfigValues.mockRejectedValue(new Error('forbidden'));
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');

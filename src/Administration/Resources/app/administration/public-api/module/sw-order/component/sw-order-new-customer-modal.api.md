@@ -92,6 +92,11 @@ blocks
       sw_order_new_customer_modal_tabs_details  [scope: active] [until v6.8.0]
       sw_order_new_customer_modal_tabs_shipping  [scope: active] [until v6.8.0]
 
+position-ids
+  sw-order-new-customer-modal  tabs  host=sw-tabs>mt-tabs  block=sw_order_new_customer_modal_tabs  [until v6.8.0]
+  sw-order-new-customer-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_new_customer_modal_tabs  [until v6.8.0]
+  sw-order-new-customer-modal  tabs  host=mt-tabs  block=sw_order_new_customer_modal_mt_tabs  [from v6.8.0]
+
 notes
   unresolved computed ...mapPageErrors({ 'sw.order.new.customer.detail': { customer: [ 'firstName', 'l...
 ```

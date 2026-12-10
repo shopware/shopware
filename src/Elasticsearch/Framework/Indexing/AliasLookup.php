@@ -14,10 +14,14 @@ final class AliasLookup
 {
     public static function exists(Client $client, string $alias): bool
     {
+        if ($client->indices()->existsAlias(self::scopedToAliasIndices($alias))) {
+            return true;
+        }
+
         try {
             return $client->indices()->existsAlias(['name' => $alias]);
         } catch (ForbiddenHttpException) {
-            return $client->indices()->existsAlias(self::scopedToAliasIndices($alias));
+            return false;
         }
     }
 

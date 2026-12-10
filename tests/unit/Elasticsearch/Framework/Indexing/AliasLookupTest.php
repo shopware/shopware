@@ -19,20 +19,19 @@ use Shopware\Elasticsearch\Framework\Indexing\AliasLookup;
 #[CoversClass(AliasLookup::class)]
 class AliasLookupTest extends TestCase
 {
-    #[DataProvider('aliasStateProvider')]
-    public function testExistsLooksUpTheAliasOnAllIndices(bool $exists): void
+    public function testExistsFindsTheAliasOnItsOwnIndices(): void
     {
         $indices = $this->createMock(IndicesNamespace::class);
         $indices->expects($this->once())
             ->method('existsAlias')
-            ->with(['name' => 'sw_product'])
-            ->willReturn($exists);
+            ->with(['index' => 'sw_product_*', 'name' => 'sw_product'])
+            ->willReturn(true);
 
-        static::assertSame($exists, AliasLookup::exists($this->createClient($indices), 'sw_product'));
+        static::assertTrue(AliasLookup::exists($this->createClient($indices), 'sw_product'));
     }
 
     #[DataProvider('aliasStateProvider')]
-    public function testExistsLooksUpTheAliasOnItsOwnIndicesWhenForbidden(bool $exists): void
+    public function testExistsLooksUpTheAliasOnAllIndicesWhenItsOwnIndicesDoNotHoldIt(bool $exists): void
     {
         $requests = [];
         $indices = $this->createMock(IndicesNamespace::class);
@@ -41,26 +40,44 @@ class AliasLookupTest extends TestCase
             ->willReturnCallback(static function (array $params) use (&$requests, $exists): bool {
                 $requests[] = $params;
 
-                if (!isset($params['index'])) {
-                    throw new ForbiddenHttpException('no permissions for [indices:admin/aliases/get]');
-                }
-
-                return $exists;
+                return isset($params['index']) ? false : $exists;
             });
 
         static::assertSame($exists, AliasLookup::exists($this->createClient($indices), 'sw_product'));
         static::assertSame([
-            ['name' => 'sw_product'],
             ['index' => 'sw_product_*', 'name' => 'sw_product'],
+            ['name' => 'sw_product'],
         ], $requests);
+    }
+
+    public function testExistsTreatsAForbiddenLookupOnAllIndicesAsMissing(): void
+    {
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices->expects($this->exactly(2))
+            ->method('existsAlias')
+            ->willReturnCallback(static function (array $params): bool {
+                if (!isset($params['index'])) {
+                    throw new ForbiddenHttpException('no permissions for [indices:admin/aliases/get]');
+                }
+
+                return false;
+            });
+
+        static::assertFalse(AliasLookup::exists($this->createClient($indices), 'sw_product'));
     }
 
     public function testExistsRethrowsOtherErrors(): void
     {
         $indices = $this->createMock(IndicesNamespace::class);
-        $indices->expects($this->once())
+        $indices->expects($this->exactly(2))
             ->method('existsAlias')
-            ->willThrowException(new UnauthorizedHttpException('Unauthorized'));
+            ->willReturnCallback(static function (array $params): bool {
+                if (!isset($params['index'])) {
+                    throw new UnauthorizedHttpException('Unauthorized');
+                }
+
+                return false;
+            });
 
         $this->expectException(UnauthorizedHttpException::class);
 

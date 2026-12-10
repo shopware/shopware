@@ -79,6 +79,32 @@ blocks
       sw_sales_channel_detail_base_general_input_payments_methods  [inherited] [after v-if]
       sw_sales_channel_detail_base_general_input_shipping_methods  [inherited] [after v-if]
 
+position-ids
+  sw-sales-channel-detail-base-agentic-commerce-export-config-provider  card  host=mt-card  block=sw_sales_channel_detail_base  [until v6.8.0]
+  sw-sales-channel-detail-base-agentic-commerce-export-config-provider__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base  [until v6.8.0]
+  sw-sales-channel-detail-base-agentic-commerce-export-config-provider__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base  [until v6.8.0]
+  sw-sales-channel-detail-base-custom-field-sets  card  host=mt-card  block=sw_sales_channel_detail_custom_field_sets
+  sw-sales-channel-detail-base-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_custom_field_sets
+  sw-sales-channel-detail-base-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_custom_field_sets
+  sw-sales-channel-detail-base-general  card  host=mt-card  block=sw_sales_channel_detail_base_general
+  sw-sales-channel-detail-base-general-input-product-comparison-settings  card  host=mt-card  block=sw_sales_channel_detail_base_general_input_product_comparison_settings
+  sw-sales-channel-detail-base-general-input-product-comparison-settings__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_general_input_product_comparison_settings
+  sw-sales-channel-detail-base-general-input-product-comparison-settings__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_general_input_product_comparison_settings
+  sw-sales-channel-detail-base-general-input-product-comparison-storefront  card  host=mt-card  block=sw_sales_channel_detail_base_general_input_product_comparison_storefront
+  sw-sales-channel-detail-base-general-input-product-comparison-storefront__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_general_input_product_comparison_storefront
+  sw-sales-channel-detail-base-general-input-product-comparison-storefront__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_general_input_product_comparison_storefront
+  sw-sales-channel-detail-base-general__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_general
+  sw-sales-channel-detail-base-general__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_general
+  sw-sales-channel-detail-base-options-api  card  host=mt-card  block=sw_sales_channel_detail_base_options_api
+  sw-sales-channel-detail-base-options-api__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_options_api
+  sw-sales-channel-detail-base-options-api__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_options_api
+  sw-sales-channel-detail-base-options-status  card  host=mt-card  block=sw_sales_channel_detail_base_options_status
+  sw-sales-channel-detail-base-options-status__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_options_status
+  sw-sales-channel-detail-base-options-status__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_base_options_status
+  sw-sales-channel-detail-base-shipping-payment  card  host=mt-card  block=sw_sales_channel_shipping_payment
+  sw-sales-channel-detail-base-shipping-payment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_shipping_payment
+  sw-sales-channel-detail-base-shipping-payment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_shipping_payment
+
 refs
   salesChannelDomains  -> sw-sales-channel-detail-domains  block=sw_sales_channel_detail_base_options_domains
 ```

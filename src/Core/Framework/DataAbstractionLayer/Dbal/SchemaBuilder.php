@@ -78,6 +78,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\VariantListingConfigField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionDataPayloadField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\WasModifiedByUserField;
+use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\DataAbstractionLayer\NumberRangeField;
 
@@ -222,13 +223,28 @@ class SchemaBuilder
             return $field->getType();
         }
 
-        foreach (self::$fieldMapping as $class => $type) {
-            if ($field instanceof $class) {
-                return self::$fieldMapping[$field::class];
+        $type = null;
+        $matchedClass = null;
+
+        foreach (self::$fieldMapping as $class => $mappedType) {
+            if (!$field instanceof $class) {
+                continue;
             }
+
+            // Unregistered field classes use the type of their closest mapped parent.
+            if ($matchedClass !== null && !is_subclass_of($class, $matchedClass)) {
+                continue;
+            }
+
+            $matchedClass = $class;
+            $type = $mappedType;
         }
 
-        throw DataAbstractionLayerException::fieldHasNoType($field->getPropertyName());
+        if (!\is_string($type)) {
+            throw DataAbstractionLayerException::fieldHasNoType($field->getPropertyName());
+        }
+
+        return $type;
     }
 
     private function buildColumn(Field&StorageAware $field, EntityDefinition $definition): Column
@@ -268,7 +284,7 @@ class SchemaBuilder
     private function addForeignKeys(TableEditor $table, EntityDefinition $definition): void
     {
         $fields = $definition->getFields()->filter(
-            static function (Field $field) {
+            static function (Field $field): bool {
                 if ($field instanceof ManyToOneAssociationField
                     || ($field instanceof OneToOneAssociationField && $field->getStorageName() !== 'id')) {
                     return true;
@@ -287,7 +303,7 @@ class SchemaBuilder
 
             $reference = $field->getReferenceDefinition();
 
-            $hasOneToMany = $definition->getFields()->filter(static function (Field $field) use ($reference) {
+            $hasOneToMany = $definition->getFields()->filter(static function (Field $field) use ($reference): bool {
                 if (!$field instanceof OneToManyAssociationField) {
                     return false;
                 }
@@ -346,8 +362,8 @@ class SchemaBuilder
                 $delete = ReferentialAction::CASCADE;
             } elseif ($field->is(RestrictDelete::class)) {
                 $delete = ReferentialAction::RESTRICT;
-            } elseif ($definition instanceof EntityTranslationDefinition) {
-                // When a foreign key is used in a translation definition, cascade deletion should be applied so that related records are deleted when the main entity is removed, including translations.
+            } elseif ($definition instanceof EntityTranslationDefinition || $definition instanceof MappingEntityDefinition) {
+                // Translation and mapping rows are owned by the entities they reference and their key columns are NOT NULL, so SET NULL is invalid there. Delete them together with the referenced entity instead.
                 $delete = ReferentialAction::CASCADE;
             } else {
                 $delete = ReferentialAction::SET_NULL;

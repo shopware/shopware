@@ -341,4 +341,22 @@ class DataAbstractionLayerExceptionTest extends TestCase
         static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getStatusCode());
         static::assertSame(DataAbstractionLayerException::REPOSITORY_ITERATOR_MISSING_AUTO_INCREMENT, $e->getErrorCode());
     }
+
+    public function testTranslationDefinitionParentMissing(): void
+    {
+        $e = DataAbstractionLayerException::translationDefinitionParentMissing();
+
+        static::assertSame('Translation entity definitions always need a parent definition', $e->getMessage());
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getStatusCode());
+        static::assertSame(DataAbstractionLayerException::TRANSLATION_DEFINITION_PARENT_MISSING, $e->getErrorCode());
+    }
+
+    public function testTranslationDefinitionParentClassNotImplemented(): void
+    {
+        $e = DataAbstractionLayerException::translationDefinitionParentClassNotImplemented();
+
+        static::assertSame('`getParentDefinitionClass` not implemented', $e->getMessage());
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getStatusCode());
+        static::assertSame(DataAbstractionLayerException::TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED, $e->getErrorCode());
+    }
 }

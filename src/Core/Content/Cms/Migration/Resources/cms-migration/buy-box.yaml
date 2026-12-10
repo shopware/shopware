@@ -1,0 +1,4 @@
+# Old element "buy-box", split into the buy-box elements of the content system through the core buy box preset.
+# Its elements show the page product by their default mapping.
+layout:
+  - preset: Sw:BuyBox

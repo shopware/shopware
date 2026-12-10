@@ -1,0 +1,3 @@
+# Old element "cross-selling". The new element shows the cross sellings of the page product.
+layout:
+  - component: Sw:Product:CrossSelling

@@ -1194,6 +1194,26 @@
         "name": "Category page - full width",
         "description": "Full width category page with product listing and filters."
       },
+      "cms-block-gallery-buybox": {
+        "name": "Gallery & buy box",
+        "description": "The product's image gallery next to its buy box, stacked on smaller screens."
+      },
+      "cms-block-image-simple-grid": {
+        "name": "Image grid",
+        "description": "Two stacked images next to one tall image, stacked on small screens."
+      },
+      "cms-block-image-text-gallery": {
+        "name": "Image & text cards",
+        "description": "Three framed cards, each an image above a centered text, stacked on small screens."
+      },
+      "cms-block-image-text-row": {
+        "name": "Image & text row",
+        "description": "Three columns, each an image above a text, stacked on small screens."
+      },
+      "cms-block-text-teaser-section": {
+        "name": "Text teaser section",
+        "description": "A short teaser headline next to a longer text, stacked on small screens."
+      },
       "image-slider": {
         "name": "Image slider",
         "description": "A media gallery configured as an image slider, without thumbnail navigation, magnifier, or fullscreen view."

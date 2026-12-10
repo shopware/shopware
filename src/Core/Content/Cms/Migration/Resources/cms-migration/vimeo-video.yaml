@@ -1,0 +1,15 @@
+layout:
+  - component: Sw:Media:Vimeo
+    properties:
+      videoId: { config: videoID }
+      videoTitle: { config: iframeTitle }
+      autoplay: { config: autoplay }
+      showByline: { config: byLine }
+      color: { config: color }
+      doNotTrack: { config: doNotTrack }
+      loop: { config: loop }
+      showPortrait: { config: portrait }
+      showTitle: { config: title }
+      showControls: { config: controls }
+      needsConfirmation: { config: needsConfirmation }
+      previewMediaId: { config: previewMedia }

@@ -1,0 +1,5 @@
+# Old element "html": raw HTML. The content system sanitizes text, so scripts and unsafe markup do not survive.
+layout:
+  - component: Sw:Content:Text
+    properties:
+      text: { config: content }

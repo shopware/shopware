@@ -12,6 +12,8 @@ import './store/cms-page.store';
 import './service/cms-block-favorites.service';
 import './service/cms-element-favorites.service';
 import './service/cmsDataResolver.service';
+import './extension/sw-experience-studio-create-wizard';
+import './extension/sw-experience-studio-detail';
 
 /**
  * @private

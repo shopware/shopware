@@ -752,6 +752,16 @@ keys
   sw-experience-studio.presets.category-page-full-width.name
   sw-experience-studio.presets.category-page.description
   sw-experience-studio.presets.category-page.name
+  sw-experience-studio.presets.cms-block-gallery-buybox.description
+  sw-experience-studio.presets.cms-block-gallery-buybox.name
+  sw-experience-studio.presets.cms-block-image-simple-grid.description
+  sw-experience-studio.presets.cms-block-image-simple-grid.name
+  sw-experience-studio.presets.cms-block-image-text-gallery.description
+  sw-experience-studio.presets.cms-block-image-text-gallery.name
+  sw-experience-studio.presets.cms-block-image-text-row.description
+  sw-experience-studio.presets.cms-block-image-text-row.name
+  sw-experience-studio.presets.cms-block-text-teaser-section.description
+  sw-experience-studio.presets.cms-block-text-teaser-section.name
   sw-experience-studio.presets.image-slider.description
   sw-experience-studio.presets.image-slider.name
   sw-experience-studio.presets.media-and-text.description

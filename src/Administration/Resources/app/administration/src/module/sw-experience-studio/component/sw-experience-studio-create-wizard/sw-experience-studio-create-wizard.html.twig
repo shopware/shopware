@@ -5,6 +5,7 @@
     variant="default"
     @modal-close="onCancel"
 >
+    {% block sw_experience_studio_create_wizard_content %}
     <p class="sw-experience-studio-create-wizard__description">
         {{ $t(createWizardDescriptionSnippet) }}
     </p>
@@ -72,6 +73,7 @@
             </button>
         </div>
     </div>
+    {% endblock %}
 
     {% block sw_experience_studio_create_wizard_additional_fields %}
     <slot name="additional-fields"></slot>

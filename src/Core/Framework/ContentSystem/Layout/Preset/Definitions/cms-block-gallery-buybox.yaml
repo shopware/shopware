@@ -1,0 +1,34 @@
+name: "Gallery & buy box"
+nameSnippet: "sw-experience-studio.presets.cms-block-gallery-buybox.name"
+description: "The product's image gallery next to its buy box, stacked on smaller screens."
+descriptionSnippet: "sw-experience-studio.presets.cms-block-gallery-buybox.description"
+icon: "regular-shopping-cart"
+illustration: "preset-cms-block-gallery-buybox"
+category: "commerce"
+layout:
+  - component: Sw:Grid:Container
+    properties:
+      align: start
+      gridLayout:
+        lg:
+          columns: [{ type: fraction, value: 7 }, { type: fraction, value: 5 }]
+          areas: [[a1, a2]]
+        sm:
+          columns: [{ type: auto }]
+          areas: [[a1]]
+        md:
+          columns: [{ type: auto }]
+          areas: [[a1]]
+    slots:
+      content:
+        - component: Sw:Media:Gallery
+          acceptsContext:
+            mediaItems:
+              type: collection
+              required: false
+              scope: root
+              source:
+                type: root
+                id: product
+                path: media
+        - preset: Sw:BuyBox

@@ -1,0 +1,22 @@
+# Old element "product-description-reviews", split into a tab panel holding the description and the reviews.
+layout:
+  - component: Sw:Tabs:Panel
+    properties:
+      variant: underline
+    slots:
+      tabs:
+        - component: Sw:Tabs:Tab
+          properties:
+            title: "Description"
+          slots:
+            content:
+              - component: Sw:Content:Text
+                properties:
+                  text: "<h2>Product information \"{{map:product.name}}\"</h2><p>{{map:product.description}}</p>"
+              - component: Sw:Product:Properties
+        - component: Sw:Tabs:Tab
+          properties:
+            title: "Reviews"
+          slots:
+            content:
+              - preset: Sw:ProductReviews

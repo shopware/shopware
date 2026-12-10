@@ -65,6 +65,37 @@ jobs:
           token: ${{ steps.sts.outputs.token }}
           upstream-token: ${{ github.token }}
 
+  # Commercial acceptance arm: dispatch the plugin's acceptance-major workflow so the Commercial ATS
+  # also runs with the upcoming major's feature flags; it posts its own per-shard summary to Slack.
+  commercial-acceptance-major:
+    name: Commercial acceptance (major)
+    permissions:
+      actions: write
+      contents: read
+      id-token: write
+    if: github.repository == 'shopware/shopware' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - id: sts
+        continue-on-error: true
+        uses: shopware/octo-sts-action@main
+        with:
+          scope: shopware
+          identity: ShopwareDownstream
+      - name: Commercial acceptance
+        uses: shopware/github-actions/downstream@main
+        if: steps.sts.outputs.token
+        env:
+          NEW_LOGIC: 1
+        with:
+          repo: shopware/SwagCommercial
+          workflow: acceptance-major.yaml
+          ref: .auto
+          timeout: 60m
+          poll_interval: 1m
+          token: ${{ steps.sts.outputs.token }}
+          upstream-token: ${{ github.token }}
+
   # turn a red major matrix into a domain-grouped tracking issue, aggregated from
   # the junit-phpunit-* artifacts integration-major.yml uploads on scheduled failures
   report-phpunit-failures:

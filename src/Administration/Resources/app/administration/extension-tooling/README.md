@@ -127,6 +127,7 @@ generated configs.
 ## Uses of the Administration that it does not have
 
 `administration:check-extensions` looks the uses of the Administration in your extension up in the `public-api.json` that setup writes for the installed Administration.
+It also covers the Administration components of the installed Storefront, such as `sw-theme-manager-detail`, when `var/plugins.json` lists the Storefront bundle.
 Two ESLint rules of the preset read it:
 
 - `sw-deprecation-rules/no-unknown-public-api` is on by default. It warns about a block your override template overrides that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core, such as `sw-order.…`, that neither the core nor your extension defines.
@@ -154,7 +155,7 @@ Without a `public-api.json`, for example in an editor before the first setup run
 
 What the check cannot know:
 
-- **Names of other extensions.** It only knows the core. A block that another extension adds to a core component, and that your extension overrides, is reported as not found. A component that is no core component, such as one of another extension, is never checked.
+- **Names of other extensions.** It only knows the core and the Storefront. A block that another extension adds to a core component, and that your extension overrides, is reported as not found. A component that is no core component, such as one of another extension, is never checked.
 - **Keys outside your snippet files.** A snippet key counts as your own when a `.json` file in a `snippet` or `snippets` folder below your `main.js` or `main.ts` defines it. A key that another bundle of the same plugin or another extension defines is reported.
 - **What the Administration model does not read.** Members that a component gets from a mixin or from the component it extends are not part of it, so `$super` of such a name is reported. Uses in `<script setup>` components are not found.
 - **Unresolved targets.** A file whose override target cannot be resolved, for example a registration through a function of your own, gives no block and no member use.

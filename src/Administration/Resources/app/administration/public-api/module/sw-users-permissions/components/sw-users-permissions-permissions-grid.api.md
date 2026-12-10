@@ -75,4 +75,9 @@ blocks
         sw_users_permissions_permissions_grid_permissions_roles_field  [scope: permission, role]
       sw_users_permissions_permissions_grid_permissions_title  [scope: permission]
         sw_users_permissions_permissions_grid_permissions_title_content  [scope: permission]
+
+position-ids
+  sw-users-permissions-permissions-grid  card  host=mt-card  block=sw_users_permissions_permissions_grid
+  sw-users-permissions-permissions-grid__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_permissions_grid
+  sw-users-permissions-permissions-grid__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_permissions_grid
 ```

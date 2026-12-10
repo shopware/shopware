@@ -70,6 +70,7 @@ import MtActionMenuGroup from '@shopware-ag/meteor-component-library/dist/esm/Mt
 import MtTooltip from '@shopware-ag/meteor-component-library/dist/esm/MtTooltip';
 import MtDivider from '@shopware-ag/meteor-component-library/dist/esm/MtDivider';
 import MtHelpText from '@shopware-ag/meteor-component-library/dist/esm/MtHelpText';
+import MtFileIcon from '@shopware-ag/meteor-component-library/dist/esm/MtFileIcon';
 import {
     MtDropdownMenuRoot,
     MtDropdownMenuTrigger,
@@ -485,6 +486,7 @@ export default class VueAdapter extends ViewAdapter {
             MtTooltip,
             MtDivider,
             MtHelpText,
+            MtFileIcon,
         } as const;
 
         const lazyMeteorComponents = {

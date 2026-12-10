@@ -1,0 +1,21 @@
+Public API check failed: 3 unannounced breaks.
+
+Break (3)
+  dataset_missing  component:sw-example-card/dataset:sw-example-card__items  current, major
+    The data set sw-example-card__items is gone, so extensions that get, subscribe to or update sw-example-card__items through the Extension SDK receive no data.
+    Fix: pattern "Removal". Keep the data set and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+    At: src/app/component/base/sw-example-card/index.js:1
+  position_kind_changed  component:sw-example-card/position:sw-example-card-details  current, major
+    The position identifier sw-example-card-details now sits on mt-card and no longer on sw-tabs, so what extensions add there for sw-tabs is no longer rendered.
+    Fix: pattern "Rename". Keep the position identifier sw-example-card-details on sw-tabs and give mt-card another one.
+    At: src/app/component/base/sw-example-card/sw-example-card.html.twig:14
+  position_missing  component:sw-example-card/position:sw-example-card-footer  current, major
+    The position identifier sw-example-card-footer is gone, so what extensions add at sw-example-card-footer through the Extension SDK is no longer rendered.
+    Fix: keep the position identifier, or remove it with the block around it once that block is marked {# @deprecated tag:v6.8.0 - Will be removed. #}.
+    Possible rename: sw-example-card-actions.
+    At: src/app/component/base/sw-example-card/sw-example-card.html.twig:20
+
+Addition (1)
+  position_added  component:sw-example-card/position:sw-example-card-actions  current, major
+    A new public position identifier that plugins can rely on from now on.
+    At: src/app/component/base/sw-example-card/sw-example-card.html.twig:21

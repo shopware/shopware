@@ -35,6 +35,7 @@ keys
   sw-settings-system-health.check.ProductDetailReadiness
   sw-settings-system-health.check.ProductListingReadiness
   sw-settings-system-health.check.SalesChannelsReadiness
+  sw-settings-system-health.check.ShopId
   sw-settings-system-health.general.description
   sw-settings-system-health.general.title
   sw-settings-system-health.group.attention
@@ -87,6 +88,18 @@ keys
   sw-settings-system-health.section.details
   sw-settings-system-health.section.what-happened
   sw-settings-system-health.section.what-to-do
+  sw-settings-system-health.shop-id.app-url-missing
+  sw-settings-system-health.shop-id.apps-on-hold  {apps}
+  sw-settings-system-health.shop-id.changed.app_url  {current, stored}
+  sw-settings-system-health.shop-id.changed.installation_path  {current, stored}
+  sw-settings-system-health.shop-id.changed.other
+  sw-settings-system-health.shop-id.column.currentValue
+  sw-settings-system-health.shop-id.column.identifier
+  sw-settings-system-health.shop-id.column.matches
+  sw-settings-system-health.shop-id.column.storedValue
+  sw-settings-system-health.shop-id.match
+  sw-settings-system-health.shop-id.mismatch
+  sw-settings-system-health.shop-id.no-apps-on-hold
   sw-settings-system-health.status.FAILURE
   sw-settings-system-health.status.NOT_RUN
   sw-settings-system-health.status.OK

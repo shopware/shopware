@@ -490,6 +490,49 @@ describe('module/sw-flow/component/sw-flow-mail-send-modal', () => {
         expect(adminOption.exists()).toBeTruthy();
     });
 
+    it('should preselect the default recipients for an app event that is only mail aware', async () => {
+        Shopware.Store.get('swFlow').triggerEvent = {
+            name: 'swag.custom.event',
+            class: 'Shopware\\Core\\Framework\\App\\Event\\CustomAppEvent',
+            data: {},
+            extensions: [],
+            aware: ['mailAware'],
+        };
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const recipientSelect = wrapper.find('.sw-flow-mail-send-modal__recipient .sw-select__selection');
+        expect(recipientSelect.text()).toBe('sw-flow.modals.mail.labelDefault');
+
+        await recipientSelect.trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.sw-select-option--default').exists()).toBe(true);
+        expect(wrapper.find('.sw-select-option--admin').exists()).toBe(true);
+        expect(wrapper.find('.sw-select-option--custom').exists()).toBe(true);
+    });
+
+    it('should not show default recipients for a core event without recipients of its own', async () => {
+        Shopware.Store.get('swFlow').triggerEvent = {
+            name: 'product_export.log',
+            class: 'Shopware\\Core\\Content\\ProductExport\\Event\\ProductExportLoggingEvent',
+            data: {},
+            extensions: [],
+            aware: ['Shopware\\Core\\Framework\\Event\\MailAware'],
+        };
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const recipientSelect = wrapper.find('.sw-flow-mail-send-modal__recipient .sw-select__selection');
+        await recipientSelect.trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.sw-select-option--default').exists()).toBe(false);
+        expect(wrapper.find('.sw-select-option--admin').exists()).toBe(true);
+    });
+
     it('should show default recipient with newsletter recipient confirm', async () => {
         Shopware.Store.get('swFlow').triggerEvent = {
             data: {},

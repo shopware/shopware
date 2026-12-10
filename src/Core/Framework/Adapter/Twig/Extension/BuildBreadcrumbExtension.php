@@ -38,6 +38,8 @@ class BuildBreadcrumbExtension extends AbstractExtension
     }
 
     /**
+     * @return list<TwigFunction>
+     *
      * @phpstan-ignore shopware.deprecatedClass (not triggering deprecation to avoid polluting logs, the registered functions trigger it themselves)
      */
     public function getFunctions(): array

@@ -13,6 +13,17 @@ keys
   sw-settings-system-health.administration.missing  {bundles}
   sw-settings-system-health.administration.no-scripts
   sw-settings-system-health.administration.not-loading
+  sw-settings-system-health.app-system.column.lastStatusCode
+  sw-settings-system-health.app-system.column.name
+  sw-settings-system-health.app-system.column.reason
+  sw-settings-system-health.app-system.column.status
+  sw-settings-system-health.app-system.reason.credentials_rejected
+  sw-settings-system-health.app-system.reason.delivery_failing
+  sw-settings-system-health.app-system.reason.inactive
+  sw-settings-system-health.app-system.reason.no_app_activity
+  sw-settings-system-health.app-system.reason.no_signal
+  sw-settings-system-health.app-system.reason.registration_incomplete
+  sw-settings-system-health.app-system.reason.webhooks_suspended
   sw-settings-system-health.app-url.ERROR  {appUrl}
   sw-settings-system-health.app-url.WARNING  {appUrl}
   sw-settings-system-health.category.AUXILIARY.description
@@ -30,6 +41,7 @@ keys
   sw-settings-system-health.check-row.run
   sw-settings-system-health.check-row.tags  {tags}
   sw-settings-system-health.check.AdministrationReadiness
+  sw-settings-system-health.check.AppSystem
   sw-settings-system-health.check.AppUrlVerification
   sw-settings-system-health.check.LocalesReadiness
   sw-settings-system-health.check.ProductDetailReadiness
@@ -75,6 +87,8 @@ keys
   sw-settings-system-health.request.ok
   sw-settings-system-health.resolution.AdministrationReadiness.action
   sw-settings-system-health.resolution.AdministrationReadiness.impact
+  sw-settings-system-health.resolution.AppSystem.action
+  sw-settings-system-health.resolution.AppSystem.impact
   sw-settings-system-health.resolution.AppUrlVerification.impact
   sw-settings-system-health.resolution.LocalesReadiness.action
   sw-settings-system-health.resolution.LocalesReadiness.impact

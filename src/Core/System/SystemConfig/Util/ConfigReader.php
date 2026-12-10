@@ -48,40 +48,58 @@ class ConfigReader extends XmlReader
         return $this->read($configPath);
     }
 
+    public function read(string $xmlFile): array
+    {
+        // parseFile() returns the tab definitions of getTabDefinitions()
+        /** @var array<TabDefinition> $config */
+        $config = parent::read($xmlFile);
+
+        $this->checkUniqueInputFieldNamesInTabs($config, $xmlFile);
+
+        return $config;
+    }
+
     /**
      * This method is the main entry point to parse a xml file.
      */
     protected function parseFile(\DOMDocument $xml): array
     {
-        $config = $xml->documentElement;
-        \assert($config instanceof \DOMElement);
+        \assert($xml->documentElement instanceof \DOMElement);
 
-        $this->checkUniqueInputFieldNamesInTabs($xml);
-
-        return $this->getTabDefinitions($config);
+        return $this->getTabDefinitions($xml->documentElement);
     }
 
     /**
      * Duplicates among cards outside of tabs are already rejected by the `uniqueInputFieldName` constraint of config.xsd.
+     *
+     * @param array<TabDefinition> $config
      */
-    private function checkUniqueInputFieldNamesInTabs(\DOMDocument $xml): void
+    private function checkUniqueInputFieldNamesInTabs(array $config, string $xmlFile): void
     {
-        // @deprecated tag:v6.8.0 - Remove this check and extend the selector of `uniqueInputFieldName` in config.xsd to `card/input-field/name|tab/card/input-field/name` instead
+        // @deprecated tag:v6.8.0 - Remove this whole method and extend the selector of `uniqueInputFieldName` in config.xsd to `card/input-field/name|tab/card/input-field/name` instead
         $names = [];
 
-        foreach ((new \DOMXPath($xml))->query('/config/card/input-field/name|/config/tab/card/input-field/name') ?: [] as $name) {
-            $value = $name->nodeValue ?? '';
+        foreach ($config as $tab) {
+            foreach ($tab['cards'] as $card) {
+                foreach ($card['elements'] as $element) {
+                    if (isset($element['componentName'])) {
+                        continue;
+                    }
 
-            if (isset($names[$value])) {
-                Feature::triggerDeprecationOrThrow(
-                    'v6.8.0.0',
-                    \sprintf('The input field name "%s" is used more than once in a configuration. Input field names must be unique across all cards and tabs of a configuration, duplicates inside tabs will be rejected in v6.8.0.0.', $value)
-                );
+                    $name = $element['name'];
 
-                return;
+                    if (isset($names[$name])) {
+                        Feature::triggerDeprecationOrThrow(
+                            'v6.8.0.0',
+                            \sprintf('The input field name "%s" is used more than once in "%s". Input field names must be unique across all cards and tabs of a configuration, duplicates inside tabs will be rejected in v6.8.0.0.', $name, $xmlFile)
+                        );
+
+                        return;
+                    }
+
+                    $names[$name] = true;
+                }
             }
-
-            $names[$value] = true;
         }
     }
 

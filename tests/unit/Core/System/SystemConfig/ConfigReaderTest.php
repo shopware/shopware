@@ -74,11 +74,14 @@ class ConfigReaderTest extends TestCase
     #[DataProvider('duplicateFieldNameInTabsProvider')]
     public function testConfigReaderRejectsADuplicateInputFieldNameInTabs(string $fixture): void
     {
-        $this->expectExceptionObject(FeatureException::error(
-            'Tried to access deprecated functionality: The input field name "email" is used more than once in a configuration. Input field names must be unique across all cards and tabs of a configuration, duplicates inside tabs will be rejected in v6.8.0.0.'
-        ));
+        $file = __DIR__ . '/_fixtures/' . $fixture;
 
-        $this->configReader->read(__DIR__ . '/_fixtures/' . $fixture);
+        $this->expectExceptionObject(FeatureException::error(\sprintf(
+            'Tried to access deprecated functionality: The input field name "email" is used more than once in "%s". Input field names must be unique across all cards and tabs of a configuration, duplicates inside tabs will be rejected in v6.8.0.0.',
+            $file
+        )));
+
+        $this->configReader->read($file);
     }
 
     /**

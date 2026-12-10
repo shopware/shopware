@@ -2,6 +2,13 @@
 
 ## Critical Fixes
 
+### OpenSearch requests are SigV4-signed again
+
+Since 6.7.11.0, requests to OpenSearch/Elasticsearch were sent unsigned, even with `elasticsearch.ssl.sigV4.enabled` set.
+Domains with an IAM-based access policy rejected them, domains with an open access policy accepted them.
+Requests are signed again with the credentials of the default AWS credential chain, for example the configured key, environment variables or the ECS task role.
+Make sure these credentials are allowed to call the domain (`es:ESHttp*`), otherwise requests fail with `403`.
+
 ### Administration login with cross-origin assets
 
 Administration workers load from the shop origin while retaining the installation's subdirectory.

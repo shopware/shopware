@@ -5,10 +5,8 @@ namespace Shopware\Elasticsearch\Framework;
 use AsyncAws\Core\Configuration;
 use AsyncAws\Core\Credentials\ChainProvider;
 use GuzzleHttp\Client as GuzzleClient;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Uri;
-use GuzzleHttp\Utils;
 use OpenSearch\Client;
 use OpenSearch\ClientBuilder;
 use OpenSearch\HttpClient\GuzzleHttpClientFactory;
@@ -127,7 +125,8 @@ class ClientFactory
             'verify' => $sslConfig['verify_server_cert'],
         ];
 
-        // GuzzleHttpClientFactory builds its own handler stack, extra middlewares are only applied via this option
+        // GuzzleHttpClientFactory builds its own handler stack and ignores a passed `handler` option,
+        // extra middlewares are only applied via the `middleware` option, in the given order
         $middlewares = [];
 
         if ($httpCompression) {
@@ -143,9 +142,6 @@ class ClientFactory
             $options['ssl_key'] = [$sslConfig['cert_key_path'], $sslConfig['cert_key_password'] ?? ''];
         }
 
-        $stack = new HandlerStack();
-        $stack->setHandler(Utils::chooseHandler());
-
         if ($sslConfig['sigV4']['enabled'] ?? false) {
             $region = $sslConfig['sigV4']['region'] ?? '';
             $service = $sslConfig['sigV4']['service'] ?? 'es';
@@ -159,11 +155,12 @@ class ClientFactory
 
             $credentialProvider = ChainProvider::createDefaultChain(null, $logger);
 
-            $stack->push(Middleware::mapRequest(
+            // Signing has to run after compression, so the signature covers the body that is actually sent
+            $middlewares['sigv4'] = Middleware::mapRequest(
                 new AsyncAwsSigner($configuration, $logger, $service, $region, $credentialProvider)
-            ));
+            );
         }
-        $options['handler'] = $stack;
+
         $options['middleware'] = $middlewares;
 
         return (new GuzzleHttpClientFactory(logger: $debug ? $logger : null))->create($options);

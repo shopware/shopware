@@ -560,6 +560,14 @@ Extensions have to be adjusted:
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
+### Core components render the Meteor loaders
+
+The components of the Administration render `mt-loader` and `mt-skeleton-bar` instead of the deprecated `sw-loader` and `sw-skeleton-bar`.
+Their loaders carry the classes `.mt-loader`, `.mt-loader__container` and `.mt-loader__element` instead of `.sw-loader`, `.sw-loader__container` and `.sw-loader-element`, and the skeleton bar carries `.mt-skeleton-bar` instead of `.sw-skeleton-bar`.
+Extensions that style or select the old classes inside core components have to use the new ones.
+Acceptance tests that wait for `.sw-loader` inside core components return immediately and have to locate `.mt-loader` instead.
+Jest specs that mount core components and stub or look for `sw-loader` have to use `mt-loader` instead.
+
 ### Admin OpenSearch insertion-order sorting in 6.8
 
 With the `v6.8.0.0` and `ENABLE_OPENSEARCH_FOR_ADMIN_API` flags enabled, the product, customer and order Admin OpenSearch indexes include `autoIncrement` for insertion-order sorting.
@@ -2274,14 +2282,6 @@ Line items of other types that carry a `code` in their payload, for example from
 
 `mt-radio-group-root`, `mt-radio-group-item`, `mt-radio-group-custom-item` and `mt-radio-group-indicator` are registered globally, so extensions can use them in their templates without importing them.
 The CMS layout selection modal (`sw-cms-layout-modal`) uses them instead of checkboxes; its `gridPreSelection` and `selectInGrid()` are deprecated.
-
-### Core components render the Meteor loaders
-
-The components of the Administration render `mt-loader` and `mt-skeleton-bar` instead of the deprecated `sw-loader` and `sw-skeleton-bar`.
-Their loaders carry the classes `.mt-loader`, `.mt-loader__container` and `.mt-loader__element` instead of `.sw-loader`, `.sw-loader__container` and `.sw-loader-element`, and the skeleton bar carries `.mt-skeleton-bar` instead of `.sw-skeleton-bar`.
-Extensions that style or select the old classes inside core components have to use the new ones.
-Acceptance tests that wait for `.sw-loader` inside core components return immediately and have to locate `.mt-loader` instead.
-Jest specs that mount core components and stub or look for `sw-loader` have to use `mt-loader` instead.
 
 ### Bulk order status handler results
 

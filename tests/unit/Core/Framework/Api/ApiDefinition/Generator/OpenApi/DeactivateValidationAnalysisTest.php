@@ -18,15 +18,13 @@ use Shopware\Core\Test\Annotation\DisabledFeatures;
 #[CoversClass(DeactivateValidationAnalysis::class)]
 class DeactivateValidationAnalysisTest extends TestCase
 {
-    public function testValidateThrowsWhenV68IsActive(): void
+    public function testConstructionThrowsWhenV68IsActive(): void
     {
-        $analysis = new DeactivateValidationAnalysis([], new Context());
-
         $this->expectExceptionObject(FeatureException::error(
             'Tried to access deprecated functionality: ' . Feature::deprecatedClassMessage(DeactivateValidationAnalysis::class, 'v6.8.0.0')
         ));
 
-        $analysis->validate();
+        new DeactivateValidationAnalysis([], new Context());
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]

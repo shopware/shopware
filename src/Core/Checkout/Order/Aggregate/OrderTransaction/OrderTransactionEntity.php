@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 
@@ -49,9 +50,9 @@ class OrderTransactionEntity extends Entity
     protected ?OrderEntity $primaryOrder = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
-    protected array $validationData = [];
+    protected ?array $validationData = [];
 
     public function getOrderId(): string
     {
@@ -158,12 +159,13 @@ class OrderTransactionEntity extends Entity
      */
     public function getValidationData(): array
     {
-        return $this->validationData;
+        return $this->validationData ?? [];
     }
 
     /**
      * @param array<string, mixed> $validationData
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'validationData', newType: '?array')]
     public function setValidationData(array $validationData): void
     {
         $this->validationData = $validationData;

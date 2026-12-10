@@ -28,6 +28,7 @@ keys
   sw-settings-system-health.check-row.checked-at-outdated  {date}
   sw-settings-system-health.check-row.not-run
   sw-settings-system-health.check-row.run
+  sw-settings-system-health.check-row.tags  {tags}
   sw-settings-system-health.check.AdministrationReadiness
   sw-settings-system-health.check.AppUrlVerification
   sw-settings-system-health.check.LocalesReadiness
@@ -42,6 +43,8 @@ keys
   sw-settings-system-health.group.passed
   sw-settings-system-health.index.checks-subtitle
   sw-settings-system-health.index.checks-title
+  sw-settings-system-health.index.filter-all
+  sw-settings-system-health.index.filter-tag
   sw-settings-system-health.index.loading-error
   sw-settings-system-health.index.run-all
   sw-settings-system-health.locales.codes
@@ -95,4 +98,5 @@ keys
   sw-settings-system-health.summary.not-run  {count}  plural/2
   sw-settings-system-health.summary.outdated  {count}  plural/2
   sw-settings-system-health.summary.passed  {count}  plural/2
+  sw-settings-system-health.tag.apps
 ```

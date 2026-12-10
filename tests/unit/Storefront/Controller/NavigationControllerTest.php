@@ -71,7 +71,7 @@ class NavigationControllerTest extends TestCase
 
         $entityRouteResolver = static::createStub(EntityRouteResolver::class);
         $entityRouteResolver->method('generateSeoUrlPlaceholder')
-            ->willReturnCallback(static function (string $entityName, string $primaryKey) {
+            ->willReturnCallback(static function (string $entityName, string $primaryKey): string {
                 return match ($entityName) {
                     'product' => '/product/' . $primaryKey,
                     'category' => '/navigation/' . $primaryKey,

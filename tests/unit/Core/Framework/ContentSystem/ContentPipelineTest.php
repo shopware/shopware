@@ -1437,7 +1437,7 @@ class ContentPipelineTest extends TestCase
 
         $dispatchedEvents = [];
         $this->eventDispatcher->method('dispatch')->willReturnCallback(
-            function (object $event) use (&$dispatchedEvents) {
+            function (object $event) use (&$dispatchedEvents): object {
                 $dispatchedEvents[] = $event::class;
 
                 return $event;

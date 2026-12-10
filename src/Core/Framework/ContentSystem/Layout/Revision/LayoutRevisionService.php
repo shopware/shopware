@@ -419,9 +419,8 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * Each row is a DAL write of its own, so every rejection the DAL raises belongs to that row: it points at `/0`,
-     * or, like an immutable field change, carries no write path and a property path without a leading slash. This
-     * moves the pointers of the rejection onto the row `$index` of the request. Only a
+     * Each row is a DAL write of its own, so every rejection the DAL raises belongs to that row and points at `/0`.
+     * This moves the pointers of the rejection onto the row `$index` of the request. Only a
      * {@see WriteConstraintViolationException} carries a pointer; a row's fields are its name, version and root
      * source, which raise no other path-carrying write exception.
      */
@@ -442,7 +441,7 @@ readonly class LayoutRevisionService
 
     private function rowPath(string $path, int $index): string
     {
-        return $path === '' ? '/' . $index . '/' : '/' . $index . substr($path, 2);
+        return '/' . $index . substr($path, 2);
     }
 
     private function compact(string $layoutId, string $live): void

@@ -2,10 +2,11 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Mapping;
 
+use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
+use Shopware\Core\Content\Media\Event\ThumbnailGeneratedEvent;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
@@ -179,12 +180,21 @@ class CategoryMediaMappingCacheInvalidationTest extends TestCase
         static::assertSame('Remote update', $this->cachedMedia($this->cachePage($this->categoryId))['alt']);
     }
 
-    public function testMediaIndexingInvalidatesOnlyTheReferencedImage(): void
+    public function testThumbnailGenerationInvalidatesOnlyTheReferencedImage(): void
     {
         $mapped = $this->cachePage($this->categoryId);
         $other = $this->cachePage($this->otherCategoryId);
 
-        static::getContainer()->get(EventDispatcherInterface::class)->dispatch(new MediaIndexerEvent([$this->mediaId], Context::createDefaultContext()));
+        static::getContainer()->get(EventDispatcherInterface::class)->dispatch(
+            new ThumbnailGeneratedEvent(
+                $this->mediaId,
+                Uuid::randomHex(),
+                'media/' . $this->mediaId . '.png',
+                'image/png',
+                static::createStub(FilesystemOperator::class),
+                Context::createDefaultContext(),
+            )
+        );
         $this->invalidator->invalidateExpired();
 
         static::assertNull($this->store->lookup($mapped));

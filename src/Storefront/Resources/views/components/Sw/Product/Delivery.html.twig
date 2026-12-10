@@ -6,12 +6,8 @@
     product = null,
 %}
 
-{% set deliveryCVA = cva({
-    base: 'sw-product-delivery',
-}) %}
-
 {% set attributeDefaults = {
-    class: deliveryCVA.apply({}),
+    class: 'sw-product-delivery',
 } %}
 
 {% set showFreeShipping = false %}

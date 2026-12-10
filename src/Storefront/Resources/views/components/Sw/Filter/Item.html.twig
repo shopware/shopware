@@ -20,14 +20,24 @@
     },
 }) %}
 
-{% set defaultAttributes = {
+{% set contentCVA = cva({
+    base: 'sw-filter-item__content',
+    variants: {
+        displayType: {
+            inline: 'sw-filter-item__dropdown dropdown-menu',
+            vertical: 'sw-filter-item__collapse collapse',
+        },
+    },
+}) %}
+
+{% set attributeDefaults = {
     class: itemCVA.apply({ displayType }),
     'data-component': 'Sw:Filter:Item',
 } %}
 
 {% set contentAttributes = {
     id: filterItemId,
-    class: displayType == 'inline' ? 'sw-filter-item__dropdown dropdown-menu' : 'sw-filter-item__collapse collapse',
+    class: contentCVA.apply({ displayType }),
 } %}
 
 {% set buttonAttributes = {
@@ -44,15 +54,15 @@
     {% set buttonAttributes = buttonAttributes|merge({ 'data-bs-target': '#' ~ filterItemId }) %}
 {% endif %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
-    <twig:Sw:Button {{ ...attributes.defaults(buttonAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
+    <twig:Sw:Button {{ ...attributes.nested('button').defaults(buttonAttributes) }}>
         {{ filterName }}
         <span class="sw-filter-item__count badge text-bg-secondary is--hidden">0</span>
         <twig:Sw:Icon name="arrow-head-down" size="xs" />
         <twig:Sw:Icon name="arrow-head-up" size="xs" />
     </twig:Sw:Button>
 
-    <div {{ attributes.defaults(contentAttributes) }}>
+    <div {{ attributes.nested('content').defaults(contentAttributes) }}>
         {% block content %}
             <twig:Slot name="content"></twig:Slot>
         {% endblock %}

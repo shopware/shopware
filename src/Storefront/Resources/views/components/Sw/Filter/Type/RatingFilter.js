@@ -14,11 +14,14 @@ export default class RatingFilter extends ShopwareComponent {
     }
 
     registerEvents() {
+        this.onChange = this.handleChange.bind(this);
+        this.onFilterRemove = this.handleFilterRemove.bind(this);
+
         this.inputs.forEach(input => {
-            input.addEventListener('change', this.handleChange.bind(this));
+            input.addEventListener('change', this.onChange);
         });
 
-        Shopware.on(`Filter:Remove:${this.paramName}`, this.handleFilterRemove.bind(this));
+        Shopware.on(`Filter:Remove:${this.paramName}`, this.onFilterRemove);
     }
 
     reset() {
@@ -86,9 +89,9 @@ export default class RatingFilter extends ShopwareComponent {
 
     destroy() {
         this.inputs.forEach(input => {
-            input.removeEventListener('change', this.handleChange.bind(this));
+            input.removeEventListener('change', this.onChange);
         });
 
-        Shopware.off(`Filter:Remove:${this.paramName}`, this.handleFilterRemove.bind(this));
+        Shopware.off(`Filter:Remove:${this.paramName}`, this.onFilterRemove);
     }
 }

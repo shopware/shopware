@@ -27,12 +27,24 @@
         },
     } %}
 
-    <button
-        class="product-wishlist-{{ productId }} product-wishlist-action{% if appearance == 'circle' %}-circle product-wishlist-btn btn btn-light{% endif %} product-wishlist-not-added product-wishlist-loading z-2"
-        title="{{ 'listing.addToWishlist'|trans|sw_sanitize }}"
-        data-add-to-wishlist="true"
-        data-add-to-wishlist-options="{{ addToWishlistOptions|json_encode }}"
-    >
+    {% set wishlistButtonCVA = cva({
+        base: 'product-wishlist-not-added product-wishlist-loading z-2',
+        variants: {
+            appearance: {
+                circle: 'product-wishlist-action-circle product-wishlist-btn btn btn-light',
+                button: 'product-wishlist-action',
+            },
+        },
+    }) %}
+
+    {% set attributeDefaults = {
+        class: wishlistButtonCVA.apply({ appearance }, 'product-wishlist-' ~ productId),
+        title: 'listing.addToWishlist'|trans|sw_sanitize,
+        'data-add-to-wishlist': 'true',
+        'data-add-to-wishlist-options': addToWishlistOptions|json_encode,
+    } %}
+
+    <button {{ attributes.defaults(attributeDefaults) }}>
         {% sw_icon 'heart-fill' style { class: 'wishlist icon-wishlist-added', size: size } %}
         {% sw_icon 'heart' style { class: 'wishlist icon-wishlist-not-added', size: size } %}
 

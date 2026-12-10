@@ -44,6 +44,7 @@ computed
   customFieldSetCriteria: any  [deprecated tag:v6.8.0]
   customFieldSetRepository: any  [deprecated tag:v6.8.0]
   delivery: any
+  deprecatedShippingCosts: any  [deprecated tag:v6.8.0] [private]
   isLoading: any  [deprecated tag:v6.8.0]
   order: any
   orderAddressIds: any
@@ -61,6 +62,7 @@ computed
 
 methods
   createdComponent(): any
+  deprecatedOnShippingChargeEdited(amount: any): any  [deprecated tag:v6.8.0] [private]
   getSelectedShippingAddressId(delivery: any): any
   loadingChange(loading: any): any
   onChangeOrderAddress(value: any): any

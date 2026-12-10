@@ -9,8 +9,9 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPri
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -42,43 +43,52 @@ class CheapestPriceUpdater
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
-        $cheapestPrice = new RetryableQuery(
-            $this->connection,
-            $this->connection->prepare('UPDATE product SET cheapest_price = :price WHERE id = :id AND version_id = :version')
-        );
-
-        $accessorQuery = new RetryableQuery(
-            $this->connection,
-            $this->connection->prepare('UPDATE product SET cheapest_price_accessor = :accessor WHERE id = :id AND version_id = :version')
-        );
+        $updateQueue = new MultiUpdateQueryQueue($this->connection, 'product');
 
         // Pre-load the existing cheapest-price accessors of all variants for every parent in a single
         // query, keyed by parent id, instead of issuing one SELECT per parent inside the loop below.
         $existingAccessorsByParent = [];
-        if ($all !== []) {
-            $rows = $this->connection->fetchAllAssociative(
-                'SELECT LOWER(HEX(`parent_id`)) AS parentId, `id` AS id, `cheapest_price_accessor` AS accessor
-                 FROM product
-                 WHERE `parent_id` IN (:ids) AND `version_id` = :version',
-                ['ids' => Uuid::fromHexToBytesList(array_keys($all)), 'version' => $versionId],
-                ['ids' => ArrayParameterType::BINARY]
-            );
 
-            foreach ($rows as $row) {
-                $existingAccessorsByParent[$row['parentId']][$row['id']] = $row['accessor'];
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(`parent_id`)) AS parentId, `id` AS id, `cheapest_price_accessor` AS accessor, `cheapest_price` IS NOT NULL AS hasCheapestPrice
+             FROM product
+             WHERE `parent_id` IN (:ids) AND `version_id` = :version',
+            ['ids' => Uuid::fromHexToBytesList(array_values($parentIds)), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        foreach ($rows as $row) {
+            $existingAccessorsByParent[$row['parentId']][$row['id']] = $row['accessor'];
+
+            // a variant inherits the cheapest price of its parent, an own value is left over from a standalone product
+            if ((bool) $row['hasCheapestPrice']) {
+                $updateQueue->addUpdate($row['id'], ['cheapest_price' => null]);
             }
         }
 
         $variantIdsUpdated = [];
 
+        $parentAccessors = $this->connection->fetchAllKeyValue(
+            'SELECT id, cheapest_price_accessor FROM product WHERE id IN (:ids) AND version_id = :version',
+            ['ids' => Uuid::fromHexToBytesList($parentIds), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        $existingContainerHashes = $this->connection->fetchAllKeyValue(
+            'SELECT id, SHA2(cheapest_price, 256) FROM product WHERE id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL',
+            ['ids' => Uuid::fromHexToBytesList($parentIds), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
         foreach ($all as $productId => $prices) {
             $container = new CheapestPriceContainer($prices);
+            $serializedContainer = serialize($container);
 
-            $cheapestPrice->execute([
-                'price' => serialize($container),
-                'id' => Uuid::fromHexToBytes($productId),
-                'version' => $versionId,
-            ]);
+            // The accessors below are still checked one by one, so a variant whose accessor got out
+            // of sync is repaired even when the container itself did not change.
+            if (($existingContainerHashes[Uuid::fromHexToBytes($productId)] ?? null) !== Hasher::hash($serializedContainer, 'sha256')) {
+                $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), ['cheapest_price' => $serializedContainer]);
+            }
 
             $variantIds = $container->getVariantIds();
 
@@ -88,10 +98,15 @@ class CheapestPriceUpdater
 
             $existingAccessors = $existingAccessorsByParent[$productId] ?? [];
 
-            foreach ($container->getVariantIds() as $variantId) {
+            foreach ($variantIds as $variantId) {
                 $accessor = Json::encode($this->buildAccessor($container, $variantId));
+                $binaryVariantId = Uuid::fromHexToBytes($variantId);
 
-                if (($existingAccessors[Uuid::fromHexToBytes($variantId)] ?? null) === $accessor) {
+                if (($existingAccessors[$binaryVariantId] ?? null) === $accessor) {
+                    continue;
+                }
+
+                if (($parentAccessors[$binaryVariantId] ?? null) === $accessor) {
                     continue;
                 }
 
@@ -99,13 +114,11 @@ class CheapestPriceUpdater
                     $variantIdsUpdated[] = $variantId;
                 }
 
-                $accessorQuery->execute([
-                    'accessor' => $accessor,
-                    'id' => Uuid::fromHexToBytes($variantId),
-                    'version' => $versionId,
-                ]);
+                $updateQueue->addUpdate(Uuid::fromHexToBytes($variantId), ['cheapest_price_accessor' => $accessor]);
             }
         }
+
+        $updateQueue->execute(['version_id' => $versionId]);
 
         if ($variantIdsUpdated !== []) {
             $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url']));

@@ -7,6 +7,9 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\AbstractContentSystemLayoutPresetRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\ContentSystemLayoutPresetRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
@@ -21,6 +24,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * The write skips the resolvability gate, because a preset names no root source and so cannot be judged against
  * one; whether the inserted elements resolve is the layout's concern once a preset lands in it.
+ *
+ * The write accepts any slot name, so the slots each preset fills are checked against the element types separately:
+ * a child in a slot its type does not declare is stored, but never rendered.
  *
  * @internal
  */
@@ -65,5 +71,59 @@ class ShippedPresetsConformanceTest extends TestCase
         }
 
         static::assertSame([], $rejected, 'Every registered preset must write without a constraint violation.');
+    }
+
+    #[TestDox('places elements only into slots their element type declares')]
+    public function testEveryRegisteredPresetPlacesElementsOnlyIntoDeclaredSlots(): void
+    {
+        $registry = static::getContainer()->get(ContentSystemLayoutPresetRegistry::class);
+        static::assertInstanceOf(AbstractContentSystemLayoutPresetRegistry::class, $registry);
+
+        $types = static::getContainer()->get(ContentSystemElementTypeRegistry::class);
+        static::assertInstanceOf(AbstractContentSystemElementTypeRegistry::class, $types);
+
+        $undeclared = [];
+        $checked = [];
+
+        foreach ($registry->all() as $presetId => $preset) {
+            foreach ($this->slotPlacements($preset->payload) as [$component, $slot]) {
+                $checked[] = \sprintf('%s: %s.%s', $presetId, $component, $slot);
+                $declaredSlots = array_map(
+                    static fn (SlotSpecification $declaredSlot): string => $declaredSlot->name(),
+                    $types->get($component)->slots(),
+                );
+
+                if (!\in_array($slot, $declaredSlots, true)) {
+                    $undeclared[] = \sprintf('%s: %s declares no slot "%s"', $presetId, $component, $slot);
+                }
+            }
+        }
+
+        // The buy box fills the `content` slot of its outer and of its nested grid container. Without them, a change of
+        // the payload shape that hides every placement would leave nothing to check.
+        static::assertCount(2, array_keys($checked, 'Sw:BuyBox: Sw:Grid:Container.content', true));
+        static::assertSame([], $undeclared, 'Every registered preset must place its elements into declared slots.');
+    }
+
+    /**
+     * @param array<array-key, mixed> $nodes
+     *
+     * @return \Generator<int, array{string, string}>
+     */
+    private function slotPlacements(array $nodes): \Generator
+    {
+        foreach ($nodes as $node) {
+            if (!\is_array($node) || !\is_string($node['component'] ?? null) || !\is_array($node['slots'] ?? null)) {
+                continue;
+            }
+
+            foreach ($node['slots'] as $slot => $children) {
+                yield [$node['component'], (string) $slot];
+
+                if (\is_array($children)) {
+                    yield from $this->slotPlacements($children);
+                }
+            }
+        }
     }
 }

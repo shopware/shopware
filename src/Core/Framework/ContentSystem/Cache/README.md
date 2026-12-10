@@ -6,7 +6,7 @@ HTTP cache integration for content system routes. Manages cache tag collection d
 
 - `CacheFinalizer` - Applies accumulated cache state to HTTP response after hydration
 - `CacheInvalidationSubscriber` - Invalidates cached pages when content entities change
-- `MappedMediaCacheInvalidator` - Invalidates dependencies on mapped media after media/translation writes, deletions, and media indexing
+- `MappedMediaCacheInvalidator` - Invalidates dependencies on mapped media after media/translation writes, deletions, and thumbnail generation
 - `EntityCacheTagResolver` - Resolves entity definitions to cache tag patterns
 - `RenderingCacheContext` - Created in `ContentRoute`, passed through the pipeline; tags accumulate, `disable()` is irreversible
 
@@ -59,7 +59,7 @@ Every table name comes from its definition's `ENTITY_NAME`.
 No section assignment tables ship.
 A bundle that adds a section hands its assignment tables to the subscriber through the container parameter `shopware.content_system.section_assignment_entities`, which Core declares empty.
 
-`MappedMediaCacheInvalidator` invalidates the corresponding per-media tags for media and media-translation writes/deletions, including direct translation operations identified by their composite primary keys. It also listens to `MediaIndexerEvent` for index-time updates. DAL handling works when remote thumbnails skip indexing and does not depend on the cache-rework flags. It uses the normal immediate/delayed invalidation policy. A render records the tag of a media only when its layout maps that media, so this invalidator evicts no page that does not map it.
+`MappedMediaCacheInvalidator` invalidates the corresponding per-media tags for media and media-translation writes/deletions, including direct translation operations identified by their composite primary keys. It also listens to `ThumbnailGeneratedEvent` for regenerated thumbnails. DAL handling works when remote thumbnails skip generation and does not depend on the cache-rework flags. It uses the normal immediate/delayed invalidation policy. A render records the tag of a media only when its layout maps that media, so this invalidator evicts no page that does not map it.
 
 Custom-field mapping metadata uses a separate dependency: `content-system-custom-field-mapping-metadata`. The provider attaches it only when a render attempts a mapping under a supported root's `customFields` path, including an unavailable field. Whole-field and inline mappings share this policy. Literal mapping-looking text outside supported positions creates no dependency.
 

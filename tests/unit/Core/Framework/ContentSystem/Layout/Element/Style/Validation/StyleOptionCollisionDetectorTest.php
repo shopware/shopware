@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Element\Style\Validation;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -19,21 +20,21 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(StyleOptionCollisionDetector::class)]
 class StyleOptionCollisionDetectorTest extends TestCase
 {
+    #[DoesNotPerformAssertions]
     #[TestDox('passes when no proposed name is already registered')]
     public function testPassesForNonCollidingNames(): void
     {
         $detector = $this->detector(['col-span' => 'core']);
 
-        $this->expectNotToPerformAssertions();
         $detector->validate(['brand-accent' => 'app:Acme'], null, []);
     }
 
+    #[DoesNotPerformAssertions]
     #[TestDox('skips a collision the proposing source already owns when updating')]
     public function testSkipsSelfOwnedCollision(): void
     {
         $detector = $this->detector(['col-span' => 'app:Acme']);
 
-        $this->expectNotToPerformAssertions();
         $detector->validate(['col-span' => 'app:Acme'], 'app:Acme', []);
     }
 

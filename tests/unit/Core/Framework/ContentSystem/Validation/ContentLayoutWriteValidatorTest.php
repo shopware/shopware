@@ -263,6 +263,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
         $violation = $this->onlyViolation($event);
         static::assertSame(ContentSystemException::UNKNOWN_ROOT_SOURCE, $violation->getCode());
+        static::assertSame('/rootSource', $violation->getPropertyPath());
     }
 
     #[TestDox('runs the membership check only for a root-source-only update of a stored layout, looking up no memo entry for the stored layout value')]

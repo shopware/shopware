@@ -8,8 +8,17 @@
     horizontal = false,
 %}
 
+{% set cardActionsCVA = cva({
+    base: 'sw-product-card-actions',
+    variants: {
+        horizontal: {
+            false: 'd-grid',
+        },
+    },
+}) %}
+
 {% set attributeDefaults = {
-    class: 'sw-product-card-actions' ~ (not horizontal ? ' d-grid' : ''),
+    class: cardActionsCVA.apply({ horizontal }),
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>

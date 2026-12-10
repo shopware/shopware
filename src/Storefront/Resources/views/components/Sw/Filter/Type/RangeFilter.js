@@ -18,11 +18,15 @@ export default class RangeFilter extends ShopwareComponent {
     }
 
     registerEvents() {
-        this.rangeMinInput.addEventListener('input', this.debounce(this.handleRangeInput.bind(this)));
-        this.rangeMaxInput.addEventListener('input', this.debounce(this.handleRangeInput.bind(this)));
+        this.onMinInput = this.debounce(this.handleRangeInput.bind(this));
+        this.onMaxInput = this.debounce(this.handleRangeInput.bind(this));
+        this.onFilterRemove = this.handleFilterRemove.bind(this);
 
-        Shopware.on(`Filter:Remove:${this.minParamName}`, this.handleFilterRemove.bind(this));
-        Shopware.on(`Filter:Remove:${this.maxParamName}`, this.handleFilterRemove.bind(this));
+        this.rangeMinInput.addEventListener('input', this.onMinInput);
+        this.rangeMaxInput.addEventListener('input', this.onMaxInput);
+
+        Shopware.on(`Filter:Remove:${this.minParamName}`, this.onFilterRemove);
+        Shopware.on(`Filter:Remove:${this.maxParamName}`, this.onFilterRemove);
     }
 
     reset() {
@@ -107,10 +111,10 @@ export default class RangeFilter extends ShopwareComponent {
     }
 
     destroy() {
-        this.rangeMinInput.removeEventListener('input', this.debounce(this.handleRangeInput.bind(this)));
-        this.rangeMaxInput.removeEventListener('input', this.debounce(this.handleRangeInput.bind(this)));
+        this.rangeMinInput.removeEventListener('input', this.onMinInput);
+        this.rangeMaxInput.removeEventListener('input', this.onMaxInput);
 
-        Shopware.off(`Filter:Remove:${this.minParamName}`, this.handleFilterRemove.bind(this));
-        Shopware.off(`Filter:Remove:${this.maxParamName}`, this.handleFilterRemove.bind(this));
+        Shopware.off(`Filter:Remove:${this.minParamName}`, this.onFilterRemove);
+        Shopware.off(`Filter:Remove:${this.maxParamName}`, this.onFilterRemove);
     }
 }

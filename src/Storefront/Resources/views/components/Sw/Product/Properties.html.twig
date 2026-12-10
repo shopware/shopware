@@ -6,12 +6,8 @@
     product = null,
 %}
 
-{% set propertiesCVA = cva({
-    base: 'sw-product-properties',
-}) %}
-
 {% set attributeDefaults = {
-    class: propertiesCVA.apply({}),
+    class: 'sw-product-properties',
 } %}
 
 {% set properties = product ? product.sortedProperties : null %}

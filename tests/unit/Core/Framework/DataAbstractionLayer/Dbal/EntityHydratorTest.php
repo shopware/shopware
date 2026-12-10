@@ -19,9 +19,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
@@ -82,6 +84,19 @@ class EntityHydratorTest extends TestCase
         );
     }
 
+    public function testProjectedFieldUsesItsOrdinarySerializer(): void
+    {
+        $definition = $this->definitionInstanceRegistry->get(FkExtensionFieldTest::class);
+        $definition->getFields()->addNewField((new IntField('projected', 'projected'))->addFlags(new Projected('test.projection')));
+        $rows = [['test.id' => Uuid::randomBytes(), 'test.projected' => '42']];
+
+        $entities = $this->hydrator->hydrate(new EntityCollection(), ArrayEntity::class, $definition, $rows, 'test', Context::createDefaultContext());
+
+        $entity = $entities->first();
+        static::assertNotNull($entity);
+        static::assertSame(42, $entity->get('projected'));
+    }
+
     public function testFkExtensionFieldHydration(): void
     {
         $definition = $this->definitionInstanceRegistry->get(FkExtensionFieldTest::class);
@@ -118,6 +133,36 @@ class EntityHydratorTest extends TestCase
 
         static::assertTrue($foreignKeys->has('extendedFk'));
         static::assertSame(Uuid::fromBytesToHex($extended), $foreignKeys->get('extendedFk'));
+    }
+
+    public function testDuplicateRowsAreDeduplicatedByPrimaryKey(): void
+    {
+        $definition = $this->definitionInstanceRegistry->get(FkExtensionFieldTest::class);
+
+        $id = Uuid::randomBytes();
+        $otherId = Uuid::randomBytes();
+
+        $rows = [
+            ['test.id' => $id, 'test.name' => 'first', 'test.normalFk' => Uuid::randomBytes(), 'test.extendedFk' => Uuid::randomBytes()],
+            // same primary key -> must hit the dedupe cache and reuse the first instance
+            ['test.id' => $id, 'test.name' => 'duplicate', 'test.normalFk' => Uuid::randomBytes(), 'test.extendedFk' => Uuid::randomBytes()],
+            ['test.id' => $otherId, 'test.name' => 'second', 'test.normalFk' => Uuid::randomBytes(), 'test.extendedFk' => Uuid::randomBytes()],
+        ];
+
+        $structs = $this->hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, $rows, 'test', Context::createDefaultContext());
+
+        // the duplicate primary key collapses to a single entity
+        static::assertCount(2, $structs);
+
+        $first = $structs->get(Uuid::fromBytesToHex($id));
+        static::assertInstanceOf(ArrayEntity::class, $first);
+        static::assertSame(Uuid::fromBytesToHex($id), $first->get('id'));
+        // the cached instance from the first row is reused, so the duplicate row does not overwrite it
+        static::assertSame('first', $first->get('name'));
+
+        $second = $structs->get(Uuid::fromBytesToHex($otherId));
+        static::assertInstanceOf(ArrayEntity::class, $second);
+        static::assertSame('second', $second->get('name'));
     }
 
     public function testTranslationWithZeroStringField(): void

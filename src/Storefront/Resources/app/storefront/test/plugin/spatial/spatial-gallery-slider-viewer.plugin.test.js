@@ -1,5 +1,6 @@
 import SpatialGallerySliderViewerPlugin from 'src/plugin/spatial/spatial-gallery-slider-viewer.plugin';
 import SpatialBaseViewerPlugin from 'src/plugin/spatial/spatial-base-viewer.plugin';
+import describeGalleryViewerSceneState from './spatial-gallery-viewer-scene-state.shared';
 
 jest.mock('src/plugin/spatial/utils/spatial-dive-load-util');
 
@@ -110,3 +111,5 @@ describe('SpatialGallerySliderViewerPlugin tests', () => {
         expect(mockDive.startAsync).toHaveBeenCalled();
     });
 });
+
+describeGalleryViewerSceneState(SpatialGallerySliderViewerPlugin);

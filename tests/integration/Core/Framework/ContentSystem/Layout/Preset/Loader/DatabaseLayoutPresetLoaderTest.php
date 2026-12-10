@@ -35,7 +35,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
         $this->createPreset($ids->get('active-preset'), $ids->get('active-app'), 'AcmeActivePresets:Hero');
         $this->createPreset($ids->get('inactive-preset'), $ids->get('inactive-app'), 'AcmeInactivePresets:Hero');
 
-        $presets = $this->loader()->load();
+        $presets = $this->createLoader()->load();
         static::assertSame(['AcmeActivePresets:Hero'], array_keys($presets));
         static::assertSame('Hero', $presets['AcmeActivePresets:Hero']->name);
         static::assertSame('acme.preset.hero.name', $presets['AcmeActivePresets:Hero']->nameSnippet);
@@ -45,7 +45,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
     {
         $ids = new IdsCollection();
         $this->createApp($ids->get('app'), 'AcmeInvalidPresets', true);
-        $this->presetRepository()->create([[
+        $this->getPresetRepository()->create([[
             'id' => $ids->get('preset'),
             'appId' => $ids->get('app'),
             'name' => 'AcmeInvalidPresets:Broken',
@@ -72,7 +72,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
 
     private function createApp(string $appId, string $appName, bool $active): void
     {
-        $this->appRepository()->create([[
+        $this->getAppRepository()->create([[
             'id' => $appId,
             'name' => $appName,
             'path' => $appName,
@@ -86,7 +86,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
 
     private function createPreset(string $presetId, string $appId, string $presetName): void
     {
-        $this->presetRepository()->create([[
+        $this->getPresetRepository()->create([[
             'id' => $presetId,
             'appId' => $appId,
             'name' => $presetName,
@@ -95,7 +95,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
         ]], Context::createDefaultContext());
     }
 
-    private function loader(): DatabaseLayoutPresetLoader
+    private function createLoader(): DatabaseLayoutPresetLoader
     {
         $validator = static::getContainer()->get('validator');
         static::assertInstanceOf(ValidatorInterface::class, $validator);
@@ -114,7 +114,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
     /**
      * @return EntityRepository<AppCollection>
      */
-    private function appRepository(): EntityRepository
+    private function getAppRepository(): EntityRepository
     {
         $repository = static::getContainer()->get('app.repository');
         static::assertInstanceOf(EntityRepository::class, $repository);
@@ -125,7 +125,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
     /**
      * @return EntityRepository<AppContentSystemLayoutPresetCollection>
      */
-    private function presetRepository(): EntityRepository
+    private function getPresetRepository(): EntityRepository
     {
         $repository = static::getContainer()->get('app_content_system_layout_preset.repository');
         static::assertInstanceOf(EntityRepository::class, $repository);

@@ -1,5 +1,9 @@
 import { EventEmitter } from 'events';
 import type ShopwareComponent from './component';
+import emitCancelableInterception, {
+    awaitCancelableInterception,
+    type CancelableInterceptionData,
+} from './cancelable-interception';
 
 declare global {
     interface Window {
@@ -265,7 +269,32 @@ class Shopware extends EventEmitter {
     }
 
     /**
+     * Remove an interceptor, for example when the component that registered it is destroyed.
+     *
+     * @param eventName - The name of the event.
+     * @param callback - The callback function that was passed to `intercept()`.
+     */
+    public removeInterceptor(eventName: string, callback: (data: Record<string, unknown>) => Record<string, unknown>): void {
+        const interceptors = this.interceptionRegistry.get(eventName);
+        if (!interceptors) {
+            return;
+        }
+
+        const remaining = interceptors.filter(interceptor => interceptor.callback !== callback);
+
+        if (remaining.length === 0) {
+            this.interceptionRegistry.delete(eventName);
+            return;
+        }
+
+        this.interceptionRegistry.set(eventName, remaining);
+    }
+
+    /**
      * Emit an interceptable event by its registered name.
+     *
+     * An interceptor that changes the data in place but forgets to return it keeps the data,
+     * so neither the next interceptor nor the emitting component receives `undefined`.
      *
      * @param eventName - The name of the event.
      * @param data - The event data passed via the event.
@@ -279,10 +308,44 @@ class Shopware extends EventEmitter {
 
         interceptors.sort((a, b) => (b.priority || 0) - (a.priority || 0));
         interceptors.forEach(interceptor => {
-            data = interceptor.callback(data);
+            const result: unknown = interceptor.callback(data);
+
+            if (result !== null && typeof result === 'object') {
+                data = result as Record<string, unknown>;
+            }
         });
 
         return data;
+    }
+
+    /**
+     * Emit an interceptable event before a request or a navigation, following the event conventions:
+     * interceptors stop it by setting `cancel`, or push promises onto `tasks` to finish work first.
+     *
+     * The data is returned as the interceptors left it, because their tasks may still change it.
+     * An interceptor may also have replaced or dropped `tasks`, so check that it is a list before you use it.
+     *
+     * @param eventName - The name of the event.
+     * @param data - The event data passed via the event, without `cancel` and `tasks`.
+     * @returns The intercepted data, or `null` when an interceptor cancelled it.
+     */
+    public emitCancelableInterception(eventName: string, data: Record<string, unknown>): CancelableInterceptionData | null {
+        return emitCancelableInterception(this.emitInterception.bind(this), eventName, data);
+    }
+
+    /**
+     * Emit an interceptable event before a request or a navigation like `emitCancelableInterception()`,
+     * and wait for the tasks of the interceptors.
+     *
+     * Use `emitCancelableInterception()` instead when the component has to decide before the tasks finish.
+     *
+     * @param eventName - The name of the event.
+     * @param data - The event data passed via the event, without `cancel` and `tasks`.
+     * @returns The intercepted data once the tasks finished, or `null` when an interceptor cancelled it.
+     *          It rejects when a task fails.
+     */
+    public awaitCancelableInterception(eventName: string, data: Record<string, unknown>): Promise<CancelableInterceptionData | null> {
+        return awaitCancelableInterception(this.emitInterception.bind(this), eventName, data);
     }
 
     /**

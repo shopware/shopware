@@ -46,7 +46,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(SalesChannelLanguageLoader::class)
         ->args([
             service(Connection::class),
-        ]);
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(CachedLanguageLoader::class)
         ->decorate(LanguageLoader::class)

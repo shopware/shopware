@@ -1,15 +1,37 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+// Import order is load-bearing: the `shopware` mock installs `globalThis.Shopware`, and the real
+// component module imported after it installs the `ShopwareComponent` the component below extends.
+import { Shopware } from 'shopware';
+import {
+    addInterceptionTask,
+    cancelInterception,
+    deferred,
+    intercept,
+    resetInterceptions,
+} from 'shopware-test-utils';
 import 'src/component-system/component';
 import PageLoadingIndicatorUtil from 'src/utility/loading-indicator/page-loading-indicator.util';
 import VariantSelection from './VariantSelection';
+
+const switchUrl = '/detail/switch/parent?switched=color&options=%7B%22color%22%3A%22blue%22%2C%22material%22%3A%22cotton%22%7D';
 
 describe('views/components/Sw/Product/VariantSelection', () => {
     let form;
     let component;
     let fetch;
     let createLoadingIndicator;
+    let removeLoadingIndicator;
+    let redirectToVariant;
+
+    function selectBlue() {
+        const switchedInput = form.querySelector('input[value="blue"]');
+        switchedInput.checked = true;
+        switchedInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
 
     beforeEach(() => {
+        vi.clearAllMocks();
+
         form = document.createElement('form');
         form.innerHTML = `
             <input type="radio" name="color" value="red" id="red" checked>
@@ -31,19 +53,23 @@ describe('views/components/Sw/Product/VariantSelection', () => {
         });
         window.fetch = fetch;
         createLoadingIndicator = vi.spyOn(PageLoadingIndicatorUtil, 'create').mockImplementation(() => {});
+        removeLoadingIndicator = vi.spyOn(PageLoadingIndicatorUtil, 'remove').mockImplementation(() => {});
 
         component = new VariantSelection(form, {
             url: '/detail/switch/parent',
+            productId: 'variant-red',
             focusHandlerKey: 'product-variant-selection',
         });
+        redirectToVariant = vi.spyOn(component, 'redirectToVariant').mockImplementation(() => {});
     });
 
     afterEach(() => {
+        resetInterceptions();
         component.destroy();
         document.body.innerHTML = '';
         window.focusHandler = undefined;
         window.fetch = undefined;
-        createLoadingIndicator.mockRestore();
+        vi.restoreAllMocks();
     });
 
     test('serializes checked and selected controls while ignoring disabled controls', () => {
@@ -55,23 +81,92 @@ describe('views/components/Sw/Product/VariantSelection', () => {
     });
 
     test('switches the variant with the current selections and preserves focus', async () => {
-        const switchedInput = form.querySelector('input[value="blue"]');
-        const redirectToVariant = vi.spyOn(component, 'redirectToVariant').mockImplementation(() => {});
+        selectBlue();
 
-        switchedInput.checked = true;
-        switchedInput.dispatchEvent(new Event('change', { bubbles: true }));
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
+        await vi.waitFor(() => expect(redirectToVariant).toHaveBeenCalledWith('/detail/variant'));
         expect(window.focusHandler.saveFocusStatePersistent).toHaveBeenCalledWith(
             'product-variant-selection',
             '[id="blue"]',
         );
-        expect(fetch).toHaveBeenCalledWith(
-            '/detail/switch/parent?switched=color&options=%7B%22color%22%3A%22blue%22%2C%22material%22%3A%22cotton%22%7D',
-            { headers: { 'X-Requested-With': 'XMLHttpRequest' } },
-        );
+        expect(fetch).toHaveBeenCalledWith(switchUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         expect(createLoadingIndicator).toHaveBeenCalled();
-        expect(redirectToVariant).toHaveBeenCalledWith('/detail/variant');
+    });
+
+    test('reports the switch with the product and the target variant before navigating', async () => {
+        const selection = { color: 'blue', material: 'cotton' };
+
+        selectBlue();
+
+        await vi.waitFor(() => expect(redirectToVariant).toHaveBeenCalled());
+        expect(Shopware.awaitCancelableInterception).toHaveBeenCalledWith('VariantSelection:PreChange', {
+            productId: 'variant-red',
+            switched: 'color',
+            options: selection,
+            url: '/detail/variant',
+        });
+        expect(Shopware.emit).toHaveBeenCalledWith('VariantSelection:Change', {
+            productId: 'variant-red',
+            switched: 'color',
+            options: selection,
+            url: '/detail/variant',
+        });
+    });
+
+    test('navigates to the url an interceptor sets', async () => {
+        intercept('VariantSelection:PreChange', (data) => ({ ...data, url: '/detail/variant?plan=monthly' }));
+
+        selectBlue();
+
+        await vi.waitFor(() => expect(redirectToVariant).toHaveBeenCalledWith('/detail/variant?plan=monthly'));
+    });
+
+    test('leaves the navigation to an interceptor that cancels it', async () => {
+        const error = vi.spyOn(console, 'error');
+        cancelInterception('VariantSelection:PreChange');
+
+        selectBlue();
+
+        await vi.waitFor(() => expect(removeLoadingIndicator).toHaveBeenCalled());
+        expect(redirectToVariant).not.toHaveBeenCalled();
+        expect(Shopware.emit).not.toHaveBeenCalledWith('VariantSelection:Change', expect.anything());
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    test('waits for the tasks of the interceptors before navigating', async () => {
+        const task = deferred();
+        addInterceptionTask('VariantSelection:PreChange', () => task.promise);
+
+        selectBlue();
+        await vi.waitFor(() => expect(Shopware.awaitCancelableInterception).toHaveBeenCalled());
+
+        expect(redirectToVariant).not.toHaveBeenCalled();
+        expect(Shopware.emit).not.toHaveBeenCalledWith('VariantSelection:Change', expect.anything());
+
+        task.resolve();
+
+        await vi.waitFor(() => expect(redirectToVariant).toHaveBeenCalledWith('/detail/variant'));
+    });
+
+    test('removes the loading indicator without navigating when a task of the interceptors fails', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        addInterceptionTask('VariantSelection:PreChange', () => Promise.reject(new Error('plan unavailable')));
+
+        selectBlue();
+
+        await vi.waitFor(() => expect(removeLoadingIndicator).toHaveBeenCalled());
+        expect(error).toHaveBeenCalled();
+        expect(redirectToVariant).not.toHaveBeenCalled();
+        expect(Shopware.emit).not.toHaveBeenCalledWith('VariantSelection:Change', expect.anything());
+    });
+
+    test('removes the loading indicator when the switch fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        fetch.mockRejectedValueOnce(new Error('offline'));
+
+        selectBlue();
+
+        await vi.waitFor(() => expect(removeLoadingIndicator).toHaveBeenCalled());
+        expect(redirectToVariant).not.toHaveBeenCalled();
     });
 
     test('removes the change listener when destroyed', () => {

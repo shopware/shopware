@@ -9,8 +9,8 @@ const BUTTON_LOADER_CLASS = 'is-loading-indicator-inner';
  * Owns the form submission lifecycle and is the only `submit` listener on the form.
  *
  * `Form:PreSubmit` interceptors can push promises onto `payload.tasks` to finish work such as a
- * captcha token or another request before the form is serialized. `Form:BeforeRequest` alters the
- * request itself and therefore only fires on the AJAX path.
+ * captcha token or another request before the form is serialized, or stop the submission with
+ * `payload.cancel`. `Form:BeforeRequest` alters the request itself and therefore only fires on the AJAX path.
  */
 export default class Form extends ShopwareComponent {
 
@@ -75,16 +75,6 @@ export default class Form extends ShopwareComponent {
         this.isNativeSubmit = false;
         this.isSubmitting = false;
         this.stopLoading();
-    }
-
-    /**
-     * An interceptor that forgets to return the payload makes `emitInterception()` hand back
-     * undefined. Throwing here, before `preventDefault()`, would let the browser navigate away.
-     */
-    intercept(eventName, payload) {
-        const result = Shopware.emitInterception(eventName, payload);
-
-        return result && typeof result === 'object' ? result : payload;
     }
 
     /**
@@ -179,28 +169,31 @@ export default class Form extends ShopwareComponent {
             return;
         }
 
-        const { tasks } = this.intercept('Form:PreSubmit', { form: this.el, tasks: [] });
-        const preSubmitTasks = Array.isArray(tasks) ? tasks : [];
+        const preSubmit = Shopware.emitCancelableInterception('Form:PreSubmit', { form: this.el });
+
+        if (!preSubmit) {
+            event.preventDefault();
+            return;
+        }
 
         this.isSubmitting = true;
         this.startLoading();
 
         // No AJAX and nothing to await: let the browser submit.
-        if (!this.options.ajax && preSubmitTasks.length === 0) {
+        // Tasks that an interceptor dropped or replaced go to `submitForm()`, which reports them.
+        if (!this.options.ajax && Array.isArray(preSubmit.tasks) && preSubmit.tasks.length === 0) {
             this.isNativeSubmit = true;
             return;
         }
 
         event.preventDefault();
 
-        void this.submitForm(preSubmitTasks, event.submitter ?? null);
+        void this.submitForm(preSubmit.tasks, event.submitter ?? null);
     }
 
     async submitForm(tasks, submitter) {
         try {
-            if (tasks.length > 0) {
-                await Promise.all(tasks);
-            }
+            await Promise.all(tasks);
 
             if (!this.options.ajax) {
                 // Bypasses the submit event, so the pipeline cannot re-enter itself.
@@ -209,7 +202,7 @@ export default class Form extends ShopwareComponent {
             }
 
             // Serialized after the pre-submit work so fields it wrote, such as a captcha token, are included.
-            const { action, method, formData } = this.intercept('Form:BeforeRequest', {
+            const { action, method, formData } = Shopware.emitInterception('Form:BeforeRequest', {
                 form: this.el,
                 action: this.resolveAction(submitter),
                 method: this.resolveMethod(submitter),

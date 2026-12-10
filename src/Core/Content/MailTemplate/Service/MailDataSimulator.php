@@ -48,7 +48,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
@@ -268,11 +267,6 @@ class MailDataSimulator
         $fields = $definition->getFields();
 
         foreach ($fields as $field) {
-            // Runtime fields are calculated on demand, so it is hard to assume values for those, although because the value is often converted
-            if ($field->is(Runtime::class)) {
-                continue;
-            }
-
             $value = $this->getEntityField(
                 $definition,
                 $field,
@@ -386,11 +380,6 @@ class MailDataSimulator
         $translatedFields = [];
 
         foreach ($fields as $field) {
-            // Runtime fields are calculated on demand, so it is hard to assume values for those, although because the value is often converted
-            if ($field->is(Runtime::class)) {
-                continue;
-            }
-
             $propertyName = $field->getPropertyName();
 
             if ($field instanceof TranslationsAssociationField) {

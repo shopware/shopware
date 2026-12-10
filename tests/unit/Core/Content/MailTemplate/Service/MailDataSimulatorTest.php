@@ -42,7 +42,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\EnumField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
@@ -59,6 +58,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\PriceDefinitionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\RemoteAddressField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TimeZoneField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TreeLevelField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TreePathField;
@@ -613,31 +613,6 @@ class MailDataSimulatorTest extends TestCase
         ];
     }
 
-    public function testRuntimeFieldsAreIgnored(): void
-    {
-        $definition = new TestMailTemplateEntityDefinition(new FieldCollection([
-            (new StringField('visible_field', 'visibleField'))->addFlags(new ApiAware()),
-            (new StringField('runtime_field', 'runtimeField'))->addFlags(new ApiAware(), new Runtime()),
-        ]));
-
-        $simulator = $this->createSimulator(
-            [
-                'testEntity' => [
-                    'type' => EntityType::TYPE,
-                    'entityClass' => TestMailTemplateEntityDefinition::ENTITY_NAME,
-                ],
-            ],
-            $definition
-        );
-
-        $result = $simulator->getTemplateData('test.flow', Context::createDefaultContext());
-
-        static::assertInstanceOf(ArrayEntity::class, $result['testEntity']);
-        static::assertTrue($result['testEntity']->has('visibleField'));
-        static::assertIsString($result['testEntity']->get('visibleField'));
-        static::assertFalse($result['testEntity']->has('runtimeField'));
-    }
-
     /**
      * @param \Closure(mixed): void $assertValue
      */
@@ -910,6 +885,35 @@ class MailDataSimulatorTest extends TestCase
                 static::assertNotSame('', $value['nested']);
             },
         ];
+    }
+
+    public function testGetTemplateDataPopulatesTranslatedValues(): void
+    {
+        $definition = new TestMailTemplateEntityDefinition(new FieldCollection([
+            (new TranslatedField('name'))->addFlags(new ApiAware()),
+            new TranslationsAssociationField(TestTranslationDefinition::class, 'test_reference_id'),
+        ]));
+
+        $simulator = $this->createSimulator(
+            [
+                'testEntity' => [
+                    'type' => EntityType::TYPE,
+                    'entityClass' => TestMailTemplateEntityDefinition::ENTITY_NAME,
+                ],
+            ],
+            $definition,
+            additionalDefinitions: [new TestTranslationDefinition()],
+            definitionAliases: [LanguageDefinition::class => new TestLanguageDefinition()],
+        );
+
+        $result = $simulator->getTemplateData('test.flow', Context::createDefaultContext());
+
+        $entity = $result['testEntity'];
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+        $name = $entity->get('name');
+        static::assertIsString($name);
+        static::assertNotSame('', $name);
+        static::assertSame(['name' => $name], $entity->getTranslated());
     }
 
     public function testGenerateFieldDataReturnsTranslationCollectionWithLanguageIdentifier(): void

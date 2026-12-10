@@ -58,6 +58,7 @@
                     {% sw_include '@Storefront/storefront/component/address/address-form.html.twig' with {
                         data: postedAddress,
                         prefix: 'address',
+                        scopeElementSelector: '#address-manager-modal-address-form',
                         showFormCompany: true,
                         showVatIdField: editsGuestBillingAddress,
                         type: null

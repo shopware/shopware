@@ -16,5 +16,5 @@ properties
 methods
   checkByExtension(file: File, extensionAccept: string, mimeOverride?: MimeTypes | null = null, extensionMimeTypesByExtension?: MimeTypes | null = {}): boolean  [private]
   checkByType(file: File, mimeAccept: string): boolean  [private]
-  getMimeTypeByFileName(fileName: string): string | null  [private]
+  getMimeTypesByFileName(fileName: string): string[]  [private]
 ```

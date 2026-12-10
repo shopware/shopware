@@ -74,7 +74,7 @@ export default {
         onCreateDocument(additionalAction = false) {
             this.$emit('loading-document');
 
-            if (this.documentNumberPreview === this.documentConfig.documentNumber) {
+            if (!this.isTestOrder && this.documentNumberPreview === this.documentConfig.documentNumber) {
                 this.numberRangeService
                     .reserve(`document_${this.currentDocumentType.technicalName}`, this.order.salesChannelId, false)
                     .then((response) => {

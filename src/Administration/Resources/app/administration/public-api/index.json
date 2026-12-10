@@ -18147,6 +18147,10 @@
             "file": "module/sw-settings-store/module",
             "visibility": "private"
         },
+        "sw-settings-system-health": {
+            "file": "module/sw-settings-system-health/module",
+            "visibility": "private"
+        },
         "sw-settings-tag": {
             "file": "module/sw-settings-tag/module",
             "visibility": "public"
@@ -18573,6 +18577,12 @@
                 "src/module/sw-settings-store/snippet/en.json"
             ]
         },
+        "sw-settings-system-health": {
+            "file": "module/sw-settings-system-health/snippet",
+            "sources": [
+                "src/module/sw-settings-system-health/snippet/en.json"
+            ]
+        },
         "sw-settings-tag": {
             "file": "module/sw-settings-tag/snippet",
             "sources": [
@@ -18894,6 +18904,12 @@
             "file": "module/sw-settings-state-machine/acl",
             "sources": [
                 "src/module/sw-settings-state-machine/acl/index.js"
+            ]
+        },
+        "sw-settings-system-health": {
+            "file": "module/sw-settings-system-health/acl",
+            "sources": [
+                "src/module/sw-settings-system-health/acl/index.ts"
             ]
         },
         "sw-settings-tag": {
@@ -21629,6 +21645,15 @@
         "sw-settings-state-machine-state-list__before": [
             "sw-settings-state-machine-state-list"
         ],
+        "sw-settings-system-health-checks": [
+            "sw-settings-system-health-index"
+        ],
+        "sw-settings-system-health-checks__after": [
+            "sw-settings-system-health-index"
+        ],
+        "sw-settings-system-health-checks__before": [
+            "sw-settings-system-health-index"
+        ],
         "sw-settings-tag-detail-assignments-card": [
             "sw-settings-tag-detail-assignments"
         ],
@@ -22728,6 +22753,9 @@
         ],
         "sw.settings.store.index": [
             "sw-settings-store"
+        ],
+        "sw.settings.system.health.index": [
+            "sw-settings-system-health"
         ],
         "sw.settings.tag.index": [
             "sw-settings-tag"
@@ -35853,6 +35881,9 @@
         "sw-privileges.additional_permissions.system.system_config": [
             "sw-settings"
         ],
+        "sw-privileges.additional_permissions.system.system_health": [
+            "sw-settings-system-health"
+        ],
         "sw-privileges.additional_permissions.user.label": [
             "sw-users-permissions"
         ],
@@ -44907,6 +44938,117 @@
         "sw-settings-store.general.textHeadline": [
             "sw-settings-store"
         ],
+        "sw-settings-system-health.category.AUXILIARY.description": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.category.AUXILIARY.name": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.category.EXTERNAL.description": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.category.EXTERNAL.name": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.category.FEATURE.description": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.category.FEATURE.name": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.category.SYSTEM.description": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.category.SYSTEM.name": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.check-row.category-line": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.check-row.checked-at": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.check-row.checked-at-outdated": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.check-row.not-run": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.check-row.run": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.general.description": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.general.title": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.group.attention": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.group.attention-empty": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.group.not-run": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.group.passed": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.index.checks-subtitle": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.index.checks-title": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.index.loading-error": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.index.run-all": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.resolution.resolve": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.section.details": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.section.what-happened": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.section.what-to-do": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.status.FAILURE": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.status.NOT_RUN": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.status.OK": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.status.RUNNING": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.status.SKIPPED": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.status.UNKNOWN": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.summary.attention": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.summary.not-run": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.summary.outdated": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.summary.passed": [
+            "sw-settings-system-health"
+        ],
         "sw-settings-tag.detail.assignments.assignments": [
             "sw-settings-tag"
         ],
@@ -47438,6 +47580,9 @@
         ],
         "system.system_config": [
             "sw-settings"
+        ],
+        "system.system_health": [
+            "sw-settings-system-health"
         ],
         "tag.creator": [
             "sw-settings-tag"

@@ -44,4 +44,9 @@ blocks
       sw_settings_system_health_index_checks  [private]
         sw_settings_system_health_index_summary  [private]
     sw_settings_system_health_index_smart_bar_header  [private]
+
+position-ids
+  sw-settings-system-health-checks  card  host=mt-card  block=sw_settings_system_health_index_checks  [public]
+  sw-settings-system-health-checks__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_system_health_index_checks  [public]
+  sw-settings-system-health-checks__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_system_health_index_checks  [public]
 ```

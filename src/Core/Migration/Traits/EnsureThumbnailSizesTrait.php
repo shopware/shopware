@@ -30,7 +30,7 @@ trait EnsureThumbnailSizesTrait
 
         $sizes = [];
         foreach ($thumbnailSizes as $thumbnailSize) {
-            $result = array_filter($allSizes, static function ($var) use ($thumbnailSize): bool {
+            $result = array_filter($allSizes, static function (array $var) use ($thumbnailSize): bool {
                 return (int) $var['width'] === $thumbnailSize['width'] && (int) $var['height'] === $thumbnailSize['height'];
             });
 

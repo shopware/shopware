@@ -3,6 +3,9 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use OpenSearch\Client;
 use OpenSearch\HttpTransport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -70,6 +73,27 @@ class ClientFactoryTest extends TestCase
         static::assertNotInstanceOf(ClientProfiler::class, $client);
 
         static::assertSame('https://test:9200/', (string) $this->getGuzzleConfig($client)['base_uri']);
+    }
+
+    public function testSigV4SignsOutgoingRequests(): void
+    {
+        $client = ClientFactory::createClient('https://test', new NullLogger(), false, ['verify_server_cert' => true, 'sigV4' => ['enabled' => true, 'region' => 'us-east-2', 'service' => 'es', 'credentials_provider' => ['key_id' => 'key', 'secret_key' => 'secret']]]);
+
+        $handlerStack = $this->getGuzzleConfig($client)['handler'];
+        static::assertInstanceOf(HandlerStack::class, $handlerStack);
+
+        $mockHandler = new MockHandler([new Response(200, ['Content-Type' => 'application/json'], '{}')]);
+        $handlerStack->setHandler($mockHandler);
+
+        $client->info();
+
+        $request = $mockHandler->getLastRequest();
+        static::assertNotNull($request);
+        static::assertMatchesRegularExpression(
+            '#^AWS4-HMAC-SHA256 Credential=key/\d{8}/us-east-2/es/aws4_request, SignedHeaders=[^,]*host[^,]*, Signature=[0-9a-f]{64}$#',
+            $request->getHeaderLine('Authorization')
+        );
+        static::assertNotSame('', $request->getHeaderLine('X-Amz-Date'));
     }
 
     /**

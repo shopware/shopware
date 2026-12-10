@@ -143,7 +143,9 @@ describe('scripts/generate-public-api/lookup-data/lookup-data', () => {
 
     /** @characterization */
     it('reports a component marked for removal with the next major as a whole', () => {
-        const data = dataOf(componentsTree({ 'sw-example-card': { preamble: '/** @deprecated tag:v6.8.0 - Will be removed. */' } }));
+        const data = dataOf(
+            componentsTree({ 'sw-example-card': { preamble: '/** @deprecated tag:v6.8.0 - Will be removed. */' } }),
+        );
 
         expect(data.units['component:sw-example-card'].inTarget).toEqual([
             expect.objectContaining({
@@ -159,7 +161,9 @@ describe('scripts/generate-public-api/lookup-data/lookup-data', () => {
      * @see https://github.com/shopware/shopware/pull/24073
      */
     it('reports no change for a component that only becomes private with the next major', () => {
-        const data = dataOf(componentsTree({ 'sw-example-card': { preamble: '/** @deprecated tag:v6.8.0 - Will be private */' } }));
+        const data = dataOf(
+            componentsTree({ 'sw-example-card': { preamble: '/** @deprecated tag:v6.8.0 - Will be private */' } }),
+        );
 
         expect(data.units['component:sw-example-card']).toEqual(expect.objectContaining({ existsNow: true, inTarget: [] }));
     });

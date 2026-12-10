@@ -13,6 +13,8 @@
  * - `memberKinds`: for a member, the kinds of member the use can mean, all when absent
  * - `callsSuper`: for a declared `computed` or `methods` entry, whether the override calls `$super('<name>')`
  * - `content`: for a block, the text of the override, which a change about one scope variable needs
+ * - `nested`: for a block, whether it stands inside another block of the file. Such a block does not override
+ *   anything by itself, so a name the core lacks is the plugin's own block.
  *
  * A name that the override declares in its own `data`, a member of a component the file registers itself and
  * every use in a spec file belong to the plugin, so they are no use.
@@ -177,15 +179,19 @@ function blockUses(context, emit) {
     }
 
     const { sourceCode } = context;
+    const blocks = blocksWithContent(sourceCode.text);
+    const isInsideOf = (outer, block) =>
+        outer.range[1] <= block.range[0] && block.range[0] < outer.range[1] + outer.content.length;
 
-    blocksWithContent(sourceCode.text).forEach(({ name, range, content }) => {
+    blocks.forEach((block) => {
         emit({
             kind: 'block',
             units: owner.targets,
-            name,
-            loc: locOf(sourceCode, { range }),
+            name: block.name,
+            loc: locOf(sourceCode, { range: block.range }),
             via: 'target',
-            content,
+            content: block.content,
+            nested: blocks.some((outer) => isInsideOf(outer, block)),
         });
     });
 }
@@ -246,6 +252,11 @@ function definePluginUses(context, onUse) {
         }
     };
     const literal = (node, value, scope) => {
+        // Only a template literal without expressions is a whole name
+        if (node.type === 'TemplateElement' && node.parent?.expressions?.length > 0) {
+            return;
+        }
+
         const loc = scope === 'template' ? locOf(context.sourceCode, node) : node.loc;
 
         emit({ kind: 'literal', units: [], name: value, loc, via: 'literal' });

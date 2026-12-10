@@ -178,7 +178,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
     });
 
     /** @characterization */
-    it('finds the blocks an override template overrides, with their content', () => {
+    it('finds the blocks an override template overrides, with their content and whether they stand in another one', () => {
         write('src/extension/sw-order-detail/index.js', "import template from './sw-order-detail.html.twig';\nexport default { template };");
 
         const uses = usesOf(
@@ -201,6 +201,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 via: 'target',
                 line: 2,
                 content: '{% block sw_order_detail_content_tabs %}{{ item.id }}{% endblock %}',
+                nested: false,
             },
             {
                 kind: 'block',
@@ -209,6 +210,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 via: 'target',
                 line: 3,
                 content: '{{ item.id }}',
+                nested: true,
             },
         ]);
     });
@@ -218,7 +220,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         const uses = usesOf('src/acme/acme-card.html.twig', '<template>{% block sw_card_title %}{% endblock %}</template>');
 
         expect(uses).toEqual([
-            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1 },
+            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1, nested: false },
         ]);
     });
 
@@ -239,6 +241,13 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         ]);
         expect(templateUses).toEqual([
             { kind: 'literal', units: [], name: 'sw-order-detail-base', via: 'literal', line: 1 },
+            { kind: 'literal', units: [], name: 'sw-order.title', via: 'literal', line: 1 },
+        ]);
+    });
+
+    /** @characterization */
+    it('finds no string in a template literal with expressions, whose parts are no whole name', () => {
+        expect(usesOf('src/strings.js', 'const key = `sw-order.list.${name}`; const whole = `sw-order.title`;')).toEqual([
             { kind: 'literal', units: [], name: 'sw-order.title', via: 'literal', line: 1 },
         ]);
     });

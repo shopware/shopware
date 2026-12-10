@@ -48,7 +48,7 @@ class ShopIdCheck extends BaseCheck
 
     public function category(): Category
     {
-        return Category::EXTERNAL;
+        return Category::FEATURE;
     }
 
     public function name(): string

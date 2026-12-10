@@ -47,7 +47,8 @@ export function treeOf(files: Record<string, string>): SourceTree {
  * @private
  *
  * What a component is made of. `options` is the body of its options object, `script` the whole file instead,
- * `preamble` what stands before the export, and `template` its Twig template.
+ * `preamble` what stands before the export, `template` its Twig template and `files` other files of its folder,
+ * by their names.
  */
 export interface Card {
     options?: string;
@@ -55,13 +56,15 @@ export interface Card {
     preamble?: string;
     template?: string;
     extension?: 'js' | 'ts';
+    files?: Record<string, string>;
 }
 
 function componentFiles(
     name: string,
-    { options = '', script, preamble = '', template = '', extension = 'js' }: Card,
+    { options = '', script, preamble = '', template = '', extension = 'js', files = {} }: Card,
 ): Record<string, string> {
     return {
+        ...Object.fromEntries(Object.entries(files).map(([file, content]) => [`${FOLDER}/${name}/${file}`, content])),
         [`${FOLDER}/${name}/index.${extension}`]:
             script ??
             [

@@ -18,8 +18,6 @@ const { generateCurrentSnapshot } = require('../../scripts/generate-public-api/s
  * not know in the component at all. Each one goes to the owning team as an issue.
  */
 const KNOWN_MARKER_GAPS = [
-    'no-custom-field-set-loaders.data.js: sw-bulk-edit-order/member:customFieldSetRepository',
-    'no-custom-field-set-loaders.data.js: sw-bulk-edit-order/member:customFieldSetCriteria',
     'no-product-advanced-mode.data.js: sw-product-detail/member:showModeSetting',
     'no-product-advanced-mode.data.js: sw-product-detail-base/member:showModeSetting',
     'no-product-advanced-mode.data.js: sw-product-detail-specifications/member:showModeSetting',

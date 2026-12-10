@@ -190,6 +190,40 @@ describe('scripts/generate-public-api/read/options/option-members in the snapsho
         });
     });
 
+    /**
+     * Members that a component spreads in from an object of another file were missing from the data.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    describe('members spread in from an object literal', () => {
+        const card = {
+            preamble: "import { extraComputed, extraMethods } from './extra-members';",
+            options: 'computed: { ...extraComputed, total() { return 1; } }, methods: { ...extraMethods, ...nowhere }',
+            files: {
+                'extra-members.ts': [
+                    'export const extraComputed = {',
+                    '    /** @deprecated tag:v6.8.0 - Will be removed. */',
+                    '    dateFilter(): string { return ""; },',
+                    '};',
+                    'const shared = { reset() {} };',
+                    'export const extraMethods = { ...shared, load(id: string): void {} };',
+                ].join('\n'),
+            },
+        };
+
+        it('lists them with the markers and types of the other file', () => {
+            expect(section('computed', card)).toEqual(['dateFilter: string  [deprecated tag:v6.8.0]', 'total: any']);
+            expect(section('methods', card)).toEqual(['load(id: string): void', 'reset(): any']);
+        });
+
+        it('points to the line that declares them and notes a spread of anything else', () => {
+            const dateFilter = cardUnit(card).members.find(({ name }) => name === 'dateFilter');
+
+            expect(dateFilter?.at).toEqual({ file: 'src/module/sw-example/component/sw-example-card/extra-members.ts', line: 3 });
+            expect(section('notes', card)).toEqual(['unresolved methods ...nowhere']);
+        });
+    });
+
     describe('methods', () => {
         it('prints optional, rest and destructured parameters and an async method', () => {
             const options = `methods: {

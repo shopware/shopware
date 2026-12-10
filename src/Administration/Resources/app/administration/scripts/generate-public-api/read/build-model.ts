@@ -7,10 +7,12 @@
  * the modules from `admin-modules/module-units.ts`, the snippet folders from `snippets/snippet-units.ts`, and the
  * folders that register filters, directives and privileges from `registries/registry-units.ts`.
  */
+import { majorFlagsOf, releasedFlagsOf } from '../../feature-flags';
+import type { FeatureConfig } from '../../feature-flags';
 import { isTemplateSourceFile } from '../../public-api-source-files';
 import { byCodePoint } from '../helpers/code-point-order';
 import { createFlagContext, existingIn, FLAG_STATES } from '../model/flag-states';
-import type { FlagContext } from '../model/flag-states';
+import type { FlagContext, FlagOptions } from '../model/flag-states';
 import type { UnitMembers } from '../model/members';
 import type { ComponentUnit, Model, Registration, UnusedBlock } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
@@ -81,14 +83,9 @@ function assertUniqueNames(registrations: Registration[], flags: FlagContext): v
     });
 }
 
-function unusedBlocks(
-    { registrations, overrides }: ComponentCalls,
-    templates: ReadonlyMap<string, TemplateSource>,
-): UnusedBlock[] {
-    const used = new Set([...registrations.map(markupOf), ...overrides.map(({ template }) => template)]);
-
+function unusedBlocks({ usedTemplates }: ComponentCalls, templates: ReadonlyMap<string, TemplateSource>): UnusedBlock[] {
     return [...templates.values()]
-        .filter(({ file }) => !used.has(file))
+        .filter(({ file }) => !usedTemplates.has(file))
         .flatMap(({ file, tree }) => listBlocks(tree).map(({ name }) => ({ block: name, file })));
 }
 
@@ -191,14 +188,20 @@ function componentUnit(
 }
 
 /** @private */
-export interface SnapshotOptions {
-    /** The feature flags that are on in the major state, for example `v6.8.0.0`. */
-    majorFlags: readonly string[];
+export type SnapshotOptions = FlagOptions;
+
+/**
+ * @private
+ *
+ * The flags of a feature registry, as the generator and the break check read the source with them.
+ */
+export function snapshotOptionsOf(config: FeatureConfig): Required<SnapshotOptions> {
+    return { majorFlags: majorFlagsOf(config), releasedFlags: releasedFlagsOf(config) };
 }
 
 /** @private */
 export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
-    const flags = createFlagContext(options.majorFlags);
+    const flags = createFlagContext(options);
     const templates = new Map(
         tree.files
             .filter(isTemplateSourceFile)

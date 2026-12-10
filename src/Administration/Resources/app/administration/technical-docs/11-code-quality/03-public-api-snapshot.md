@@ -642,6 +642,12 @@ A service whose provider builds `new RepositoryFactory()` for `const RepositoryF
 The snapshot covers two flag states: `current`, with the next major flag off, and `major`, with that flag and every flag that names it as its `major` in `feature.yaml` on.
 A break behind the major flag would be invisible in a single state.
 
+- The next major flag is the lowest version flag that is still off.
+  Once every version flag is on, as between switching `v6.8.0.0` on and adding `v6.9.0.0`, it is the flag after the newest one, `v6.9.0.0`.
+  No source checks that flag yet, so both states are the same.
+- A version flag that is on by default, such as `v6.7.0.0`, is released, and so is every flag that names it as its `major`, because the PHP side switches that flag on with it.
+  A check of a released flag is true in both states.
+  The branch of `!feature.isActive('v6.7.0.0')` exists in no state, so deleting it is no change, and a component, service or store that is registered only there is not in the snapshot.
 - A block inside a `v-if`, `v-else-if` or `v-else` branch that only one state renders exists in that state only.
   The report marks it `[until v6.8.0]` or `[from v6.8.0]`.
   The marker names the release, so it stays readable in old commits.
@@ -655,6 +661,9 @@ A break behind the major flag would be invisible in a single state.
 
 Everything without `@private` is public.
 A component is private when the comment directly above its `export default`, or directly above its registration, has an `@private` tag.
+A `@deprecated` or `@bc-change` marker in one of these comments is the marker of the component, and its report shows it on the `component` line.
+When the component goes away, the marker announces the removal of the position identifiers and data sets it offered too.
+A file header comment is no marker of the component.
 A private component stays in the snapshot, and its report marks every line `[private]`.
 A position identifier and a data set are the exception.
 An extension that uses one cannot see whether the component behind it is `@private`, so both are public API in every component.

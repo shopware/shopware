@@ -5,7 +5,7 @@
 API report of component `sw-select-number-field` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-select-number-field  private  js  [private]
+component sw-select-number-field  private  js  [deprecated tag:v6.8.0] [private]
   extends sw-select-field-deprecated  [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-select-number-field/index.js  [private]

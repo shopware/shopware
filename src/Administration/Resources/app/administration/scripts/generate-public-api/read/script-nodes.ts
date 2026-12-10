@@ -275,11 +275,6 @@ export function isPrivateDoc(doc: string): boolean {
     return PRIVATE_TAG.test(doc);
 }
 
-/** @private */
-export function hasPrivateTag(statement: ts.Node, source: ts.SourceFile): boolean {
-    return isPrivateDoc(declarationDoc(statement, source));
-}
-
 /** The name a statement declares: that of a function or a class, or of the one variable of a `const`. */
 function declaredName(statement: ts.Node): string | undefined {
     const [variable] = ts.isVariableStatement(statement) ? statement.declarationList.declarations : [];

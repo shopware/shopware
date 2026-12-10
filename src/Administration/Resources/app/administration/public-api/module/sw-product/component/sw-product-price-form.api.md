@@ -5,7 +5,7 @@
 API report of component `sw-product-price-form` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-product-price-form  public  js  [until v6.8.0]
+component sw-product-price-form  public  js  [until v6.8.0] [deprecated tag:v6.8.0]
   registered src/module/sw-product/index.js
   source src/module/sw-product/component/sw-product-price-form/index.js
   template src/module/sw-product/component/sw-product-price-form/sw-product-price-form.html.twig

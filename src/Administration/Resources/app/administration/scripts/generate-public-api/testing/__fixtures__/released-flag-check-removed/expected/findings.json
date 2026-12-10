@@ -1,0 +1,11 @@
+[
+    {
+        "group": "Info",
+        "rule": "block_if_neighbour_lost",
+        "explanation": "The block no longer stands behind an element with v-if. Its content did not continue that chain, so only a plugin override that starts with v-else-if or v-else on its own no longer compiles.",
+        "fix": "mention it in the upgrade notes if plugins are likely to continue the chain there.",
+        "element": "component:sw-example-card/block:sw_example_card_content",
+        "states": ["current", "major"],
+        "at": "src/app/component/base/sw-example-card/sw-example-card.html.twig:15"
+    }
+]

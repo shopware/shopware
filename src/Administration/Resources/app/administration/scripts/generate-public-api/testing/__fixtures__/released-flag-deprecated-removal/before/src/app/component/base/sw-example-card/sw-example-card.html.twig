@@ -1,0 +1,22 @@
+{% block sw_example_card %}
+<div class="sw-example-card">
+    {% block sw_example_card_title %}
+    <h2 class="sw-example-card__title">
+        {{ title }}
+    </h2>
+    {% endblock %}
+
+    {# @deprecated tag:v6.8.0 - Will be removed, use `sw_example_card_title` instead #}
+    {% block sw_example_card_subtitle %}
+    <p class="sw-example-card__subtitle">
+        {{ title }}
+    </p>
+    {% endblock %}
+
+    {% block sw_example_card_content %}
+    <div class="sw-example-card__content">
+        <slot></slot>
+    </div>
+    {% endblock %}
+</div>
+{% endblock %}

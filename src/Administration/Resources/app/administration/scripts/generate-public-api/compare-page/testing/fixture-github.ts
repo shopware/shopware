@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { FEATURE_REGISTRY_IN_REPOSITORY, versionOfFlag } from '../../../feature-flags';
 import type { HttpFetch, HttpResponse } from '../http';
+import type { SnapshotOptions } from '../../read/build-model';
 import { readSourceTree } from '../../source/source-tree';
 import type { SourceTree } from '../../source/source-tree';
 import { loadFixtureCases } from '../../testing/fixture-runner';
@@ -103,12 +104,14 @@ const ROUTES: readonly Route[] = [
 /**
  * @private
  *
- * `feature.yaml` whose major flags are the ones of the case: its version flag, and the others belong to it.
+ * `feature.yaml` with the flags of the case: the released ones on by default, the version flag among the major ones,
+ * and the other major ones belonging to it.
  */
-export function featureRegistryOf(majorFlags: readonly string[]): string {
+export function featureRegistryOf({ majorFlags, releasedFlags = [] }: SnapshotOptions): string {
     const next = majorFlags.find((flag) => versionOfFlag(flag) !== null) ?? 'v6.8.0.0';
 
     return featureRegistryYaml([
+        ...releasedFlags.map((name) => ({ name, default: true })),
         { name: next },
         ...majorFlags.filter((flag) => flag !== next).map((name) => ({ name, major: next })),
     ]);
@@ -121,7 +124,7 @@ export function featureRegistryOf(majorFlags: readonly string[]): string {
  * address before the fixture does. The head has the major flags of the case in its `feature.yaml`.
  */
 export function fixtureGitHub(
-    { beforeRoot, afterRoot, majorFlags }: LoadedFixtureCase,
+    { beforeRoot, afterRoot, options }: LoadedFixtureCase,
     overrides: Route = () => undefined,
 ): FixtureGitHub {
     const commits: Commits = {
@@ -130,9 +133,7 @@ export function fixtureGitHub(
     };
     const requests: string[] = [];
     const registry: Route = (url) =>
-        url === `${RAW}/${HEAD_COMMIT}/${FEATURE_REGISTRY_IN_REPOSITORY}`
-            ? respond(featureRegistryOf(majorFlags))
-            : undefined;
+        url === `${RAW}/${HEAD_COMMIT}/${FEATURE_REGISTRY_IN_REPOSITORY}` ? respond(featureRegistryOf(options)) : undefined;
     const routes = [
         overrides,
         registry,

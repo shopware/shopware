@@ -4,12 +4,16 @@
  * Finds the `Component.register`, `Component.extend` and `Component.override` calls and the files behind them.
  */
 import ts from 'typescript';
+import { inSomeState } from '../model/flag-states';
 import type { FlagContext, FlagStates } from '../model/flag-states';
 import type { Registration } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
 import { guardStates } from './flag-conditions';
 import { isScriptFile, parseScript, resolveModule, scriptLanguage } from './modules';
-import { hasPrivateTag, statementOf } from './script-nodes';
+import { distinctMarkers } from './member-reading';
+import { unitDoc } from './registered-units';
+import type { UnitDoc } from './registered-units';
+import { statementOf } from './script-nodes';
 
 const CALL_KINDS = [
     'register',
@@ -33,13 +37,20 @@ export interface Override {
     states: FlagStates;
 }
 
-/** @private */
+/**
+ * @private
+ *
+ * The calls that run in some flag state. `usedTemplates` are the templates of every call, also of one that runs in
+ * no state, because the source still uses them.
+ */
 export interface ComponentCalls {
     registrations: Registration[];
     overrides: Override[];
+    usedTemplates: ReadonlySet<string>;
 }
 
-type ComponentFiles = Pick<Registration, 'source' | 'sfc' | 'template' | 'language'> & { privateExport: boolean };
+/** `exportDoc` is what the comment above the `export default` of the source says. */
+type ComponentFiles = Pick<Registration, 'source' | 'sfc' | 'template' | 'language'> & { exportDoc: UnitDoc };
 
 // Only saves parsing the files without a registration. The syntax tree decides what counts as one.
 const COMPONENT_CALL = new RegExp(`\\bComponent\\s*\\.\\s*(?:${CALL_KINDS.join('|')})\\s*\\(`);
@@ -73,7 +84,7 @@ function reExportedSfc(source: ts.SourceFile): ts.ExportDeclaration | undefined 
 
 function componentFiles(file: string, tree: SourceTree): ComponentFiles {
     if (file.endsWith('.vue')) {
-        return { source: file, sfc: null, template: null, language: 'vue', privateExport: false };
+        return { source: file, sfc: null, template: null, language: 'vue', exportDoc: unitDoc() };
     }
 
     const source = parseScript(file, tree);
@@ -85,7 +96,7 @@ function componentFiles(file: string, tree: SourceTree): ComponentFiles {
             sfc: resolveModule((shim.moduleSpecifier as ts.StringLiteral).text, file, tree),
             template: null,
             language: 'vue',
-            privateExport: hasPrivateTag(shim, source),
+            exportDoc: unitDoc({ node: shim, source }),
         };
     }
 
@@ -96,7 +107,7 @@ function componentFiles(file: string, tree: SourceTree): ComponentFiles {
         sfc: null,
         template: importedFile(source, '.html.twig', tree),
         language: scriptLanguage(file),
-        privateExport: defaultExport !== undefined && hasPrivateTag(defaultExport, source),
+        exportDoc: unitDoc(defaultExport === undefined ? null : { node: defaultExport, source }),
     };
 }
 
@@ -122,17 +133,20 @@ function lazyImport(config: ts.Expression): string | undefined {
         : undefined;
 }
 
-function visibilityOf(
-    privateExport: boolean,
-    privateRegistration: boolean,
-): Pick<Registration, 'visibility' | 'visibilitySource'> {
-    if (privateExport) {
-        return { visibility: 'private', visibilitySource: 'export' };
+/** What the comment above the `export default` of the component and the one above its registration decide. */
+function componentDoc(
+    exportDoc: UnitDoc,
+    registrationDoc: UnitDoc,
+): Pick<Registration, 'visibility' | 'visibilitySource' | 'markers'> {
+    const markers = distinctMarkers([...exportDoc.markers, ...registrationDoc.markers]);
+
+    if (exportDoc.isPrivate) {
+        return { visibility: 'private', visibilitySource: 'export', markers };
     }
 
-    return privateRegistration
-        ? { visibility: 'private', visibilitySource: 'registration' }
-        : { visibility: 'public', visibilitySource: 'default' };
+    return registrationDoc.isPrivate
+        ? { visibility: 'private', visibilitySource: 'registration', markers }
+        : { visibility: 'public', visibilitySource: 'default', markers };
 }
 
 interface ComponentCall {
@@ -197,11 +211,11 @@ function registrationOf(
         throw new Error(`${where} needs the name of the extended component as a literal.`);
     }
 
-    const { privateExport, ...componentSource } = files;
+    const { exportDoc, ...componentSource } = files;
 
     return {
         ...componentSource,
-        ...visibilityOf(privateExport, hasPrivateTag(statementOf(call), source)),
+        ...componentDoc(exportDoc, unitDoc({ node: statementOf(call), source })),
         kind,
         name,
         extends: parent,
@@ -284,5 +298,13 @@ export function componentCalls(tree: SourceTree, flags: FlagContext): ComponentC
             });
         });
 
-    return { registrations, overrides };
+    return {
+        registrations: inSomeState(registrations),
+        overrides: inSomeState(overrides),
+        usedTemplates: new Set(
+            [...registrations.map(markupOf), ...overrides.map(({ template }) => template)].filter(
+                (template) => template !== null,
+            ),
+        ),
+    };
 }

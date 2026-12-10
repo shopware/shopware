@@ -1,0 +1,5 @@
+{
+    "description": "The legacy branches of a released version flag are removed: a block in a template, and a component and a service registration in scripts",
+    "majorFlags": ["v6.9.0.0"],
+    "releasedFlags": ["v6.8.0.0"]
+}

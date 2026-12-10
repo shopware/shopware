@@ -32,7 +32,7 @@ export interface FixtureCase {
     name: string;
     beforeRoot: string;
     afterRoot: string;
-    majorFlags: string[];
+    options: SnapshotOptions;
     expected: CaseOutput;
 }
 
@@ -596,13 +596,13 @@ export function loadFixtureCases(fixturesRoot: string): LoadedFixtureCase[] {
         .sort()
         .map((name) => {
             const caseRoot = path.join(fixturesRoot, name);
-            const { majorFlags } = readJson<{ majorFlags: string[] }>(path.join(caseRoot, 'case.json'));
+            const { majorFlags, releasedFlags } = readJson<SnapshotOptions>(path.join(caseRoot, 'case.json'));
 
             return {
                 name,
                 beforeRoot: path.join(caseRoot, 'before'),
                 afterRoot: path.join(caseRoot, 'after'),
-                majorFlags,
+                options: { majorFlags, releasedFlags },
                 expected: {
                     before: readTree(path.join(caseRoot, 'expected/before')),
                     after: readTree(path.join(caseRoot, 'expected/after')),
@@ -614,8 +614,8 @@ export function loadFixtureCases(fixturesRoot: string): LoadedFixtureCase[] {
 }
 
 function runCase<Snapshot extends SnapshotFiles>(fixture: FixtureCase, tools: PublicApiTools<Snapshot>): CaseOutput {
-    const before = tools.generateSnapshot(fixture.beforeRoot, { majorFlags: fixture.majorFlags });
-    const after = tools.generateSnapshot(fixture.afterRoot, { majorFlags: fixture.majorFlags });
+    const before = tools.generateSnapshot(fixture.beforeRoot, fixture.options);
+    const after = tools.generateSnapshot(fixture.afterRoot, fixture.options);
 
     return {
         before: before.files,

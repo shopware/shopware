@@ -61,7 +61,7 @@ export const STORED_REPORT: Report = (() => {
         compareCommitTrees(
             { base: BASE_COMMIT, head: HEAD_COMMIT },
             { baseTree: readSourceTree(blockMoved.beforeRoot), headTree: readSourceTree(blockMoved.afterRoot) },
-            featureRegistryOf(blockMoved.majorFlags),
+            featureRegistryOf(blockMoved.options),
         ),
         CHECKER,
         STORED_AT,

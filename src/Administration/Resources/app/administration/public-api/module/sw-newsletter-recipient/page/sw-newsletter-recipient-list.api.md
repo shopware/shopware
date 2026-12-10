@@ -5,7 +5,7 @@
 API report of component `sw-newsletter-recipient-list` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-newsletter-recipient-list  public  js
+component sw-newsletter-recipient-list  public  js  [deprecated tag:v6.8.0]
   registered src/module/sw-newsletter-recipient/index.js
   source src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-list/index.js
   template src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-list/sw-newsletter-recipient-list.html.twig

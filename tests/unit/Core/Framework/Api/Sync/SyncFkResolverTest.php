@@ -231,6 +231,11 @@ class DummyFkResolver extends AbstractFkResolver
         return 'dummy';
     }
 
+    /**
+     * @param array<FkReference> $map
+     *
+     * @return array<FkReference>
+     */
     public function resolve(array $map): array
     {
         foreach ($map as $value) {

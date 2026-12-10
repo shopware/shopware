@@ -97,7 +97,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('accountType', $create[0]);
                 static::assertSame(CustomerEntity::ACCOUNT_TYPE_PRIVATE, $create[0]['accountType']);
@@ -341,7 +341,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertSame(['mapped' => 1], $create[0]['customFields']);
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
@@ -400,7 +400,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use ($salutationId) {
+            ->willReturnCallback(static function (array $create) use ($salutationId): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('salutationId', $create[0]);
                 static::assertSame($create[0]['salutationId'], $salutationId);
@@ -453,7 +453,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use ($salutationId) {
+            ->willReturnCallback(static function (array $create) use ($salutationId): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('salutationId', $create[0]);
                 static::assertSame($create[0]['salutationId'], $salutationId);
@@ -687,7 +687,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayHasKey('billingAddress', $subs);
@@ -981,7 +981,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayHasKey('billingAddress', $subs);
@@ -1070,7 +1070,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition) {
+            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayNotHasKey('billingAddress', $subs);
@@ -1216,7 +1216,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayNotHasKey('billingAddress', $subs);
@@ -1462,7 +1462,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertCount(2, $create[0]['addresses']);
                 $billingAddress = array_values(array_filter(
@@ -1528,7 +1528,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertCount(2, $create[0]['addresses']);
 
@@ -1654,7 +1654,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use (&$createdCustomerId, &$calls) {
+            ->willReturnCallback(static function (array $create) use (&$createdCustomerId, &$calls): EntityWrittenContainerEvent {
                 $calls[] = 'create';
                 $createdCustomerId = $create[0]['id'];
 

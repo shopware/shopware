@@ -67,4 +67,9 @@ blocks
       sw_settings_tag_detail_modal_tabs_assignments_tab  [scope: active] [until v6.8.0]
       sw_settings_tag_detail_modal_tabs_general  [scope: active] [until v6.8.0]
       sw_settings_tag_detail_modal_tabs_general_tab  [scope: active] [until v6.8.0]
+
+position-ids
+  sw-settings-tag-detail-modal  tabs  host=sw-tabs>mt-tabs  block=sw_settings_tag_detail_modal_tabs  [until v6.8.0]
+  sw-settings-tag-detail-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_tag_detail_modal_tabs  [until v6.8.0]
+  sw-settings-tag-detail-modal  tabs  host=mt-tabs  block=sw_settings_tag_detail_modal_mt_tabs  [from v6.8.0]
 ```

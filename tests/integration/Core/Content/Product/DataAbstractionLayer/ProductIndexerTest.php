@@ -99,7 +99,7 @@ class ProductIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message): bool {
             return $message['caller']['name'] === 'ProductIndexer.php';
         });
 
@@ -149,7 +149,7 @@ class ProductIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message): bool {
             return $message['caller']['name'] === 'ProductIndexer.php';
         });
 

@@ -44,7 +44,7 @@
         "invoiceHeadline": "Rechnungs-Nr. %invoiceNumber%",
         "stornoHeadline": "Storno-Nr. %stornoNumber% für Rechnung Nr. %invoiceNumber%",
         "stornoNumber": "Storno-Nr. %stornoNumber%",
-        "stornoDate": "Storno-Nr Datum %date%",
+        "stornoDate": "Stornodatum %date%",
         "deliveryNoteNumber": "Lieferschein-Nr. %deliveryNoteNumber%",
         "deliveryNoteHeadline": "Lieferschein-Nr. %deliveryNoteNumber% für Bestellung Nr. %orderNumber%",
         "creditNoteNumber": "Gutschrift-Nr. %creditNoteNumber%",

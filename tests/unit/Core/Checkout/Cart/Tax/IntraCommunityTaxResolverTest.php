@@ -205,7 +205,7 @@ class IntraCommunityTaxResolverTest extends TestCase
     }
 
     #[DataProvider('billingCountryProvider')]
-    public function testDigitalProductsReadTheBillingCountryOfABusinessCustomerOfAnEuSeller(?CustomerEntity $customer, string $billingCountryId, bool $companyTaxFree, string $sellerCountryId, bool $expected): void
+    public function testDigitalProductsReadTheBillingCountryOfACustomerOfAnEuSeller(?CustomerEntity $customer, string $billingCountryId, bool $companyTaxFree, string $sellerCountryId, bool $expected): void
     {
         $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, $sellerCountryId);
         $country = $this->country($billingCountryId);
@@ -229,8 +229,25 @@ class IntraCommunityTaxResolverTest extends TestCase
         yield 'billing country outside the EU' => [self::business(null), self::CH_ID, true, self::DE_ID, true];
         yield 'seller outside the EU' => [self::business(null), self::FR_ID, true, self::CH_ID, false];
         yield 'seller country not set' => [self::business(null), self::FR_ID, true, '', false];
-        yield 'private customer' => [$private, self::FR_ID, true, self::DE_ID, false];
+        yield 'private customer billed in another member state with Tax-free (B2B)' => [$private, self::FR_ID, true, self::DE_ID, true];
+        yield 'private customer billed outside the EU' => [$private, self::CH_ID, false, self::DE_ID, true];
+        yield 'private customer of a seller whose country is not set' => [$private, self::FR_ID, false, '', false];
         yield 'missing customer, for example of an order whose customer was deleted' => [null, self::FR_ID, true, self::DE_ID, false];
+    }
+
+    public function testThePrivateBillingCountryIsOnlyPassedToTheDispatchCountryExtension(): void
+    {
+        $this->captureExtensions();
+        $private = new CustomerEntity();
+        $private->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
+        $private->setVatIds([self::FOREIGN_VAT]);
+        $billingCountry = $this->country(self::FR_ID);
+
+        // the context factory decides whether the billing country taxes the cart, then the tax country of its rules
+        $this->resolver->isTaxedByBillingCountry($private, $billingCountry, self::CHANNEL_ID);
+        $this->resolver->getTaxCountryId($private, $billingCountry, self::CHANNEL_ID);
+
+        $this->assertPublished($billingCountry, $private, null, [ResolveDispatchCountryExtension::class]);
     }
 
     public function testDisabledCompanyTaxKeepsDestinationRules(): void

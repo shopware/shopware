@@ -106,11 +106,11 @@ class IntraCommunityTaxResolver implements ResetInterface
      * @internal
      *
      * A cart with only digital products has nothing to ship, so it is taxed by the billing country.
-     * This applies to business customers when the seller is in the EU. Documents pass the order.
+     * This applies when the seller is in the EU. Documents pass the order.
      */
     public function isTaxedByBillingCountry(?CustomerEntity $customer, CountryEntity $billingCountry, string $salesChannelId, ?OrderEntity $order = null): bool
     {
-        if ($customer?->getAccountType() !== CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
+        if ($customer === null) {
             return false;
         }
 
@@ -227,7 +227,7 @@ class IntraCommunityTaxResolver implements ResetInterface
     }
 
     /**
-     * Same switch as the cart's: an order of a business customer whose goods are all digital, sold by a seller in the EU.
+     * Same switch as the cart's: an order whose goods are all digital, sold by a seller in the EU.
      */
     private function isDecidedByBillingAddress(OrderEntity $order, ?CustomerEntity $customer): bool
     {

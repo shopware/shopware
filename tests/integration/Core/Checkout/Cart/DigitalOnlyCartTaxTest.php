@@ -187,9 +187,35 @@ class DigitalOnlyCartTaxTest extends TestCase
         static::assertSame(110.0, (float) $price['totalPrice']);
     }
 
-    public function testPrivateGuestKeepsTheShippingAddress(): void
+    /**
+     * @param list<float> $taxRates
+     */
+    #[DataProvider('privateCustomerDigitalOnlyCartProvider')]
+    public function testDigitalOnlyCartOfAPrivateCustomerIsTaxedByTheBillingAddress(string $billing, string $shipping, bool $guest, string $taxStatus, array $taxRates): void
     {
-        $this->loginCustomer([], 'FR', 'DE', CustomerEntity::ACCOUNT_TYPE_PRIVATE, TestDefaults::FALLBACK_CUSTOMER_GROUP, guest: true);
+        $this->loginCustomer([], $billing, $shipping, CustomerEntity::ACCOUNT_TYPE_PRIVATE, TestDefaults::FALLBACK_CUSTOMER_GROUP, $guest);
+
+        $price = $this->addToCart('e-book')['price'];
+
+        static::assertSame($taxStatus, $price['taxStatus']);
+        static::assertSame($taxRates, $this->getTaxRates($price['calculatedTaxes']));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool, string, list<float>}>
+     */
+    public static function privateCustomerDigitalOnlyCartProvider(): iterable
+    {
+        yield 'billed outside the EU with Tax-free (B2C) is tax-free' => ['CH', 'DE', false, 'tax-free', []];
+        yield 'billed in another member state pays its VAT' => ['FR', 'DE', false, 'gross', [20.0]];
+        yield 'a guest billed in another member state pays its VAT' => ['FR', 'DE', true, 'gross', [20.0]];
+        yield 'billed in the seller country pays seller VAT, also with a tax-free shipping address' => ['DE', 'CH', false, 'gross', [19.0]];
+    }
+
+    public function testDigitalOnlyCartOfAPrivateCustomerKeepsTheShippingAddressWithoutTheShopOwnersCountry(): void
+    {
+        static::getContainer()->get(SystemConfigService::class)->delete(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY);
+        $this->loginCustomer([], 'FR', 'DE', CustomerEntity::ACCOUNT_TYPE_PRIVATE, TestDefaults::FALLBACK_CUSTOMER_GROUP);
 
         $price = $this->addToCart('e-book')['price'];
 
@@ -248,9 +274,9 @@ class DigitalOnlyCartTaxTest extends TestCase
      * @param list<float> $taxRates
      */
     #[DataProvider('orderProvider')]
-    public function testOrderAndRecalculationKeepTheBillingAddressTaxes(array $vatIds, string $billing, string $shipping, string $taxStatus, array $taxRates, float $amountTotal): void
+    public function testOrderAndRecalculationKeepTheBillingAddressTaxes(string $accountType, array $vatIds, string $billing, string $shipping, string $taxStatus, array $taxRates, float $amountTotal): void
     {
-        $this->loginCustomer($vatIds, $billing, $shipping);
+        $this->loginCustomer($vatIds, $billing, $shipping, $accountType);
         $this->addToCart('e-book');
 
         $this->browser->request('POST', '/store-api/checkout/order');
@@ -270,12 +296,13 @@ class DigitalOnlyCartTaxTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{list<string>, string, string, string, list<float>, float}>
+     * @return iterable<string, array{string, list<string>, string, string, string, list<float>, float}>
      */
     public static function orderProvider(): iterable
     {
-        yield '21, 24: tax-free order stays tax-free with a taxed default shipping address' => [[self::FOREIGN_VAT_ID], 'FR', 'DE', 'tax-free', [], 100.0];
-        yield '22, 23: order taxed by the billing country keeps its VAT with an exempt default shipping address' => [[], 'FR', 'CH', 'net', [20.0], 120.0];
+        yield '21, 24: tax-free order stays tax-free with a taxed default shipping address' => [CustomerEntity::ACCOUNT_TYPE_BUSINESS, [self::FOREIGN_VAT_ID], 'FR', 'DE', 'tax-free', [], 100.0];
+        yield '22, 23: order taxed by the billing country keeps its VAT with an exempt default shipping address' => [CustomerEntity::ACCOUNT_TYPE_BUSINESS, [], 'FR', 'CH', 'net', [20.0], 120.0];
+        yield 'order of a private customer taxed by the billing country keeps its VAT with a tax-free default shipping address' => [CustomerEntity::ACCOUNT_TYPE_PRIVATE, [], 'FR', 'CH', 'net', [20.0], 120.0];
     }
 
     /**

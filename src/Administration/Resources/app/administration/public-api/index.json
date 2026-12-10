@@ -39997,6 +39997,12 @@
         "sw-sales-channel.detail.productComparison.generateByCronjob": [
             "sw-sales-channel"
         ],
+        "sw-sales-channel.detail.productComparison.includeInactiveProducts": [
+            "sw-sales-channel"
+        ],
+        "sw-sales-channel.detail.productComparison.includeInactiveProductsHelpText": [
+            "sw-sales-channel"
+        ],
         "sw-sales-channel.detail.productComparison.includeVariants": [
             "sw-sales-channel"
         ],

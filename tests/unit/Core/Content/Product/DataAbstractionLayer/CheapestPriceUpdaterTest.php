@@ -79,7 +79,7 @@ class CheapestPriceUpdaterTest extends TestCase
 
         $dispatcher->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId) {
+            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId): bool {
                 return $event->getIds() === [$variantId]
                     && $event->getContext() === $context
                     && $event->getSkip() === ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER];

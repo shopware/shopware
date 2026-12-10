@@ -3,6 +3,10 @@
 namespace Shopware\Tests\Integration\Core\Content\ImportExport\Repository;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as PdoException;
+use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
+use Doctrine\DBAL\Query;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ImportExport\ImportExportProfileEntity;
 use Shopware\Core\Framework\Context;
@@ -15,6 +19,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotNull;
 
 /**
  * @internal
@@ -77,6 +82,83 @@ class ImportExportProfileRepositoryTest extends TestCase
         static::assertSame($expect['delimiter'], $record['delimiter']);
         static::assertSame($expect['enclosure'], $record['enclosure']);
         static::assertSame(json_encode($expect['mapping'], \JSON_THROW_ON_ERROR), $record['mapping']);
+    }
+
+    public function testOmittedFieldsUseDefaultsAndNullConfigHydratesAsAnArray(): void
+    {
+        $data = $this->prepareImportExportProfileTestData();
+        $profile = $data[array_key_first($data)];
+        unset($profile['systemDefault']);
+        $this->repository->create([$profile], $this->context);
+        $this->connection->update(
+            'import_export_profile',
+            ['config' => null],
+            ['id' => Uuid::fromHexToBytes($profile['id'])]
+        );
+
+        $entity = $this->repository->search(new Criteria([$profile['id']]), $this->context)->getEntities()->first();
+
+        static::assertInstanceOf(ImportExportProfileEntity::class, $entity);
+        static::assertFalse($entity->getSystemDefault());
+        static::assertSame(ImportExportProfileEntity::TYPE_IMPORT_EXPORT, $entity->getType());
+        static::assertSame([], $entity->getVars()['config']);
+        static::assertSame([], $entity->getConfig());
+
+        $fields = $this->repository->getDefinition()->getFields();
+        static::assertSame(!Feature::isActive('v6.8.0.0'), $fields->has('label'));
+        static::assertSame(!Feature::isActive('v6.8.0.0'), $fields->has('translations'));
+    }
+
+    public function testNullableLegacyLabelHydratesWithGetterFallback(): void
+    {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+        $data = $this->prepareImportExportProfileTestData();
+        $profile = $data[array_key_first($data)];
+        $this->repository->create([$profile], $this->context);
+        $this->connection->update(
+            'import_export_profile_translation',
+            ['label' => null],
+            ['import_export_profile_id' => Uuid::fromHexToBytes($profile['id'])]
+        );
+
+        $entity = $this->repository->search(new Criteria([$profile['id']]), $this->context)->getEntities()->first();
+
+        static::assertInstanceOf(ImportExportProfileEntity::class, $entity);
+        static::assertNull($entity->getVars()['label']);
+        static::assertSame('', Feature::silent('v6.8.0.0', static fn () => $entity->getLabel()));
+    }
+
+    #[DataProvider('provideNonNullableFields')]
+    public function testExplicitNullIsRejectedForNonNullableFields(string $field, string $column, string $constraintCode): void
+    {
+        $data = $this->prepareImportExportProfileTestData();
+        $profile = $data[array_key_first($data)];
+        $profile[$field] = null;
+
+        if (Feature::isActive('v6.8.0.0')) {
+            WriteViolations::assertRejected([$constraintCode], fn () => $this->repository->create([$profile], $this->context));
+
+            return;
+        }
+
+        $this->expectExceptionObject(new NotNullConstraintViolationException(
+            new PdoException(
+                \sprintf('SQLSTATE[23000]: Integrity constraint violation: 1048 Column \'%s\' cannot be null', $column),
+                '23000',
+                1048
+            ),
+            new Query('', [], [])
+        ));
+        $this->repository->create([$profile], $this->context);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideNonNullableFields(): iterable
+    {
+        yield 'system default' => ['systemDefault', 'system_default', NotNull::IS_NULL_ERROR];
+        yield 'type' => ['type', 'type', NotBlank::IS_BLANK_ERROR];
     }
 
     public function testImportExportProfileSingleCreateMissingRequired(): void
@@ -385,7 +467,7 @@ class ImportExportProfileRepositoryTest extends TestCase
     {
         return array_reduce(
             $this->connection->fetchAllAssociative('SELECT * FROM import_export_profile_translation'),
-            static function ($carry, $translationRecord) {
+            static function (array $carry, array $translationRecord) {
                 $carry[$translationRecord['import_export_profile_id']] = $translationRecord;
 
                 return $carry;

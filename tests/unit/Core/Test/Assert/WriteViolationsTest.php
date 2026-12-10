@@ -25,7 +25,6 @@ use Symfony\Component\Validator\ConstraintViolationList;
 #[CoversClass(WriteViolations::class)]
 class WriteViolationsTest extends TestCase
 {
-    #[TestDox('A write that throws nothing is accepted')]
     public function testAWriteThatThrowsNothingIsAccepted(): void
     {
         WriteViolations::assertAccepted(static function (): void {});
@@ -40,13 +39,11 @@ class WriteViolationsTest extends TestCase
         WriteViolations::assertAccepted(static fn () => throw $rejection);
     }
 
-    #[TestDox('A rejected write has the codes of all its violations in order')]
     public function testARejectedWriteHasTheCodesOfAllItsViolationsInOrder(): void
     {
         WriteViolations::assertRejected(['A', 'B', 'C'], fn () => throw $this->rejection(['A', 'B'], ['C']));
     }
 
-    #[TestDox('A bare constraint violation exception has the codes of its violations')]
     public function testABareConstraintViolationExceptionHasTheCodesOfItsViolations(): void
     {
         WriteViolations::assertRejected(['A', 'B'], static fn () => throw self::violationException('', '/value', 'A', 'B'));
@@ -61,7 +58,6 @@ class WriteViolationsTest extends TestCase
         WriteViolations::assertRejected(['B'], static fn () => throw $rejection);
     }
 
-    #[TestDox('An accepted write fails the rejected assertion')]
     public function testAnAcceptedWriteFailsTheRejectedAssertion(): void
     {
         $this->expectExceptionObject(new AssertionFailedError('Expected the write to be rejected'));
@@ -69,7 +65,6 @@ class WriteViolationsTest extends TestCase
         WriteViolations::assertRejected(['A'], static function (): void {});
     }
 
-    #[TestDox('A write rejected with an exception that has no error code fails the rejected assertion')]
     public function testAWriteRejectedWithAnExceptionWithoutErrorCodeFailsTheRejectedAssertion(): void
     {
         $this->expectException(ExpectationFailedException::class);
@@ -106,7 +101,6 @@ class WriteViolationsTest extends TestCase
         ], static fn () => throw $rejection);
     }
 
-    #[TestDox('A rejected write has its codes at the pointer of the record and the field')]
     public function testARejectedWriteHasItsCodesAtThePointerOfTheRecordAndTheField(): void
     {
         $rejection = (new WriteException())
@@ -122,13 +116,11 @@ class WriteViolationsTest extends TestCase
         WriteViolations::assertRejectedAt(['/0/value' => ['A', 'B']], fn () => throw $this->rejection(['A', 'B']));
     }
 
-    #[TestDox('A bare constraint violation exception has its codes at the pointer of the field')]
     public function testABareConstraintViolationExceptionHasItsCodesAtThePointerOfTheField(): void
     {
         WriteViolations::assertRejectedAt(['/value' => 'A'], static fn () => throw self::violationException('', '/value', 'A'));
     }
 
-    #[TestDox('A violation without a code takes null')]
     public function testAViolationWithoutACodeTakesNull(): void
     {
         $violations = new ConstraintViolationList([new ConstraintViolation('', null, [], null, '/value', null)]);
@@ -157,7 +149,6 @@ class WriteViolationsTest extends TestCase
         yield 'an additional pointer' => ['expected' => ['/0/value' => ['A', 'B'], '/0/other' => 'C']];
     }
 
-    #[TestDox('An accepted write fails the pointer assertion')]
     public function testAnAcceptedWriteFailsThePointerAssertion(): void
     {
         $this->expectExceptionObject(new AssertionFailedError('Expected the write to be rejected'));

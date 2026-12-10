@@ -152,6 +152,13 @@
         line-height: var(--font-line-height-xs);
     }
 
+    &__technical-name {
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        line-height: var(--font-line-height-2xs);
+    }
+
+    &__deprecated-badge,
     &__dep-badge,
     &__requires-badge {
         margin-left: var(--scale-size-6);

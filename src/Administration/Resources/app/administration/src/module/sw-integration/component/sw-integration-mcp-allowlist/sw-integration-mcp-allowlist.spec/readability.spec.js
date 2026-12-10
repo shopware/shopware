@@ -1,0 +1,259 @@
+/**
+ * @sw-package fundamentals@framework
+ */
+import { mount, flushPromises } from '@vue/test-utils';
+import 'src/module/sw-integration/component/sw-integration-mcp-allowlist';
+
+const entityUpsert = {
+    name: 'shopware-entity-upsert',
+    title: 'Entity Upsert',
+    group: 'entity',
+    dependencies: [],
+    requiredPrivileges: { static: [], entityParam: 'entity', operations: ['create', 'update'] },
+};
+
+const entityDelete = {
+    name: 'shopware-entity-delete',
+    group: 'entity',
+    dependencies: [],
+    requiredPrivileges: null,
+};
+
+const mediaUpload = {
+    name: 'shopware-media-upload',
+    title: 'Media Upload',
+    group: 'media',
+    dependencies: [],
+    requiredPrivileges: null,
+};
+
+const mcpToolService = {
+    getCapabilities: jest.fn(),
+};
+
+async function createWrapper({ tools = [], resources = [], prompts = [], props = {} } = {}) {
+    mcpToolService.getCapabilities.mockResolvedValue({ tools, resources, prompts });
+
+    const wrapper = mount(await wrapTestComponent('sw-integration-mcp-allowlist', { sync: true }), {
+        global: {
+            provide: {
+                mcpToolService,
+                acl: { can: () => true },
+            },
+            mocks: {
+                $t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key),
+            },
+            directives: {
+                tooltip: {
+                    beforeMount(el, binding) {
+                        el.dataset.tooltip = binding.value?.message ?? '';
+                        el.dataset.tooltipDisabled = String(!!binding.value?.disabled);
+                    },
+                },
+            },
+            stubs: {
+                'mt-banner': { template: '<div class="mt-banner-stub"><slot /></div>' },
+                'mt-badge': {
+                    props: ['variant'],
+                    template: '<span class="mt-badge-stub" :data-variant="variant"><slot /></span>',
+                },
+                'mt-switch': true,
+                'mt-icon': true,
+                'mt-link': true,
+                'mt-checkbox': true,
+                'mt-empty-state': true,
+            },
+        },
+        props: {
+            allowlist: { tools: [], resources: [], prompts: [] },
+            disabled: false,
+            isAdmin: false,
+            unrestrictedWhenUnset: false,
+            grantedPrivileges: [],
+            ...props,
+        },
+    });
+    await flushPromises();
+
+    return wrapper;
+}
+
+async function expandTools(wrapper) {
+    await wrapper.find('.sw-integration-mcp-allowlist__type-header').trigger('click');
+}
+
+function toolLabels(wrapper) {
+    return wrapper.findAll('mt-checkbox-stub[label]').map((checkbox) => checkbox.attributes('label'));
+}
+
+function privilegeChip(wrapper, text) {
+    return wrapper.findAll('.mt-badge-stub').find((badge) => badge.text() === text);
+}
+
+describe('sw-integration-mcp-allowlist readability', () => {
+    beforeEach(() => {
+        Shopware.Store.get('session').currentLocale = 'en-GB';
+    });
+
+    it('labels a tool with its title and shows the technical name next to it', async () => {
+        const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete] });
+        await expandTools(wrapper);
+
+        expect(toolLabels(wrapper)).toStrictEqual([
+            'Entity Upsert',
+            'shopware-entity-delete',
+        ]);
+
+        const technicalNames = wrapper.findAll('.sw-integration-mcp-allowlist__technical-name');
+        expect(technicalNames).toHaveLength(1);
+        expect(technicalNames[0].text()).toBe('shopware-entity-upsert');
+    });
+
+    it('renders a header for every group when a type has several groups, also for a single-tool group', async () => {
+        const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete, mediaUpload] });
+        await expandTools(wrapper);
+
+        const headers = wrapper.findAll('.sw-integration-mcp-allowlist__group-header');
+        expect(headers.map((header) => header.find('.sw-integration-mcp-allowlist__group-label').text())).toStrictEqual([
+            'Entity',
+            'Media',
+        ]);
+        // Groups start collapsed, so the single-tool group no longer looks like part of the group above it.
+        expect(toolLabels(wrapper)).toStrictEqual([]);
+
+        await headers[1].trigger('click');
+
+        expect(toolLabels(wrapper)).toStrictEqual(['Media Upload']);
+    });
+
+    it('renders no group header when a type has a single group', async () => {
+        const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete] });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__group-header').exists()).toBe(false);
+        expect(toolLabels(wrapper)).toHaveLength(2);
+    });
+
+    it('shows a deprecated badge that names the replacement by its title', async () => {
+        const wrapper = await createWrapper({
+            tools: [
+                {
+                    name: 'shopware-order-state',
+                    title: 'Order State',
+                    group: 'state',
+                    dependencies: [],
+                    deprecated: true,
+                    replacedBy: 'shopware-state-transition',
+                },
+                {
+                    name: 'shopware-state-transition',
+                    title: 'State Transition',
+                    group: 'state',
+                    dependencies: [],
+                    deprecated: false,
+                    replacedBy: null,
+                },
+                {
+                    name: 'swag-legacy-export',
+                    group: 'state',
+                    dependencies: [],
+                    deprecated: true,
+                    replacedBy: null,
+                },
+            ],
+        });
+        await expandTools(wrapper);
+
+        const badges = wrapper.findAll('.sw-integration-mcp-allowlist__deprecated-badge');
+        expect(badges).toHaveLength(2);
+        expect(badges[0].text()).toBe('sw-integration.mcp.deprecatedLabel');
+        expect(badges[0].attributes('data-tooltip')).toBe(
+            'sw-integration.mcp.deprecatedReplacedByTooltip {"tool":"State Transition"}',
+        );
+        expect(badges[1].attributes('data-tooltip')).toBe('sw-integration.mcp.deprecatedTooltip');
+    });
+
+    it('warns about a per-entity tool when the role grants an operation on no entity at all', async () => {
+        const wrapper = await createWrapper({
+            // the unselected second tool keeps the selection partial, so the tool list is shown
+            tools: [entityUpsert, entityDelete],
+            props: {
+                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
+                grantedPrivileges: [
+                    'product:read',
+                    'product:create',
+                ],
+            },
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').text()).toContain(
+            'sw-integration.mcp.coverageWarning {"count":1}',
+        );
+        expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
+            'sw-integration.mcp.missingPrivilegesList {"privileges":"<entity>:update"}',
+        );
+        expect(privilegeChip(wrapper, '<entity>:update').attributes('data-variant')).toBe('critical');
+        expect(privilegeChip(wrapper, '<entity>:create').attributes('data-variant')).toBe('neutral');
+    });
+
+    it('says that the privilege depends on the entity when some entity grants the operation', async () => {
+        const wrapper = await createWrapper({
+            // the unselected second tool keeps the selection partial, so the tool list is shown
+            tools: [entityUpsert, entityDelete],
+            props: {
+                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
+                // a dot-format role from the General tab counts like the colon format
+                grantedPrivileges: [
+                    'category:create',
+                    'product.editor',
+                ],
+            },
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').exists()).toBe(false);
+
+        const chip = privilegeChip(wrapper, '<entity>:update');
+        expect(chip.attributes('data-variant')).toBe('neutral');
+        expect(chip.attributes('data-tooltip')).toBe('sw-integration.mcp.entityPrivilegeHint');
+        expect(chip.attributes('data-tooltip-disabled')).toBe('false');
+    });
+
+    it('keeps checking static privileges next to the per-entity ones', async () => {
+        const wrapper = await createWrapper({
+            tools: [
+                {
+                    ...entityUpsert,
+                    requiredPrivileges: { static: ['system_config:read'], entityParam: 'entity', operations: ['update'] },
+                },
+                entityDelete,
+            ],
+            props: {
+                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
+                grantedPrivileges: ['product:update'],
+            },
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
+            'sw-integration.mcp.missingPrivilegesList {"privileges":"system_config:read"}',
+        );
+        expect(privilegeChip(wrapper, 'system_config:read').attributes('data-tooltip-disabled')).toBe('true');
+    });
+
+    it('joins denied capability types in the admin locale', async () => {
+        Shopware.Store.get('session').currentLocale = 'de-DE';
+
+        const wrapper = await createWrapper({
+            tools: [entityUpsert],
+            resources: [{ uri: 'shopware://entities', name: 'entities', description: null, mimeType: null }],
+            prompts: [{ name: 'shopware-context', title: null, description: null }],
+            props: { allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] } },
+        });
+
+        expect(wrapper.text()).toContain(
+            'sw-integration.mcp.deniedTypeWarning {"types":"sw-integration.mcp.resourcesSection und sw-integration.mcp.promptsSection"}',
+        );
+    });
+});

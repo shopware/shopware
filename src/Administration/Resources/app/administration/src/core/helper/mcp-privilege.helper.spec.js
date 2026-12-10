@@ -1,7 +1,12 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { colonToDot, isPrivilegeGranted, computePrivilegeChips } from 'src/core/helper/mcp-privilege.helper';
+import {
+    colonToDot,
+    isPrivilegeGranted,
+    isOperationGrantedForAnyEntity,
+    computePrivilegeChips,
+} from 'src/core/helper/mcp-privilege.helper';
 
 describe('colonToDot', () => {
     it('converts read → viewer', () => {
@@ -68,6 +73,28 @@ describe('isPrivilegeGranted', () => {
     it('returns false for nullish chips instead of throwing', () => {
         expect(isPrivilegeGranted(undefined, ['product.viewer'])).toBe(false);
         expect(isPrivilegeGranted(null, ['product.viewer'])).toBe(false);
+    });
+});
+
+describe('isOperationGrantedForAnyEntity', () => {
+    it('returns true when any entity grants the operation in colon format', () => {
+        expect(isOperationGrantedForAnyEntity('update', ['product:read', 'order:update'])).toBe(true);
+    });
+
+    it('returns true when any entity grants the operation through a dot-format role', () => {
+        expect(isOperationGrantedForAnyEntity('update', ['product.editor'])).toBe(true);
+        expect(isOperationGrantedForAnyEntity('delete', ['customer.deleter'])).toBe(true);
+    });
+
+    it('returns false when no entity grants the operation', () => {
+        expect(isOperationGrantedForAnyEntity('update', ['product:read', 'product.viewer', 'order:create'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', [])).toBe(false);
+    });
+
+    it('returns false for an empty or nullish operation and ignores nullish privileges', () => {
+        expect(isOperationGrantedForAnyEntity('', ['product:update'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity(undefined, ['product:update'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', [null, undefined])).toBe(false);
     });
 });
 

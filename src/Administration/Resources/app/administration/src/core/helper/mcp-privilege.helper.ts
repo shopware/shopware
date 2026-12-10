@@ -30,6 +30,22 @@ export function isPrivilegeGranted(chip: string, grantedPrivileges: string[]): b
     return !!operationToRole[operation] && grantedPrivileges.includes(`${entity}.${operationToRole[operation]}`);
 }
 
+/**
+ * Returns true when the privilege list grants the operation (e.g. "update") on at least one entity,
+ * in colon format ("product:update") or as a dot-format role ("product.editor").
+ */
+// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- internal helper of the MCP allowlist, like its siblings
+export function isOperationGrantedForAnyEntity(operation: string, grantedPrivileges: string[]): boolean {
+    if (typeof operation !== 'string' || operation === '') return false;
+    const role = operationToRole[operation];
+
+    return grantedPrivileges.some((granted) => {
+        if (typeof granted !== 'string') return false;
+        if (granted.endsWith(`:${operation}`)) return true;
+        return !!role && granted.endsWith(`.${role}`);
+    });
+}
+
 interface RequiredPrivileges {
     static?: string[];
     entityParam?: string | null;

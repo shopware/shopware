@@ -1,7 +1,11 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { computePrivilegeChips, isPrivilegeGranted } from 'src/core/helper/mcp-privilege.helper';
+import {
+    computePrivilegeChips,
+    isOperationGrantedForAnyEntity,
+    isPrivilegeGranted,
+} from 'src/core/helper/mcp-privilege.helper';
 import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
 import template from './sw-integration-mcp-allowlist.html.twig';
 import './sw-integration-mcp-allowlist.scss';
@@ -185,9 +189,9 @@ export default {
 
         deniedTypesLabel() {
             const labels = this.deniedTypes.map((t) => this.$t(`sw-integration.mcp.${t}Section`));
-            if (labels.length === 0) return '';
-            if (labels.length === 1) return labels[0];
-            return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+            const locale = Shopware.Store.get('session').currentLocale || 'en-GB';
+
+            return new Intl.ListFormat(locale, { type: 'conjunction' }).format(labels);
         },
 
         missingCapabilitySuggestions() {
@@ -424,22 +428,72 @@ export default {
         },
 
         privilegeChipClass(chip) {
-            if (this.isAdmin || this.grantedPrivileges.length === 0 || typeof chip !== 'string' || chip.startsWith('<')) {
+            if (this.isAdmin || this.grantedPrivileges.length === 0 || typeof chip !== 'string') {
                 return 'neutral';
             }
 
+            if (this.isEntityPrivilegeChip(chip)) {
+                // Which entity is needed is only known when the tool is called; flag it only when no entity would do.
+                return isOperationGrantedForAnyEntity(this.chipOperation(chip), this.grantedPrivileges)
+                    ? 'neutral'
+                    : 'critical';
+            }
+
             return isPrivilegeGranted(chip, this.grantedPrivileges) ? 'positive' : 'critical';
+        },
+
+        /** Chips such as `<entity>:update` stand for an operation on the entity the tool is called with. */
+        isEntityPrivilegeChip(chip) {
+            return typeof chip === 'string' && chip.startsWith('<');
+        },
+
+        chipOperation(chip) {
+            return chip.slice(chip.lastIndexOf(':') + 1);
         },
 
         privilegeChips(tool) {
             return computePrivilegeChips(tool.requiredPrivileges);
         },
 
+        /**
+         * Static privileges the role lacks, plus `<entity>:<operation>` for every operation the role
+         * grants on no entity at all: such a tool cannot succeed whatever entity it is called with.
+         */
         missingPrivilegesForTool(toolName) {
             const tool = this.availableTools.find((t) => t.name === toolName);
             const reqs = tool?.requiredPrivileges;
-            if (!reqs?.static?.length) return [];
-            return reqs.static.filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
+            if (!reqs) return [];
+
+            const missingStatic = (reqs.static ?? []).filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
+            if (!reqs.entityParam) return missingStatic;
+
+            const missingEntity = (reqs.operations ?? [])
+                .filter((operation) => !isOperationGrantedForAnyEntity(operation, this.grantedPrivileges))
+                .map((operation) => `<${reqs.entityParam}>:${operation}`);
+
+            return [
+                ...missingStatic,
+                ...missingEntity,
+            ];
+        },
+
+        itemLabel(item) {
+            return item.title || item.name;
+        },
+
+        /** The technical name, shown next to the label only when the label is a different title. */
+        itemTechnicalName(item) {
+            return item.title && item.title !== item.name ? item.name : null;
+        },
+
+        deprecationTooltip(tool) {
+            if (!tool.replacedBy) return this.$t('sw-integration.mcp.deprecatedTooltip');
+
+            const replacement = this.availableTools.find((t) => t.name === tool.replacedBy);
+
+            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', {
+                tool: replacement ? this.itemLabel(replacement) : tool.replacedBy,
+            });
         },
 
         itemKey(type, item) {
@@ -573,10 +627,8 @@ export default {
         isFlatType(type) {
             const config = this.typeConfigs.find((c) => c.key === type);
             if (!config) return false;
-            const groupKeys = Object.keys(config.groups);
-            if (groupKeys.length === 0) return false;
-            // Single group, or every group has exactly one item
-            return groupKeys.length === 1 || groupKeys.every((g) => (config.groups[g]?.length ?? 0) === 1);
+            // A type with more than one group shows a header per group, even for a group with a single item.
+            return Object.keys(config.groups).length === 1;
         },
 
         flatTypeFirstGroupKey(type) {

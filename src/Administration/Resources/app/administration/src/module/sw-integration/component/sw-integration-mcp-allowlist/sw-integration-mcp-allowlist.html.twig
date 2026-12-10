@@ -164,7 +164,7 @@
                         class="sw-integration-mcp-allowlist__group"
                     >
                         <div
-                            v-if="items.length > 1 && Object.keys(typeConfig.groups).length > 1"
+                            v-if="Object.keys(typeConfig.groups).length > 1"
                             class="sw-integration-mcp-allowlist__group-header"
                             @click="toggleGroup(typeConfig.key, group)"
                         >
@@ -195,23 +195,100 @@
                             />
                         </div>
 
-                        <template v-if="items.length === 1 || Object.keys(typeConfig.groups).length === 1 || isGroupExpanded(typeConfig.key, group)">
-                            <div class="sw-integration-mcp-allowlist__tools">
-                                <div
-                                    v-for="item in items"
-                                    :key="itemKey(typeConfig.key, item)"
-                                    class="sw-integration-mcp-allowlist__tool"
-                                    :class="{ 'is--disabled': disabled, 'has--description': !!item.description }"
-                                >
-                                    <template v-if="!item.description">
+                        <div
+                            v-if="Object.keys(typeConfig.groups).length === 1 || isGroupExpanded(typeConfig.key, group)"
+                            class="sw-integration-mcp-allowlist__tools"
+                        >
+                            <div
+                                v-for="item in items"
+                                :key="itemKey(typeConfig.key, item)"
+                                class="sw-integration-mcp-allowlist__tool"
+                                :class="{ 'is--disabled': disabled, 'has--description': !!item.description }"
+                            >
+                                <template v-if="!item.description">
+                                    <mt-checkbox
+                                        :disabled="disabled || typeAllEnabled(typeConfig.key)"
+                                        :checked="isItemSelectedForGroup(typeConfig.key, item)"
+                                        :label="itemLabel(item)"
+                                        @update:checked="onToggleItem(typeConfig.key, item, $event)"
+                                    />
+
+                                    <span
+                                        v-if="itemTechnicalName(item)"
+                                        class="sw-integration-mcp-allowlist__technical-name"
+                                    >
+                                        {{ itemTechnicalName(item) }}
+                                    </span>
+
+                                    <template v-if="typeConfig.key === 'tools'">
+                                        <mt-badge
+                                            v-if="item.deprecated"
+                                            v-tooltip="{ message: deprecationTooltip(item), showDelay: 200 }"
+                                            variant="attention"
+                                            class="sw-integration-mcp-allowlist__deprecated-badge"
+                                        >
+                                            {{ $t('sw-integration.mcp.deprecatedLabel') }}
+                                        </mt-badge>
+
+                                        <mt-badge
+                                            v-if="item.dependencies?.length > 0"
+                                            v-tooltip="{ message: $t('sw-integration.mcp.requiresTooltip', { deps: item.dependencies.join(', ') }), showDelay: 200 }"
+                                            variant="info"
+                                            class="sw-integration-mcp-allowlist__requires-badge"
+                                        >
+                                            {{ $t('sw-integration.mcp.requiresLabel') }}
+                                        </mt-badge>
+
+                                        <mt-badge
+                                            v-if="isDependency(item.name)"
+                                            v-tooltip="{ message: $t('sw-integration.mcp.dependencyOf'), showDelay: 200 }"
+                                            variant="neutral"
+                                            class="sw-integration-mcp-allowlist__dep-badge"
+                                        >
+                                            {{ $t('sw-integration.mcp.dep') }}
+                                        </mt-badge>
+
+                                        <mt-badge
+                                            v-for="chip in privilegeChips(item)"
+                                            :key="chip"
+                                            v-tooltip="{ message: $t('sw-integration.mcp.entityPrivilegeHint'), disabled: !isEntityPrivilegeChip(chip), showDelay: 200 }"
+                                            :variant="privilegeChipClass(chip)"
+                                        >
+                                            {{ chip }}
+                                        </mt-badge>
+                                    </template>
+                                </template>
+
+                                <template v-else>
+                                    <div
+                                        class="sw-integration-mcp-allowlist__item-header"
+                                        @click="toggleItem(typeConfig.key, item)"
+                                    >
                                         <mt-checkbox
                                             :disabled="disabled || typeAllEnabled(typeConfig.key)"
                                             :checked="isItemSelectedForGroup(typeConfig.key, item)"
-                                            :label="item.name"
+                                            :label="itemLabel(item)"
                                             @update:checked="onToggleItem(typeConfig.key, item, $event)"
+                                            @click.stop
                                         />
 
+                                        <span
+                                            v-if="itemTechnicalName(item)"
+                                            class="sw-integration-mcp-allowlist__technical-name"
+                                        >
+                                            {{ itemTechnicalName(item) }}
+                                        </span>
+
                                         <template v-if="typeConfig.key === 'tools'">
+                                            <mt-badge
+                                                v-if="item.deprecated"
+                                                v-tooltip="{ message: deprecationTooltip(item), showDelay: 200 }"
+                                                variant="attention"
+                                                class="sw-integration-mcp-allowlist__deprecated-badge"
+                                            >
+                                                {{ $t('sw-integration.mcp.deprecatedLabel') }}
+                                            </mt-badge>
+
                                             <mt-badge
                                                 v-if="item.dependencies?.length > 0"
                                                 v-tooltip="{ message: $t('sw-integration.mcp.requiresTooltip', { deps: item.dependencies.join(', ') }), showDelay: 200 }"
@@ -230,109 +307,67 @@
                                                 {{ $t('sw-integration.mcp.dep') }}
                                             </mt-badge>
 
-                                            <mt-badge
-                                                v-for="chip in privilegeChips(item)"
-                                                :key="chip"
-                                                :variant="privilegeChipClass(chip)"
-                                            >
-                                                {{ chip }}
-                                            </mt-badge>
-                                        </template>
-                                    </template>
-
-                                    <template v-else>
-                                        <div
-                                            class="sw-integration-mcp-allowlist__item-header"
-                                            @click="toggleItem(typeConfig.key, item)"
-                                        >
-                                            <mt-checkbox
-                                                :disabled="disabled || typeAllEnabled(typeConfig.key)"
-                                                :checked="isItemSelectedForGroup(typeConfig.key, item)"
-                                                :label="item.name"
-                                                @update:checked="onToggleItem(typeConfig.key, item, $event)"
-                                                @click.stop
-                                            />
-
-                                            <template v-if="typeConfig.key === 'tools'">
-                                                <mt-badge
-                                                    v-if="item.dependencies?.length > 0"
-                                                    v-tooltip="{ message: $t('sw-integration.mcp.requiresTooltip', { deps: item.dependencies.join(', ') }), showDelay: 200 }"
-                                                    variant="info"
-                                                    class="sw-integration-mcp-allowlist__requires-badge"
-                                                >
-                                                    {{ $t('sw-integration.mcp.requiresLabel') }}
-                                                </mt-badge>
-
-                                                <mt-badge
-                                                    v-if="isDependency(item.name)"
-                                                    v-tooltip="{ message: $t('sw-integration.mcp.dependencyOf'), showDelay: 200 }"
-                                                    variant="neutral"
-                                                    class="sw-integration-mcp-allowlist__dep-badge"
-                                                >
-                                                    {{ $t('sw-integration.mcp.dep') }}
-                                                </mt-badge>
-
-                                                <mt-icon
-                                                    v-if="uncoveredTools.some((t) => t.name === item.name)"
-                                                    v-tooltip="{ message: $t('sw-integration.mcp.missingPrivilegesTooltip', { privileges: missingPrivilegesForTool(item.name).join(', ') }), showDelay: 0 }"
-                                                    name="regular-exclamation-triangle"
-                                                    size="14px"
-                                                    class="sw-integration-mcp-allowlist__missing-privileges-icon"
-                                                />
-                                            </template>
-
                                             <mt-icon
-                                                :name="isItemExpanded(typeConfig.key, item) ? 'regular-chevron-up-xs' : 'regular-chevron-down-xs'"
-                                                size="10px"
-                                                class="sw-integration-mcp-allowlist__tool-chevron"
+                                                v-if="uncoveredTools.some((t) => t.name === item.name)"
+                                                v-tooltip="{ message: $t('sw-integration.mcp.missingPrivilegesTooltip', { privileges: missingPrivilegesForTool(item.name).join(', ') }), showDelay: 0 }"
+                                                name="regular-exclamation-triangle"
+                                                size="14px"
+                                                class="sw-integration-mcp-allowlist__missing-privileges-icon"
                                             />
-                                        </div>
+                                        </template>
 
-                                        <div
-                                            v-if="isItemExpanded(typeConfig.key, item)"
-                                            class="sw-integration-mcp-allowlist__item-content"
-                                        >
-                                            <p class="sw-integration-mcp-allowlist__tool-description">
-                                                {{ item.description }}
+                                        <mt-icon
+                                            :name="isItemExpanded(typeConfig.key, item) ? 'regular-chevron-up-xs' : 'regular-chevron-down-xs'"
+                                            size="10px"
+                                            class="sw-integration-mcp-allowlist__tool-chevron"
+                                        />
+                                    </div>
+
+                                    <div
+                                        v-if="isItemExpanded(typeConfig.key, item)"
+                                        class="sw-integration-mcp-allowlist__item-content"
+                                    >
+                                        <p class="sw-integration-mcp-allowlist__tool-description">
+                                            {{ item.description }}
+                                        </p>
+
+                                        <template v-if="typeConfig.key === 'tools'">
+                                            <div
+                                                v-if="privilegeChips(item).length > 0"
+                                                class="sw-integration-mcp-allowlist__privilege-list"
+                                            >
+                                                <span class="sw-integration-mcp-allowlist__privilege-label">
+                                                    {{ $t('sw-integration.mcp.privilegesLabel') }}
+                                                </span>
+
+                                                <mt-badge
+                                                    v-for="chip in privilegeChips(item)"
+                                                    :key="chip"
+                                                    v-tooltip="{ message: $t('sw-integration.mcp.entityPrivilegeHint'), disabled: !isEntityPrivilegeChip(chip), showDelay: 200 }"
+                                                    :variant="privilegeChipClass(chip)"
+                                                >
+                                                    {{ chip }}
+                                                </mt-badge>
+                                            </div>
+
+                                            <p
+                                                v-if="missingDependencies(item).length > 0"
+                                                class="sw-integration-mcp-allowlist__tool-warning"
+                                            >
+                                                <mt-icon
+                                                    name="regular-exclamation-triangle"
+                                                    size="12px"
+                                                />
+
+                                                <span>
+                                                    {{ $t('sw-integration.mcp.missingDeps', { deps: missingDependencies(item).join(', ') }) }}
+                                                </span>
                                             </p>
-
-                                            <template v-if="typeConfig.key === 'tools'">
-                                                <div
-                                                    v-if="privilegeChips(item).length > 0"
-                                                    class="sw-integration-mcp-allowlist__privilege-list"
-                                                >
-                                                    <span class="sw-integration-mcp-allowlist__privilege-label">
-                                                        {{ $t('sw-integration.mcp.privilegesLabel') }}
-                                                    </span>
-
-                                                    <mt-badge
-                                                        v-for="chip in privilegeChips(item)"
-                                                        :key="chip"
-                                                        :variant="privilegeChipClass(chip)"
-                                                    >
-                                                        {{ chip }}
-                                                    </mt-badge>
-                                                </div>
-
-                                                <p
-                                                    v-if="missingDependencies(item).length > 0"
-                                                    class="sw-integration-mcp-allowlist__tool-warning"
-                                                >
-                                                    <mt-icon
-                                                        name="regular-exclamation-triangle"
-                                                        size="12px"
-                                                    />
-
-                                                    <span>
-                                                        {{ $t('sw-integration.mcp.missingDeps', { deps: missingDependencies(item).join(', ') }) }}
-                                                    </span>
-                                                </p>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </div>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
-                        </template>
+                        </div>
                     </div>
                 </template>
             </div>

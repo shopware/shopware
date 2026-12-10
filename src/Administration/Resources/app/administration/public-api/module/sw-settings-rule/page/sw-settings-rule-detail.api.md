@@ -97,4 +97,9 @@ blocks
         sw_settings_rule_detail_tab_items  [until v6.8.0] [private]
       sw_settings_rule_detail_tabs_discard_changes_modal  [private]
     sw_settings_rule_detail_header  [private]
+
+position-ids
+  sw-settings-rule-detail  tabs  host=sw-tabs>mt-tabs  block=sw_settings_rule_detail_tabs  [until v6.8.0] [public]
+  sw-settings-rule-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_rule_detail_tabs  [until v6.8.0] [public]
+  sw-settings-rule-detail  tabs  host=mt-tabs  block=sw_settings_rule_detail_mt_tabs  [from v6.8.0] [public]
 ```

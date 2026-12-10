@@ -9,6 +9,7 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -176,6 +177,74 @@ class CreditNoteRendererTest extends TestCase
                 $creditItemId1,
             ],
             'expectedCreditItemsCount' => 1,
+        ];
+    }
+
+    /**
+     * @param array<string, string|array<string, string>> $operationConfig
+     */
+    #[DataProvider('documentNumberDataProvider')]
+    #[TestDox('The credit note $_dataName')]
+    public function testRenderResolvesTheDocumentNumbers(array $operationConfig, string $expectedNumber): void
+    {
+        $context = Context::createDefaultContext();
+        $order = $this->addCreditItemsToOrder($this->createOrder(), ['01995c65601a705fbf9309e7554fdc95']);
+        $orderId = $order->getId();
+        $invoiceId = Uuid::randomHex();
+
+        $renderer = $this->createCreditNoteRenderer(
+            new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$order]), null, new Criteria(), $context),
+            [[
+                'id' => $invoiceId,
+                'orderId' => $orderId,
+                'orderVersionId' => Uuid::randomHex(),
+                'versionId' => Uuid::randomHex(),
+                'deepLinkCode' => 'deep-link-code',
+                'config' => '{"documentNumber": "INVOICE-1"}',
+                'documentNumber' => 'INVOICE-1',
+            ]],
+            [],
+            [],
+            generatedNumber: '1000',
+        );
+
+        $operation = new DocumentGenerateOperation(
+            $orderId,
+            HtmlRenderer::FILE_EXTENSION,
+            [...$operationConfig, 'filenamePrefix' => 'credit_note_'],
+            $invoiceId
+        );
+
+        $result = $renderer->render([$orderId => $operation], $context, new DocumentRendererConfig());
+
+        static::assertCount(0, $result->getErrors());
+        static::assertArrayHasKey($orderId, $result->getSuccess());
+        $rendered = $result->getSuccess()[$orderId];
+
+        static::assertSame($expectedNumber, $rendered->getNumber());
+        static::assertSame('credit_note_' . $expectedNumber, $rendered->getName());
+        static::assertSame($expectedNumber, $rendered->getConfig()['documentNumber']);
+        static::assertEquals(
+            ['creditNoteNumber' => $expectedNumber, 'invoiceNumber' => 'INVOICE-1'],
+            $rendered->getConfig()['custom'],
+        );
+    }
+
+    public static function documentNumberDataProvider(): \Generator
+    {
+        yield 'uses the document number of the operation' => [
+            'operationConfig' => ['documentNumber' => 'CREDIT_NOTE_9999'],
+            'expectedNumber' => 'CREDIT_NOTE_9999',
+        ];
+
+        yield 'takes its number from the number range without a document number' => [
+            'operationConfig' => [],
+            'expectedNumber' => '1000',
+        ];
+
+        yield 'refers to the number of the referenced invoice, not to a custom invoice number' => [
+            'operationConfig' => ['custom' => ['invoiceNumber' => 'INVOICE_9999']],
+            'expectedNumber' => '1000',
         ];
     }
 
@@ -416,7 +485,8 @@ class CreditNoteRendererTest extends TestCase
         EntitySearchResult $orderSearchResult,
         array $invoiceData,
         array $invoiceCreditIds,
-        array $creditNoteCreditIds
+        array $creditNoteCreditIds,
+        string $generatedNumber = '',
     ): CreditNoteRenderer {
         $orderRepository = static::createStub(EntityRepository::class);
         $orderRepository->method('search')->willReturn($orderSearchResult);
@@ -462,6 +532,9 @@ class CreditNoteRendererTest extends TestCase
                 return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
             });
 
+        $numberRangeValueGenerator = static::createStub(NumberRangeValueGeneratorInterface::class);
+        $numberRangeValueGenerator->method('getValue')->willReturn($generatedNumber);
+
         return new CreditNoteRenderer(
             $orderRepository,
             new DocumentConfigLoader(
@@ -471,7 +544,7 @@ class CreditNoteRendererTest extends TestCase
                 static::createStub(EntityRepository::class)
             ),
             static::createStub(EventDispatcherInterface::class),
-            static::createStub(NumberRangeValueGeneratorInterface::class),
+            $numberRangeValueGenerator,
             $referenceInvoiceLoader,
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),

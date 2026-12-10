@@ -79,7 +79,8 @@ class BundleHierarchyBuilder implements TemplateNamespaceHierarchyBuilderInterfa
             'SELECT `app`.`name`, `app`.`version`, `app`.`template_load_priority`
              FROM `app`
              INNER JOIN `app_template` ON `app_template`.`app_id` = `app`.`id`
-             WHERE `app`.`active` = 1 AND `app_template`.`active` = 1'
+             WHERE `app`.`active` = 1 AND `app_template`.`active` = 1
+             ORDER BY `app`.`name`'
         );
     }
 }

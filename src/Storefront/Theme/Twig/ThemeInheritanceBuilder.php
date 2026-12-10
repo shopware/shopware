@@ -20,14 +20,19 @@ class ThemeInheritanceBuilder implements ThemeInheritanceBuilderInterface
     /**
      * {@inheritdoc}
      *
-     * @param array<string, int> $bundles Bundle names mapped to their priority values (lower = higher priority)
+     * @template TValue of int|string
+     *
+     * @param array<string, TValue> $bundles Bundle names mapped to their priority, apps mapped to their version
      * @param array<string, bool> $themes Active theme names mapped to their activation status
      *
-     * @return array<string, int> Reordered bundles maintaining original priority values
+     * @return array<string, TValue> Reordered bundles maintaining original values
      */
     public function build(array $bundles, array $themes): array
     {
-        arsort($bundles);
+        // WHY: app values are versions and must not decide the order. All apps share one rank, which keeps the
+        // `template_load_priority` order they arrive in, above plugins with a priority of 0 or lower.
+        $sorted = $bundles;
+        uasort($sorted, static fn (int|string $a, int|string $b): int => (\is_string($b) ? 0.5 : $b) <=> (\is_string($a) ? 0.5 : $a));
 
         $keys = array_keys($themes);
         $theme = array_shift($keys);
@@ -36,7 +41,7 @@ class ThemeInheritanceBuilder implements ThemeInheritanceBuilderInterface
         // @ prefix indicates placeholder slots
         $inheritance = $this->getThemeInheritance((string) $theme, $themes);
 
-        foreach (array_keys($bundles) as $bundle) {
+        foreach (array_keys($sorted) as $bundle) {
             $key = '@' . $bundle;
 
             if (isset($inheritance[$key])) {

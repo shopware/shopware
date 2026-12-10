@@ -75,4 +75,26 @@ class ThemeInheritanceBuilderTest extends TestCase
             'Storefront' => 0,
         ], $result);
     }
+
+    public function testAppsKeepTheirTemplateLoadPriorityOrderRegardlessOfTheirVersion(): void
+    {
+        // apps arrive sorted by `template_load_priority` and carry their version as value
+        $result = $this->builder->build([
+            'AppWithHighPriority' => '1.0.0',
+            'AppWithDefaultPriority' => '10.0.0',
+            'AppWithLowPriority' => '1.5.0',
+            'Plugin' => 0,
+            'Storefront' => 0,
+        ], [
+            'Storefront' => true,
+        ]);
+
+        static::assertSame([
+            'AppWithHighPriority' => '1.0.0',
+            'AppWithDefaultPriority' => '10.0.0',
+            'AppWithLowPriority' => '1.5.0',
+            'Plugin' => 0,
+            'Storefront' => 0,
+        ], $result);
+    }
 }

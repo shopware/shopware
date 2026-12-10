@@ -24,6 +24,13 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### App templates follow `template-load-priority` instead of the app version
+
+With a storefront theme, apps that override the same template were ordered by comparing their version strings, and `template-load-priority` only applied between apps with identical versions.
+They are now ordered by `template-load-priority` (the lower value wins), apps with the same priority by name.
+Apps rank above plugins with a template priority of 0 or lower and below plugins with a priority of 1 or higher.
+If the order between your apps relied on their version numbers, set `template-load-priority` in the app manifest.
+
 ### Guest customers get their own HTTP cache hash
 
 With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.

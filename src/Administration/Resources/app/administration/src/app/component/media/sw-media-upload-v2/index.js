@@ -182,7 +182,8 @@ export default {
             multiSelect: this.allowMultiSelect,
             inputType: INPUT_TYPE_FILE_UPLOAD,
             preview: null,
-            // File name resolved from the URL of a URL upload, as the `URL` object has no file name of its own.
+            // File name of a URL upload, including the extension entered in the URL form.
+            // Only applies to the `preview` of that upload, a URL passed as `source` is resolved from the URL itself.
             urlUploadFileName: '',
             isDragActive: false,
             defaultFolderId: null,
@@ -212,46 +213,39 @@ export default {
          * The file shown in the preview box: the selected media entity, or the picked file until it is uploaded.
          */
         previewFile() {
-            const previewSource = this.source || this.preview;
-
-            if (Array.isArray(previewSource)) {
-                return previewSource[0] ?? null;
-            }
-
-            return previewSource ?? null;
+            return this.source || this.preview || null;
         },
 
         previewFileName() {
             const file = this.previewFile;
 
-            if (!file || typeof file !== 'object') {
-                return '';
-            }
-
             if (file instanceof URL) {
-                return this.urlUploadFileName;
+                return this.getFileNameByUrl(file);
             }
 
             // A media entity keeps name and extension apart, a browser `File` has only the full name.
-            if (typeof file.fileName === 'string' && file.fileName) {
-                return file.fileExtension ? `${file.fileName}.${file.fileExtension}` : file.fileName;
+            if (file?.fileName) {
+                return this.mediaNameFilter(file, file.fileName);
             }
 
-            return typeof file.name === 'string' ? file.name : '';
+            return file?.name ?? '';
         },
 
         previewMimeType() {
             const file = this.previewFile;
 
-            if (!file || typeof file !== 'object') {
-                return '';
-            }
-
             if (file instanceof URL) {
-                return this.getMimeTypeByFileName(this.urlUploadFileName);
+                return this.fileValidationService.getMimeTypeByFileName(this.previewFileName) ?? '';
             }
 
-            return file.mimeType ?? file.type ?? '';
+            return file?.mimeType ?? file?.type ?? '';
+        },
+
+        /**
+         * Accessible name of the file icon. A picked file has no separate file name text, so the icon carries it.
+         */
+        previewFileLabel() {
+            return this.previewFileName || this.previewMimeType;
         },
 
         /**
@@ -460,20 +454,21 @@ export default {
         },
 
         /**
-         * Looks up the mime type for the extension of a file name, for files that only have a name.
+         * Resolves the file name of a URL. The name stored by a URL upload wins for the preview of that upload,
+         * as it may carry an extension the URL itself does not have.
          */
-        getMimeTypeByFileName(fileName) {
-            const extension = fileName.split('.').pop()?.toLowerCase();
-
-            if (!extension || !fileName.includes('.')) {
-                return '';
+        getFileNameByUrl(url) {
+            if (url === this.preview) {
+                return this.urlUploadFileName;
             }
 
-            const match = Object.entries(this.fileValidationService.extensionByType).find(([, extensions]) =>
-                extensions.includes(extension),
-            );
+            try {
+                const { fileName, extension } = fileReader.getNameAndExtensionFromUrl(url);
 
-            return match ? match[0] : '';
+                return this.mediaNameFilter({ fileName, fileExtension: extension }, fileName);
+            } catch (_error) {
+                return '';
+            }
         },
 
         onRemoveMediaItem() {
@@ -512,7 +507,10 @@ export default {
                 fileInfo.extension = fileExtension;
             }
 
-            this.urlUploadFileName = fileInfo.extension ? `${fileInfo.fileName}.${fileInfo.extension}` : fileInfo.fileName;
+            this.urlUploadFileName = this.mediaNameFilter(
+                { fileName: fileInfo.fileName, fileExtension: fileInfo.extension },
+                fileInfo.fileName,
+            );
 
             const targetEntity = this.getMediaEntityForUpload();
 

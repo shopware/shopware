@@ -11,6 +11,7 @@ type FileValidationService = {
         extensionMimeTypesByExtension?: MimeTypes | null,
     ) => boolean;
     checkByType: (file: File, mimeAccept: string) => boolean;
+    getMimeTypeByFileName: (fileName: string) => string | null;
 };
 
 /**
@@ -104,7 +105,7 @@ export default function fileValidationService(): FileValidationService {
             .split(',')
             .map((extension) => extension.replace(/^\./, '').toLowerCase())
             .filter((extension) => extension.length > 0);
-        const currentFileExtension = getFileExtension(file);
+        const currentFileExtension = getFileExtension(file.name);
 
         if (!currentFileExtension || !acceptedExtensions.includes(currentFileExtension)) {
             return false;
@@ -121,12 +122,31 @@ export default function fileValidationService(): FileValidationService {
         return checkByLegacyMimeTypeMap(file.type, currentFileExtension, mimeOverride);
     }
 
-    function getFileExtension(file: File): string | null {
-        if (!file.name.includes('.')) {
+    function getFileExtension(fileName: string): string | null {
+        if (!fileName.includes('.')) {
             return null;
         }
 
-        return file.name.split('.').at(-1)?.toLowerCase() ?? null;
+        return fileName.split('.').at(-1)?.toLowerCase() ?? null;
+    }
+
+    /**
+     * Looks up the mime type for the extension of a file name, for files that only have a name.
+     * An extension can belong to several mime types, the first one in `extensionByType` wins.
+     *
+     * @example
+     * getMimeTypeByFileName('manual.pdf'); // 'application/pdf'
+     */
+    function getMimeTypeByFileName(fileName: string): string | null {
+        const extension = getFileExtension(fileName);
+
+        if (!extension) {
+            return null;
+        }
+
+        const match = Object.entries(extensionByType).find(([, extensions]) => extensions.includes(extension));
+
+        return match?.[0] ?? null;
     }
 
     function hasExtensionMimeTypeMetadata(mimeTypesByExtension?: MimeTypes | null): mimeTypesByExtension is MimeTypes {
@@ -200,6 +220,7 @@ export default function fileValidationService(): FileValidationService {
         extensionByType,
         checkByExtension,
         checkByType,
+        getMimeTypeByFileName,
     };
 }
 

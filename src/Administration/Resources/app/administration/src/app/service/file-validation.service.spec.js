@@ -3,7 +3,7 @@
  */
 import fileValidationService from './file-validation.service';
 
-const { checkByExtension, checkByType } = fileValidationService();
+const { checkByExtension, checkByType, getMimeTypeByFileName } = fileValidationService();
 
 const fileAcceptString = 'png, doc, txt, pdf';
 
@@ -100,6 +100,28 @@ describe('src/app/service/file-helper.service.ts', () => {
 
         it('should use legacy fallback when no backend metadata is passed', () => {
             expect(checkByExtension({ ...fileMock, name: 'book.epub', type: 'application/epub+zip' }, 'epub')).toBe(false);
+        });
+    });
+
+    describe('mime type by file name', () => {
+        it('should return the mime type for the extension of a file name', () => {
+            expect(getMimeTypeByFileName('manual.pdf')).toBe('application/pdf');
+        });
+
+        it('should use the last extension and ignore its case', () => {
+            expect(getMimeTypeByFileName('holiday.photo.JPG')).toBe('image/jpeg');
+        });
+
+        it('should return the first mime type when an extension belongs to several', () => {
+            expect(getMimeTypeByFileName('trailer.mp4')).toBe('video/mp4');
+        });
+
+        it('should return null for an unknown extension', () => {
+            expect(getMimeTypeByFileName('archive.xyz')).toBeNull();
+        });
+
+        it('should return null for a file name without an extension', () => {
+            expect(getMimeTypeByFileName('download')).toBeNull();
         });
     });
 

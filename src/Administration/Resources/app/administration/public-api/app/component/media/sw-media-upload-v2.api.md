@@ -71,6 +71,7 @@ computed
   mediaRepository: any
   presignedUploadSupported: any
   previewFile: any
+  previewFileLabel: any
   previewFileName: any
   previewMimeType: any
   showFileIcon: any
@@ -85,8 +86,8 @@ methods
   cleanupOrphanedMedia(): any
   createdComponent(): Promise<any>
   getDefaultFolderId(): Promise<any>
+  getFileNameByUrl(url: any): any
   getMediaEntityForUpload(): any
-  getMimeTypeByFileName(fileName: any): any
   getUploadFailureMessage(task: any): any  [deprecated tag:v6.8.0]
   handleFileCheck(files: any): any
   handleMediaServiceUploadEvent(arg0: any): any

@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomField\CustomFieldTypes;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
@@ -66,6 +67,30 @@ class ProductFeatureTemplateTest extends TestCase
         $output = $this->renderFeature(CustomFieldTypes::JSON, ['content' => ['foo' => 'bar']]);
 
         static::assertStringNotContainsString('product-feature-list-item', $output);
+    }
+
+    public function testReleaseDateIsFormattedForTheRequestLocale(): void
+    {
+        $formatter = new \IntlDateFormatter((new Request())->getLocale(), \IntlDateFormatter::SHORT, \IntlDateFormatter::NONE, 'UTC');
+        $expected = $formatter->format(new \DateTimeImmutable('2030-12-31T00:00:00+00:00'));
+        static::assertIsString($expected);
+
+        $context = $this->createSalesChannelContext();
+
+        $output = StorefrontTwigRenderer::render(static::getContainer(), '@Storefront/storefront/component/product/feature/list.html.twig', [
+            'context' => $context,
+            'lineItem' => new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE),
+            'features' => [
+                [
+                    'label' => 'releaseDate',
+                    'value' => '2030-12-31 00:00:00.000',
+                    'type' => ProductFeatureSetDefinition::TYPE_PRODUCT_ATTRIBUTE,
+                ],
+            ],
+        ], $context);
+
+        static::assertStringContainsString($expected, $output);
+        static::assertStringNotContainsString('2030-12-31', $output);
     }
 
     /**

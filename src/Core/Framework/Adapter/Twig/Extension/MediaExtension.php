@@ -24,6 +24,9 @@ class MediaExtension extends AbstractExtension
     {
     }
 
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [

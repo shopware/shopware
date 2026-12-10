@@ -15,6 +15,13 @@ function isString(node) {
 }
 
 /**
+ * Whether the string node is a whole string, and not a fixed part of a template literal with expressions.
+ */
+function isWholeString(node) {
+    return node.type !== 'TemplateElement' || !(node.parent?.expressions?.length > 0);
+}
+
+/**
  * The visitors: `handle(node, value, scope)` gets every string node (`Literal`, `TemplateElement` or `VLiteral`),
  * its value, and `'script'` or `'template'`.
  */
@@ -57,4 +64,5 @@ function defineStringVisitors(context, handle) {
 
 module.exports = {
     defineStringVisitors,
+    isWholeString,
 };

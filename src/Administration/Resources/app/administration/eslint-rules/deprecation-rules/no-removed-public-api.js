@@ -22,13 +22,13 @@ function majorOf(version) {
  * has the name agrees that the major changes it.
  */
 function namedEntries(use, data) {
-    const found = lookUp(use, data).filter(({ element }) => element !== undefined);
+    const { found, byName } = lookUp(use, data);
 
-    if (use.kind !== 'block' || use.units.length > 0) {
+    if (!byName) {
         return found;
     }
 
-    return found.some(({ element }) => element.inTarget.length === 0) ? [] : found.slice(0, 1);
+    return found.some(({ changes }) => changes.length === 0) ? [] : found.slice(0, 1);
 }
 
 /** A change about one identifier, such as a scope variable of a block, only applies to a use that names it. */
@@ -75,7 +75,7 @@ module.exports = {
         return definePluginUses(context, (use) => {
             const messages = new Set(
                 namedEntries(use, data).flatMap((entry) =>
-                    entry.element.inTarget
+                    entry.changes
                         .filter((change) => appliesTo(change, use))
                         .map((change) => messageOf(entry, change, use, target)),
                 ),

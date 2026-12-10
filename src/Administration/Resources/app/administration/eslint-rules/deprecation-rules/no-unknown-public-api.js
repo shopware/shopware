@@ -29,24 +29,20 @@ function snippetNamespaces(data) {
 }
 
 /** Every component the use can mean is one of the core, and none has the name. */
-function isUnknown(entries) {
-    return entries.length > 0 && entries.every(({ unit, element }) => unit !== undefined && element === undefined);
-}
-
-function componentsOf(entries) {
-    return entries.map(({ component }) => component).join(' or ');
+function isUnknown({ found, missingIn, unknownIn }) {
+    return found.length === 0 && unknownIn.length === 0 && missingIn.length > 0;
 }
 
 const FINDINGS = {
-    literal(use, entries, data, file) {
+    literal(use, { found }, data, file) {
         const inCoreNamespace = SNIPPET_KEY.test(use.name) && snippetNamespaces(data).has(use.name.split('.')[0]);
 
-        return inCoreNamespace && entries.length === 0 && !definesSnippetKey(file.name, use.name)
+        return inCoreNamespace && found.length === 0 && !definesSnippetKey(file.name, use.name)
             ? [`Snippet key ${use.name} not found in the Administration.`]
             : [];
     },
-    component(use, [{ isPrivate }], data, file) {
-        if (!isPrivate || file.privateComponents.has(use.name)) {
+    component(use, { found }, data, file) {
+        if (!found[0]?.isPrivate || file.privateComponents.has(use.name)) {
             return [];
         }
 
@@ -54,16 +50,18 @@ const FINDINGS = {
 
         return [`${PRIVATE_PREFIX}Component ${use.name} is private.`];
     },
-    block(use, entries) {
-        return !use.nested && isUnknown(entries) ? [`Block ${use.name} not found in ${componentsOf(entries)}.`] : [];
+    block(use, lookup) {
+        return !use.nested && isUnknown(lookup)
+            ? [`Block ${use.name} not found in ${lookup.missingIn.join(' or ')}.`]
+            : [];
     },
-    member(use, entries) {
-        if (use.via === 'super' && isUnknown(entries)) {
-            return [`$super('${use.name}'): ${use.name} not found in ${componentsOf(entries)}.`];
+    member(use, lookup) {
+        if (use.via === 'super' && isUnknown(lookup)) {
+            return [`$super('${use.name}'): ${use.name} not found in ${lookup.missingIn.join(' or ')}.`];
         }
 
-        return entries
-            .filter(({ unit, element }) => element?.isPrivate && !unit.isPrivate)
+        return lookup.found
+            .filter(({ isPrivate, inPrivateUnit }) => isPrivate && !inPrivateUnit)
             .map(({ subject }) => `${PRIVATE_PREFIX}${subject} is private.`);
     },
 };

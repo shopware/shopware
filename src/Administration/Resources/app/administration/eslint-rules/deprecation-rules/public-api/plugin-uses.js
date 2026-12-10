@@ -29,7 +29,7 @@ const {
     thisMemberName,
 } = require('../upgrade-helpers/member-usage');
 const { findOverrides, findOwnComponents, targetAt } = require('../upgrade-helpers/override-target');
-const { defineStringVisitors } = require('../upgrade-helpers/string-literals');
+const { defineStringVisitors, isWholeString } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
 const { locOf, twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
@@ -180,19 +180,16 @@ function blockUses(context, emit) {
     }
 
     const { sourceCode } = context;
-    const blocks = blocksWithContent(sourceCode.text);
-    const isInsideOf = (outer, block) =>
-        outer.range[1] <= block.range[0] && block.range[0] < outer.range[1] + outer.content.length;
 
-    blocks.forEach((block) => {
+    blocksWithContent(sourceCode.text).forEach(({ name, range, content, nested }) => {
         emit({
             kind: 'block',
             units: owner.targets,
-            name: block.name,
-            loc: locOf(sourceCode, { range: block.range }),
+            name,
+            loc: locOf(sourceCode, { range }),
             via: 'target',
-            content: block.content,
-            nested: blocks.some((outer) => isInsideOf(outer, block)),
+            content,
+            nested,
         });
     });
 }
@@ -253,8 +250,7 @@ function definePluginUses(context, onUse) {
         }
     };
     const literal = (node, value, scope) => {
-        // Only a template literal without expressions is a whole name
-        if (node.type === 'TemplateElement' && node.parent?.expressions?.length > 0) {
+        if (!isWholeString(node)) {
             return;
         }
 

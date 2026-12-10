@@ -118,17 +118,22 @@ function namedEndBlockRange(text, from, comments) {
 
 /**
  * The blocks of an `.html.twig` text outside Twig comments, each with `content`: the text between its tags, up to
- * the end of the file when it is not closed.
+ * the end of the file when it is not closed, and `nested`: whether it stands in the content of another block.
  */
 function blocksWithContent(text) {
     const comments = commentRanges(text);
-
-    return findBlocks(text)
+    const blocks = findBlocks(text)
         .filter((block) => !isInside(comments, block.range[0]))
         .map((block) => ({
             ...block,
-            content: text.slice(block.range[1], closingTag(text, block.range[1], comments)?.index ?? text.length),
+            contentRange: [block.range[1], closingTag(text, block.range[1], comments)?.index ?? text.length],
         }));
+
+    return blocks.map(({ contentRange, ...block }) => ({
+        ...block,
+        content: text.slice(...contentRange),
+        nested: blocks.some((outer) => isInside([outer.contentRange], block.range[0])),
+    }));
 }
 
 /**

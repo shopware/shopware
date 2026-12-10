@@ -8,6 +8,8 @@ use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Framework\Context;
@@ -34,6 +36,7 @@ final readonly class DocumentUploader
         private EntityRepository $documentRepository,
         private EntityRepository $mediaRepository,
         private DocumentMediaGuard $documentMediaGuard,
+        private TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
 
@@ -46,37 +49,49 @@ final readonly class DocumentUploader
             $this->assertMediaIsUsable($uploadRequest->mediaId, $context);
         }
 
-        $displayInCustomerAccount = $this->loadDisplayInCustomerAccount($uploadRequest, $context);
+        $order = $this->loadOrder($uploadRequest, $context);
+        $displayInCustomerAccount = $this->documentConfigLoader
+            ->loadConfig($uploadRequest->documentType, $order->getSalesChannelId(), $context)
+            ->displayInCustomerAccount;
 
         if ($uploadRequest->referencedDocumentId !== null) {
             $this->assertReferencedDocumentExists($uploadRequest->referencedDocumentId, $uploadRequest->orderId, $context);
+        }
+
+        // a test order's document never stays without a number: it gets a TEST number like a generated document
+        if ($uploadRequest->documentNumber === null && $order->isTest()) {
+            $uploadRequest = new DocumentUploadRequest(
+                orderId: $uploadRequest->orderId,
+                orderVersionId: $uploadRequest->orderVersionId,
+                documentType: $uploadRequest->documentType,
+                format: $uploadRequest->format,
+                documentNumber: $this->testOrderDocumentNumberGenerator->generate($order, $context),
+                mediaId: $uploadRequest->mediaId,
+                fileName: $uploadRequest->fileName,
+                referencedDocumentId: $uploadRequest->referencedDocumentId,
+            );
         }
 
         return $this->documentPersister->persistUploaded($uploadRequest, $file, $displayInCustomerAccount, $context);
     }
 
     /**
+     * Loads the whole order, because a test order's document number comes from its order number.
+     *
      * @throws DocumentV2Exception
      */
-    private function loadDisplayInCustomerAccount(DocumentUploadRequest $uploadRequest, Context $context): bool
+    private function loadOrder(DocumentUploadRequest $uploadRequest, Context $context): OrderEntity
     {
         $order = $this->orderRepository
-            ->search(
-                (new Criteria([$uploadRequest->orderId]))->addFields(['versionId', 'salesChannelId']),
-                $context->createWithVersionId($uploadRequest->orderVersionId),
-            )
+            ->search(new Criteria([$uploadRequest->orderId]), $context->createWithVersionId($uploadRequest->orderVersionId))
             ->getEntities()
             ->first();
 
-        $salesChannelId = $order?->get('salesChannelId');
-
-        if (!\is_string($salesChannelId) || $order?->get('versionId') !== $uploadRequest->orderVersionId) {
+        if ($order === null || $order->getVersionId() !== $uploadRequest->orderVersionId) {
             throw DocumentV2Exception::orderNotFound($uploadRequest->orderId);
         }
 
-        $config = $this->documentConfigLoader->loadConfig($uploadRequest->documentType, $salesChannelId, $context);
-
-        return $config->displayInCustomerAccount;
+        return $order;
     }
 
     /**

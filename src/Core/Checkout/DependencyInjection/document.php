@@ -42,6 +42,7 @@ use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileNameBuilder;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileResolver;
 use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
@@ -133,6 +134,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(ZugferdEmbeddedService::class);
 
+    $services->set(TestOrderDocumentNumberGenerator::class)
+        ->args([service('document.repository')]);
+
     $services->set(InvoiceRenderer::class)
         ->args([
             service('order.repository'),
@@ -143,6 +147,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentFileRendererRegistry::class),
             service('validator'),
             service(ClockInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -155,6 +160,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(DocumentFileRendererRegistry::class),
             service(ClockInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -169,6 +175,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentFileRendererRegistry::class),
             service('validator'),
             service(ClockInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -183,6 +190,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentFileRendererRegistry::class),
             service('validator'),
             service(ClockInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -254,6 +262,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentConfigLoader::class),
             service(NumberRangeValueGeneratorInterface::class),
             service(ClockInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -276,6 +285,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(ZugferdBuilder::class),
             service(ClockInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -289,6 +299,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(ZugferdBuilder::class),
             service(ClockInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 

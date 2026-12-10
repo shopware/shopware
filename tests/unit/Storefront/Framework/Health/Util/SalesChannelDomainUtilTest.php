@@ -7,6 +7,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -14,6 +15,7 @@ use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Storefront\Framework\SystemCheck\Util\SalesChannelDomainUtil;
 use Symfony\Component\Clock\NativeClock;
@@ -164,6 +166,25 @@ class SalesChannelDomainUtilTest extends TestCase
         static::assertSame(Response::HTTP_OK, $result->responseCode);
     }
 
+    public function testHandleRequestMarksRequestsAndRedirectsAsSystemCheckProbe(): void
+    {
+        $handledRequests = [];
+        $this->kernel->method('handle')->willReturnCallback(static function (Request $request) use (&$handledRequests): Response {
+            $handledRequests[] = $request;
+
+            return \count($handledRequests) === 1
+                ? new RedirectResponse('http://localhost/product/123', Response::HTTP_MOVED_PERMANENTLY)
+                : new Response();
+        });
+
+        $this->getUtil()->handleRequest(Request::create('http://localhost/'));
+
+        static::assertCount(2, $handledRequests);
+        foreach ($handledRequests as $request) {
+            static::assertTrue($request->attributes->getBoolean(PlatformRequest::ATTRIBUTE_SYSTEM_CHECK_PROBE));
+        }
+    }
+
     public function testHandleRequestsDetectsLoop(): void
     {
         $this->kernel->method('handle')->willReturnOnConsecutiveCalls(
@@ -237,7 +258,8 @@ class SalesChannelDomainUtilTest extends TestCase
         $hierarchyBuilder->method('buildHierarchy')->willReturnCallback(fn (): array => [
             ltrim($this->requestStack->getCurrentRequest()?->getPathInfo() ?? '', '/') => 0,
         ]);
-        $finder = new TemplateFinder($twig, $loader, '', $hierarchyBuilder, new TemplateScopeDetector($this->requestStack));
+        $scopeDetector = new TemplateScopeDetector($this->requestStack);
+        $finder = new TemplateFinder($twig, $loader, '', new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector), $scopeDetector);
 
         $renderedThemes = [];
         $this->kernel->method('handle')->willReturnCallback(function (Request $request) use ($twig, $finder, &$renderedThemes): Response {

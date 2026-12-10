@@ -58,7 +58,9 @@ function expectedCurrentSeoUrl({ routeName, pathInfo, salesChannelId, foreignKey
     return { foreignKey, isCanonical: true, languageId: LANGUAGE_ID, pathInfo, routeName, salesChannelId, isModified: true };
 }
 
-async function createWrapper() {
+let salesChannelSearchCriteria = [];
+
+async function createWrapper(stubs = {}) {
     return mount(await wrapTestComponent('sw-seo-url', { sync: true }), {
         global: {
             renderStubDefaultSlot: true,
@@ -67,12 +69,26 @@ async function createWrapper() {
                 'sw-sales-channel-switch': true,
                 'sw-text-field': true,
                 'sw-inherit-wrapper': true,
+                ...stubs,
             },
             provide: {
                 repositoryFactory: {
                     create: (entity) => ({
-                        search: () =>
-                            Promise.resolve(entity === 'sales_channel' ? createEntityCollection(SALES_CHANNELS) : []),
+                        search: (criteria) => {
+                            if (entity !== 'sales_channel') {
+                                return Promise.resolve([]);
+                            }
+
+                            salesChannelSearchCriteria.push(criteria);
+
+                            const { ids } = criteria;
+
+                            return Promise.resolve(
+                                createEntityCollection(
+                                    ids.length ? SALES_CHANNELS.filter(({ id }) => ids.includes(id)) : SALES_CHANNELS,
+                                ),
+                            );
+                        },
                         create: () => ({}),
                         schema: { entity: {} },
                     }),
@@ -86,6 +102,8 @@ describe('src/module/sw-settings-seo/component/sw-seo-url', () => {
     let wrapper;
 
     beforeEach(async () => {
+        global.activeAclRoles = ['sales_channel_domain:read'];
+        salesChannelSearchCriteria = [];
         wrapper = await createWrapper();
         Shopware.Store.get('swSeoUrl').currentSeoUrl = '';
     });
@@ -318,5 +336,81 @@ describe('src/module/sw-settings-seo/component/sw-seo-url', () => {
         expect(wrapper.vm.headlessExternalStorefrontUrl).toBeNull();
         expect(wrapper.vm.seoUrlHelptext).toBeNull();
         expect(wrapper.vm.allowInput).toBe(true);
+    });
+
+    it('loads the sales channel domains only with the sales_channel_domain:read privilege', async () => {
+        wrapper.unmount();
+        salesChannelSearchCriteria = [];
+        global.activeAclRoles = [];
+        wrapper = await createWrapper();
+        await flushPromises();
+
+        setSalesChannels([SALES_CHANNELS[0]]);
+        await wrapper.setData({ showEmptySeoUrlError: false });
+        wrapper.findComponent('sw-sales-channel-switch-stub').vm.$emit('change-sales-channel-id', HEADLESS_SALES_CHANNEL_ID);
+        await flushPromises();
+
+        expect(salesChannelSearchCriteria).toHaveLength(2);
+        salesChannelSearchCriteria.forEach((criteria) => {
+            expect(criteria.hasAssociation('type')).toBe(true);
+            expect(criteria.hasAssociation('domains')).toBe(false);
+        });
+    });
+
+    it('does not report a missing external storefront domain for a headless channel when the domains are not readable', async () => {
+        wrapper.unmount();
+        global.activeAclRoles = [];
+        wrapper = await createWrapper({
+            'mt-card': { template: '<div><slot name="toolbar"></slot><slot></slot></div>' },
+            'sw-inherit-wrapper': {
+                template: '<div><slot name="content" v-bind="{ isInherited: false, currentValue: null }"></slot></div>',
+            },
+            'mt-text-field': {
+                props: ['disabled', 'helpText'],
+                template: '<div class="mt-text-field"><slot name="prefix"></slot></div>',
+            },
+        });
+        await flushPromises();
+        setSalesChannels([{ id: HEADLESS_SALES_CHANNEL_ID, typeId: HEADLESS_TYPE_ID }]);
+        await wrapper.setData({ showEmptySeoUrlError: false, currentSalesChannelId: HEADLESS_SALES_CHANNEL_ID });
+
+        const seoPathField = wrapper.findComponent('.mt-text-field');
+        expect(seoPathField.props('disabled')).toBe(false);
+        expect(seoPathField.props('helpText')).toBeNull();
+        expect(seoPathField.text()).toBe('');
+    });
+
+    /**
+     * The SEO tab let headless sales channels outside the first loaded page edit their SEO path.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/22017
+     */
+    it('loads a selected sales channel that is not part of the initially loaded sales channels', async () => {
+        wrapper.unmount();
+        wrapper = await createWrapper({
+            'mt-card': { template: '<div><slot name="toolbar"></slot><slot></slot></div>' },
+            'sw-inherit-wrapper': {
+                template: '<div><slot name="content" v-bind="{ isInherited: false, currentValue: null }"></slot></div>',
+            },
+            'mt-text-field': {
+                props: ['disabled', 'disableInheritanceToggle', 'helpText'],
+                template: '<input class="mt-text-field">',
+            },
+        });
+        await flushPromises();
+        // with many sales channels, the initially loaded page does not contain every sales channel
+        setSalesChannels([SALES_CHANNELS[0]]);
+        await wrapper.setData({ showEmptySeoUrlError: false });
+
+        wrapper
+            .findComponent('sw-sales-channel-switch-stub')
+            .vm.$emit('change-sales-channel-id', PRODUCT_COMPARISON_SALES_CHANNEL_ID);
+        await flushPromises();
+
+        expect(Shopware.Store.get('swSeoUrl').salesChannelCollection.has(PRODUCT_COMPARISON_SALES_CHANNEL_ID)).toBe(true);
+        const seoPathField = wrapper.findComponent('.mt-text-field');
+        expect(seoPathField.props('disabled')).toBe(true);
+        expect(seoPathField.props('disableInheritanceToggle')).toBe(true);
+        expect(seoPathField.props('helpText')).toBe('sw-seo-url.textSeoUrlsNotSupported');
     });
 });

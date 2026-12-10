@@ -11,6 +11,7 @@ interface DocumentConfig {
 
 interface DeliveryNoteConfig extends DocumentConfig {
     deliveryDate: string;
+    orderDeliveryId: string | null;
 }
 
 /**
@@ -37,18 +38,6 @@ const DOCUMENT_TYPES = {
     /** @deprecated tag:v6.9.0 - Removed with document generation v1. In v2 ZUGFeRD is a file format, not a document type. */
     ZUGFERD_EMBEDDED_CREDIT_NOTE: 'zugferd_embedded_credit_note',
 } as const;
-
-/**
- * @deprecated tag:v6.9.0 - Removed with document generation v1. In v2 ZUGFeRD is a file format, not a document type.
- */
-const ZUGFERD_DOCUMENT_TYPES = [
-    DOCUMENT_TYPES.ZUGFERD_INVOICE,
-    DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE,
-    DOCUMENT_TYPES.ZUGFERD_CANCELLATION_INVOICE,
-    DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CANCELLATION_INVOICE,
-    DOCUMENT_TYPES.ZUGFERD_CREDIT_NOTE,
-    DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CREDIT_NOTE,
-] as const;
 
 const INVOICE_DOCUMENT_TYPES: string[] = [
     DOCUMENT_TYPES.INVOICE,
@@ -93,15 +82,7 @@ const FILE_FORMAT_MIME_TYPES: Record<string, string> = {
  * @sw-package after-sales
  * @private
  */
-export {
-    DOCUMENT_TYPES,
-    ZUGFERD_DOCUMENT_TYPES,
-    INVOICE_DOCUMENT_TYPES,
-    CREDIT_NOTE_DOCUMENT_TYPES,
-    CANCELLATION_INVOICE_DOCUMENT_TYPES,
-    FILE_FORMATS,
-    FILE_FORMAT_MIME_TYPES,
-};
+export { DOCUMENT_TYPES, INVOICE_DOCUMENT_TYPES, FILE_FORMATS, FILE_FORMAT_MIME_TYPES };
 
 /**
  * @sw-package after-sales
@@ -177,6 +158,7 @@ export default class DocumentV2Service {
                 documentDate: now,
                 documentNumber: '',
                 deliveryDate: now,
+                orderDeliveryId: null,
                 requestedFileFormats: [],
             } as DeliveryNoteConfig;
         }
@@ -211,6 +193,8 @@ export default class DocumentV2Service {
                 [FILE_FORMATS.ZUGFERD_EMBEDDED_PDF]:
                     'sw-order.components.createDocumentModal.fileFormats.zugferdEmbeddedPdf',
                 [FILE_FORMATS.ZUGFERD_XML]: 'sw-order.components.createDocumentModal.fileFormats.zugferdXml',
+                // @deprecated tag:v6.9.0 - Will be removed with the legacy ZUGFeRD xml format after the migration to document v2.
+                xml: 'sw-order.components.createDocumentModal.fileFormats.zugferdXml',
             } as Record<string, string>
         )[format];
 

@@ -8,6 +8,20 @@ const OFF_CANVAS_FULLWIDTH_CLASS = 'is-fullwidth';
 const OFF_CANVAS_CLOSE_TRIGGER_CLASS = 'js-offcanvas-close';
 const REMOVE_OFF_CANVAS_DELAY = 350;
 const backgroundAccessibilityStates = new WeakMap();
+let closeOnPopState = null;
+let historyBackTimeout = null;
+
+function removeOffCanvasHistoryEntry() {
+    if (window.history.state !== 'offcanvas-open' || historyBackTimeout) {
+        return;
+    }
+
+    window.removeEventListener('popstate', closeOnPopState);
+    historyBackTimeout = window.setTimeout(() => {
+        historyBackTimeout = null;
+        window.history.back();
+    });
+}
 
 /**
  * OffCanvas uses Bootstraps OffCanvas JavaScript implementation
@@ -51,11 +65,18 @@ class OffCanvasSingleton {
             return;
         }
 
+        // The opened offcanvas holds the focus itself as long as it has no focusable content, e.g. while loading.
+        const isOffCanvasFocused = document.activeElement === offCanvas[0];
+
         offCanvas[0].innerHTML = content;
 
         // register events again
         this._registerEvents(delay);
         this._setAriaAttrs();
+
+        if (isOffCanvasFocused) {
+            window.focusHandler.setInitialFocus(offCanvas[0]);
+        }
     }
 
     /**
@@ -128,8 +149,19 @@ class OffCanvasSingleton {
         // @todo: Remove when upstream issue https://github.com/twbs/bootstrap/issues/42503 is resolved.
         window.focusHandler._addFocusTrapGuard(_offCanvas);
 
+        _offCanvas.addEventListener('shown.bs.offcanvas', () => {
+            window.focusHandler.setInitialFocus(_offCanvas);
+        }, { once: true });
+
         OffCanvasSingleton.bsOffcanvas.show();
-        window.history.pushState('offcanvas-open', '');
+
+        // An OffCanvas that opens right after another one closed reuses its history entry.
+        if (historyBackTimeout) {
+            window.clearTimeout(historyBackTimeout);
+            historyBackTimeout = null;
+        } else {
+            window.history.pushState('offcanvas-open', '');
+        }
 
         // if a callback function is being injected execute it after opening the OffCanvas
         if (typeof callback === 'function') {
@@ -166,9 +198,12 @@ class OffCanvasSingleton {
             };
 
             offCanvas.addEventListener('hide.bs.offcanvas', onBsClose);
+            offCanvas.addEventListener('hide.bs.offcanvas', removeOffCanvasHistoryEntry);
         });
 
-        window.addEventListener('popstate', this.close.bind(this, delay), { once: true });
+        window.removeEventListener('popstate', closeOnPopState);
+        closeOnPopState = this.close.bind(this, delay);
+        window.addEventListener('popstate', closeOnPopState, { once: true });
         const closeTriggers = document.querySelectorAll(`.${OFF_CANVAS_CLOSE_TRIGGER_CLASS}`);
         closeTriggers.forEach(trigger => {
             trigger.addEventListener(event, this.close.bind(this, delay));

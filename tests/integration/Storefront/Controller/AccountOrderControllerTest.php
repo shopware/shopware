@@ -13,13 +13,14 @@ use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderStates;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\Debugging\ScriptTraces;
@@ -235,9 +236,7 @@ class AccountOrderControllerTest extends TestCase
         $criteria = new Criteria();
         $criteria->setLimit(1);
         $criteria->addFilter(
-            new NotFilter(NotFilter::CONNECTION_AND, [
-                new EqualsFilter('id', $orderShippingMethodId),
-            ]),
+            new NotEqualsFilter('id', $orderShippingMethodId),
             new EqualsFilter('active', true)
         );
         $differentShippingMethodId = static::getContainer()->get('shipping_method.repository')->searchIds($criteria, $context)->firstId();
@@ -438,6 +437,34 @@ class AccountOrderControllerTest extends TestCase
 
         static::assertSame('checked', $crawler->filter('#paymentMethod' . $paymentMethodId)->attr('checked'));
         static::assertSame($paymentMethodId, $crawler->filter('#confirmOrderForm input[name="paymentMethodId"]')->attr('value'));
+    }
+
+    /**
+     * @see https://github.com/shopware/shopware/issues/1809
+     */
+    public function testEditOrderPageShowsTheCustomerCommentOfTheOrderReadOnly(): void
+    {
+        $context = Context::createDefaultContext();
+        $customer = $this->createCustomer($context);
+        $salesChannelId = $this->getStorefrontSalesChannelId($context);
+
+        static::getContainer()->get(SystemConfigService::class)->set('core.cart.showCustomerComment', true);
+
+        $orderId = Uuid::randomHex();
+        $orderData = $this->getOrderData($orderId, $context);
+        $orderData[0]['orderCustomer']['customer']['id'] = $customer->getId();
+        $orderData[0]['orderCustomer']['customer']['guest'] = false;
+        $orderData[0]['salesChannelId'] = $salesChannelId;
+        $orderData[0]['deepLinkCode'] = Uuid::randomHex();
+        $orderData[0]['customerComment'] = 'Leave the parcel at the garage';
+        static::getContainer()->get('order.repository')->create([$orderData[0]], $context);
+
+        $browser = $this->login($customer->getEmail());
+        $crawler = $browser->request('GET', '/account/order/edit/' . $orderId);
+
+        static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertCount(0, $crawler->filter('textarea[name="' . OrderService::CUSTOMER_COMMENT_KEY . '"]'));
+        static::assertStringContainsString('Leave the parcel at the garage', $crawler->filter('.checkout-customer-comment-control')->text());
     }
 
     public function testEditOrderPageShowsThePaymentMethodTheCustomerSelected(): void
@@ -664,6 +691,16 @@ class AccountOrderControllerTest extends TestCase
             $unavailableProductId => 'Deactivated product',
         ]);
 
+        // a plugin can re-add its own line item types
+        $pluginLineItemOrderId = $this->createOrderWithProducts($context, $customer, $salesChannelId, [
+            $unavailableProductId => 'Engraving',
+        ], 'engraving');
+
+        // a custom position needs the price overwrite permission, which a storefront context never has
+        $customLineItemOrderId = $this->createOrderWithProducts($context, $customer, $salesChannelId, [
+            $unavailableProductId => 'Custom position',
+        ], LineItem::CUSTOM_LINE_ITEM_TYPE);
+
         // an order that still has at least one buyable product keeps its reorder entry
         $goneProductId = $this->createProduct($context, 'Gone product', $salesChannelId);
         $partlyAvailableProductId = $this->createProduct($context, 'Second product', $salesChannelId);
@@ -688,6 +725,8 @@ class AccountOrderControllerTest extends TestCase
         static::assertStringContainsString('/checkout/cart/reorder/' . $partlyAvailableOrderId, $content);
         // nothing buyable left, so no form at all
         static::assertStringNotContainsString('/checkout/cart/reorder/' . $unavailableOrderId, $content);
+        static::assertStringContainsString('/checkout/cart/reorder/' . $pluginLineItemOrderId, $content);
+        static::assertStringNotContainsString('/checkout/cart/reorder/' . $customLineItemOrderId, $content);
         // the route resolves the products from the order, so nothing is posted any more
         static::assertStringNotContainsString('lineItems[', $content);
     }
@@ -749,7 +788,7 @@ class AccountOrderControllerTest extends TestCase
     /**
      * @param array<string, string> $products product id => label
      */
-    private function createOrderWithProducts(Context $context, CustomerEntity $customer, string $salesChannelId, array $products): string
+    private function createOrderWithProducts(Context $context, CustomerEntity $customer, string $salesChannelId, array $products, string $type = LineItem::PRODUCT_LINE_ITEM_TYPE): string
     {
         $orderId = Uuid::randomHex();
         $orderData = $this->getOrderData($orderId, $context);
@@ -768,7 +807,7 @@ class AccountOrderControllerTest extends TestCase
                 'referencedId' => $productId,
                 'productId' => $productId,
                 'quantity' => 1,
-                'type' => LineItem::PRODUCT_LINE_ITEM_TYPE,
+                'type' => $type,
                 'label' => $label,
                 'payload' => ['productNumber' => $productId],
                 'price' => new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
@@ -837,7 +876,6 @@ class AccountOrderControllerTest extends TestCase
         $repo = static::getContainer()->get('customer.repository');
         $repo->create([$customer], $context);
 
-        /** @var CustomerEntity|null $customer */
         $customer = $repo->search(new Criteria([$customerId]), $context)->getEntities()->first();
 
         static::assertNotNull($customer);

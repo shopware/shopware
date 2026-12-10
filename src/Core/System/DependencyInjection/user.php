@@ -3,6 +3,7 @@
 namespace Shopware\Core\System\DependencyInjection;
 
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\User\Aggregate\UserAccessKey\UserAccessKeyDefinition;
 use Shopware\Core\System\User\Aggregate\UserConfig\UserConfigDefinition;
@@ -11,6 +12,7 @@ use Shopware\Core\System\User\Api\UserRecoveryController;
 use Shopware\Core\System\User\Api\UserValidationController;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
 use Shopware\Core\System\User\Service\UserValidationService;
+use Shopware\Core\System\User\Subscriber\AdminUserWriteValidator;
 use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\System\User\UserExceptionHandler;
 use Shopware\Core\System\User\Validation\UserPreWriteValidator;
@@ -75,4 +77,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setContainer', [
             service('service_container'),
         ]);
+
+    $services->set(AdminUserWriteValidator::class)
+        ->args([
+            service(WriteOutcome::class),
+        ])
+        ->tag('kernel.event_subscriber');
 };

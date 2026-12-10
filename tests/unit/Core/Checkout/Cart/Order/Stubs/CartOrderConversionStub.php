@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\Cart\Order\Stubs;
 
+use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
@@ -137,7 +138,7 @@ final class CartOrderConversionStub
                             'forceStateInRegistration' => true,
                             'checkVatIdPattern' => false,
                             'vatIdPattern' => null,
-                            'vatIdRequired' => null,
+                            'vatIdRequired' => false,
                             'states' => null,
                             'translations' => null,
                             'orderAddresses' => null,
@@ -156,6 +157,13 @@ final class CartOrderConversionStub
                             'customFields' => null,
                             'advancedPostalCodePattern' => null,
                             'defaultPostalCodePattern' => null,
+                            'customerTax' => null,
+                            'companyTax' => null,
+                            'postalCodeRequired' => false,
+                            'isEu' => false,
+                            'checkPostalCodePattern' => false,
+                            'checkAdvancedPostalCodePattern' => false,
+                            'addressFormat' => null,
                         ],
                         'state' => [
                             'countryId' => 'country-id',
@@ -217,6 +225,8 @@ final class CartOrderConversionStub
                         'regulationPrice' => null,
                         'extensions' => [],
                     ],
+                    'identifier' => 'order-delivery-id',
+                    'payload' => [],
                     'extensions' => [
                         'originalId' => [
                             'id' => 'order-delivery-id',
@@ -228,6 +238,10 @@ final class CartOrderConversionStub
                         ],
                         'originalAddressVersionId' => [
                             'id' => 'order-address-version-id',
+                            'extensions' => [],
+                        ],
+                        'originalPosition' => [
+                            'position' => 0,
                             'extensions' => [],
                         ],
                     ],
@@ -248,6 +262,8 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-cancelled-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-cancelled-id',
+                    'payload' => [],
                     'extensions' => [
                         'originalId' => [
                             'id' => 'order-transaction-cancelled-id',
@@ -269,6 +285,8 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-id',
+                    'payload' => [],
                     'extensions' => [
                         'originalId' => [
                             'id' => 'order-transaction-id',
@@ -290,6 +308,8 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-failed-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-failed-id',
+                    'payload' => [],
                     'extensions' => [
                         'originalId' => [
                             'id' => 'order-transaction-failed-id',
@@ -393,6 +413,7 @@ final class CartOrderConversionStub
                     ],
                 ],
                 'deliveries' => [[
+                    'identifier' => Delivery::DEFAULT_IDENTIFIER,
                     'positions' => [],
                     'shippingCosts' => [
                         'calculatedTaxes' => [],
@@ -406,6 +427,7 @@ final class CartOrderConversionStub
                         'unitPrice' => 1,
                     ],
                     'shippingMethodId' => 'shipping-method-id',
+                    'payload' => [],
                     'shippingOrderAddress' => [
                         'city' => 'billing-address-city',
                         'countryId' => 'billing-address-country-id',
@@ -416,6 +438,7 @@ final class CartOrderConversionStub
                         'zipcode' => 'billing-address-zipcode',
                     ],
                     'stateId' => '',
+                    'position' => 1,
                 ]],
                 'customerComment' => null,
                 'affiliateCode' => null,
@@ -546,6 +569,7 @@ final class CartOrderConversionStub
                 ],
             ],
             'deliveries' => [[
+                'identifier' => Delivery::DEFAULT_IDENTIFIER,
                 'positions' => [],
                 'shippingCosts' => [
                     'calculatedTaxes' => [],
@@ -559,6 +583,7 @@ final class CartOrderConversionStub
                     'unitPrice' => 1,
                 ],
                 'shippingMethodId' => 'shipping-method-id',
+                'payload' => [],
                 'shippingOrderAddress' => [
                     'city' => 'billing-address-city',
                     'countryId' => 'billing-address-country-id',
@@ -569,6 +594,7 @@ final class CartOrderConversionStub
                     'zipcode' => 'billing-address-zipcode',
                 ],
                 'stateId' => '',
+                'position' => 1,
             ]],
             'customerComment' => null,
             'affiliateCode' => null,

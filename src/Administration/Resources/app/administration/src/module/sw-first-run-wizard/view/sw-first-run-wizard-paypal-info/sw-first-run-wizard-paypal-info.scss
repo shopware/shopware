@@ -26,9 +26,9 @@
 
     .paymethods {
         display: flex;
+        flex-wrap: wrap;
         justify-content: center;
         gap: var(--scale-size-18);
-        width: 450px;
         margin: 0 auto var(--scale-size-24);
     }
 
@@ -36,6 +36,7 @@
         display: flex;
         align-items: center;
         gap: var(--scale-size-4);
+        white-space: nowrap;
         font-size: var(--font-size-xs);
         line-height: var(--font-line-height-xs);
         font-weight: var(--font-weight-medium);

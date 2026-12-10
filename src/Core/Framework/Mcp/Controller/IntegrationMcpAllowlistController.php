@@ -48,12 +48,7 @@ class IntegrationMcpAllowlistController
     )]
     public function save(string $integrationId, Request $request, Context $context): Response
     {
-        $integration = $this->integrationRepository
-            ->search(new Criteria([$integrationId]), $context)
-            ->getEntities()
-            ->first();
-
-        if ($integration === null) {
+        if (!$this->integrationRepository->searchIds(new Criteria([$integrationId]), $context)->has($integrationId)) {
             return new Response(null, Response::HTTP_NOT_FOUND);
         }
 
@@ -73,9 +68,11 @@ class IntegrationMcpAllowlistController
             return new Response(null, Response::HTTP_BAD_REQUEST);
         }
 
-        $this->integrationRepository->update([
-            ['id' => $integrationId, 'mcpAllowlist' => $allowlist],
-        ], $context);
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($integrationId, $allowlist): void {
+            $this->integrationRepository->update([
+                ['id' => $integrationId, 'mcpAllowlist' => $allowlist],
+            ], $context);
+        });
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }

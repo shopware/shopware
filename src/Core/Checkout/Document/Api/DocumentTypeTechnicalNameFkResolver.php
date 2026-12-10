@@ -29,11 +29,6 @@ class DocumentTypeTechnicalNameFkResolver extends AbstractFkResolver
         return 'document_type.technical_name';
     }
 
-    /**
-     * @param array<FkReference> $map
-     *
-     * @return array<FkReference>
-     */
     public function resolve(array $map): array
     {
         $names = \array_map(static fn (FkReference $id) => $id->value, $map);

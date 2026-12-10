@@ -108,9 +108,6 @@ class JsonFieldSerializer extends AbstractFieldSerializer
         return $decoded;
     }
 
-    /**
-     * @return Constraint[]
-     */
     protected function getConstraints(Field $field): array
     {
         return [

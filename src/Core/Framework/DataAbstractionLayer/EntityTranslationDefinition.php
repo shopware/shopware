@@ -52,9 +52,6 @@ abstract class EntityTranslationDefinition extends EntityDefinition
         throw DataAbstractionLayerException::translationDefinitionParentClassNotImplemented();
     }
 
-    /**
-     * @return Field[]
-     */
     protected function getBaseFields(): array
     {
         $translatedDefinition = $this->getParentDefinition();

@@ -13,7 +13,6 @@ use Shopware\Core\Framework\Plugin\Context\UpdateContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Tests\Integration\Core\Framework\Plugin\_fixtures\bundles\FooBarBundle;
 use Shopware\Tests\Integration\Core\Framework\Plugin\_fixtures\bundles\GizmoBundle;
-use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Symfony\Contracts\Service\Attribute\Required;
 
 class SwagTestPlugin extends Plugin
@@ -84,9 +83,6 @@ class SwagTestPlugin extends Plugin
         return $_SERVER['FAKE_MIGRATION_NAMESPACE'] ?? parent::getMigrationNamespace();
     }
 
-    /**
-     * @return Bundle[]
-     */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {
         require_once __DIR__ . '/../../../bundles/FooBarBundle.php';

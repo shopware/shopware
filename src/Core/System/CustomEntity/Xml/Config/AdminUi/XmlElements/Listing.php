@@ -23,7 +23,7 @@ final class Listing extends ConfigXmlElement
     }
 
     /**
-     * @return Columns[]
+     * @return array{columns: Columns}
      */
     protected static function parse(\DOMElement $element): array
     {

@@ -23,11 +23,6 @@ class ShippingMethodTechnicalNameFkResolver extends AbstractFkResolver
         return 'shipping_method.technical_name';
     }
 
-    /**
-     * @param array<FkReference> $map
-     *
-     * @return array<FkReference>
-     */
     public function resolve(array $map): array
     {
         $names = \array_map(static fn (FkReference $id) => $id->value, $map);

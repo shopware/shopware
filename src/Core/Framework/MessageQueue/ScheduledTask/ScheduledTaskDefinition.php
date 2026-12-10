@@ -49,7 +49,7 @@ class ScheduledTaskDefinition extends EntityDefinition
     }
 
     /**
-     * @return \DateTimeImmutable[]
+     * @return array{nextExecutionTime: \DateTimeImmutable}
      */
     public function getDefaults(): array
     {

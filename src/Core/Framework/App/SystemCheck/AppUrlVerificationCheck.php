@@ -52,7 +52,7 @@ class AppUrlVerificationCheck extends BaseCheck
      * Not part of the web and pre-rollout checks: verifying sends a request to APP_URL,
      * and before a rollout APP_URL may still point to the old installation.
      *
-     * @return SystemCheckExecutionContext[]
+     * @return list<SystemCheckExecutionContext>
      */
     protected function allowedSystemCheckExecutionContexts(): array
     {

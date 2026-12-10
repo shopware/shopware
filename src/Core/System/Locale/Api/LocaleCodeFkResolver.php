@@ -23,11 +23,6 @@ class LocaleCodeFkResolver extends AbstractFkResolver
         return 'locale.code';
     }
 
-    /**
-     * @param array<FkReference> $map
-     *
-     * @return array<FkReference>
-     */
     public function resolve(array $map): array
     {
         $codes = \array_map(

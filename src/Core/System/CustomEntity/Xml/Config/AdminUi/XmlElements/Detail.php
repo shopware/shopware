@@ -23,7 +23,7 @@ final class Detail extends ConfigXmlElement
     }
 
     /**
-     * @return Tabs[]
+     * @return array{tabs: Tabs}
      */
     protected static function parse(\DOMElement $element): array
     {

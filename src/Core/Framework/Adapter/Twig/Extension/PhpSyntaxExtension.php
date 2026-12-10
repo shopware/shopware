@@ -41,7 +41,7 @@ use Twig\TwigTest;
 class PhpSyntaxExtension extends AbstractExtension
 {
     /**
-     * @return AbstractTokenParser[]
+     * @return list<AbstractTokenParser>
      */
     public function getTokenParsers(): array
     {

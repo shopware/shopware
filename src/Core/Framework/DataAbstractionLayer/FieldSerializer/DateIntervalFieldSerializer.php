@@ -10,7 +10,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\Constraints\Type;
 
@@ -82,9 +81,6 @@ class DateIntervalFieldSerializer extends AbstractFieldSerializer
         return $dateInterval;
     }
 
-    /**
-     * @return Constraint[]
-     */
     protected function getConstraints(Field $field): array
     {
         return [

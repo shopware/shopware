@@ -14,7 +14,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-a
                 status: 'FAILURE',
                 healthy: false,
                 message: '',
-                extra: { missingArtifactsForJsBundles: ['Storefront'], indexResponseTime: 0.2 },
+                extra: { missingArtifactsForJsBundles: ['Storefront'], indexResponseStatusCode: 200, indexResponseTime: 0.2 },
                 checkedAt: '2026-11-24T10:00:00+00:00',
             },
         };
@@ -44,6 +44,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-a
         expect(wrapper.find('.summary').text()).toBe('sw-settings-system-health.administration.missing');
         expect(wrapper.find('.request').attributes()).toEqual(
             expect.objectContaining({
+                'data-code': '200',
                 'data-error': 'sw-settings-system-health.administration.missing',
                 'data-successful': 'false',
             }),

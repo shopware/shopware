@@ -33,4 +33,9 @@ blocks
     sw_sales_channel_detail_test_mode_button_open  [private]
     sw_sales_channel_detail_test_mode_description  [private]
     sw_sales_channel_detail_test_mode_modal  [private]
+
+position-ids
+  sw-sales-channel-detail-test-mode  card  host=mt-card  block=sw_sales_channel_detail_test_mode  [public]
+  sw-sales-channel-detail-test-mode__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_test_mode  [public]
+  sw-sales-channel-detail-test-mode__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_test_mode  [public]
 ```

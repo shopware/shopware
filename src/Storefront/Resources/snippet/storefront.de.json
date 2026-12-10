@@ -528,7 +528,15 @@
     "collapseTriggerMore": "Mehr zeigen",
     "collapseTriggerLess": "Weniger zeigen",
     "createAccountHeading": "Um zukünftige Einkäufe zu beschleunigen, erstellen Sie ein Benutzerkonto.",
-    "createAccountButton": "Konto erstellen"
+    "createAccountButton": "Konto erstellen",
+    "testSession": {
+      "barStatus": "Testsitzung aktiv:",
+      "barMessage": "Alle Bestellungen werden als Testbestellungen markiert.",
+      "endButton": "Testsitzung beenden",
+      "endSuccess": "Testsitzung beendet. Neue Bestellungen sind wieder echte Bestellungen.",
+      "endedByLogout": "Ihre Testsitzung wurde mit der Abmeldung beendet. Neue Bestellungen sind wieder echte Bestellungen.",
+      "startError": "Der Link zur Testsitzung ist ungültig oder abgelaufen. Starten Sie eine neue Testsitzung in der Administration."
+    }
   },
   "listing": {
     "filterTitleText": "Produkte filtern",

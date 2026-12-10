@@ -223,7 +223,6 @@ class PromotionDeliveryCalculator
                 throw PromotionException::invalidPriceDefinition((string) $discountB->getLabel(), $discountB->getReferencedId());
             }
 
-            // @codeCoverageIgnoreStart - This is covered randomly
             if ($priceDefA->getPrice() === $priceDefB->getPrice()) {
                 return 0;
             }
@@ -235,7 +234,6 @@ class PromotionDeliveryCalculator
             }
 
             return 1;
-            // @codeCoverageIgnoreEnd
         });
 
         if ($fixedPricesDiscountLineItems->first() === null) {

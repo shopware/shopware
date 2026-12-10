@@ -16,7 +16,6 @@ The cost grows with both the family size and the number of products returned.
 [The original optimization, #20732](https://github.com/shopware/shopware/pull/20732), caches decoded values by payload hash and byte length.
 It skips values below 64 KiB, retains up to eight entries in insertion order, and clears its strong cache on kernel reset.
 For object payloads, a cache hit returns the same mutable object to several entities.
-PHP's copy-on-write array handling does not make those object handles independent.
 An extension that modifies one product's container can therefore modify sibling products and subsequent reads that reuse that cached object.
 Price-on-request filtering is one example of a legitimate extension mutation; correct hydration must not depend on every consumer treating the container as immutable.
 
@@ -57,7 +56,6 @@ flowchart LR
 
 Each copy holds a callback bound to its `HydrationCacheEntry`.
 The entry strongly owns the pristine template, while the serializer's lookup holds only a weak reference to the entry.
-The callback does not capture the copy or serializer service.
 The entry retains the lookup array by reference so its destructor can remove its slot even when copies outlive the serializer.
 This ownership graph introduces no strong reference cycle.
 

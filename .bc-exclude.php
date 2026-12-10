@@ -309,7 +309,6 @@ return [
             ['default', 'NULL', 'false', ['active']],
             ['default', 'NULL', '1', ['position']],
             ['default', 'NULL', '\'auto\'', ['taxType']],
-            ['property', 'Shopware\Core\Checkout\Shipping\Aggregate\ShippingMethodPrice\ShippingMethodPriceCollection', null, ['prices']],
         ]),
     ],
 ];

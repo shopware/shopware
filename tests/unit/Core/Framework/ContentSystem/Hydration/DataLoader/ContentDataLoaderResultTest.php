@@ -16,10 +16,10 @@ use Shopware\Core\Framework\Struct\ArrayStruct;
 #[CoversClass(ContentDataLoaderResult::class)]
 class ContentDataLoaderResultTest extends TestCase
 {
-    #[TestDox('noInput returns no data, is cache-aware, and records no tag')]
-    public function testNoInput(): void
+    #[TestDox('noLookup returns no data, is cache-aware, and records no tag')]
+    public function testNoLookup(): void
     {
-        $result = ContentDataLoaderResult::noInput();
+        $result = ContentDataLoaderResult::noLookup();
 
         static::assertFalse($result->hasData());
         static::assertTrue($result->isCacheAware());

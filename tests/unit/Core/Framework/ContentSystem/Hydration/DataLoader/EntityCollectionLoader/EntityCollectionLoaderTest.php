@@ -339,7 +339,7 @@ class EntityCollectionLoaderTest extends TestCase
      */
     #[DataProvider('emptyCollectionProvider')]
     #[TestDox('returns a cache-aware empty collection without tags when $_dataName')]
-    public function testLoadReturnsNoInputEmptyCollection(?array $entityIds): void
+    public function testLoadReturnsNoLookupEmptyCollection(?array $entityIds): void
     {
         $definition = static::createStub(EntityDefinition::class);
         $definition->method('getEntityName')->willReturn('product');
@@ -447,8 +447,8 @@ class EntityCollectionLoaderTest extends TestCase
         $this->createMinimalLoader()->resolveProducedType(new StubLoaderConfig());
     }
 
-    #[TestDox('returns a no-input result instead of throwing when the configured entity is not registered')]
-    public function testLoadReturnsNoInputForUnregisteredEntity(): void
+    #[TestDox('returns a no-lookup result instead of throwing when the configured entity is not registered')]
+    public function testLoadReturnsNoLookupForUnregisteredEntity(): void
     {
         // has() defaults to false on the stub registry, so the loader must short-circuit
         // rather than letting getByEntityName()/getRepository() throw (loaders must never throw).
@@ -471,8 +471,8 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('returns a no-input result for the whole element without reaching a repository when one ID in the list is not a valid uuid')]
-    public function testLoadReturnsNoInputWhenOneEntityIdIsNotValidUuid(): void
+    #[TestDox('returns a no-lookup result for the whole element without reaching a repository when one ID in the list is not a valid uuid')]
+    public function testLoadReturnsNoLookupWhenOneEntityIdIsNotValidUuid(): void
     {
         $scDefRegistry = $this->createMock(SalesChannelDefinitionInstanceRegistry::class);
         $scDefRegistry->expects($this->never())->method('getSalesChannelRepository');
@@ -498,8 +498,8 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('returns a no-input result without searching when the definition lookup throws')]
-    public function testLoadReturnsNoInputWhenDefinitionLookupThrows(): void
+    #[TestDox('returns a no-lookup result without searching when the definition lookup throws')]
+    public function testLoadReturnsNoLookupWhenDefinitionLookupThrows(): void
     {
         $productId = $this->ids->get('product');
 
@@ -527,7 +527,7 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('returns a no-input result on the empty-list path when the sales-channel definition lookup throws')]
+    #[TestDox('returns a no-lookup result on the empty-list path when the sales-channel definition lookup throws')]
     public function testEmptyCollectionPathDegradesWhenSalesChannelDefinitionLookupThrows(): void
     {
         // resolveDefinition() prefers the sales-channel registry when its has() answers true, and that
@@ -554,7 +554,7 @@ class EntityCollectionLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('returns a no-input result on the empty-list path when the base definition lookup rethrows an unknown entity')]
+    #[TestDox('returns a no-lookup result on the empty-list path when the base definition lookup rethrows an unknown entity')]
     public function testEmptyCollectionPathDegradesWhenBaseDefinitionLookupRethrows(): void
     {
         // The base-registry miss inside resolveDefinition() is rethrown as
@@ -750,7 +750,7 @@ class EntityCollectionLoaderTest extends TestCase
 
     /**
      * The registry genuinely depends on $definition's own getEntityName(): has()/getByEntityName() only
-     * resolve the entity name it was registered under, so a mis-read entity name fails has() -> noInput
+     * resolve the entity name it was registered under, so a mis-read entity name fails has() -> noLookup
      * rather than being masked by an unconditional stub.
      */
     private function createLoaderWithDefinition(EntityDefinition $definition): EntityCollectionLoader

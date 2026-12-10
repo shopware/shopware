@@ -268,7 +268,7 @@ class ProductSearchDataLoaderTest extends TestCase
     }
 
     #[TestDox('returns no data and no tag when the search term resolves to an empty string')]
-    public function testLoadReturnsNoInputWhenSearchTermIsEmptyString(): void
+    public function testLoadReturnsNoLookupWhenSearchTermIsEmptyString(): void
     {
         $context = Generator::generateSalesChannelContext();
 
@@ -289,7 +289,7 @@ class ProductSearchDataLoaderTest extends TestCase
     }
 
     #[TestDox('returns no data and no tag when the search term input is unresolved')]
-    public function testLoadReturnsNoInputWhenSearchTermInputIsUnresolved(): void
+    public function testLoadReturnsNoLookupWhenSearchTermInputIsUnresolved(): void
     {
         $context = Generator::generateSalesChannelContext();
 

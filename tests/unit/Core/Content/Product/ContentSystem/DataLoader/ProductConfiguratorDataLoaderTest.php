@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(ProductConfiguratorDataLoader::class)]
 class ProductConfiguratorDataLoaderTest extends TestCase
 {
-    public function testReturnsNoInputForMissingProductId(): void
+    public function testReturnsNoLookupForMissingProductId(): void
     {
         /** @var StaticSalesChannelRepository<SalesChannelProductCollection> $productRepository */
         $productRepository = new StaticSalesChannelRepository([new SalesChannelProductCollection()]);
@@ -45,7 +45,7 @@ class ProductConfiguratorDataLoaderTest extends TestCase
         $this->assertNoInputResult($result);
     }
 
-    public function testReturnsNoInputForInvalidProductId(): void
+    public function testReturnsNoLookupForInvalidProductId(): void
     {
         /** @var StaticSalesChannelRepository<SalesChannelProductCollection> $productRepository */
         $productRepository = new StaticSalesChannelRepository([

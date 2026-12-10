@@ -75,7 +75,7 @@ class NavigationDataLoader extends AbstractContentDataLoader
         // cover it.
         if (!Uuid::isValid($rootId)) {
             if (!$this->aliasResolver->isRecognizedAlias($configuredRootId)) {
-                return ContentDataLoaderResult::noInput();
+                return ContentDataLoaderResult::noLookup();
             }
 
             return ContentDataLoaderResult::foundNothing(NavigationRoute::ALL_TAG);

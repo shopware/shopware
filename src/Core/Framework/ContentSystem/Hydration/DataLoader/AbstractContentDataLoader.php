@@ -20,7 +20,7 @@ use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 
 /**
  * Return values:
- * - ContentDataLoaderResult::noInput() → The loader read nothing outside the stored layout and has no value, no tags
+ * - ContentDataLoaderResult::noLookup() → The loader read nothing outside the stored layout and has no value, no tags
  * - ContentDataLoaderResult::layoutOnly($data) → The value depends only on the stored layout, no tags
  * - ContentDataLoaderResult::foundNothing($tag, ...$tags) → The loader's own lookup found nothing or threw a caught ShopwareHttpException, tags cover the request
  * - ContentDataLoaderResult::foundNothingUncacheable() → The loader's own lookup found nothing or threw a caught ShopwareHttpException, no tag covers the request

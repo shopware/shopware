@@ -57,7 +57,7 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
         $productId = $inputs->stringOrNull('property');
 
         if ($productId === null) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $productId = u($productId)->lower()->toString();
@@ -66,7 +66,7 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
         // untouched; guard after the lowercase (Uuid::VALID_PATTERN is lowercase-only) before it reaches the
         // review loader's `product.id` equals filter.
         if (!Uuid::isValid($productId)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         // Any ShopwareHttpException (e.g. reviews switched off for the sales channel) degrades the element to

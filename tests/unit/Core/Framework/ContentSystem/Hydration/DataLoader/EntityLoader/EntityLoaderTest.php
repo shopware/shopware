@@ -333,8 +333,8 @@ class EntityLoaderTest extends TestCase
         static::assertCount(2, $capturedCriteria->getAssociations());
     }
 
-    #[TestDox('returns a no-input result without data or tags when the property input is unresolved')]
-    public function testLoadReturnsNoInputWhenPropertyInputIsUnresolved(): void
+    #[TestDox('returns a no-lookup result without data or tags when the property input is unresolved')]
+    public function testLoadReturnsNoLookupWhenPropertyInputIsUnresolved(): void
     {
         $inputs = new LoaderInputs(['entity' => 'product', 'property' => null, 'associations' => []]);
 
@@ -345,7 +345,7 @@ class EntityLoaderTest extends TestCase
             new Request(),
         );
 
-        $this->assertNoInputResult($result);
+        $this->assertNoLookupResult($result);
     }
 
     #[TestDox('returns no data tagged with the requested product when the repository finds no entity')]
@@ -375,8 +375,8 @@ class EntityLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('returns a no-input result instead of throwing when the configured entity is not registered')]
-    public function testLoadReturnsNoInputForUnregisteredEntity(): void
+    #[TestDox('returns a no-lookup result instead of throwing when the configured entity is not registered')]
+    public function testLoadReturnsNoLookupForUnregisteredEntity(): void
     {
         // has() defaults to false on the stub registry, so the loader must short-circuit
         // rather than letting getByEntityName()/getRepository() throw (loaders must never throw).
@@ -387,11 +387,11 @@ class EntityLoaderTest extends TestCase
         // A valid uuid, so the entity-registration short-circuit is the only thing this can be proving.
         $result = $this->loadEntity($loader, 'ghost', $this->ids->get('ghost'));
 
-        $this->assertNoInputResult($result);
+        $this->assertNoLookupResult($result);
     }
 
-    #[TestDox('returns a no-input result without reaching a repository when the resolved property is not a valid uuid')]
-    public function testLoadReturnsNoInputWhenPropertyIsNotValidUuid(): void
+    #[TestDox('returns a no-lookup result without reaching a repository when the resolved property is not a valid uuid')]
+    public function testLoadReturnsNoLookupWhenPropertyIsNotValidUuid(): void
     {
         $scDefRegistry = $this->createMock(SalesChannelDefinitionInstanceRegistry::class);
         $scDefRegistry->expects($this->never())->method('getSalesChannelRepository');
@@ -404,11 +404,11 @@ class EntityLoaderTest extends TestCase
 
         $result = $this->loadEntity($loader, 'product', '{{productId}}');
 
-        $this->assertNoInputResult($result);
+        $this->assertNoLookupResult($result);
     }
 
-    #[TestDox('returns a no-input result without searching when the definition lookup throws')]
-    public function testLoadReturnsNoInputWhenDefinitionLookupThrows(): void
+    #[TestDox('returns a no-lookup result without searching when the definition lookup throws')]
+    public function testLoadReturnsNoLookupWhenDefinitionLookupThrows(): void
     {
         $scDefRegistry = $this->createMock(SalesChannelDefinitionInstanceRegistry::class);
         $scDefRegistry->expects($this->never())->method('getSalesChannelRepository');
@@ -424,7 +424,7 @@ class EntityLoaderTest extends TestCase
 
         $result = $this->loadEntity($loader, 'product', $this->ids->get('product'));
 
-        $this->assertNoInputResult($result);
+        $this->assertNoLookupResult($result);
     }
 
     #[DataProvider('sampleDomainExceptionProvider')]
@@ -494,7 +494,7 @@ class EntityLoaderTest extends TestCase
     /**
      * The loader read nothing outside the stored layout: no data, cache-aware, and no tag of its own.
      */
-    private function assertNoInputResult(ContentDataLoaderResult $result): void
+    private function assertNoLookupResult(ContentDataLoaderResult $result): void
     {
         static::assertNull($result->data);
         static::assertTrue($result->isCacheAware());

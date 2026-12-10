@@ -54,7 +54,7 @@ class ElementDataResolverTest extends TestCase
             static function (LoaderInputs $inputs) use (&$captured): ContentDataLoaderResult {
                 $captured = $inputs;
 
-                return ContentDataLoaderResult::noInput();
+                return ContentDataLoaderResult::noLookup();
             }
         );
 

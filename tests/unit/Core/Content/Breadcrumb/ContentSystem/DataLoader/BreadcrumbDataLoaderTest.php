@@ -194,7 +194,7 @@ class BreadcrumbDataLoaderTest extends TestCase
 
     #[DataProvider('invalidEntityIdInputProvider')]
     #[TestDox('returns no data and no tag without calling the breadcrumb route when $_dataName')]
-    public function testLoadReturnsNoInputForInvalidInput(LoaderInputs $inputs): void
+    public function testLoadReturnsNoLookupForInvalidInput(LoaderInputs $inputs): void
     {
         $breadcrumbRoute = $this->createMock(AbstractBreadcrumbRoute::class);
         $breadcrumbRoute->expects($this->never())->method('load');
@@ -304,7 +304,7 @@ class BreadcrumbDataLoaderTest extends TestCase
             self::inputs('{{productId}}'),
         ];
 
-        // The entity ID is a valid uuid, so only the referrer can carry this row to the no-input result.
+        // The entity ID is a valid uuid, so only the referrer can carry this row to the no-lookup result.
         yield 'a resolved referrer category ID is not a valid uuid' => [
             self::inputs(Uuid::randomHex(), referrerCategoryProperty: '{{categoryId}}'),
         ];

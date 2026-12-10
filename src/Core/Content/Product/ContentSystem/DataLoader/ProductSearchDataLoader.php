@@ -57,7 +57,7 @@ class ProductSearchDataLoader extends AbstractContentDataLoader
         $searchTerm = $inputs->stringOrNull('searchTermProperty');
 
         if ($searchTerm === null || $searchTerm === '') {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $criteria = $this->buildCriteria($inputs);

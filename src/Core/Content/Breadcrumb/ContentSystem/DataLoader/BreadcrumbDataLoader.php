@@ -59,7 +59,7 @@ class BreadcrumbDataLoader extends AbstractContentDataLoader
         $entityId = $inputs->stringOrNull('property');
 
         if ($entityId === null) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $entityId = u($entityId)->lower()->toString();
@@ -69,7 +69,7 @@ class BreadcrumbDataLoader extends AbstractContentDataLoader
         // Uuid::fromHexToBytes() in the DAL id lookups behind CategoryBreadcrumbBuilder. BreadcrumbRoute
         // declares the same domain on the HTTP side, requirements: ['id' => '[0-9a-f]{32}'].
         if (!Uuid::isValid($entityId)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $clonedRequest = clone $request;
@@ -85,7 +85,7 @@ class BreadcrumbDataLoader extends AbstractContentDataLoader
             $referrerCategoryId = u($referrerCategoryId)->lower()->toString();
 
             if (!Uuid::isValid($referrerCategoryId)) {
-                return ContentDataLoaderResult::noInput();
+                return ContentDataLoaderResult::noLookup();
             }
 
             $clonedRequest->query->set('referrerCategoryId', $referrerCategoryId);

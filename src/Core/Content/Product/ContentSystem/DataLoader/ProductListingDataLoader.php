@@ -61,7 +61,7 @@ class ProductListingDataLoader extends AbstractContentDataLoader
         $navigationId = $inputs->stringOrNull('property');
 
         if ($navigationId === null) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $navigationId = u($navigationId)->lower()->toString();
@@ -70,7 +70,7 @@ class ProductListingDataLoader extends AbstractContentDataLoader
         // untouched; guard after the lowercase (Uuid::VALID_PATTERN is lowercase-only) instead of reaching
         // Uuid::fromHexToBytes() when ProductListingRoute searches the category by id.
         if (!Uuid::isValid($navigationId)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $criteria = $this->buildCriteria($inputs);

@@ -30,7 +30,7 @@ final class ContentDataLoaderResult
      * The loader read nothing outside the stored layout, and that read produced no value, so it records no tag.
      * The layout tags of the render cover the result.
      */
-    public static function noInput(): self
+    public static function noLookup(): self
     {
         return new self(data: null, cacheTags: []);
     }

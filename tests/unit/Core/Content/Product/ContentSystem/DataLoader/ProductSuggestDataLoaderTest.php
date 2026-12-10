@@ -269,7 +269,7 @@ class ProductSuggestDataLoaderTest extends TestCase
 
     #[DataProvider('unusableSearchTermProvider')]
     #[TestDox('returns no data and no tag without calling the suggest route when the search term is $_dataName')]
-    public function testLoadReturnsNoInputWhenSearchTermIsUnusable(?string $searchTerm): void
+    public function testLoadReturnsNoLookupWhenSearchTermIsUnusable(?string $searchTerm): void
     {
         $context = Generator::generateSalesChannelContext();
 

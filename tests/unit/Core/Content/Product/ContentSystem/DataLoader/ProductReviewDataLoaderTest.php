@@ -196,7 +196,7 @@ class ProductReviewDataLoaderTest extends TestCase
     }
 
     #[TestDox('returns no data and no tag when the product ID input is unresolved')]
-    public function testLoadReturnsNoInputWhenProductIdInputIsUnresolved(): void
+    public function testLoadReturnsNoLookupWhenProductIdInputIsUnresolved(): void
     {
         $context = Generator::generateSalesChannelContext();
 
@@ -217,7 +217,7 @@ class ProductReviewDataLoaderTest extends TestCase
     }
 
     #[TestDox('returns no data and no tag when the resolved property is not a valid uuid')]
-    public function testLoadReturnsNoInputWhenPropertyIsNotValidUuid(): void
+    public function testLoadReturnsNoLookupWhenPropertyIsNotValidUuid(): void
     {
         $context = Generator::generateSalesChannelContext();
 

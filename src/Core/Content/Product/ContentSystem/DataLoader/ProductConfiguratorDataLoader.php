@@ -80,7 +80,7 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
     ): ContentDataLoaderResult {
         $productId = $inputs->stringOrNull('productId');
         if ($productId === null) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $productId = u($productId)->lower()->toString();
@@ -89,7 +89,7 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
         // LoaderInputResolver::dereference() untouched; guard after the lowercase (Uuid::VALID_PATTERN is
         // lowercase-only) instead of reaching Uuid::fromHexToBytes() in the product search.
         if (!Uuid::isValid($productId)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $criteria = (new Criteria([$productId]))->addFields([

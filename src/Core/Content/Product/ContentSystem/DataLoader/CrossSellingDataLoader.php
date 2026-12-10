@@ -60,7 +60,7 @@ class CrossSellingDataLoader extends AbstractContentDataLoader
         $productId = $inputs->stringOrNull('property');
 
         if ($productId === null) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $productId = u($productId)->lower()->toString();
@@ -69,7 +69,7 @@ class CrossSellingDataLoader extends AbstractContentDataLoader
         // untouched; guard after the lowercase (Uuid::VALID_PATTERN is lowercase-only) instead of reaching
         // Uuid::fromHexToBytes() when ProductCrossSellingRoute searches the product by id.
         if (!Uuid::isValid($productId)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $criteria = $this->buildCriteria($inputs);

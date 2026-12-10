@@ -27,7 +27,7 @@ final class ProductDetailLoader extends AbstractContentDataLoader
         $productId = $inputs->stringOrNull('property');
 
         if ($productId === null) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $productId = u($productId)->lower()->toString();
@@ -35,7 +35,7 @@ final class ProductDetailLoader extends AbstractContentDataLoader
         // Guard after the lowercase: Uuid::VALID_PATTERN is lowercase-only. An unsubstituted
         // placeholder fails this guard instead of the route's own id lookup.
         if (!Uuid::isValid($productId)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         try {

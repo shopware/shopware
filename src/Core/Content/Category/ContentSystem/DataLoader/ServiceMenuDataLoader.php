@@ -84,7 +84,7 @@ class ServiceMenuDataLoader extends AbstractContentDataLoader
         // recognized alias nor a valid id, so that result records no tag and the layout tags cover it.
         if (!Uuid::isValid($rootId)) {
             if (!$this->aliasResolver->isRecognizedAlias($alias)) {
-                return ContentDataLoaderResult::noInput();
+                return ContentDataLoaderResult::noLookup();
             }
 
             return ContentDataLoaderResult::foundNothing(NavigationRoute::ALL_TAG);

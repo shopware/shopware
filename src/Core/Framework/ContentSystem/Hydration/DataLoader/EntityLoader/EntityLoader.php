@@ -120,13 +120,13 @@ class EntityLoader extends AbstractContentDataLoader
         $entityName = $inputs->string('entity');
 
         if (!$this->definitionRegistry->has($entityName)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $entityId = $inputs->stringOrNull('property');
 
         if ($entityId === null) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $entityId = u($entityId)->lower()->toString();
@@ -135,10 +135,10 @@ class EntityLoader extends AbstractContentDataLoader
         // untouched; guard after the lowercase (Uuid::VALID_PATTERN is lowercase-only) instead of reaching
         // Uuid::fromHexToBytes() in EntityDefinitionQueryHelper::addIdCondition().
         if (!Uuid::isValid($entityId)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
-        // Any ShopwareHttpException degrades the element to noInput() before the search and, during it, to
+        // Any ShopwareHttpException degrades the element to noLookup() before the search and, during it, to
         // foundNothing() tagged with the requested id; an entity without a tag pattern has no tag to name, so
         // that outcome is foundNothingUncacheable(). Everything else, such as a \TypeError or a database driver
         // failure, propagates. Why the catch is the covering ancestor and never an enumerated union:
@@ -152,7 +152,7 @@ class EntityLoader extends AbstractContentDataLoader
             $definition = $this->definitionRegistry->getByEntityName($entityName);
             $repository = $this->resolveRepository($entityName);
         } catch (ShopwareHttpException) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $cacheTag = $this->cacheTagResolver->resolve($definition, $entityId);

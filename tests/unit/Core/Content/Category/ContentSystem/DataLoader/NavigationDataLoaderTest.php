@@ -412,8 +412,8 @@ class NavigationDataLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('returns a no-input result for a rootId that is neither a recognized alias nor a valid uuid')]
-    public function testLoadReturnsNoInputForAnUnrecognizedNonUuidRootId(): void
+    #[TestDox('returns a no-lookup result for a rootId that is neither a recognized alias nor a valid uuid')]
+    public function testLoadReturnsNoLookupForAnUnrecognizedNonUuidRootId(): void
     {
         $context = Generator::generateSalesChannelContext();
 

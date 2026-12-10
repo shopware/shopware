@@ -120,7 +120,7 @@ class EntityCollectionLoader extends AbstractContentDataLoader
         $entityName = $inputs->string('entity');
 
         if (!$this->definitionRegistry->has($entityName)) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $entityIds = $inputs->stringListOrNull('property');
@@ -138,7 +138,7 @@ class EntityCollectionLoader extends AbstractContentDataLoader
         // silently shortened collection would hide it.
         foreach ($entityIds as $entityId) {
             if (!Uuid::isValid($entityId)) {
-                return ContentDataLoaderResult::noInput();
+                return ContentDataLoaderResult::noLookup();
             }
         }
 
@@ -157,7 +157,7 @@ class EntityCollectionLoader extends AbstractContentDataLoader
             $definition = $this->definitionRegistry->getByEntityName($entityName);
             $repository = $this->resolveRepository($entityName);
         } catch (ShopwareHttpException) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $requestedTags = $this->requestedTags($definition, $entityIds);
@@ -232,7 +232,7 @@ class EntityCollectionLoader extends AbstractContentDataLoader
             /** @var class-string<EntityCollection<Entity>> $collectionClass */
             $collectionClass = $this->resolveDefinition($entityName)->getCollectionClass();
         } catch (ShopwareHttpException) {
-            return ContentDataLoaderResult::noInput();
+            return ContentDataLoaderResult::noLookup();
         }
 
         return ContentDataLoaderResult::layoutOnly(new $collectionClass());

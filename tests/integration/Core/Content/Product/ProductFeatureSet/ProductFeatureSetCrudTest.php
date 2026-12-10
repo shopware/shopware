@@ -93,8 +93,9 @@ class ProductFeatureSetCrudTest extends TestCase
 
         $this->expectExceptionObject(new WriteConstraintViolationException(
             new ConstraintViolationList([
-                new ConstraintViolation('This value should not be blank.', null, [], '', null, null),
+                new ConstraintViolation('This value should not be blank.', null, [], '', '/name', null),
             ]),
+            '/0/translations/' . Defaults::LANGUAGE_SYSTEM
         ));
 
         try {

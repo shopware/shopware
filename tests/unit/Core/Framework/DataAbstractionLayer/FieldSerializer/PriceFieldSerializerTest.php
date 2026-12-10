@@ -24,13 +24,13 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\Constraint\Uuid as UuidConstraint;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @internal
@@ -45,7 +45,7 @@ class PriceFieldSerializerTest extends TestCase
     {
         $validator = new RecursiveValidator(
             new ExecutionContextFactory(
-                static::createStub(TranslatorInterface::class)
+                new IdentityTranslator()
             ),
             new BlackHoleMetadataFactory(),
             new ConstraintValidatorFactory()

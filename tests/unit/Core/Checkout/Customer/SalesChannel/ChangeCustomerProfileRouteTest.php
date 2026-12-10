@@ -210,7 +210,7 @@ class ChangeCustomerProfileRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('update')
-            ->with(static::callback(static function (array $data) {
+            ->with(static::callback(static function (array $data): bool {
                 static::assertCount(1, $data);
                 static::assertIsArray($data[0]);
                 static::assertArrayHasKey('accountType', $data[0]);
@@ -319,7 +319,7 @@ class ChangeCustomerProfileRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('update')
-            ->with(static::callback(static function (array $data) use ($salutationId) {
+            ->with(static::callback(static function (array $data) use ($salutationId): bool {
                 static::assertCount(1, $data);
                 static::assertIsArray($data[0]);
                 static::assertSame($data[0]['salutationId'], $salutationId);

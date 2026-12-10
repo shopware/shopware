@@ -35,7 +35,7 @@ Shows a cookie permission alert at the bottom of the page.
         .btn {
             white-space: normal;
             line-height: normal;
-            padding: var(--bs-btn-padding-x) calc(var(--bs-btn-padding-y) * 5);
+            padding: var(--#{$prefix}btn-padding-x) calc(var(--#{$prefix}btn-padding-y) * 5);
         }
     }
 }

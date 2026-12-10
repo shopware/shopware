@@ -298,6 +298,30 @@ class EntityAggregatorTest extends TestCase
         static::assertSame(2, $bucket->getCount());
     }
 
+    public function testTermsAggregationCountsRowsWithoutAValueUnderAnEmptyKey(): void
+    {
+        $ids = new IdsCollection();
+
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'without-manufacturer-1'))->price(100)->build(),
+            (new ProductBuilder($ids, 'without-manufacturer-2'))->price(100)->build(),
+            (new ProductBuilder($ids, 'with-manufacturer'))->price(100)->manufacturer('manufacturer')->build(),
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('product.id', $ids->getList(['without-manufacturer-1', 'without-manufacturer-2', 'with-manufacturer'])));
+        $criteria->addAggregation(new TermsAggregation('manufacturers', 'product.manufacturerId'));
+
+        $manufacturers = $this->aggregator
+            ->aggregate($this->definition, $criteria, Context::createDefaultContext())
+            ->get('manufacturers');
+
+        static::assertInstanceOf(TermsResult::class, $manufacturers);
+        static::assertCount(2, $manufacturers->getBuckets());
+        static::assertSame(2, $manufacturers->get('')?->getCount());
+        static::assertSame(1, $manufacturers->get($ids->get('manufacturer'))?->getCount());
+    }
+
     public function testTermsAggregationWithSorting(): void
     {
         $context = Context::createDefaultContext();

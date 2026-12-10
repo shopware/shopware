@@ -33,7 +33,7 @@ class EsiDecorationTest extends TestCase
     {
         $this->cache
             ->method('handle')
-            ->willReturnCallback(static function (Request $request, int $type) {
+            ->willReturnCallback(static function (Request $request, int $type): Response {
                 static::assertTrue($request->attributes->getBoolean('_sw_esi'));
                 static::assertSame(HttpKernelInterface::SUB_REQUEST, $type);
                 static::assertSame('abc', $request->cookies->get('session'));
@@ -51,7 +51,7 @@ class EsiDecorationTest extends TestCase
     {
         $esi = new EsiDecoration();
 
-        $this->cache->method('handle')->willReturnCallback(function () use ($esi) {
+        $this->cache->method('handle')->willReturnCallback(function () use ($esi): Response {
             // this call will cause the circular reference exception
             $esi->handle($this->cache, '/foo', '', false);
 
@@ -81,7 +81,7 @@ class EsiDecorationTest extends TestCase
     {
         $this->cache
             ->method('handle')
-            ->willReturnCallback(static function (Request $request) {
+            ->willReturnCallback(static function (Request $request): Response {
                 if ($request->getPathInfo() === '/foo') {
                     return new Response('foo', Response::HTTP_INTERNAL_SERVER_ERROR);
                 }

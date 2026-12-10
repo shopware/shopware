@@ -34,7 +34,7 @@ function isUnknown({ found, missingIn, unknownIn }) {
     return found.length === 0 && unknownIn.length === 0 && missingIn.length > 0;
 }
 
-const FINDINGS = {
+const NOT_FOUND = {
     literal(use, { found }, data, file) {
         const inCoreNamespace = SNIPPET_KEY.test(use.name) && snippetNamespaces(data).has(use.name.split('.')[0]);
 
@@ -93,7 +93,7 @@ module.exports = {
         }
 
         const file = { name: context.physicalFilename ?? context.filename, privateComponents: new Set() };
-        const tables = context.options[0]?.privateHints === false ? [FINDINGS] : [FINDINGS, PRIVATE_HINTS];
+        const tables = context.options[0]?.privateHints === false ? [NOT_FOUND] : [NOT_FOUND, PRIVATE_HINTS];
 
         return definePluginUses(context, (use) => {
             const lookup = lookUp(use, data);

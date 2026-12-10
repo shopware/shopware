@@ -240,6 +240,15 @@ class ToolSearchTest extends TestCase
         static::assertSame(['acme-revenue-report'], self::names($results));
     }
 
+    public function testKeepsLastOutsideOfADateRange(): void
+    {
+        $tools = [self::tool('acme-last', 'Lists recent orders.')];
+        $search = new ToolSearch();
+
+        static::assertContains('name:token', $search->search($tools, 'last orders', 10)[0]->matchedIn);
+        static::assertNotContains('name:token', $search->search($tools, 'orders of last month', 10)[0]->matchedIn);
+    }
+
     public function testDropsAToolThatMatchesOnlyHalfOfTheWords(): void
     {
         $tools = [

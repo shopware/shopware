@@ -27,9 +27,12 @@ use Shopware\Core\Framework\Log\Package;
  * query, such as "count" or "delete", decide which of these tools fits. A field of that entity, such as "price" in
  * "average price of a product", matches such a tool the same way, when the word matches nothing else.
  *
- * Filler words such as "the", "a" or "of" are ignored, and "how many" and "number of" read as "count". An everyday
- * verb such as "remove" also matches as the verb the tools use for it, such as "delete", and scores where either
- * matches best. On an equal score, read-only tools come first.
+ * Filler words such as "the", "a" or "of" are ignored, and so are the words of a date range such as "last month".
+ * "How many" and "number of" read as "count". An everyday verb such as "remove" also matches as the verb the tools
+ * use for it, such as "delete", and scores where either matches best. On an equal score, read-only tools come first.
+ *
+ * A tool must match more than half of the words of a query. One word in common, such as "mode" of "maintenance mode
+ * status", is a chance hit, and no result serves the caller better than a wrong one.
  */
 #[Package('framework')]
 class ToolSearch
@@ -53,10 +56,15 @@ class ToolSearch
     private const QUERY_IN_PARAMETER = 1.0;
     private const UNMATCHED_NAME_WORD = 0.3;
 
+    /**
+     * Filler words, and the words of a date range such as "last month" or "today": a tool takes the range as a
+     * parameter, but is not described by it.
+     */
     private const STOP_WORDS = [
-        'a', 'all', 'an', 'and', 'any', 'are', 'by', 'can', 'do', 'does', 'for', 'from', 'how', 'i', 'in', 'is', 'it',
-        'me', 'my', 'of', 'on', 'or', 'our', 'please', 'some', 'that', 'the', 'their', 'there', 'these', 'this', 'to',
-        'we', 'what', 'which', 'with', 'you', 'your',
+        'a', 'all', 'an', 'and', 'any', 'are', 'be', 'been', 'by', 'can', 'current', 'day', 'did', 'do', 'does', 'for',
+        'from', 'had', 'has', 'have', 'how', 'i', 'in', 'is', 'it', 'last', 'me', 'month', 'my', 'next', 'of', 'on', 'or',
+        'our', 'please', 'some', 'that', 'the', 'their', 'there', 'these', 'this', 'to', 'today', 'tomorrow', 'was',
+        'we', 'week', 'were', 'what', 'which', 'with', 'year', 'yesterday', 'you', 'your',
     ];
 
     private const PHRASES = [
@@ -71,6 +79,7 @@ class ToolSearch
     private const VERB_SYNONYMS = [
         'add' => 'create',
         'deactivate' => 'update',
+        'fetch' => 'read',
         'find' => 'search',
         'get' => 'read',
         'new' => 'create',
@@ -190,6 +199,12 @@ class ToolSearch
             $matches[] = $match;
             ++$matchedWords;
             ++$scoredWords;
+        }
+
+        // A tool that matches only some of the words, such as "mode" of "maintenance mode status", is a chance hit.
+        // An empty result sends the caller to the toolsets list instead, which serves it better than a wrong tool.
+        if (\count($words) > 1 && $matchedWords * 2 <= \count($words)) {
+            return [0.0, [], null];
         }
 
         // An entity alone, such as "shipping methods", says nothing about which tool to run on it.

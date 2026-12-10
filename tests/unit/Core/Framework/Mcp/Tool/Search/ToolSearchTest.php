@@ -178,6 +178,7 @@ class ToolSearchTest extends TestCase
         static::assertSame(['acme-upsert'], self::names($search->search($tools, 'add', 10)));
         static::assertSame(['acme-upsert'], self::names($search->search($tools, 'rename', 10)));
         static::assertSame(['acme-read'], self::names($search->search($tools, 'get', 10)));
+        static::assertSame(['acme-read'], self::names($search->search($tools, 'fetch', 10)));
     }
 
     public function testMatchesAnEverydayVerbAsItselfAsWell(): void
@@ -225,9 +226,31 @@ class ToolSearchTest extends TestCase
         $results = (new ToolSearch())->search([
             self::tool('order-list', 'Lists orders.'),
             self::tool('filler', 'What is the best way to do it for me?'),
-        ], 'show me the orders', 10);
+        ], 'list me the orders', 10);
 
         static::assertSame(['order-list'], self::names($results));
+    }
+
+    public function testIgnoresTheWordsOfADateRange(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('acme-revenue-report', 'Revenue per period.'),
+        ], 'revenue of the last month', 10);
+
+        static::assertSame(['acme-revenue-report'], self::names($results));
+    }
+
+    public function testDropsAToolThatMatchesOnlyHalfOfTheWords(): void
+    {
+        $tools = [
+            self::tool('acme-order-summary', 'Everything about one order: its payment status and delivery status.'),
+            self::tool('acme-checkout-methods', 'Which payment methods a sales channel offers at checkout.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search($tools, 'maintenance mode status', 10));
+        static::assertSame([], $search->search($tools, 'check maintenance', 10));
+        static::assertSame(['acme-order-summary'], self::names($search->search($tools, 'order status', 10)));
     }
 
     public function testIgnoresNumbers(): void
@@ -253,7 +276,7 @@ class ToolSearchTest extends TestCase
 
     public function testDoesNotNameTheEntityForAToolWithoutEntityParameter(): void
     {
-        $results = (new ToolSearch())->search(self::catalogue(), 'count products', 10, self::entities());
+        $results = (new ToolSearch())->search(self::catalogue(), 'products sold', 10, self::entities());
 
         $bestseller = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'acme-bestseller-report'));
         static::assertCount(1, $bestseller);
@@ -313,8 +336,9 @@ class ToolSearchTest extends TestCase
 
     public function testMatchesNoFieldWithoutTheEntityInTheQuery(): void
     {
-        $results = (new ToolSearch())->search(self::catalogue(), 'average price', 10, self::entities());
+        $results = (new ToolSearch())->search(self::catalogue(), 'average and sum of the price', 10, self::entities());
 
+        static::assertSame('shopware-entity-aggregate', $results[0]->tool->name);
         foreach ($results as $result) {
             static::assertNotContains('field', $result->matchedIn);
         }
@@ -324,8 +348,8 @@ class ToolSearchTest extends TestCase
     {
         $entities = self::entities(static fn (string $privilege): bool => !str_starts_with($privilege, 'product:'));
 
-        $allowed = (new ToolSearch())->search(self::catalogue(), 'count products', 10, self::entities());
-        $denied = (new ToolSearch())->search(self::catalogue(), 'count products', 10, $entities);
+        $allowed = (new ToolSearch())->search(self::catalogue(), 'count and sum products', 10, self::entities());
+        $denied = (new ToolSearch())->search(self::catalogue(), 'count and sum products', 10, $entities);
 
         static::assertSame('shopware-entity-aggregate', $denied[0]->tool->name);
         static::assertLessThan($allowed[0]->score, $denied[0]->score);
@@ -360,6 +384,8 @@ class ToolSearchTest extends TestCase
         yield 'listing an entity' => ['list orders', 'shopware-entity-search'];
         yield 'deleting an entity' => ['delete customer', 'shopware-entity-delete'];
         yield 'a tool named after the entity' => ['best selling products', 'acme-bestseller-report'];
+        yield 'a date range does not count against the tool' => ['best selling products last month', 'acme-bestseller-report'];
+        yield '"how many" with a verb and a date range' => ['how many orders were placed today', 'shopware-entity-aggregate'];
     }
 
     /**

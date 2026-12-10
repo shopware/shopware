@@ -502,6 +502,23 @@ class ProductSearchQueryBuilderTest extends TestCase
         }
     }
 
+    public function testPhraseBoostIgnoresPunctuationAroundWords(): void
+    {
+        $builder = $this->getBuilder([
+            self::config(field: 'name', ranking: 1000, tokenize: true, and: true),
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->setTerm('LG G6, (OLED) 83-inch!');
+
+        $queryArray = $builder->build($criteria, Context::createDefaultContext())->toArray();
+
+        static::assertStringContainsString(
+            '"query":"lg g6 oled 83-inch"',
+            json_encode($queryArray['bool']['should'][0], \JSON_THROW_ON_ERROR),
+        );
+    }
+
     public function testOrMultiWordSearchDisablesNgram(): void
     {
         // n-gram (substring) matching is noise for OR multi-word: "line" must not match inside

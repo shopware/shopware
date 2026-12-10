@@ -33,7 +33,9 @@ Filters nested in a `MultiFilter` and post filters are not checked.
 ### Elasticsearch: search keeps letter-digit words like "G6" whole
 
 Multi-word searches containing a word like "G6", "C9" or "and/or" now get the exact phrase boost.
-The Elasticsearch search analyzers keep such letter-digit words whole and remove stop words before splitting words.
+
+`sw_english_stop_filter` and `sw_german_stop_filter` now come first in `sw_english_technical_term_search_analyzer` and `sw_german_technical_term_search_analyzer`, before `lowercase`.
+If your extension inserts a filter next to them, it now sees whole words in their original case, so set `ignore_case: true` on custom stop filters.
 
 Run `bin/console es:index` and `bin/console es:admin:index` after deploying.
 Until then, search behaves as before.

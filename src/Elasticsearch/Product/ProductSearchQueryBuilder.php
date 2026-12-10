@@ -102,7 +102,7 @@ class ProductSearchQueryBuilder extends AbstractProductSearchQueryBuilder
         // only re-rank documents that already satisfy the gate above — it never loosens AND.
         $phraseQuery = $this->tokenQueryBuilder->build(
             $entity,
-            $originalTerm,
+            preg_replace('/(?<!\S)[^\p{L}\p{N}\s]+|[^\p{L}\p{N}\s]+(?!\S)/u', '', $originalTerm) ?? $originalTerm,
             array_map(static fn (SearchFieldConfig $config): SearchFieldConfig => $config->withPhrase(), $configs),
             $context,
         );

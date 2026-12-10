@@ -464,7 +464,6 @@ class OrderSerializerTest extends TestCase
                     'zipcode' => 'billing-address-zipcode',
                 ]),
             ]),
-            'billingAddressVersionId' => null,
         ];
 
         $mergedData = array_merge_recursive($rawData, $data);
@@ -660,7 +659,6 @@ class OrderSerializerTest extends TestCase
                 new TaxRuleCollection(),
             ),
             'stateMachineState' => new StateMachineStateEntity(),
-            'stateId' => null,
         ]);
 
         $transaction2 = (new OrderTransactionEntity())->assign([
@@ -672,7 +670,6 @@ class OrderSerializerTest extends TestCase
                 new TaxRuleCollection(),
             ),
             'stateMachineState' => null,
-            'stateId' => null,
         ]);
 
         return new OrderTransactionCollection([$transaction1, $transaction2]);

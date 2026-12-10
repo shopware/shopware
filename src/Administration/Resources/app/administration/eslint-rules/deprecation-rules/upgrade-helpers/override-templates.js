@@ -12,63 +12,9 @@
 const fs = require('fs');
 const path = require('path');
 const { lineIndentation } = require('./todo-comment');
-const {
-    escapeRegExp,
-    importingScripts,
-    overrideTargets,
-    physicalFilename,
-    registersComponent,
-    coreComponentNames,
-    ownerByCall,
-    twigTargets,
-} = require('./twig-target');
-const { lazyOwner } = require('./registering-calls');
+const { escapeRegExp, importingScripts, physicalFilename, templateTargets } = require('./twig-target');
 
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
-
-/**
- * The core components one script that imports the template passes it to.
- */
-function scriptTargets({ file, source }, names) {
-    const calls = overrideTargets(source);
-
-    if (calls.length > 0) {
-        return calls;
-    }
-
-    if (registersComponent(source)) {
-        return [];
-    }
-
-    return lazyOwner(file)?.targets ?? names;
-}
-
-/**
- * The core components the linted template overrides.
- *
- * Uses the scripts that import the template: the calls they pass it to as `template`, otherwise per script the
- * target of its `Component.override/extend` call, nothing for a script that registers its own component, and for
- * an `export default {…}` that is passed to an override elsewhere the target of the call that registers the
- * script lazily, otherwise the core component name of the file or folder. Without an importing script it falls
- * back to `twigTargets()`.
- */
-function templateTargets(context) {
-    const passed = ownerByCall(context);
-
-    if (passed !== null) {
-        return passed.targets;
-    }
-
-    const scripts = importingScripts(context);
-
-    if (scripts.length === 0) {
-        return twigTargets(context);
-    }
-
-    const names = coreComponentNames(physicalFilename(context));
-
-    return [...new Set(scripts.flatMap((script) => scriptTargets(script, names)))];
-}
 
 /**
  * Whether one of the scripts declares a method, computed or data entry `name` itself.

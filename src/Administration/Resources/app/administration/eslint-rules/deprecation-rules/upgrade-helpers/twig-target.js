@@ -9,9 +9,9 @@
  *   targets are the components they override or extend, and a template that only `Component.register` gets belongs
  *   to a component the extension registers itself.
  * - Otherwise the targets are the core components of `Component.override('<name>'` and
- *   `Component.extend('<new>', '<name>'` in those scripts, otherwise of the call in a folder above that registers one of them lazily (see
- *   `registering-calls.js`), otherwise the file name (`sw-order-list.html.twig`) or the folder name when it is a
- *   core component name.
+ *   `Component.extend('<new>', '<name>'` in those scripts, otherwise of the call in a folder above that registers
+ *   one of them lazily (see `registering-calls.js`), otherwise the file name (`sw-order-list.html.twig`) or the
+ *   folder name when it is a core component name.
  * - The template belongs to a component the extension registers itself when those scripts register a component and
  *   override or extend none, or when a script above registers one of them lazily with `Component.register`, also
  *   when that only matches by the template's file or folder name, as in
@@ -24,10 +24,10 @@ const { fileTargets } = require('./override-target');
 const { lazyOwner, readScripts } = require('./registering-calls');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
-const CALL = /Component\s*\.\s*(override|extend)\(\s*(['"`])([\w-]+)\2\s*(?:,\s*(['"`])([\w-]+)\4)?/g;
+const REGISTERING_CALL = /Component\s*\.\s*(override|extend|register)\(\s*(['"`])([\w-]+)\2\s*(?:,\s*(['"`])([\w-]+)\4)?/g;
 const REGISTER = /Component\s*\.\s*register\(\s*(['"`])([\w-]+)\1/g;
 const REGISTER_CALL = /Component\s*\.\s*register\(/;
-const REGISTERING_CALL = /Component\s*\.\s*(override|extend|register)\(\s*(['"`])([\w-]+)\2\s*(?:,\s*(['"`])([\w-]+)\4)?/g;
+const OVERRIDE_CALL = /Component\s*\.\s*(override|extend)\(/;
 
 function physicalFilename(context) {
     return context.physicalFilename ?? context.filename ?? '';
@@ -37,43 +37,75 @@ function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function joinedSources(directory) {
+    return readScripts(directory)
+        .map(({ source }) => source)
+        .join('\n');
+}
+
 /**
- * The scripts in the folder of the linted template that import it.
+ * The calls in `source` that name their component, as `{ method, target, index }`. The target of an extend is the
+ * component it builds on, that of a register the new component.
+ */
+function registeringCalls(source) {
+    return [...source.matchAll(REGISTERING_CALL)].map(({ 1: method, 3: name, 5: base, index }) => ({
+        method,
+        target: method === 'extend' && base ? base : name,
+        index,
+    }));
+}
+
+/**
+ * The components the `Component.override('<name>'` and `Component.extend('<new>', '<name>'` calls in `source` target.
+ */
+function overrideTargets(source) {
+    return registeringCalls(source)
+        .filter(({ method }) => method !== 'register')
+        .map(({ target }) => target);
+}
+
+function registersComponent(source) {
+    return REGISTER_CALL.test(source);
+}
+
+/**
+ * The scripts in the folder of the linted template that import it, as `{ file, source, importedAs }`. `importedAs`
+ * is the name of the default import of the template, `null` for any other import.
  */
 function importingScripts(context) {
     const filename = physicalFilename(context);
-    const importsTemplate = new RegExp(`(['"\`])\\./${escapeRegExp(path.basename(filename))}\\1`);
+    const basename = escapeRegExp(path.basename(filename));
+    const importsTemplate = new RegExp(`(['"\`])\\./${basename}\\1`);
+    const importedAs = new RegExp(`import\\s+([\\w$]+)\\s+from\\s+(['"\`])\\./${basename}\\2`);
 
-    return readScripts(path.dirname(filename)).filter(({ source }) => importsTemplate.test(source));
+    return readScripts(path.dirname(filename))
+        .filter(({ source }) => importsTemplate.test(source))
+        .map((script) => ({ ...script, importedAs: importedAs.exec(script.source)?.[1] ?? null }));
 }
 
 /**
- * The calls in `source` that get the template imported as `name` as their own `template`, as `{ method, target }`.
- * The options of a call end where the next call starts.
+ * The calls of a script that get the imported template as their own `template`. The options of a call end where
+ * the next call starts.
  */
-function callsWithTemplate(source, name) {
-    const calls = [...source.matchAll(REGISTERING_CALL)];
-    const value = name === 'template' ? `(?:\\s*:\\s*template)?\\s*[,}]` : `\\s*:\\s*${escapeRegExp(name)}(?![\\w$])`;
+function callsWithTemplate({ source, importedAs }) {
+    if (importedAs === null) {
+        return [];
+    }
+
+    const calls = registeringCalls(source);
+    const value =
+        importedAs === 'template' ? '(?:\\s*:\\s*template)?\\s*[,}]' : `\\s*:\\s*${escapeRegExp(importedAs)}(?![\\w$])`;
     const passesTemplate = new RegExp(`(?<=[{,]\\s*)template${value}`);
 
-    return calls
-        .filter((call, index) => passesTemplate.test(source.slice(call.index, calls[index + 1]?.index)))
-        .map(([, method, , own, , base]) => ({ method, target: method === 'extend' && base ? base : own }));
+    return calls.filter((call, index) => passesTemplate.test(source.slice(call.index, calls[index + 1]?.index)));
 }
 
 /**
- * The owner of a template that the scripts importing it pass to a registering call, or `null` when none does, as
- * for options that reach the call from another file.
+ * The owner of a template that the importing scripts pass to a registering call, or `null` when none does, as for
+ * options that reach the call from another file.
  */
-function ownerByCall(context) {
-    const importedAs = new RegExp(
-        `import\\s+([\\w$]+)\\s+from\\s+(['"\`])\\./${escapeRegExp(path.basename(physicalFilename(context)))}\\2`,
-    );
-    const calls = importingScripts(context).flatMap(({ source }) => {
-        const [, name] = importedAs.exec(source) ?? [];
-
-        return name === undefined ? [] : callsWithTemplate(source, name);
-    });
+function ownerByCall(scripts) {
+    const calls = scripts.flatMap(callsWithTemplate);
 
     if (calls.length === 0) {
         return null;
@@ -82,23 +114,6 @@ function ownerByCall(context) {
     const targets = calls.filter(({ method }) => method !== 'register').map(({ target }) => target);
 
     return { targets: [...new Set(targets)], ownComponent: targets.length === 0 };
-}
-
-function joinedSources(directory) {
-    return readScripts(directory)
-        .map(({ source }) => source)
-        .join('\n');
-}
-
-/**
- * The components the `Component.override('<name>'` and `Component.extend('<new>', '<name>'` calls in `source` target.
- */
-function overrideTargets(source) {
-    return [...source.matchAll(CALL)].map((match) => (match[1] === 'extend' && match[5] ? match[5] : match[3]));
-}
-
-function registersComponent(source) {
-    return REGISTER_CALL.test(source);
 }
 
 function templateNames(filename) {
@@ -123,23 +138,16 @@ function ownerByName(filename) {
 }
 
 /**
- * The core components the linted template may override, and whether it belongs to a component the extension
- * registers itself.
+ * The owner by all scripts next to the template, for a template that no script there passes to a call.
  */
-function templateOwner(context) {
-    const passed = ownerByCall(context);
-
-    if (passed !== null) {
-        return passed;
-    }
-
+function ownerBySiblings(context) {
     const filename = physicalFilename(context);
     const scripts = readScripts(path.dirname(filename));
     const siblings = scripts.map(({ source }) => source).join('\n');
 
-    const calls = overrideTargets(siblings);
+    if (OVERRIDE_CALL.test(siblings)) {
+        const calls = overrideTargets(siblings);
 
-    if (/Component\s*\.\s*(override|extend)\(/.test(siblings)) {
         return { targets: calls.length > 0 ? [...new Set(calls)] : coreComponentNames(filename), ownComponent: false };
     }
 
@@ -150,6 +158,61 @@ function templateOwner(context) {
     }
 
     return owner ?? ownerByName(filename);
+}
+
+/**
+ * The core components one script that imports the template passes it to, by the calls of that script.
+ */
+function scriptTargets({ file, source }, names) {
+    const calls = overrideTargets(source);
+
+    if (calls.length > 0) {
+        return calls;
+    }
+
+    if (registersComponent(source)) {
+        return [];
+    }
+
+    return lazyOwner(file)?.targets ?? names;
+}
+
+/**
+ * The core components the importing scripts pass the template to, each by its own calls, or `null` without an
+ * importing script.
+ */
+function targetsByImports(scripts, filename) {
+    if (scripts.length === 0) {
+        return null;
+    }
+
+    const names = coreComponentNames(filename);
+
+    return [...new Set(scripts.flatMap((script) => scriptTargets(script, names)))];
+}
+
+/**
+ * The core components the linted template may override, and whether it belongs to a component the extension
+ * registers itself.
+ */
+function templateOwner(context) {
+    return ownerByCall(importingScripts(context)) ?? ownerBySiblings(context);
+}
+
+/**
+ * The core components the linted template overrides, for the script rewrite codemods: like `templateOwner()`, but
+ * a script that imports the template decides by its own calls before the scripts next to it do. For an
+ * `export default {…}` that is passed to an override elsewhere, that is the target of the call that registers the
+ * script lazily, otherwise the core component name of the file or folder.
+ */
+function templateTargets(context) {
+    const scripts = importingScripts(context);
+
+    return (
+        ownerByCall(scripts)?.targets ??
+        targetsByImports(scripts, physicalFilename(context)) ??
+        ownerBySiblings(context).targets
+    );
 }
 
 /**
@@ -172,11 +235,11 @@ module.exports = {
     escapeRegExp,
     readScripts,
     importingScripts,
-    ownerByCall,
     overrideTargets,
     registersComponent,
     coreComponentNames,
     templateOwner,
+    templateTargets,
     twigTargets,
     targetsOfTemplate,
 };

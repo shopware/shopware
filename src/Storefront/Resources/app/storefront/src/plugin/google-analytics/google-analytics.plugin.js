@@ -58,8 +58,12 @@ export default class GoogleAnalyticsPlugin extends Plugin
         gtmScript.src = window.gtagURL;
         document.head.append(gtmScript);
 
-        gtag('js', new Date());
-        gtag('config', window.gtagTrackingId, window.gtagConfig);
+        if (window.gtagIsTagManager) {
+            gtag({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+        } else {
+            gtag('js', new Date());
+            gtag('config', window.gtagTrackingId, window.gtagConfig);
+        }
 
         /** @deprecated tag:v6.8.0 - Will be removed, use activeRoute instead. */
         this.controllerName = window.controllerName;

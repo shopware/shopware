@@ -29,8 +29,9 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
 
         window.useDefaultCookieConsent = true;
         window.gtag = jest.fn();
-        window.gtagTrackingId = 'GA-12345-6';
+        window.gtagTrackingId = 'G-12345-6';
         window.gtagURL = `https://www.googletagmanager.com/gtag/js?id=${window.gtagTrackingId}`;
+        window.gtagIsTagManager = false;
         window.gtagConfig = {
             'anonymize_ip': '1',
             'cookie_domain': 'none',
@@ -257,5 +258,29 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
             'ad_storage': 'granted',
             'analytics_storage': 'granted',
         });
+    });
+
+    test('starts Google Tag Manager with correct configuration', () => {
+        window.gtagTrackingId = 'GTM-12345-6';
+        window.gtagURL = `https://www.googletagmanager.com/gtm.js?id=${window.gtagTrackingId}`;
+        window.gtagIsTagManager = true;
+
+        // Set the Google Analytics cookie
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: 'google-analytics-enabled=1',
+        });
+
+        const startGoogleAnalyticsSpy = jest.spyOn(GoogleAnalyticsPlugin.prototype, 'startGoogleAnalytics');
+        new GoogleAnalyticsPlugin(document);
+
+        expect(startGoogleAnalyticsSpy).toHaveBeenCalledTimes(1);
+
+        // Verify gtag is called with expected parameters from window object
+        expect(window.gtag).toHaveBeenCalledTimes(1);
+        expect(window.gtag).toHaveBeenCalledWith({ 'gtm.start': expect.any(Number), event: 'gtm.js' });
+
+        // Verify the tag manager script is injected into the <head> with correct src
+        expect(document.getElementsByTagName('script')[0].src).toBe(window.gtagURL);
     });
 });

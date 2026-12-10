@@ -204,9 +204,6 @@ class CriteriaTest extends TestCase
         static::assertSame(2, $nestedNested->getNestingLevel());
     }
 
-    /**
-     * @see https://github.com/shopware/shopware/issues/2236
-     */
     public function testHasAssociationSupportsNestedPaths(): void
     {
         $criteria = new Criteria();
@@ -215,11 +212,21 @@ class CriteriaTest extends TestCase
         static::assertTrue($criteria->hasAssociation('categories'));
         static::assertTrue($criteria->hasAssociation('categories.media'));
         static::assertTrue($criteria->hasAssociation('categories.media.thumbnails'));
-        static::assertTrue($criteria->hasAssociation('categories.extensions.media'));
         static::assertFalse($criteria->hasAssociation('media'));
         static::assertFalse($criteria->hasAssociation('categories.thumbnails'));
         static::assertFalse($criteria->hasAssociation('categories.media.thumbnails.foo'));
         static::assertFalse($criteria->hasAssociation('extensions'));
+    }
+
+    public function testHasAssociationSkipsExtensionsLikeAddAssociation(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories.extensions.myExtension');
+
+        static::assertTrue($criteria->getAssociation('categories')->hasAssociation('myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.extensions.myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.myExtension'));
+        static::assertFalse($criteria->hasAssociation('categories.extensions.otherExtension'));
     }
 
     public function testHasAssociationDoesNotAddMissingAssociations(): void

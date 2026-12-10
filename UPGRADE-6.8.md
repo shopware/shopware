@@ -142,6 +142,13 @@ Write native setup SFCs instead. The build-time transform emits these calls for 
 
 See `src/Administration/Resources/app/administration/technical-docs/03-extensibility/07-native-setup-authoring.md` for the authoring rules.
 
+## `es:status` no longer renders a progress bar
+
+`Shopware\Elasticsearch\Framework\Command\ElasticsearchStatusCommand` stops using `ConsoleProgressTrait`.
+The `getSubscribedEvents()`, `startProgress()`, `advanceProgress()` and `finishProgress()` methods it provided are removed.
+The command never registered as an event subscriber, so those methods never ran;
+the indexed and remaining document counts per entity replace the progress bar.
+
 ## Locale-aware sorting for product property group options
 
 To ensure product property group options are sorted more precisely based on locale code:

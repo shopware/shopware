@@ -346,6 +346,39 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### Admin search indices go live only after their indexing run finished
+
+`es:admin:index` moved each alias to the newly built index right after it queued the indexing messages, before any of them was handled.
+Admin search was served by an almost empty index for as long as the queue took to drain, and the index it replaced was deleted in the same step, so there was nothing to fall back to.
+`admin_elasticsearch_index_task.doc_count` recorded the size of a run but was never read or decremented, so nothing knew how far a run had come.
+
+Admin indexing now follows the same lifecycle as the storefront:
+
+- Every indexing message subtracts its documents from `admin_elasticsearch_index_task.doc_count` after it was written successfully.
+  A batch that fails does not subtract, so a retried or dead-lettered batch leaves the alias on the previous index instead of promoting an incomplete one.
+- A new `shopware.elasticsearch.admin.create.alias` scheduled task runs every five minutes, moves the alias to indices whose remaining count reached zero, and deletes the index each one replaces.
+  `es:admin:index --no-queue` still swaps inside the command, because it handles its messages inline.
+- While a run is in progress an entity has two indices, the one the alias serves and the one being built, and `AdminSearchRegistry::refresh()` and `AdminSearchRegistry::updateIds()` write live updates to both.
+  They previously only reached the index being built, so they were invisible in admin search until the swap.
+- A row of a run that never finished is removed when the entity is indexed again, so its index is no longer recorded as a write target.
+
+Moving an alias adds it to the new index before the index it replaces is deleted, so admin search can briefly see both.
+That is unchanged.
+
+### `es:status` reports every indexed entity
+
+`es:status` only read the `product` row of `elasticsearch_index_task`, so a running category, manufacturer or custom-entity indexing run was reported as `completed`.
+It now lists every pending indexing task with its index, alias, indexed and remaining document counts, and whether it is still indexing or waiting for the alias swap.
+
+The product-specific progress bar is replaced by those counts, which cover every entity.
+`ElasticsearchStatusCommand` no longer needs `ConsoleProgressTrait` because of that;
+the trait and the `getSubscribedEvents()`, `startProgress()`, `advanceProgress()` and `finishProgress()` methods it adds to the command are deprecated and will be removed in 6.8.
+
+### New `es:admin:status` command
+
+Admin indexing had no status output, and the only indirect signal, the `message_queue_stats` entry for `AdminSearchIndexingMessage`, is gone in 6.8.
+`bin/console es:admin:status` reports the admin cluster health plus one row per entity with its index, alias, remaining document count, and whether it is live, still indexing, or waiting for its alias swap.
+
 ## API
 
 ### Sales channel short name validation

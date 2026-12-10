@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -145,6 +146,24 @@ class CriteriaParserTest extends TestCase
 
         static::assertInstanceOf(\OpenSearchDSL\Aggregation\Metric\StatsAggregation::class, $esAgg);
         static::assertSame($expectedEsStats, $esAgg->toArray());
+    }
+
+    /**
+     * @param array<mixed> $expectedEsAggregation
+     */
+    #[DataProvider('parseCountDataProvider')]
+    public function testParseCountAggregationCountsDistinctValues(string $fieldName, array $expectedEsAggregation): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $esAgg = $parser->parseAggregation(new CountAggregation('count', $fieldName), $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertNotNull($esAgg);
+        static::assertSame($expectedEsAggregation, $esAgg->toArray());
     }
 
     /**
@@ -280,6 +299,37 @@ EOT,
             [
                 'stats' => [
                     'field' => 'name.2fbb5fe2e29a4d70aa5854ce7ce3e20b',
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{string, array<mixed>}>
+     */
+    public static function parseCountDataProvider(): iterable
+    {
+        yield 'field of the root entity counts its distinct values' => [
+            'manufacturerId',
+            [
+                'cardinality' => [
+                    'field' => 'manufacturerId',
+                ],
+            ],
+        ];
+
+        yield 'field of an association counts distinct values across all nested documents' => [
+            'manufacturer.id',
+            [
+                'nested' => [
+                    'path' => 'manufacturer',
+                ],
+                'aggregations' => [
+                    'count' => [
+                        'cardinality' => [
+                            'field' => 'manufacturer.id',
+                        ],
+                    ],
                 ],
             ],
         ];

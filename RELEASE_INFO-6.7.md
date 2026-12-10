@@ -339,6 +339,13 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Admin search indexers can be switched off at runtime
+
+`AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
+It returns `true` by default.
+Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
+Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
 ## API
 
 ### Sales channel short name validation
@@ -738,12 +745,10 @@ The format of the files in `public-api/` can still change while the snapshot is 
 
 ## Storefront
 
-### Theme configuration errors use `ThemeException`
+### Shared default address shown as one card in the address book
 
-`ThemeConfigFieldFactory` throws through the new `ThemeException::invalidThemeConfig()` with the error code `THEME__INVALID_THEME_CONFIG`.
-Until 6.8 the thrown exception is still the deprecated `InvalidThemeConfigException`, which will be removed with 6.8.
-`StaticFileAvailableThemeProvider` throws `ThemeException::themeIndexNotFound()` with the error code `THEME__THEME_INDEX_NOT_FOUND` instead of a plain `\RuntimeException`.
-It still extends `\RuntimeException`, so existing catch blocks keep working.
+When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.
+If your theme overrides the block `address_item_badge`, also render the billing badge when both `defaultShipping` and `defaultBilling` are set.
 
 ### Videos render their caption tracks
 

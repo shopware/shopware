@@ -732,6 +732,7 @@ A confirm page rendered before the test session started or ended, for example in
 The storefront session carries the test session; the plain cookie `sw-test-session` only tells JavaScript on cached pages to show the test session bar.
 The bar is rendered in the new block `base_test_session_bar` of `base.html.twig` and shown by the new plugin `TestSessionBar`; its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
 During a test session, the app client caches app tokens under `app-system.<name>.test-session`.
+Test orders send no Google Analytics `purchase` event and no enhanced conversions data: `window.trackOrders` is empty on pages that show a test order.
 
 ### The spatial gallery viewers show scene states
 

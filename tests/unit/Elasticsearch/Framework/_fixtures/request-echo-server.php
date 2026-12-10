@@ -12,7 +12,7 @@ if ($client === false) {
     exit(1);
 }
 
-fgets($client);
+[$method, $target] = explode(' ', trim((string) fgets($client))) + [1 => ''];
 
 $headers = [];
 while (($line = fgets($client)) !== false && trim($line) !== '') {
@@ -20,6 +20,9 @@ while (($line = fgets($client)) !== false && trim($line) !== '') {
     $headers[strtolower(trim($name))] = trim($value);
 }
 
-$body = (string) json_encode($headers);
-fwrite($client, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " . \strlen($body) . "\r\nConnection: close\r\n\r\n" . $body);
+$length = (int) ($headers['content-length'] ?? 0);
+$body = $length > 0 ? (string) stream_get_contents($client, $length) : '';
+
+$response = (string) json_encode(['method' => $method, 'target' => $target, 'body' => $body] + $headers);
+fwrite($client, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " . \strlen($response) . "\r\nConnection: close\r\n\r\n" . $response);
 fclose($client);

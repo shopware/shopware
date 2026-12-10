@@ -2,6 +2,11 @@
 
 namespace Shopware\Tests\Unit\Elasticsearch\Framework;
 
+use AsyncAws\Core\Credentials\Credentials;
+use AsyncAws\Core\Request as AwsRequest;
+use AsyncAws\Core\RequestContext;
+use AsyncAws\Core\Signer\SignerV4;
+use AsyncAws\Core\Stream\StringStream;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -102,7 +107,7 @@ class ClientFactoryTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testSigV4SignsOutgoingRequestsOfMultiHostClient(): void
     {
-        $server = new Process([(string) (new PhpExecutableFinder())->find(), __DIR__ . '/_fixtures/request-headers-echo-server.php']);
+        $server = new Process([(string) (new PhpExecutableFinder())->find(), __DIR__ . '/_fixtures/request-echo-server.php']);
         $server->start();
 
         try {
@@ -110,17 +115,22 @@ class ClientFactoryTest extends TestCase
             $host = 'http://127.0.0.1:' . trim($server->getOutput());
 
             $client = ClientFactory::createClient($host . ',' . $host, new NullLogger(), false, ['verify_server_cert' => false, 'sigV4' => ['enabled' => true, 'region' => 'us-east-2', 'service' => 'es', 'credentials_provider' => ['key_id' => 'key', 'secret_key' => 'secret']]]);
-            $receivedHeaders = $client->info();
+            $received = $client->search(['index' => 'products', 'size' => 1, 'body' => ['query' => ['match_all' => new \stdClass()]]]);
         } finally {
             $server->stop(0);
         }
 
-        static::assertIsString($receivedHeaders['authorization'] ?? null);
-        static::assertMatchesRegularExpression(
-            '#^AWS4-HMAC-SHA256 Credential=key/\d{8}/us-east-2/es/aws4_request, SignedHeaders=[^,]*host[^,]*, Signature=[0-9a-f]{64}$#',
-            $receivedHeaders['authorization']
-        );
-        static::assertArrayHasKey('x-amz-date', $receivedHeaders);
+        static::assertSame('POST', $received['method'] ?? null);
+        static::assertSame('/products/_search?size=1', $received['target'] ?? null);
+        static::assertSame('127.0.0.1', $received['host'] ?? null);
+        static::assertSame('{"query":{"match_all":{}}}', $received['body'] ?? null);
+        static::assertIsString($received['x-amz-date'] ?? null);
+
+        $expected = new AwsRequest('POST', '/products/_search', ['size' => '1'], [], StringStream::create('{"query":{"match_all":{}}}'));
+        $expected->setEndpoint('http://127.0.0.1/products/_search?size=1');
+        (new SignerV4('es', 'us-east-2'))->sign($expected, new Credentials('key', 'secret'), new RequestContext(['currentDate' => new \DateTimeImmutable($received['x-amz-date'])]));
+
+        static::assertSame($expected->getHeader('Authorization'), $received['authorization'] ?? null);
     }
 
     /**

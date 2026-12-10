@@ -16,8 +16,9 @@
  * - `nested`: for a block, whether it stands inside another block of the file. Such a block does not override
  *   anything by itself, so a name the core lacks is the plugin's own block.
  *
- * A name that the override declares in its own `data`, a member of a component the file registers itself and
- * every use in a spec file belong to the plugin, so they are no use.
+ * A name that an override declares itself in `data`, `props`, `computed`, `methods` or `inject`, a member of a
+ * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them
+ * is no use; declaring one that the component has is.
  */
 
 const { walk } = require('../upgrade-helpers/component-tags');
@@ -48,7 +49,7 @@ const DECLARED_KINDS = {
     watch: ['data', 'computed', 'prop'],
 };
 
-const OWN_KINDS = ['data', 'computed', 'methods', 'props'];
+const OWN_KINDS = ['data', 'computed', 'methods', 'props', 'inject'];
 
 function contains(outer, node) {
     return outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
@@ -81,24 +82,30 @@ function superCalls(options) {
     return names;
 }
 
+function ownNamesOf(options) {
+    return new Set(
+        declaredMembers(options)
+            .filter(({ kind }) => OWN_KINDS.includes(kind))
+            .map(({ name }) => name),
+    );
+}
+
 /**
- * The names that belong to the plugin: what an override declares in `data`, and every member of a component the
- * file registers itself, each with the options object it applies in.
+ * The names that belong to the plugin, of overrides and of the components the file registers itself, each with
+ * the options object it applies in.
  */
 function ownNames(context) {
-    const namesOf = (options, kinds) =>
-        new Set(
-            declaredMembers(options)
-                .filter(({ kind }) => kinds.includes(kind))
-                .map(({ name }) => name),
-        );
-
     return [
         ...findOverrides(context)
-            .filter(({ options }) => options)
-            .map(({ options }) => ({ options, names: namesOf(options, ['data']) })),
-        ...findOwnComponents(context).map((options) => ({ options, names: namesOf(options, OWN_KINDS) })),
-    ];
+            .map(({ options }) => options)
+            .filter(Boolean),
+        ...findOwnComponents(context),
+    ].map((options) => ({ options, names: ownNamesOf(options) }));
+}
+
+/** A watcher of a name the override declares itself watches the plugin's own member. */
+function isDeclaredUse({ kind, name }, own) {
+    return kind !== 'data' && !(kind === 'watch' && own.has(name));
 }
 
 function scriptUses(context, emit) {
@@ -126,9 +133,10 @@ function scriptUses(context, emit) {
                 }
 
                 const calledSuper = superCalls(options);
+                const own = ownNamesOf(options);
 
                 declaredMembers(options)
-                    .filter(({ kind }) => kind !== 'data')
+                    .filter((member) => isDeclaredUse(member, own))
                     .forEach((member) => {
                         emit({
                             kind: 'member',

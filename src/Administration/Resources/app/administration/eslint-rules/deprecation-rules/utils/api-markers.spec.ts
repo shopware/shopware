@@ -29,6 +29,17 @@ describe('parseMarkers', () => {
         expect(markersOf(parseMarkers(comment))).toEqual([{ tag: 'deprecated', version: 'v6.8.0' }]);
     });
 
+    /**
+     * "Will be private" was read as a removal, so a component that only becomes private counted as going away.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('reads "Will be private" as the element becoming private', () => {
+        expect(markersOf(parseMarkers('* @deprecated tag:v6.8.0 - Will be private '))).toEqual([
+            { tag: 'bc-change', kind: 'BecomesPrivate', version: 'v6.8.0', parameters: {} },
+        ]);
+    });
+
     it('reads a planned change with its parameters', () => {
         const comment = [
             '*',

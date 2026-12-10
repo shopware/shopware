@@ -7,8 +7,6 @@ const { createJiti } = require('jiti');
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
 const { parseMarkers } = createJiti(__filename)('./utils/api-markers.ts');
 
-// Temporary: "Will be private" becomes `@bc-change BecomesPrivate`, which needs no guard.
-const WILL_BE_PRIVATE_PATTERN =/@deprecated\s+tag:\S+\s*-\s*will be @?private/i;
 const GUARD_NAME = 'triggerDeprecationOrThrow';
 const GUARD_SNIPPET = `Shopware.Feature.${GUARD_NAME}('{{flag}}', '…')`;
 const OPTION_SNIPPET = "deprecated: { version: '{{version}}', comment: '…' }";
@@ -156,13 +154,13 @@ function deprecatedVersion(text) {
 
 /**
  * The deprecation the comments announce, or `null` when they announce none or only take something out of the
- * public API, like "Will be private", which keeps it working.
+ * public API, which keeps it working. The grammar reads "Will be private" as `@bc-change BecomesPrivate`.
  */
 function parseTag(comments) {
     const text = comments.map((comment) => comment.value).join('\n');
     const announced = deprecatedVersion(text);
 
-    if (!announced || text.includes('@private') || WILL_BE_PRIVATE_PATTERN.test(text)) {
+    if (!announced || text.includes('@private')) {
         return null;
     }
 

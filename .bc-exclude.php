@@ -1,5 +1,40 @@
 <?php declare(strict_types=1);
 
+/**
+ * A null destination adds |null to the previous type.
+ *
+ * @param list<array{'default'|'property'|'getter'|'association', string, string|null, non-empty-list<string>}> $changes
+ */
+$entityExclusions = static function (string $entity, array $changes): string {
+    $messages = [];
+    foreach ($changes as [$kind, $from, $to, $members]) {
+        $to ??= $from . '|null';
+        foreach ($members as $member) {
+            $property = $entity . '#$' . $member;
+            $getter = $entity . '#get' . ucfirst($member) . '()';
+            $setter = '$' . $member . ' of ' . $entity . '#set' . ucfirst($member) . '()';
+
+            array_push($messages, ...match ($kind) {
+                'default' => ["Property $property changed default value from $from to $to"],
+                'property' => ["Type of property $property changed from $from to $to"],
+                'getter' => [
+                    "The return type of $getter changed from $from to $to",
+                    "The return type of $getter changed from $from to the non-covariant $to",
+                ],
+                'association' => [
+                    "Type of property $property changed from $from|null to $to|null",
+                    "The return type of $getter changed from $from|null to $to|null",
+                    "The return type of $getter changed from $from|null to the non-covariant $to|null",
+                    "The parameter $setter changed from $from to $to",
+                    "The parameter $setter changed from $from to a non-contravariant $to",
+                ],
+            });
+        }
+    }
+
+    return '\A\[BC\] CHANGED: (?:' . implode('|', array_map(static fn (string $message): string => preg_quote($message, '/'), $messages)) . ')\z';
+};
+
 return [
     'filePatterns' => [
         '**/Test/**', // Testing
@@ -165,5 +200,115 @@ return [
         preg_quote('REMOVED: Class Shopware\Core\Checkout\Document\Extension\DocumentRouteExtension has been deleted', '/'),
         preg_quote('REMOVED: Method Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome#rows() was removed', '/'),
         preg_quote('REMOVED: Method Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\OutcomeRow#isInPayload() was removed', '/'),
+
+        // Entity defaults and type corrections. Match each member and its exact transition.
+        $entityExclusions('Shopware\Core\Content\Cms\CmsPageEntity', [
+            ['default', 'NULL', 'false', ['locked']],
+            ['association', 'Shopware\Core\Content\Cms\CmsPageCollection', 'Shopware\Core\System\SalesChannel\SalesChannelCollection', ['homeSalesChannels']],
+        ]),
+        $entityExclusions('Shopware\Core\System\Country\CountryEntity', [
+            ['default', 'NULL', '1', ['position']],
+            ['default', 'NULL', 'false', [
+                'displayStateInRegistration', 'forceStateInRegistration', 'checkVatIdPattern', 'vatIdRequired',
+                'postalCodeRequired', 'isEu', 'checkPostalCodePattern', 'checkAdvancedPostalCodePattern',
+            ]],
+            ['default', 'NULL', 'true', ['active', 'shippingAvailable']],
+            ['property', 'Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig', null, ['customerTax', 'companyTax']],
+            ['property', 'array', null, ['addressFormat']],
+        ]),
+        $entityExclusions('Shopware\Core\System\Language\LanguageEntity', [
+            ['default', 'NULL', 'true', ['active']],
+            [
+                'association',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailHeaderFooter\MailHeaderFooterCollection',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailHeaderFooterTranslation\MailHeaderFooterTranslationCollection',
+                ['mailHeaderFooterTranslations'],
+            ],
+            [
+                'association',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeDefinition',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateTypeTranslation\MailTemplateTypeTranslationCollection',
+                ['mailTemplateTypeTranslations'],
+            ],
+            [
+                'association',
+                'Shopware\Core\Content\MailTemplate\MailTemplateCollection',
+                'Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateTranslation\MailTemplateTranslationCollection',
+                ['mailTemplateTranslations'],
+            ],
+            [
+                'association',
+                'Shopware\Core\System\DeliveryTime\DeliveryTimeCollection',
+                'Shopware\Core\System\DeliveryTime\Aggregate\DeliveryTimeTranslation\DeliveryTimeTranslationCollection',
+                ['deliveryTimeTranslations'],
+            ],
+        ]),
+        $entityExclusions('Shopware\Core\System\NumberRange\Aggregate\NumberRangeType\NumberRangeTypeEntity', [
+            ['property', 'string', null, ['typeName', 'technicalName']],
+            ['getter', 'string', null, ['typeName', 'technicalName']],
+            [
+                'association',
+                'Shopware\Core\System\NumberRange\Aggregate\NumberRangeSalesChannel\NumberRangeSalesChannelEntity',
+                'Shopware\Core\System\NumberRange\Aggregate\NumberRangeSalesChannel\NumberRangeSalesChannelCollection',
+                ['numberRangeSalesChannels'],
+            ],
+        ]),
+        $entityExclusions('Shopware\Core\System\SalesChannel\Aggregate\SalesChannelTranslation\SalesChannelTranslationEntity', [
+            ['default', 'NULL', 'true', ['homeEnabled']],
+            ['property', 'bool', null, ['homeEnabled']],
+        ]),
+        $entityExclusions('Shopware\Core\System\SalesChannel\SalesChannelEntity', [
+            ['default', 'NULL', '\'horizontal\'', ['taxCalculationType']],
+            ['default', 'NULL', '2', ['navigationCategoryDepth']],
+            ['default', 'NULL', 'false', ['maintenance']],
+            ['default', 'NULL', 'true', ['active', 'homeEnabled']],
+            ['property', 'bool', null, ['homeEnabled', 'hreflangActive']],
+            ['property', 'Shopware\Core\Content\MeasurementSystem\MeasurementUnits', null, ['measurementUnits']],
+            [
+                'association',
+                'Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition',
+                'Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelCollection',
+                ['documentBaseConfigSalesChannels'],
+            ],
+        ]),
+        $entityExclusions('Shopware\Core\System\Tax\Aggregate\TaxRuleType\TaxRuleTypeEntity', [
+            ['property', 'string', null, ['typeName']],
+            ['getter', 'string', null, ['typeName']],
+        ]),
+        $entityExclusions('Shopware\Core\System\User\UserEntity', [
+            ['default', 'NULL', '\'UTC\'', ['timeZone']],
+            ['default', 'NULL', 'true', ['active']],
+            ['property', 'bool', null, ['admin']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity', [
+            ['default', 'NULL', 'true', ['displayGross']],
+            ['default', 'NULL', 'false', ['registrationActive']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\DocumentV2\DocumentEntity', [
+            ['default', 'NULL', 'false', ['sent', 'static']],
+            ['default', 'NULL', var_export([], true), ['config']],
+            ['property', 'array', null, ['config']],
+            ['property', 'string', null, ['orderId', 'orderVersionId']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity', [
+            ['default', 'NULL', 'true', ['good', 'removable', 'stackable']],
+            ['default', 'NULL', '1', ['position']],
+            ['property', 'array', null, ['states']],
+            ['property', 'string', null, ['parentVersionId', 'productVersionId']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity', [
+            ['property', 'array', null, ['validationData']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Promotion\PromotionEntity', [
+            ['default', 'NULL', 'false', ['active', 'exclusive', 'useIndividualCodes']],
+            ['default', 'NULL', '1', ['priority']],
+            ['default', 'NULL', '0', ['orderCount']],
+            ['property', 'array', null, ['exclusionIds']],
+        ]),
+        $entityExclusions('Shopware\Core\Checkout\Shipping\ShippingMethodEntity', [
+            ['default', 'NULL', 'false', ['active']],
+            ['default', 'NULL', '1', ['position']],
+            ['default', 'NULL', '\'auto\'', ['taxType']],
+        ]),
     ],
 ];

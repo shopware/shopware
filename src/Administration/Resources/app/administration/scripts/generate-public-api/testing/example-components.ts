@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * Small source trees for the specs: the component `sw-example-card`, given by its templates or by the parts of
- * its script, and on demand `sw-example-tile` that extends it.
+ * its script, on demand `sw-example-tile` that extends it, or any components beside each other.
  */
 import { sourceTreeOf } from '../source/source-tree';
 import type { SourceTree } from '../source/source-tree';
@@ -17,7 +17,9 @@ const REGISTRY = 'src/module/sw-example/index.js';
 
 const FOLDER = 'src/module/sw-example/component';
 
-const CARD_REGISTRATION = "Shopware.Component.register('sw-example-card', () => import('./component/sw-example-card'));";
+function registrationOf(name: string): string {
+    return `Shopware.Component.register('${name}', () => import('./component/${name}'));`;
+}
 
 /** @private */
 export const CARD_FILE = `${FOLDER}/sw-example-card/sw-example-card.html.twig`;
@@ -36,43 +38,15 @@ export interface ExampleSources {
     tileOptions?: string;
 }
 
-function component(name: string, template: string, options = '', isPrivate = false): Record<string, string> {
-    return {
-        [`${FOLDER}/${name}/index.js`]: [
-            `import template from './${name}.html.twig';`,
-            '',
-            ...(isPrivate ? ['/** @private */'] : []),
-            `export default { template, ${options} };`,
-        ].join('\n'),
-        [`${FOLDER}/${name}/${name}.html.twig`]: template,
-    };
-}
-
 /** @private */
 export function treeOf(files: Record<string, string>): SourceTree {
     return sourceTreeOf(Object.keys(files), (file) => files[file]);
 }
 
-/** @private */
-export function exampleTree({ card, tile, privateCard, cardOptions, tileOptions }: ExampleSources): SourceTree {
-    return treeOf({
-        [REGISTRY]: [
-            CARD_REGISTRATION,
-            ...(tile === undefined
-                ? []
-                : [
-                      "Shopware.Component.extend('sw-example-tile', 'sw-example-card', () => import('./component/sw-example-tile'));",
-                  ]),
-        ].join('\n'),
-        ...component('sw-example-card', card, cardOptions, privateCard),
-        ...(tile === undefined ? {} : component('sw-example-tile', tile, tileOptions)),
-    });
-}
-
 /**
  * @private
  *
- * What a card is made of. `options` is the body of its options object, `script` the whole file instead,
+ * What a component is made of. `options` is the body of its options object, `script` the whole file instead,
  * `preamble` what stands before the export, and `template` its Twig template.
  */
 export interface Card {
@@ -83,17 +57,61 @@ export interface Card {
     extension?: 'js' | 'ts';
 }
 
-/** @private */
-export function cardTree({ options = '', script, preamble = '', template = '', extension = 'js' }: Card): SourceTree {
-    return treeOf({
-        [REGISTRY]: CARD_REGISTRATION,
-        [`${FOLDER}/sw-example-card/index.${extension}`]:
+function componentFiles(
+    name: string,
+    { options = '', script, preamble = '', template = '', extension = 'js' }: Card,
+): Record<string, string> {
+    return {
+        [`${FOLDER}/${name}/index.${extension}`]:
             script ??
             [
-                "import template from './sw-example-card.html.twig';",
+                `import template from './${name}.html.twig';`,
                 preamble,
                 `export default { template, ${options} };`,
             ].join('\n'),
-        [CARD_FILE]: template,
+        [`${FOLDER}/${name}/${name}.html.twig`]: template,
+    };
+}
+
+/** @private */
+export function exampleTree({ card, tile, privateCard, cardOptions, tileOptions }: ExampleSources): SourceTree {
+    return treeOf({
+        [REGISTRY]: [
+            registrationOf('sw-example-card'),
+            ...(tile === undefined
+                ? []
+                : [
+                      "Shopware.Component.extend('sw-example-tile', 'sw-example-card', () => import('./component/sw-example-tile'));",
+                  ]),
+        ].join('\n'),
+        ...componentFiles('sw-example-card', {
+            template: card,
+            options: cardOptions,
+            preamble: privateCard ? '\n/** @private */' : '',
+        }),
+        ...(tile === undefined ? {} : componentFiles('sw-example-tile', { template: tile, options: tileOptions })),
     });
+}
+
+/**
+ * @private
+ *
+ * Components that do not extend each other, by their names. `registeredBy` wraps the call that registers the
+ * component, for example in a feature check.
+ */
+export type Components = Record<string, Card & { registeredBy?: (call: string) => string }>;
+
+/** @private */
+export function componentsTree(components: Components): SourceTree {
+    const registrations = Object.entries(components).map(([name, { registeredBy = (call: string) => call }]) =>
+        registeredBy(registrationOf(name)),
+    );
+    const files = Object.entries(components).flatMap(([name, card]) => Object.entries(componentFiles(name, card)));
+
+    return treeOf({ [REGISTRY]: registrations.join('\n'), ...Object.fromEntries(files) });
+}
+
+/** @private */
+export function cardTree(card: Card): SourceTree {
+    return componentsTree({ 'sw-example-card': card });
 }

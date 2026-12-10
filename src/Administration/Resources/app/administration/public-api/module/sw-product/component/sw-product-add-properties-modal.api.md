@@ -48,6 +48,9 @@ blocks
           sw_property_search_field  [scope: focus, input, searchTerm]
             sw_productadd_properties_selection_search_field  [scope: focus, input, searchTerm]
 
+position-ids
+  sw-product-add-properties-assistant-button  teaserPopover  host=sw-extension-teaser-popover  block=sw_property_search_field
+
 refs
   propertySearch  -> sw-property-search  block=sw_product_add_properties_modal_filled_state_search_field
   searchField  -> sw-simple-search-field  block=sw_productadd_properties_selection_search_field

@@ -252,6 +252,8 @@ describe('ASYNC app/adapter/view/vue.adapter.js - initialization', () => {
             'mt-progress-bar',
             'mt-button',
             'mt-checkbox',
+            'mt-radio-group-list',
+            'mt-radio-group-card-item',
             'mt-colorpicker',
             'mt-email-field',
             'mt-number-field',

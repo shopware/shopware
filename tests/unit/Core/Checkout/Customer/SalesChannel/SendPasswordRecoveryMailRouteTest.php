@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Checkout\Customer\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
@@ -20,6 +21,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidator;
+use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -29,6 +31,7 @@ use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Validator\Constraint;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -70,6 +73,47 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         $this->requestStack = static::createStub(RequestStack::class);
         $this->rateLimiter = static::createStub(RateLimiter::class);
         $this->context = Generator::generateSalesChannelContext();
+    }
+
+    /**
+     * @param list<Constraint> $constraints
+     * @param array<string, string> $confirmationData
+     */
+    #[DataProviderExternal(FieldEqualityValidationCases::class, 'provideCases')]
+    public function testChecksConfirmationAgainstValidationDefinition(array $constraints, array $confirmationData, ?string $expectedMessage): void
+    {
+        $field = 'email';
+        $dispatcher = FieldEqualityValidationCases::createValidationDispatcher('framework.validation.customer.email.recover', $field, $constraints);
+        $route = new SendPasswordRecoveryMailRoute(
+            $this->customerRepository,
+            $this->customerRecoveryRepository,
+            $dispatcher,
+            $this->validator,
+            $this->systemConfigService,
+            $this->requestStack,
+            $this->rateLimiter,
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $data = [
+            $field => FieldEqualityValidationCases::VALUE,
+            ...$confirmationData,
+        ];
+
+        try {
+            $response = $route->sendRecoveryMail(new RequestDataBag($data), $this->context, validateStorefrontUrl: false);
+        } catch (ConstraintViolationException $exception) {
+            $violations = $exception->getViolations();
+            static::assertCount(1, $violations);
+            $violation = $violations->get(0);
+            static::assertSame($field, $violation->getPropertyPath());
+            static::assertSame($expectedMessage, $violation->getMessage());
+
+            return;
+        }
+
+        static::assertNull($expectedMessage);
+        static::assertSame(200, $response->getStatusCode());
     }
 
     public function testSendRecoveryMail(): void

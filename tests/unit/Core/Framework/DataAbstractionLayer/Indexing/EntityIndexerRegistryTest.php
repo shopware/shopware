@@ -202,7 +202,7 @@ class EntityIndexerRegistryTest extends TestCase
             ->expects($this->once())
             ->method('setSkip')
             ->with(static::callback(
-                static function (array $skips) {
+                static function (array $skips): bool {
                     sort($skips);
 
                     return $skips === ['skip2', 'skip5'];
@@ -283,7 +283,7 @@ class EntityIndexerRegistryTest extends TestCase
         $messageMock->expects($this->once())
             ->method('setSkip')
             ->with(static::callback(
-                static function (array $skips) {
+                static function (array $skips): bool {
                     sort($skips);
 
                     return $skips === ['indexer2', 'indexer5', 'indexer6'];

@@ -774,6 +774,22 @@ The format of the files in `public-api/` can still change while the snapshot is 
 
 ## Storefront
 
+### Slider clones skip more focusable elements in the tab order
+
+Cloned slides of `BaseSliderPlugin` and its subclasses (product and gallery sliders) now also take form elements, iframes, `summary` elements and elements with a `tabindex` or `contenteditable` attribute out of the tab order, not only links, buttons and images.
+Clones only exist for sliders with the tiny-slider option `loop` enabled.
+The new plugin option `focusableElementsSelector` holds the selector, with the default `a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable]`.
+Plugins that need further elements skipped can extend it per slider, for example for the CMS product slider:
+
+```twig
+{% block element_product_slider_slider %}
+    {% set productSliderOptions = productSliderOptions|merge({
+        focusableElementsSelector: 'a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable], .my-focusable'
+    }) %}
+    {{ parent() }}
+{% endblock %}
+```
+
 ### Shared default address shown as one card in the address book
 
 When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.

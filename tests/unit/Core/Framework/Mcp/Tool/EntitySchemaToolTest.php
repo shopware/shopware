@@ -204,6 +204,13 @@ class EntitySchemaToolTest extends TestCase
         static::assertTrue($fieldMap['linkType']['requiredOnCreate']);
     }
 
+    public function testTranslatedFieldWithADefaultOnTheTranslationDefinitionIsNotRequiredOnCreate(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertArrayNotHasKey('requiredOnCreate', $fieldMap['format'], 'the translation definition fills in the default');
+    }
+
     public function testTranslatedFieldIsReadOnlyWhenTheTranslationDefinitionWriteProtectsIt(): void
     {
         $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
@@ -380,6 +387,7 @@ class ConstrainedTestEntityDefinition extends EntityDefinition
             new CreatedAtField(),
             (new TranslatedField('linkType'))->addFlags(new Required()),
             new TranslatedField('teaser'),
+            new TranslatedField('format'),
             new TranslationsAssociationField(ConstrainedTestTranslationDefinition::class, 'constrained_test_id'),
             new FkField('parent_id', 'parentId', self::class),
             (new ManyToOneAssociationField('parent', 'parent_id', self::class))->setDescription('The parent.'),
@@ -397,6 +405,11 @@ class ConstrainedTestTranslationDefinition extends EntityTranslationDefinition
         return 'constrained_test_translation';
     }
 
+    public function getDefaults(): array
+    {
+        return ['format' => 'plain'];
+    }
+
     protected function getParentDefinitionClass(): string
     {
         return ConstrainedTestEntityDefinition::class;
@@ -407,6 +420,7 @@ class ConstrainedTestTranslationDefinition extends EntityTranslationDefinition
         return new FieldCollection([
             (new StringField('link_type', 'linkType', 120))->addFlags(new Required(), new Choice(['external', 'internal']))->setDescription('Link target.'),
             (new StringField('teaser', 'teaser'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
+            (new StringField('format', 'format'))->addFlags(new Required()),
         ]);
     }
 }

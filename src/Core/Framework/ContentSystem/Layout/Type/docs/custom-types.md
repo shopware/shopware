@@ -227,6 +227,7 @@ Inside a repeated slot, an element must not derive a document-unique value, such
 `Sw:Tabs:Panel`, `Sw:Tabs:Tab` and `Sw:Product:CrossSelling` derive HTML ids this way, so they render duplicate ids when placed in a repeated slot.
 
 The layout write rejects a filled repeated slot inside the content of another repeated slot as `nested_repeated_slot`.
+A stored tree that bypassed the write gate fails the render with `CONTENT_SYSTEM__NESTED_REPEATED_SLOT_RENDERED` once the outer slot renders per item.
 
 ### Default slot content
 
@@ -247,13 +248,14 @@ slots:
 Each entry names a registered `component` and may set `properties` and nested `slots` of the same shape.
 A property not listed takes its stored default, and a listed value is stored as the author would store it, a translatable string as a value for the system language.
 An entry is invalid when it has another key, names an unregistered component, an undeclared property or slot, a value the property does not admit or outside its `enum`, more entries than a slot's `maxElements` or a component outside its `allowList`, at the top level or in a nested slot, fills a repeated slot inside a repeated slot, or when default contents bring each other without end.
-For a core, bundle or plugin type the type load fails with `ELEMENT_TYPE_LOAD_FAILED`.
-Such a type's `defaultContent` must therefore not name an app type: the lenient handling below keys on the source of the declaring type, so every registry load would fail once that app is deactivated or uninstalled.
+For a core or bundle type the type load fails with `ELEMENT_TYPE_LOAD_FAILED`.
+Such a type's `defaultContent` must therefore name only core and bundle types: it ships with the code, and an app or plugin it names can be deactivated or uninstalled.
+For a plugin type the registry drops the default content of that slot and logs a warning, because another plugin's or app's lifecycle can remove a type the content names; check the log after a plugin install or update.
 An app install or update fails with `FRAMEWORK__APP_ELEMENT_TYPE_LOAD_FAILED` when the default content of a proposed type does not resolve against the registered types and the other proposed types.
 In the `dev` environment app types load from the app's directory without this check, so the registry drops an unresolvable default content of the app's own types with a warning until the next install or refresh.
 Another app's update, deactivation or uninstall can remove a type that content names afterwards.
 The registry then drops the default content of that slot, logs a warning and still loads the app type, because an app cannot be checked against changes it does not make; its inserted elements bring nothing into that slot while the content does not resolve.
-When default contents bring each other without end, the registry drops the default content of the app types on the chain and fails the load only when the chain holds no app type.
+When default contents bring each other without end, the registry drops the default content of the app and plugin types on the chain and fails the load only when the chain holds neither.
 The check sees declared nesting only: when an author inserts an element into a repeated slot and the element's default content fills a repeated slot, the write gate rejects the insert.
 
 The content is created only together with its element, by an insert, a replace, a wrap or a preset insertion, and only in a slot that holds no element then.

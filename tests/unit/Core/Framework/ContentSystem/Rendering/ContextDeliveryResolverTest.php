@@ -1030,6 +1030,25 @@ class ContextDeliveryResolverTest extends TestCase
         static::assertSame([], $index->deliveryFor('root-box')->itemDeliveries);
     }
 
+    #[TestDox('fails on a filled repeated slot inside a repeated slot that renders per item, which the write gate never admits')]
+    public function testAFilledRepeatedSlotInsideItemsFails(): void
+    {
+        $inner = StoredElementBuilder::create('Sw:Listing', 'inner')->withSlot('card', [$this->itemMappedBox('inner-box', 'product.name')])->build();
+        $outer = $this->listing([$this->itemMappedBox('box', 'product.name'), $inner]);
+
+        $this->expectExceptionObject(ContentSystemException::nestedRepeatedSlotRendered('inner', 'card'));
+
+        $this->itemResolver()->resolve(
+            [$outer],
+            ['listing' => ['products' => [new StubPathStruct(name: 'First')]], 'inner' => ['products' => []]],
+            [],
+            new RenderingCacheContext(),
+            'category',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+    }
+
     #[TestDox('walks no collection for a repeated slot whose content reads no item')]
     public function testARepeatedSlotWithoutItemMappingsWalksNoCollection(): void
     {

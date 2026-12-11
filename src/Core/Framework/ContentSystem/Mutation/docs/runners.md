@@ -98,6 +98,8 @@ Each declared element is scaffolded the way an insert scaffolds one, its stored 
 The seeded elements count as fresh scaffolds: they receive their own default content, then default mappings and, in the draft pipeline, mirrored consumers.
 They are added to the result's affected set, so the response carries their resolutions.
 
-A slot an author emptied is never refilled, because moves, removals, copies, ordinary attachments and DAL writes report no fresh scaffold.
-A repeated slot of an element that sits inside another repeated slot stays empty, because the write gate rejects it filled (`nested_repeated_slot`).
+Moves, removals, copies, ordinary attachments and DAL writes report no fresh scaffold, so they never refill a slot an author emptied.
+A replace does: the replacement is a fresh scaffold, so an emptied slot it carries over by name receives the new type's default content.
+A repeated slot of an element that sits inside another repeated slot is not seeded from its type's default content, because the write gate rejects it filled (`nested_repeated_slot`).
+Default content that fills such a slot explicitly is scaffolded as declared, and the write gate rejects the result.
 A preset cannot keep such a slot empty: an empty or absent slot in its payload receives the default content on insertion.

@@ -71,10 +71,11 @@ class ContentSystemElementTypeRegistry extends AbstractContentSystemElementTypeR
     }
 
     /**
-     * An app type's default content may name a type of another app, whose lifecycle can remove or change that type
-     * after the app was installed, so the registry drops the default content of such a slot and logs it instead of
-     * failing every load. Install and update already reject the app's own unresolvable default content. Every other
-     * declaration fails the load; a cycle fails it only when no app type on it gives up its default content.
+     * The default content of an app or plugin type may name a type of another app or plugin, whose lifecycle can
+     * remove or change that type later, so the registry drops the default content of such a slot and logs it instead
+     * of failing every load, which would also block every app install. App install and update already reject the
+     * app's own unresolvable default content. Core and bundle types fail the load, because no extension lifecycle
+     * removes what they name; a cycle fails it only when no app or plugin type on it gives up its default content.
      *
      * @param array<string, ContentSystemElementTypeSpecification> $types
      *
@@ -86,7 +87,7 @@ class ContentSystemElementTypeRegistry extends AbstractContentSystemElementTypeR
             $dropped = false;
 
             foreach ($violations as $violation) {
-                if (!str_starts_with($violation->typeSource, 'app:')) {
+                if (!str_starts_with($violation->typeSource, 'app:') && !str_starts_with($violation->typeSource, 'plugin:')) {
                     continue;
                 }
 

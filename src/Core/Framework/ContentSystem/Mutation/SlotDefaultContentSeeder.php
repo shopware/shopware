@@ -19,11 +19,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * Seeds a slot's declared `defaultContent` into each explicitly reported fresh scaffold whose slot holds no
  * element, so a freshly inserted, replaced or preset-inserted product listing brings its product card. The seeded
  * elements are fresh scaffolds themselves: they receive their own default content and, through the runner, their
- * default mappings and mirrored consumers. A slot an author emptied is never refilled, because only an operation's
- * fresh scaffolds are seeded.
+ * default mappings and mirrored consumers. Only an operation's fresh scaffolds are seeded, so a slot an author
+ * emptied is refilled only when a replace carries it over by name onto the replacement, which counts as fresh.
  *
- * A repeated slot of an element that sits inside another repeated slot stays empty, because the write gate rejects
- * a filled one there (`nested_repeated_slot`).
+ * A repeated slot of an element that sits inside another repeated slot is not seeded from its type's own default
+ * content, because the write gate rejects a filled one there (`nested_repeated_slot`); default content that
+ * declares that slot filled explicitly is scaffolded as declared and the write gate rejects it.
  *
  * @phpstan-import-type SlotContentNode from SlotSpecification
  *

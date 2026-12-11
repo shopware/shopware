@@ -115,6 +115,7 @@ class ContentSystemException extends HttpException
     public const MAPPING_CANDIDATE_PATH_MISMATCH = 'CONTENT_SYSTEM__MAPPING_CANDIDATE_PATH_MISMATCH';
     public const MAPPING_CONTEXT_TYPE_MISMATCH = 'CONTENT_SYSTEM__MAPPING_CONTEXT_TYPE_MISMATCH';
     public const ITEM_MAPPING_OUTSIDE_REPEATED_SLOT = 'CONTENT_SYSTEM__ITEM_MAPPING_OUTSIDE_REPEATED_SLOT';
+    public const NESTED_REPEATED_SLOT_RENDERED = 'CONTENT_SYSTEM__NESTED_REPEATED_SLOT_RENDERED';
     public const UNKNOWN_INLINE_MAPPING_PATH = 'CONTENT_SYSTEM__UNKNOWN_INLINE_MAPPING_PATH';
     public const MALFORMED_INLINE_MAPPING_TOKEN = 'CONTENT_SYSTEM__MALFORMED_INLINE_MAPPING_TOKEN';
     public const INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE = 'CONTENT_SYSTEM__INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE';
@@ -1198,6 +1199,20 @@ class ContentSystemException extends HttpException
             self::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT,
             'Item mapping "{{ path }}" onto property "{{ propertyKey }}" is outside a repeated slot, so there is no current item to resolve it against.',
             ['propertyKey' => $propertyKey, 'path' => $path]
+        );
+    }
+
+    /**
+     * A stored tree that bypassed the write gate fills a repeated slot inside one that already renders per item.
+     * The write gate rejects the same shape with the `nested_repeated_slot` diagnostic.
+     */
+    public static function nestedRepeatedSlotRendered(string $elementId, string $slotName): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::NESTED_REPEATED_SLOT_RENDERED,
+            'Repeated slot "{{ slotName }}" of element "{{ elementId }}" is filled inside another repeated slot that renders per item. Nested repeated slots are not supported.',
+            ['elementId' => $elementId, 'slotName' => $slotName]
         );
     }
 

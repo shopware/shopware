@@ -386,6 +386,28 @@ class MutationPipelineTest extends TestCase
         ];
     }
 
+    #[TestDox('rejects a replace whose new type repeats other items over a carried descendant holding an item token')]
+    public function testRejectsAReplaceTakingACarriedItemTokenOutOfItsItemSource(): void
+    {
+        $registry = $this->repeatingTypeRegistry();
+        $candidates = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
+        $candidates->method('forRootSource')->willReturn([]);
+        $replace = new ReplaceElement(
+            $registry,
+            'products',
+            'Sw:Category:List',
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $registry),
+            MappingTestFactory::inspector($registry, $candidates),
+            new RepeatedSlotResolver($registry),
+        );
+
+        $this->expectExceptionObject(ContentSystemException::mutationItemBindingDetached('tokened', 'product', 'category'));
+
+        $this->pipeline($this->diagnosticsReturning(new LayoutAnalysis(new DiagnosticsReport([]), [])), $registry)
+            ->run($replace, $this->repeatingTree(), null);
+    }
+
     #[DataProvider('itemBindingKeepingEditProvider')]
     #[TestDox('allows $_dataName')]
     public function testAllowsAnEditKeepingEveryItemBindingInItsItemSource(\Closure $edit, string $movedId, ?string $expectedParentId): void

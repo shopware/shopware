@@ -322,6 +322,7 @@ final readonly class ContextDeliveryResolver
      * Pairs each child of {@see childrenInDeliveryOrder()} with the items it renders for: a repeated slot of this
      * element starts its own items, every other slot hands on the items this element sits in. A repeated slot
      * whose content neither an item mapping nor an item token reads starts none, so its collection is never walked.
+     * A filled repeated slot inside items fails, because the write gate never admits it.
      *
      * @param array<string, mixed> $workingValues
      *
@@ -336,6 +337,12 @@ final readonly class ContextDeliveryResolver
         foreach ($element->slots as $slotName => $children) {
             $repeat = $this->repeatedSlots->repeatOf($element->component, (string) $slotName);
             $slotItems = $items;
+
+            if ($repeat !== null && $items !== null && $children !== []) {
+                // WHY: The outer RenderedElement::forItem() would merge the inner slot's per-item overlays by the
+                // outer index.
+                throw ContentSystemException::nestedRepeatedSlotRendered($element->id, (string) $slotName);
+            }
 
             if ($repeat !== null) {
                 $slotItems = $mappingConsumers->containItemMapping($children, $inlineMappings)

@@ -109,6 +109,8 @@ uses the configured sanitizer and may interpret allowed markup after entity deco
 Exception: the Administration structure tree names inline mapping tokens in element labels.
 It finds them with a display-only copy of the token pattern in `content-element-label.util.ts`.
 That copy expands nothing and decides no mapping; it can read a token differently from the server and from the inline text field.
+A second copy, `INLINE_ITEM_TOKEN_PATTERN` in `element-mapping.util.ts`, finds item tokens so the sidebar tree refuses a drop that would take them out of their item source.
+It mirrors the item marker of the server pattern and counts malformed tokens and tokens in markup like `StoredMappingInspector::readsCurrentItem()`; if the two drift, the mutation pipeline stays authoritative.
 
 Why: Reparsing substituted values would let external data introduce mappings. Expanding after distribution would
 give parents and children different values. The editor consumes server spans instead of implementing another grammar.

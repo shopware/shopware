@@ -79,6 +79,19 @@ class ContentSystemExceptionTest extends TestCase
         static::assertFalse(ContentSystemException::isClientDefect($exception));
     }
 
+    #[TestDox('fails the render of a filled repeated slot inside items as a 500 naming the element and the slot')]
+    public function testNestedRepeatedSlotRendered(): void
+    {
+        $exception = ContentSystemException::nestedRepeatedSlotRendered('inner', 'card');
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::NESTED_REPEATED_SLOT_RENDERED, $exception->getErrorCode());
+        static::assertSame(
+            'Repeated slot "card" of element "inner" is filled inside another repeated slot that renders per item. Nested repeated slots are not supported.',
+            $exception->getMessage(),
+        );
+    }
+
     #[TestDox('rejects an edit taking an item binding out of its item source as a 400 naming the target')]
     public function testMutationItemBindingDetached(): void
     {

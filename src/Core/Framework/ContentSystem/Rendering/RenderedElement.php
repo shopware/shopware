@@ -72,7 +72,7 @@ final readonly class RenderedElement
      */
     public function forItem(int $index): self
     {
-        // INVARIANT: every descendant takes the outer index, which holds because the write gate rejects a filled repeated slot inside another (`nested_repeated_slot`).
+        // INVARIANT: every descendant takes the outer index, which holds because the write gate rejects a filled repeated slot inside another (`nested_repeated_slot`) and `ContextDeliveryResolver` fails the render of one that bypassed it.
         $slots = [];
         foreach ($this->slots as $name => $children) {
             $slots[$name] = array_map(static fn (self $child): self => $child->forItem($index), $children);

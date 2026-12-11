@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Type\Registry;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -132,19 +133,30 @@ class ContentSystemElementTypeRegistryTest extends TestCase
         static::assertSame([['component' => 'Sw:Product:Card']], $registry->get('Sw:Product:Listing')->slots()[0]->defaultContent());
     }
 
-    #[TestDox('fails the load on unresolvable default content of a core, bundle or plugin type')]
-    public function testFailsTheLoadOnUnresolvableDefaultContentOfANonAppType(): void
+    #[TestDox('fails the load on unresolvable default content of a core or bundle type')]
+    #[DataProvider('shippedSources')]
+    public function testFailsTheLoadOnUnresolvableDefaultContentOfAShippedType(string $source): void
     {
         $this->expectExceptionObject(ContentSystemException::elementTypeLoadFailed(
-            'plugin:Swag',
+            $source,
             'The default content of slot "product-card" of "Sw:Product:Listing" is invalid: component "Sw:Product:Box" is not registered',
         ));
 
-        $this->registryOf([$this->listing([['component' => 'Sw:Product:Box']], 'plugin:Swag'), $this->card()])->all();
+        $this->registryOf([$this->listing([['component' => 'Sw:Product:Box']], $source), $this->card()])->all();
     }
 
-    #[TestDox('drops and logs the unresolvable default content of an app type, which another app\'s lifecycle can break, and keeps the type')]
-    public function testDropsAndLogsUnresolvableDefaultContentOfAnAppType(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function shippedSources(): iterable
+    {
+        yield 'core' => ['core'];
+        yield 'bundle' => ['bundle:Storefront'];
+    }
+
+    #[TestDox('drops and logs the unresolvable default content of an app or plugin type, which another extension\'s lifecycle can break, and keeps the type')]
+    #[DataProvider('extensionSources')]
+    public function testDropsAndLogsUnresolvableDefaultContentOfAnExtensionType(string $source): void
     {
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')->with(
@@ -152,22 +164,32 @@ class ContentSystemElementTypeRegistryTest extends TestCase
             [
                 'slot' => 'product-card',
                 'type' => 'Sw:Product:Listing',
-                'source' => 'app:Swag',
+                'source' => $source,
                 'reason' => 'The default content of slot "product-card" of "Sw:Product:Listing" is invalid: component "Sw:Product:Box" is not registered',
             ],
         );
 
-        $types = $this->registryOf([$this->listing([['component' => 'Sw:Product:Box']], 'app:Swag'), $this->card()], $logger)->all();
+        $types = $this->registryOf([$this->listing([['component' => 'Sw:Product:Box']], $source), $this->card()], $logger)->all();
 
         static::assertSame([], $types['Sw:Product:Listing']->slots()[0]->defaultContent());
-        static::assertSame('app:Swag', $types['Sw:Product:Listing']->source());
+        static::assertSame($source, $types['Sw:Product:Listing']->source());
     }
 
-    #[TestDox('breaks a cycle through an app type by dropping the app type\'s default content only')]
-    public function testBreaksACycleThroughAnAppTypeAtTheAppType(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function extensionSources(): iterable
+    {
+        yield 'app' => ['app:Swag'];
+        yield 'plugin' => ['plugin:Swag'];
+    }
+
+    #[TestDox('breaks a cycle through an app or plugin type by dropping that type\'s default content only')]
+    #[DataProvider('extensionSources')]
+    public function testBreaksACycleThroughAnExtensionTypeAtTheExtensionType(string $source): void
     {
         $container = ContentSystemElementTypeSpecificationBuilder::create('Swag:Container')
-            ->source('app:Swag')
+            ->source($source)
             ->slot(new SlotSpecification('content', null, [], '', null, [['component' => 'Sw:Product:Listing']]))
             ->build();
 
@@ -177,8 +199,8 @@ class ContentSystemElementTypeRegistryTest extends TestCase
         static::assertSame([], $types['Swag:Container']->slots()[0]->defaultContent());
     }
 
-    #[TestDox('fails the load on a cycle through core, bundle and plugin types alone')]
-    public function testFailsTheLoadOnACycleWithoutAnAppType(): void
+    #[TestDox('fails the load on a cycle through core and bundle types alone')]
+    public function testFailsTheLoadOnACycleWithoutAnExtensionType(): void
     {
         $this->expectExceptionObject(ContentSystemException::elementTypeLoadFailed(
             '',

@@ -373,7 +373,7 @@ trait IntraCommunitySupplyTrait
                 'id' => $this->getCountryId('FR'),
                 'checkVatIdPattern' => $checkVatIdPattern,
                 'vatIdPattern' => $vatIdPattern,
-            ], static fn ($value) => $value !== null),
+            ], static fn ($value): bool => $value !== null),
         ], $this->context);
 
         $this->resetIntraCommunityDecision();

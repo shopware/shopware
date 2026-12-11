@@ -178,7 +178,7 @@ class CustomerVatIdentificationValidatorTest extends TestCase
     {
         $repository = static::createStub(EntityRepository::class);
         $repository->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => self::searchResult($criteria, $context, self::EU_PATTERNS, null)
+            static fn (Criteria $criteria, Context $context): EntitySearchResult => self::searchResult($criteria, $context, self::EU_PATTERNS, null)
         );
 
         $validator = new CustomerVatIdentificationValidator(new VatIdPatternProvider($repository));
@@ -203,7 +203,7 @@ class CustomerVatIdentificationValidatorTest extends TestCase
     ): CustomerVatIdentificationValidator {
         $repository = static::createStub(EntityRepository::class);
         $repository->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => self::searchResult(
+            static fn (Criteria $criteria, Context $context): EntitySearchResult => self::searchResult(
                 $criteria,
                 $context,
                 $euPatterns,

@@ -452,7 +452,7 @@ class InvoiceDataProviderTest extends TestCase
     {
         $data = $this->provideIntraCommunitySupplyData(['vatId' => 'DE123456789']);
 
-        $categories = static fn (array $views): array => array_map(static fn (LineItemView|AllowanceChargeView|TaxBreakdownView $view) => $view->taxCategory, $views);
+        $categories = static fn (array $views): array => array_map(static fn (LineItemView|AllowanceChargeView|TaxBreakdownView $view): TaxCategory => $view->taxCategory, $views);
         static::assertSame([TaxCategory::INTRA_COMMUNITY_SUPPLY], $categories($data->lineItems));
         static::assertSame([TaxCategory::INTRA_COMMUNITY_SUPPLY], $categories($data->allowanceCharges));
         static::assertSame([TaxCategory::INTRA_COMMUNITY_SUPPLY], $categories($data->taxBreakdown));
@@ -476,7 +476,7 @@ class InvoiceDataProviderTest extends TestCase
     {
         $data = $this->provideReverseChargeData(['vatId' => 'DE123456789']);
 
-        $categories = static fn (array $views): array => array_map(static fn (LineItemView|AllowanceChargeView|TaxBreakdownView $view) => $view->taxCategory, $views);
+        $categories = static fn (array $views): array => array_map(static fn (LineItemView|AllowanceChargeView|TaxBreakdownView $view): TaxCategory => $view->taxCategory, $views);
         static::assertSame([TaxCategory::REVERSE_CHARGE], $categories($data->lineItems));
         static::assertSame([TaxCategory::REVERSE_CHARGE], $categories($data->allowanceCharges));
         static::assertSame([TaxCategory::REVERSE_CHARGE], $categories($data->taxBreakdown));

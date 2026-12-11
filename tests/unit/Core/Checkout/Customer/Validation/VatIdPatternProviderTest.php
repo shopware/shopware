@@ -486,7 +486,7 @@ class VatIdPatternProviderTest extends TestCase
     {
         $repository = static::createStub(EntityRepository::class);
         $repository->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => self::search($criteria, $context, $euCountries, $country)
+            static fn (Criteria $criteria, Context $context): EntitySearchResult => self::search($criteria, $context, $euCountries, $country)
         );
 
         return $repository;
@@ -502,7 +502,7 @@ class VatIdPatternProviderTest extends TestCase
     {
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($invocations)->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => self::search($criteria, $context, $euCountries, $country)
+            static fn (Criteria $criteria, Context $context): EntitySearchResult => self::search($criteria, $context, $euCountries, $country)
         );
 
         return $repository;

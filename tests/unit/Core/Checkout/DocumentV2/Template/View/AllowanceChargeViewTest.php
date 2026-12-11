@@ -39,7 +39,7 @@ class AllowanceChargeViewTest extends TestCase
     {
         $taxExemption = new TaxExemptionView(TaxCategory::INTRA_COMMUNITY_SUPPLY, 'FR12345678901', new OrderAddressEntity());
 
-        $promotion = fn (?CalculatedTax $tax) => $this->createPromotionLineItem(
+        $promotion = fn (?CalculatedTax $tax): OrderLineItemEntity => $this->createPromotionLineItem(
             label: 'FIXED5',
             type: LineItem::PROMOTION_LINE_ITEM_TYPE,
             unitPrice: -5.0,

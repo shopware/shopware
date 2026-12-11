@@ -108,7 +108,7 @@ class IntraCommunityTaxResolverTest extends TestCase
             ]));
         }
 
-        $euCountries = $this->countries->filter(static fn (CountryEntity $country) => $country->getIsEu());
+        $euCountries = $this->countries->filter(static fn (CountryEntity $country): bool => $country->getIsEu());
         $this->systemConfig = new StaticSystemConfigService([IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY => self::DE_ID]);
         $this->dispatcher = new EventDispatcher();
         $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_PHYSICAL)]);
@@ -290,7 +290,7 @@ class IntraCommunityTaxResolverTest extends TestCase
         $systemConfig = $this->createMock(SystemConfigService::class);
         $systemConfig->expects($this->never())->method('getString');
         $resolver = new IntraCommunityTaxResolver(
-            new VatIdPatternProvider(new StaticEntityRepository([$this->countries->filter(static fn (CountryEntity $country) => $country->getIsEu())])),
+            new VatIdPatternProvider(new StaticEntityRepository([$this->countries->filter(static fn (CountryEntity $country): bool => $country->getIsEu())])),
             $systemConfig,
             new ExtensionDispatcher(new EventDispatcher()),
             StaticEntityRepository::of(OrderLineItemCollection::class),

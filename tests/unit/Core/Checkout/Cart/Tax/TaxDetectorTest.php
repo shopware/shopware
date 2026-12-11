@@ -955,7 +955,7 @@ class TaxDetectorTest extends TestCase
 
         $repository = static::createStub(EntityRepository::class);
         $repository->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => new EntitySearchResult(CountryDefinition::ENTITY_NAME, $countries->count(), $countries, null, $criteria, $context)
+            static fn (Criteria $criteria, Context $context): EntitySearchResult => new EntitySearchResult(CountryDefinition::ENTITY_NAME, $countries->count(), $countries, null, $criteria, $context)
         );
 
         return new TaxDetector(new IntraCommunityTaxResolver(
@@ -977,7 +977,7 @@ class TaxDetectorTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->exactly($expectedQueries))->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => new EntitySearchResult(CountryDefinition::ENTITY_NAME, $countries->count(), $countries, null, $criteria, $context)
+            static fn (Criteria $criteria, Context $context): EntitySearchResult => new EntitySearchResult(CountryDefinition::ENTITY_NAME, $countries->count(), $countries, null, $criteria, $context)
         );
 
         return new TaxDetector(new IntraCommunityTaxResolver(

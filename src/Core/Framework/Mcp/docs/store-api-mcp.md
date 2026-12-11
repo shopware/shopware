@@ -42,8 +42,9 @@ Tag your service with one of the following to auto-register it in the Store API 
 | `shopware.store_api_mcp.tool` | Tool | `#[McpTool(...)]` |
 | `shopware.store_api_mcp.prompt` | Prompt | `#[McpPrompt(...)]` |
 | `shopware.store_api_mcp.resource` | Resource | `#[McpResource(...)]` |
+| `shopware.store_api_mcp.resource_template` | Resource template | `#[McpResourceTemplate(...)]` |
 
-These are **separate** from the Admin API tags (`mcp.tool`, `mcp.prompt`, `mcp.resource`).
+These are **separate** from the Admin API tags (`mcp.tool`, `mcp.prompt`, `mcp.resource`, `mcp.resource_template`).
 A capability registered for the Store API is not visible on the Admin API endpoint and vice versa.
 Store API MCP tool classes must live outside the `src/Core/Framework/Mcp` scan path
 (e.g. `src/Core/System/SalesChannel/Mcp/`) to avoid being picked up by the Admin API discovery.

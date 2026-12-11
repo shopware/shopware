@@ -198,9 +198,30 @@ class McpAllowlistProvider
     {
         return new McpAllowlist(
             tools: $this->intersectList($a->tools, $b->tools),
-            resources: $this->intersectList($a->resources, $b->resources),
+            resources: $this->intersectResources($a->resources, $b->resources),
             prompts: $this->intersectList($a->prompts, $b->prompts),
         );
+    }
+
+    /**
+     * A resource template in one list covers the concrete URIs of the other, so the intersection keeps
+     * every entry that the other list allows, not only the identical strings.
+     *
+     * @param list<string>|null $a
+     * @param list<string>|null $b
+     *
+     * @return list<string>|null
+     */
+    private function intersectResources(?array $a, ?array $b): ?array
+    {
+        if ($a === null || $b === null) {
+            return $this->intersectList($a, $b);
+        }
+
+        return array_values(array_unique(array_merge(
+            array_filter($a, static fn (string $uri): bool => McpResourceUriMatcher::isAllowed($uri, $b)),
+            array_filter($b, static fn (string $uri): bool => McpResourceUriMatcher::isAllowed($uri, $a)),
+        )));
     }
 
     /**

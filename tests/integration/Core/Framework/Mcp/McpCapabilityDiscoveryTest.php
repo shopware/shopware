@@ -137,7 +137,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         static::assertTrue($capabilities['prompts']['listChanged'] ?? null);
     }
 
-    public function testModernEraRequestIsRefused(): void
+    public function testModernEraRequestIsServedByDefault(): void
     {
         $browser = $this->getBrowser();
         $browser->request(
@@ -145,25 +145,28 @@ class McpCapabilityDiscoveryTest extends TestCase
             '/api/_mcp',
             [],
             [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_MCP_PROTOCOL_VERSION' => '2026-07-28'],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_MCP_PROTOCOL_VERSION' => '2026-07-28', 'HTTP_MCP_METHOD' => 'server/discover'],
             json_encode([
                 'jsonrpc' => '2.0',
                 'method' => 'server/discover',
-                'params' => ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28']],
+                'params' => ['_meta' => [
+                    'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
+                    'io.modelcontextprotocol/clientCapabilities' => new \stdClass(),
+                    'io.modelcontextprotocol/clientInfo' => ['name' => 'capability-discovery-test', 'version' => '1.0'],
+                ]],
                 'id' => 1,
             ], \JSON_THROW_ON_ERROR),
         );
 
         $response = $browser->getResponse();
-        static::assertSame(400, $response->getStatusCode(), (string) $response->getContent());
+        static::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
 
-        $error = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertIsArray($error);
-        static::assertArrayNotHasKey('result', $error);
-        $supported = $error['error']['data']['supported'] ?? null;
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($body);
+        static::assertArrayNotHasKey('error', $body);
+        $supported = $body['result']['supportedVersions'] ?? null;
         static::assertIsArray($supported);
-        static::assertContains('2025-06-18', $supported);
-        static::assertNotContains('2026-07-28', $supported, 'the stateless era must stay off');
+        static::assertContains('2026-07-28', $supported, 'the stateless era is on by default');
     }
 
     public function testFreshSessionAdvertisesOnlyDiscoveryTools(): void
@@ -221,6 +224,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         static::assertContains('shopware-tool-search', $tools);
         static::assertContains('shopware-toolset-enable', $tools);
         static::assertContains('shopware-toolsets-list', $tools);
+        static::assertContains('shopware-mcp-feedback', $tools);
 
         // ...but no domain tool is, until its toolset is enabled.
         static::assertNotContains('shopware-entity-schema', $tools);
@@ -229,6 +233,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         static::assertNotContains('shopware-entity-delete', $tools);
         static::assertNotContains('shopware-system-config-read', $tools);
         static::assertNotContains('shopware-order-state', $tools);
+        static::assertNotContains('shopware-state-transition', $tools);
 
         // shopware-toolsets-list takes no parameters. Its empty `properties` must reach the client
         // as a JSON object, or strict clients reject the whole tools/list (#18722).
@@ -389,8 +394,10 @@ class McpCapabilityDiscoveryTest extends TestCase
     {
         yield 'shopware-toolsets-list' => ['shopware-toolsets-list'];
         yield 'shopware-toolset-enable' => ['shopware-toolset-enable'];
+        yield 'shopware-mcp-feedback' => ['shopware-mcp-feedback'];
         yield 'shopware-entity-schema' => ['shopware-entity-schema'];
         yield 'shopware-entity-search' => ['shopware-entity-search'];
+        yield 'shopware-entity-sync' => ['shopware-entity-sync'];
         yield 'shopware-tool-search' => ['shopware-tool-search'];
     }
 

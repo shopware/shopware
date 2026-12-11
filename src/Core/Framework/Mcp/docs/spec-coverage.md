@@ -2,9 +2,12 @@
 
 Reference spec: [Model Context Protocol server specification 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/server)
 
-Shopware serves the handshake era by default.
-`shopware.mcp.protocol_era.admin` and `shopware.mcp.protocol_era.store_api` switch an endpoint to `auto`, which also serves the stateless 2026-07-28 revision from the same URL, and the client picks.
+Shopware serves both eras by default: `shopware.mcp.protocol_era.admin` and `shopware.mcp.protocol_era.store_api` default to `auto`, which serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision from the same URL, and the client picks.
+Set an endpoint to `legacy` to keep it on the handshake revisions only.
 `McpServerBuilderCompilerPass` applies the setting; `legacy` keeps `Builder::withoutModernEra()`.
+`tools/list` returns the tools sorted by name, byte-wise, on both eras and both endpoints (`McpAllowlistListRequestHandler`), so the order does not depend on the order in which core, bundle, plugin and app tools were registered.
+It is sorted before pagination, so a cursor stays valid.
+`prompts/list` and `resources/list` keep the registry order.
 What each feature does without a session is decided in `adr/2026-09-24-mcp-stateless-era-degradation-policy.md` and covered by `McpDualEraConformanceTest`.
 On the stateless era `tools/list` does not advertise `shopware-toolset-enable` and `shopware-toolsets-list`, because there is no session to keep a toolset in; a direct call answers `isError`, and the `server/discover` instructions and `shopware-tool-search` point to `?toolsets=` instead.
 No request state key is configured, because no Shopware handler asks the client for input more than once; the rules are in "Request state on the stateless era" of `AGENTS.md`, the key itself is planned in #22081.
@@ -71,7 +74,7 @@ This is the highest-value alignment topic because it affects every tool.
 |---|---|---|---|
 | Tool returns a `string` and often serializes `{\"success\": true, \"data\": ..., \"_meta\": ...}` | `content[]` plus optional `structuredContent` and optional `isError` | The current helper is practical, but it is not the same as the protocol’s native result model | Decided: transitional, see `adr/2026-09-24-mcp-tool-result-envelope.md`. The renderer maps it: clients since 2025-06-18 get the MCP format, older ones the envelope, which is deprecated and kept for them |
 | No `outputSchema` usage in current docs | Tool definition can advertise `outputSchema` | Better machine-readable contracts for clients and for docs | Decide whether to start adding `outputSchema` for stable tools |
-| Business errors often encoded inside the JSON envelope | MCP-native result can mark `isError`, while transport-level failures stay JSON-RPC errors | Cleaner distinction between expected tool errors and protocol failures | Done: a failed call sets `isError` with a code from `McpToolError` (`invalid_arguments`, `missing_privilege`, `not_found`, `tool_error`); protocol failures stay JSON-RPC errors |
+| Business errors often encoded inside the JSON envelope | MCP-native result can mark `isError`, while transport-level failures stay JSON-RPC errors | Cleaner distinction between expected tool errors and protocol failures | Done: a failed call sets `isError` with a code from `McpToolError` (`invalid_arguments`, `missing_privilege`, `not_found`, `tool_error`, `app_error`); protocol failures stay JSON-RPC errors |
 
 ## Observability split
 

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp;
 use Mcp\Capability\Registry;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\ResourceDefinition;
+use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Tool;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -310,6 +311,44 @@ class McpCapabilityCatalogTest extends TestCase
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
 
         static::assertSame([], $catalog->enrichedResources([]));
+    }
+
+    public function testEnrichedResourcesListsTemplatesAndFiltersThemByTheTemplateEntry(): void
+    {
+        $registry = new Registry();
+        $registry->registerResource(
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A', null, null, null),
+            'Acme\\AaaResource',
+        );
+        $registry->registerResourceTemplate(
+            new ResourceTemplate('shopware://openapi/admin/entity/{entity}', 'openapi-admin-entity', null, 'Schema', 'application/json'),
+            'Acme\\OpenApiResource',
+        );
+        $registry->registerResourceTemplate(
+            new ResourceTemplate('shopware://tool-result/{id}', 'tool-result'),
+            'Acme\\ToolResultResource',
+        );
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        static::assertSame(
+            ['shopware://aaa', 'shopware://openapi/admin/entity/{entity}'],
+            array_column($catalog->enrichedResources(), 'uri'),
+            'The template is offered, the always allowed tool-result template is not.',
+        );
+        static::assertSame(
+            ['shopware://openapi/admin/entity/{entity}'],
+            array_column($catalog->enrichedResources(['shopware://openapi/admin/entity/{entity}']), 'uri'),
+        );
+        static::assertSame(
+            ['shopware://openapi/admin/entity/{entity}'],
+            array_column($catalog->enrichedResources(['shopware://openapi/admin/entity/product']), 'uri'),
+            'A concrete URI of the template keeps the template listed, like resources/templates/list.',
+        );
+        static::assertSame(
+            ['shopware://aaa'],
+            array_column($catalog->enrichedResources(['shopware://aaa']), 'uri'),
+        );
     }
 
     public function testEnrichedPromptsReturnsSortedList(): void

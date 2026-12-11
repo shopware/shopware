@@ -38,11 +38,29 @@ class McpExceptionTest extends TestCase
         static::assertSame($previous, $e->getPrevious());
     }
 
+    public function testDryRunRollbackFailedKeepsTheCauseOutOfTheMessage(): void
+    {
+        $previous = new \RuntimeException('SQLSTATE[HY000]: secret_table');
+        $e = McpException::dryRunRollbackFailed($previous);
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getStatusCode());
+        static::assertSame('MCP__DRY_RUN_ROLLBACK_FAILED', $e->getErrorCode());
+        static::assertSame('Dry-run rollback failed: data may have been persisted.', $e->getMessage());
+        static::assertSame($previous, $e->getPrevious());
+    }
+
     public function testToolResultNotFoundNamesTheIdWithoutSayingWhoStoredIt(): void
     {
         $e = McpException::toolResultNotFound('abc');
 
         static::assertSame('Tool result "abc" not found. It may have expired or been stored by another caller.', $e->uri);
+    }
+
+    public function testOpenApiEntityNotFoundNamesTheEntity(): void
+    {
+        $e = McpException::openApiEntityNotFound('product');
+
+        static::assertSame('No OpenAPI schema for entity "product". It does not exist, the API does not expose it, or the caller may not read it.', $e->uri);
     }
 
     public function testAppPromptFailedPassesTheErrorOfTheAppToTheClient(): void

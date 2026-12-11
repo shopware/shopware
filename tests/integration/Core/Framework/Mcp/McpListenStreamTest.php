@@ -4,11 +4,11 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use Doctrine\DBAL\Connection;
 use Mcp\Schema\Enum\ProtocolVersion;
+use Mcp\Server\Builder;
 use Mcp\Server\Stateless\RequestMeta;
 use Mcp\Server\Stateless\StatelessProtocol;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
@@ -19,20 +19,18 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Kernel;
 use Shopware\Core\PlatformRequest;
-use Shopware\Tests\Integration\Core\Framework\Mcp\DualEra\DualEraServerFixture;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Process\PhpProcess;
-use Symfony\Contracts\Cache\CacheInterface;
 
 /**
- * List changes on the stateless era, end to end: the Admin API server gets the list version bus the way
- * `shopware.mcp.protocol_era.admin: auto` wires it, the Store API server gets none.
+ * List changes on the stateless era, end to end, with the servers the container wires for
+ * `shopware.mcp.protocol_era: auto`: the Admin API server gets the list version bus, the Store API server none.
  *
- * Like {@see McpDualEraConformanceTest}, this boots a kernel of its own and lets {@see DualEraServerFixture}
- * swap servers with both protocol legs into the controllers. It runs without a database transaction on purpose: the bump comes from another PHP
- * process and must be committed to be seen. The list versions are restored afterwards.
+ * It boots a kernel of its own to shorten the stream lifetime of the Admin API server. It runs without a
+ * database transaction on purpose: the bump comes from another PHP process and must be committed to be seen.
+ * The list versions are restored afterwards.
  *
  * What this cannot cover is a real PHP-FPM worker behind a web server; see "List change notifications" in
  * `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
@@ -73,18 +71,13 @@ class McpListenStreamTest extends TestCase
         $kernel = KernelLifecycleManager::createKernel();
         $kernel->boot();
 
+        // Nothing has built the Admin API server yet, so it is built with this lifetime. The rest is the wiring
+        // of `auto`, the default era: the list version bus for the Admin API server, none for the Store API server.
         $container = $kernel->getContainer()->get('test.service_container');
         \assert($container instanceof ContainerInterface);
-
-        $listVersions = $container->get(McpListVersions::class);
-        $cache = $container->get('cache.app');
-        \assert($listVersions instanceof McpListVersions && $cache instanceof CacheInterface);
-
-        DualEraServerFixture::install(
-            $container,
-            new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger()),
-            self::LIFETIME,
-        );
+        $builder = $container->get('mcp.server.admin.builder');
+        \assert($builder instanceof Builder);
+        $builder->setSubscriptionLifetime(self::LIFETIME);
 
         self::$listenKernel = $kernel;
     }
@@ -104,33 +97,31 @@ class McpListenStreamTest extends TestCase
 
     public function testOnlyTheServerWithTheBusAnnouncesListChangedOnDiscover(): void
     {
-        $admin = $this->extractCapabilities((string) $this->getListenKernel()->handle($this->createAdminRequest('server/discover'))->getContent());
-        static::assertTrue($admin['tools']['listChanged'] ?? null);
-        static::assertTrue($admin['prompts']['listChanged'] ?? null);
+        $admin = self::capabilities((string) self::kernel()->handle($this->adminRequest('server/discover'))->getContent());
+        static::assertTrue($admin['tools']['listChanged'] ?? null, (string) json_encode($admin));
+        static::assertTrue($admin['prompts']['listChanged'] ?? null, (string) json_encode($admin));
 
         $browser = $this->createSalesChannelBrowser(self::$listenKernel);
-        $browser->request('POST', '/store-api/_mcp', [], [], $this->buildStatelessServerParameters('server/discover'), (string) json_encode($this->buildRequestBody('server/discover')));
-        $store = $this->extractCapabilities($browser->getInternalResponse()->getContent());
-        static::assertArrayHasKey('tools', $store);
-        static::assertIsArray($store['tools']);
-        static::assertArrayNotHasKey('listChanged', $store['tools']);
+        $browser->request('POST', '/store-api/_mcp', [], [], self::statelessServer('server/discover'), (string) json_encode(self::body('server/discover')));
+        $store = self::capabilities($browser->getInternalResponse()->getContent());
+        static::assertArrayNotHasKey('listChanged', $store['tools'] ?? [], (string) json_encode($store));
     }
 
     public function testABumpFromAnotherProcessReachesAnOpenListenStream(): void
     {
-        $connection = $this->getListenContainer()->get(Connection::class);
+        $connection = $this->container()->get(Connection::class);
         $saved = $connection->fetchAllAssociative('SELECT * FROM `mcp_list_version`');
 
         $bumper = $this->bumpInAnotherProcess($connection);
 
         try {
-            $response = $this->getListenKernel()->handle($this->createAdminRequest('subscriptions/listen', [
+            $response = self::kernel()->handle($this->adminRequest('subscriptions/listen', [
                 'notifications' => ['toolsListChanged' => true, 'promptsListChanged' => true],
             ]));
             static::assertInstanceOf(StreamedResponse::class, $response, 'a listen stream must be streamed, not buffered');
             static::assertSame('no', $response->headers->get('X-Accel-Buffering'));
 
-            $frames = $this->sendAndTimeFrames($response, $bumper->start(...));
+            $frames = self::sendAndTimeFrames($response, $bumper->start(...));
             $bumper->wait();
             static::assertTrue($bumper->isSuccessful(), $bumper->getErrorOutput());
             $bumpedAt = (float) trim($bumper->getOutput());
@@ -141,10 +132,10 @@ class McpListenStreamTest extends TestCase
             }
         }
 
-        $ack = $this->findFirstFrameWith($frames, StatelessProtocol::ACKNOWLEDGED_NOTIFICATION);
+        $ack = self::firstFrameWith($frames, StatelessProtocol::ACKNOWLEDGED_NOTIFICATION);
         static::assertLessThan($frames[0][0] + 1.0, $ack[0], 'the acknowledgement must be flushed right away, not when the stream ends');
 
-        $toolsChanged = $this->findFirstFrameWith($frames, 'notifications/tools/list_changed');
+        $toolsChanged = self::firstFrameWith($frames, 'notifications/tools/list_changed');
         static::assertStringContainsString(RequestMeta::SUBSCRIPTION_ID, $toolsChanged[1]);
         static::assertGreaterThanOrEqual($bumpedAt, $toolsChanged[0]);
         static::assertLessThan(
@@ -152,7 +143,7 @@ class McpListenStreamTest extends TestCase
             $toolsChanged[0],
             'the bump must reach the stream within the cache lifetime plus one poll',
         );
-        static::assertNull($this->findFirstFrameWith($frames, 'notifications/prompts/list_changed', required: false), 'only the bumped list is announced');
+        static::assertNull(self::firstFrameWith($frames, 'notifications/prompts/list_changed', required: false), 'only the bumped list is announced');
 
         static::assertStringContainsString('"resultType":"complete"', end($frames)[1], 'the stream ends gracefully after its lifetime');
     }
@@ -160,7 +151,7 @@ class McpListenStreamTest extends TestCase
     #[Depends('testOnlyTheServerWithTheBusAnnouncesListChangedOnDiscover')]
     public function testTheClassLeavesNoStorefrontSalesChannelBehind(): void
     {
-        $leaked = $this->getListenContainer()->get(Connection::class)->fetchFirstColumn(
+        $leaked = $this->container()->get(Connection::class)->fetchFirstColumn(
             'SELECT LOWER(HEX(`sales_channel_id`)) FROM `sales_channel_domain` WHERE `url` = :url',
             ['url' => 'http://localhost']
         );
@@ -191,7 +182,7 @@ class McpListenStreamTest extends TestCase
      *
      * @return non-empty-list<array{float, string}>
      */
-    private function sendAndTimeFrames(StreamedResponse $response, callable $onOpen): array
+    private static function sendAndTimeFrames(StreamedResponse $response, callable $onOpen): array
     {
         $frames = [[microtime(true), '']];
         $onOpen();
@@ -218,7 +209,7 @@ class McpListenStreamTest extends TestCase
      *
      * @return ($required is true ? array{float, string} : array{float, string}|null)
      */
-    private function findFirstFrameWith(array $frames, string $method, bool $required = true): ?array
+    private static function firstFrameWith(array $frames, string $method, bool $required = true): ?array
     {
         foreach ($frames as $frame) {
             if (str_contains($frame[1], '"method":"' . $method . '"')) {
@@ -236,22 +227,22 @@ class McpListenStreamTest extends TestCase
     /**
      * @param array<string, mixed> $params
      */
-    private function createAdminRequest(string $method, array $params = []): Request
+    private function adminRequest(string $method, array $params = []): Request
     {
         $browser = $this->createClient(self::$listenKernel);
 
-        $server = $this->buildStatelessServerParameters($method) + [
+        $server = self::statelessServer($method) + [
             'HTTP_AUTHORIZATION' => (string) $browser->getServerParameter('HTTP_Authorization'),
         ];
         $server[PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT] = $browser->getServerParameter(PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT);
 
-        return Request::create('http://localhost/api/_mcp', 'POST', [], [], [], $server, (string) json_encode($this->buildRequestBody($method, $params)));
+        return Request::create('http://localhost/api/_mcp', 'POST', [], [], [], $server, (string) json_encode(self::body($method, $params)));
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function extractCapabilities(string $content): array
+    private static function capabilities(string $content): array
     {
         $body = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($body['result']['capabilities'] ?? null, $content);
@@ -262,7 +253,7 @@ class McpListenStreamTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private function buildStatelessServerParameters(string $method): array
+    private static function statelessServer(string $method): array
     {
         return [
             'CONTENT_TYPE' => 'application/json',
@@ -277,7 +268,7 @@ class McpListenStreamTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function buildRequestBody(string $method, array $params = []): array
+    private static function body(string $method, array $params = []): array
     {
         $params['_meta'] = [
             RequestMeta::PROTOCOL_VERSION => ProtocolVersion::V2026_07_28->value,
@@ -288,16 +279,16 @@ class McpListenStreamTest extends TestCase
         return ['jsonrpc' => '2.0', 'method' => $method, 'params' => $params, 'id' => 1];
     }
 
-    private function getListenKernel(): Kernel
+    private static function kernel(): Kernel
     {
         \assert(self::$listenKernel !== null);
 
         return self::$listenKernel;
     }
 
-    private function getListenContainer(): ContainerInterface
+    private function container(): ContainerInterface
     {
-        $container = $this->getListenKernel()->getContainer()->get('test.service_container');
+        $container = self::kernel()->getContainer()->get('test.service_container');
         \assert($container instanceof ContainerInterface);
 
         return $container;

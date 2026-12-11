@@ -1,0 +1,252 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Core\Framework\Mcp\Feedback;
+
+use Mcp\Capability\RegistryInterface;
+use Mcp\Schema\Tool;
+use Mcp\Server\RequestContext;
+use Mcp\Server\Stateless\RequestMeta;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
+use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Mcp\McpProtocolEra;
+use Shopware\Core\Framework\Mcp\McpRequestedToolsetResolver;
+use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
+use Shopware\Core\Framework\Plugin\KernelPluginCollection;
+use Symfony\Component\HttpFoundation\RequestStack;
+
+/**
+ * What the server adds to a feedback report: Shopware version, protocol revision, client, enabled toolsets and
+ * the extensions that own the tools involved. It never adds the shop URL, the principal or an id, because the
+ * report is published; the report does not need them to be reproduced.
+ *
+ * It also answers which tool names an agent may refer to in a report: those of the catalogue the caller can use.
+ *
+ * @experimental stableVersion:v6.8.0
+ *
+ * @internal
+ */
+#[Package('framework')]
+class McpFeedbackEnvironment
+{
+    private const CORE_NAMESPACES = [
+        'Shopware\\Core\\',
+        'Shopware\\Administration\\',
+        'Shopware\\Storefront\\',
+        'Shopware\\Elasticsearch\\',
+    ];
+
+    /**
+     * The tools a principal can always call, whatever its allowlist says, so a report may name them.
+     */
+    private const ALWAYS_KNOWN_TOOLS = [
+        McpToolsetRegistry::TOOL_SEARCH_TOOL,
+        McpToolsetRegistry::LIST_TOOLSETS_TOOL,
+        McpToolsetRegistry::ENABLE_TOOLSET_TOOL,
+    ];
+
+    public function __construct(
+        private readonly string $shopwareVersion,
+        private readonly ?RegistryInterface $registry,
+        private readonly ?McpAllowlistProvider $allowlistProvider,
+        private readonly KernelPluginCollection $plugins,
+        private readonly AppMcpPrivilegeProvider $appPrivilegeProvider,
+        private readonly McpToolsetRegistry $toolsetRegistry,
+        private readonly McpRequestedToolsetResolver $requestedToolsetResolver,
+        private readonly McpToolsetSessionStorage $sessionStorage,
+        private readonly RequestStack $requestStack,
+    ) {
+    }
+
+    /**
+     * @param list<string> $toolNames
+     *
+     * @return list<string> the names the caller has no tool for
+     */
+    public function unknownTools(array $toolNames): array
+    {
+        $known = $this->knownToolNames();
+
+        return array_values(array_unique(array_filter($toolNames, static fn (string $name): bool => !isset($known[$name]))));
+    }
+
+    /**
+     * @param list<string> $toolNames names that exist, see {@see self::unknownTools()}
+     *
+     * @return array{
+     *     shopwareVersion: string,
+     *     protocolVersion: ?string,
+     *     client: array{name: ?string, version: ?string},
+     *     toolsets: list<string>,
+     *     extensions: list<array{type: string, name: string}>
+     * }
+     */
+    public function describe(?RequestContext $requestContext, array $toolNames): array
+    {
+        $clientInfo = $this->clientInfo($requestContext);
+
+        return [
+            'shopwareVersion' => $this->shopwareVersion,
+            'protocolVersion' => $requestContext?->getProtocolVersion()->value,
+            'client' => [
+                'name' => $this->stringOrNull($clientInfo['name'] ?? null),
+                'version' => $this->stringOrNull($clientInfo['version'] ?? null),
+            ],
+            'toolsets' => $this->enabledToolsets(),
+            'extensions' => $this->extensionsOwning($toolNames),
+        ];
+    }
+
+    /**
+     * Strings that identify this shop, to be removed from every free-text field even when the generic rules
+     * of the scrubber would not recognise them.
+     *
+     * @return list<string>
+     */
+    public function shopLiterals(): array
+    {
+        $request = $this->requestStack->getMainRequest();
+        if ($request === null) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter([$request->getHost(), $request->getHttpHost(), $request->getSchemeAndHttpHost() . $request->getBaseUrl()])));
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function knownToolNames(): array
+    {
+        $known = array_fill_keys(self::ALWAYS_KNOWN_TOOLS, true);
+
+        if ($this->registry === null) {
+            return $known;
+        }
+
+        $allowedTools = $this->allowlistProvider?->forCurrentRequest()->tools;
+
+        foreach ($this->registry->getTools()->references as $tool) {
+            \assert($tool instanceof Tool);
+
+            if ($allowedTools === null || \in_array($tool->name, $allowedTools, true)) {
+                $known[$tool->name] = true;
+            }
+        }
+
+        return $known;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function clientInfo(?RequestContext $requestContext): array
+    {
+        if ($requestContext === null) {
+            return [];
+        }
+
+        // The stateless era sends the client with every request, the handshake eras once on `initialize`.
+        $fromRequest = $requestContext->getRequest()->getMeta()[RequestMeta::CLIENT_INFO] ?? null;
+        $fromSession = $requestContext->getSession()->get('client_info');
+        $clientInfo = \is_array($fromRequest) ? $fromRequest : $fromSession;
+
+        return \is_array($clientInfo) ? $clientInfo : [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function enabledToolsets(): array
+    {
+        $toolsets = $this->requestedToolsetResolver->resolve();
+
+        // The stateless era has no session, and its session binding does not check an Mcp-Session-Id sent on it,
+        // so a header there must not reach the toolsets of another session.
+        $sessionId = McpProtocolEra::isStateless($this->requestStack->getMainRequest())
+            ? ''
+            : $this->requestStack->getCurrentRequest()?->headers->get('Mcp-Session-Id') ?? '';
+        if ($sessionId !== '') {
+            $toolsets = [...$toolsets, ...$this->sessionStorage->enabledToolsets($sessionId)];
+        }
+
+        // The connect URL is free text of the client, so only names of toolsets that exist are reported.
+        $existing = [McpToolsetRegistry::ALL_TOOLSETS, ...array_column($this->toolsetRegistry->toolsets(), 'name')];
+
+        return array_values(array_intersect(array_unique($toolsets), $existing));
+    }
+
+    /**
+     * @param list<string> $toolNames
+     *
+     * @return list<array{type: string, name: string}>
+     */
+    private function extensionsOwning(array $toolNames): array
+    {
+        if ($this->registry === null) {
+            return [];
+        }
+
+        $appToolGroups = $this->appPrivilegeProvider->getAppToolGroups();
+        $extensions = [];
+
+        foreach (array_unique($toolNames) as $toolName) {
+            if (isset($appToolGroups[$toolName])) {
+                $extensions['app:' . $appToolGroups[$toolName]] = ['type' => 'app', 'name' => $appToolGroups[$toolName]];
+
+                continue;
+            }
+
+            $class = $this->handlerClass($toolName);
+            if ($class === null) {
+                continue;
+            }
+
+            foreach ($this->plugins->getActives() as $plugin) {
+                if (str_starts_with($class, $plugin->getNamespace() . '\\')) {
+                    $extensions['plugin:' . $plugin->getName()] = ['type' => 'plugin', 'name' => $plugin->getName()];
+
+                    break;
+                }
+            }
+        }
+
+        ksort($extensions);
+
+        return array_values($extensions);
+    }
+
+    private function handlerClass(string $toolName): ?string
+    {
+        \assert($this->registry !== null);
+
+        if (!$this->registry->hasTool($toolName)) {
+            return null;
+        }
+
+        $handler = $this->registry->getTool($toolName)->handler;
+        $class = match (true) {
+            \is_array($handler) => \is_object($handler[0]) ? $handler[0]::class : $handler[0],
+            \is_string($handler) => $handler,
+            default => null,
+        };
+
+        if ($class === null) {
+            return null;
+        }
+
+        foreach (self::CORE_NAMESPACES as $namespace) {
+            if (str_starts_with($class, $namespace)) {
+                return null;
+            }
+        }
+
+        return $class;
+    }
+
+    private function stringOrNull(mixed $value): ?string
+    {
+        return \is_string($value) && $value !== '' ? $value : null;
+    }
+}

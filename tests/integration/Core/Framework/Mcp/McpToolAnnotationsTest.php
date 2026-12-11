@@ -30,6 +30,8 @@ class McpToolAnnotationsTest extends TestCase
 
     private const READ_ONLY = ['readOnlyHint' => true, 'openWorldHint' => false];
 
+    private const OPEN_WORLD_READ_ONLY = ['readOnlyHint' => true, 'openWorldHint' => true];
+
     private const SESSION_STATE = ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false];
 
     /**
@@ -63,10 +65,13 @@ class McpToolAnnotationsTest extends TestCase
             'shopware-tool-search' => self::READ_ONLY,
             'shopware-toolsets-list' => self::READ_ONLY,
             'shopware-toolset-enable' => self::SESSION_STATE,
+            'shopware-mcp-feedback' => self::OPEN_WORLD_READ_ONLY,
             'shopware-entity-upsert' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-media-upload' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => true],
             'shopware-entity-delete' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
+            'shopware-entity-sync' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-order-state' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
+            'shopware-state-transition' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-system-config-write' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
             'shopware-theme-config' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
         ];

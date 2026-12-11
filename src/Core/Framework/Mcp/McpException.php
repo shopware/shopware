@@ -12,6 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 #[Package('framework')]
 class McpException extends HttpException
 {
+    final public const DRY_RUN_ROLLBACK_FAILED = 'MCP__DRY_RUN_ROLLBACK_FAILED';
+
     private const MCP_UNSUPPORTED_KEY_TYPE = 'MCP__UNSUPPORTED_KEY_TYPE';
     private const MCP_INVALID_CREDENTIALS = 'MCP__INVALID_CREDENTIALS';
     private const MCP_THROTTLED = 'MCP__THROTTLED';
@@ -67,9 +69,28 @@ class McpException extends HttpException
         );
     }
 
+    /**
+     * The message names no cause, as the rollback exception can carry SQL. The cause is the previous exception.
+     */
+    public static function dryRunRollbackFailed(\Throwable $previous): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::DRY_RUN_ROLLBACK_FAILED,
+            'Dry-run rollback failed: data may have been persisted.',
+            [],
+            $previous,
+        );
+    }
+
     public static function toolResultNotFound(string $id): ResourceNotFoundException
     {
         return new ResourceNotFoundException(\sprintf('Tool result "%s" not found. It may have expired or been stored by another caller.', $id));
+    }
+
+    public static function openApiEntityNotFound(string $entity): ResourceNotFoundException
+    {
+        return new ResourceNotFoundException(\sprintf('No OpenAPI schema for entity "%s". It does not exist, the API does not expose it, or the caller may not read it.', $entity));
     }
 
     public static function appPromptResponseNotJson(string $promptName): PromptGetException

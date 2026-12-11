@@ -50,9 +50,15 @@ class StoreApiSchemaFieldsTest extends TestCase
             );
             $properties = $generated[$schemaName]->properties;
             $documented = $this->getDocumentedProperties($servedSchemas[$schemaName]);
+            $entityClass = $definition->getEntityClass();
 
             foreach (\is_array($properties) ? $properties : [] as $property) {
                 static::assertInstanceOf(Property::class, $property);
+
+                // a field without a property on the entity class is never serialized, such as a reference version id
+                if ($definition->getFields()->has($property->property) && !property_exists($entityClass, $property->property)) {
+                    continue;
+                }
 
                 if (!\array_key_exists($property->property, $documented)) {
                     $undocumented[] = $schemaName . '.' . $property->property;

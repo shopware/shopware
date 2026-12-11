@@ -92,6 +92,36 @@ Larger batches reduce query round trips and increase peak memory per batch.
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
 
+### MCP endpoints serve the stateless `2026-07-28` protocol revision by default
+
+`shopware.mcp.protocol_era.admin` and `shopware.mcp.protocol_era.store_api` now default to `auto` instead of `legacy`.
+`/api/_mcp` and `/store-api/_mcp` answer `server/discover` and stateless `2026-07-28` requests out of the box, next to the handshake revisions up to `2025-11-25`.
+MCP clients that use the handshake keep working without changes, and clients on the stateless revision need no session.
+On `/api/_mcp`, a `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
+`/store-api/_mcp` publishes no notifications and refuses `subscriptions/listen`, so it holds no worker.
+
+A client that speaks both now gets the stateless revision: Claude Code, for example, asks `server/discover` first and stays there.
+The stateless revision has no `shopware-toolsets-list` and `shopware-toolset-enable`.
+A tool that is not advertised can still be called by name, but a client that calls only advertised tools, Claude Code among them, cannot reach it.
+For such a client, select the toolsets in the connector URL, for example `/api/_mcp?toolsets=entity,system-config`, or `?toolsets=all` for the whole allowed catalogue.
+
+To keep an endpoint on the handshake revisions only, set it back in `config/packages/shopware.yaml`:
+
+```yaml
+shopware:
+    mcp:
+        protocol_era:
+            admin: legacy
+            store_api: legacy
+```
+
+### `tools/list` returns the MCP tools sorted by name
+
+`tools/list` of `/api/_mcp` and `/store-api/_mcp` now returns the tools sorted by name, byte-wise, on every protocol revision.
+Before, the order followed the registration order, which depended on the plugin load order and on the installed apps.
+A stable order lets clients and LLM prompt caches reuse the list.
+Clients must not rely on the position of a tool, for example `shopware-tool-search` being first; look tools up by name.
+`prompts/list` and `resources/list` are not changed.
 ### Numeric strings in rule conditions are deprecated
 
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
@@ -335,6 +365,29 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### MCP tool errors carry a code and a pointer to the field
+
+A failed MCP tool call now reports a stable `code`, and for a failed write the `pointer` to the field and the `recordIndex` of the record.
+Clients on protocol revision 2025-06-18 and later read them from `structuredContent.error`, older clients from the `pointer` and `recordIndex` keys next to `code` in the legacy envelope.
+The new codes are `validation_failed`, `required_field_missing`, `reference_not_found`, `duplicate_value`, `delete_restricted`, `write_failed` and `internal_error`; `src/Core/Framework/Mcp/docs/error-codes.md` lists them all.
+A write that fails for several fields or records returns `write_failed` with every failure under `details.violations`.
+
+An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error, and the message of a database exception is no longer sent to the client.
+`McpToolResultReferenceHandler` turns it into an `isError` result with the code `internal_error`, and the cause is logged on the `mcp` channel.
+Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
+`McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
+`McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+
+### MCP write tools reject unknown and read-only fields
+
+`shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, including association payloads and `translations`.
+A typo such as `manusfacturerId` used to be dropped by the DAL while the tool reported a success; it now fails the whole call, in a dry run and in a real write alike.
+An unknown field has the code `unknown_field` and names the closest writable field in `details.suggestion`.
+A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
+Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
+The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
+An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
+The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 ### Cache values are read in the format they were written
 
 `CacheValueCompressor::uncompress()` detects whether a stored value is zstd compressed, gzip compressed or plain serialized data, and decodes it accordingly.
@@ -348,6 +401,52 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP dry-runs have no side effects outside the database
+
+A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
+The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+So there is no cache invalidation, no indexing and no search cluster update either.
+Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
+Messages dispatched on the message bus are dropped, and the `MailSender` sends no mail.
+
+During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
+Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+
+### MCP tool for bulk writes through the Sync API
+
+The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
+It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
+`dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
+The result lists, for every record, whether it was inserted, updated or deleted, and an error names the operation, the record and the field.
+`indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
+`skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
+
+The tool needs the `create`, `update` or `delete` privilege of every entity its operations write, also for a dry run.
+A field an entity does not have, or one that cannot be written, fails the call instead of being dropped.
+`SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
+Only the MCP tool sets that state.
+Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+### MCP tool search finds the entity tools by entity name
+
+`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
+The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
+The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
+A field of a named entity matches the same way, so "average price of a product" also finds `shopware-entity-aggregate` first.
+
+The search also matches whole words only, so "count" no longer matches "account".
+A verb still matches its past or progressive form, so "cancel" matches "cancelled".
+A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
+The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
+The words of a date range, such as "last month" or "today", are ignored like filler words.
+A tool must match more than half of the words of a query, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
+If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 ### OpenAPI builders become internal
 
 The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` become internal with 6.8.
@@ -415,6 +514,12 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
 
+### Store API product schema drops a field the responses never send
+
+The `Product` schema of the Store API no longer lists `variantListingConfig`, which the Store API never returned.
+The responses are unchanged.
+If you generate types from the schema, regenerate them and drop reads of `variantListingConfig`, which was always `undefined`.
+
 ### Store API OpenAPI schema lists missing entity fields
 
 The Store API OpenAPI schema now lists fields that the responses already contain: the GARAN fields of `Product` (`guaranteeMonths`, `guaranteeConfirmed`, `guaranteeTermsMediaId`, `guaranteeTermsUrl` and `guaranteeTermsMedia`), `Product.documents`, `Document.typeName` and `SalesChannelDomain.isExternalStorefront`.
@@ -436,6 +541,20 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### MCP feedback tool
+
+The Admin API MCP endpoint has a new tool, `shopware-mcp-feedback`, that is listed on the first `tools/list`.
+An agent that is stuck calls it to get an anonymised report and a prefilled link to https://github.com/shopware/shopware-mcp-feedback.
+The tool sends nothing: the user opens the link and submits the issue with their own GitHub account.
+Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the report on the shop.
+
+Integrations with an MCP allowlist have to add the tool to be able to use it.
+Set `shopware.mcp.feedback_tool_enabled` to `false` to remove the tool.
+### Admin API schema marks computed and runtime fields as `readOnly`
+
+The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
+The DAL never wrote these fields, so API behavior is unchanged.
+If you generate request types from the schema, regenerate them and stop sending these fields.
 ### Caption files can be linked to videos
 
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
@@ -491,6 +610,34 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
+
+### Failed app MCP tool calls are reported as tool errors
+
+When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.
+A non-2xx response that is already the failure envelope `{"success": false, "error": "..."}` is passed on unchanged, so its message and code reach the client.
+Successful responses are unchanged.
+### App MCP tools can declare whether they change shop data
+
+A tool in `Resources/mcp.xml` accepts the optional attributes `read-only` and `destructive`, which Shopware sends as `readOnlyHint` and `destructiveHint` in `tools/list`.
+MCP clients use them to decide when to ask the user before a call.
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+```
+
+Set `read-only="true"` for a tool that never changes data, and `destructive="true"` for a tool that can remove or overwrite existing data, or `destructive="false"` for one that only adds data.
+A flag you leave out sends no hint, so clients keep treating the tool as one that may change data and ask the user. Existing manifests stay valid and behave as before.
+An app is now rejected on install and update when a tool is `read-only="true"` and also `destructive="true"`, or requires a `<required-privileges>` entry that is not a `:read` privilege.
+
+PHP tools of plugins and bundles declare the hints with the `annotations` argument of `#[McpTool]`.
+The new PHPStan rule `shopware.mcpToolReadOnlyAnnotation` of the Shopware static analysis rules reports a tool whose `#[McpToolRequires]` privileges are all `:read` but that sets no `readOnlyHint`, and a `readOnlyHint: true` tool that declares a write privilege.
+Set `readOnlyHint: true` when the tool changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
 
 ## Administration
 

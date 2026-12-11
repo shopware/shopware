@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
+use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 use Symfony\AI\McpBundle\DependencyInjection\ElementMatcher;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -108,6 +109,33 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
         (new McpToolDiscoveryCompilerPass())->process($container);
 
         static::assertSame(['discovery'], $container->getParameter(McpToolDiscoveryCompilerPass::TRIMMED_TOOL_GROUPS_PARAMETER));
+    }
+
+    public function testFeedbackToolIsAdvertisedUpFrontByDefault(): void
+    {
+        $container = $this->createContainer();
+        $container->setParameter('shopware.mcp.feedback_tool_enabled', true);
+        $container->setDefinition(FeedbackTool::class, (new Definition(FeedbackTool::class))->addTag('mcp.tool'));
+
+        (new McpToolDiscoveryCompilerPass())->process($container);
+
+        static::assertTrue($container->hasDefinition(FeedbackTool::class));
+        static::assertSame([McpToolsetRegistry::FEEDBACK_TOOL], $container->getParameter('shopware.mcp.advertised_tools'));
+        static::assertSame([], $container->getParameter(McpToolDiscoveryCompilerPass::DEMOTED_DISCOVERY_TOOLS_PARAMETER));
+    }
+
+    public function testFeedbackToolIsRemovedWhenTheSwitchIsOff(): void
+    {
+        $container = $this->createContainer();
+        $container->setParameter('shopware.mcp.feedback_tool_enabled', false);
+        $container->setDefinition(FeedbackTool::class, (new Definition(FeedbackTool::class))->addTag('mcp.tool'));
+        $container->setDefinition('tool.core', (new Definition(McpDiscoveryTestCoreTool::class))->addTag('mcp.tool'));
+
+        (new McpToolDiscoveryCompilerPass())->process($container);
+
+        static::assertFalse($container->hasDefinition(FeedbackTool::class));
+        static::assertTrue($container->hasDefinition('tool.core'));
+        static::assertNotContains(McpToolsetRegistry::FEEDBACK_TOOL, $container->getParameter('shopware.mcp.advertised_tools'));
     }
 
     public function testEmptyAllowlistKeepsAllTools(): void
@@ -212,6 +240,7 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
 
         static::assertTrue($container->hasParameter('shopware.mcp.tool_privileges'));
         static::assertSame([], $container->getParameter('shopware.mcp.tool_privileges'));
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_names'));
     }
 
     public function testAdvertisedToolsParameterIsAlwaysInitialized(): void
@@ -410,6 +439,7 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
     {
         yield 'prompt' => ['shopware.store_api_mcp.prompt', 'mcp.prompt', 'prompts'];
         yield 'resource' => ['shopware.store_api_mcp.resource', 'mcp.resource', 'resources'];
+        yield 'resource template' => ['shopware.store_api_mcp.resource_template', 'mcp.resource_template', 'resource_templates'];
     }
 
     /**

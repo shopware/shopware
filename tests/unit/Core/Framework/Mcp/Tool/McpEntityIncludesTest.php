@@ -465,6 +465,230 @@ class McpEntityIncludesTest extends TestCase
         static::assertSame(['id', 'productNumber'], $includes['product']);
     }
 
+    public function testNarrowTranslatedKeepsOnlyRequestedTranslatedFields(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('description'),
+                new TranslatedField('customFields'),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->setIncludes(['product' => ['id', 'name']]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+
+        $encoded = [
+            'id' => 'a',
+            'name' => null,
+            'translated' => ['name' => 'Shirt', 'description' => 'Long text', 'customFields' => ['a' => 1]],
+        ];
+
+        static::assertSame(
+            ['id' => 'a', 'name' => null, 'translated' => ['name' => 'Shirt']],
+            $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed)
+        );
+    }
+
+    public function testNarrowTranslatedDropsEmptyBlock(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->setIncludes(['product' => ['id']]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+
+        static::assertSame(
+            ['id' => 'a'],
+            $this->includes->launchNarrowTranslated(['id' => 'a', 'translated' => ['name' => 'Shirt', 'customFields' => []]], $product, $criteria, $narrowed)
+        );
+    }
+
+    public function testNarrowTranslatedKeepsBlockWhenCallerListedIt(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->setIncludes(['product' => ['id', 'translated']]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+        static::assertSame([], $narrowed);
+
+        $encoded = ['id' => 'a', 'translated' => ['name' => 'Shirt', 'customFields' => ['a' => 1]]];
+
+        static::assertSame($encoded, $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed));
+    }
+
+    public function testNarrowTranslatedLeavesDefaultIncludesUntouched(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+        static::assertSame([], $narrowed);
+
+        $encoded = ['id' => 'a', 'name' => null, 'customFields' => null, 'translated' => ['name' => 'Shirt', 'customFields' => ['a' => 1]]];
+
+        static::assertSame($encoded, $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed));
+    }
+
+    public function testNarrowTranslatedRecursesIntoToOneAndToManyAssociations(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+                new ManyToOneAssociationField('manufacturer', 'manufacturer_id', 'manufacturer'),
+                new OneToManyAssociationField('categories', 'category', 'product_id'),
+            ],
+            'manufacturer' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+            'category' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->addAssociation('manufacturer');
+        $criteria->addAssociation('categories');
+        $criteria->setIncludes([
+            'product' => ['id', 'name', 'manufacturer', 'categories'],
+            'manufacturer' => ['id', 'name'],
+            'category' => ['id', 'customFields'],
+        ]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+
+        $translated = ['name' => 'N', 'customFields' => ['a' => 1]];
+        $encoded = [
+            'id' => 'p',
+            'translated' => $translated,
+            'manufacturer' => ['id' => 'm', 'translated' => $translated],
+            'categories' => [
+                ['id' => 'c1', 'translated' => $translated],
+                ['id' => 'c2', 'translated' => $translated],
+            ],
+        ];
+
+        static::assertSame(
+            [
+                'id' => 'p',
+                'translated' => ['name' => 'N'],
+                'manufacturer' => ['id' => 'm', 'translated' => ['name' => 'N']],
+                'categories' => [
+                    ['id' => 'c1', 'translated' => ['customFields' => ['a' => 1]]],
+                    ['id' => 'c2', 'translated' => ['customFields' => ['a' => 1]]],
+                ],
+            ],
+            $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed)
+        );
+    }
+
+    public function testNarrowTranslatedRecursesIntoManyToManyAndSkipsAssociationsMissingFromTheResult(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new ManyToOneAssociationField('manufacturer', 'manufacturer_id', 'manufacturer'),
+                (new ManyToManyIdField('tag_ids', 'tagIds', 'tags'))->addFlags(new ApiAware()),
+                new ManyToManyAssociationField('tags', 'tag', 'product_tag', 'product_id', 'tag_id'),
+            ],
+            'manufacturer' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+            ],
+            'tag' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+            'product_tag' => [
+                (new FkField('product_id', 'productId', 'product'))->addFlags(new PrimaryKey()),
+                (new FkField('tag_id', 'tagId', 'tag'))->addFlags(new PrimaryKey()),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->addAssociation('manufacturer');
+        $criteria->addAssociation('tags');
+        $criteria->setIncludes([
+            'product' => ['id', 'manufacturer', 'tags'],
+            'manufacturer' => ['id', 'name'],
+            'tag' => ['id', 'name'],
+        ]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+
+        $encoded = [
+            'id' => 'p',
+            'tags' => [['id' => 't1', 'translated' => ['name' => 'T', 'customFields' => ['a' => 1]]]],
+        ];
+
+        static::assertSame(
+            ['id' => 'p', 'tags' => [['id' => 't1', 'translated' => ['name' => 'T']]]],
+            $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed)
+        );
+    }
+
+    public function testNarrowTranslatedLeavesAssociationWithoutIncludesEntryWhole(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new ManyToOneAssociationField('manufacturer', 'manufacturer_id', 'manufacturer'),
+            ],
+            'manufacturer' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->addAssociation('manufacturer');
+        $criteria->setIncludes(['product' => ['id', 'manufacturer']]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+
+        $manufacturer = ['id' => 'm', 'translated' => ['name' => 'N', 'customFields' => ['a' => 1]]];
+
+        static::assertSame(
+            ['id' => 'p', 'manufacturer' => $manufacturer],
+            $this->includes->launchNarrowTranslated(['id' => 'p', 'translated' => ['name' => 'P'], 'manufacturer' => $manufacturer], $product, $criteria, $narrowed)
+        );
+    }
+
     /**
      * @param array<non-empty-string, list<Field>> $definitionsMap
      *

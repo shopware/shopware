@@ -7,7 +7,6 @@ use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
-use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
@@ -30,18 +29,11 @@ class SystemConfigReadTool extends McpToolResponse
      */
     public function __construct(
         private readonly SystemConfigService $systemConfigService,
-        private readonly McpContextProvider $contextProvider,
     ) {
     }
 
     public function __invoke(string $key, ?string $salesChannelId = null): McpToolResult
     {
-        $context = $this->contextProvider->getContext();
-
-        if ($error = $this->requirePrivilegeResult($context, 'system_config:read')) {
-            return $error;
-        }
-
         if (str_contains($key, '.') && substr_count($key, '.') >= 2) {
             $value = $this->systemConfigService->get($key, $salesChannelId);
 

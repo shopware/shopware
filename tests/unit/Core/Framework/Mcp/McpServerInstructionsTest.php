@@ -29,10 +29,17 @@ class McpServerInstructionsTest extends TestCase
         yield 'Store API' => [McpServerInstructions::STORE_API, McpServerInstructions::STORE_API_STATELESS];
     }
 
+    public function testTheStoreApiInstructionsNameTheOpenApiEntityResourceOnBothEras(): void
+    {
+        static::assertStringContainsString('shopware://openapi/store/entity/{entity}', McpServerInstructions::STORE_API);
+        static::assertStringContainsString('shopware://openapi/store/entity/{entity}', McpServerInstructions::STORE_API_STATELESS);
+    }
+
     #[DataProvider('shippedInstructionsProvider')]
     public function testStatelessTwinPointsToToolsetsInTheUrlInsteadOfTheToolsetSessionTools(string $handshake, string $stateless): void
     {
         static::assertStringContainsString('shopware-toolset-enable', $handshake);
+        static::assertStringContainsString('before you call the tool', $handshake, 'clients that call only advertised tools refuse a call made before the toolset is enabled');
         static::assertStringContainsString('shopware-tool-search', $stateless);
         static::assertStringContainsString('?toolsets=', $stateless);
         static::assertStringNotContainsString('shopware-toolset-enable', $stateless);

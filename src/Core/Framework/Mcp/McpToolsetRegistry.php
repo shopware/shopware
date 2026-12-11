@@ -19,6 +19,12 @@ class McpToolsetRegistry
     final public const TOOL_SEARCH_TOOL = AbstractToolSearchTool::NAME;
 
     /**
+     * The tool an agent calls when it is stuck. It sits in the discovery group so that it is on the first
+     * `tools/list`, but it is not a discovery tool: unlike the three above it follows the caller's allowlist.
+     */
+    final public const FEEDBACK_TOOL = 'shopware-mcp-feedback';
+
+    /**
      * The always-advertised discovery interface (tool-search + toolsets-list/-enable). It is the
      * single source of truth for what is visible on a fresh session: tools in this group are the
      * only ones advertised up front, and it is never itself an enable-able toolset. Every other
@@ -32,12 +38,14 @@ class McpToolsetRegistry
     final public const DISCOVERY_GROUP = 'discovery';
 
     /**
-     * The only tools allowed in {@see self::DISCOVERY_GROUP}. Both endpoints use the same names.
+     * The only tools allowed in {@see self::DISCOVERY_GROUP}. Both endpoints use the same names, except
+     * for {@see self::FEEDBACK_TOOL}, which only the Admin endpoint has.
      */
     final public const DISCOVERY_META_TOOLS = [
         self::TOOL_SEARCH_TOOL,
         self::LIST_TOOLSETS_TOOL,
         self::ENABLE_TOOLSET_TOOL,
+        self::FEEDBACK_TOOL,
     ];
 
     /**
@@ -53,7 +61,7 @@ class McpToolsetRegistry
     final public const ALL_TOOLSETS = 'all';
 
     /**
-     * The query parameter of the MCP connect URL that selects toolsets: `/api/_mcp?toolsets=order,media`
+     * The query parameter of the MCP connect URL that selects toolsets: `/api/_mcp?toolsets=state,media`
      * and `/store-api/_mcp?toolsets=all`. The parameter exists since 6.7.15.0, this constant only since 6.7.16.0:
      * code that also supports 6.7.15 detects the parameter with `\defined(McpToolsetRegistry::class . '::ALL_TOOLSETS')`
      * and uses the literal `'toolsets'`.

@@ -16,12 +16,14 @@ use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\Acl\AclVersionMergeValidator;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\AllStoreApiSchemaMigrationScopeProvider;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\BundleSchemaPathCollection;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\CachedEntitySchemaGenerator;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\CoreStoreApiSchemaMigrationScopeProvider;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\EntitySchemaGenerator;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiPathBuilder;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiSchemaBuilder;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi3Generator;
@@ -258,9 +260,24 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(EntitySchemaGenerator::class),
         ]);
 
+    $services->set(FieldConstraintResolver::class)
+        ->args([
+            tagged_iterator('shopware.api.enum_provider'),
+        ]);
+
     $services->set(OpenApiDefinitionSchemaBuilder::class)
         ->args([
             tagged_iterator('shopware.api.enum_provider'),
+        ]);
+
+    $services->set(OpenApiEntitySchemaProvider::class)
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(SalesChannelDefinitionInstanceRegistry::class),
+            service(OpenApiDefinitionSchemaBuilder::class),
+            service(BundleSchemaPathCollection::class),
+            param('kernel.bundles_metadata'),
+            service('cache.object'),
         ]);
 
     $services->set(OpenApiPathBuilder::class);

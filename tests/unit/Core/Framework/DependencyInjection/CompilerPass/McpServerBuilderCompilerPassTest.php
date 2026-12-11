@@ -66,7 +66,7 @@ class McpServerBuilderCompilerPassTest extends TestCase
         }
     }
 
-    public function testBothServersStayOnTheHandshakeEraByDefault(): void
+    public function testBothServersFallBackToTheHandshakeEraWithoutTheEraParameter(): void
     {
         $container = $this->createContainer();
 

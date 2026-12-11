@@ -3,10 +3,14 @@
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool\Search;
 
 use Mcp\Schema\Tool;
+use Mcp\Schema\ToolAnnotations;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
+use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearchEntities;
+use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearchResult;
 
 /**
  * @internal
@@ -128,17 +132,339 @@ class ToolSearchTest extends TestCase
         static::assertCount(2, $results);
     }
 
+    public function testMatchesWholeWordsOnly(): void
+    {
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search([
+            self::tool('customer-lookup', 'Look up a customer account with its discount and orderCount.'),
+        ], 'count', 10));
+    }
+
+    public function testMatchesTheSingularOfAPluralWord(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('order-list', 'Lists every order of the shop.'),
+        ], 'orders', 10);
+
+        static::assertCount(1, $results);
+        static::assertContains('name:token', $results[0]->matchedIn);
+    }
+
+    public function testMatchesThePastAndProgressiveFormOfADescriptionWord(): void
+    {
+        $tools = [
+            self::tool('acme-transition', 'Set an order to paid, cancelled or shipped.'),
+            self::tool('acme-report', 'Creating reports.'),
+            self::tool('acme-other', 'Lists the canals.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame(['acme-transition'], self::names($search->search($tools, 'cancel', 10)));
+        static::assertSame(['acme-transition'], self::names($search->search($tools, 'ship', 10)));
+        static::assertSame(['acme-report'], self::names($search->search($tools, 'created', 10)));
+    }
+
+    public function testMatchesAnEverydayVerbAsTheVerbTheToolsUse(): void
+    {
+        $tools = [
+            self::tool('acme-delete', 'Deletes records.'),
+            self::tool('acme-upsert', 'Creates or updates records.'),
+            self::tool('acme-read', 'Reads one record.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame(['acme-delete'], self::names($search->search($tools, 'remove', 10)));
+        static::assertSame(['acme-upsert'], self::names($search->search($tools, 'add', 10)));
+        static::assertSame(['acme-upsert'], self::names($search->search($tools, 'rename', 10)));
+        foreach (['activate', 'disable', 'enable', 'switch'] as $verb) {
+            static::assertSame(['acme-upsert'], self::names($search->search($tools, $verb, 10)), $verb);
+        }
+        static::assertSame(['acme-read'], self::names($search->search($tools, 'get', 10)));
+        static::assertSame(['acme-read'], self::names($search->search($tools, 'fetch', 10)));
+    }
+
+    public function testMatchesAnEverydayVerbAsItselfAsWell(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('acme-lookup', 'Find a customer by email.'),
+            self::tool('acme-list', 'Search records.'),
+        ], 'find', 10);
+
+        static::assertEqualsCanonicalizing(['acme-lookup', 'acme-list'], self::names($results));
+    }
+
+    public function testMatchesAPartialNameWord(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('system-config-read', 'Reads settings.'),
+            self::tool('product-read', 'Reads a product.'),
+        ], 'configuration', 10);
+
+        static::assertCount(1, $results);
+        static::assertSame('system-config-read', $results[0]->tool->name);
+    }
+
+    public function testMatchesANameWordWithATypo(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('acme-product-create', 'Creates one item.'),
+        ], 'prodcut', 10);
+
+        static::assertCount(1, $results);
+    }
+
+    public function testFirstSentenceOfTheDescriptionOutweighsTheRest(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('acme-list', 'Lists records. For a count of the records, use acme-report instead.'),
+            self::tool('acme-report', 'Counts the records.'),
+        ], 'count', 10);
+
+        static::assertSame('acme-report', $results[0]->tool->name);
+    }
+
+    public function testIgnoresFillerWords(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('order-list', 'Lists orders.'),
+            self::tool('filler', 'What is the best way to do it for me?'),
+        ], 'list me the orders', 10);
+
+        static::assertSame(['order-list'], self::names($results));
+    }
+
+    public function testIgnoresTheWordsOfADateRange(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('acme-revenue-report', 'Revenue per period.'),
+        ], 'revenue of the last month', 10);
+
+        static::assertSame(['acme-revenue-report'], self::names($results));
+    }
+
+    public function testKeepsLastOutsideOfADateRange(): void
+    {
+        $tools = [self::tool('acme-last', 'Lists recent orders.')];
+        $search = new ToolSearch();
+
+        static::assertContains('name:token', $search->search($tools, 'last orders', 10)[0]->matchedIn);
+        static::assertNotContains('name:token', $search->search($tools, 'orders of last month', 10)[0]->matchedIn);
+    }
+
+    public function testDropsAToolThatMatchesOnlyHalfOfTheWords(): void
+    {
+        $tools = [
+            self::tool('acme-order-summary', 'Everything about one order: its payment status and delivery status.'),
+            self::tool('acme-checkout-methods', 'Which payment methods a sales channel offers at checkout.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search($tools, 'maintenance mode status', 10));
+        static::assertSame([], $search->search($tools, 'check maintenance', 10));
+        static::assertSame(['acme-order-summary'], self::names($search->search($tools, 'order status', 10)));
+    }
+
+    public function testIgnoresNumbers(): void
+    {
+        $tools = [
+            self::tool('acme-import', 'Imports records.'),
+            self::tool('acme-list', 'Lists up to 100 records.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search($tools, '100', 10));
+        static::assertSame('acme-import', $search->search($tools, 'import 100 records', 10)[0]->tool->name);
+    }
+
+    public function testRecognisesTheEntityOfAQueryForATool(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'count products', 10, self::entities());
+
+        static::assertSame('shopware-entity-aggregate', $results[0]->tool->name);
+        static::assertSame('product', $results[0]->entity);
+        static::assertContains('entity', $results[0]->matchedIn);
+    }
+
+    public function testDoesNotNameTheEntityForAToolWithoutEntityParameter(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'products sold', 10, self::entities());
+
+        $bestseller = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'acme-bestseller-report'));
+        static::assertCount(1, $bestseller);
+        static::assertNull($bestseller[0]->entity);
+    }
+
+    public function testRecognisesAnEntityOfSeveralWords(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'delete shipping methods', 10, self::entities());
+
+        $delete = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'shopware-entity-delete'));
+        static::assertCount(1, $delete);
+        static::assertSame('shipping_method', $delete[0]->entity);
+    }
+
+    public function testRecognisesAnEntityWhoseFirstWordIsPlural(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'delete sales channels', 10, self::entities());
+
+        $delete = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'shopware-entity-delete'));
+        static::assertCount(1, $delete);
+        static::assertSame('sales_channel', $delete[0]->entity);
+    }
+
+    public function testEntityAloneDoesNotRankTheEntityTools(): void
+    {
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search(self::catalogue(), 'taxes', 10, self::entities()));
+        static::assertSame(['acme-checkout-methods'], self::names($search->search(self::catalogue(), 'shipping methods', 10, self::entities())));
+    }
+
+    public function testEntityDoesNotAddToTheScore(): void
+    {
+        $search = new ToolSearch();
+
+        $withEntity = $search->search(self::catalogue(), 'delete customer', 10, self::entities());
+        $withLongerEntity = $search->search(self::catalogue(), 'delete shipping methods', 10, self::entities());
+
+        static::assertSame('shopware-entity-delete', $withEntity[0]->tool->name);
+        static::assertSame($withEntity[0]->score, $withLongerEntity[0]->score);
+    }
+
+    public function testMatchesAFieldOfTheEntityWithoutScore(): void
+    {
+        $search = new ToolSearch();
+
+        $withField = $search->search(self::catalogue(), 'average price of a product', 10, self::entities());
+        $withoutField = $search->search(self::catalogue(), 'average weight of a product', 10, self::entities());
+
+        static::assertSame('shopware-entity-aggregate', $withField[0]->tool->name);
+        static::assertContains('field', $withField[0]->matchedIn);
+        // Only the all-words bonus differs: "weight" is no field of the catalogue's product.
+        static::assertSame('shopware-entity-aggregate', $withoutField[0]->tool->name);
+        static::assertNotContains('field', $withoutField[0]->matchedIn);
+        static::assertGreaterThan($withoutField[0]->score, $withField[0]->score);
+    }
+
+    public function testMatchesAFieldOfSeveralWords(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'average purchase unit of products', 10, self::entities());
+
+        static::assertSame('shopware-entity-aggregate', $results[0]->tool->name);
+        static::assertContains('field', $results[0]->matchedIn);
+    }
+
+    public function testMatchesNoFieldWithoutTheEntityInTheQuery(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'average and sum of the price', 10, self::entities());
+
+        static::assertSame('shopware-entity-aggregate', $results[0]->tool->name);
+        foreach ($results as $result) {
+            static::assertNotContains('field', $result->matchedIn);
+        }
+    }
+
+    public function testIgnoresTheEntityWhenTheCallerMayNotUseTheTool(): void
+    {
+        $entities = self::entities(static fn (string $privilege): bool => !str_starts_with($privilege, 'product:'));
+
+        $allowed = (new ToolSearch())->search(self::catalogue(), 'count and sum products', 10, self::entities());
+        $denied = (new ToolSearch())->search(self::catalogue(), 'count and sum products', 10, $entities);
+
+        static::assertSame('shopware-entity-aggregate', $denied[0]->tool->name);
+        static::assertLessThan($allowed[0]->score, $denied[0]->score);
+        foreach ($denied as $result) {
+            static::assertNull($result->entity);
+            static::assertNotContains('entity', $result->matchedIn);
+        }
+    }
+
+    public function testListsReadOnlyToolsFirstOnAnEqualScore(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'entity', 3);
+
+        static::assertSame(['shopware-entity-aggregate', 'shopware-entity-search', 'shopware-entity-delete'], self::names($results));
+    }
+
+    #[DataProvider('catalogueQueryProvider')]
+    public function testRanksTheCatalogue(string $query, string $expected): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), $query, 10, self::entities());
+
+        static::assertSame($expected, $results[0]->tool->name ?? null);
+    }
+
+    public static function catalogueQueryProvider(): \Generator
+    {
+        yield 'count of an entity' => ['count products', 'shopware-entity-aggregate'];
+        yield 'count alone' => ['count', 'shopware-entity-aggregate'];
+        yield '"how many" reads as count' => ['how many orders', 'shopware-entity-aggregate'];
+        yield '"number of" reads as count' => ['number of customers', 'shopware-entity-aggregate'];
+        yield 'average of an entity field' => ['average price of a product', 'shopware-entity-aggregate'];
+        yield 'listing an entity' => ['list orders', 'shopware-entity-search'];
+        yield 'deleting an entity' => ['delete customer', 'shopware-entity-delete'];
+        yield 'a tool named after the entity' => ['best selling products', 'acme-bestseller-report'];
+        yield 'a date range does not count against the tool' => ['best selling products last month', 'acme-bestseller-report'];
+        yield '"how many" with a verb and a date range' => ['how many orders were placed today', 'shopware-entity-aggregate'];
+    }
+
+    /**
+     * @param list<ToolSearchResult> $results
+     *
+     * @return list<string>
+     */
+    private static function names(array $results): array
+    {
+        return array_map(static fn ($result): string => $result->tool->name, $results);
+    }
+
+    /**
+     * @return list<Tool>
+     */
+    private static function catalogue(): array
+    {
+        $readOnly = new ToolAnnotations(readOnlyHint: true);
+        $entity = ['entity' => ['type' => 'string']];
+
+        return [
+            self::tool('shopware-entity-aggregate', 'The correct tool for count, sum, average, and other aggregate questions. Use this for any \'how many\' query.', $entity + ['aggregations' => ['type' => 'string']], $readOnly),
+            self::tool('shopware-entity-delete', 'Delete one entity by ID.', $entity),
+            self::tool('shopware-entity-search', 'Search, list and filter entities of any type, such as orders and customers. For count/sum/average reporting, use shopware-entity-aggregate instead.', $entity + ['criteria' => ['type' => 'string']], $readOnly),
+            self::tool('acme-bestseller-report', 'Ranks individual products by units sold, the best sellers. Returns {productNumber, orderCount}.', ['from' => ['type' => 'string']], $readOnly),
+            self::tool('acme-checkout-methods', 'Which payment methods and shipping methods a sales channel offers at checkout.', ['type' => ['type' => 'string']], $readOnly),
+            self::tool('acme-customer-lookup', 'Pull up one customer account by email or customer number.', ['email' => ['type' => 'string']], $readOnly),
+        ];
+    }
+
+    /**
+     * @param (\Closure(string): bool)|null $isAllowed
+     */
+    private static function entities(?\Closure $isAllowed = null): ToolSearchEntities
+    {
+        return new ToolSearchEntities(
+            static fn (string $entity): bool => \in_array($entity, ['customer', 'order', 'product', 'sales_channel', 'shipping_method', 'tax'], true),
+            [
+                'shopware-entity-aggregate' => ['read'],
+                'shopware-entity-delete' => ['delete'],
+                'shopware-entity-search' => ['read'],
+            ],
+            $isAllowed ?? static fn (string $privilege): bool => true,
+            static fn (string $entity): array => $entity === 'product' ? ['price', 'purchaseUnit', 'stock'] : [],
+        );
+    }
+
     /**
      * @param array<string, mixed> $properties
      */
-    private static function tool(string $name, string $description, array $properties = []): Tool
+    private static function tool(string $name, string $description, array $properties = [], ?ToolAnnotations $annotations = null): Tool
     {
         return new Tool(
             name: $name,
             title: null,
             inputSchema: ['type' => 'object', 'properties' => $properties, 'required' => []],
             description: $description,
-            annotations: null,
+            annotations: $annotations,
         );
     }
 }

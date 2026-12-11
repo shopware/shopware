@@ -65,3 +65,29 @@ export function humanizeCommonPrefix(names) {
         })
         .join(' ');
 }
+
+/**
+ * Whether a resource allowlist entry still maps to an advertised resource.
+ * An entry is available when it is an advertised URI, or a concrete URI of an advertised resource template,
+ * where a `{name}` placeholder matches one non-empty path segment without `/` (mirrors the backend URI matcher).
+ *
+ * @param {string} entry
+ * @param {string[]} availableUris - advertised resource URIs and resource templates
+ * @returns {boolean}
+ */
+// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- internal helper of the allowlist component
+export function isResourceUriAvailable(entry, availableUris) {
+    const placeholder = /\{[^{}]+\}/;
+
+    return availableUris.some((uri) => {
+        if (uri === entry) return true;
+        if (!placeholder.test(uri)) return false;
+
+        const pattern = uri
+            .split(/\{[^{}]+\}/)
+            .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+            .join('[^/]+');
+
+        return new RegExp(`^${pattern}$`).test(entry);
+    });
+}

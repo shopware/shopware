@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Mcp\McpProtocolEra;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
+use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearchEntities;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -21,6 +22,12 @@ use Symfony\Component\HttpFoundation\RequestStack;
 abstract class AbstractToolSearchTool extends McpToolResponse
 {
     final public const NAME = 'shopware-tool-search';
+
+    /**
+     * Deprecated tools stay callable by name, but search leaves them out: their name matches the words a
+     * merchant uses ("order", "state") better than their replacement does, so they would win the query.
+     */
+    final public const DEPRECATED_TOOLS = [OrderStateTool::NAME];
 
     public function __construct(
         private readonly ?RegistryInterface $registry,
@@ -44,7 +51,7 @@ abstract class AbstractToolSearchTool extends McpToolResponse
         foreach ($this->registry->getTools()->references as $tool) {
             \assert($tool instanceof Tool);
 
-            if ($tool->name === self::NAME) {
+            if ($tool->name === self::NAME || \in_array($tool->name, self::DEPRECATED_TOOLS, true)) {
                 continue;
             }
 
@@ -63,7 +70,7 @@ abstract class AbstractToolSearchTool extends McpToolResponse
         $toolsetOf = $stateless ? $this->toolsetsByTool() : null;
 
         $results = [];
-        foreach ($this->search->search($tools, $query, min($maxResults, 20)) as $result) {
+        foreach ($this->search->search($tools, $query, min($maxResults, 20), $this->searchEntities()) as $result) {
             $entry = [
                 // The SDK Tool serializes itself with the JSON Schema object invariant intact
                 // (an empty `properties` stays `{}`), so it is embedded as is.
@@ -71,6 +78,10 @@ abstract class AbstractToolSearchTool extends McpToolResponse
                 'score' => $result->score,
                 'matchedIn' => $result->matchedIn,
             ];
+
+            if ($result->entity !== null) {
+                $entry['entity'] = $result->entity;
+            }
 
             if ($toolsetOf !== null) {
                 $entry['toolset'] = $toolsetOf[$result->tool->name] ?? null;
@@ -98,6 +109,15 @@ abstract class AbstractToolSearchTool extends McpToolResponse
      * the scope has no progressive disclosure (e.g. Store API advertises all tools).
      */
     protected function usageHint(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * The entities the search recognises in a query, for the tools that take an entity as a parameter. Null when
+     * the scope has no such tools.
+     */
+    protected function searchEntities(): ?ToolSearchEntities
     {
         return null;
     }

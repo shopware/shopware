@@ -33,9 +33,11 @@ You are interacting with a Shopware 6 e-commerce platform via MCP tools.
 - `shopware-entity-aggregate`: entity (string), aggregations (string JSON), filters (string JSON, optional)
 - `shopware-entity-upsert`: entity (string), payload (string JSON), dryRun (bool, default true)
 - `shopware-entity-delete`: entity (string), ids (string JSON array of UUIDs, or of key objects for mapping entities), dryRun (bool, default true)
+- `shopware-entity-sync`: operations (string JSON, Admin API sync format), dryRun (bool, default true), indexingBehavior, skipTriggerFlow. Bulk writes: many upserts and deletes, also on several entities, in one call
 - `shopware-system-config-read`: key (string), salesChannelId (string, optional)
 - `shopware-system-config-write`: key (string), value (string), salesChannelId (string, optional), dryRun (bool, default true)
-- `shopware-order-state`: orderNumber or orderId, orderAction / transactionAction / deliveryAction, dryRun (bool, default true)
+- `shopware-order-state` (deprecated, prefer `shopware-state-transition`): orderNumber or orderId, orderAction / transactionAction / deliveryAction, dryRun (bool, default true)
+- `shopware-state-transition`: transitions (string JSON array of {entity, id, action, stateField?}), dryRun (bool, default true)
 - `shopware-media-upload`: url (string), fileName (string, optional), mediaFolderId (string, optional), productId (string, optional)
 - `shopware-theme-config`: salesChannelId (string, UUID or sales channel name), action ("get" or "update"), config (string JSON, optional), dryRun (bool, default true)
 
@@ -82,6 +84,7 @@ Field selection: `{"includes": {"product": ["id", "name", "productNumber", "pric
 - `shopware://business-events` — events that can trigger flows
 - `shopware://flow-actions` — flow actions available in Flow Builder
 - `shopware://extensions` — optional plugins with additional MCP tools; includes install commands
+- `shopware://openapi/admin/entity/{entity}` — the Admin API OpenAPI schema of one entity (for example `shopware://openapi/admin/entity/category`): field types, descriptions, allowed values and read-only fields. Read it when `shopware-entity-schema` is not detailed enough. Entities you may not read are not available.
 
 ## Entity relationships
 - order → lineItems, transactions (payment), deliveries (shipping), customer, stateMachineState
@@ -116,6 +119,7 @@ Add with `shopware-entity-upsert` on `product`; remove with `shopware-entity-del
 ## Error recovery
 - 0 results: check entity name via `shopware://entities`, broaden filters, or try a term search
 - Upsert "missing field": call `shopware-entity-schema` to check required fields
+- Unsure which values a field accepts: `shopware-entity-schema` lists them, and `shopware://openapi/admin/entity/{entity}` holds the full OpenAPI schema of the entity
 - State transition rejected: read `shopware://state-machines` for valid transitions from the current state
 - Permission denied: the integration lacks the required ACL privilege (e.g. `product:read`, `order:update`)
 
@@ -183,7 +187,7 @@ DISCOVERY;
 ## Tool discovery (start here)
 - `tools/list` advertises `shopware-tool-search`, plus the tools of any toolsets selected in the connect URL (`?toolsets=`). Domain tools that are not advertised can still be called.
 - If an advertised tool fits the task, call it directly. Otherwise call `shopware-tool-search` with the capability you need, then call the matched tool by name with `tools/call`.
-- If your client only calls advertised tools, reconnect to the MCP endpoint URL with the toolset of the match in the query, for example `?toolsets=order,media`. Each `shopware-tool-search` match names its toolset. The allowlist and ACL permissions remain the security boundary.
+- If your client only calls advertised tools, reconnect to the MCP endpoint URL with the toolset of the match in the query, for example `?toolsets=state,media`. Each `shopware-tool-search` match names its toolset. The allowlist and ACL permissions remain the security boundary.
 DISCOVERY;
 
     /**

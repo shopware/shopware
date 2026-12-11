@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Mcp\Loader;
 use Mcp\Capability\RegistryInterface;
 use Mcp\Schema\Request\CallToolRequest;
 use Mcp\Schema\Tool;
+use Mcp\Schema\ToolAnnotations;
 use Mcp\Server\RequestContext;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\Feature\AppFeature;
@@ -68,7 +69,7 @@ class AppMcpToolLoader extends AbstractAppMcpLoader
             title: $label ?: null,
             inputSchema: $this->buildInputSchema($config->inputSchema),
             description: $this->resolveDescription($config->description->forLocale($locale), $label, $toolName),
-            annotations: null,
+            annotations: $this->buildAnnotations($config),
         );
 
         $url = $config->url;
@@ -80,6 +81,20 @@ class AppMcpToolLoader extends AbstractAppMcpLoader
 
             return $this->executor->execute($toolName, $appName, $url, $arguments, $appVersion);
         });
+    }
+
+    /**
+     * Only hints the manifest sets are sent. A flag the app leaves out stays null instead of getting a
+     * default, so clients keep applying the MCP specification's own defaults (a tool that may change
+     * data and is destructive) and ask the user. A guessed `false` would let the client skip that.
+     */
+    private function buildAnnotations(McpToolConfig $config): ?ToolAnnotations
+    {
+        if ($config->readOnly === null && $config->destructive === null) {
+            return null;
+        }
+
+        return new ToolAnnotations(readOnlyHint: $config->readOnly, destructiveHint: $config->destructive);
     }
 
     /**

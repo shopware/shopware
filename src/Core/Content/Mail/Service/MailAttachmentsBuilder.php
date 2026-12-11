@@ -171,6 +171,9 @@ class MailAttachmentsBuilder
                 $matchedFormat = true;
 
                 $media = $documentFile->getMedia();
+                if ($media === null) {
+                    continue;
+                }
 
                 if (!$this->documentMediaGuard->isServable($media, $context)) {
                     $this->logSkippedDocumentMedia($documentId, $documentFile->getId(), $media->getId());

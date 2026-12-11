@@ -314,6 +314,10 @@ return [
             ['default', 'NULL', 'true', ['displayGross']],
             ['default', 'NULL', 'false', ['registrationActive']],
         ]),
+        $entityExclusions('Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileEntity', [
+            ['property', 'Shopware\Core\Content\Media\MediaEntity', null, ['media']],
+            ['getter', 'Shopware\Core\Content\Media\MediaEntity', null, ['media']],
+        ]),
         $entityExclusions('Shopware\Core\Checkout\DocumentV2\DocumentEntity', [
             ['default', 'NULL', 'false', ['sent', 'static']],
             ['default', 'NULL', var_export([], true), ['config']],

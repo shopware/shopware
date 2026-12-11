@@ -52,6 +52,7 @@ async function createWrapper({
     availableVariants = 0,
     hasUnsavedChanges = false,
     languageSearch = Promise.resolve([{ id: 'english-id', name: 'English' }]) as Promise<unknown>,
+    stubs = {} as Record<string, unknown>,
 } = {}) {
     productStorefrontUrlApiService.fetchProductUrls = jest.fn().mockResolvedValue(loadedSalesChannel);
     const repository = {
@@ -91,6 +92,7 @@ async function createWrapper({
                     template: '<button class="mt-modal-close"><slot /></button>',
                 },
                 'mt-loader': true,
+                ...stubs,
             },
             mocks: {
                 $t: (key: string, params?: Record<string, string>) => [key, ...Object.values(params ?? {})].join(' '),
@@ -199,6 +201,7 @@ describe('module/sw-product/component/sw-product-open-in-storefront-modal', () =
         });
 
         expect(productStorefrontUrlApiService.fetchProductUrls).not.toHaveBeenCalled();
+        expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
         expect(wrapper.findComponent({ name: 'mt-select' }).props('hideClearableButton')).toBe(true);
         expect(wrapper.findComponent({ name: 'mt-select' }).props('options')).toEqual([
             { value: 'a', label: 'Alpha' },
@@ -424,6 +427,23 @@ describe('module/sw-product/component/sw-product-open-in-storefront-modal', () =
 
             expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
             expect(wrapper.find('.sw-product-open-in-storefront-modal__no-sales-channels').exists()).toBe(true);
+        });
+
+        /**
+         * With one Storefront sales channel, the loader disappeared after the sales channels were loaded and came
+         * back while the product URLs of that sales channel were loading, so it showed up twice.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23526#pullrequestreview-6237224215
+         */
+        it('shows the loader once until the product URLs of the only sales channel are loaded', async () => {
+            const loaderMounted = jest.fn();
+            const { wrapper } = await createWrapper({
+                stubs: { 'mt-loader': { template: '<div class="mt-loader" />', mounted: loaderMounted } },
+            });
+
+            expect(loaderMounted).toHaveBeenCalledTimes(1);
+            expect(wrapper.find('.mt-loader').exists()).toBe(false);
+            expect(wrapper.find('a.sw-product-open-in-storefront-modal__domain').exists()).toBe(true);
         });
 
         it('shows an error and closes when it cannot load them', async () => {

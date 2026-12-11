@@ -1,5 +1,6 @@
 .sw-product-open-in-storefront-modal {
     position: relative;
+    min-height: var(--scale-size-48);
 
     &__footer {
         display: flex;

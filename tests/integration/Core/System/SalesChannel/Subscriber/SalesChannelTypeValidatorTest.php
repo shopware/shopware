@@ -7,11 +7,10 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelFunctionalTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SalesChannel\Exception\DefaultSalesChannelTypeCannotBeDeleted;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -26,19 +25,14 @@ class SalesChannelTypeValidatorTest extends TestCase
     {
         $repo = static::getContainer()->get('sales_channel_type.repository');
 
-        try {
-            $repo->delete([
+        WriteViolations::assertRejected(
+            ['SYSTEM__SALES_CHANNEL_DEFAULT_TYPE_CANNOT_BE_DELETED'],
+            static fn () => $repo->delete([
                 [
                     'id' => $id,
                 ],
-            ], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            static::assertInstanceOf(DefaultSalesChannelTypeCannotBeDeleted::class, $e->getExceptions()[0]);
-
-            return;
-        }
-
-        static::fail('Exception DefaultSalesChannelTypeCannotBeDeleted did not fired');
+            ], Context::createDefaultContext())
+        );
     }
 
     public function testDeleteOtherItem(): void

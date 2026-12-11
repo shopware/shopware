@@ -4,6 +4,7 @@ use Frosh\Rector\Rule\v68\EntitySearchResultGetEntitiesRector;
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
 use Rector\CodeQuality\Rector\BooleanAnd\SimplifyEmptyArrayCheckRector;
 use Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector;
+use Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector;
 use Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector;
 use Rector\CodeQuality\Rector\Ternary\TernaryEmptyArrayArrayDimFetchToCoalesceRector;
 use Rector\Config\RectorConfig;
@@ -59,6 +60,7 @@ return RectorConfig::configure()
         SimplifyEmptyCheckOnEmptyArrayRector::class,
         StrlenZeroToIdenticalEmptyStringRector::class,
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
+        SimplifyUselessVariableRector::class,
 
         // return types
         AddArrowFunctionReturnTypeRector::class,

@@ -820,6 +820,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ElasticsearchOptimizeSwitch::class)
         ->args([
             service(AbstractKeyValueStorage::class),
+            service(Connection::class),
+            service(ElasticsearchHelper::class),
+            service(ProductDefinition::class),
         ])
         ->tag('kernel.event_subscriber')
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);

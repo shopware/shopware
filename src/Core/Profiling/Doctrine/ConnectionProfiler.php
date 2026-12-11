@@ -84,7 +84,7 @@ class ConnectionProfiler extends DataCollector implements LateDataCollectorInter
 
     public function getQueryCount(): int
     {
-        return array_sum(array_map('count', $this->data['queries']));
+        return array_sum(array_map(count(...), $this->data['queries']));
     }
 
     /**

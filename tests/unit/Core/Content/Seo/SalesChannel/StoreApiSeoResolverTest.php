@@ -474,7 +474,7 @@ class StoreApiSeoResolverTest extends TestCase
     {
         foreach ($criteria->getFilters() as $filter) {
             if ($filter instanceof EqualsAnyFilter && $filter->getField() === 'routeName') {
-                return array_values(array_map('strval', $filter->getValue()));
+                return array_values(array_map(strval(...), $filter->getValue()));
             }
         }
 

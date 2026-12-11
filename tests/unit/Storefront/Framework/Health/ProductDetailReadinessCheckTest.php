@@ -163,7 +163,7 @@ class ProductDetailReadinessCheckTest extends TestCase
 
         $criteria = null;
         $this->createCheck([
-            function (Criteria $actual) use (&$criteria) {
+            function (Criteria $actual) use (&$criteria): array {
                 $criteria = $actual;
 
                 return [];
@@ -246,7 +246,7 @@ class ProductDetailReadinessCheckTest extends TestCase
 
         $criteria = null;
         $this->createCheck([
-            function (Criteria $actual) use (&$criteria) {
+            function (Criteria $actual) use (&$criteria): array {
                 $criteria = $actual;
 
                 return [];
@@ -333,7 +333,7 @@ class ProductDetailReadinessCheckTest extends TestCase
             static fn (string $url, \Throwable $e): StorefrontHealthCheckResult => StorefrontHealthCheckResult::create($url, Response::HTTP_BAD_REQUEST, 0.0, $e->getMessage())
         );
 
-        $this->util->method('generateDomainUrl')->willReturnCallback(static function ($domain, $routeName) {
+        $this->util->method('generateDomainUrl')->willReturnCallback(static function ($domain, $routeName): string {
             return $domain . $routeName;
         });
     }

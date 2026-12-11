@@ -590,7 +590,7 @@ class ProductSubscriberTest extends TestCase
         $measurementUnitConverter = $this->createMock(AbstractMeasurementUnitConverter::class);
         $measurementUnitConverter->expects($this->exactly(4))
             ->method('convert')
-            ->willReturnCallback(static function ($value, $from, $to) {
+            ->willReturnCallback(static function ($value, $from, $to): ConvertedUnit {
                 return new ConvertedUnit($value * 2.0, $to);
             });
 
@@ -628,7 +628,7 @@ class ProductSubscriberTest extends TestCase
 
         $command->expects($this->exactly(4))
             ->method('hasField')
-            ->willReturnCallback(static function ($field) {
+            ->willReturnCallback(static function ($field): bool {
                 return \in_array($field, ['width', 'height', 'length', 'weight'], true);
             });
 

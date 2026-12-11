@@ -612,6 +612,10 @@ Extensions that style or select the old classes inside core components have to u
 Acceptance tests that wait for `.sw-loader` inside core components return immediately and have to locate `.mt-loader` instead.
 Jest specs that mount core components and stub or look for `sw-loader` have to use `mt-loader` instead.
 
+`composer run admin:code-mods -- --fix -v 6.7 -p YourPlugin` replaces `sw-loader` and `sw-skeleton-bar` in the templates of your extension.
+It adds `:backdrop="false"` to each converted loader, because `mt-loader` shows a backdrop by default.
+`administration:upgrade-extensions --target=6.8` converts `sw-loader` the same way, with the codemod `mt-loader`.
+
 ### Admin OpenSearch insertion-order sorting in 6.8
 
 With the `v6.8.0.0` and `ENABLE_OPENSEARCH_FOR_ADMIN_API` flags enabled, the product, customer and order Admin OpenSearch indexes include `autoIncrement` for insertion-order sorting.

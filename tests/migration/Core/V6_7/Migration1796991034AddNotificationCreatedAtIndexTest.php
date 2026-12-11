@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Util\Database\TableHelper;
+use Shopware\Core\Migration\V6_7\Migration1742563555AddNotificationTable;
 use Shopware\Core\Migration\V6_7\Migration1796991034AddNotificationCreatedAtIndex;
 
 /**
@@ -27,6 +28,7 @@ class Migration1796991034AddNotificationCreatedAtIndexTest extends TestCase
     public function testUpdateAddsTheCreatedAtIndex(): void
     {
         $connection = static::getContainer()->get(Connection::class);
+        (new Migration1742563555AddNotificationTable())->update($connection);
 
         if (TableHelper::indexExists($connection, 'notification', 'idx.notification.created_at')) {
             $connection->executeStatement('DROP INDEX `idx.notification.created_at` ON `notification`');

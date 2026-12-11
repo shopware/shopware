@@ -91,7 +91,7 @@ function findOverrides(context) {
         const call = readComponentCall(node);
 
         if (call && call.target && (call.method === 'override' || call.method === 'extend')) {
-            overrides.push({ target: call.target, options: unwrapOptions(call.options), node, fromFolder: false });
+            overrides.push({ target: call.target, options: unwrapOptions(call.options), node });
         }
     });
 
@@ -100,7 +100,7 @@ function findOverrides(context) {
         const target = options ? exportTarget(context) : null;
 
         if (target) {
-            overrides.push({ target, options, node: options, fromFolder: true });
+            overrides.push({ target, options, node: options });
         }
     }
 

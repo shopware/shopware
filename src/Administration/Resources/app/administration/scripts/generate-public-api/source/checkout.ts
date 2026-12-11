@@ -6,13 +6,13 @@
  */
 import path from 'node:path';
 import { loadFeatureConfig } from '../../feature-flags';
-import { snapshotOptionsOf } from '../read/build-model';
-import type { SnapshotOptions } from '../read/build-model';
+import { flagOptionsOf } from '../model/flag-states';
+import type { FlagOptions } from '../model/flag-states';
 
 /** @private */
 export const ADMINISTRATION_ROOT = path.resolve(__dirname, '../../..');
 
 /** @private */
-export function currentSnapshotOptions(): SnapshotOptions {
-    return snapshotOptionsOf(loadFeatureConfig());
+export function currentSnapshotOptions(): FlagOptions {
+    return flagOptionsOf(loadFeatureConfig());
 }

@@ -8,10 +8,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { cachedJsonReader } = require('./json-file');
 
 const DATA_FILE = path.join('var', 'admin-extension-tooling', 'public-api.json');
 
-const parsed = new Map();
+const readData = cachedJsonReader();
 
 function findAbove(directory) {
     for (let current = directory; ; current = path.dirname(current)) {
@@ -44,39 +45,12 @@ function dataFileOf(context) {
 }
 
 /**
- * The parsed data file, read again once it changed, or `null` without one.
+ * The parsed data file, or `null` without one that can be read.
  */
 function loadLookupData(context) {
     const file = dataFileOf(context);
-    let stat;
 
-    try {
-        stat = file === null ? null : fs.statSync(file);
-    } catch {
-        stat = null;
-    }
-
-    if (stat === null) {
-        return null;
-    }
-
-    const known = parsed.get(file);
-
-    if (known?.mtimeMs === stat.mtimeMs) {
-        return known.data;
-    }
-
-    let data;
-
-    try {
-        data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-        data = null;
-    }
-
-    parsed.set(file, { mtimeMs: stat.mtimeMs, data });
-
-    return data;
+    return file === null ? null : readData(file);
 }
 
 const SHARED_KINDS = {
@@ -117,43 +91,41 @@ function foundEntry(subject, record, inPrivateUnit) {
 }
 
 function sharedLookup(use, data) {
-    const entries = Object.entries(SHARED_KINDS).flatMap(([kind, label]) => {
+    const found = Object.entries(SHARED_KINDS).flatMap(([kind, label]) => {
         const element = ownEntries(data.shared[kind], use.name);
 
         return element ? [foundEntry(`${label} ${use.name}`, element, false)] : [];
     });
 
-    return { found: entries, missingIn: [], unknownIn: [], byName: false };
+    return { found };
 }
 
 function componentLookup(use, data) {
     const unit = componentOf(data, use.name);
 
     return unit
-        ? { found: [foundEntry(`Component ${use.name}`, unit, unit.isPrivate)], missingIn: [], unknownIn: [], byName: false }
-        : { found: [], missingIn: [], unknownIn: [use.name], byName: false };
+        ? { found: [foundEntry(`Component ${use.name}`, unit, unit.isPrivate)] }
+        : { found: [], unknownIn: [use.name] };
 }
 
 function elementLookup(use, data) {
     const byName = use.kind === 'block' && use.units.length === 0;
-    const result = { found: [], missingIn: [], unknownIn: [], byName };
-
-    (byName ? componentsWithBlock(use, data) : use.units).forEach((component) => {
+    const components = byName ? componentsWithBlock(use, data) : use.units;
+    const known = components.filter((component) => componentOf(data, component) !== undefined);
+    const found = known.flatMap((component) => {
         const unit = componentOf(data, component);
-        const elements = elementsOf(use, unit);
 
-        if (unit === undefined) {
-            result.unknownIn.push(component);
-        } else if (elements.length === 0) {
-            result.missingIn.push(component);
-        }
-
-        elements.forEach((element) =>
-            result.found.push(foundEntry(`${capitalized(element.kind)} ${use.name} of ${component}`, element, unit.isPrivate)),
+        return elementsOf(use, unit).map((element) =>
+            foundEntry(`${capitalized(element.kind)} ${use.name} of ${component}`, element, unit.isPrivate),
         );
     });
 
-    return result;
+    return {
+        found,
+        missingIn: known.filter((component) => elementsOf(use, componentOf(data, component)).length === 0),
+        unknownIn: components.filter((component) => !known.includes(component)),
+        byName,
+    };
 }
 
 const LOOKUPS = { literal: sharedLookup, component: componentLookup, member: elementLookup, block: elementLookup };
@@ -167,7 +139,7 @@ const LOOKUPS = { literal: sharedLookup, component: componentLookup, member: ele
  * - `byName`: whether the components come from the name of a block, because the template names none
  */
 function lookUp(use, data) {
-    return LOOKUPS[use.kind](use, data);
+    return { missingIn: [], unknownIn: [], byName: false, ...LOOKUPS[use.kind](use, data) };
 }
 
 module.exports = {

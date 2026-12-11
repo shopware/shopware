@@ -233,11 +233,7 @@ function targetsOfTemplate(context) {
 module.exports = {
     physicalFilename,
     escapeRegExp,
-    readScripts,
     importingScripts,
-    overrideTargets,
-    registersComponent,
-    coreComponentNames,
     templateOwner,
     templateTargets,
     twigTargets,

@@ -227,9 +227,9 @@ async function runTypeScriptStream(context: {
     return { result, commands: program.commands };
 }
 
-/** With `--target`, the environment that switches the public API rule of the preset on. */
-function eslintEnvironmentFor(target: string | undefined): NodeJS.ProcessEnv | undefined {
-    return target === undefined ? undefined : { ...process.env, [API_TARGET_ENV]: target };
+/** With `--target`, the variable that switches the public API rule of the preset on. */
+function eslintEnvironmentFor(target: string | undefined): Record<string, string> {
+    return target === undefined ? {} : { [API_TARGET_ENV]: target };
 }
 
 /**

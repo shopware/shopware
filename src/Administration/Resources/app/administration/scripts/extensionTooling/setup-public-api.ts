@@ -21,7 +21,7 @@ import type { PublicApiTarget } from './shared';
 import { record, warn } from './setup-context';
 import type { GeneratorContext } from './setup-context';
 
-export const PUBLIC_API_FILE = 'public-api.json';
+const PUBLIC_API_FILE = 'public-api.json';
 
 /** Removes the data of an earlier run, so the rule does not judge against an Administration it no longer matches. */
 function removeStaleData(context: GeneratorContext, filePath: string): void {

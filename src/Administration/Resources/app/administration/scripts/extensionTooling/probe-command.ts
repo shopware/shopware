@@ -35,19 +35,19 @@ function joinCommandOutput(stdout: string | undefined, stderr: string | undefine
     return `${stdout ?? ''}${stderr ? `\n${stderr}` : ''}`.trim();
 }
 
-/** Runs the command with `env` as its environment, or with the environment of this process without one. */
+/** Runs the command; `env` adds to the environment of this process. */
 export async function runCommand(
     command: string,
     args: string[],
     cwd: string,
-    env?: NodeJS.ProcessEnv,
+    env: Record<string, string> = {},
 ): Promise<CommandResult> {
     const startedAt = Date.now();
 
     try {
         const { stdout, stderr } = await execFileAsync(command, args, {
             cwd,
-            env,
+            env: { ...process.env, ...env },
             timeout: PROCESS_TIMEOUT_MS,
             maxBuffer: MAX_BUFFER,
         });

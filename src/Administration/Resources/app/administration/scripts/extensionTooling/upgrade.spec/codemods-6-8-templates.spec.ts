@@ -50,13 +50,13 @@ const CASES: TemplateCodemodCase[] = [
                 '@new-item-active="onTabChange($event)"',
             ],
         },
-        manual: ['page/acme-bundle-detail/acme-bundle-detail.html.twig:15'],
+        manual: ['page/acme-bundle-detail/acme-bundle-detail.html.twig:16'],
     },
     {
         id: 'sw-text-editor',
         behaviour: 'marks sw-text-editor',
         writes: {},
-        manual: ['extension/sw-product-basic-form/sw-product-basic-form.html.twig:4'],
+        manual: ['extension/sw-product-basic-form/sw-product-basic-form.html.twig:5'],
     },
     {
         id: 'removed-form-components',
@@ -73,10 +73,10 @@ const CASES: TemplateCodemodCase[] = [
             ],
         },
         manual: [
-            'component/acme-bundle-assignment/acme-bundle-assignment.html.twig:8',
+            'component/acme-bundle-assignment/acme-bundle-assignment.html.twig:9',
             'extension/sw-help-sidebar/index.js:2',
             'extension/sw-select-number-field/index.js:2',
-            'page/acme-bundle-list/acme-bundle-list.html.twig:5',
+            'page/acme-bundle-list/acme-bundle-list.html.twig:6',
         ],
     },
     {
@@ -88,7 +88,7 @@ const CASES: TemplateCodemodCase[] = [
                 ':state-name="transaction.stateMachineState.technicalName"',
             ],
         },
-        manual: ['extension/sw-order-general-info/sw-order-general-info.html.twig:21'],
+        manual: ['extension/sw-order-general-info/sw-order-general-info.html.twig:22'],
     },
     {
         id: 'sw-popover',
@@ -96,7 +96,7 @@ const CASES: TemplateCodemodCase[] = [
         writes: {
             'component/acme-product-search/acme-product-search.html.twig': [':match-reference-width="true"'],
         },
-        manual: ['component/acme-product-search/acme-product-search.html.twig:4'],
+        manual: ['component/acme-product-search/acme-product-search.html.twig:5'],
     },
     {
         id: 'twig-block-renames',
@@ -107,13 +107,13 @@ const CASES: TemplateCodemodCase[] = [
                 '{% endblock sw_condition_date_range_field_to_date %}',
             ],
         },
-        manual: ['extension/sw-cms-el-config-buy-box/sw-cms-el-config-buy-box.html.twig:1'],
+        manual: ['extension/sw-cms-el-config-buy-box/sw-cms-el-config-buy-box.html.twig:2'],
     },
     {
         id: 'twig-block-removals',
         behaviour: 'marks a removed block of the legacy sw-tabs branch',
         writes: {},
-        manual: ['extension/sw-product-detail/sw-product-detail.html.twig:1'],
+        manual: ['extension/sw-product-detail/sw-product-detail.html.twig:2'],
     },
 ];
 
@@ -195,7 +195,7 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
 
         expect(manualSpots(written, id)).toEqual(manual);
 
-        // Scripts report the marked line, templates the line of the codemod comment above it
+        // Every spot is the marked line, below its codemod comment
         manual.forEach((spot) => {
             const [file, line] = spot.split(':');
             const marked = readSource(projectRoot, file)

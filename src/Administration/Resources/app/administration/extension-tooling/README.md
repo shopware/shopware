@@ -15,7 +15,7 @@ below).
 | `admin-types.d.ts` | The one type surface: imports the live `global.types.ts`, the generated `entity-schema-definition.d.ts`, `html-shim.d.ts`, and `shopware-virtual-modules.d.ts`. Injected into every extension program via `files`. |
 | `eslint.mjs` | Parameterized flat-config factory `shopwareAdminExtension(options)`. All plugins resolve from the Administration's `node_modules`. |
 | `jest.mjs` | Jest config factory `shopwareAdminJest(options)`: the Administration's test harness with every path resolved into the installed Administration. The Administration's own Jest config composes it too. |
-| `legacy-twig.mjs` | Lint preset for legacy `.html.twig` component templates (Twig-Vue processor). |
+| `legacy-twig.mjs` | Lint preset for legacy Twig component templates (Twig-Vue processor): `.html.twig`, `.vue.twig` and a name without another extension such as `index.twig`. A server-side template such as `body.xml.twig` is not linted. |
 | `codemods.mjs` | Flat-config factory `shopwareAdminCodemods(rules)` used by `administration:upgrade-extensions`. Enables only the given codemod rules. |
 | `host-modules.json` | Declares the bare modules the Administration host provides to extensions at runtime. v1: `vue` only — the Vite externals plugin replaces exactly the bare `vue` import. If a module is added there, it must be added here and to `tsconfig.base.json` `paths` in the same change. |
 
@@ -127,9 +127,11 @@ generated configs.
 ## Uses of the Administration that it does not have
 
 `administration:check-extensions` looks the uses of the Administration in your extension up in the `public-api.json` that setup writes for the installed Administration.
+It also covers the Administration components of the installed Storefront, such as `sw-theme-manager-detail`, when `var/plugins.json` lists the Storefront bundle.
 Two ESLint rules of the preset read it:
 
 - `sw-deprecation-rules/no-unknown-public-api` is on by default. It warns about a block your override template overrides that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core, such as `sw-order.…`, that neither the core nor your extension defines.
+  When none of the blocks of a template is in its component, the warning says that the whole template has no effect: the Administration then renders the template of the component as it is.
   It also hints at the override of a private component, once per file, and at each use of a private member of a public component, with the prefix `Private API, no compatibility promise:`.
   This is the check that still works after an update, when the removed names and their deprecations are gone.
 - `sw-deprecation-rules/no-removed-public-api` only runs with `--target`, see [Upgrading to a new Shopware major](#upgrading-to-a-new-shopware-major).
@@ -154,7 +156,7 @@ Without a `public-api.json`, for example in an editor before the first setup run
 
 What the check cannot know:
 
-- **Names of other extensions.** It only knows the core. A block that another extension adds to a core component, and that your extension overrides, is reported as not found. A component that is no core component, such as one of another extension, is never checked.
+- **Names of other extensions.** It only knows the core and the Storefront. A block that another extension adds to a core component, and that your extension overrides, is reported as not found. A component that is no core component, such as one of another extension, is never checked.
 - **Keys outside your snippet files.** A snippet key counts as your own when an `administration.json` or `<locale>.json` file below your `main.js` or `main.ts` defines it, the files the server loads for your extension. A key that another bundle of the same plugin or another extension defines is reported.
 - **What the Administration model does not read.** Members that a component gets from a mixin or from the component it extends are not part of it, so `$super` of such a name is reported. Uses in `<script setup>` components are not found.
 - **Unresolved targets.** A file whose override target cannot be resolved, for example a registration through a function of your own, gives no block and no member use.
@@ -208,7 +210,7 @@ The report lists every spot a codemod found but could not rewrite safely.
 Fix those by hand, then run `administration:check-extensions`.
 The ESLint codemods run with their own config that enables only the codemod rules.
 Your extension's ESLint config does not change what gets rewritten.
-In `.html.twig` templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
+In Twig templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
 
 ## Native-setup components
 

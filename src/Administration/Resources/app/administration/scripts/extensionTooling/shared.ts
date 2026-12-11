@@ -369,6 +369,30 @@ export function isWithin(candidate: string, parent: string): boolean {
 }
 
 /**
+ * The folder of a bundle and of its Administration sources, `null` when the bundle has none or they lie outside
+ * the project. var/plugins.json is only semi-trusted (it mirrors installed plugin composer data). An absolute or
+ * `../`-traversing basePath must not let the tooling read, type-check, lint, or print files outside the project.
+ * Both sides are canonicalized so a symlinked project root (e.g. macOS /var → /private/var) does not reject
+ * legitimate in-project targets.
+ */
+export function bundleAdministrationSource(
+    projectRoot: string,
+    bundle: BundleConfig,
+): { bundleBasePath: string; sourcePath: string } | null {
+    const administrationPath = bundle.administration?.path;
+
+    if (!administrationPath) {
+        return null;
+    }
+
+    const bundleBasePath = path.resolve(projectRoot, bundle.basePath);
+    const sourcePath = path.resolve(bundleBasePath, administrationPath);
+    const isInProject = fs.existsSync(sourcePath) && isWithin(canonicalizePath(sourcePath), canonicalizePath(projectRoot));
+
+    return isInProject ? { bundleBasePath, sourcePath } : null;
+}
+
+/**
  * Resolves symlinked ancestors (e.g. /var -> /private/var on macOS) so path
  * comparisons work on canonical paths even for files that do not exist yet.
  */

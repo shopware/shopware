@@ -211,7 +211,7 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
             ),
         ).toEqual({
             'filter-computeds': { changes: 2, manual: [] },
-            'order-list-helpers': { changes: 5, manual: ['extension/sw-order-list/sw-order-list.html.twig:6'] },
+            'order-list-helpers': { changes: 5, manual: ['extension/sw-order-list/sw-order-list.html.twig:7'] },
             'module-snippets': { changes: 2, manual: ['module/acme-legacy/index.js:7'] },
             'asset-paths': { changes: 1, manual: [] },
             'snippet-keys': { changes: 2, manual: [] },

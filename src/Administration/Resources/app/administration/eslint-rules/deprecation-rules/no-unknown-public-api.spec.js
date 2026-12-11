@@ -301,7 +301,26 @@ describe('no-unknown-public-api', () => {
                 filename: ORDER_DETAIL,
                 code: template('{% block sw_order_detail_gone %}{% endblock %}'),
                 options,
+                errors: [
+                    {
+                        message:
+                            'Block sw_order_detail_gone not found in sw-order-detail. None of the blocks of this template is in sw-order-detail, so the whole template has no effect.',
+                    },
+                ],
+            },
+            {
+                name: 'a block that no state of the component has, next to one it has',
+                filename: ORDER_DETAIL,
+                code: template('{% block sw_order_detail_gone %}{% endblock %}\n{% block sw_order_detail_content %}{% endblock %}'),
+                options,
                 errors: [{ message: 'Block sw_order_detail_gone not found in sw-order-detail.' }],
+            },
+            {
+                name: 'a block that no state of the component has, around one it has',
+                filename: ORDER_DETAIL,
+                code: template('{% block acme_wrapper %}{% block sw_order_detail_content %}{% endblock %}{% endblock %}'),
+                options,
+                errors: [{ message: 'Block acme_wrapper not found in sw-order-detail.' }],
             },
             {
                 name: 'a snippet key the core lacks, in a static attribute of a component',

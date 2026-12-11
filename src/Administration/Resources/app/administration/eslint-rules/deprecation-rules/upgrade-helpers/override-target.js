@@ -6,10 +6,11 @@
  *
  * The target comes from, in this order:
  * 1. `Component.override('<name>', {...})` or `Component.extend('<new>', '<name>', {...})` in the same file,
- *    also via `Shopware.Component`;
- * 2. for `export default {...}`, the call in a script above that registers the file lazily, as in
- *    `Component.override('sw-order-list', () => import('./…'))`, see `registering-calls.js`. A lazy
- *    `Component.register` makes the file a component of the extension;
+ *    also via `Shopware.Component` or a name destructured from it;
+ * 2. for `export default {...}`, the calls in a script above that register the file lazily, as in
+ *    `Component.override('sw-order-list', () => import('./…'))`, see `registering-calls.js`. Each of them makes
+ *    the options an override of its target; a lazy `Component.register` makes the file a component of the
+ *    extension;
  * 3. the folder name, when it is a core component name (`extension/sw-order-list/index.js`), which covers a
  *    registration through a function of the extension such as `componentOverride(...)`.
  * Without any of them, the target is unknown and rules only check names that are unique in the core.
@@ -17,7 +18,7 @@
  */
 
 const path = require('path');
-const { walk, readComponentCall } = require('./component-tags');
+const { contains, walk, readComponentCall } = require('./component-tags');
 const { lazyOwner } = require('./registering-calls');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
@@ -55,20 +56,20 @@ function exportDefaultOptions(ast) {
 }
 
 /**
- * The component that the `export default` of the linted file overrides or extends: the one of the call that
- * registers the file, otherwise the folder name when it is a core component name.
+ * The components that the `export default` of the linted file overrides or extends: those of the calls that
+ * register the file, otherwise the folder name when it is a core component name.
  */
-function exportTarget(context) {
+function exportTargets(context) {
     const filename = context.physicalFilename ?? context.filename ?? '';
     const owner = lazyOwner(filename);
 
     if (owner) {
-        return owner.targets[0] ?? null;
+        return owner.targets;
     }
 
     const folder = path.basename(path.dirname(filename));
 
-    return CORE_COMPONENT_NAME.test(folder) ? folder : null;
+    return CORE_COMPONENT_NAME.test(folder) ? [folder] : [];
 }
 
 /**
@@ -97,11 +98,10 @@ function findOverrides(context) {
 
     if (overrides.length === 0) {
         const options = exportDefaultOptions(ast);
-        const target = options ? exportTarget(context) : null;
 
-        if (target) {
+        (options ? exportTargets(context) : []).forEach((target) => {
             overrides.push({ target, options, node: options });
-        }
+        });
     }
 
     cache.set(ast, overrides);
@@ -145,14 +145,26 @@ function findOwnComponents(context) {
 }
 
 /**
- * The component whose override contains `node`, or `null`.
+ * The options objects of the overrides in the linted file, each with the components it overrides: one for an
+ * override in the file, all for options that several calls register.
  */
-function targetAt(context, node) {
-    const match = findOverrides(context).find(
-        ({ options }) => options && options.range[0] <= node.range[0] && node.range[1] <= options.range[1],
-    );
+function overriddenOptions(context) {
+    const byOptions = new Map();
 
-    return match ? match.target : null;
+    findOverrides(context)
+        .filter(({ options }) => options)
+        .forEach(({ target, options }) => byOptions.set(options, [...(byOptions.get(options) ?? []), target]));
+
+    return [...byOptions].map(([options, targets]) => ({ options, targets }));
+}
+
+/**
+ * The components whose override contains `node`.
+ */
+function targetsAt(context, node) {
+    return findOverrides(context)
+        .filter(({ options }) => options && contains(options, node))
+        .map(({ target }) => target);
 }
 
 /**
@@ -163,9 +175,11 @@ function fileTargets(context) {
 }
 
 module.exports = {
+    CORE_COMPONENT_NAME,
     unwrapOptions,
     findOverrides,
+    overriddenOptions,
     findOwnComponents,
-    targetAt,
+    targetsAt,
     fileTargets,
 };

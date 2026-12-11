@@ -15,13 +15,14 @@
  * - `content`: for a block, the text of the override, which a change about one scope variable needs
  * - `nested`: for a block, whether it stands inside another block of the file. Such a block does not override
  *   anything by itself, so a name the core lacks is the plugin's own block.
+ * - `templateBlocks`: for a block, the names of every block of the file, nested ones included
  *
  * A name that an override declares itself in `data`, `props`, `computed`, `methods` or `inject`, a member of a
  * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them
  * is no use; declaring one that the component has is.
  */
 
-const { walk } = require('../upgrade-helpers/component-tags');
+const { contains, walk } = require('../upgrade-helpers/component-tags');
 const { mergeVisitors } = require('../upgrade-helpers/create-todo-rule');
 const {
     declaredMembers,
@@ -29,7 +30,12 @@ const {
     templateMemberReferences,
     thisMemberName,
 } = require('../upgrade-helpers/member-usage');
-const { findOverrides, findOwnComponents, targetAt } = require('../upgrade-helpers/override-target');
+const {
+    findOverrides,
+    findOwnComponents,
+    overriddenOptions,
+    targetsAt,
+} = require('../upgrade-helpers/override-target');
 const { defineKeyVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
@@ -50,10 +56,6 @@ const DECLARED_KINDS = {
 };
 
 const OWN_KINDS = ['data', 'computed', 'methods', 'props', 'inject'];
-
-function contains(outer, node) {
-    return outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
-}
 
 /** The member `$super('<name>')` calls, also for the getter or setter of a computed, `$super('<name>.get')`. */
 function superCallName(node) {
@@ -95,12 +97,9 @@ function ownNamesOf(options) {
  * the options object it applies in.
  */
 function ownNames(context) {
-    return [
-        ...findOverrides(context)
-            .map(({ options }) => options)
-            .filter(Boolean),
-        ...findOwnComponents(context),
-    ].map((options) => ({ options, names: ownNamesOf(options) }));
+    return [...overriddenOptions(context).map(({ options }) => options), ...findOwnComponents(context)].map(
+        (options) => ({ options, names: ownNamesOf(options) }),
+    );
 }
 
 /** A watcher of a name the override declares itself watches the plugin's own member. */
@@ -116,22 +115,20 @@ function scriptUses(context, emit) {
         return owned.some(({ options, names }) => contains(options, node) && names.has(name));
     };
     const memberOfThis = (node, name, use) => {
-        const target = targetAt(context, node);
+        const targets = targetsAt(context, node);
 
-        if (target && !ownsMember(node, name)) {
-            emit({ kind: 'member', units: [target], name, loc: use.loc, via: 'this' });
+        if (targets.length > 0 && !ownsMember(node, name)) {
+            emit({ kind: 'member', units: targets, name, loc: use.loc, via: 'this' });
         }
     };
 
     return {
         Program() {
-            findOverrides(context).forEach(({ target, options, node }) => {
+            findOverrides(context).forEach(({ target, node }) => {
                 emit({ kind: 'component', units: [target], name: target, loc: node.loc, via: 'target' });
+            });
 
-                if (!options) {
-                    return;
-                }
-
+            overriddenOptions(context).forEach(({ options, targets }) => {
                 const calledSuper = superCalls(options);
                 const own = ownNamesOf(options);
 
@@ -140,7 +137,7 @@ function scriptUses(context, emit) {
                     .forEach((member) => {
                         emit({
                             kind: 'member',
-                            units: [target],
+                            units: targets,
                             name: member.name,
                             loc: member.node.loc,
                             via: 'declared',
@@ -154,12 +151,12 @@ function scriptUses(context, emit) {
         },
         CallExpression(node) {
             const name = superCallName(node);
-            const target = name === null ? null : targetAt(context, node);
+            const targets = name === null ? [] : targetsAt(context, node);
 
-            if (target) {
+            if (targets.length > 0) {
                 emit({
                     kind: 'member',
-                    units: [target],
+                    units: targets,
                     name,
                     loc: node.arguments[0].loc,
                     via: 'super',
@@ -188,8 +185,10 @@ function blockUses(context, emit) {
     }
 
     const { sourceCode } = context;
+    const blocks = blocksWithContent(sourceCode.text);
+    const templateBlocks = blocks.map(({ name }) => name);
 
-    blocksWithContent(sourceCode.text).forEach(({ name, range, content, nested }) => {
+    blocks.forEach(({ name, range, content, nested }) => {
         emit({
             kind: 'block',
             units: owner.targets,
@@ -198,6 +197,7 @@ function blockUses(context, emit) {
             via: 'target',
             content,
             nested,
+            templateBlocks,
         });
     });
 }

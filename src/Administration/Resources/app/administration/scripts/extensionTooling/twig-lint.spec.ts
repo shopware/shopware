@@ -21,6 +21,7 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 
 const factoryUrl = pathToFileURL(path.resolve(__dirname, '../../extension-tooling/eslint.mjs')).href;
+const codemodsUrl = pathToFileURL(path.resolve(__dirname, '../../extension-tooling/codemods.mjs')).href;
 
 // A `{% block %}` wrapping one of several sibling elements: its markers stay at
 // the container's indent while the wrapped element aligns with its siblings.
@@ -57,33 +58,78 @@ const contentTwig = [
 // for `.twig` was added — including downstream/theme templates.
 const filterTwig = ['<p>{{ theme.description | truncate(140) }}</p>', ''].join('\n');
 
+// An empty element the preset rewrites to a self-closing one, below a block marker
+const selfClosingTwig = [
+    '{% block sw_box %}',
+    '<div class="box"></div>',
+    '{% endblock %}',
+    '',
+].join('\n');
+
+// The same element in a template that has its own `<template>` tag
+const ownTemplateTagTwig = [
+    '<template>',
+    '<div class="box"></div>',
+    '</template>',
+    '',
+].join('\n');
+
 const probeScript = `
 import { ESLint } from 'eslint';
 
 const { shopwareAdminExtension } = await import(${JSON.stringify(factoryUrl)});
+const { shopwareAdminCodemods } = await import(${JSON.stringify(codemodsUrl)});
 const config = shopwareAdminExtension({ tsconfigRootDir: process.cwd() });
 // The factory leaves html-indent off on legacy Twig; the Administration's own
 // config runs it as an error over the same templates, so turn it on here to
 // guard the parser behaviour that keeps those 994 files clean.
 config.push({ files: ['**/*.html.twig'], rules: { 'vue/html-indent': ['error', 4, { baseIndent: 0 }], 'vue/no-deprecated-filter': 'error' } });
 const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: config });
+const fixingEslint = new ESLint({ overrideConfigFile: true, overrideConfig: config, fix: true });
 
 const cases = [
     ['blockIndent', ${JSON.stringify(blockIndentTwig)}],
     ['content', ${JSON.stringify(contentTwig)}],
     ['filterOpaque', ${JSON.stringify(filterTwig)}],
+    ['selfClosing', ${JSON.stringify(selfClosingTwig)}],
+    ['ownTemplateTag', ${JSON.stringify(ownTemplateTagTwig)}],
 ];
-const result = {};
+const result = { messages: {}, fixed: {}, linted: {} };
 for (const [key, code] of cases) {
     const [report] = await eslint.lintText(code, { filePath: key + '.html.twig' });
-    result[key] = report.messages.map((message) => message.ruleId ?? (message.fatal ? 'FATAL' : null));
+    result.messages[key] = report.messages.map((message) => ({
+        ruleId: message.ruleId ?? (message.fatal ? 'FATAL' : null),
+        line: message.line,
+    }));
+}
+for (const [key, code] of cases.filter(([key]) => ['selfClosing', 'ownTemplateTag'].includes(key))) {
+    const [fixed] = await fixingEslint.lintText(code, { filePath: key + '.html.twig' });
+    result.fixed[key] = fixed.output;
+}
+
+const codemods = new ESLint({
+    overrideConfigFile: true,
+    overrideConfig: shopwareAdminCodemods({ templateRules: [{ rule: 'sw-core-rules/no-tc-translation' }] }),
+});
+for (const [label, eslintOf] of [['preset', eslint], ['codemods', codemods]]) {
+    for (const filePath of ['component/index.twig', 'component/acme-card.vue.twig', 'export/body.xml.twig']) {
+        const [report] = await eslintOf.lintText(${JSON.stringify(contentTwig)}, { filePath });
+        result.linted[label + ' ' + filePath] = !report.messages.some((message) => message.message.startsWith('File ignored'));
+    }
 }
 
 process.stdout.write(JSON.stringify(result));
 `;
 
+interface ProbeResult {
+    messages: Record<string, Array<{ ruleId: string | null; line: number }>>;
+    fixed: Record<string, string>;
+    linted: Record<string, boolean>;
+}
+
 describe('extension-tooling legacy Twig lint behaviour', () => {
-    let result: Record<string, Array<string | null>>;
+    let result: ProbeResult;
+    const ruleIds = (key: string) => result.messages[key].map(({ ruleId }) => ruleId);
 
     beforeAll(() => {
         const output = execFileSync(process.execPath, ['--input-type=module', '-e', probeScript], {
@@ -91,19 +137,70 @@ describe('extension-tooling legacy Twig lint behaviour', () => {
             encoding: 'utf8',
         });
 
-        result = JSON.parse(output) as Record<string, Array<string | null>>;
+        result = JSON.parse(output) as ProbeResult;
     });
 
     it('keeps `{% block %}` markers transparent to vue/html-indent', () => {
-        expect(result.blockIndent).not.toContain('vue/html-indent');
+        expect(ruleIds('blockIndent')).not.toContain('vue/html-indent');
     });
 
     it('parses Twig-wrapped content into a traversable AST so functional Vue rules fire', () => {
-        expect(result.content).toContain('vue/require-v-for-key');
-        expect(result.content).not.toContain('vue/no-parsing-error');
+        expect(ruleIds('content')).toContain('vue/require-v-for-key');
+        expect(ruleIds('content')).not.toContain('vue/no-parsing-error');
     });
 
     it('leaves Twig `{{ }}` opaque instead of parsing it as a Vue interpolation', () => {
-        expect(result.filterOpaque).not.toContain('vue/no-deprecated-filter');
+        expect(ruleIds('filterOpaque')).not.toContain('vue/no-deprecated-filter');
+    });
+
+    /**
+     * Findings in Twig templates were reported one line above the template line.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    it('reports a finding at its line in the template', () => {
+        expect(result.messages.content).toContainEqual({ ruleId: 'vue/require-v-for-key', line: 4 });
+        expect(result.messages.selfClosing).toContainEqual({ ruleId: 'vue/html-self-closing', line: 2 });
+        expect(result.messages.ownTemplateTag).toContainEqual({ ruleId: 'vue/html-self-closing', line: 2 });
+    });
+
+    /**
+     * A template with its own `<template>` tag got its fixes applied eleven characters too early.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    it('applies a fix at its place in the template', () => {
+        expect(result.fixed.selfClosing).toBe(
+            [
+                '{% block sw_box %}',
+                '<div class="box" />',
+                '{% endblock %}',
+                '',
+            ].join('\n'),
+        );
+        expect(result.fixed.ownTemplateTag).toBe(
+            [
+                '<template>',
+                '<div class="box" />',
+                '</template>',
+                '',
+            ].join('\n'),
+        );
+    });
+
+    /**
+     * Component templates named `index.twig` or `<component>.twig` were never linted.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    it('lints every Twig component template, but no server-side template such as a product export', () => {
+        expect(result.linted).toEqual({
+            'preset component/index.twig': true,
+            'preset component/acme-card.vue.twig': true,
+            'preset export/body.xml.twig': false,
+            'codemods component/index.twig': true,
+            'codemods component/acme-card.vue.twig': true,
+            'codemods export/body.xml.twig': false,
+        });
     });
 });

@@ -300,6 +300,9 @@ export default [
             'extension-tooling/admin-types.d.ts',
             'extension-tooling/spec-types.d.ts',
             'test/eslint/error-reference.html.twig',
+            // The extension preset also lints Twig templates without `.html`; the Administration's own Twig
+            // pipeline below only covers `.html.twig`, which `filename-rules/match` requires.
+            'src/**/+([!.]).twig',
             '**/*.spec.vue2.js',
             'build/vue-setup-transform/**/*.d.ts',
             '**/*.fixtures.js',

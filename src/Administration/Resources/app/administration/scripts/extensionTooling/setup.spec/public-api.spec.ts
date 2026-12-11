@@ -13,7 +13,7 @@ import { currentSnapshotOptions } from '../../generate-public-api/source/checkou
 import { renderSetupReport } from '../report';
 import { setupExtensionTooling } from '../setup';
 import { STATE_DIR } from '../shared';
-import { cleanupTempProject, warningText, writeAdminComponents, writePluginsConfig } from '../test-helpers';
+import { cleanupTempProject, warningText, writeAdminComponents, writeFile, writePluginsConfig } from '../test-helpers';
 import { createSetupProject } from './fixtures';
 
 const DATA_FILE = `${STATE_DIR}/public-api.json`;
@@ -50,6 +50,45 @@ describe('scripts/extensionTooling/setup public API data', () => {
         expect(data.units).toHaveProperty('component:sw-example-card');
         expect(result.manifest.publicApi).toEqual({ majorFlag, majorVersion });
         expect(result.manifest.version).toBe(3);
+    });
+
+    /**
+     * Themes override the Administration components of the Storefront, which the data did not cover.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    it('covers the Administration sources of the installed Storefront, but not those of an extension', () => {
+        const writeComponent = (sourcePath: string, name: string) => {
+            writeFile(
+                path.join(projectRoot, sourcePath, 'main.js'),
+                `Shopware.Component.register('${name}', () => import('./${name}'));`,
+            );
+            writeFile(path.join(projectRoot, sourcePath, name, 'index.js'), [
+                `import template from './${name}.html.twig';`,
+                'export default { template };',
+            ]);
+            writeFile(
+                path.join(projectRoot, sourcePath, name, `${name}.html.twig`),
+                `{% block ${name.replaceAll('-', '_')} %}{% endblock %}`,
+            );
+        };
+        writePluginsConfig(projectRoot, [
+            {
+                technicalName: 'storefront',
+                basePath: 'vendor/shopware/storefront/',
+                administrationPath: 'Resources/app/administration/src',
+            },
+            { technicalName: 'acme-theme', basePath: 'custom/plugins/AcmeTheme/src/' },
+        ]);
+        writeComponent('vendor/shopware/storefront/Resources/app/administration/src', 'sw-theme-example-detail');
+        writeComponent('custom/plugins/AcmeTheme/src/Resources/app/administration/src', 'acme-theme-card');
+
+        setupExtensionTooling({ projectRoot, administrationRoot });
+        const { units } = JSON.parse(fs.readFileSync(dataFile(), 'utf8')) as { units: Record<string, { elements: object }> };
+
+        expect(units['component:sw-theme-example-detail'].elements).toHaveProperty('sw_theme_example_detail');
+        expect(units).toHaveProperty('component:sw-example-card');
+        expect(units).not.toHaveProperty('component:acme-theme-card');
     });
 
     /** @characterization */

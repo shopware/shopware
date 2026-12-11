@@ -3,12 +3,23 @@
  *
  * Reads the members a component declares in its options object: mixins, inject, provide, props, emits, data,
  * computed properties and methods. Only the syntax is read, so code inside a method never changes the result.
- * What the syntax does not say, such as the names a spread adds, becomes a note instead of a silent gap.
+ * What the syntax does not say, such as the names a spread of something else than a known helper or an object
+ * literal adds, becomes a note instead of a silent gap.
  */
 import ts from 'typescript';
 import { byCodePoint } from '../../helpers/code-point-order';
 import type { UnitMembers, DefaultValue, Member, OptionKind } from '../../model/members';
-import { entriesOf, functionOf, parametersOf, Reading, readOptions, signatureOf } from '../member-reading';
+import type { Declarations } from '../declarations';
+import {
+    entriesOf,
+    functionOf,
+    parametersOf,
+    Reading,
+    readLiteral,
+    readOptions,
+    signatureOf,
+    spreadLiteral,
+} from '../member-reading';
 import type { Entry, OptionReader } from '../member-reading';
 import { isFunctionNode, memberName, returnedObject, withoutTypeSyntax } from '../script-nodes';
 import type { FunctionNode } from '../script-nodes';
@@ -323,51 +334,80 @@ function getterOf(value: ts.Node, reading: Reading): FunctionNode | undefined {
     return getterValue !== undefined && isFunctionNode(getterValue) ? getterValue : undefined;
 }
 
-function computed(value: ts.Node, reading: Reading): Member<'computed'>[] {
-    if (!ts.isObjectLiteralExpression(value)) {
-        reading.unresolved('computed', value);
+function computedMember({ name, member }: Entry, reading: Reading): Member<'computed'> {
+    const returns = ts.isSpreadAssignment(member) ? undefined : getterOf(reading.value(member), reading)?.type;
 
-        return [];
-    }
+    return { kind: 'computed', ...reading.common(name, member), type: reading.typeText(returns) };
+}
 
-    return entriesOf(value, 'computed', reading, (spread) => helperEntries(spread, reading)).map(({ name, member }) => {
-        const returns = ts.isSpreadAssignment(member) ? undefined : getterOf(reading.value(member), reading)?.type;
+function methodMember({ name, member }: Entry, reading: Reading): Member<'method'> {
+    const fn = ts.isSpreadAssignment(member) ? undefined : functionOf(reading.value(member));
 
-        return {
-            kind: 'computed',
-            ...reading.common(name, member),
-            type: reading.typeText(returns),
+    return { kind: 'method', ...reading.common(name, member), ...signatureOf(fn, name, reading) };
+}
+
+/** The option that declares the members of a kind, with its reader. */
+interface Section<Kind extends OptionKind> {
+    option: string;
+    read: (value: ts.Node, reading: Reading) => Member<Kind>[];
+}
+
+type SpreadKind = 'computed' | 'method';
+type MemberReader<Kind extends SpreadKind> = (entry: Entry, reading: Reading) => Member<Kind>;
+
+/**
+ * The reader of `computed` or `methods`. It also reads what a spread brings in: the names a helper adds, and the
+ * members of an object literal, also one of another file, with their own lines there.
+ */
+function spreadSection<Kind extends SpreadKind>(
+    option: string,
+    readMember: MemberReader<Kind>,
+    declarations: Declarations,
+): Section<Kind> {
+    const read = (value: ts.Node, reading: Reading): Member<Kind>[] => {
+        if (!ts.isObjectLiteralExpression(value)) {
+            reading.unresolved(option, value);
+
+            return [];
+        }
+
+        const spreadMembers = (spread: ts.SpreadAssignment): Member<Kind>[] | null => {
+            const helper = helperEntries(spread, reading);
+            const literal = helper === null ? spreadLiteral(spread, declarations, reading) : null;
+
+            if (literal === null) {
+                return helper?.map((entry) => readMember(entry, reading)) ?? null;
+            }
+
+            const literalReading = new Reading(literal.source);
+            const members = read(literal.node, literalReading);
+
+            reading.notes.push(...literalReading.notes);
+
+            return members;
         };
-    });
+
+        return readLiteral(value, option, reading, (member, name) => [readMember({ name, member }, reading)], spreadMembers);
+    };
+
+    return { option, read };
 }
 
-function methods(value: ts.Node, reading: Reading): Member<'method'>[] {
-    if (!ts.isObjectLiteralExpression(value)) {
-        reading.unresolved('methods', value);
+/** The readers of all kinds. A kind without an entry does not compile. */
+function optionReaders(declarations: Declarations): OptionReader[] {
+    const sections: { [Kind in OptionKind]: Section<Kind> } = {
+        mixin: { option: 'mixins', read: mixins },
+        inject: { option: 'inject', read: inject },
+        provide: { option: 'provide', read: provide },
+        prop: { option: 'props', read: props },
+        emit: { option: 'emits', read: emits },
+        data: { option: 'data', read: data },
+        computed: spreadSection('computed', computedMember, declarations),
+        method: spreadSection('methods', methodMember, declarations),
+    };
 
-        return [];
-    }
-
-    return entriesOf(value, 'methods', reading, (spread) => helperEntries(spread, reading)).map(({ name, member }) => {
-        const fn = ts.isSpreadAssignment(member) ? undefined : functionOf(reading.value(member));
-
-        return { kind: 'method', ...reading.common(name, member), ...signatureOf(fn, name, reading) };
-    });
+    return (Object.keys(sections) as OptionKind[]).map((kind): OptionReader => ({ kind, ...sections[kind] }));
 }
-
-/** The option that declares the members of a kind, with its reader. A kind without an entry does not compile. */
-const SECTIONS: { [Kind in OptionKind]: { option: string; read: (value: ts.Node, reading: Reading) => Member<Kind>[] } } = {
-    mixin: { option: 'mixins', read: mixins },
-    inject: { option: 'inject', read: inject },
-    provide: { option: 'provide', read: provide },
-    prop: { option: 'props', read: props },
-    emit: { option: 'emits', read: emits },
-    data: { option: 'data', read: data },
-    computed: { option: 'computed', read: computed },
-    method: { option: 'methods', read: methods },
-};
-
-const OPTION_READERS = (Object.keys(SECTIONS) as OptionKind[]).map((kind): OptionReader => ({ kind, ...SECTIONS[kind] }));
 
 // What these options add to `this` is decided at runtime.
 const UNREADABLE_OPTIONS = ['setup', 'extends'];
@@ -378,9 +418,9 @@ const UNREADABLE_OPTIONS = ['setup', 'extends'];
  * The members the options object declares itself. The members of its mixins and of the component it extends
  * are in their own units.
  */
-export function readOptionMembers({ object, source }: ComponentOptions): UnitMembers {
+export function readOptionMembers({ object, source }: ComponentOptions, declarations: Declarations): UnitMembers {
     const reading = new Reading(source);
-    const read = readOptions(object, OPTION_READERS, reading, (option, name) => {
+    const read = readOptions(object, optionReaders(declarations), reading, (option, name) => {
         if (name === null || UNREADABLE_OPTIONS.includes(name)) {
             reading.unresolved('options', name === null ? option : (option.name ?? option));
         }

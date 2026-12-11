@@ -390,9 +390,9 @@ keys
   global.sw-condition.condition.cartAmountRule
   global.sw-condition.condition.cartPositionPrice
   global.sw-condition.condition.cartShippingCost
-  global.sw-condition.condition.cartTaxDisplay.gross
+  global.sw-condition.condition.cartTaxDisplay.gross  [deprecated tag:v6.8.0]
   global.sw-condition.condition.cartTaxDisplay.label
-  global.sw-condition.condition.cartTaxDisplay.net
+  global.sw-condition.condition.cartTaxDisplay.net  [deprecated tag:v6.8.0]
   global.sw-condition.condition.cartTotalPurchasePrice
   global.sw-condition.condition.categoryWithProductStreamTooltip
   global.sw-condition.condition.createAfter
@@ -457,9 +457,9 @@ keys
   global.sw-condition.condition.lineItemListPriceRule
   global.sw-condition.condition.lineItemNoveltyRule
   global.sw-condition.condition.lineItemOfManufacturerRule
-  global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge
+  global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge  [deprecated tag:v6.8.0]
   global.sw-condition.condition.lineItemOfTypeRule.label
-  global.sw-condition.condition.lineItemOfTypeRule.product
+  global.sw-condition.condition.lineItemOfTypeRule.product  [deprecated tag:v6.8.0]
   global.sw-condition.condition.lineItemPerItemQuantityRule
   global.sw-condition.condition.lineItemProductStates
   global.sw-condition.condition.lineItemProductType
@@ -499,9 +499,9 @@ keys
   global.sw-condition.condition.placeholder
   global.sw-condition.condition.placeholder-warning
   global.sw-condition.condition.promotionCodeOfType
-  global.sw-condition.condition.promotionCodeOfTypeRule.fixed
-  global.sw-condition.condition.promotionCodeOfTypeRule.global
-  global.sw-condition.condition.promotionCodeOfTypeRule.individual
+  global.sw-condition.condition.promotionCodeOfTypeRule.fixed  [deprecated tag:v6.8.0]
+  global.sw-condition.condition.promotionCodeOfTypeRule.global  [deprecated tag:v6.8.0]
+  global.sw-condition.condition.promotionCodeOfTypeRule.individual  [deprecated tag:v6.8.0]
   global.sw-condition.condition.promotionLineItemRule
   global.sw-condition.condition.promotionValueRule
   global.sw-condition.condition.promotionsInCartCountRule

@@ -744,6 +744,22 @@ The hints on private components and members are shown by default. Pass `publicAp
 export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });
 ```
 
+### More Twig templates in the extension lint preset, at their line
+
+The ESLint preset of the extension tooling and `administration:upgrade-extensions` now also lint Twig component templates whose name has no `.html`, such as `index.twig` or `sw-order-list.twig`.
+A server-side template such as `body.xml.twig` stays out.
+`administration:check-extensions` can therefore report new errors for such templates; if your plugin keeps a baseline, run `--update-baseline` once they are fixed or accepted.
+
+Findings in Twig templates now carry the line of the template; before, each one stood one line above.
+Baselines ignore lines, so they stay valid.
+The report of `administration:upgrade-extensions` lists a template spot at the marked line now, below its `TODO Codemod` comment.
+A fix in a template that starts with its own `<template>` tag now lands at the right place.
+
+### `check-extensions` knows the Administration components of the Storefront
+
+The data that `administration:setup-extension-tooling` writes now also covers the Administration components of the Storefront, such as `sw-theme-manager-detail`, so both public API checks judge theme overrides of them.
+When no block of an override template is in its component, the warning now says that the whole template has no effect.
+
 ### Position identifiers and data sets are part of the public API snapshot
 
 `public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.

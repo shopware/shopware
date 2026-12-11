@@ -78,7 +78,7 @@ blocks
     sw_property_search_inner_before  [private]
     sw_property_search_option_search  [after v-if] [private]
       sw_property_search_empty  [after v-if] [private]
-        sw_property_search_empty_image  [private]
+        sw_property_search_empty_image  [deprecated tag:v6.8.0] [private]
       sw_property_search_option_search_grid  [private]
         sw_property_search_option_search_grid_columns  [private]
           sw_property_search_option_search_grid_columns_name  [scope: item] [private]

@@ -377,7 +377,8 @@ Add a test case there for every rule you add or change.
   - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
   - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
   - `@name` mentions: `[mention]`
-  - the shop host, and the values of an error's parameters, also nested ones, inside that error's message: `[redacted]`
+  - the shop host, and the values of an error's parameters, also nested ones, inside that error's message: `[redacted]`.
+    These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
   - Error parameters keep their names and lose their values.
 - **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
   Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.

@@ -1,50 +1,36 @@
 import { request } from '@playwright/test';
 import { expect } from '@shopware-ag/acceptance-test-suite';
-import { first, sync, upsert } from '@helpers/update/api';
+import type { FixtureTypes } from '@shopware-ag/acceptance-test-suite';
+import { first } from '@helpers/update/api';
 import type { AdminApiContext, Entity } from '@helpers/update/api';
 
 /**
  * Data for the update tests (https://github.com/shopware/shopware/issues/22863).
  *
- * PreUpdate.spec.ts seeds a fixed set of entities on the source shop, snapshot.ts stores them,
- * and PostUpdate.spec.ts compares the same entities on the updated shop with that snapshot.
- * The ids are fixed, so both runs find the same records, and seeding again only updates them.
- * TestDataService is not used: it creates random ids and deletes its records when the test ends,
- * but these records have to survive the update. The ATS does not export its Store API context.
+ * PreUpdate.spec.ts creates the entities with the TestDataService on the source shop, turns its cleanup off
+ * so they survive the update, and stores their ids in the snapshot (snapshot.ts).
+ * PostUpdate.spec.ts reads the same ids on the updated shop and compares the entities with the snapshot.
+ * The Store API calls use a plain request context, because the ATS does not export its Store API context.
  */
 
-export const UpdateIds = {
-    tax: '01936b3c0e7a7c1a8e2b4f6a00000001',
-    rule: '01936b3c0e7a7c1a8e2b4f6a00000002',
-    category: '01936b3c0e7a7c1a8e2b4f6a00000003',
-    propertyGroup: '01936b3c0e7a7c1a8e2b4f6a00000004',
-    optionRed: '01936b3c0e7a7c1a8e2b4f6a00000005',
-    optionBlue: '01936b3c0e7a7c1a8e2b4f6a00000006',
-    product: '01936b3c0e7a7c1a8e2b4f6a00000007',
-    variantRed: '01936b3c0e7a7c1a8e2b4f6a00000008',
-    variantBlue: '01936b3c0e7a7c1a8e2b4f6a00000009',
-    advancedPrice: '01936b3c0e7a7c1a8e2b4f6a0000000a',
-    customer: '01936b3c0e7a7c1a8e2b4f6a0000000b',
-    customerAddress: '01936b3c0e7a7c1a8e2b4f6a0000000c',
-    promotion: '01936b3c0e7a7c1a8e2b4f6a0000000d',
-    promotionDiscount: '01936b3c0e7a7c1a8e2b4f6a0000000e',
-    cmsPage: '01936b3c0e7a7c1a8e2b4f6a0000000f',
-    configuratorRed: '01936b3c0e7a7c1a8e2b4f6a00000010',
-    configuratorBlue: '01936b3c0e7a7c1a8e2b4f6a00000011',
-    visibility: '01936b3c0e7a7c1a8e2b4f6a00000012',
-    ruleCondition: '01936b3c0e7a7c1a8e2b4f6a00000013',
-    promotionSalesChannel: '01936b3c0e7a7c1a8e2b4f6a00000014',
-    cmsSection: '01936b3c0e7a7c1a8e2b4f6a00000015',
-    cmsBlock: '01936b3c0e7a7c1a8e2b4f6a00000016',
-    cmsSlot: '01936b3c0e7a7c1a8e2b4f6a00000017',
-} as const;
+type TestDataService = FixtureTypes['TestDataService'];
 
-export const UpdateCustomer = {
-    email: 'update-check@example.com',
-    password: 'shopware-update-check',
-};
-
-export const UPDATE_PROMOTION_CODE = 'UPDATECHECK10';
+export interface UpdateSeed {
+    ids: {
+        tax: string;
+        rule: string;
+        category: string;
+        propertyGroup: string;
+        product: string;
+        variants: string[];
+        variantBlue: string;
+        customer: string;
+        promotion: string;
+        cmsPage: string;
+    };
+    customer: { email: string; password: string };
+    promotionCode: string;
+}
 
 const STOREFRONT_TYPE_ID = '8a243080f92e4c719546314b577cf82b';
 export interface StorefrontContext {
@@ -91,181 +77,90 @@ export async function getStorefrontContext(api: AdminApiContext, salesChannelId?
 }
 
 /**
- * Creates or updates the entities that the update must keep: a product with two variants, prices and
- * an advanced price, a category, a rule, a customer with address, a promotion and a CMS page.
+ * Creates the entities that the update must keep: a product with variants, prices and an advanced price,
+ * a category, a rule, a customer with address, a promotion and a CMS page.
  */
-export async function seedUpdateData(api: AdminApiContext, context: StorefrontContext): Promise<void> {
-    const salutation = await first(api, 'salutation', [
-        { type: 'equals', field: 'salutationKey', value: 'mr' },
-    ]);
+export async function seedUpdateData(
+    DataService: TestDataService,
+    api: AdminApiContext,
+    context: StorefrontContext,
+): Promise<UpdateSeed> {
+    // the records have to survive the update, PostUpdate.spec.ts reads them again
+    DataService.setCleanUp(false);
+
     const price = (gross: number) => [
         { currencyId: context.currencyId, gross, net: Math.round((gross / 1.19) * 100) / 100, linked: true },
     ];
 
-    await sync(api, [
-        upsert('tax', [{ id: UpdateIds.tax, name: 'Update check tax', taxRate: 19 }]),
-        upsert('rule', [
-            {
-                id: UpdateIds.rule,
-                name: 'Update check rule',
-                priority: 100,
-                conditions: [{ id: UpdateIds.ruleCondition, type: 'alwaysValid' }],
-            },
-        ]),
-        upsert('category', [
-            {
-                id: UpdateIds.category,
-                parentId: context.navigationCategoryId,
-                name: 'Update check category',
-                active: true,
-            },
-        ]),
-        upsert('property_group', [
-            {
-                id: UpdateIds.propertyGroup,
-                name: 'Update check color',
-                options: [
-                    { id: UpdateIds.optionRed, name: 'Update red', position: 1 },
-                    { id: UpdateIds.optionBlue, name: 'Update blue', position: 2 },
-                ],
-            },
-        ]),
+    const tax = await DataService.createTaxRate({ name: 'Update check tax', taxRate: 19 });
+    const rule = await DataService.createBasicRule({ name: 'Update check rule' }, { type: 'alwaysValid', value: {} });
+    const category = await DataService.createCategory({ name: 'Update check category' }, context.navigationCategoryId);
+    const propertyGroup = await DataService.createColorPropertyGroup({ name: 'Update check color' });
+    const product = await DataService.createBasicProduct(
+        {
+            name: 'Update check product',
+            description: 'Created before the update by PreUpdate.spec.ts.',
+            stock: 100,
+            price: price(20),
+            purchasePrices: undefined,
+            categories: [{ id: category.id }],
+            visibilities: [{ salesChannelId: context.salesChannelId, visibility: 30 }],
+            prices: [{ ruleId: rule.id, quantityStart: 1, quantityEnd: null, price: price(18) }],
+        },
+        tax.id,
+        context.currencyId,
+    );
+    // the variants inherit name, prices, tax, categories and visibilities from the parent
+    const variants = await DataService.createVariantProducts(product, [propertyGroup], {
+        stock: 50,
+        name: undefined,
+        description: undefined,
+        taxId: undefined,
+        price: undefined,
+        purchasePrices: undefined,
+        categories: undefined,
+        visibilities: undefined,
+    });
+    const blueOption = await first(api, 'property-group-option', [
+        { type: 'equals', field: 'groupId', value: propertyGroup.id },
+        { type: 'equals', field: 'name', value: 'Blue' },
     ]);
+    const variantBlue = variants.find((variant) => (variant.optionIds ?? []).includes(blueOption.id));
+    expect(variantBlue, 'blue variant').toBeDefined();
 
-    await sync(api, [
-        upsert('product', [
-            {
-                id: UpdateIds.product,
-                productNumber: 'UPDATE-CHECK',
-                name: 'Update check product',
-                description: 'Created before the update by PreUpdate.spec.ts.',
-                stock: 100,
-                active: true,
-                taxId: UpdateIds.tax,
-                price: price(20),
-                categories: [{ id: UpdateIds.category }],
-                visibilities: [{ id: UpdateIds.visibility, salesChannelId: context.salesChannelId, visibility: 30 }],
-                configuratorSettings: [
-                    { id: UpdateIds.configuratorRed, optionId: UpdateIds.optionRed },
-                    { id: UpdateIds.configuratorBlue, optionId: UpdateIds.optionBlue },
-                ],
-                prices: [
-                    {
-                        id: UpdateIds.advancedPrice,
-                        ruleId: UpdateIds.rule,
-                        quantityStart: 1,
-                        price: price(18),
-                    },
-                ],
-            },
-        ]),
-    ]);
+    const customer = await DataService.createCustomer({ firstName: 'Update', lastName: 'Check' }, 'mr', {
+        id: context.salesChannelId,
+        customerGroupId: context.customerGroupId,
+        languageId: context.languageId,
+        countryId: context.countryId,
+        paymentMethodId: context.paymentMethodId,
+    } as unknown as Parameters<TestDataService['createCustomer']>[2]);
+    const promotion = await DataService.createPromotionWithCode({ name: 'Update check promotion' }, context.salesChannelId);
+    const cmsPage = await DataService.createBasicPageLayout('landingpage', { name: 'Update check landing page' });
 
-    await sync(api, [
-        upsert('product', [
-            {
-                id: UpdateIds.variantRed,
-                parentId: UpdateIds.product,
-                productNumber: 'UPDATE-CHECK.RED',
-                stock: 50,
-                options: [{ id: UpdateIds.optionRed }],
-            },
-            {
-                id: UpdateIds.variantBlue,
-                parentId: UpdateIds.product,
-                productNumber: 'UPDATE-CHECK.BLUE',
-                stock: 50,
-                options: [{ id: UpdateIds.optionBlue }],
-            },
-        ]),
-        upsert('customer', [
-            {
-                id: UpdateIds.customer,
-                customerNumber: 'UPDATE-CHECK',
-                email: UpdateCustomer.email,
-                password: UpdateCustomer.password,
-                firstName: 'Update',
-                lastName: 'Check',
-                active: true,
-                salutationId: salutation.id,
-                groupId: context.customerGroupId,
-                salesChannelId: context.salesChannelId,
-                defaultPaymentMethodId: context.paymentMethodId,
-                defaultBillingAddressId: UpdateIds.customerAddress,
-                defaultShippingAddressId: UpdateIds.customerAddress,
-                addresses: [
-                    {
-                        id: UpdateIds.customerAddress,
-                        salutationId: salutation.id,
-                        firstName: 'Update',
-                        lastName: 'Check',
-                        street: 'Ebbinghoff 10',
-                        zipcode: '48624',
-                        city: 'Schöppingen',
-                        countryId: context.countryId,
-                    },
-                ],
-            },
-        ]),
-        upsert('promotion', [
-            {
-                id: UpdateIds.promotion,
-                name: 'Update check promotion',
-                active: true,
-                useCodes: true,
-                code: UPDATE_PROMOTION_CODE,
-                salesChannels: [
-                    { id: UpdateIds.promotionSalesChannel, salesChannelId: context.salesChannelId, priority: 1 },
-                ],
-                discounts: [
-                    {
-                        id: UpdateIds.promotionDiscount,
-                        scope: 'cart',
-                        type: 'percentage',
-                        value: 10,
-                        considerAdvancedRules: false,
-                    },
-                ],
-            },
-        ]),
-        upsert('cms_page', [
-            {
-                id: UpdateIds.cmsPage,
-                name: 'Update check landing page',
-                type: 'landingpage',
-                sections: [
-                    {
-                        id: UpdateIds.cmsSection,
-                        type: 'default',
-                        position: 0,
-                        blocks: [
-                            {
-                                id: UpdateIds.cmsBlock,
-                                type: 'text',
-                                position: 0,
-                                sectionPosition: 'main',
-                                slots: [
-                                    {
-                                        id: UpdateIds.cmsSlot,
-                                        type: 'text',
-                                        slot: 'content',
-                                        config: { content: { source: 'static', value: '<p>Update check</p>' } },
-                                    },
-                                ],
-                            },
-                        ],
-                    },
-                ],
-            },
-        ]),
-    ]);
+    return {
+        ids: {
+            tax: tax.id,
+            rule: rule.id,
+            category: category.id,
+            propertyGroup: propertyGroup.id,
+            product: product.id,
+            variants: variants.map((variant) => variant.id),
+            variantBlue: variantBlue.id,
+            customer: customer.id,
+            promotion: promotion.id,
+            cmsPage: cmsPage.id,
+        },
+        customer: { email: customer.email, password: customer.password },
+        promotionCode: promotion.code,
+    };
 }
 
 /**
- * Places an order through the Store API as the seeded customer: two blue variants and the promotion.
+ * Places an order through the Store API as the seeded customer: two blue variants and the promotion code.
  * The Store API is the same on every source version, unlike the Storefront markup.
  */
-export async function placeStoreApiOrder(context: StorefrontContext): Promise<string> {
+export async function placeStoreApiOrder(context: StorefrontContext, seed: UpdateSeed): Promise<string> {
     const storeApi = await request.newContext({
         baseURL: `${process.env.APP_URL.replace(/\/+$/, '')}/store-api/`,
         ignoreHTTPSErrors: true,
@@ -278,7 +173,7 @@ export async function placeStoreApiOrder(context: StorefrontContext): Promise<st
 
     try {
         const loginResponse = await storeApi.post('account/login', {
-            data: { username: UpdateCustomer.email, password: UpdateCustomer.password },
+            data: { username: seed.customer.email, password: seed.customer.password },
         });
         expect(loginResponse.ok(), `account/login: ${await loginResponse.text()}`).toBeTruthy();
         const headers = { 'sw-context-token': loginResponse.headers()['sw-context-token'] };
@@ -287,8 +182,8 @@ export async function placeStoreApiOrder(context: StorefrontContext): Promise<st
             headers,
             data: {
                 items: [
-                    { type: 'product', referencedId: UpdateIds.variantBlue, quantity: 2 },
-                    { type: 'promotion', referencedId: UPDATE_PROMOTION_CODE },
+                    { type: 'product', referencedId: seed.ids.variantBlue, quantity: 2 },
+                    { type: 'promotion', referencedId: seed.promotionCode },
                 ],
             },
         });

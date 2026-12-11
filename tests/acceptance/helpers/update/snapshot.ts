@@ -3,7 +3,7 @@ import path from 'path';
 import { expect } from '@shopware-ag/acceptance-test-suite';
 import { search } from '@helpers/update/api';
 import type { AdminApiContext, ApiRecord, Entity } from '@helpers/update/api';
-import { UpdateIds } from '@helpers/update/seed';
+import type { UpdateSeed } from '@helpers/update/seed';
 
 export const UPDATE_SNAPSHOT_PATH = path.resolve(
     process.env.SHOPWARE_UPDATE_SNAPSHOT ?? 'pre-update-results/update-snapshot.json',
@@ -12,6 +12,7 @@ export const UPDATE_SNAPSHOT_PATH = path.resolve(
 export interface UpdateSnapshot {
     sourceVersion: string;
     salesChannelId: string;
+    seed: UpdateSeed;
     orderId: string;
     entities: Record<string, unknown>;
 }
@@ -25,31 +26,35 @@ const pickPrice = (prices: Record<string, unknown>[] | null | undefined) =>
  * Reads the seeded entities and keeps only fields that the update must not change.
  * Generated values (timestamps, version ids, indexer results) are left out.
  */
-export async function readUpdateEntities(api: AdminApiContext, orderId: string): Promise<Record<string, unknown>> {
+export async function readUpdateEntities(
+    api: AdminApiContext,
+    { ids }: UpdateSeed,
+    orderId: string,
+): Promise<Record<string, unknown>> {
     const products = await search<Entity & ApiRecord>(api, 'product', {
-        ids: [UpdateIds.product, UpdateIds.variantRed, UpdateIds.variantBlue],
+        ids: [ids.product, ...ids.variants],
         associations: { options: {}, categories: {}, prices: {}, visibilities: {}, configuratorSettings: {} },
     });
-    const [tax] = await search<ApiRecord>(api, 'tax', { ids: [UpdateIds.tax] });
+    const [tax] = await search<ApiRecord>(api, 'tax', { ids: [ids.tax] });
     const [propertyGroup] = await search<ApiRecord>(api, 'property-group', {
-        ids: [UpdateIds.propertyGroup],
+        ids: [ids.propertyGroup],
         associations: { options: {} },
     });
-    const [category] = await search<ApiRecord>(api, 'category', { ids: [UpdateIds.category] });
+    const [category] = await search<ApiRecord>(api, 'category', { ids: [ids.category] });
     const [rule] = await search<ApiRecord>(api, 'rule', {
-        ids: [UpdateIds.rule],
+        ids: [ids.rule],
         associations: { conditions: {} },
     });
     const [customer] = await search<ApiRecord>(api, 'customer', {
-        ids: [UpdateIds.customer],
+        ids: [ids.customer],
         associations: { addresses: { associations: { country: {} } }, group: {} },
     });
     const [promotion] = await search<ApiRecord>(api, 'promotion', {
-        ids: [UpdateIds.promotion],
+        ids: [ids.promotion],
         associations: { discounts: {}, salesChannels: {} },
     });
     const [cmsPage] = await search<ApiRecord>(api, 'cms-page', {
-        ids: [UpdateIds.cmsPage],
+        ids: [ids.cmsPage],
         associations: { sections: { associations: { blocks: { associations: { slots: {} } } } } },
     });
     const [order] = await search<ApiRecord>(api, 'order', {
@@ -110,7 +115,9 @@ export async function readUpdateEntities(api: AdminApiContext, orderId: string):
             id: rule.id,
             name: rule.name,
             priority: rule.priority,
-            conditions: (rule.conditions ?? []).map(({ type, value }: Record<string, unknown>) => ({ type, value })),
+            conditions: (rule.conditions ?? [])
+                .map(({ type, value }: Record<string, unknown>) => ({ type, value }))
+                .sort(byJson),
         },
         customer: customer && {
             id: customer.id,

@@ -1,5 +1,5 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
-import { getStorefrontContext, placeStoreApiOrder, UpdateIds } from '@helpers/update/seed';
+import { getStorefrontContext, placeStoreApiOrder } from '@helpers/update/seed';
 import { readUpdateEntities, readUpdateSnapshot } from '@helpers/update/snapshot';
 import type { UpdateSnapshot } from '@helpers/update/snapshot';
 import type { AdminApiContext } from '@helpers/update/api';
@@ -22,9 +22,11 @@ async function removeReorder(api: AdminApiContext, snapshot: UpdateSnapshot, ord
     }
 
     const blueVariant = (snapshot.entities.products as { id: string; stock: number }[]).find(
-        (product) => product.id === UpdateIds.variantBlue,
+        (product) => product.id === snapshot.seed.ids.variantBlue,
     );
-    const stockResponse = await api.patch(`product/${UpdateIds.variantBlue}`, { data: { stock: blueVariant.stock } });
+    const stockResponse = await api.patch(`product/${snapshot.seed.ids.variantBlue}`, {
+        data: { stock: blueVariant.stock },
+    });
     expect(stockResponse.ok(), `restore stock: ${await stockResponse.text()}`).toBeTruthy();
 }
 
@@ -64,7 +66,7 @@ test(
         const snapshot = readUpdateSnapshot();
 
         await test.step('Compare the seeded entities with the snapshot', async () => {
-            const after = await readUpdateEntities(AdminApiContext, snapshot.orderId);
+            const after = await readUpdateEntities(AdminApiContext, snapshot.seed, snapshot.orderId);
 
             for (const [name, before] of Object.entries(snapshot.entities)) {
                 expect.soft(after[name], `${name} after the update from ${snapshot.sourceVersion}`).toEqual(before);
@@ -75,8 +77,8 @@ test(
         try {
             await test.step('The customer created before the update orders the variant through the Store API', async () => {
                 const context = await getStorefrontContext(AdminApiContext, snapshot.salesChannelId);
-                orderId = await placeStoreApiOrder(context);
-                const order = (await readUpdateEntities(AdminApiContext, orderId)).order as OrderSnapshot;
+                orderId = await placeStoreApiOrder(context, snapshot.seed);
+                const order = (await readUpdateEntities(AdminApiContext, snapshot.seed, orderId)).order as OrderSnapshot;
                 const expected = snapshot.entities.order as OrderSnapshot;
 
                 expect(order.amountNet).toBeCloseTo(expected.amountNet, NET_AMOUNT_PRECISION);

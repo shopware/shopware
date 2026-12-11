@@ -15,12 +15,17 @@ runs:
       # timeout cannot stop the apt-get that Playwright runs through sudo, so it outlives a timed-out attempt and keeps holding the lock.
       run: echo 'DPkg::Lock::Timeout "300";' | sudo tee /etc/apt/apt.conf.d/99-dpkg-lock-timeout
 
-    - name: Read the Playwright version
+    - name: Read the Playwright version and the runner image
       id: version
       if: runner.environment == 'github-hosted'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: echo "version=$(jq -er '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+      # ImageOS and ImageVersion only exist as environment variables of the hosted runner.
+      run: |
+        set -euo pipefail
+        echo "version=$(jq -er '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:?}" >> "$GITHUB_OUTPUT"
+        echo "image-version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
 
     # Our runner image ships the system packages, so only the hosted runners download them.
     - name: Restore the system packages Playwright downloads
@@ -28,9 +33,9 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/playwright-apt
-        key: playwright-apt-${{ env.ImageOS }}-${{ steps.version.outputs.version }}-${{ env.ImageVersion }}
+        key: playwright-apt-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-${{ steps.version.outputs.image-version }}
         restore-keys: |
-          playwright-apt-${{ env.ImageOS }}-${{ steps.version.outputs.version }}-
+          playwright-apt-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
 
     - name: Hand the restored packages to apt
       if: runner.environment == 'github-hosted'

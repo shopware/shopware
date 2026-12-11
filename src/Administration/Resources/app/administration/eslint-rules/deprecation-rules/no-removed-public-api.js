@@ -11,6 +11,7 @@
 
 const { PRIVATE_PREFIX, loadLookupData, lookUp } = require('./public-api/lookup-data');
 const { definePluginUses } = require('./public-api/plugin-uses');
+const { escapeRegExp } = require('./utils/escape-reg-exp');
 
 /** `v6.8.0`, `6.8` and `v6.8` all name the major `6.8`. */
 function majorOf(version) {
@@ -35,7 +36,7 @@ function namedEntries(use, data) {
 function appliesTo(change, use) {
     return (
         change.mentions === undefined ||
-        new RegExp(`(?<![\\w$])${change.mentions.replace(/\$/g, '\\$')}(?![\\w$])`).test(use.content ?? '')
+        new RegExp(`(?<![\\w$])${escapeRegExp(change.mentions)}(?![\\w$])`).test(use.content ?? '')
     );
 }
 

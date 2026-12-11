@@ -12,7 +12,8 @@
 const fs = require('fs');
 const path = require('path');
 const { lineIndentation } = require('./todo-comment');
-const { escapeRegExp, importingScripts, physicalFilename, templateTargets } = require('./twig-target');
+const { importingScripts, physicalFilename, templateTargets } = require('./twig-target');
+const { escapeRegExp } = require('../utils/escape-reg-exp');
 
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
 

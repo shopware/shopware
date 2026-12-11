@@ -22,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isTwigFile } = require('./todo-comment');
+const { escapeRegExp } = require('../utils/escape-reg-exp');
 const { CORE_COMPONENT_NAME, fileTargets } = require('./override-target');
 const {
     componentCalls,
@@ -35,10 +36,6 @@ const {
 
 function physicalFilename(context) {
     return context.physicalFilename ?? context.filename ?? '';
-}
-
-function escapeRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** The registering calls of several scripts, as one list. */
@@ -220,7 +217,6 @@ function targetsOfTemplate(context) {
 
 module.exports = {
     physicalFilename,
-    escapeRegExp,
     importingScripts,
     templateOwner,
     templateTargets,

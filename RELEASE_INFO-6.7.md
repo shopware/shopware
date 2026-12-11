@@ -346,6 +346,34 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### MCP server operation metrics
+
+Behind the `TELEMETRY_METRICS` feature flag, both MCP servers, `/api/_mcp` and `/store-api/_mcp`, emit two metrics.
+`mcp.server.operation.duration` times every JSON-RPC operation per `server`, `method`, `tool`, `result` and `entrypoint`.
+`mcp.server.operation.error.count` counts failed operations per `server`, `tool` and `error_type`.
+A tool result with `isError` counts as failed, with the `McpToolError` code as its `error_type`.
+
+Core tools are reported by name, other tools as `plugin` or `app`.
+To report an extension tool by name, add it to the `tool` label of both metrics with `add_allowed_values`:
+
+```yaml
+shopware:
+    telemetry:
+        metrics:
+            definitions:
+                mcp.server.operation.duration:
+                    labels:
+                        tool:
+                            add_allowed_values: [swag-example-tool]
+                mcp.server.operation.error.count:
+                    labels:
+                        tool:
+                            add_allowed_values: [swag-example-tool]
+```
+
+An extension that forwards MCP calls to one of the endpoints through a sub-request can set the request attribute `McpTelemetry::ENTRYPOINT_ATTRIBUTE` to its own entrypoint name.
+Add that name to the `entrypoint` label of `mcp.server.operation.duration` the same way, otherwise it is reported as `other`.
+
 ## API
 
 ### Product export validation status change

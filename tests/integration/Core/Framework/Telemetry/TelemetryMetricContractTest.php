@@ -46,6 +46,8 @@ class TelemetryMetricContractTest extends TestCase
         'indexer.run.duration' => ['indexer', 'mode', 'result'],
         'mail.send.count' => ['mail_group', 'result'],
         'mail.send.duration' => ['result'],
+        'mcp.server.operation.duration' => ['entrypoint', 'method', 'result', 'server', 'tool'],
+        'mcp.server.operation.error.count' => ['error_type', 'server', 'tool'],
         'messenger.message.handled.count' => ['message_group', 'result'],
         'messenger.message.handling.duration' => ['message_group', 'result'],
         'messenger.message.size' => [],

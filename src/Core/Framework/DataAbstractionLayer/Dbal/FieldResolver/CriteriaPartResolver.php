@@ -22,6 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaPartInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SingleFieldFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
@@ -94,7 +95,9 @@ class CriteriaPartResolver
             $filter = new OrFilter($group->getQueries());
         }
 
-        $parsed = $this->parser->parse($filter, $definition, $context);
+        // An association-id null check means no related row, including when a to-one ancestor is absent.
+        $condition = $group->isEmpty() ? new NotFilter(MultiFilter::CONNECTION_AND, $group->getQueries()) : $filter;
+        $parsed = $this->parser->parse($condition, $definition, $context);
         if ($parsed->getWheres() === []) {
             return;
         }
@@ -116,7 +119,7 @@ class CriteriaPartResolver
         // Since all single field filters will just be combined using AND/OR operators on the same level, we only
         // need to include our EXISTS sub query for one of these filters. The where conditions actually representing
         // these filters have been added to the subquery above.
-        array_shift($singleFieldFilters)->setResolved('EXISTS (' . $subQuery->getSQL() . ')');
+        array_shift($singleFieldFilters)->setResolved(($group->isEmpty() ? 'NOT EXISTS (' : 'EXISTS (') . $subQuery->getSQL() . ')');
 
         // All other filters will be resolved to a constant value of FALSE or TRUE, depending on the operator used.
         // For example, if the root filter has 3 queries:

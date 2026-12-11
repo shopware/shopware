@@ -1060,6 +1060,11 @@ Previously queued Shopware mails without a stored flag keep the default non-sens
 ### Customer language check on sales channel change
 
 The customer language check from [#14836](https://github.com/shopware/shopware/pull/14836) now also runs when only the sales channel changes.
+### Association filters in large DAL searches
+
+DAL searches can evaluate filter-only to-many associations without multiplying the outer result rows.
+This also applies to association-ID null checks, reducing grouping work in searches such as product exports.
+No criteria changes are required.
 
 ### Missing plugin conditions in stored carts
 

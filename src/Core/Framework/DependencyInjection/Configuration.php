@@ -69,6 +69,7 @@ class Configuration implements ConfigurationInterface
                 ->append($this->createAppSystemSection())
                 ->append($this->createWebhookSection())
                 ->append($this->createTranslationSection())
+                ->append($this->createHttpClientSection())
             ->end();
 
         return $treeBuilder;
@@ -1856,6 +1857,21 @@ class Configuration implements ConfigurationInterface
                     ->info('@experimental stableVersion:v6.8.0 feature:WEBHOOK_FAILURE_STRATEGY this is a temporary solution until webhooks are refactored with a circuit breaker implementation')
                     ->values(WebhookFailureStrategy::values())
                     ->defaultValue(WebhookFailureStrategy::DisableOnThreshold->value)
+                ->end()
+            ->end();
+
+        return $rootNode;
+    }
+
+    private function createHttpClientSection(): ArrayNodeDefinition
+    {
+        $rootNode = (new TreeBuilder('http_client'))->getRootNode();
+        $rootNode
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->booleanNode('compression')
+                    ->info('Request gzip-compressed responses in the app system, webhook, Store and translation HTTP clients')
+                    ->defaultFalse()
                 ->end()
             ->end();
 

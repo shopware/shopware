@@ -9,6 +9,9 @@ elasticsearch:
     # "5 x 70"/"5×70" collapse to one token. See SEARCH_ARCHITECTURE.md §4.
     # Toggling requires a full reindex.
     dimension_normalize: "%env(bool:SHOPWARE_ES_DIMENSION_NORMALIZE)%"
+    # Gzip-compresses request bodies of 1 KiB and more and requests gzip-compressed responses.
+    # Proxies in front of OpenSearch/Elasticsearch must forward requests with `Content-Encoding: gzip`.
+    http_compression: "%env(bool:OPENSEARCH_HTTP_COMPRESSION)%"
     search:
         timeout: 5s
         term_max_length: 300
@@ -312,6 +315,7 @@ parameters:
     env(SHOPWARE_ES_NGRAM_MAX_GRAM): "5"
     env(SHOPWARE_ES_USE_LANGUAGE_ANALYZER): "1"
     env(SHOPWARE_ES_DIMENSION_NORMALIZE): "0"
+    env(OPENSEARCH_HTTP_COMPRESSION): "0"
     env(SHOPWARE_ES_NUMBER_OF_SHARDS): ""
     env(SHOPWARE_ES_NUMBER_OF_REPLICAS): ""
     # @deprecated tag:v6.8.0 - change SHOPWARE_ADMIN_ES_NUMBER_OF_SHARDS and SHOPWARE_ADMIN_ES_NUMBER_OF_REPLICAS to empty string to match regular Elasticsearch of Storefront config

@@ -288,6 +288,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(StoreClientFactory::class)
         ->args([
             service(SystemConfigService::class),
+            param('shopware.http_client.compression'),
         ]);
 
     $services->set('shopware.store_client', Client::class)

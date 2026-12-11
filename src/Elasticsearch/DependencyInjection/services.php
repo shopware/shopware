@@ -188,6 +188,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.elasticsearch.logger'),
             param('kernel.debug'),
             param('elasticsearch.ssl'),
+            param('elasticsearch.http_compression'),
         ]);
 
     $services->set('admin.openSearch.client', Client::class)
@@ -199,6 +200,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.elasticsearch.logger'),
             param('kernel.debug'),
             param('elasticsearch.ssl'),
+            param('elasticsearch.http_compression'),
         ]);
 
     $services->set(IndexCreator::class)

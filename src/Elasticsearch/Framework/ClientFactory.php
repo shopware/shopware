@@ -14,6 +14,7 @@ use OpenSearch\ClientBuilder;
 use OpenSearch\HttpClient\GuzzleHttpClientFactory;
 use OpenSearch\TransportFactory;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Deprecation\BCChange\NewOptionalParameter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\ElasticsearchException;
@@ -25,8 +26,12 @@ class ClientFactory
     /**
      * @param array{verify_server_cert: bool, cert_path?: string, cert_key_path?: string, sigV4?: array{enabled: bool, region?: string, service?: string, credentials_provider?: array{key_id?: string, secret_key?: string}}} $sslConfig
      */
-    public static function createClient(string $hosts, LoggerInterface $logger, bool $debug, array $sslConfig): Client
+    #[NewOptionalParameter(version: 'v6.8.0', parameterName: 'httpCompression', parameterType: 'bool', defaultValue: false, description: 'Gzip-compresses request bodies and requests gzip-compressed responses. Only applies to a single configured host.')]
+    public static function createClient(string $hosts, LoggerInterface $logger, bool $debug, array $sslConfig/* , bool $httpCompression = false */): Client
     {
+        /** @deprecated tag:v6.8.0 - Remove next line as $httpCompression will become a part of method signature */
+        $httpCompression = (bool) (\func_get_args()[4] ?? false);
+
         $hostArray = array_values(array_filter(array_map('trim', explode(',', $hosts))));
 
         // Backward compatibility: use old ClientBuilder for multiple hosts support before v6.8.0.0
@@ -35,7 +40,7 @@ class ClientFactory
         }
 
         $host = self::normalizeHost($hostArray[0] ?? 'localhost:9200');
-        $httpClient = self::createHttpClient($host, $logger, $debug, $sslConfig);
+        $httpClient = self::createHttpClient($host, $logger, $debug, $sslConfig, $httpCompression);
 
         $transport = (new TransportFactory())
             ->setHttpClient($httpClient)
@@ -115,12 +120,20 @@ class ClientFactory
      * @param non-empty-string $host
      * @param array{verify_server_cert: bool, cert_path?: string, cert_password?: string, cert_key_path?: string, cert_key_password?: string, sigV4?: array{enabled: bool, region?: string, service?: string, credentials_provider?: array{key_id?: string, secret_key?: string}}} $sslConfig
      */
-    private static function createHttpClient(string $host, LoggerInterface $logger, bool $debug, array $sslConfig): GuzzleClient
+    private static function createHttpClient(string $host, LoggerInterface $logger, bool $debug, array $sslConfig, bool $httpCompression): GuzzleClient
     {
         $options = [
             'base_uri' => $host,
             'verify' => $sslConfig['verify_server_cert'],
         ];
+
+        // GuzzleHttpClientFactory builds its own handler stack, extra middlewares are only applied via this option
+        $middlewares = [];
+
+        if ($httpCompression) {
+            $options['decode_content'] = 'gzip';
+            $middlewares['gzip_request'] = Middleware::mapRequest(new GzipRequestCompressor());
+        }
 
         if (isset($sslConfig['cert_path'])) {
             $options['cert'] = [$sslConfig['cert_path'], $sslConfig['cert_password'] ?? ''];
@@ -151,6 +164,7 @@ class ClientFactory
             ));
         }
         $options['handler'] = $stack;
+        $options['middleware'] = $middlewares;
 
         return (new GuzzleHttpClientFactory(logger: $debug ? $logger : null))->create($options);
     }

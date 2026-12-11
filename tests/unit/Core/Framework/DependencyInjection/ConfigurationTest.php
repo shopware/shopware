@@ -564,6 +564,20 @@ class ConfigurationTest extends TestCase
         ]);
     }
 
+    public function testHttpClientCompressionIsDisabledByDefault(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), []);
+
+        static::assertFalse($config['http_client']['compression']);
+    }
+
+    public function testHttpClientCompressionCanBeEnabled(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['http_client' => ['compression' => true]]]);
+
+        static::assertTrue($config['http_client']['compression']);
+    }
+
     public function testAppSystemNetworkPolicyDefaultsAreSecure(): void
     {
         $config = (new Processor())->processConfiguration(new Configuration(), []);

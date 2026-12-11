@@ -17,7 +17,8 @@ class StoreClientFactory
     private const CONFIG_KEY_STORE_API_URI = 'core.store.apiUri';
 
     public function __construct(
-        private readonly SystemConfigService $configService
+        private readonly SystemConfigService $configService,
+        private readonly bool $compression = false,
     ) {
     }
 
@@ -39,7 +40,7 @@ class StoreClientFactory
     }
 
     /**
-     * @return array{base_uri: string, headers: array<string, string>}
+     * @return array{base_uri: string, headers: array<string, string>, decode_content: string|bool}
      */
     private function getClientBaseConfig(): array
     {
@@ -49,6 +50,8 @@ class StoreClientFactory
                 'Content-Type' => 'application/json',
                 'Accept' => 'application/vnd.api+json,application/json',
             ],
+            // `gzip` sends `Accept-Encoding: gzip`, `true` is Guzzle's default and only decodes what the server sends
+            'decode_content' => $this->compression ? 'gzip' : true,
         ];
     }
 }

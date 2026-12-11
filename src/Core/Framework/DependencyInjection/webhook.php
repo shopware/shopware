@@ -7,6 +7,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\Media\File\TrustedUrlResolver;
+use Shopware\Core\Framework\Adapter\Guzzle\AcceptGzipEncodingMiddleware;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\AppLocaleProvider;
@@ -101,6 +102,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                     ])
                     ->call('push', [
                         service('shopware.app_system.guzzle.middleware'),
+                    ])
+                    ->call('push', [
+                        service(AcceptGzipEncodingMiddleware::class),
+                        'accept_gzip_encoding',
                     ]),
             ],
         ]);

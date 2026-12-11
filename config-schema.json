@@ -143,6 +143,9 @@
                 },
                 "app_system": {
                     "$ref": "#/definitions/app_system"
+                },
+                "http_client": {
+                    "$ref": "#/definitions/http_client"
                 }
             },
             "title": "Shopware"
@@ -340,6 +343,18 @@
                 }
             },
             "title": "Webhook"
+        },
+        "http_client": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "compression": {
+                    "type": "boolean",
+                    "description": "Request gzip-compressed responses in the app system, webhook, Store and translation HTTP clients",
+                    "default": false
+                }
+            },
+            "title": "Outbound HTTP clients"
         },
         "app_system": {
             "type": "object",
@@ -1967,6 +1982,11 @@
                     "type": "boolean",
                     "description": "Use language-specific analyzers for search queries. When disabled (false), searches use sw_whitespace_analyzer for more precise results.",
                     "default": true
+                },
+                "http_compression": {
+                    "type": "boolean",
+                    "description": "Gzip-compress request bodies and request gzip-compressed responses. Proxies in front of OpenSearch/Elasticsearch must forward requests with Content-Encoding: gzip.",
+                    "default": false
                 }
             }
         },

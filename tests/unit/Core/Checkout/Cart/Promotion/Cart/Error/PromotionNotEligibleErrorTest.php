@@ -75,7 +75,7 @@ class PromotionNotEligibleErrorTest extends TestCase
 
     public function testNullReasonProducesBaseKey(): void
     {
-        $error = new PromotionNotEligibleError('my-promo', null);
+        $error = new PromotionNotEligibleError('my-promo');
 
         static::assertSame('promotion-not-eligible', $error->getMessageKey());
     }

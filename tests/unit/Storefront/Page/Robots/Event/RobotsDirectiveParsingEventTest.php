@@ -52,7 +52,7 @@ class RobotsDirectiveParsingEventTest extends TestCase
         $parsedResult = new ParsedRobots([], []);
         $context = Context::createDefaultContext();
 
-        $event = new RobotsDirectiveParsingEvent('test', $parsedResult, $context, null);
+        $event = new RobotsDirectiveParsingEvent('test', $parsedResult, $context);
 
         static::assertNull($event->salesChannelId);
     }

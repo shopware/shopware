@@ -193,8 +193,7 @@ class CalculatedPriceFieldSerializerTest extends TestCase
             new TaxRuleCollection([new TaxRule(19, 100)]),
             1,
             null,
-            ListPrice::createFromUnitPrice(50, 50),
-            null
+            ListPrice::createFromUnitPrice(50, 50)
         );
 
         $encoded = iterator_to_array($this->serializer->encode(

@@ -42,7 +42,7 @@ class AclCriteriaValidatorTest extends TestCase
     #[DataProvider('criteriaProvider')]
     public function testValidateCriteria(array $privileges, Criteria $criteria, bool $pass): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions($privileges);
 
         $context = new Context(

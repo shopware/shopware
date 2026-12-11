@@ -427,7 +427,7 @@ class RegisterRoute extends AbstractRegisterRoute
             'salesChannelId' => $context->getSalesChannelId(),
             'languageId' => $context->getLanguageId(),
             'groupId' => $context->getCustomerGroupId(),
-            'requestedGroupId' => $data->get('requestedGroupId', null),
+            'requestedGroupId' => $data->get('requestedGroupId'),
             'salutationId' => $data->get('salutationId'),
             'firstName' => $data->get('firstName'),
             'lastName' => $data->get('lastName'),

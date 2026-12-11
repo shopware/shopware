@@ -105,7 +105,7 @@ class OrderStateToolTest extends TestCase
 
     public function testDeniesWritePermissionOnCommit(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['order:read']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -120,7 +120,7 @@ class OrderStateToolTest extends TestCase
 
     public function testDeniesAccessWithoutReadPermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions([]);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -144,7 +144,7 @@ class OrderStateToolTest extends TestCase
 
     public function testOnlyTransactionWritePrivilegeCheckedWhenOnlyTransactionAction(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['order:read', 'order_transaction:update']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 

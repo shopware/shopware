@@ -29,7 +29,7 @@ class ZipCodeRangeRuleTypeFilterTest extends TestCase
         $rule->setType($type);
 
         $filter = new ZipCodeRangeRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation(new CountryEntity(), null, null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation(new CountryEntity())));
     }
 
     public function testMatchesNotWithWithoutAddress(): void
@@ -43,7 +43,7 @@ class ZipCodeRangeRuleTypeFilterTest extends TestCase
         $rule->setCountryId('other-country-id');
 
         $filter = new ZipCodeRangeRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), null, null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry())));
     }
 
     public function testMatchesNotWithWithWrongCountry(): void

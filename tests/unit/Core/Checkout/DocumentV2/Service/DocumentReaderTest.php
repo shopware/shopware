@@ -79,7 +79,7 @@ class DocumentReaderTest extends TestCase
             new DocumentMediaGuard(StaticEntityRepository::of(MediaFolderCollection::class, [[]])),
         );
 
-        $renderedDocument = $reader->read($document->getId(), Context::createDefaultContext(), '', null);
+        $renderedDocument = $reader->read($document->getId(), Context::createDefaultContext(), '');
 
         static::assertSame('pdf', $renderedDocument->getFileExtension());
     }

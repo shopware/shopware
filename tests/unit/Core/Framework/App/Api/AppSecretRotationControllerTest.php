@@ -95,7 +95,7 @@ class AppSecretRotationControllerTest extends TestCase
 
     public function testRotateThrowsAccessDeniedWhenIntegrationIdIsMissing(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $context = new Context($source);
 
         $appRepository = $this->createMock(EntityRepository::class);

@@ -103,7 +103,7 @@ class McpToolResponseTest extends TestCase
 
     public function testRequirePrivilegeNamesTheFirstMissingPrivilege(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['product:read']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -280,7 +280,7 @@ class McpToolResponseTest extends TestCase
      */
     public static function deprecatedStringHelperProvider(): iterable
     {
-        $context = new Context(new AdminApiSource(null, null), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
+        $context = new Context(new AdminApiSource(null), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
         yield 'success()' => ['success', 'successResult()', static fn (TestTool $tool): string => $tool->callLegacySuccess([])];
         yield 'error()' => ['error', 'errorResult()', static fn (TestTool $tool): string => $tool->callLegacyError('boom')];
@@ -396,7 +396,7 @@ class McpToolResponseTest extends TestCase
 
     private function createContext(): Context
     {
-        return new Context(new AdminApiSource(null, null), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
+        return new Context(new AdminApiSource(null), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
     }
 }
 

@@ -583,7 +583,7 @@ class ProductStreamIndexerTest extends TestCase
             new NestedEventCollection([
                 new EntityWrittenEvent(
                     ProductStreamDefinition::ENTITY_NAME,
-                    [new EntityWriteResult($id, [], ProductStreamDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT, null)],
+                    [new EntityWriteResult($id, [], ProductStreamDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT)],
                     Context::createDefaultContext()
                 ),
             ]),

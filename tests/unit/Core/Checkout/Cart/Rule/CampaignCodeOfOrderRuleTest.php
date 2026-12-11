@@ -64,7 +64,7 @@ class CampaignCodeOfOrderRuleTest extends TestCase
     public function testInvalidCombinationOfValueAndOperator(): void
     {
         $this->expectException(CartException::class);
-        $rule = new CampaignCodeOfOrderRule(Rule::OPERATOR_EQ, null);
+        $rule = new CampaignCodeOfOrderRule(Rule::OPERATOR_EQ);
 
         $cart = new Cart('ABC');
 

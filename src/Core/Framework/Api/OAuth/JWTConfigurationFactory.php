@@ -32,7 +32,7 @@ class JWTConfigurationFactory
 
         return $configuration->withValidationConstraints(
             new SignedWith(new Hmac256(), $key),
-            new LooseValidAt($clock, null),
+            new LooseValidAt($clock),
         );
     }
 }

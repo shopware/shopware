@@ -630,7 +630,7 @@ class TaxProviderProcessorTest extends TestCase
                 ]),
                 new DeliveryDate(new \DateTime(), new \DateTime()),
                 new ShippingMethodEntity(),
-                new ShippingLocation(new CountryEntity(), null, null),
+                new ShippingLocation(new CountryEntity()),
                 $price,
                 Delivery::DEFAULT_IDENTIFIER
             ),

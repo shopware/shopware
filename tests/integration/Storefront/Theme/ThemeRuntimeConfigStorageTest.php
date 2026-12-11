@@ -113,7 +113,7 @@ class ThemeRuntimeConfigStorageTest extends TestCase
         $parentThemeId = $this->createTheme(null, 'parent-theme');
 
         // Create a copy (no technical name)
-        $copyId = $this->createTheme($parentThemeId, null);
+        $copyId = $this->createTheme($parentThemeId);
 
         // Create a regular child theme (with technical name)
         $childId = $this->createTheme($parentThemeId, 'child-theme');

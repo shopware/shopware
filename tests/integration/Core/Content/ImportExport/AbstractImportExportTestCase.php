@@ -118,7 +118,7 @@ abstract class AbstractImportExportTestCase extends TestCase
             $file
         );
 
-        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0, null);
+        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0);
 
         $pipeFactory = static::getContainer()->get(PipeFactory::class);
         $readerFactory = static::getContainer()->get(CsvReaderFactory::class);
@@ -481,7 +481,7 @@ abstract class AbstractImportExportTestCase extends TestCase
             $dryRun
         );
 
-        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0, null);
+        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0);
         do {
             $progress = $importExportService->getProgress($logEntity->getId(), $progress->getOffset());
             $importExport = $factory->create($logEntity->getId(), 5, 5, $useBatchImport);
@@ -502,7 +502,7 @@ abstract class AbstractImportExportTestCase extends TestCase
         $expireDate = new \DateTimeImmutable('2099-01-01');
         $logEntity = $importExportService->prepareExport($context, $profileId, $expireDate);
 
-        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0, null);
+        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0);
         do {
             $groupSize = $groupSize ? $groupSize - 1 : 0;
             $criteria ??= new Criteria();

@@ -189,7 +189,7 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
     {
         $twigContext = [];
 
-        $result = $this->filter->convert($twigContext, 100, 'mm', null);
+        $result = $this->filter->convert($twigContext, 100, 'mm');
 
         static::assertSame('100 mm', $result);
     }
@@ -300,7 +300,7 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
             ->willReturn(new ConvertedUnit(10.0, 'cm'));
         $this->unitConverter = $unitConverter;
 
-        $result = $this->createFilter()->convert($twigContext, 100, 'mm', null);
+        $result = $this->createFilter()->convert($twigContext, 100, 'mm');
 
         static::assertSame('10 cm', $result);
     }

@@ -183,7 +183,7 @@ class AclEnforcementTest extends TestCase
 
     private function createDeniedContextProvider(): McpContextProvider
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions([]);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -195,7 +195,7 @@ class AclEnforcementTest extends TestCase
 
     private function createAllowedContextProvider(string ...$permissions): McpContextProvider
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions($permissions);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 

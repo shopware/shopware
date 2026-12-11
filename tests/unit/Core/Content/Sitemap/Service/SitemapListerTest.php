@@ -30,7 +30,7 @@ class SitemapListerTest extends TestCase
 
         $filesystem = static::createStub(FilesystemOperator::class);
         $filesystem->method('listContents')->willReturn(new DirectoryListing([
-            new FileAttributes('sitemap/salesChannel-' . $context->getSalesChannelId() . '-' . $context->getLanguageId() . '/' . $context->getSalesChannelId(), 0, null, null, null),
+            new FileAttributes('sitemap/salesChannel-' . $context->getSalesChannelId() . '-' . $context->getLanguageId() . '/' . $context->getSalesChannelId(), 0),
         ]));
 
         $package = static::createStub(Package::class);
@@ -74,8 +74,8 @@ class SitemapListerTest extends TestCase
 
         $filesystem = static::createStub(FilesystemOperator::class);
         $filesystem->method('listContents')->willReturn(new DirectoryListing([
-            new FileAttributes('sitemap/salesChannel-' . $context->getSalesChannelId() . '-' . $context->getLanguageId() . '/' . $context->getSalesChannelId() . '-' . $defaultDomainId, 0, null, null, null),
-            new FileAttributes('sitemap/salesChannel-' . $context->getSalesChannelId() . '-' . $context->getLanguageId() . '/' . $context->getSalesChannelId() . '-' . $domainId, 0, null, null, null),
+            new FileAttributes('sitemap/salesChannel-' . $context->getSalesChannelId() . '-' . $context->getLanguageId() . '/' . $context->getSalesChannelId() . '-' . $defaultDomainId, 0),
+            new FileAttributes('sitemap/salesChannel-' . $context->getSalesChannelId() . '-' . $context->getLanguageId() . '/' . $context->getSalesChannelId() . '-' . $domainId, 0),
         ]));
 
         $package = static::createStub(Package::class);
@@ -114,7 +114,7 @@ class SitemapListerTest extends TestCase
 
         $filesystem = static::createStub(FilesystemOperator::class);
         $filesystem->method('listContents')->willReturn(new DirectoryListing([
-            new FileAttributes($path, 0, null, null, null),
+            new FileAttributes($path, 0),
         ]));
 
         $package = static::createStub(Package::class);

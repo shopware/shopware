@@ -376,6 +376,8 @@ shopware:
 An extension that forwards MCP calls to one of the endpoints through a sub-request can set the request attribute `McpTelemetry::ENTRYPOINT_ATTRIBUTE` to its own entrypoint name.
 Add that name to the `entrypoint` label of `mcp.server.operation.duration` the same way, otherwise it is reported as `other`.
 
+A tool that returns its own `McpToolError` code adds that code to the `error_type` label of `mcp.server.operation.error.count` the same way, otherwise it is reported as `other`.
+
 ## API
 
 ### Product export validation status change

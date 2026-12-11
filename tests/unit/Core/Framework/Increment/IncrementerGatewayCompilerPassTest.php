@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Increment;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Increment\AbstractIncrementer;
 use Shopware\Core\Framework\Increment\ArrayIncrementer;
@@ -62,9 +63,9 @@ class IncrementerGatewayCompilerPassTest extends TestCase
         static::assertTrue($definition->hasTag('shopware.increment.gateway'));
 
         // another_pool is registered
-        static::assertNotNull($container->hasDefinition('shopware.increment.message_queue.gateway.redis'));
-        $definition = $container->getDefinition('shopware.increment.message_queue.gateway.redis');
-        static::assertSame(RedisIncrementer::class, $definition->getClass());
+        static::assertTrue($container->hasDefinition('shopware.increment.another_pool.gateway.array'));
+        $definition = $container->getDefinition('shopware.increment.another_pool.gateway.array');
+        static::assertSame(ArrayIncrementer::class, $definition->getClass());
         static::assertTrue($definition->hasTag('shopware.increment.gateway'));
     }
 
@@ -160,15 +161,29 @@ class IncrementerGatewayCompilerPassTest extends TestCase
         $entityCompilerPass->process($container);
     }
 
-    public function testInvalidRedisAdapter(): void
+    /**
+     * @param array<string, mixed> $poolConfig
+     */
+    #[DataProvider('redisPoolWithoutConnectionProvider')]
+    public function testRedisPoolWithoutConnectionThrows(array $poolConfig): void
     {
-        $this->expectExceptionObject(new \RuntimeException('Can not find increment gateway for configured type redis of pool custom_pool, expected service id shopware.increment.custom_pool.gateway.redis can not be found'));
-
         $container = new ContainerBuilder();
-        $container->setParameter('shopware.increment', ['custom_pool' => ['type' => 'redis']]);
-        $container->setParameter('shopware.increment.custom_pool.type', 'custom_type');
+        $container->setParameter('shopware.increment', ['custom_pool' => $poolConfig]);
 
         $entityCompilerPass = new IncrementerGatewayCompilerPass();
+
+        $this->expectExceptionObject(IncrementException::redisConnectionNotConfigured('custom_pool'));
+
         $entityCompilerPass->process($container);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function redisPoolWithoutConnectionProvider(): iterable
+    {
+        yield 'no config at all' => [['type' => 'redis']];
+        yield 'empty config' => [['type' => 'redis', 'config' => []]];
+        yield 'removed url key instead of connection' => [['type' => 'redis', 'config' => ['url' => 'redis://localhost']]];
     }
 }

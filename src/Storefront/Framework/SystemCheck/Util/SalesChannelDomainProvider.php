@@ -47,7 +47,7 @@ class SalesChannelDomainProvider extends AbstractSalesChannelDomainProvider
         );
 
         $collection = array_map(
-            static fn ($domain) => SalesChannelDomain::create(
+            static fn (array $domain) => SalesChannelDomain::create(
                 $domain['sales_channel_id'],
                 $domain['url'],
                 $domain['id'],

@@ -20,6 +20,14 @@
         height: 30px;
     }
 
+    &__base-currency {
+        cursor: pointer;
+
+        &:has(:disabled) {
+            cursor: not-allowed;
+        }
+    }
+
     &__grid {
         .sw-data-grid__cell--actions .sw-country-currency-hamburger-menu__button.mt-button:not(:last-child) {
             margin-right: 0;

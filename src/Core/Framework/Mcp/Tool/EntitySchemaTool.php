@@ -182,7 +182,8 @@ class EntitySchemaTool extends McpToolResponse
 
     /**
      * True when a create fails without a value: the field is required, nothing fills it in
-     * (a default, a generated primary key, the DAL's own version and timestamp fields).
+     * (a default of the definition or, for a translated field, of its translation definition,
+     * a generated primary key, the DAL's own version and timestamp fields).
      */
     private function isRequiredOnCreate(EntityDefinition $definition, Field $field, Field $source): bool
     {
@@ -199,7 +200,14 @@ class EntitySchemaTool extends McpToolResponse
             return false;
         }
 
-        return !\array_key_exists($field->getPropertyName(), $definition->getDefaults());
+        $propertyName = $field->getPropertyName();
+        if (\array_key_exists($propertyName, $definition->getDefaults())) {
+            return false;
+        }
+
+        // The write layer applies the translation definition's defaults to every new translation row.
+        return !($field instanceof TranslatedField
+            && \array_key_exists($propertyName, $definition->getTranslationDefinition()?->getDefaults() ?? []));
     }
 
     /**

@@ -4,6 +4,8 @@ import type { Extension } from 'src/module/sw-extension/service/extension-store-
 
 const EXTENSION_NAME = AGENTIC_COMMERCE_EXTENSION_NAME;
 
+type NotificationAction = { label: string; method: () => void };
+
 describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () => {
     let wrapper: VueWrapper | null = null;
     let extensionStoreActionService: {
@@ -18,6 +20,9 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
     let cacheApiService: { clear: jest.Mock };
     let userConfigSearch: jest.SpyInstance;
     let userConfigUpsert: jest.SpyInstance;
+    let createNotification: jest.SpyInstance;
+    let reloadPage: jest.Mock;
+    let routerPush: jest.Mock;
 
     async function createWrapper({
         canMaintainPlugins = true,
@@ -56,21 +61,32 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
             minSearchTermLength: 1,
         };
 
-        wrapper = mount(AgenticCommerceCard, {
-            global: {
-                provide: {
-                    acl: {
-                        can: (privilege: string) => privilege !== 'system.plugin_maintain' || canMaintainPlugins,
+        // Replaces the page reload, which jsdom cannot perform.
+        wrapper = mount(
+            { ...AgenticCommerceCard, methods: { ...AgenticCommerceCard.methods, reloadPage } },
+            {
+                global: {
+                    provide: {
+                        acl: {
+                            can: (privilege: string) => privilege !== 'system.plugin_maintain' || canMaintainPlugins,
+                        },
+                        extensionStoreActionService,
+                        shopwareExtensionService,
+                        cacheApiService,
                     },
-                    extensionStoreActionService,
-                    shopwareExtensionService,
-                    cacheApiService,
+                    mocks: {
+                        $router: { push: routerPush },
+                    },
                 },
             },
-        });
+        );
 
         await flushPromises();
         return wrapper;
+    }
+
+    async function clickInstall(card: VueWrapper) {
+        await card.get('.sw-dashboard-agentic-commerce-card__install').trigger('click');
     }
 
     beforeEach(() => {
@@ -86,8 +102,11 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
         cacheApiService = {
             clear: jest.fn().mockResolvedValue(undefined),
         };
+        reloadPage = jest.fn();
+        routerPush = jest.fn().mockResolvedValue(undefined);
         userConfigSearch = jest.spyOn(Shopware.Service('userConfigService'), 'search');
         userConfigUpsert = jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue(undefined);
+        createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification').mockImplementation();
     });
 
     afterEach(() => {
@@ -133,6 +152,33 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
         expect(consoleError).toHaveBeenCalledWith('Failed to load Agentic Commerce dashboard card state.');
     });
 
+    it('keeps the card hidden if the user configuration response is empty', async () => {
+        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        userConfigSearch.mockResolvedValueOnce(null);
+        const card = await createWrapper();
+
+        expect(card.find('.sw-dashboard-agentic-commerce-card').exists()).toBe(false);
+        expect(consoleError).toHaveBeenCalledWith('Failed to load Agentic Commerce dashboard card state.');
+    });
+
+    it('does not persist a dismissal while the card is hidden', async () => {
+        const card = await createWrapper({ dismissed: true });
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- the dismiss button is not rendered while the card is hidden
+        await (card.vm as unknown as { dismissCard: () => Promise<void> }).dismissCard();
+
+        expect(userConfigUpsert).not.toHaveBeenCalled();
+    });
+
+    it('does not install without the extension maintenance privilege', async () => {
+        const card = await createWrapper({ canMaintainPlugins: false });
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- the install button is not rendered without the privilege
+        await (card.vm as unknown as { installAgenticCommerce: () => Promise<void> }).installAgenticCommerce();
+
+        expect(extensionStoreActionService.getMyExtensions).not.toHaveBeenCalled();
+    });
+
     it('hides the card for an active installation', async () => {
         const card = await createWrapper({
             extensions: [{ name: EXTENSION_NAME, installedAt: '2026-10-01T00:00:00.000Z', active: true }],
@@ -165,37 +211,87 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
         await flushPromises();
 
         expect(card.find('.sw-dashboard-agentic-commerce-card').exists()).toBe(true);
+        expect(createNotification).toHaveBeenCalledWith(
+            expect.objectContaining({
+                variant: 'error',
+                message: 'global.notification.unspecifiedSaveErrorMessage',
+            }),
+        );
     });
 
     it('downloads, installs, activates and reloads for an extension missing from the shop', async () => {
         const card = await createWrapper();
-        const reload = jest
-            .spyOn(card.vm as unknown as { reloadPage: () => void }, 'reloadPage')
-            .mockImplementation(() => undefined);
 
-        await card.get('.sw-dashboard-agentic-commerce-card__actions .mt-button').trigger('click');
+        await clickInstall(card);
         await flushPromises();
 
         expect(extensionStoreActionService.downloadExtension).toHaveBeenCalledWith(EXTENSION_NAME);
         expect(shopwareExtensionService.installAndActivateExtension).toHaveBeenCalledWith(EXTENSION_NAME, 'plugin');
         expect(cacheApiService.clear).toHaveBeenCalledTimes(1);
-        expect(reload).toHaveBeenCalledTimes(1);
+        expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
     it('does not attempt a download when the Store account is not connected', async () => {
         const card = await createWrapper({ storeLoggedIn: false });
-        const createNotificationError = jest.spyOn(
-            card.vm as unknown as { createNotificationError: (notification: unknown) => void },
-            'createNotificationError',
-        );
 
-        await card.get('.sw-dashboard-agentic-commerce-card__actions .mt-button').trigger('click');
+        await clickInstall(card);
         await flushPromises();
 
         expect(shopwareExtensionService.checkLogin).toHaveBeenCalledTimes(1);
         expect(extensionStoreActionService.downloadExtension).not.toHaveBeenCalled();
         expect(shopwareExtensionService.installAndActivateExtension).not.toHaveBeenCalled();
-        expect(createNotificationError).toHaveBeenCalledTimes(1);
+        expect(createNotification).toHaveBeenCalledTimes(1);
+        expect(createNotification).toHaveBeenCalledWith(
+            expect.objectContaining({
+                variant: 'error',
+                message: 'sw-dashboard.agenticCommerceCard.storeLoginRequired.message',
+                autoClose: false,
+            }),
+        );
+    });
+
+    it('opens the Store account page from the login notification', async () => {
+        const card = await createWrapper({ storeLoggedIn: false });
+
+        await clickInstall(card);
+        await flushPromises();
+
+        const [notification] = createNotification.mock.calls[0] as [{ actions: NotificationAction[] }];
+        notification.actions[0].method();
+
+        expect(routerPush).toHaveBeenCalledWith({ name: 'sw.extension.my-extensions.account' });
+    });
+
+    it('shows the notifications of the extension error service when an operation fails', async () => {
+        const originalService = Shopware.Service;
+        const handleErrorResponse = jest.fn().mockReturnValue([{ message: 'first' }, { message: 'second' }]);
+        jest.spyOn(Shopware, 'Service').mockImplementation(((name?: string) => {
+            if (name === 'extensionErrorService') {
+                return { handleErrorResponse };
+            }
+
+            return originalService(name as never);
+        }) as typeof Shopware.Service);
+        const card = await createWrapper();
+        const error = new Error('install failed');
+        shopwareExtensionService.installAndActivateExtension.mockRejectedValueOnce(error);
+
+        await clickInstall(card);
+        await flushPromises();
+
+        expect(handleErrorResponse).toHaveBeenCalledWith(error, expect.anything());
+        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error', message: 'first' }));
+        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error', message: 'second' }));
+    });
+
+    it('reloads the browser window', () => {
+        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        AgenticCommerceCard.methods?.reloadPage();
+
+        // jsdom reports the navigation it cannot perform instead of reloading.
+        const [reportedError] = consoleError.mock.calls[0] as [Error];
+        expect(reportedError.message).toContain('navigation');
     });
 
     it('ignores a second install click while the first operation is still running', async () => {
@@ -208,10 +304,8 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
                 }),
         );
 
-        jest.spyOn(card.vm as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-        const installButton = card.get('.sw-dashboard-agentic-commerce-card__actions .mt-button');
-        await installButton.trigger('click');
-        await installButton.trigger('click');
+        await clickInstall(card);
+        await clickInstall(card);
 
         expect(extensionStoreActionService.getMyExtensions).toHaveBeenCalledTimes(2);
         resolveExtensions?.([]);
@@ -225,34 +319,28 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
         const card = await createWrapper({
             extensions: [{ name: EXTENSION_NAME, installedAt: '2026-10-01T00:00:00.000Z', active: false }],
         });
-        const reload = jest
-            .spyOn(card.vm as unknown as { reloadPage: () => void }, 'reloadPage')
-            .mockImplementation(() => undefined);
 
-        await card.get('.sw-dashboard-agentic-commerce-card__actions .mt-button').trigger('click');
+        await clickInstall(card);
         await flushPromises();
 
         expect(shopwareExtensionService.activateExtension).toHaveBeenCalledWith(EXTENSION_NAME, 'plugin');
         expect(extensionStoreActionService.downloadExtension).not.toHaveBeenCalled();
         expect(shopwareExtensionService.installAndActivateExtension).not.toHaveBeenCalled();
-        expect(reload).toHaveBeenCalledTimes(1);
+        expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
     it('does not retry installation if cache clearing fails after activation', async () => {
         const card = await createWrapper({
             extensions: [{ name: EXTENSION_NAME, installedAt: '2026-10-01T00:00:00.000Z', active: false }],
         });
-        const reload = jest
-            .spyOn(card.vm as unknown as { reloadPage: () => void }, 'reloadPage')
-            .mockImplementation(() => undefined);
         cacheApiService.clear.mockRejectedValueOnce(new Error('cache clear failed'));
 
-        await card.get('.sw-dashboard-agentic-commerce-card__actions .mt-button').trigger('click');
+        await clickInstall(card);
         await flushPromises();
 
         expect(shopwareExtensionService.activateExtension).toHaveBeenCalledTimes(1);
         expect(shopwareExtensionService.installAndActivateExtension).not.toHaveBeenCalled();
-        expect(reload).not.toHaveBeenCalled();
+        expect(reloadPage).not.toHaveBeenCalled();
     });
 
     it('does not install again after a previous partial install left the plugin downloaded', async () => {
@@ -264,11 +352,10 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
             .mockRejectedValueOnce(new Error('install failed'))
             .mockResolvedValueOnce([{ name: EXTENSION_NAME, installedAt: '2026-10-01T00:00:00.000Z', active: false }]);
         shopwareExtensionService.installAndActivateExtension.mockRejectedValueOnce(new Error('install failed'));
-        jest.spyOn(card.vm as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
-        await card.get('.sw-dashboard-agentic-commerce-card__actions .mt-button').trigger('click');
+        await clickInstall(card);
         await flushPromises();
-        await card.get('.sw-dashboard-agentic-commerce-card__actions .mt-button').trigger('click');
+        await clickInstall(card);
         await flushPromises();
 
         expect(extensionStoreActionService.downloadExtension).toHaveBeenCalledTimes(1);

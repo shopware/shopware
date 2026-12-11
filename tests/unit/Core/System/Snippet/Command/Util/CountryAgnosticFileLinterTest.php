@@ -161,7 +161,7 @@ class CountryAgnosticFileLinterTest extends TestCase
         $this->configureFinderChain($finder);
         $finder->expects($this->exactly($callCount))
             ->method('in')
-            ->willReturnCallback(function ($path) use ($expectedPaths, $finder) {
+            ->willReturnCallback(function ($path) use ($expectedPaths, $finder): MockObject {
                 static::assertContains($path, $expectedPaths);
 
                 return $finder;
@@ -209,7 +209,7 @@ class CountryAgnosticFileLinterTest extends TestCase
         $this->configureFinderChain($finder);
         $finder->expects($this->once())
             ->method('in')
-            ->willReturnCallback(function ($paths) use ($finder) {
+            ->willReturnCallback(function ($paths) use ($finder): MockObject {
                 $pathValues = array_values($paths);
                 static::assertContains('/path/to/plugin1', $pathValues);
                 static::assertContains('/path/to/app1', $pathValues);

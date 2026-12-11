@@ -32,7 +32,6 @@ use Shopware\Core\Framework\Plugin\Event\PluginPreUninstallEvent;
 use Shopware\Core\Framework\Plugin\Event\PluginPreUpdateEvent;
 use Shopware\Core\Framework\Plugin\Exception\PluginBaseClassNotFoundException;
 use Shopware\Core\Framework\Plugin\Exception\PluginComposerJsonInvalidException;
-use Shopware\Core\Framework\Plugin\Exception\PluginHasActiveDependantsException;
 use Shopware\Core\Framework\Plugin\Exception\PluginNotInstalledException;
 use Shopware\Core\Framework\Plugin\KernelPluginCollection;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
@@ -907,12 +906,12 @@ class PluginLifecycleServiceTest extends TestCase
         $requirementsValidator = $this->createMock(RequirementsValidator::class);
         $requirementsValidator
             ->expects($this->once())
-            ->method('resolveActiveDependants')->willReturn([$this->pluginMock]);
+            ->method('resolveActiveDependants')->willReturn([$pluginEntityMock]);
         $this->pluginLifecycleService = $this->createService(requirementsValidator: $requirementsValidator);
 
         $this->pluginMock->expects($this->never())->method('deactivate');
 
-        $this->expectException(PluginHasActiveDependantsException::class);
+        $this->expectExceptionObject(PluginException::hasActiveDependants('MockPlugin', [$pluginEntityMock]));
 
         $this->pluginLifecycleService->deactivatePlugin($pluginEntityMock, $context);
     }

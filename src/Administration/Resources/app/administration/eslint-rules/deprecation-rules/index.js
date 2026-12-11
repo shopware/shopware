@@ -9,6 +9,7 @@ module.exports = {
         'no-deprecated-component-usage': require('./no-deprecated-component-usage'),
         'no-sw-tabs-usage': require('./no-sw-tabs-usage'),
         'no-sw-empty-state-usage': require('./no-sw-empty-state-usage'),
+        'no-sw-loader-usage': require('./no-sw-loader-usage'),
         'no-compat-conditions': require('./no-compat-conditions'),
         'no-empty-listeners': require('./no-empty-listeners'),
         'no-vue-options-api': require('./no-vue-options-api'),

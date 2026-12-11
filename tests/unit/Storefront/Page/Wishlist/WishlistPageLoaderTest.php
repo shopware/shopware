@@ -44,7 +44,7 @@ class WishlistPageLoaderTest extends TestCase
             ->with(
                 static::isInstanceOf(Request::class),
                 $context,
-                static::callback(static fn (Criteria $criteria) => $criteria->getOffset() === $expectedOffset),
+                static::callback(static fn (Criteria $criteria): bool => $criteria->getOffset() === $expectedOffset),
                 $customer,
             )
             ->willReturn(new LoadWishlistRouteResponse(

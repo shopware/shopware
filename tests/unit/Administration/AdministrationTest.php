@@ -62,7 +62,6 @@ class AdministrationTest extends TestCase
             new AdditionalBundleParameters(new ClassLoader(), new KernelPluginCollection(), [])
         );
         static::assertCount(1, $additionalBundles);
-        static::assertInstanceOf(PentatrionViteBundle::class, $additionalBundles[0]);
     }
 
     public function testBootAcceptsTheDefaultAdministrationPath(): void

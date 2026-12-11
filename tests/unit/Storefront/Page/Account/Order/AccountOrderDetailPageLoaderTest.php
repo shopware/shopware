@@ -117,7 +117,7 @@ class AccountOrderDetailPageLoaderTest extends TestCase
             ->with(
                 static::anything(),
                 static::anything(),
-                static::callback(static fn (Criteria $criteria) => $criteria->getIds() === [$expectedOrderId]),
+                static::callback(static fn (Criteria $criteria): bool => $criteria->getIds() === [$expectedOrderId]),
             )
             ->willReturn($this->orderResponse(new OrderCollection([$order])));
 

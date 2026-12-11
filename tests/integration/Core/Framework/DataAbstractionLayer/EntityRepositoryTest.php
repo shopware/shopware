@@ -1045,8 +1045,8 @@ class EntityRepositoryTest extends TestCase
         static::assertCount(2, $oldAddresses);
         static::assertCount(2, $newAddresses);
 
-        $oldAddressIds = $oldAddresses->map(static fn (CustomerAddressEntity $address) => $address->getId());
-        $newAddressIds = $newAddresses->map(static fn (CustomerAddressEntity $address) => $address->getId());
+        $oldAddressIds = $oldAddresses->map(static fn (CustomerAddressEntity $address): string => $address->getId());
+        $newAddressIds = $newAddresses->map(static fn (CustomerAddressEntity $address): string => $address->getId());
 
         foreach ($oldAddressIds as $id) {
             static::assertNotContains($id, $newAddressIds);
@@ -1174,7 +1174,7 @@ class EntityRepositoryTest extends TestCase
             ['id' => Uuid::fromHexToBytes($id)]
         );
         static::assertCount(7, $conditions);
-        $withParent = array_filter($conditions, static fn ($condition) => $condition['parent_id'] !== null);
+        $withParent = array_filter($conditions, static fn (array $condition): bool => $condition['parent_id'] !== null);
         static::assertCount(6, $withParent);
 
         $newId = Uuid::randomHex();

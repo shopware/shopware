@@ -13,6 +13,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
@@ -65,7 +66,7 @@ class ProductDocumentValidatorTest extends TestCase
         $adminApiSource = new AdminApiSource(null);
         $adminApiSource->setIsAdmin(true);
 
-        $errors = $this->errorsOf(fn () => $this->productRepository->update([[
+        $errors = $this->errorsOf(fn (): EntityWrittenContainerEvent => $this->productRepository->update([[
             'id' => $this->ids->get('drill'),
             'documents' => [[
                 'translations' => [
@@ -83,7 +84,7 @@ class ProductDocumentValidatorTest extends TestCase
 
     public function testADocumentWithoutAFileDoesNotGetTheFileOfAnotherRecordOfTheWrite(): void
     {
-        $errors = $this->errorsOf(fn () => $this->productRepository->update([[
+        $errors = $this->errorsOf(fn (): EntityWrittenContainerEvent => $this->productRepository->update([[
             'id' => $this->ids->get('drill'),
             'cover' => ['media' => ['id' => $this->createMedia('cover')]],
             'documents' => [['translations' => [Defaults::LANGUAGE_SYSTEM => ['title' => 'Manual']]]],

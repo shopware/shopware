@@ -23,14 +23,9 @@ class TaxRateFkResolver extends AbstractFkResolver
         return 'tax.tax_rate';
     }
 
-    /**
-     * @param array<FkReference> $map
-     *
-     * @return array<FkReference>
-     */
     public function resolve(array $map): array
     {
-        $rates = \array_map(static fn ($id) => (float) $id->value, $map);
+        $rates = \array_map(static fn (FkReference $id): float => (float) $id->value, $map);
 
         $rates = \array_values(\array_unique($rates, \SORT_NUMERIC));
 

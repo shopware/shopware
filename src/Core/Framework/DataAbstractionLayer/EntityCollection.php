@@ -59,9 +59,7 @@ class EntityCollection extends Collection
     public function filterByProperty(string $property, $value): static
     {
         return $this->filter(
-            static function (Entity $struct) use ($property, $value): bool {
-                return $struct->get($property) === $value;
-            }
+            static fn (Entity $struct): bool => $struct->get($property) === $value
         );
     }
 

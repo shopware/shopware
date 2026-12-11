@@ -306,14 +306,10 @@ class ProductListingReadinessCheckTest extends TestCase
     {
         $this->util = static::createStub(SalesChannelDomainUtil::class);
         $this->util->method('runAsSalesChannelRequest')
-            ->willReturnCallback(static function (callable $callback): mixed {
-                return $callback();
-            });
+            ->willReturnCallback(static fn (callable $callback): mixed => $callback());
 
         $this->util->method('runWhileTrustingAllHosts')
-            ->willReturnCallback(static function (callable $callback): mixed {
-                return $callback();
-            });
+            ->willReturnCallback(static fn (callable $callback): mixed => $callback());
 
         $this->util->method('createExceptionResult')->willReturnCallback(
             static fn (string $url, \Throwable $e): StorefrontHealthCheckResult => StorefrontHealthCheckResult::create($url, Response::HTTP_BAD_REQUEST, 0.0, $e->getMessage())

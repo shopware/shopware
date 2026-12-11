@@ -88,9 +88,7 @@ abstract class Rule extends Struct
         $data['_name'] = $this->getName();
 
         // filter out null values to avoid constraint violations with empty operator
-        return array_filter($data, static function ($value): bool {
-            return $value !== null;
-        });
+        return array_filter($data, static fn ($value): bool => $value !== null);
     }
 
     public function getApiAlias(): string

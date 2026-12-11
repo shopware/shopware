@@ -76,9 +76,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return new MediaCollection([$media1, $media2]);
                 },
-                static function (): array {
-                    return [];
-                },
+                static fn (): array => [],
             ],
             $mediaDefinition
         );
@@ -132,9 +130,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return new MediaCollection([$media3, $media4]);
                 },
-                static function (): array {
-                    return [];
-                },
+                static fn (): array => [],
             ],
             $mediaDefinition
         );

@@ -64,9 +64,7 @@ class TelemetryTest extends TestCase
 
         $telemetry = new Telemetry($meter, 'prod');
         $result = $telemetry->instrument(
-            callback: static function (): string {
-                return 'result';
-            },
+            callback: static fn (): string => 'result',
             metric: new DurationMetric('op.duration', ['method' => 'card']),
         );
 

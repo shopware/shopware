@@ -14,6 +14,8 @@ use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
+use function array_key_exists;
+use const PHP_INT_MAX;
 
 /**
  * @phpstan-import-type TransformedAddressArray from AddressTransformer
@@ -61,7 +63,7 @@ class DeliveryTransformer
             $output[] = self::transform($delivery, $lineItems, $stateId, $context, $addresses);
         }
 
-        $storedPositions = array_map(static fn (array $deliveryData): int => $deliveryData['position'] ?? \PHP_INT_MAX, $output);
+        $storedPositions = array_map(static fn (array $deliveryData): int => $deliveryData['position'] ?? PHP_INT_MAX, $output);
         asort($storedPositions);
         $ranks = array_flip(array_keys($storedPositions));
 
@@ -89,7 +91,7 @@ class DeliveryTransformer
         $addressId = $delivery->getLocation()->getAddress()?->getId();
         $shippingAddress = null;
 
-        if ($addressId !== null && \array_key_exists($addressId, $addresses)) {
+        if ($addressId !== null && array_key_exists($addressId, $addresses)) {
             $shippingAddress = $addresses[$addressId];
         } elseif ($delivery->getLocation()->getAddress() !== null) {
             $shippingAddress = AddressTransformer::transform($delivery->getLocation()->getAddress());
@@ -131,7 +133,7 @@ class DeliveryTransformer
             $deliveryData['shippingOrderAddressVersionId'] = $originalAddressVersionId;
         }
 
-        $deliveryData = array_filter($deliveryData, static fn (string|int|\Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice|array|null $item): bool => $item !== null);
+        $deliveryData = array_filter($deliveryData, static fn (string|int|CalculatedPrice|array|null $item): bool => $item !== null);
 
         foreach ($delivery->getPositions() as $position) {
             if (!isset($lineItems[$position->getIdentifier()])) {

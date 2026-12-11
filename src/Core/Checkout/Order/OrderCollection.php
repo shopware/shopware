@@ -4,10 +4,13 @@ namespace Shopware\Core\Checkout\Order;
 
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyCollection;
+use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 
 /**
  * @extends EntityCollection<OrderEntity>
@@ -46,28 +49,28 @@ class OrderCollection extends EntityCollection
     public function getOrderCustomers(): OrderCustomerCollection
     {
         return new OrderCustomerCollection(
-            $this->fmap(static fn (OrderEntity $order): ?\Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity => $order->getOrderCustomer())
+            $this->fmap(static fn (OrderEntity $order): ?OrderCustomerEntity => $order->getOrderCustomer())
         );
     }
 
     public function getCurrencies(): CurrencyCollection
     {
         return new CurrencyCollection(
-            $this->fmap(static fn (OrderEntity $order): ?\Shopware\Core\System\Currency\CurrencyEntity => $order->getCurrency())
+            $this->fmap(static fn (OrderEntity $order): ?CurrencyEntity => $order->getCurrency())
         );
     }
 
     public function getSalesChannels(): SalesChannelCollection
     {
         return new SalesChannelCollection(
-            $this->fmap(static fn (OrderEntity $order): ?\Shopware\Core\System\SalesChannel\SalesChannelEntity => $order->getSalesChannel())
+            $this->fmap(static fn (OrderEntity $order): ?SalesChannelEntity => $order->getSalesChannel())
         );
     }
 
     public function getBillingAddress(): OrderAddressCollection
     {
         return new OrderAddressCollection(
-            $this->flatMap(static fn (OrderEntity $order): ?\Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection => $order->getAddresses())
+            $this->flatMap(static fn (OrderEntity $order): ?OrderAddressCollection => $order->getAddresses())
         );
     }
 

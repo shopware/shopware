@@ -42,7 +42,7 @@ class PropertyGroupOptionCollection extends EntityCollection
     public function getGroups(): PropertyGroupCollection
     {
         return new PropertyGroupCollection(
-            $this->fmap(static fn (PropertyGroupOptionEntity $propertyGroupOption): ?\Shopware\Core\Content\Property\PropertyGroupEntity => $propertyGroupOption->getGroup())
+            $this->fmap(static fn (PropertyGroupOptionEntity $propertyGroupOption): ?PropertyGroupEntity => $propertyGroupOption->getGroup())
         );
     }
 

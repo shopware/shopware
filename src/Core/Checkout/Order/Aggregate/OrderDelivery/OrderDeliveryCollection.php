@@ -3,7 +3,9 @@
 namespace Shopware\Core\Checkout\Order\Aggregate\OrderDelivery;
 
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
+use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 
@@ -57,14 +59,14 @@ class OrderDeliveryCollection extends EntityCollection
     public function getShippingAddress(): OrderAddressCollection
     {
         return new OrderAddressCollection(
-            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): ?\Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity => $orderDelivery->getShippingOrderAddress())
+            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): ?OrderAddressEntity => $orderDelivery->getShippingOrderAddress())
         );
     }
 
     public function getShippingMethods(): ShippingMethodCollection
     {
         return new ShippingMethodCollection(
-            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): ?\Shopware\Core\Checkout\Shipping\ShippingMethodEntity => $orderDelivery->getShippingMethod())
+            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): ?ShippingMethodEntity => $orderDelivery->getShippingMethod())
         );
     }
 

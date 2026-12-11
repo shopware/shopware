@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateMedia;
 
 use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 
@@ -43,7 +44,7 @@ class MailTemplateMediaCollection extends EntityCollection
     public function getMedia(): MediaCollection
     {
         return new MediaCollection(
-            $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia): ?\Shopware\Core\Content\Media\MediaEntity => $mailTemplateMedia->getMedia())
+            $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia): ?MediaEntity => $mailTemplateMedia->getMedia())
         );
     }
 

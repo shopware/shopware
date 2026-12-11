@@ -3,6 +3,7 @@
 namespace Shopware\Core\Checkout\Order\Aggregate\OrderDeliveryPosition;
 
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 
@@ -43,7 +44,7 @@ class OrderDeliveryPositionCollection extends EntityCollection
     public function getOrderLineItems(): OrderLineItemCollection
     {
         return new OrderLineItemCollection(
-            $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition): ?\Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity => $orderDeliveryPosition->getOrderLineItem())
+            $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition): ?OrderLineItemEntity => $orderDeliveryPosition->getOrderLineItem())
         );
     }
 

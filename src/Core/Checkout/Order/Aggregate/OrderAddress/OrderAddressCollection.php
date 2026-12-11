@@ -6,7 +6,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateCollection;
+use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
 use Shopware\Core\System\Country\CountryCollection;
+use Shopware\Core\System\Country\CountryEntity;
 
 /**
  * @extends EntityCollection<OrderAddressEntity>
@@ -73,14 +75,14 @@ class OrderAddressCollection extends EntityCollection
     public function getCountries(): CountryCollection
     {
         return new CountryCollection(
-            $this->fmap(static fn (OrderAddressEntity $orderAddress): ?\Shopware\Core\System\Country\CountryEntity => $orderAddress->getCountry())
+            $this->fmap(static fn (OrderAddressEntity $orderAddress): ?CountryEntity => $orderAddress->getCountry())
         );
     }
 
     public function getCountryStates(): CountryStateCollection
     {
         return new CountryStateCollection(
-            $this->fmap(static fn (OrderAddressEntity $orderAddress): ?\Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity => $orderAddress->getCountryState())
+            $this->fmap(static fn (OrderAddressEntity $orderAddress): ?CountryStateEntity => $orderAddress->getCountryState())
         );
     }
 

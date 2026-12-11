@@ -257,7 +257,7 @@ class PluginExceptionTest extends TestCase
     {
         $exception = Feature::fake([], static fn (): mixed => Feature::silent(
             'v6.8.0.0',
-            static fn (): PluginException|\Shopware\Core\Framework\Plugin\Exception\PluginComposerRequireException => PluginException::pluginComposerRequire('FooBar', 'foo/bar:1.0.0', 'wrong version')
+            static fn (): PluginException|PluginComposerRequireException => PluginException::pluginComposerRequire('FooBar', 'foo/bar:1.0.0', 'wrong version')
         ));
 
         static::assertInstanceOf(PluginComposerRequireException::class, $exception);
@@ -282,7 +282,7 @@ class PluginExceptionTest extends TestCase
     {
         $exception = Feature::fake([], static fn (): mixed => Feature::silent(
             'v6.8.0.0',
-            static fn (): PluginException|\Shopware\Core\Framework\Plugin\Exception\PluginComposerRemoveException => PluginException::pluginComposerRemove('FooBar', 'foo/bar:1.0.0', 'wrong version')
+            static fn (): PluginException|PluginComposerRemoveException => PluginException::pluginComposerRemove('FooBar', 'foo/bar:1.0.0', 'wrong version')
         ));
 
         static::assertInstanceOf(PluginComposerRemoveException::class, $exception);
@@ -307,7 +307,7 @@ class PluginExceptionTest extends TestCase
     {
         $exception = Feature::fake([], static fn (): mixed => Feature::silent(
             'v6.8.0.0',
-            static fn (): PluginException|\Shopware\Core\Framework\Plugin\Exception\KernelPluginLoaderException => PluginException::kernelPluginLoaderError('FooPlugin', 'class missing')
+            static fn (): PluginException|KernelPluginLoaderException => PluginException::kernelPluginLoaderError('FooPlugin', 'class missing')
         ));
 
         static::assertInstanceOf(KernelPluginLoaderException::class, $exception);

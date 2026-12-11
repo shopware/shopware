@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting;
 
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionCollection;
+use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionEntity;
 use Shopware\Core\Content\Property\PropertyGroupCollection;
 use Shopware\Core\Content\Property\PropertyGroupEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
@@ -43,7 +44,7 @@ class ProductConfiguratorSettingCollection extends EntityCollection
     public function getOptions(): PropertyGroupOptionCollection
     {
         return new PropertyGroupOptionCollection(
-            $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator): ?\Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionEntity => $productConfigurator->getOption())
+            $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator): ?PropertyGroupOptionEntity => $productConfigurator->getOption())
         );
     }
 

@@ -186,7 +186,7 @@ class ZugferdDocumentTest extends TestCase
         );
 
         $prices = new PriceCollection(array_filter([
-            ...array_map(static fn (OrderLineItemEntity $item): ?\Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice => $item->getPrice(), [...$lineItems, ...$discounts]),
+            ...array_map(static fn (OrderLineItemEntity $item): ?CalculatedPrice => $item->getPrice(), [...$lineItems, ...$discounts]),
             ...array_values($deliveries->map(static fn (OrderDeliveryEntity $delivery): CalculatedPrice => $delivery->getShippingCosts())),
         ]));
         $taxes = $calculator->calculateTaxes($prices, $calculationType, $taxStatus, $itemRounding);

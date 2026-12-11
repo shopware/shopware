@@ -3,6 +3,7 @@
 namespace Shopware\Core\Checkout\Order\Aggregate\OrderCustomer;
 
 use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
@@ -29,7 +30,7 @@ class OrderCustomerCollection extends EntityCollection
     public function getCustomers(): CustomerCollection
     {
         return new CustomerCollection(
-            $this->fmap(static fn (OrderCustomerEntity $orderCustomer): ?\Shopware\Core\Checkout\Customer\CustomerEntity => $orderCustomer->getCustomer())
+            $this->fmap(static fn (OrderCustomerEntity $orderCustomer): ?CustomerEntity => $orderCustomer->getCustomer())
         );
     }
 

@@ -5,6 +5,7 @@ namespace Shopware\Core\System\Language;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Locale\LocaleCollection;
+use Shopware\Core\System\Locale\LocaleEntity;
 
 /**
  * @extends EntityCollection<LanguageEntity>
@@ -43,7 +44,7 @@ class LanguageCollection extends EntityCollection
     public function getLocales(): LocaleCollection
     {
         return new LocaleCollection(
-            $this->fmap(static fn (LanguageEntity $language): ?\Shopware\Core\System\Locale\LocaleEntity => $language->getLocale())
+            $this->fmap(static fn (LanguageEntity $language): ?LocaleEntity => $language->getLocale())
         );
     }
 

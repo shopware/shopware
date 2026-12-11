@@ -3,6 +3,7 @@
 namespace Shopware\Core\Checkout\Order\Aggregate\OrderLineItem;
 
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
+use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -116,7 +117,7 @@ class OrderLineItemCollection extends EntityCollection
     public function getPrices(): PriceCollection
     {
         return new PriceCollection(
-            $this->fmap(static fn (OrderLineItemEntity $orderLineItem): ?\Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice => $orderLineItem->getPrice())
+            $this->fmap(static fn (OrderLineItemEntity $orderLineItem): ?CalculatedPrice => $orderLineItem->getPrice())
         );
     }
 

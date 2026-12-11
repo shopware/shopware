@@ -32,8 +32,8 @@ class IncrementStorageRegistryTest extends TestCase
 
         $this->registry = new IncrementStorageRegistry(
             new ServiceLocator([
-                'main' => fn (): AbstractIncrementStorage&\PHPUnit\Framework\MockObject\Stub => $this->mainStorage,
-                'secondary' => fn (): AbstractIncrementStorage&\PHPUnit\Framework\MockObject\Stub => $this->secondaryStorage,
+                'main' => fn (): AbstractIncrementStorage&Stub => $this->mainStorage,
+                'secondary' => fn (): AbstractIncrementStorage&Stub => $this->secondaryStorage,
             ]),
             'main'
         );
@@ -73,7 +73,7 @@ class IncrementStorageRegistryTest extends TestCase
         $registry = new IncrementStorageRegistry(
             new ServiceLocator([
                 'main' => fn (): MockObject => $mainStorage,
-                'secondary' => fn (): AbstractIncrementStorage&\PHPUnit\Framework\MockObject\Stub => $this->secondaryStorage,
+                'secondary' => fn (): AbstractIncrementStorage&Stub => $this->secondaryStorage,
             ]),
             'main'
         );

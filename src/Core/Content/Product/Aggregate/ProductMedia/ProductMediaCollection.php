@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Product\Aggregate\ProductMedia;
 
 use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaType\SpatialObjectType;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
@@ -44,7 +45,7 @@ class ProductMediaCollection extends EntityCollection
     public function getMedia(): MediaCollection
     {
         return new MediaCollection(
-            $this->fmap(static fn (ProductMediaEntity $productMedia): ?\Shopware\Core\Content\Media\MediaEntity => $productMedia->getMedia())
+            $this->fmap(static fn (ProductMediaEntity $productMedia): ?MediaEntity => $productMedia->getMedia())
         );
     }
 

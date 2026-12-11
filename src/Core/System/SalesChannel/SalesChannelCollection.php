@@ -5,8 +5,11 @@ namespace Shopware\Core\System\SalesChannel;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyCollection;
+use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeCollection;
+use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeEntity;
 
 /**
  * @extends EntityCollection<SalesChannelEntity>
@@ -97,21 +100,21 @@ class SalesChannelCollection extends EntityCollection
     public function getLanguages(): LanguageCollection
     {
         return new LanguageCollection(
-            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?\Shopware\Core\System\Language\LanguageEntity => $salesChannel->getLanguage())
+            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?LanguageEntity => $salesChannel->getLanguage())
         );
     }
 
     public function getCurrencies(): CurrencyCollection
     {
         return new CurrencyCollection(
-            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?\Shopware\Core\System\Currency\CurrencyEntity => $salesChannel->getCurrency())
+            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?CurrencyEntity => $salesChannel->getCurrency())
         );
     }
 
     public function getTypes(): SalesChannelTypeCollection
     {
         return new SalesChannelTypeCollection(
-            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?\Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeEntity => $salesChannel->getType())
+            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?SalesChannelTypeEntity => $salesChannel->getType())
         );
     }
 

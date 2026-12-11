@@ -3,11 +3,15 @@
 namespace Shopware\Core\Checkout\Customer;
 
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupCollection;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
+use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 
 /**
  * @extends EntityCollection<CustomerEntity>
@@ -93,35 +97,35 @@ class CustomerCollection extends EntityCollection
     public function getGroups(): CustomerGroupCollection
     {
         return new CustomerGroupCollection(
-            $this->fmap(static fn (CustomerEntity $customer): ?\Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity => $customer->getGroup())
+            $this->fmap(static fn (CustomerEntity $customer): ?CustomerGroupEntity => $customer->getGroup())
         );
     }
 
     public function getSalesChannels(): SalesChannelCollection
     {
         return new SalesChannelCollection(
-            $this->fmap(static fn (CustomerEntity $customer): ?\Shopware\Core\System\SalesChannel\SalesChannelEntity => $customer->getSalesChannel())
+            $this->fmap(static fn (CustomerEntity $customer): ?SalesChannelEntity => $customer->getSalesChannel())
         );
     }
 
     public function getLastPaymentMethods(): PaymentMethodCollection
     {
         return new PaymentMethodCollection(
-            $this->fmap(static fn (CustomerEntity $customer): ?\Shopware\Core\Checkout\Payment\PaymentMethodEntity => $customer->getLastPaymentMethod())
+            $this->fmap(static fn (CustomerEntity $customer): ?PaymentMethodEntity => $customer->getLastPaymentMethod())
         );
     }
 
     public function getDefaultBillingAddress(): CustomerAddressCollection
     {
         return new CustomerAddressCollection(
-            $this->fmap(static fn (CustomerEntity $customer): ?\Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity => $customer->getDefaultBillingAddress())
+            $this->fmap(static fn (CustomerEntity $customer): ?CustomerAddressEntity => $customer->getDefaultBillingAddress())
         );
     }
 
     public function getDefaultShippingAddress(): CustomerAddressCollection
     {
         return new CustomerAddressCollection(
-            $this->fmap(static fn (CustomerEntity $customer): ?\Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity => $customer->getDefaultShippingAddress())
+            $this->fmap(static fn (CustomerEntity $customer): ?CustomerAddressEntity => $customer->getDefaultShippingAddress())
         );
     }
 

@@ -139,14 +139,28 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
         }
 
         return match (true) {
-            $aggregation instanceof StatsAggregation => new StatsResult($aggregation->getName(), $result['min'], $result['max'], $result['avg'], $result['sum']),
+            $aggregation instanceof StatsAggregation => new StatsResult($aggregation->getName(), $this->getMetricValue($result, 'min'), $this->getMetricValue($result, 'max'), $result['avg'], $result['sum']),
             $aggregation instanceof AvgAggregation => new AvgResult($aggregation->getName(), $result['value']),
             $aggregation instanceof CountAggregation => new CountResult($aggregation->getName(), $result['value']),
-            $aggregation instanceof MaxAggregation => new MaxResult($aggregation->getName(), $result['value']),
-            $aggregation instanceof MinAggregation => new MinResult($aggregation->getName(), $result['value']),
+            $aggregation instanceof MaxAggregation => new MaxResult($aggregation->getName(), $this->getMetricValue($result, 'value')),
+            $aggregation instanceof MinAggregation => new MinResult($aggregation->getName(), $this->getMetricValue($result, 'value')),
             $aggregation instanceof SumAggregation => new SumResult($aggregation->getName(), $result['value']),
             default => null,
         };
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     */
+    private function getMetricValue(array $result, string $key): mixed
+    {
+        $formatted = $result[$key . '_as_string'] ?? null;
+
+        if (!\is_string($formatted) || $formatted === 'true' || $formatted === 'false') {
+            return $result[$key];
+        }
+
+        return $formatted;
     }
 
     /**

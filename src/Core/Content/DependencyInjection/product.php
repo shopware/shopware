@@ -71,6 +71,7 @@ use Shopware\Core\Content\Product\Cms\ProductSlider\StaticProductProcessor;
 use Shopware\Core\Content\Product\Cms\ProductSliderCmsElementResolver;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceAccessorBuilder;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceQuantitySelector;
+use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceReadProjection;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserBuilder;
@@ -737,6 +738,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
         ]);
+
+    // @deprecated tag:v6.9.0 - Remove with the legacy cheapest-price read fallback.
+    $services->set(CheapestPriceReadProjection::class)
+        ->tag('shopware.dal.projection')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.9.0.0']);
 
     $services->set(CheapestPriceUpdater::class)
         ->args([

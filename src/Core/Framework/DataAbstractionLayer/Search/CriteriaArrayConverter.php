@@ -63,12 +63,12 @@ class CriteriaArrayConverter
 
         /** @var array<string, mixed> $array */
         if ($criteria->getFilters() !== []) {
-            $array['filter'] = array_map(static fn (Filter $filter) => QueryStringParser::toArray($filter), $criteria->getFilters());
+            $array['filter'] = array_map(static fn (Filter $filter): array => QueryStringParser::toArray($filter), $criteria->getFilters());
         }
 
         /** @var array<string, mixed> $array */
         if ($criteria->getPostFilters() !== []) {
-            $array['post-filter'] = array_map(static fn (Filter $filter) => QueryStringParser::toArray($filter), $criteria->getPostFilters());
+            $array['post-filter'] = array_map(static fn (Filter $filter): array => QueryStringParser::toArray($filter), $criteria->getPostFilters());
         }
 
         /** @var array<string, mixed> $array */

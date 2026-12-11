@@ -876,7 +876,7 @@ class EntityDefinitionQueryHelper
         Context $context,
         string $original
     ): string {
-        if ($field->is(Projected::class)) {
+        if ($field->is(Projected::class) && !$field->is(ApiCriteriaAware::class)) {
             throw DataAbstractionLayerException::cannotBuildAccessor($original, $root);
         }
 

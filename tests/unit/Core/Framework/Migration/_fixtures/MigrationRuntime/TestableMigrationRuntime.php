@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Framework\Migration\_fixtures\MigrationRuntim
 
 use Shopware\Core\Framework\Migration\MigrationRuntime;
 use Shopware\Core\Framework\Migration\MigrationSource;
-use Shopware\Core\Framework\Migration\MigrationStep;
 
 /**
  * Fixture for MigrationRuntimeTest — the executable-migration lookup is a DB query,
@@ -26,15 +25,19 @@ class TestableMigrationRuntime extends MigrationRuntime
 
     public bool $storageEngineSet = false;
 
+    /**
+     * @return list<string>
+     */
     public function getExecutableMigrations(MigrationSource $source, ?int $until = null, ?int $limit = null): array
     {
-        /** @var array<class-string<MigrationStep>> */
         return $this->executableMigrations;
     }
 
+    /**
+     * @return list<string>
+     */
     public function getExecutableDestructiveMigrations(MigrationSource $source, ?int $until = null, ?int $limit = null): array
     {
-        /** @var array<class-string<MigrationStep>> */
         return $this->executableDestructiveMigrations;
     }
 

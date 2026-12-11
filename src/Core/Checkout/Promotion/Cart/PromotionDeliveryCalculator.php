@@ -64,7 +64,7 @@ class PromotionDeliveryCalculator
      */
     public function calculate(LineItemCollection $discountLineItems, Cart $original, Cart $toCalculate, SalesChannelContext $context): void
     {
-        $discountLineItems->sort(static function (LineItem $a, LineItem $b) {
+        $discountLineItems->sort(static function (LineItem $a, LineItem $b): int {
             return $b->getPayloadValue('priority') <=> $a->getPayloadValue('priority');
         });
 
@@ -179,7 +179,7 @@ class PromotionDeliveryCalculator
     private function reduceDiscountLineItemsIfFixedPresent(LineItemCollection $discountLineItems, Cart $toCalculate, SalesChannelContext $context): LineItemCollection
     {
         // filter all discountLineItems by scope delivery and type fixed price
-        $fixedPricesDiscountLineItems = $discountLineItems->filter(static function (LineItem $discountLineItem) {
+        $fixedPricesDiscountLineItems = $discountLineItems->filter(static function (LineItem $discountLineItem): bool {
             if (!$discountLineItem->hasPayloadValue('discountScope') || !$discountLineItem->hasPayloadValue('discountType')) {
                 return false;
             }
@@ -223,7 +223,6 @@ class PromotionDeliveryCalculator
                 throw PromotionException::invalidPriceDefinition((string) $discountB->getLabel(), $discountB->getReferencedId());
             }
 
-            // @codeCoverageIgnoreStart - This is covered randomly
             if ($priceDefA->getPrice() === $priceDefB->getPrice()) {
                 return 0;
             }
@@ -235,7 +234,6 @@ class PromotionDeliveryCalculator
             }
 
             return 1;
-            // @codeCoverageIgnoreEnd
         });
 
         if ($fixedPricesDiscountLineItems->first() === null) {

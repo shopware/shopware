@@ -1,6 +1,7 @@
 import type { AvailableDocumentTypesResponse } from '../../../../core/service/api/documentV2.api.service';
 import { DOCUMENT_TYPES, INVOICE_DOCUMENT_TYPES, FILE_FORMATS } from '../../service/documentV2.service';
 import type { DocumentConfig, DeliveryNoteConfig } from '../../service/documentV2.service';
+import { getShipments } from '../../order-delivery.helper';
 import template from './sw-order-create-document-modal.html.twig';
 import './sw-order-create-document-modal.scss';
 
@@ -187,6 +188,31 @@ export default Component.wrapComponentConfig({
             return this.documentFamily === DOCUMENT_TYPES.DELIVERY_NOTE;
         },
 
+        shipmentOptions(): { label: string; value: string }[] {
+            const shipments = getShipments(this.order);
+
+            if (!this.isDeliveryNoteDocument || shipments.length < 2) {
+                return [];
+            }
+
+            return [
+                { value: '', label: this.$t('sw-order.documentModal.labelWholeOrder') },
+                ...shipments.map((shipment, index) => ({
+                    value: shipment.id,
+                    label: this.$t('sw-order.detailDeliveries.cardTitleItems', { count: index + 1 }),
+                })),
+            ];
+        },
+
+        orderDeliveryId: {
+            get(): string {
+                return (this.documentConfig as DeliveryNoteConfig).orderDeliveryId ?? '';
+            },
+            set(orderDeliveryId: string): void {
+                (this.documentConfig as DeliveryNoteConfig).orderDeliveryId = orderDeliveryId || null;
+            },
+        },
+
         isStornoDocument(): boolean {
             return this.documentFamily === DOCUMENT_TYPES.CANCELLATION_INVOICE;
         },
@@ -321,6 +347,7 @@ export default Component.wrapComponentConfig({
                         this.documentConfig.requestedFileFormats,
                         FILE_FORMATS.PDF,
                     ),
+                this.getReferencedDocumentId(),
             );
         },
 
@@ -334,8 +361,9 @@ export default Component.wrapComponentConfig({
             }
 
             return (
-                this.order.documents.find((document) => document.documentNumber === this.referencedDocumentNumber)?.id ??
-                null
+                this.documentV2Service
+                    .filterDocumentsByTypes(this.order.documents, INVOICE_DOCUMENT_TYPES)
+                    .find((document) => document.documentNumber === this.referencedDocumentNumber)?.id ?? null
             );
         },
     },

@@ -80,7 +80,7 @@
                                 "format": "float"
                             }
                         },
-                        "type": "object"
+                        "type": ["object", "null"]
                     },
                     "companyTax": {
                         "required": [
@@ -100,7 +100,7 @@
                                 "format": "float"
                             }
                         },
-                        "type": "object"
+                        "type": ["object", "null"]
                     },
                     "postalCodeRequired": {
                         "description": "The postal code is made mandatory specification in the address, when boolean value is `true`.",
@@ -119,7 +119,7 @@
                         "type": "string"
                     },
                     "addressFormat": {
-                        "type": "object"
+                        "type": ["object", "null"]
                     },
                     "defaultPostalCodePattern": {
                         "description": "Default pattern of postal or zip code.",

@@ -94,7 +94,7 @@ class ShopConfiguratorTest extends TestCase
     {
         $currentLocaleId = Uuid::randomBytes();
 
-        $this->connection->expects($this->once())->method('fetchAssociative')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId) {
+        $this->connection->expects($this->once())->method('fetchAssociative')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId): array {
             static::assertSame(
                 'SELECT locale.id, locale.code
              FROM language
@@ -133,7 +133,7 @@ class ShopConfiguratorTest extends TestCase
 
         $currentLocaleId = Uuid::randomBytes();
 
-        $this->connection->expects($this->once())->method('fetchAssociative')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId) {
+        $this->connection->expects($this->once())->method('fetchAssociative')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId): array {
             static::assertSame(
                 'SELECT locale.id, locale.code
              FROM language
@@ -178,7 +178,7 @@ class ShopConfiguratorTest extends TestCase
         $currentLocaleId = Uuid::randomBytes();
         $languageId = Uuid::randomBytes();
 
-        $this->connection->expects($this->once())->method('fetchAssociative')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId) {
+        $this->connection->expects($this->once())->method('fetchAssociative')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId): array {
             static::assertSame(
                 'SELECT locale.id, locale.code
              FROM language

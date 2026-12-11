@@ -73,9 +73,9 @@ class SitemapSalesChannelLoader
         }
 
         if ($salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_API) {
-            $domains = $domains->filter(static fn (SalesChannelDomainEntity $domain) => $domain->getIsExternalStorefront());
+            $domains = $domains->filter(static fn (SalesChannelDomainEntity $domain): bool => $domain->getIsExternalStorefront());
         }
 
-        return array_values(array_unique($domains->map(static fn (SalesChannelDomainEntity $domain) => $domain->getLanguageId())));
+        return array_values(array_unique($domains->map(static fn (SalesChannelDomainEntity $domain): string => $domain->getLanguageId())));
     }
 }

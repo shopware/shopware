@@ -13,6 +13,9 @@ use Twig\TwigTest;
 #[BecomesInternal(version: 'v6.8.0')]
 class InstanceOfExtension extends AbstractExtension
 {
+    /**
+     * @return array<string, TwigTest>
+     */
     public function getTests(): array
     {
         return [

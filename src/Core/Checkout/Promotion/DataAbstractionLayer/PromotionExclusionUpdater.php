@@ -248,7 +248,7 @@ class PromotionExclusionUpdater
             return [];
         }
 
-        $validValues = array_values(array_filter($hexIds, static fn ($hexId) => Uuid::isValid($hexId)));
+        $validValues = array_values(array_filter($hexIds, static fn (string $hexId) => Uuid::isValid($hexId)));
 
         if ($validValues === []) {
             return [];

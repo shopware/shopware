@@ -62,8 +62,11 @@ class StoreApiEntitySchemaFieldsTest extends TestCase
             }
         }
 
-        foreach (array_keys($properties) as $property) {
-            if (!isset($knownFields[$property]) && !\in_array($property, self::STRUCT_PROPERTIES, true)) {
+        foreach ($properties as $property => $propertySchema) {
+            // A deprecated field stays documented until the major that removes it from the definition
+            $isRemovedDeprecation = \is_array($propertySchema) && ($propertySchema['deprecated'] ?? false) === true;
+
+            if (!isset($knownFields[$property]) && !\in_array($property, self::STRUCT_PROPERTIES, true) && !$isRemovedDeprecation) {
                 $neverReturned[] = $property;
             }
         }

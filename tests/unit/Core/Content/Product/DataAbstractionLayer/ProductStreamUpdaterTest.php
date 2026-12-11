@@ -513,12 +513,11 @@ class ProductStreamUpdaterTest extends TestCase
      */
     public static function searchPageSizeProvider(): iterable
     {
-        yield 'without OpenSearch the configured batch applies' => [null, null, 3, 3];
-        yield 'disabled OpenSearch does not restrict SQL batches' => [false, 2, 3, 3];
+        yield 'without OpenSearch the search page is capped at 50k' => [null, null, 50000, 500];
+        yield 'disabled OpenSearch does not restrict search pages' => [false, 500, 50000, 500];
         yield 'small result windows are respected' => [true, 2, 2, 3];
-        yield 'the configured batch stays below a larger window' => [true, 10000, 500, 500];
-        yield 'configured batches can exceed the old safety cap' => [true, 100000, 50001, 50001];
-        yield 'large configured batches remain bounded by the result window' => [true, 750, 750, 1000];
+        yield 'the default OpenSearch window limits the page to 10k' => [true, 10000, 10000, 500];
+        yield 'larger OpenSearch windows do not exceed the 50k cap' => [true, 100000, 50000, 100000];
     }
 
     public function testRejectsAnEmptyResultWindow(): void
@@ -950,7 +949,7 @@ class ProductStreamUpdaterTest extends TestCase
     private static function firstPageCriteria(Criteria $criteria): Criteria
     {
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
-        $criteria->setLimit(500);
+        $criteria->setLimit(50000);
         $criteria->addSorting(new FieldSorting('autoIncrement', FieldSorting::ASCENDING));
         $criteria->setFilter('increment', new RangeFilter('autoIncrement', [RangeFilter::GTE => 0]));
         $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);

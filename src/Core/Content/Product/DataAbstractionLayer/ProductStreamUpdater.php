@@ -41,6 +41,8 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 {
     public const INDEXER_NAME = 'product_stream_mapping.indexer';
 
+    private const SEARCH_PAGE_SIZE = 50000;
+
     private readonly int $searchPageSize;
 
     /**
@@ -61,7 +63,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         ?ParameterBagInterface $parameterBag = null,
         private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
-        $maxResultWindow = $this->indexingBatchSize;
+        $maxResultWindow = self::SEARCH_PAGE_SIZE;
         if ($parameterBag?->has('elasticsearch.enabled') && $parameterBag->get('elasticsearch.enabled')) {
             $maxResultWindow = (int) $parameterBag->get('elasticsearch.index_settings.max_result_window');
         }
@@ -70,7 +72,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
             throw ProductException::invalidStreamResultWindow($maxResultWindow);
         }
 
-        $this->searchPageSize = min($this->indexingBatchSize, $maxResultWindow);
+        $this->searchPageSize = min(self::SEARCH_PAGE_SIZE, $maxResultWindow);
     }
 
     public function getName(): string

@@ -84,4 +84,9 @@ blocks
           sw_settings_rule_detail_assignments_entity_listing_view_action  [scope: column, entity, item] [private]
       sw_settings_rule_detail_assignments_toolbar  [scope: entity] [private]
         sw_settings_rule_detail_assignments_add_button  [scope: entity] [private]
+
+position-ids
+  sw-settings-rule-detail-assignments-entity  card  host=mt-card  block=sw_settings_rule_detail_assignments_entity_cards  [public]
+  sw-settings-rule-detail-assignments-entity__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_detail_assignments_entity_cards  [public]
+  sw-settings-rule-detail-assignments-entity__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_detail_assignments_entity_cards  [public]
 ```

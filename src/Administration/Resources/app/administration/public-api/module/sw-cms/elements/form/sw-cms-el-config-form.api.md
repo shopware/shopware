@@ -52,4 +52,9 @@ blocks
 
 crossings
   v-if  sw_cms_el_form_config_content -> sw_cms_el_form_config_options  [until v6.8.0] [private]
+
+position-ids
+  sw-cms-element-config-form  tabs  host=sw-tabs>mt-tabs  block=sw_cms_el_config_form  [until v6.8.0] [public]
+  sw-cms-element-config-form  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_el_config_form  [until v6.8.0] [public]
+  sw-cms-element-config-form  tabs  host=mt-tabs  block=sw_cms_el_config_form_mt_tabs  [from v6.8.0] [public]
 ```

@@ -107,7 +107,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
         if ($event->getFromPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED) {
             $this->stockStorage->alter(
                 array_map(
-                    fn (array $item) => $this->changeset($item['id'], $item['product_id'], 0, (int) $item['quantity']),
+                    fn (array $item): StockAlteration => $this->changeset($item['id'], $item['product_id'], 0, (int) $item['quantity']),
                     $this->fetchOrderLineItemsForOrder($event->getEntityId())
                 ),
                 $event->getContext()
@@ -119,7 +119,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
         if ($event->getToPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED) {
             $this->stockStorage->alter(
                 array_map(
-                    fn (array $item) => $this->changeset($item['id'], $item['product_id'], (int) $item['quantity'], 0),
+                    fn (array $item): StockAlteration => $this->changeset($item['id'], $item['product_id'], (int) $item['quantity'], 0),
                     $this->fetchOrderLineItemsForOrder($event->getEntityId())
                 ),
                 $event->getContext()

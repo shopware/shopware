@@ -6,7 +6,7 @@
 import { config, mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import { createPinia, setActivePinia } from 'pinia';
-import { DOCUMENT_TYPES } from '../../service/documentV2.service';
+import DocumentV2Service, { DOCUMENT_TYPES } from '../../service/documentV2.service';
 import { allowDeprecation } from 'test/_helper_/deprecations';
 import DocumentApiService from 'src/core/service/api/document.api.service';
 
@@ -262,6 +262,7 @@ async function createWrapper(props = defaultProps, routeName = 'sw.order.detail.
                     getAvailableDocumentTypes: () => Promise.resolve({}),
                     getErrorTranslation: () => null,
                     getDocumentTypeLabel: (technicalName, label) => label?.['en-GB'] ?? `${technicalName}--type-snippet`,
+                    getDocumentFamily: (technicalName) => new DocumentV2Service().getDocumentFamily(technicalName),
                 },
                 numberRangeService: {
                     reserve: () => Promise.resolve({ number: '1000' }),
@@ -1541,6 +1542,65 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             }),
         ).toBe('Invoice');
     });
+
+    it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK']).each([
+        [DOCUMENT_TYPES.ZUGFERD_INVOICE, DOCUMENT_TYPES.INVOICE],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE, DOCUMENT_TYPES.INVOICE],
+        [DOCUMENT_TYPES.ZUGFERD_CREDIT_NOTE, DOCUMENT_TYPES.CREDIT_NOTE],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CREDIT_NOTE, DOCUMENT_TYPES.CREDIT_NOTE],
+        [DOCUMENT_TYPES.ZUGFERD_CANCELLATION_INVOICE, DOCUMENT_TYPES.CANCELLATION_INVOICE],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CANCELLATION_INVOICE, DOCUMENT_TYPES.CANCELLATION_INVOICE],
+        [DOCUMENT_TYPES.INVOICE, DOCUMENT_TYPES.INVOICE],
+        [DOCUMENT_TYPES.DELIVERY_NOTE, DOCUMENT_TYPES.DELIVERY_NOTE],
+    ])('should label a %s document by its family %s', async (typeName, family) => {
+        wrapper = await createWrapper(defaultProps, 'sw.order.detail.documents');
+
+        await wrapper.setData({
+            documents: getCollection('document', [{ ...documentFixture, typeName }]),
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--typeName').text()).toBe(`${family}--type-snippet`);
+    });
+
+    // The attach view has no formats column, so the document type is all that tells ZUGFeRD documents apart.
+    it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK'])(
+        'should label a legacy ZUGFeRD document by its own type in the attach view',
+        async () => {
+            wrapper = await createWrapper({ ...defaultProps, attachView: true });
+
+            await wrapper.setData({
+                documents: getCollection('document', [
+                    { ...documentFixture, typeName: DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE },
+                ]),
+            });
+            await flushPromises();
+
+            expect(wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--typeName').text()).toBe(
+                `${DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE}--type-snippet`,
+            );
+        },
+    );
+
+    // Legacy document generation remains supported while DOCUMENT_GENERATION_REWORK is toggleable.
+    // Its formats column shows a plain and a ZUGFeRD embedded invoice alike as PDF.
+    it.deprecated('DOCUMENT_GENERATION_REWORK')(
+        'should label a legacy ZUGFeRD document by its own type with document generation v1',
+        async () => {
+            wrapper = await createWrapper(defaultProps, 'sw.order.detail.documents');
+
+            await wrapper.setData({
+                documents: getCollection('document', [
+                    { ...documentFixture, typeName: DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE },
+                ]),
+            });
+            await flushPromises();
+
+            expect(wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--documentType-name').text()).toBe(
+                `${DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE}--type-snippet`,
+            );
+        },
+    );
 
     it('should exclude app-provided document types from documentTypeCriteria', async () => {
         global.activeAclRoles = [];

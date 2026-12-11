@@ -153,6 +153,57 @@ Usages with custom `icon` slot content, markup in the default slot, conditional 
 Check the `TODO Codemod` comment the rule adds above each converted usage.
 It names removed props and bound values that no longer fall back to the module icon or description.
 
+## `sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` removed
+
+The deprecated radio components were removed.
+Use the Meteor radio group instead:
+
+```html
+<!-- Before -->
+<sw-radio-field
+    v-model:value="shippingMode"
+    label="Shipping"
+    description="Applies to new orders"
+    :options="shippingModes"
+/>
+
+<!-- After -->
+<mt-radio-group-root
+    v-model="shippingMode"
+    label="Shipping"
+    hint="Applies to new orders"
+>
+    <mt-radio-group-list>
+        <mt-radio-group-item
+            v-for="(option, index) in shippingModes"
+            :id="`my-plugin-shipping-mode-${index}`"
+            :key="index"
+            :value="option.value"
+            :label="option.name"
+        />
+    </mt-radio-group-list>
+</mt-radio-group-root>
+```
+
+Each item needs an `id` that is unique on the page.
+Options with a description become `mt-radio-group-card-item`s with a `description` prop.
+Options with custom content, which `sw-radio-field` rendered from its `custom-field-*` slots, become `mt-radio-group-custom-item`s, which render their default slot as the option.
+`bordered` and `block` have no equivalent, and overrides of the `sw_radio_field*` and `sw_radio_panel*` Twig blocks no longer apply.
+
+`sw-boolean-radio-group` becomes a root with two items whose values are `true` and `false`.
+Each `sw-radio-panel` becomes an `mt-radio-group-card-item`, and the panels that share a `v-model` become one root.
+The `radio` type of `sw-form-field-renderer` and `sw-order-saveable-field` was removed, render the radio group yourself.
+
+The `sw-deprecation-rules/no-sw-radio-field-usage` ESLint rule of the Administration extension tooling converts most `sw-radio-field` usages automatically:
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --fix
+```
+
+Bordered fields get `mt-radio-group-card-item`s, all others `mt-radio-group-item`s.
+Usages with slot content, dynamic bindings or a bound `bordered` are only reported and have to be migrated manually.
+Check the `TODO Codemod` comment the rule adds above each converted usage.
+
 ## Legacy document components removed
 
 The legacy document services and components in the Administration were removed:

@@ -116,6 +116,15 @@ export const CODEMODS: Codemod[] = [
         scope: 'template',
     },
     {
+        id: 'mt-radio-group',
+        title: 'sw-radio-field → mt-radio-group-root',
+        target: '6.7',
+        optIn: false,
+        kind: 'eslint',
+        rule: 'sw-deprecation-rules/no-sw-radio-field-usage',
+        scope: 'template',
+    },
+    {
         id: 'mt-components-6.8',
         title: 'sw-skeleton-bar & co. → mt-*',
         target: '6.8',

@@ -258,6 +258,7 @@ export function shopwareAdminExtension(options = {}) {
                 'sw-deprecation-rules/no-deprecated-component-usage': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-sw-empty-state-usage': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-sw-loader-usage': templateDeprecationSeverity,
+                'sw-deprecation-rules/no-sw-radio-field-usage': templateDeprecationSeverity,
             },
         },
         // typescript-eslint types `.vue` SFCs only partially — without the Vue

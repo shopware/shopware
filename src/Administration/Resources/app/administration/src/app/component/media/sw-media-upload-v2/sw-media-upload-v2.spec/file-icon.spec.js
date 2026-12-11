@@ -356,6 +356,31 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
     });
 
+    it.each([
+        ['a fragment', 'https://example.com/photo.jpg#preview'],
+        ['a slash in the query', 'https://example.com/photo.jpg?cache=/revision'],
+        ['a dot in the query', 'https://example.com/photo.jpg?download=report.pdf'],
+        ['a query and a fragment', 'https://example.com/photo.jpg?cache=/revision#preview'],
+    ])('should keep the image preview for an image url with %s passed as source', async (_description, href) => {
+        const source = new URL(href);
+        const wrapper = await createWrapper({ source });
+
+        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(true);
+        expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
+        expect(source.href).toBe(href);
+    });
+
+    it('should name the file icon of a document url without its query and fragment', async () => {
+        const wrapper = await createWrapper({
+            source: new URL('https://example.com/manual.pdf?cache=/revision#page=2'),
+        });
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+        expect(preview.find('.mt-file-icon').attributes('aria-label')).toBe('manual.pdf');
+    });
+
     /** @characterization */
     it('should show the file icon with its format for a document url passed as source', async () => {
         const wrapper = await createWrapper({

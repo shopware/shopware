@@ -252,6 +252,26 @@ class FilterOnlyAssociationTest extends TestCase
         static::assertSame([$this->ids->get('empty')], array_values(static::getContainer()->get('product.repository')->searchIds($criteria, $context)->getIds()));
     }
 
+    public function testChildrenFiltersUseTheParentReferenceVersion(): void
+    {
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'parent'))->price(10)->build(),
+            (new ProductBuilder($this->ids, 'child'))->parent('parent')->build(),
+            (new ProductBuilder($this->ids, 'standalone'))->price(10)->build(),
+        ], $context);
+        $criteria = new Criteria($this->ids->getList(['parent', 'standalone']));
+        $criteria->addFilter(new EqualsFilter('children.id', $this->ids->get('child')));
+
+        static::assertFalse($this->buildQuery(clone $criteria, $context)->hasState(EntityDefinitionQueryHelper::HAS_TO_MANY_JOIN));
+        static::assertSame([$this->ids->get('parent')], array_values(static::getContainer()->get('product.repository')->searchIds($criteria, $context)->getIds()));
+
+        $criteria->resetFilters();
+        $criteria->addFilter(new EqualsFilter('children.id', null));
+        static::assertFalse($this->buildQuery(clone $criteria, $context)->hasState(EntityDefinitionQueryHelper::HAS_TO_MANY_JOIN));
+        static::assertSame([$this->ids->get('standalone')], array_values(static::getContainer()->get('product.repository')->searchIds($criteria, $context)->getIds()));
+    }
+
     public function testAbsenceIgnoresAssociationsInAnotherProductVersion(): void
     {
         $context = Context::createDefaultContext();
@@ -282,6 +302,35 @@ class FilterOnlyAssociationTest extends TestCase
         static::assertSame([], $repository->searchIds($criteria, $context)->getIds());
         $criteria->addFilter(new EqualsFilter('visibilities.salesChannelId', TestDefaults::SALES_CHANNEL));
         static::assertSame([$this->ids->get('versioned')], array_values($repository->searchIds($criteria, $context->createWithVersionId($versionId))->getIds()));
+    }
+
+    public function testDraftSearchKeepsTheLiveParentFallback(): void
+    {
+        $context = Context::createDefaultContext();
+        $repository = static::getContainer()->get('product.repository');
+        $repository->create([
+            (new ProductBuilder($this->ids, 'parent'))->price(10)->tag('allowed')->build(),
+            (new ProductBuilder($this->ids, 'child'))->parent('parent')->build(),
+        ], $context);
+        $versionId = $repository->createVersion($this->ids->get('child'), $context);
+        $criteria = new Criteria([$this->ids->get('child')]);
+        $criteria->addFilter(new EqualsFilter('parent.tags.id', $this->ids->get('allowed')));
+
+        static::assertSame([$this->ids->get('child')], array_values($repository->searchIds($criteria, $context->createWithVersionId($versionId))->getIds()));
+    }
+
+    public function testReverseInheritedProductsUseTheirInheritedManufacturer(): void
+    {
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'parent'))->price(10)->manufacturer('manufacturer')->build(),
+            (new ProductBuilder($this->ids, 'child'))->parent('parent')->build(),
+        ], $context);
+        $context->setConsiderInheritance(true);
+        $criteria = new Criteria([$this->ids->get('manufacturer')]);
+        $criteria->addFilter(new EqualsFilter('products.id', $this->ids->get('child')));
+
+        static::assertSame([$this->ids->get('manufacturer')], array_values(static::getContainer()->get('product_manufacturer.repository')->searchIds($criteria, $context)->getIds()));
     }
 
     public function testAssociationSortingGroupingAndScoringKeepTheirJoin(): void

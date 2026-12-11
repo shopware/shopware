@@ -4,7 +4,9 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ReverseInherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -150,16 +152,7 @@ class JoinGroupBuilder
                 continue;
             }
 
-            if ($filter instanceof EqualsAnyFilter && \in_array(null, $filter->getValue(), true)) {
-                $path = $this->findToManyPath($filter, $definition);
-                if ($path !== null) {
-                    $paths[] = $path;
-                }
-
-                continue;
-            }
-
-            if (!$filter instanceof EqualsFilter || $filter->getValue() !== null) {
+            if (!$filter instanceof SingleFieldFilter) {
                 continue;
             }
 
@@ -169,6 +162,26 @@ class JoinGroupBuilder
             }
 
             $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($definition, $filter->getField(), false);
+            // Inherited to-one ancestors need the regular resolver's source and reference expressions.
+            foreach ($fields as $ancestor) {
+                if ($ancestor instanceof OneToManyAssociationField || $ancestor instanceof ManyToManyAssociationField) {
+                    break;
+                }
+                if ($ancestor instanceof AssociationField && ($ancestor->is(Inherited::class) || $ancestor->is(ReverseInherited::class))) {
+                    $paths[] = $path;
+                }
+            }
+
+            if ($filter instanceof EqualsAnyFilter && \in_array(null, $filter->getValue(), true)) {
+                $paths[] = $path;
+
+                continue;
+            }
+
+            if (!$filter instanceof EqualsFilter || $filter->getValue() !== null) {
+                continue;
+            }
+
             $field = array_pop($fields);
             \assert($field !== null);
             $association = array_pop($fields);

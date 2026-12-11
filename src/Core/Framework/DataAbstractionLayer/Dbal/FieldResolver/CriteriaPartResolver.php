@@ -150,7 +150,7 @@ class CriteriaPartResolver
                 '#root#' => self::escape($definition->getEntityName()),
                 '#source_column#' => $this->getSourceColumn($field, $context),
                 '#alias#' => self::escape($alias),
-                '#reference_column#' => self::escape($field->getReferenceField()),
+                '#reference_column#' => $this->getReferenceColumn($context, $field),
             ];
 
             $query->andWhere(str_replace(
@@ -312,17 +312,14 @@ class CriteriaPartResolver
         return $resolver->join($context);
     }
 
-    private function getReferenceColumn(Context $context, ManyToManyAssociationField $field): string
+    private function getReferenceColumn(Context $context, ManyToManyAssociationField|OneToManyAssociationField $field): string
     {
-        if (!$field->is(ReverseInherited::class)) {
+        $reverseInherited = $field->getFlag(ReverseInherited::class);
+        if ($reverseInherited === null || !$context->considerInheritance()) {
             return self::escape($field->getReferenceField());
         }
 
-        if (!$context->considerInheritance()) {
-            return self::escape($field->getReferenceField());
-        }
-
-        return self::escape($field->getFlag(ReverseInherited::class)->getReversedPropertyName());
+        return self::escape($reverseInherited->getReversedPropertyName());
     }
 
     private function buildMappingVersionWhere(EntityDefinition $definition, AssociationField $field): string
@@ -339,7 +336,7 @@ class CriteriaPartResolver
         return ' AND #alias#.`version_id` = #mapping#.' . $versionField;
     }
 
-    private function buildVersionWhere(EntityDefinition $definition, AssociationField $field): string
+    private function buildVersionWhere(EntityDefinition $definition, OneToManyAssociationField $field): string
     {
         if (!$definition->isVersionAware()) {
             return '';
@@ -348,9 +345,18 @@ class CriteriaPartResolver
             return '';
         }
 
-        $versionField = '`' . $definition->getEntityName() . '_version_id`';
+        $reference = $field->getReferenceDefinition();
+        $versionField = $definition->getEntityName() . '_version_id';
+        if ($reference->getFields()->getByStorageName($versionField)) {
+            return ' AND #root#.`version_id` = #alias#.' . self::escape($versionField);
+        }
 
-        return ' AND #root#.`version_id` = #alias#.' . $versionField;
+        $versionField = substr($field->getReferenceField(), 0, -3) . '_version_id';
+        if ($reference->getFields()->getByStorageName($versionField)) {
+            return ' AND #root#.`version_id` = #alias#.' . self::escape($versionField);
+        }
+
+        return ' AND #root#.`version_id` = #alias#.`version_id`';
     }
 
     private static function escape(string $string): string

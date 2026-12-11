@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Checkout\Customer\Subscriber;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Defaults;
@@ -95,7 +96,7 @@ class CustomerTokenSubscriberTest extends TestCase
 
         $newToken = null;
 
-        $context->method('assign')->willReturnCallback(static function ($array) use ($context, &$newToken) {
+        $context->method('assign')->willReturnCallback(static function ($array) use ($context, &$newToken): Stub {
             $newToken = $array['token'];
 
             return $context;

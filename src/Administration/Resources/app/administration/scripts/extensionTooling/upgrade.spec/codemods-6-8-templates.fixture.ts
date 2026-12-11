@@ -9,7 +9,7 @@
 
 /** The extension files, relative to the `src` folder of the fixture plugin, grouped by the registry id of their codemod. */
 export const TEMPLATE_CODEMOD_FIXTURE: Record<string, string[]> = {
-    // mt-components-6.8
+    // mt-components-6.8 and mt-loader
     'component/acme-sync-status/acme-sync-status.html.twig': [
         '{% block acme_sync_status %}',
         '<div class="acme-sync-status">',

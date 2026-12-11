@@ -440,7 +440,7 @@ class EntityDefinitionQueryHelper
         } elseif ($definition->isVersionAware()) {
             $versionIdField = array_filter(
                 $definition->getPrimaryKeys()->getElements(),
-                static fn ($f) => $f instanceof VersionField || $f instanceof ReferenceVersionField
+                static fn (Field $f): bool => $f instanceof VersionField || $f instanceof ReferenceVersionField
             );
 
             if (!$versionIdField) {
@@ -551,15 +551,15 @@ class EntityDefinitionQueryHelper
         }
 
         $fields = $translationDefinition->getFields()->filter(
-            static fn (Field $field) => $field instanceof StorageAware
+            static fn (Field $field): bool => $field instanceof StorageAware
                 && $definition->getFields()->get($field->getPropertyName()) instanceof TranslatedField,
         );
         if ($partial !== []) {
-            $fields = $fields->filter(static fn (Field $field) => isset($partial[$field->getPropertyName()]));
+            $fields = $fields->filter(static fn (Field $field): bool => isset($partial[$field->getPropertyName()]));
         }
         if ($excludedFields !== []) {
             // honor Criteria::excludeFields() for translated columns (e.g. product description)
-            $fields = $fields->filter(static fn (Field $field) => !\in_array($field->getPropertyName(), $excludedFields, true));
+            $fields = $fields->filter(static fn (Field $field): bool => !\in_array($field->getPropertyName(), $excludedFields, true));
         }
 
         $translationChain = self::buildTranslationChain(
@@ -641,8 +641,15 @@ class EntityDefinitionQueryHelper
         return $field;
     }
 
+    public static function getTranslationRoot(string $root, Context $context): string
+    {
+        $languageIndex = \count($context->getLanguageIdChain()) - 1;
+
+        return $root . '.translation' . ($languageIndex > 0 ? '.override_' . $languageIndex : '');
+    }
+
     /**
-     * @return list<string>
+     * @return non-empty-list<string>
      */
     public static function buildTranslationChain(string $root, Context $context, bool $includeParent): array
     {
@@ -679,7 +686,7 @@ class EntityDefinitionQueryHelper
         if (!\is_array($primaryKeys[0]) || \count($primaryKeys[0]) === 1) {
             $primaryKeyField = $definition->getPrimaryKeys()->first();
             if ($primaryKeyField instanceof IdField || $primaryKeyField instanceof FkField) {
-                $primaryKeys = array_map(static function ($id) {
+                $primaryKeys = array_map(static function ($id): string {
                     if (\is_array($id)) {
                         $shiftedId = array_shift($id);
                         \assert(\is_string($shiftedId));
@@ -869,7 +876,7 @@ class EntityDefinitionQueryHelper
         Context $context,
         string $original
     ): string {
-        if ($field->is(Projected::class)) {
+        if ($field->is(Projected::class) && !$field->is(ApiCriteriaAware::class)) {
             throw DataAbstractionLayerException::cannotBuildAccessor($original, $root);
         }
 

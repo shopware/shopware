@@ -457,7 +457,7 @@ class MeterTest extends TestCase
             'description' => 'test',
             'unit' => 'unit',
         ]);
-        $transportCall = static::callback(static function (Metric $inputMetric) use ($metric) {
+        $transportCall = static::callback(static function (Metric $inputMetric) use ($metric): bool {
             self::assertEquals($metric, $inputMetric);
 
             return true;
@@ -479,7 +479,7 @@ class MeterTest extends TestCase
     {
         $processor = static::createStub(MetricLabelProcessor::class);
         $processor->method('process')->willReturnCallback(
-            static fn (MetricConfig $config, array $labels) => $labels,
+            static fn (MetricConfig $config, array $labels): array => $labels,
         );
 
         return $processor;

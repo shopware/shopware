@@ -97,7 +97,7 @@ class StorefrontMediaUploaderTest extends TestCase
         $ids = [$ids];
 
         static::getContainer()->get('media.repository')->delete(
-            array_map(static fn (string $id) => ['id' => $id], $ids),
+            array_map(static fn (string $id): array => ['id' => $id], $ids),
             Context::createDefaultContext()
         );
     }

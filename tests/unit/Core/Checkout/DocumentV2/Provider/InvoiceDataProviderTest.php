@@ -8,10 +8,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Customer\Validation\VatIdPatternProvider;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
@@ -21,7 +24,12 @@ use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Provider\InvoiceDataProvider;
+use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\InvoiceRenderData;
 use Shopware\Core\Checkout\DocumentV2\Struct\ProviderInput;
+use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
+use Shopware\Core\Checkout\DocumentV2\Template\View\AllowanceChargeView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\LineItemView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxBreakdownView;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\DocumentV2\Type\InvoiceDocumentType;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
@@ -37,6 +45,7 @@ use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryCollection;
@@ -47,9 +56,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * @internal
@@ -125,12 +132,8 @@ class InvoiceDataProviderTest extends TestCase
         array $config,
         OrderEntity $order,
         bool $expectedIntraCommunityDelivery,
-        int $vatViolationCount = 0,
     ): void {
-        $provider = $this->createProvider(
-            $config,
-            $this->createValidatorWithViolations($vatViolationCount)
-        );
+        $provider = $this->createProvider($config);
 
         $request = new DocumentGenerationRequest(
             $order->getId(),
@@ -318,6 +321,19 @@ class InvoiceDataProviderTest extends TestCase
             'expectedIntraCommunityDelivery' => false,
         ];
 
+        foreach ([CartPrice::TAX_STATE_NET, CartPrice::TAX_STATE_GROSS] as $taxStatus) {
+            yield $taxStatus . ' orders do not carry the exemption note' => [
+                'config' => $flag,
+                'order' => self::createOrder(
+                    accountType: $business,
+                    country: $validEuCountryNoPatternCheck,
+                    vatIds: ['NL123456789B01'],
+                    taxStatus: $taxStatus,
+                ),
+                'expectedIntraCommunityDelivery' => false,
+            ];
+        }
+
         yield 'intra false - flag set, customer is not business' => [
             'config' => $flag,
             'order' => self::createOrder(),
@@ -363,13 +379,23 @@ class InvoiceDataProviderTest extends TestCase
             'expectedIntraCommunityDelivery' => false,
         ];
 
-        yield 'intra true - country has checkVatIdPattern disabled, validator skipped' => [
+        yield 'intra true - country has checkVatIdPattern disabled' => [
+            'config' => $flag,
+            'order' => self::createOrder(
+                accountType: $business,
+                country: $validEuCountryNoPatternCheck,
+                vatIds: ['NL123456789B01'],
+            ),
+            'expectedIntraCommunityDelivery' => true,
+        ];
+
+        yield 'intra false - unchecked VAT format still requires a stored VAT ID' => [
             'config' => $flag,
             'order' => self::createOrder(
                 accountType: $business,
                 country: $validEuCountryNoPatternCheck,
             ),
-            'expectedIntraCommunityDelivery' => true,
+            'expectedIntraCommunityDelivery' => false,
         ];
 
         yield 'intra false - all preconditions met but customer has no vatIds' => [
@@ -381,17 +407,6 @@ class InvoiceDataProviderTest extends TestCase
             'expectedIntraCommunityDelivery' => false,
         ];
 
-        yield 'intra false - vatIds present but validator finds violations' => [
-            'config' => $flag,
-            'order' => self::createOrder(
-                accountType: $business,
-                country: $validEuCountry,
-                vatIds: ['INVALID']
-            ),
-            'expectedIntraCommunityDelivery' => false,
-            'vatViolationCount' => 1,
-        ];
-
         yield 'intra true - all preconditions met and vatId validates cleanly' => [
             'config' => $flag,
             'order' => self::createOrder(
@@ -400,8 +415,168 @@ class InvoiceDataProviderTest extends TestCase
                 vatIds: ['DE123456789']
             ),
             'expectedIntraCommunityDelivery' => true,
-            'vatViolationCount' => 0,
         ];
+    }
+
+    public function testAVatIdOfAnotherEuMemberStateStillCarriesTheIntraCommunityNote(): void
+    {
+        static::assertTrue($this->resolveIntraCommunityDelivery(['NL123456789B01']));
+    }
+
+    public function testADomesticDeliveryDropsTheIntraCommunityNote(): void
+    {
+        static::assertFalse($this->resolveIntraCommunityDelivery(['NL123456789B01'], 'DE'));
+    }
+
+    public function testAVatIdOfNoEuMemberStateDropsTheIntraCommunityNote(): void
+    {
+        static::assertFalse($this->resolveIntraCommunityDelivery(['CHE116281838']));
+    }
+
+    public function testASingleVatIdOfNoMemberStateDropsTheIntraCommunityNoteForTheWholeList(): void
+    {
+        static::assertFalse($this->resolveIntraCommunityDelivery(['NL123456789B01', 'INVALID']));
+    }
+
+    public function testASellerVatIdDropsTheIntraCommunityNoteWithoutPatternValidation(): void
+    {
+        static::assertFalse($this->resolveIntraCommunityDelivery(['DE123456789'], checkVatIdPattern: false));
+    }
+
+    public function testAForeignVatIdKeepsTheIntraCommunityNoteWithoutPatternValidation(): void
+    {
+        static::assertTrue($this->resolveIntraCommunityDelivery(['NL123456789B01'], checkVatIdPattern: false));
+    }
+
+    public function testAnIntraCommunitySupplyGivesEveryPositionCategoryKAndNamesTheBuyerAndTheDeliveryAddress(): void
+    {
+        $data = $this->provideIntraCommunitySupplyData(['vatId' => 'DE123456789']);
+
+        $categories = static fn (array $views): array => array_map(static fn (LineItemView|AllowanceChargeView|TaxBreakdownView $view): TaxCategory => $view->taxCategory, $views);
+        static::assertSame([TaxCategory::INTRA_COMMUNITY_SUPPLY], $categories($data->lineItems));
+        static::assertSame([TaxCategory::INTRA_COMMUNITY_SUPPLY], $categories($data->allowanceCharges));
+        static::assertSame([TaxCategory::INTRA_COMMUNITY_SUPPLY], $categories($data->taxBreakdown));
+        static::assertSame('FR12345678901', $data->buyer->vatId);
+        static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $data->taxExemption?->taxCategory);
+        static::assertSame('75001', $data->taxExemption->deliveryAddress?->getZipcode());
+    }
+
+    public function testWithoutTheVatIdSettingAnIntraCommunitySupplyKeepsTheRateBasedCategory(): void
+    {
+        $data = $this->provideIntraCommunitySupplyData([]);
+
+        static::assertSame(TaxCategory::ZERO_RATED, $data->lineItems[0]->taxCategory);
+        static::assertSame(TaxCategory::ZERO_RATED, $data->allowanceCharges[0]->taxCategory);
+        static::assertSame(TaxCategory::ZERO_RATED, $data->taxBreakdown[0]->taxCategory);
+        static::assertNull($data->buyer->vatId);
+        static::assertNull($data->taxExemption);
+    }
+
+    public function testReverseChargeGivesEveryPositionCategoryAEAndNamesTheBuyerWithoutADeliveryAddress(): void
+    {
+        $data = $this->provideReverseChargeData(['vatId' => 'DE123456789']);
+
+        $categories = static fn (array $views): array => array_map(static fn (LineItemView|AllowanceChargeView|TaxBreakdownView $view): TaxCategory => $view->taxCategory, $views);
+        static::assertSame([TaxCategory::REVERSE_CHARGE], $categories($data->lineItems));
+        static::assertSame([TaxCategory::REVERSE_CHARGE], $categories($data->allowanceCharges));
+        static::assertSame([TaxCategory::REVERSE_CHARGE], $categories($data->taxBreakdown));
+        static::assertSame('NL123456789B01', $data->buyer->vatId);
+        static::assertSame(TaxCategory::REVERSE_CHARGE, $data->taxExemption?->taxCategory);
+        static::assertNull($data->taxExemption->deliveryAddress);
+    }
+
+    public function testWithoutTheVatIdSettingReverseChargeKeepsTheRateBasedCategory(): void
+    {
+        $data = $this->provideReverseChargeData([]);
+
+        static::assertSame(TaxCategory::ZERO_RATED, $data->lineItems[0]->taxCategory);
+        static::assertNull($data->buyer->vatId);
+        static::assertNull($data->taxExemption);
+    }
+
+    #[DataProvider('labelSettingProvider')]
+    public function testTheReverseChargeNoteFollowsTheIntraCommunityDeliveryLabel(bool $displayAdditionalNoteDelivery): void
+    {
+        $data = $this->provideReverseChargeData(['displayAdditionalNoteDelivery' => $displayAdditionalNoteDelivery]);
+
+        static::assertSame($displayAdditionalNoteDelivery, $data->reverseCharge);
+        static::assertFalse($data->intraCommunityDelivery);
+    }
+
+    public static function labelSettingProvider(): \Generator
+    {
+        yield 'label on' => [true];
+        yield 'label off' => [false];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function provideReverseChargeData(array $config): InvoiceRenderData
+    {
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getDocumentNotes')->willReturn([
+            'intraCommunityDelivery' => false,
+            'reverseCharge' => (bool) ($config['displayAdditionalNoteDelivery'] ?? false),
+        ]);
+        $resolver->method('getReverseChargeVatId')->willReturn('NL123456789B01');
+
+        return $this->provideTaxFreeData($config, $resolver);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function provideIntraCommunitySupplyData(array $config): InvoiceRenderData
+    {
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getDocumentNotes')->willReturn(['intraCommunityDelivery' => false, 'reverseCharge' => false]);
+        $resolver->method('getIntraCommunityDelivery')->willReturnCallback(static function (OrderEntity $order): IntraCommunityDelivery {
+            $shippingAddress = $order->getPrimaryOrderDelivery()?->getShippingOrderAddress();
+            static::assertNotNull($shippingAddress);
+
+            return new IntraCommunityDelivery($shippingAddress, 'FR12345678901');
+        });
+
+        return $this->provideTaxFreeData($config, $resolver);
+    }
+
+    /**
+     * A tax-free product line of 100.00 to a French business customer, delivered to Paris
+     *
+     * @param array<string, mixed> $config
+     */
+    private function provideTaxFreeData(array $config, IntraCommunityTaxResolver $resolver): InvoiceRenderData
+    {
+        $order = self::createOrder(
+            accountType: CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            country: self::createCountry(companyTaxEnabled: true, isEu: true, iso: 'FR'),
+            vatIds: ['FR12345678901'],
+        );
+        $shippingAddress = $order->getPrimaryOrderDelivery()?->getShippingOrderAddress();
+        static::assertNotNull($shippingAddress);
+        $shippingAddress->setZipcode('75001');
+
+        $product = new OrderLineItemEntity();
+        $product->setUniqueIdentifier(Uuid::randomHex());
+        $product->setType(LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $product->setIdentifier('widget');
+        $product->setLabel('Widget');
+        $product->setPosition(1);
+        $product->setQuantity(1);
+        $product->setPrice(new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        $order->setLineItems(new OrderLineItemCollection([$product]));
+
+        return $this->createProvider($config, $resolver)->provideRenderingData(
+            new ProviderInput($order, new DocumentGenerationRequest(
+                $order->getId(),
+                DocumentType::INVOICE,
+                [DocumentFormat::ZUGFERD_XML],
+                '12345',
+                documentDate: '2026-05-05T12:00:00+00:00',
+            )),
+            Context::createDefaultContext()
+        );
     }
 
     /**
@@ -409,7 +584,7 @@ class InvoiceDataProviderTest extends TestCase
      */
     private function createProvider(
         array $config = [],
-        ?ValidatorInterface $validator = null
+        ?IntraCommunityTaxResolver $intraCommunityTaxResolver = null
     ): InvoiceDataProvider {
         $companyCountry = new CountryEntity();
         $companyCountry->setUniqueIdentifier(self::COMPANY_COUNTRY_ID);
@@ -444,8 +619,83 @@ class InvoiceDataProviderTest extends TestCase
         return new InvoiceDataProvider(
             $configLoader,
             $documentTypeRegistry,
-            $validator ?? static::createStub(ValidatorInterface::class),
+            $intraCommunityTaxResolver ?? new IntraCommunityTaxResolver(
+                static::createStub(VatIdPatternProvider::class),
+                static::createStub(SystemConfigService::class),
+                new ExtensionDispatcher(new EventDispatcher()),
+                StaticEntityRepository::of(OrderLineItemCollection::class, [new OrderLineItemCollection()]),
+            ),
         );
+    }
+
+    /**
+     * @param list<string> $vatIds
+     */
+    private function resolveIntraCommunityDelivery(array $vatIds, ?string $deliveryCountryIso = null, bool $checkVatIdPattern = true): bool
+    {
+        // Delivered to Belgium unless another member state is given
+        $country = self::createCountry(companyTaxEnabled: true, isEu: true, checkVatIdPattern: $checkVatIdPattern, iso: $deliveryCountryIso);
+        $country->setVatIdPattern('BE\\d{10}');
+
+        $order = self::createOrder(
+            accountType: CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            country: $country,
+            vatIds: $vatIds,
+        );
+
+        $provider = $this->createProvider(
+            ['displayAdditionalNoteDelivery' => true],
+            $this->createIntraCommunityTaxResolver()
+        );
+
+        return $provider->provideRenderingData(
+            new ProviderInput($order, new DocumentGenerationRequest(
+                $order->getId(),
+                DocumentType::INVOICE,
+                [DocumentFormat::PDF],
+                '12345',
+                documentDate: '2026-05-05T12:00:00+00:00',
+            )),
+            Context::createDefaultContext()
+        )->intraCommunityDelivery;
+    }
+
+    /**
+     * The shop supplies from Germany, so a Dutch VAT ID is only accepted on a Belgian delivery through
+     * the intra-community fallback.
+     */
+    private function createIntraCommunityTaxResolver(): IntraCommunityTaxResolver
+    {
+        $sellerCountryId = Uuid::randomHex();
+
+        $euCountries = new CountryCollection([
+            $this->createPatternCountry($sellerCountryId, 'DE', 'DE\\d{9}'),
+            $this->createPatternCountry(Uuid::randomHex(), 'NL', 'NL\\d{9}B\\d{2}'),
+        ]);
+
+        $repository = new StaticEntityRepository([$euCountries], new CountryDefinition());
+
+        $systemConfigService = static::createStub(SystemConfigService::class);
+        $systemConfigService->method('getString')->willReturn($sellerCountryId);
+
+        return new IntraCommunityTaxResolver(
+            new VatIdPatternProvider($repository),
+            $systemConfigService,
+            new ExtensionDispatcher(new EventDispatcher()),
+            StaticEntityRepository::of(OrderLineItemCollection::class, [new OrderLineItemCollection()]),
+        );
+    }
+
+    private function createPatternCountry(string $id, string $iso, string $vatIdPattern): CountryEntity
+    {
+        $country = new CountryEntity();
+        $country->setId($id);
+        $country->setIso($iso);
+        $country->setVatIdPattern($vatIdPattern);
+        $country->setIsEu(true);
+        $country->setCheckVatIdPattern(true);
+
+        return $country;
     }
 
     /**
@@ -472,28 +722,6 @@ class InvoiceDataProviderTest extends TestCase
         return $entity;
     }
 
-    private function createValidatorWithViolations(int $count): ValidatorInterface
-    {
-        $violations = [];
-
-        for ($i = 0; $i < $count; ++$i) {
-            $violations[] = new ConstraintViolation(
-                'invalid vat id',
-                null,
-                [],
-                null,
-                null,
-                null
-            );
-        }
-
-        $validator = static::createStub(ValidatorInterface::class);
-        $validator->method('validate')
-            ->willReturn(new ConstraintViolationList($violations));
-
-        return $validator;
-    }
-
     /**
      * @param list<string>|null $vatIds
      */
@@ -504,6 +732,7 @@ class InvoiceDataProviderTest extends TestCase
         bool $deliveryWithoutCountry = false,
         ?\DateTimeInterface $shippingDateLatest = null,
         bool $skipPrimaryDelivery = false,
+        string $taxStatus = CartPrice::TAX_STATE_FREE,
     ): OrderEntity {
         $order = new OrderEntity();
         $order->setId(Uuid::randomHex());
@@ -512,7 +741,8 @@ class InvoiceDataProviderTest extends TestCase
         $billingAddressId = Uuid::randomHex();
         $order->setBillingAddressId($billingAddressId);
         $order->setLineItems(new OrderLineItemCollection());
-        $order->setPrice(new CartPrice(0.0, 0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_NET));
+        $order->setPrice(new CartPrice(0.0, 0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection(), $taxStatus));
+        $order->setTaxStatus($taxStatus);
         $order->setAmountTotal(0.0);
         $order->setAmountNet(0.0);
 
@@ -524,6 +754,7 @@ class InvoiceDataProviderTest extends TestCase
         $billingCountry = new CountryEntity();
         $billingCountry->setUniqueIdentifier(Uuid::randomHex());
         $billingCountry->setIso('DE');
+        $billingCountry->setIsEu(true);
 
         $billingAddress = new OrderAddressEntity();
         $billingAddress->setUniqueIdentifier($billingAddressId);
@@ -581,9 +812,11 @@ class InvoiceDataProviderTest extends TestCase
         bool $companyTaxEnabled,
         bool $isEu,
         bool $checkVatIdPattern = true,
+        ?string $iso = null,
     ): CountryEntity {
         $country = new CountryEntity();
         $country->setId(Uuid::randomHex());
+        $country->setIso($iso);
         $country->setIsEu($isEu);
         $country->setCheckVatIdPattern($checkVatIdPattern);
         $country->setCompanyTax(new TaxFreeConfig(enabled: $companyTaxEnabled));

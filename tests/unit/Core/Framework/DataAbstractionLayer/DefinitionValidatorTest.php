@@ -365,6 +365,11 @@ class DefinitionValidatorTest extends TestCase
         });
     }
 
+    public function testSalesChannelPriceBlobIsNotReportedAsUnmapped(): void
+    {
+        static::assertSame([], $this->getUnmappedColumnViolations('product', 'cheapest_price_blob'));
+    }
+
     /**
      * @deprecated tag:v6.8.0 - should be removed when FEATURE_GATED_IGNORE_FIELDS is cleared
      *
@@ -378,6 +383,29 @@ class DefinitionValidatorTest extends TestCase
         yield 'customer address shipping customer' => ['customer_address.defaultShippingAddressCustomer'];
         yield 'order billing address' => ['order.billingAddress'];
         yield 'order address billing order' => ['order_address.billingAddressOrder'];
+    }
+
+    public function testTableWithoutDefinitionIsReported(): void
+    {
+        $violations = $this->createValidatorWithTablesWithoutDefinition([])->validate();
+
+        static::assertSame(
+            [
+                'Table "custom_log" has no configured definition',
+                'Table "custom_sync_state" has no configured definition',
+            ],
+            $violations[DefinitionInstanceRegistry::class] ?? []
+        );
+    }
+
+    public function testConfiguredIgnoredTablesAreNotReported(): void
+    {
+        $violations = $this->createValidatorWithTablesWithoutDefinition(['custom_log'])->validate();
+
+        static::assertSame(
+            ['Table "custom_sync_state" has no configured definition'],
+            $violations[DefinitionInstanceRegistry::class] ?? []
+        );
     }
 
     public function testForeignKeyViolationIsAttributedToOwningDefinition(): void
@@ -408,7 +436,7 @@ class DefinitionValidatorTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getDefinitions')->willReturn([]);
         $registry->method('getByEntityName')->willReturnCallback(
-            fn (string $name) => match ($name) {
+            fn (string $name): object => match ($name) {
                 'child' => $owningDefinition,
                 default => throw new DefinitionNotFoundException($name),
             }
@@ -917,6 +945,27 @@ class DefinitionValidatorTest extends TestCase
         $registry->method('getByClassOrEntityName')->willReturn($definition);
 
         return new NonSkippingDefinitionValidatorStub($registry, $connection);
+    }
+
+    /**
+     * @param list<string> $ignoredTables
+     */
+    private function createValidatorWithTablesWithoutDefinition(array $ignoredTables): DefinitionValidator
+    {
+        $schemaManager = static::createStub(AbstractSchemaManager::class);
+        $schemaManager->method('introspectSchema')->willReturn(new Schema([
+            $this->createTable('custom_log', ['id'], ['id']),
+            $this->createTable('custom_sync_state', ['id'], ['id']),
+        ]));
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('createSchemaManager')->willReturn($schemaManager);
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getDefinitions')->willReturn([]);
+        $registry->method('getByEntityName')->willThrowException(new DefinitionNotFoundException('custom_log'));
+
+        return new DefinitionValidator($registry, $connection, $ignoredTables);
     }
 
     /**

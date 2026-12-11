@@ -6,16 +6,27 @@
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagState, FlagStates } from '../model/flag-states';
-import type { ComponentUnit, GlobalUnit, RegisteredUnit, Model } from '../model/model';
+import type { ComponentUnit, FolderKind, GlobalUnit, RegisteredUnit, Model } from '../model/model';
 import type { SourceLine } from '../model/source-line';
 import { withInheritedMembers } from './facts/member-facts';
 import { factsOf } from './facts/unit-facts';
-import type { UnitFacts } from './facts/unit-facts';
-import { classUse, componentUse, globalUse, serviceUse, storeUse } from './plugin-use';
+import type { FactSource, OwnFacts } from './facts/unit-facts';
+import {
+    aclFolderUse,
+    classUse,
+    componentUse,
+    directiveFolderUse,
+    filterFolderUse,
+    globalUse,
+    moduleUse,
+    serviceUse,
+    snippetFolderUse,
+    storeUse,
+} from './plugin-use';
 import type { PluginUse } from './plugin-use';
 
 /** @private */
-export type UnitKind = 'component' | 'service' | 'store' | 'global' | 'class';
+export type UnitKind = 'component' | 'service' | 'store' | 'global' | 'module' | FolderKind | 'class';
 
 /**
  * What a kind says about one of its units. `parent` is the id of the unit it inherits its elements from, which
@@ -31,7 +42,7 @@ interface UnitOfKind {
     states: FlagStates;
     markers: Marker[];
     at?: SourceLine;
-    facts: Record<FlagState, UnitFacts>;
+    facts: Record<FlagState, OwnFacts>;
 }
 
 /**
@@ -46,9 +57,9 @@ export interface CheckedUnit extends UnitOfKind {
 
 /**
  * What a unit of the kind is to plugin code. Plugins use an `api` unit, and `reportedAsWhole` says whether one that
- * only one commit has, or that became private, is a finding. Only the components that both commits register are
- * compared so far. A `grouping` unit is no API of its own and only reports a change that at least two units below
- * it share.
+ * only one commit has, or that became private, is a finding. A component or a folder that comes or goes
+ * is none so far, only what it holds under a name that all units share. A `grouping` unit is no API of its own
+ * and only reports a change that at least two units below it share.
  */
 type UnitRole = { is: 'api'; reportedAsWhole: boolean } | { is: 'grouping' };
 
@@ -78,18 +89,26 @@ function components(model: Model): UnitOfKind[] {
     }));
 }
 
-/** A unit that a script declares brings its own comment and line. `parent` is the id of its parent. */
-function scriptUnit(unit: RegisteredUnit, parent: string | null = null): UnitOfKind {
+/** A unit without a parent, and without a comment and a line unless `own` gives them. */
+function unitOfKind(
+    unit: FactSource & Pick<UnitOfKind, 'name' | 'visibility' | 'states'>,
+    own: Partial<Pick<UnitOfKind, 'parent' | 'markers' | 'at'>> = {},
+): UnitOfKind {
     return {
         name: unit.name,
-        parent,
+        parent: null,
         heldBy: null,
         visibility: unit.visibility,
         states: unit.states,
-        markers: unit.markers,
-        at: unit.at,
+        markers: [],
         facts: factsOf(unit),
+        ...own,
     };
+}
+
+/** A unit that a script declares brings its own comment and line. `parent` is the id of its parent. */
+function scriptUnit(unit: RegisteredUnit, parent: string | null = null): UnitOfKind {
+    return unitOfKind(unit, { parent, markers: unit.markers, at: unit.at });
 }
 
 function serviceClasses(model: Model): UnitOfKind[] {
@@ -102,6 +121,15 @@ function serviceClasses(model: Model): UnitOfKind[] {
         markers: [],
         facts: factsOf(unit),
     }));
+}
+
+/** Plugin code uses what a folder holds without the folder, so a folder that comes or goes is no finding. */
+function folderKind(kind: FolderKind, use: UnitKindDefinition['use']): UnitKindDefinition {
+    return {
+        units: ({ folders }) => folders[kind].map((unit) => unitOfKind(unit)),
+        use,
+        role: { is: 'api', reportedAsWhole: false },
+    };
 }
 
 /**
@@ -127,8 +155,24 @@ export const UNIT_KINDS: Record<UnitKind, UnitKindDefinition> = {
         use: globalUse,
         role: { is: 'api', reportedAsWhole: true },
     },
+    module: {
+        units: ({ modules }) => modules.map((unit) => scriptUnit(unit)),
+        use: moduleUse,
+        role: { is: 'api', reportedAsWhole: true },
+    },
+    snippets: folderKind('snippets', snippetFolderUse),
+    filters: folderKind('filters', filterFolderUse),
+    directives: folderKind('directives', directiveFolderUse),
+    acl: folderKind('acl', aclFolderUse),
     class: { units: serviceClasses, use: classUse, role: { is: 'grouping' } },
 };
+
+/**
+ * @private
+ *
+ * The units of a commit by their ids.
+ */
+export type Units = ReadonlyMap<string, CheckedUnit>;
 
 /**
  * @private

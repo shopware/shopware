@@ -237,7 +237,7 @@ class UserRecoveryServiceTest extends TestCase
         ], new UserRecoveryDefinition());
 
         $salesChannelRepository = new StaticEntityRepository([
-            static function (Criteria $criteria, Context $context) use ($salesChannelEntity) {
+            static function (Criteria $criteria, Context $context) use ($salesChannelEntity): SalesChannelCollection {
                 static::assertCount(1, $criteria->getFilters());
                 static::assertEquals([
                     new NotEqualsFilter('typeId', Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON),
@@ -397,7 +397,7 @@ class UserRecoveryServiceTest extends TestCase
         $dispatcher = static::createStub(EventDispatcherInterface::class);
         $dispatcher
             ->method('dispatch')
-            ->willReturnCallback(function (UserRecoveryRequestEvent $event) use (&$recoveryUrl) {
+            ->willReturnCallback(function (UserRecoveryRequestEvent $event) use (&$recoveryUrl): UserRecoveryRequestEvent {
                 $recoveryUrl = $event->getResetUrl();
 
                 return $event;

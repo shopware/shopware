@@ -286,7 +286,7 @@ class PropertyFilterHandlerTest extends TestCase
         $context = Generator::generateSalesChannelContext(languageInfo: $languageInfo);
 
         $groupRepository = new StaticEntityRepository([
-            static function (Criteria $criteria) {
+            static function (Criteria $criteria): PropertyGroupCollection {
                 static::assertContains('color', $criteria->getIds());
                 static::assertContains('size', $criteria->getIds());
 
@@ -307,7 +307,7 @@ class PropertyFilterHandlerTest extends TestCase
         ], new PropertyGroupDefinition());
 
         $repository = new StaticEntityRepository([
-            static function (Criteria $criteria) {
+            static function (Criteria $criteria): PropertyGroupOptionCollection {
                 static::assertContains('red', $criteria->getIds());
                 static::assertContains('green', $criteria->getIds());
                 static::assertContains('xl', $criteria->getIds());
@@ -410,7 +410,7 @@ class PropertyFilterHandlerTest extends TestCase
         $context = Generator::generateSalesChannelContext();
 
         $groupRepository = StaticEntityRepository::of(PropertyGroupCollection::class, [
-            static fn (Criteria $criteria) => new PropertyGroupCollection([
+            static fn (Criteria $criteria): PropertyGroupCollection => new PropertyGroupCollection([
                 (new PropertyGroupEntity())->assign([
                     'id' => 'material',
                     'sortingType' => PropertyGroupDefinition::SORTING_TYPE_POSITION,
@@ -420,7 +420,7 @@ class PropertyFilterHandlerTest extends TestCase
         ], new PropertyGroupDefinition());
 
         $repository = StaticEntityRepository::of(PropertyGroupOptionCollection::class, [
-            static function (Criteria $criteria) {
+            static function (Criteria $criteria): PropertyGroupOptionCollection {
                 static::assertContains('linen', $criteria->getIds());
                 static::assertContains('silk', $criteria->getIds());
 

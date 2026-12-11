@@ -13,6 +13,7 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleError;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
@@ -179,7 +180,7 @@ class NoReflectionOnNonPublicMethodsRule implements Rule
     private function resolveConstantStrings(Type $type): array
     {
         return array_map(
-            static fn ($constantString): string => $constantString->getValue(),
+            static fn (ConstantStringType $constantString): string => $constantString->getValue(),
             $type->getConstantStrings(),
         );
     }

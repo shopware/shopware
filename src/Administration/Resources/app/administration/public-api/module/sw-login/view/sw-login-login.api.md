@@ -41,11 +41,13 @@ methods
   _reloadPage(): any  [private]
   createdComponent(): Promise<any>  [private]
   doSsoForwarding(): any  [private]
+  focusPasswordField(): any  [private]
   forwardLogin(): Promise<any>  [private]
   handleLoginError(response: unknown): any  [private]
   handleLoginSuccess(): Promise<any>  [private]
   loginUserWithPassword(): Promise<any>  [private]
   showLoginErrorFromResponse(response: unknown): any  [private]
+  showLogoutReason(): void  [private]
 
 blocks
   sw_login_login  [private]
@@ -59,4 +61,7 @@ blocks
     sw_login_login_submit  [after v-if] [private]
       sw_login_login_submit_button  [private]
     sw_login_login_user_field  [private]
+
+refs
+  swLoginLoginPasswordField  -> mt-password-field  block=sw_login_login_password_field  [private]
 ```

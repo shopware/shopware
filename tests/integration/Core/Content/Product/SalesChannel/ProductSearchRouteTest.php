@@ -1089,7 +1089,7 @@ class ProductSearchRouteTest extends TestCase
         $connection = static::getContainer()->get(Connection::class);
 
         $parentNameConfigIds = array_map(
-            'strval',
+            strval(...),
             $connection->fetchFirstColumn(
                 'SELECT LOWER(HEX(id)) FROM product_search_config_field WHERE field = :field',
                 ['field' => 'parent.name']

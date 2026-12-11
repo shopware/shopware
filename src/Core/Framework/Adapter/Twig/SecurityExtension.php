@@ -59,7 +59,7 @@ class SecurityExtension extends AbstractExtension
         }
 
         if (\is_array($function)) {
-            $function = implode('::', \array_map('\strval', $function));
+            $function = implode('::', \array_map(\strval(...), $function));
             \assert(\is_callable($function));
         }
 
@@ -91,7 +91,7 @@ class SecurityExtension extends AbstractExtension
         }
 
         if (\is_array($function)) {
-            $function = implode('::', \array_map('\strval', $function));
+            $function = implode('::', \array_map(\strval(...), $function));
         }
 
         if (\is_string($function) && !\in_array($function, $this->allowedPHPFunctions, true)) {
@@ -132,7 +132,7 @@ class SecurityExtension extends AbstractExtension
         }
 
         if (\is_array($arrow)) {
-            $arrow = implode('::', \array_map('\strval', $arrow));
+            $arrow = implode('::', \array_map(\strval(...), $arrow));
         }
 
         if (\is_string($arrow) && !\in_array($arrow, $this->allowedPHPFunctions, true)) {
@@ -163,7 +163,7 @@ class SecurityExtension extends AbstractExtension
         }
 
         if (\is_array($arrow)) {
-            $arrow = implode('::', \array_map('\strval', $arrow));
+            $arrow = implode('::', \array_map(\strval(...), $arrow));
         }
 
         if (\is_string($arrow) && !\in_array($arrow, $this->allowedPHPFunctions, true)) {
@@ -194,7 +194,7 @@ class SecurityExtension extends AbstractExtension
         }
 
         if (\is_array($arrow)) {
-            $arrow = implode('::', \array_map('\strval', $arrow));
+            $arrow = implode('::', \array_map(\strval(...), $arrow));
         }
 
         if (\is_string($arrow) && !\in_array($arrow, $this->allowedPHPFunctions, true)) {
@@ -230,7 +230,7 @@ class SecurityExtension extends AbstractExtension
         }
 
         if (\is_array($callback)) {
-            $callback = implode('::', \array_map('\strval', $callback));
+            $callback = implode('::', \array_map(\strval(...), $callback));
         }
 
         if (\is_string($callback) && !\in_array($callback, $this->allowedPHPFunctions, true)) {

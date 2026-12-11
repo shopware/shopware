@@ -167,7 +167,7 @@ final class MigrationIndexerSafeguard
         $versionDirs = array_values(array_filter(array_map(
             fn (string $v): string => $this->migrationBaseDir . '/' . $v,
             $this->enforcedVersions
-        ), 'is_dir'));
+        ), is_dir(...)));
         if ($versionDirs === []) {
             return;
         }
@@ -320,7 +320,7 @@ final class MigrationIndexerSafeguard
             return null;
         }
 
-        return array_values(array_unique(array_map('strtolower', $m[1])));
+        return array_values(array_unique(array_map(strtolower(...), $m[1])));
     }
 
     /**
@@ -338,6 +338,6 @@ final class MigrationIndexerSafeguard
             return null;
         }
 
-        return array_values(array_unique(array_map('strtolower', $m[1])));
+        return array_values(array_unique(array_map(strtolower(...), $m[1])));
     }
 }

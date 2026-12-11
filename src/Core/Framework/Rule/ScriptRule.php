@@ -88,6 +88,9 @@ class ScriptRule extends Rule
         }
     }
 
+    /**
+     * @return array<string, list<Constraint>>
+     */
     public function getConstraints(): array
     {
         return $this->constraints;

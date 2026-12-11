@@ -11,9 +11,12 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
@@ -46,15 +49,15 @@ class OrderLineItemEntity extends Entity
 
     protected ?string $description = null;
 
-    protected bool $good;
+    protected bool $good = true;
 
-    protected bool $removable;
+    protected bool $removable = true;
 
     protected ?string $coverId = null;
 
-    protected bool $stackable;
+    protected bool $stackable = true;
 
-    protected int $position;
+    protected int $position = 1;
 
     protected ?CalculatedPrice $price = null;
 
@@ -89,9 +92,9 @@ class OrderLineItemEntity extends Entity
     /**
      * @deprecated tag:v6.8.0 - Will be removed without replacement. Use payload.productType instead.
      *
-     * @var array<int, string>
+     * @var array<int, string>|null
      */
-    protected array $states = [];
+    protected ?array $states = [];
 
     protected ?OrderLineItemDownloadCollection $downloads = null;
 
@@ -99,9 +102,9 @@ class OrderLineItemEntity extends Entity
 
     protected string $orderVersionId;
 
-    protected string $productVersionId;
+    protected ?string $productVersionId = null;
 
-    protected string $parentVersionId;
+    protected ?string $parentVersionId = null;
 
     public function getOrderId(): string
     {
@@ -294,6 +297,7 @@ class OrderLineItemEntity extends Entity
         return $this->parentId;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'parentId', newType: '?string')]
     public function setParentId(string $parentId): void
     {
         $this->parentId = $parentId;
@@ -431,7 +435,7 @@ class OrderLineItemEntity extends Entity
             Feature::deprecatedMethodMessage(self::class, 'getStates', 'v6.8.0.0', 'getPayloadValue(\'productType\')')
         );
 
-        return $this->states;
+        return $this->states ?? [];
     }
 
     /**
@@ -469,21 +473,27 @@ class OrderLineItemEntity extends Entity
         $this->orderVersionId = $orderVersionId;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getProductVersionId(): string
     {
-        return $this->productVersionId;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->productVersionId ?? Defaults::LIVE_VERSION;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'productVersionId', newType: '?string')]
     public function setProductVersionId(string $productVersionId): void
     {
         $this->productVersionId = $productVersionId;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getParentVersionId(): string
     {
-        return $this->parentVersionId;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->parentVersionId ?? Defaults::LIVE_VERSION;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'parentVersionId', newType: '?string')]
     public function setParentVersionId(string $parentVersionId): void
     {
         $this->parentVersionId = $parentVersionId;

@@ -43,4 +43,15 @@ blocks
         sw_landing_page_detail_base_seo_form_meta_description
         sw_landing_page_detail_base_seo_form_meta_title
         sw_landing_page_detail_base_seo_form_url
+
+position-ids
+  sw-landing-page-detail-attribute-sets  card  host=mt-card  block=sw_landing_page_detail_base_attribute_sets
+  sw-landing-page-detail-attribute-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_attribute_sets
+  sw-landing-page-detail-attribute-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_attribute_sets
+  sw-landing-page-detail-base  card  host=mt-card  block=sw_landing_page_detail_base_information
+  sw-landing-page-detail-base__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_information
+  sw-landing-page-detail-base__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_information
+  sw-landing-page-detail-seo  card  host=mt-card  block=sw_landing_page_detail_base_seo
+  sw-landing-page-detail-seo__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_seo
+  sw-landing-page-detail-seo__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_seo
 ```

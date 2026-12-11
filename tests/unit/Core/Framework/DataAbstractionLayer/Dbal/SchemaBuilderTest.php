@@ -8,6 +8,7 @@ use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\OrderStates;
+use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceField;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\SchemaBuilder;
@@ -29,7 +30,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateIntervalField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\EmailField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -68,11 +68,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\VariantListingConfigField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionDataPayloadField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Version\VersionDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\DataAbstractionLayer\NumberRangeField;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\_fixtures\NonStorageAwareField;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -92,9 +94,11 @@ class SchemaBuilderTest extends TestCase
                 TestAssociationDefinition::class,
                 TestEntityWithAllPossibleFieldsDefinition::class,
                 TestEntityWithForeignKeysDefinition::class,
+                TestMappingDefinition::class,
                 ProductDefinition::class,
                 VersionDefinition::class,
                 TestAssociationWithMissingReferenceVersionDefinition::class,
+                TestEntityWithUnmappedFieldSubclassDefinition::class,
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
@@ -121,6 +125,26 @@ class SchemaBuilderTest extends TestCase
         static::assertCount(1, $pks);
         $firstPk = $pks[0];
         static::assertSame('id', $firstPk->toString());
+    }
+
+    public function testCheapestPricesUseBinaryStorage(): void
+    {
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'cheapest_price_test';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([new CheapestPriceField('cheapest_price_blob', 'cheapestPrice')]);
+            }
+        };
+        $definition->compile($this->registry);
+
+        $table = (new SchemaBuilder())->buildSchemaOfDefinition($definition);
+
+        static::assertSame(Types::BLOB, $table->getColumn('cheapest_price_blob')->getTypeName());
     }
 
     public function testCreateTableSqlUsesShopwareCollation(): void
@@ -357,6 +381,28 @@ class SchemaBuilderTest extends TestCase
         static::assertEquals([UnqualifiedName::unquoted('id'), UnqualifiedName::unquoted('version_id')], $productFk->getReferencedColumnNames());
     }
 
+    public function testMappingDefinitionForeignKeysCascadeOnDelete(): void
+    {
+        $definition = $this->registry->get(TestMappingDefinition::class);
+
+        $table = (new SchemaBuilder())->buildSchemaOfDefinition($definition);
+
+        $foreignKey = $table->getForeignKey('fk__test_mapping__association_id');
+
+        static::assertSame('CASCADE', $foreignKey->getOnUpdateAction()->value);
+        static::assertSame('CASCADE', $foreignKey->getOnDeleteAction()->value);
+    }
+
+    public function testUnregisteredFieldSubclassUsesClosestMappedType(): void
+    {
+        $definition = $this->registry->get(TestEntityWithUnmappedFieldSubclassDefinition::class);
+
+        $table = (new SchemaBuilder())->buildSchemaOfDefinition($definition);
+
+        static::assertSame(Types::JSON, $table->getColumn('plugin_price')->getTypeName());
+        static::assertSame(Types::TEXT, $table->getColumn('plugin_text')->getTypeName());
+    }
+
     public function testDefinitionMissingReferenceVersionField(): void
     {
         $definition = $this->registry->get(TestAssociationWithMissingReferenceVersionDefinition::class);
@@ -366,6 +412,40 @@ class SchemaBuilderTest extends TestCase
         $this->expectExceptionObject(DataAbstractionLayerException::versionFieldNotFound('product'));
         $schemaBuilder->buildSchemaOfDefinition($definition);
     }
+}
+
+/**
+ * @internal
+ */
+class TestEntityWithUnmappedFieldSubclassDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'test_entity_with_unmapped_field_subclass';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            new PluginPriceField('plugin_price', 'pluginPrice'),
+            new PluginTextField('plugin_text', 'pluginText'),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class PluginPriceField extends JsonField
+{
+}
+
+/**
+ * @internal
+ */
+class PluginTextField extends LongTextField
+{
 }
 
 /**
@@ -389,18 +469,6 @@ class TestEntityWithSkippedFieldsDefinition extends EntityDefinition
             new TranslatedField('translated'),
             new NonStorageAwareField('nonStorageAware'),
         ]);
-    }
-}
-
-/**
- * @internal
- */
-class NonStorageAwareField extends Field
-{
-    protected function getSerializerClass(): string
-    {
-        /** @phpstan-ignore return.type (for test purpose) */
-        return '';
     }
 }
 
@@ -492,6 +560,25 @@ class TestEntityWithForeignKeysDefinition extends EntityDefinition
             new OneToManyAssociationField('children', self::class, 'parent_id'),
             new ManyToManyAssociationField('manyToMany', self::class, TestAssociationDefinition::class, 'test_entity_with_foreign_keys_id', 'test_association_id'),
             new OneToOneAssociationField('oneToOne', 'id', 'test_entity_with_foreign_keys_id', self::class, true),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class TestMappingDefinition extends MappingEntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'test_mapping';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new FkField('association_id', 'associationId', TestAssociationDefinition::class))->addFlags(new PrimaryKey(), new Required()),
+            new ManyToOneAssociationField('association', 'association_id', TestAssociationDefinition::class, 'id'),
         ]);
     }
 }

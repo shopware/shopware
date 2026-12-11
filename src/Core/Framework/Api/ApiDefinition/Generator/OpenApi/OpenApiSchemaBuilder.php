@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,6 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @phpstan-type OpenApiDocument array{openapi: string, info: array<string, mixed>, servers: list<array{url: string}>, paths: array<string, array<string, mixed>>, components: array<string, array<array-key, mixed>>, security: list<array<string, list<string>>>, tags?: list<array<string, mixed>>}
  */
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class OpenApiSchemaBuilder
 {
     final public const OPENAPI_VERSION = '3.2.0';

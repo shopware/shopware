@@ -55,7 +55,7 @@ class NaturalSortingTest extends TestCase
         $data = [
             'id' => $groupId,
             'name' => 'Content',
-            'options' => array_map(static fn ($name) => ['name' => $name], $naturalOrder),
+            'options' => array_map(static fn (string $name): array => ['name' => $name], $naturalOrder),
         ];
 
         $context = Context::createDefaultContext();
@@ -74,7 +74,7 @@ class NaturalSortingTest extends TestCase
         static::assertCount(\count($naturalOrder), $options->getEntities());
 
         // extract names to compare them
-        $actual = $options->getEntities()->map(static fn (PropertyGroupOptionEntity $option) => $option->getName());
+        $actual = $options->getEntities()->map(static fn (PropertyGroupOptionEntity $option): ?string => $option->getName());
 
         static::assertSame($rawOrder, array_values($actual));
 
@@ -84,7 +84,7 @@ class NaturalSortingTest extends TestCase
         $criteria->addSorting(new FieldSorting('property_group_option.name', FieldSorting::ASCENDING, true));
 
         $options = $this->optionRepository->search($criteria, $context);
-        $actual = $options->getEntities()->map(static fn (PropertyGroupOptionEntity $option) => $option->getName());
+        $actual = $options->getEntities()->map(static fn (PropertyGroupOptionEntity $option): ?string => $option->getName());
 
         static::assertSame($naturalOrder, array_values($actual));
     }
@@ -108,7 +108,7 @@ class NaturalSortingTest extends TestCase
 
             $options = $this->optionRepository->search($criteria, $context);
 
-            static::assertSame($expected, array_values($options->getEntities()->map(static fn (PropertyGroupOptionEntity $option) => $option->getGroupId())));
+            static::assertSame($expected, array_values($options->getEntities()->map(static fn (PropertyGroupOptionEntity $option): string => $option->getGroupId())));
         }
     }
 

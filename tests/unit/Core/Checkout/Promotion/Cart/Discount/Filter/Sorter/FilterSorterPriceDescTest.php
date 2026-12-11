@@ -38,7 +38,7 @@ class FilterSorterPriceDescTest extends TestCase
 
         (new FilterSorterPriceDesc())->sort(new DiscountPackageCollection([$package]));
 
-        $ordered = $package->getMetaData()->fmap(static fn (LineItemQuantity $item) => $item->getLineItemId());
+        $ordered = $package->getMetaData()->fmap(static fn (LineItemQuantity $item): string => $item->getLineItemId());
 
         static::assertSame($expected, $ordered);
     }

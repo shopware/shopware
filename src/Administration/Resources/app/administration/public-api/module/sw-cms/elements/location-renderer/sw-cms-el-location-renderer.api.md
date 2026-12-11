@@ -35,4 +35,8 @@ methods
 
 blocks
   sw_cms_el_location_renderer  [private]
+
+notes
+  dynamic-data-set `${this.publishingKey}__${this.element.id}`  [private]
+  dynamic-data-set this.publishingKey  [private]
 ```

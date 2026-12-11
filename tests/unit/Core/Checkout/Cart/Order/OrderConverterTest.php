@@ -542,7 +542,7 @@ class OrderConverterTest extends TestCase
         static::assertSame('warehouse-1', $cart->getDeliveries()->first()?->getIdentifier());
         static::assertSame(
             ['identifier-of-order-transaction-cancelled-id', 'identifier-of-order-transaction-id', 'identifier-of-order-transaction-failed-id'],
-            array_values($cart->getTransactions()->map(static fn (Transaction $transaction) => $transaction->getIdentifier()))
+            array_values($cart->getTransactions()->map(static fn (Transaction $transaction): ?string => $transaction->getIdentifier()))
         );
     }
 
@@ -553,7 +553,7 @@ class OrderConverterTest extends TestCase
         static::assertSame('order-delivery-id', $cart->getDeliveries()->first()?->getIdentifier());
         static::assertSame(
             ['order-transaction-cancelled-id', 'order-transaction-id', 'order-transaction-failed-id'],
-            array_values($cart->getTransactions()->map(static fn (Transaction $transaction) => $transaction->getIdentifier()))
+            array_values($cart->getTransactions()->map(static fn (Transaction $transaction): ?string => $transaction->getIdentifier()))
         );
     }
 
@@ -576,11 +576,11 @@ class OrderConverterTest extends TestCase
 
         static::assertSame(
             [Delivery::DEFAULT_IDENTIFIER, 'repeating-order-delivery-id'],
-            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery) => $delivery->getIdentifier()))
+            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery): ?string => $delivery->getIdentifier()))
         );
         static::assertSame(
             [Transaction::DEFAULT_IDENTIFIER, 'order-transaction-id', 'order-transaction-failed-id'],
-            array_values($cart->getTransactions()->map(static fn (Transaction $transaction) => $transaction->getIdentifier()))
+            array_values($cart->getTransactions()->map(static fn (Transaction $transaction): ?string => $transaction->getIdentifier()))
         );
     }
 

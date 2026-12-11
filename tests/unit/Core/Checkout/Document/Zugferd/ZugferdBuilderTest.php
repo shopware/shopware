@@ -344,7 +344,7 @@ class ZugferdBuilderTest extends TestCase
             'taxNumber' => '0123456789',
             'vatId' => '012356789',
             'paymentDueDate' => '+30 day',
-        ], \array_filter($overrides, static fn ($key) => !str_starts_with($key, '_'), \ARRAY_FILTER_USE_KEY));
+        ], \array_filter($overrides, static fn ($key): bool => !str_starts_with($key, '_'), \ARRAY_FILTER_USE_KEY));
 
         $documentConfig = DocumentConfigurationFactory::createConfiguration($config);
         $documentConfig->setCompanyCountry($country);

@@ -355,6 +355,13 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Old Administration notifications are deleted
+
+The new scheduled task `notification.cleanup` deletes Administration notifications once a day when they are older than the system config value `core.notification.entryLifetimeSeconds`.
+The default is 30 days (`2592000`).
+Set it to `-1` to keep all notifications.
+A new index on `notification.created_at` keeps the cleanup cheap on large tables.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

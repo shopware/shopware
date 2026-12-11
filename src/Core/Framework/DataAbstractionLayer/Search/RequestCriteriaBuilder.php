@@ -210,7 +210,15 @@ class RequestCriteriaBuilder
         }
 
         if (isset($payload['grouping'])) {
-            foreach ($payload['grouping'] as $groupField) {
+            if (!\is_array($payload['grouping'])) {
+                throw DataAbstractionLayerException::expectedArrayWithType('grouping', \gettype($payload['grouping']));
+            }
+
+            foreach ($payload['grouping'] as $i => $groupField) {
+                if (!\is_string($groupField) || $groupField === '') {
+                    throw DataAbstractionLayerException::invalidGroupingQuery('The "grouping" parameter needs to be a list of field names', '/grouping/' . $i);
+                }
+
                 $criteria->addGroupField(new FieldGrouping($groupField));
             }
         }
@@ -468,6 +476,12 @@ class RequestCriteriaBuilder
         $limit = $criteria->getLimit() ?? 0;
 
         $offset = $limit * ($page - 1);
+        if (!\is_int($offset)) {
+            $searchRequestException->add(new InvalidPageQueryException($page), '/page');
+
+            return;
+        }
+
         $criteria->setOffset($offset);
     }
 
@@ -581,6 +595,10 @@ class RequestCriteriaBuilder
                 $criteria->addSorting(...$sorting);
 
                 return;
+            }
+
+            if (!\is_string($sort)) {
+                throw DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort');
             }
 
             $sorting = $this->parseSimpleSorting($definition, $sort);

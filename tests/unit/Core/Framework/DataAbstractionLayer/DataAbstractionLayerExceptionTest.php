@@ -107,6 +107,16 @@ class DataAbstractionLayerExceptionTest extends TestCase
         static::assertSame(DataAbstractionLayerException::INVALID_FILTER_QUERY, $e->getErrorCode());
     }
 
+    public function testInvalidGroupingQuery(): void
+    {
+        $e = DataAbstractionLayerException::invalidGroupingQuery('foo', 'baz');
+
+        static::assertSame('foo', $e->getMessage());
+        static::assertSame('baz', $e->getParameters()['path']);
+        static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
+        static::assertSame(DataAbstractionLayerException::INVALID_GROUPING_QUERY, $e->getErrorCode());
+    }
+
     public function testInvalidSortQuery(): void
     {
         $e = DataAbstractionLayerException::invalidSortQuery('foo', 'baz');

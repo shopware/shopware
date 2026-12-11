@@ -107,9 +107,9 @@ class McpToolErrorMapperTest extends TestCase
         $error = $this->mapper()->map($exception);
 
         static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
-        static::assertSame('/countryId', $error->pointer);
+        static::assertNull($error->pointer);
         static::assertSame(0, $error->recordIndex);
-        static::assertSame('record 0, /countryId: The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
+        static::assertSame('record 0: The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
         static::assertStringNotContainsString('SQLSTATE', $error->message);
     }
 
@@ -121,7 +121,7 @@ class McpToolErrorMapperTest extends TestCase
         $error = $this->mapper()->map($exception);
 
         static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
-        static::assertSame('record 0, /countryId: A referenced entity or version does not exist.', $error->message);
+        static::assertSame('record 0: A referenced entity or version does not exist.', $error->message);
     }
 
     #[DataProvider('databaseConstraints')]
@@ -142,15 +142,15 @@ class McpToolErrorMapperTest extends TestCase
         yield 'not null' => [
             new NotNullConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1048 Column \'product_number\' cannot be null', '23000', 1048), null),
             McpToolError::REQUIRED_FIELD_MISSING,
-            '/productNumber',
-            '/productNumber: A value is required.',
+            null,
+            'A value is required for the field "productNumber".',
         ];
 
         yield 'no default value' => [
             new NotNullConstraintViolationException(new PdoException('SQLSTATE[HY000]: General error: 1364 Field \'name\' doesn\'t have a default value', 'HY000', 1364), null),
             McpToolError::REQUIRED_FIELD_MISSING,
-            '/name',
-            '/name: A value is required.',
+            null,
+            'A value is required for the field "name".',
         ];
 
         yield 'not null without a column' => [
@@ -163,15 +163,15 @@ class McpToolErrorMapperTest extends TestCase
         yield 'unique key of MariaDB' => [
             new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'uniq.custom_field.name\'', '23000', 1062), null),
             McpToolError::DUPLICATE_VALUE,
-            '/name',
-            '/name: A record with the same value already exists.',
+            null,
+            'A record with the same value of the field "name" on "custom_field" already exists.',
         ];
 
         yield 'unique key of MySQL' => [
             new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'custom_field.uniq.custom_field.name\'', '23000', 1062), null),
             McpToolError::DUPLICATE_VALUE,
-            '/name',
-            '/name: A record with the same value already exists.',
+            null,
+            'A record with the same value of the field "name" on "custom_field" already exists.',
         ];
 
         yield 'unique key that names a column of no field' => [
@@ -222,6 +222,20 @@ class McpToolErrorMapperTest extends TestCase
             null,
             'A database constraint was violated.',
         ];
+    }
+
+    public function testADuplicateValueOfANestedRecordHasNoPointerIntoTheWrittenRecord(): void
+    {
+        // A custom field set written with a custom field whose name exists already: the pointer would be `/name`
+        // of the set, not `/customFields/0/name`, so the field is only named in the message.
+        $exception = new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'uniq.custom_field.name\'', '23000', 1062), null);
+
+        $error = $this->mapper()->map((new WriteException())->add($exception));
+
+        static::assertSame(McpToolError::DUPLICATE_VALUE, $error->code);
+        static::assertNull($error->pointer);
+        static::assertNull($error->recordIndex);
+        static::assertSame('A record with the same value of the field "name" on "custom_field" already exists.', $error->message);
     }
 
     #[DataProvider('databaseConstraintExceptions')]

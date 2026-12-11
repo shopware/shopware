@@ -15,10 +15,44 @@ runs:
       # timeout cannot stop the apt-get that Playwright runs through sudo, so it outlives a timed-out attempt and keeps holding the lock.
       run: echo 'DPkg::Lock::Timeout "300";' | sudo tee /etc/apt/apt.conf.d/99-dpkg-lock-timeout
 
+    - name: Read the Playwright version
+      id: version
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: echo "version=$(jq -er '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+
+    # Our runner image ships the system packages, so only the hosted runners download them.
+    - name: Restore the system packages Playwright downloads
+      if: runner.environment == 'github-hosted'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/playwright-apt
+        key: playwright-apt-${{ env.ImageOS }}-${{ steps.version.outputs.version }}-${{ env.ImageVersion }}
+        restore-keys: |
+          playwright-apt-${{ env.ImageOS }}-${{ steps.version.outputs.version }}-
+
+    - name: Hand the restored packages to apt
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p ~/.cache/playwright-apt
+        find ~/.cache/playwright-apt -name '*.deb' -exec sudo cp -t /var/cache/apt/archives {} +
+
     - name: Install Playwright Browsers
       uses: shopware/github-actions/npm-ci-retry@main
       with:
         working-directory: ${{ inputs.working-directory }}
-        # A stalled apt mirror hangs without failing, so the retry loop never fires; time each attempt out so it can retry (normal runtime is ~2 minutes).
+        # A stalled apt mirror hangs without failing, so the retry loop never fires; time each attempt out so it can retry (normal runtime is under a minute).
         # The dry run fails only when system packages are missing, so runners that have them (our runner image) skip apt and its mirrors.
         command: timeout 10m bash -c 'npx playwright install-deps --dry-run chromium > /dev/null || { sudo apt-get update --allow-releaseinfo-change && npx playwright install-deps chromium; } && npx playwright install chromium'
+
+    - name: Keep the downloaded packages for the next run
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: |
+        set -euo pipefail
+        rm -f ~/.cache/playwright-apt/*.deb
+        find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/playwright-apt {} +
+        echo "Kept $(find ~/.cache/playwright-apt -name '*.deb' | wc -l) packages for the next run"

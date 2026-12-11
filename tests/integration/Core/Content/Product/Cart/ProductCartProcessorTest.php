@@ -304,6 +304,55 @@ class ProductCartProcessorTest extends TestCase
         static::assertFalse($purchasePrices['linked']);
     }
 
+    public function testPayloadStoresThePackUnit(): void
+    {
+        $this->createProduct([
+            'translations' => [
+                Defaults::LANGUAGE_SYSTEM => ['name' => 'test', 'packUnit' => 'Set'],
+            ],
+        ]);
+
+        $lineItem = $this->getProductCart()->get($this->ids->get('product'));
+
+        static::assertInstanceOf(LineItem::class, $lineItem);
+        static::assertSame('Set', $lineItem->getPayloadValue('packUnit'));
+    }
+
+    public function testPayloadStoresThePackUnitOfTheParent(): void
+    {
+        $this->createProduct([
+            'translations' => [
+                Defaults::LANGUAGE_SYSTEM => ['name' => 'test', 'packUnit' => 'Set'],
+            ],
+        ]);
+
+        static::getContainer()->get('product.repository')->create([[
+            'id' => $this->ids->create('variant'),
+            'parentId' => $this->ids->get('product'),
+            'productNumber' => Uuid::randomHex(),
+            'stock' => 10,
+        ]], Context::createDefaultContext());
+
+        $context = $this->getContext();
+        $lineItem = static::getContainer()->get(ProductLineItemFactory::class)
+            ->create(['id' => $this->ids->get('variant'), 'referencedId' => $this->ids->get('variant')], $context);
+
+        $cart = $this->cartService->add($this->cartService->getCart($context->getToken(), $context), $lineItem, $context);
+
+        static::assertSame('Set', $cart->getLineItems()->get($this->ids->get('variant'))?->getPayloadValue('packUnit'));
+    }
+
+    public function testPayloadStoresNoPackUnitWhenTheProductHasNone(): void
+    {
+        $this->createProduct();
+
+        $lineItem = $this->getProductCart()->get($this->ids->get('product'));
+
+        static::assertInstanceOf(LineItem::class, $lineItem);
+        static::assertArrayHasKey('packUnit', $lineItem->getPayload());
+        static::assertNull($lineItem->getPayloadValue('packUnit'));
+    }
+
     #[DataProvider('variantUneceCodeProvider')]
     public function testPayloadStoresTheUnitDataOfTheVariantOrItsParent(bool $variantHasOwnUnit, string $expectedCode): void
     {

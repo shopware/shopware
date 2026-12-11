@@ -98,9 +98,7 @@ readonly class SymfonySystemConfigService
             unset($specific[$key]);
         }
 
-        $merged = array_replace_recursive($merged, $specific);
-
-        return $merged;
+        return array_replace_recursive($merged, $specific);
     }
 
     /**

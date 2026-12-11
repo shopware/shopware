@@ -456,6 +456,12 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### Values returned directly instead of through a temporary variable
+
+Methods and closures that assigned a value to a variable only to return it on the next line now return the value directly.
+The behavior, public method signatures and return values stay the same, so no changes are needed in extensions.
+The `SimplifyUselessVariableRector` rule is registered in `rector.php` to keep new code consistent.
+
 ## API
 
 ### App template priority requires a value when set explicitly

@@ -451,7 +451,7 @@ class SetOrderStateActionTest extends TestCase
      */
     public function generateOrderDeliveryPayload(array $payload = []): array
     {
-        $payload = array_merge(
+        return array_merge(
             [
                 'id' => $this->ids->create('delivery'),
                 'stateId' => static::getContainer()->get(InitialStateIdLoader::class)->get(OrderDeliveryStates::STATE_MACHINE),
@@ -471,8 +471,6 @@ class SetOrderStateActionTest extends TestCase
             ],
             $payload,
         );
-
-        return $payload;
     }
 
     /**

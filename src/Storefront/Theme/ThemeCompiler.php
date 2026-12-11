@@ -851,7 +851,7 @@ PHP_EOL;
         fwrite($tempStream, $compiled);
         rewind($tempStream);
 
-        $files = [
+        return [
             new CopyBatchInput(
                 $tempStream,
                 [
@@ -860,8 +860,6 @@ PHP_EOL;
                 $this->visibility
             ),
         ];
-
-        return $files;
     }
 
     /**

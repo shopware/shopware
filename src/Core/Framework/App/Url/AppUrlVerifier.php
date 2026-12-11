@@ -329,13 +329,11 @@ class AppUrlVerifier implements ResetInterface
     {
         $this->cache->deleteItem($cacheKey);
 
-        $result = $this->cache->get($cacheKey, function (ItemInterface $item): string {
+        return $this->cache->get($cacheKey, function (ItemInterface $item): string {
             $item->expiresAfter(60 * 2); // 2 minutes
 
             return bin2hex(random_bytes(16));
         });
-
-        return $result;
     }
 
     private function buildVerificationUrl(): string

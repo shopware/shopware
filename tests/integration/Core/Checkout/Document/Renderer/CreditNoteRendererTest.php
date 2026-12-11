@@ -825,13 +825,11 @@ class CreditNoteRendererTest extends TestCase
             $invoiceId
         );
 
-        $result = $this->creditNoteRenderer->render(
+        return $this->creditNoteRenderer->render(
             [$orderId => $operationCreditNote2],
             $this->context,
             new DocumentRendererConfig()
         );
-
-        return $result;
     }
 
     private function setDocumentOrderVersionId(string $documentId, string $orderVersionId): void

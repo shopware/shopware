@@ -93,7 +93,7 @@ class CustomerSerializerTest extends TestCase
      */
     private static function createData(array $overrides = []): array
     {
-        $data = array_merge([
+        return array_merge([
             'group' => [
                 'translations' => [
                     'DEFAULT' => [
@@ -109,8 +109,6 @@ class CustomerSerializerTest extends TestCase
                 ],
             ],
         ], $overrides);
-
-        return $data;
     }
 
     /**
@@ -120,7 +118,7 @@ class CustomerSerializerTest extends TestCase
      */
     private static function createExpected(array $overrides = []): array
     {
-        $data = array_merge([
+        return array_merge([
             'group' => [
                 'id' => 'groupId',
             ],
@@ -128,8 +126,6 @@ class CustomerSerializerTest extends TestCase
                 'id' => 'salesChannelId',
             ],
         ], $overrides);
-
-        return $data;
     }
 
     /**

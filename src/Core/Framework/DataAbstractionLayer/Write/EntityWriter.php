@@ -114,9 +114,7 @@ class EntityWriter implements EntityWriterInterface
 
         $result = $this->factory->addParentResults($result, $writes);
 
-        $result = $this->factory->addDeleteResults($result, $notFound, $deletes);
-
-        return $result;
+        return $this->factory->addDeleteResults($result, $notFound, $deletes);
     }
 
     public function upsert(EntityDefinition $definition, array $rawData, WriteContext $writeContext): array

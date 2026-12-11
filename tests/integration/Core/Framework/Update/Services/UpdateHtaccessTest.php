@@ -16,6 +16,8 @@ class UpdateHtaccessTest extends TestCase
 {
     private const INSTRUCTIONS = '# The directives (lines) between "# BEGIN Shopware" and "# END Shopware" are dynamically generated. Any changes to the directives between these markers will be overwritten.';
 
+    private const CURRENT = "BEFORE\n# BEGIN Shopware\nOLD\n# END Shopware\nAFTER";
+
     private Filesystem $filesystem;
 
     private string $directory;
@@ -78,5 +80,41 @@ class UpdateHtaccessTest extends TestCase
         (new UpdateHtaccess($htaccess))->update();
 
         static::assertStringEqualsFile($htaccess, $newHtaccess);
+    }
+
+    public function testAReadOnlyDistFileUpdatesTheBlock(): void
+    {
+        $htaccess = $this->directory . '/.htaccess';
+        $this->filesystem->dumpFile($htaccess, self::CURRENT);
+        $this->filesystem->dumpFile($htaccess . '.dist', "# BEGIN Shopware\nNEW\n# END Shopware");
+        $this->filesystem->chmod($htaccess . '.dist', 0444);
+
+        (new UpdateHtaccess($htaccess))->update();
+
+        static::assertStringEqualsFile($htaccess, "BEFORE\n# BEGIN Shopware\n" . self::INSTRUCTIONS . "\nNEW\n# END Shopware\nAFTER");
+    }
+
+    #[DataProvider('distFileWithoutBlockProvider')]
+    public function testADistFileWithoutBlockLeavesTheHtaccessUntouched(string $distHtaccess, int $distMode): void
+    {
+        $htaccess = $this->directory . '/.htaccess';
+        $this->filesystem->dumpFile($htaccess, self::CURRENT);
+        $this->filesystem->dumpFile($htaccess . '.dist', $distHtaccess);
+        $this->filesystem->chmod($htaccess . '.dist', $distMode);
+
+        (new UpdateHtaccess($htaccess))->update();
+
+        static::assertStringEqualsFile($htaccess, self::CURRENT);
+    }
+
+    /**
+     * @return \Generator<string, array{string, int}>
+     */
+    public static function distFileWithoutBlockProvider(): \Generator
+    {
+        yield 'the dist file cannot be read' => ["# BEGIN Shopware\nNEW\n# END Shopware", 0000];
+        yield 'the dist file has no markers' => ['NEW', 0644];
+        yield 'the dist file has an empty block' => ["# BEGIN Shopware\n# END Shopware", 0644];
+        yield 'the dist file is empty' => ['', 0644];
     }
 }

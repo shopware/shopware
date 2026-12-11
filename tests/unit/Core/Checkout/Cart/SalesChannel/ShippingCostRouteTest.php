@@ -156,7 +156,7 @@ class ShippingCostRouteTest extends TestCase
 
         $response = $context->withPermissions(
             [CheckoutPermissions::SKIP_CART_PERSISTENCE => false],
-            static fn (SalesChannelContext $context) => $route->shippingCostsCart($cart, $context, [$shippingMethod2->getId()])
+            static fn (SalesChannelContext $context): ShippingCostRouteResponse => $route->shippingCostsCart($cart, $context, [$shippingMethod2->getId()])
         );
 
         static::assertCount(1, $response->getShippingCosts());

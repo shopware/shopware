@@ -524,12 +524,12 @@ class CreditNoteRendererTest extends TestCase
             getPreviouslyCreditedIdsForInvoice > credit items already part of other credit notes
         */
         $connection->method('fetchFirstColumn')
-            ->willReturnCallback(static function ($sql, $params) use ($invoiceCreditIds, $creditNoteCreditIds) {
+            ->willReturnCallback(static function ($sql, $params) use ($invoiceCreditIds, $creditNoteCreditIds): array {
                 if (\array_key_exists('creditTechnicalName', $params)) {
-                    return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
+                    return array_map(static fn (string $hexIds): string => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
                 }
 
-                return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
+                return array_map(static fn (string $hexIds): string => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
             });
 
         $numberRangeValueGenerator = static::createStub(NumberRangeValueGeneratorInterface::class);

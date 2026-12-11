@@ -43,7 +43,7 @@ class IdsCollection
 
         $list = $bytes ? Uuid::fromHexToBytesList($list) : $list;
 
-        $list = \array_map(static fn (string $id) => ['id' => $id], $list);
+        $list = \array_map(static fn (string $id): array => ['id' => $id], $list);
 
         return \array_values($list);
     }

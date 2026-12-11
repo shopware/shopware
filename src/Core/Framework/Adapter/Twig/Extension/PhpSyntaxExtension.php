@@ -110,7 +110,7 @@ class PhpSyntaxExtension extends AbstractExtension
                 /**
                  * @param int<1, max> $depth
                  */
-                static function (mixed $var, int $options = 0, $depth = 512) {
+                static function (mixed $var, int $options = 0, $depth = 512): string|false {
                     try {
                         FieldVisibility::$isInTwigRenderingContext = true;
 
@@ -120,8 +120,8 @@ class PhpSyntaxExtension extends AbstractExtension
                     }
                 }
             ),
-            new TwigFilter('md5', fn (mixed $var) => $this->hashValue($var, 'md5')),
-            new TwigFilter('sha256', fn (mixed $var) => $this->hashValue($var, 'sha256')),
+            new TwigFilter('md5', fn (mixed $var): string => $this->hashValue($var, 'md5')),
+            new TwigFilter('sha256', fn (mixed $var): string => $this->hashValue($var, 'sha256')),
         ];
     }
 

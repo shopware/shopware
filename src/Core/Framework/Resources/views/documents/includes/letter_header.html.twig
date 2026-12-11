@@ -49,13 +49,17 @@ All blocks of this template are available in the template which renders this tem
                 <table>
                     {% for part in addressParts %}
                         {% if loop.first and config.companyName %}
-                            <tr>
-                                <td class="bold">{{ part|sw_sanitize(null, true) }}</td>
-                            </tr>
+                            {% block document_side_info_company_name %}
+                                <tr>
+                                    <td class="bold">{{ part|sw_sanitize(null, true) }}</td>
+                                </tr>
+                            {% endblock %}
                         {% elseif config.displayCompanyAddress %}
-                            <tr>
-                                <td>{{ part|sw_sanitize(null, true) }}</td>
-                            </tr>
+                            {% block document_side_info_company_address %}
+                                <tr>
+                                    <td>{{ part|sw_sanitize(null, true) }}</td>
+                                </tr>
+                            {% endblock %}
                         {% endif %}
                     {% endfor %}
 

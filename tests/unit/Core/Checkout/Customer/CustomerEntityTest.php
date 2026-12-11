@@ -266,28 +266,28 @@ class CustomerEntityTest extends TestCase
     {
         yield 'password' => [
             static fn (CustomerEntity $customer) => $customer->setPassword('secret'),
-            static fn (CustomerEntity $customer) => $customer->getPassword(),
+            static fn (CustomerEntity $customer): ?string => $customer->getPassword(),
             'secret',
             'password',
         ];
 
         yield 'newsletterSalesChannelIds' => [
             static fn (CustomerEntity $customer) => $customer->setNewsletterSalesChannelIds(['a' => 'b']),
-            static fn (CustomerEntity $customer) => $customer->getNewsletterSalesChannelIds(),
+            static fn (CustomerEntity $customer): ?array => $customer->getNewsletterSalesChannelIds(),
             ['a' => 'b'],
             'newsletterSalesChannelIds',
         ];
 
         yield 'legacyEncoder' => [
             static fn (CustomerEntity $customer) => $customer->setLegacyEncoder('md5'),
-            static fn (CustomerEntity $customer) => $customer->getLegacyEncoder(),
+            static fn (CustomerEntity $customer): ?string => $customer->getLegacyEncoder(),
             'md5',
             'legacyEncoder',
         ];
 
         yield 'legacyPassword' => [
             static fn (CustomerEntity $customer) => $customer->setLegacyPassword('hash'),
-            static fn (CustomerEntity $customer) => $customer->getLegacyPassword(),
+            static fn (CustomerEntity $customer): ?string => $customer->getLegacyPassword(),
             'hash',
             'legacyPassword',
         ];

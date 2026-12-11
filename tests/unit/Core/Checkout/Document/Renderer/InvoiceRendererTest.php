@@ -181,7 +181,7 @@ class InvoiceRendererTest extends TestCase
         $userCallCount = 0;
 
         $orderRepositoryMock = static::createStub(EntityRepository::class);
-        $orderRepositoryMock->method('search')->willReturnCallback(static function (Criteria $criteria, Context $context) use (&$userCallCount, $DELanguageId, $orderSearchResult) {
+        $orderRepositoryMock->method('search')->willReturnCallback(static function (Criteria $criteria, Context $context) use (&$userCallCount, $DELanguageId, $orderSearchResult): EntitySearchResult {
             ++$userCallCount;
 
             switch ($userCallCount) {

@@ -123,11 +123,13 @@ export default function fileValidationService(): FileValidationService {
     }
 
     function getFileExtension(fileName: string): string | null {
-        if (!fileName.includes('.')) {
+        const extensionStart = fileName.lastIndexOf('.');
+
+        if (extensionStart === -1) {
             return null;
         }
 
-        return fileName.split('.').at(-1)?.toLowerCase() ?? null;
+        return fileName.slice(extensionStart + 1).toLowerCase();
     }
 
     /**

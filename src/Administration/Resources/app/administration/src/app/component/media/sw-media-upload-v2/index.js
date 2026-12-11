@@ -475,7 +475,11 @@ export default {
             }
 
             try {
-                const { fileName, extension } = fileReader.getNameAndExtensionFromUrl(url);
+                const path = new URL(url.href);
+                path.search = '';
+                path.hash = '';
+
+                const { fileName, extension } = fileReader.getNameAndExtensionFromUrl(path);
 
                 return this.mediaNameFilter({ fileName, fileExtension: extension }, fileName);
             } catch (_error) {

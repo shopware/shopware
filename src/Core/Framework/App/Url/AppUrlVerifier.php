@@ -146,11 +146,13 @@ class AppUrlVerifier implements ResetInterface
 
     public function verifyForRegistration(): void
     {
-        [$status, $info, $statusCode] = $this->executeVerify();
+        [$status, $info, $statusCode, $body] = $this->executeVerify();
 
-        if ($statusCode === Response::HTTP_CONFLICT) {
-            throw AppException::appUrlFailedVerification(new VerificationState($this->appUrl, $status, 1, $this->clock->now(), $info, $statusCode));
+        if ($status !== VerificationStatus::HARD_FAIL || $this->isAnsweredByAnOlderShopwareVersion($statusCode, $body)) {
+            return;
         }
+
+        throw AppException::appUrlFailedVerification(new VerificationState($this->appUrl, $status, 1, $this->clock->now(), $info, $statusCode));
     }
 
     /**
@@ -246,14 +248,14 @@ class AppUrlVerifier implements ResetInterface
     }
 
     /**
-     * @return array{0: VerificationStatus, 1: string|null, 2: int|null}
+     * @return array{0: VerificationStatus, 1: string|null, 2: int|null, 3: string|null}
      */
     private function executeVerify(): array
     {
         try {
             $url = $this->buildVerificationUrl();
         } catch (AppException $e) {
-            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null];
+            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null, null];
         }
 
         $runId = bin2hex(random_bytes(8));
@@ -273,13 +275,13 @@ class AppUrlVerifier implements ResetInterface
             $status = $response->getStatusCode();
 
             if ($status === Response::HTTP_NO_CONTENT) {
-                return [VerificationStatus::PASS, null, $status];
+                return [VerificationStatus::PASS, null, $status, null];
             }
 
             // Treat any unexpected non-204 success as hard fail
             $info = $this->extractInfo($response);
 
-            return [VerificationStatus::HARD_FAIL, $info, $status];
+            return [VerificationStatus::HARD_FAIL, $info, $status, $response->getContent(false)];
         } catch (HttpExceptionInterface $e) {
             // 300-599
             $info = $this->extractInfo($e->getResponse());
@@ -289,15 +291,15 @@ class AppUrlVerifier implements ResetInterface
                 || $e->getResponse()->getStatusCode() === Response::HTTP_TOO_MANY_REQUESTS
             ) {
                 // Server errors and rate-limiting are often transient, soft fail
-                return [VerificationStatus::SOFT_FAIL, $info, $e->getResponse()->getStatusCode()];
+                return [VerificationStatus::SOFT_FAIL, $info, $e->getResponse()->getStatusCode(), $e->getResponse()->getContent(false)];
             }
 
             // 3xx and 4xx are treated as hard fails
-            return [VerificationStatus::HARD_FAIL, $info, $e->getResponse()->getStatusCode()];
+            return [VerificationStatus::HARD_FAIL, $info, $e->getResponse()->getStatusCode(), $e->getResponse()->getContent(false)];
         } catch (TransportExceptionInterface $e) {
-            return [VerificationStatus::SOFT_FAIL, 'Failed to connect to APP_URL: ' . $e->getMessage(), null];
+            return [VerificationStatus::SOFT_FAIL, 'Failed to connect to APP_URL: ' . $e->getMessage(), null, null];
         } catch (\Throwable $e) {
-            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null];
+            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null, null];
         } finally {
             $this->tokenStorage->delete($runId);
         }
@@ -343,5 +345,16 @@ class AppUrlVerifier implements ResetInterface
         }
 
         return $trimmed . self::VERIFY_PATH;
+    }
+
+    private function isAnsweredByAnOlderShopwareVersion(?int $statusCode, ?string $body): bool
+    {
+        return match ($statusCode) {
+            // 6.7.9.0 to 6.7.17.x: the verify endpoint answers an unknown token with 400 and an empty body
+            Response::HTTP_BAD_REQUEST => $body === '[]',
+            // before 6.7.9.0: the verify endpoint does not exist
+            Response::HTTP_NOT_FOUND => $body !== null && str_contains($body, '"detail":"No route found for '),
+            default => false,
+        };
     }
 }

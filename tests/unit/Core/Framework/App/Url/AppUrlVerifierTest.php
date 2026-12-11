@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Exception\AppUrlFailedVerificationException;
 use Shopware\Core\Framework\App\Url\AppUrlVerificationTokenStorage;
 use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\App\Url\VerificationState;
@@ -612,7 +613,7 @@ class AppUrlVerifierTest extends TestCase
     }
 
     #[DataProvider('answersThatDoNotFailTheRegistrationCheck')]
-    public function testTheRegistrationCheckPassesUnlessAnotherShopAnswersAppUrl(MockResponse|callable $response): void
+    public function testTheRegistrationCheckPassesWhenAppUrlCouldStillBeThisShop(MockResponse|callable $response): void
     {
         $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), new MockHttpClient($response), new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false, tokenStorage: static::createStub(AppUrlVerificationTokenStorage::class));
 
@@ -627,11 +628,31 @@ class AppUrlVerifierTest extends TestCase
     public static function answersThatDoNotFailTheRegistrationCheck(): iterable
     {
         yield 'the shop answers APP_URL' => [new MockResponse('', ['http_code' => 204])];
-        yield 'a release without the verify endpoint answers APP_URL' => [new MockResponse('', ['http_code' => 404])];
-        yield 'a release that answers an unknown token with 400 answers APP_URL' => [new MockResponse('', ['http_code' => 400])];
-        yield 'a firewall blocks APP_URL' => [new MockResponse('blocked', ['http_code' => 403])];
+        yield 'a release without the verify endpoint answers APP_URL' => [new MockResponse('{"errors":[{"code":"0","status":"404","title":"Not Found","detail":"No route found for \u0022GET https:\/\/example.com\/api\/app-system\/shop\/verify\u0022"}]}', ['http_code' => 404])];
+        yield 'a release that answers an unknown token with 400 answers APP_URL' => [new MockResponse('[]', ['http_code' => 400])];
         yield 'a proxy cannot reach the shop' => [new MockResponse('bad gateway', ['http_code' => 502])];
         yield 'APP_URL is unreachable' => [fn () => throw new TransportException('network down')];
+    }
+
+    #[DataProvider('answersThatFailTheRegistrationCheck')]
+    public function testTheRegistrationCheckFailsWhenAppUrlCannotBeThisShop(MockResponse $response): void
+    {
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), new MockHttpClient($response), new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false, tokenStorage: static::createStub(AppUrlVerificationTokenStorage::class));
+
+        $this->expectException(AppUrlFailedVerificationException::class);
+
+        $verifier->verifyForRegistration();
+    }
+
+    /**
+     * @return iterable<string, array{MockResponse}>
+     */
+    public static function answersThatFailTheRegistrationCheck(): iterable
+    {
+        yield 'a server that is not Shopware answers APP_URL' => [new MockResponse('<html>Not Found</html>', ['http_code' => 404])];
+        yield 'a server that is not Shopware rejects the request' => [new MockResponse('bad request', ['http_code' => 400])];
+        yield 'a firewall blocks APP_URL' => [new MockResponse('blocked', ['http_code' => 403])];
+        yield 'APP_URL redirects' => [new MockResponse('', ['http_code' => 302])];
     }
 
     public function testLogsOnHardFail(): void

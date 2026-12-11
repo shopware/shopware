@@ -4,6 +4,7 @@
 
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import template from './sw-product-list.html.twig';
+import { setupProductListHosts } from './sw-product-list.hosts';
 import './sw-product-list.scss';
 
 const { Mixin, Context } = Shopware;
@@ -22,6 +23,8 @@ export default {
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('listing'), Mixin.getByName('placeholder')],
+
+    setup: setupProductListHosts,
 
     data() {
         const data = {
@@ -121,11 +124,9 @@ export default {
             productCriteria.addAssociation('manufacturer');
             productCriteria.addAssociation('tax');
 
-            this.filterCriteria.forEach((filter) => {
-                productCriteria.addFilter(filter);
-            });
+            this.filterCriteria.forEach((filter) => productCriteria.addFilter(filter));
 
-            return productCriteria;
+            return this.productListing.criteria.apply(productCriteria);
         },
 
         salesChannelCriteria() {

@@ -9580,9 +9580,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "complexity": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     },
@@ -9619,7 +9616,7 @@
       "count": 2
     },
     "sw-test-rules/no-vm-access": {
-      "count": 65
+      "count": 64
     }
   },
   "src/module/sw-product/view/sw-product-detail-base/index.js": {

@@ -816,6 +816,8 @@ async function build(componentName: string, skipTemplate = false): Promise<Compo
         }
     }
 
+    inheritSetupFromExtends(config);
+
     const superRegistry = buildSuperRegistry(config);
     if (isNotEmptyObject(superRegistry) && config) {
         const inheritedFrom = isAnOverride(config)
@@ -857,6 +859,28 @@ async function build(componentName: string, skipTemplate = false): Promise<Compo
     }
 
     return config;
+}
+
+/**
+ * Vue reads `setup()` only from the outermost config. Every legacy override and every `Component.extend()`
+ * nests the base into `extends`, which would silently drop the base's `setup()` - and with it the hosts
+ * it creates. The nearest `setup()` in the chain is lifted to the top instead.
+ */
+function inheritSetupFromExtends(config: ComponentConfig): void {
+    if (config.setup) {
+        return;
+    }
+
+    let ancestor = config.extends;
+
+    while (ancestor && typeof ancestor !== 'string') {
+        if (ancestor.setup) {
+            config.setup = ancestor.setup;
+            return;
+        }
+
+        ancestor = ancestor.extends;
+    }
 }
 
 /**

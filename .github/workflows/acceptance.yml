@@ -261,6 +261,8 @@ jobs:
           install-admin: true
           env: dev
           path: new-shopware
+          # the default list enables pcov, which nothing reads here; a leading colon disables an extension
+          php-extensions: gd, xml, dom, curl, pdo, mysqli, mbstring, pdo_mysql, bcmath, zip, :pcov
 
       - name: Cache Storefront npm packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

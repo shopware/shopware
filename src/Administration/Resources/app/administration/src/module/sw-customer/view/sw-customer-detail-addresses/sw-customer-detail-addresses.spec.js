@@ -6,7 +6,21 @@ import { mount } from '@vue/test-utils';
 
 const { ShopwareError } = Shopware.Classes;
 
-async function createWrapper() {
+const defaultCustomer = () => ({
+    id: '1',
+    addresses: [
+        {
+            id: '1',
+            lastName: 'Nguyen',
+            firstName: 'Quynh',
+            city: 'Berlin',
+            street: 'Legiendamm',
+            zipcode: '550000',
+        },
+    ],
+});
+
+async function createWrapper(customer = defaultCustomer()) {
     // The grid pages server side, so it keeps its own records. This address sits on a later page
     // and is therefore not part of the pre-loaded customer.addresses collection.
     const addressOnLaterPage = {
@@ -66,6 +80,8 @@ async function createWrapper() {
                     <table>
                         <tbody>
                             <td v-for="item in collection">
+                                <slot name="column-defaultShippingAddress" v-bind="{ item }"></slot>
+                                <slot name="column-defaultBillingAddress" v-bind="{ item }"></slot>
                                 <slot name="column-lastName" v-bind="{ item }"></slot>
                                 <slot name="actions" v-bind="{ item }"></slot>
                             </td>
@@ -125,19 +141,7 @@ async function createWrapper() {
 
             props: {
                 customerEditMode: false,
-                customer: {
-                    id: '1',
-                    addresses: [
-                        {
-                            id: '1',
-                            lastName: 'Nguyen',
-                            firstName: 'Quynh',
-                            city: 'Berlin',
-                            street: 'Legiendamm',
-                            zipcode: '550000',
-                        },
-                    ],
-                },
+                customer,
             },
         },
     );
@@ -396,6 +400,57 @@ describe('module/sw-customer/view/sw-customer-detail-addresses.spec.js', () => {
                 }),
             );
             expect(wrapper.vm.currentAddress).toBeNull();
+        });
+    });
+
+    describe('default addresses', () => {
+        const customerWithTwoAddresses = () => ({
+            ...defaultCustomer(),
+            defaultShippingAddressId: '1',
+            defaultBillingAddressId: '1',
+            addresses: [
+                ...defaultCustomer().addresses,
+                {
+                    id: '2',
+                    lastName: 'Vo',
+                    firstName: 'Thu',
+                    city: 'Hanoi',
+                    street: 'Pho Hue',
+                    zipcode: '100000',
+                },
+            ],
+        });
+
+        it('should make another address the default shipping address', async () => {
+            wrapper = await createWrapper(customerWithTwoAddresses());
+            await wrapper.setProps({ customerEditMode: true });
+
+            await wrapper.get('#sw-customer-detail-addresses__default-shipping-address-2').setChecked();
+
+            expect(wrapper.props('customer').defaultShippingAddressId).toBe('2');
+            expect(wrapper.props('customer').defaultBillingAddressId).toBe('1');
+        });
+
+        it('should make another address the default billing address', async () => {
+            wrapper = await createWrapper(customerWithTwoAddresses());
+            await wrapper.setProps({ customerEditMode: true });
+
+            await wrapper.get('#sw-customer-detail-addresses__default-billing-address-2').setChecked();
+
+            expect(wrapper.props('customer').defaultBillingAddressId).toBe('2');
+            expect(wrapper.props('customer').defaultShippingAddressId).toBe('1');
+        });
+
+        it('should lock the default addresses outside edit mode', async () => {
+            wrapper = await createWrapper(customerWithTwoAddresses());
+
+            expect(wrapper.get('#sw-customer-detail-addresses__default-shipping-address-1').element.checked).toBe(true);
+            expect(
+                wrapper.get('#sw-customer-detail-addresses__default-shipping-address-2').attributes('disabled'),
+            ).toBeDefined();
+            expect(
+                wrapper.get('#sw-customer-detail-addresses__default-billing-address-2').attributes('disabled'),
+            ).toBeDefined();
         });
     });
 

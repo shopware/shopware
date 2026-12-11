@@ -61,7 +61,10 @@ class CacheHeadersService
         if (!$isCacheHashRequired) {
             if ($request->cookies->has(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE)) {
                 $response->headers->removeCookie(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
-                $response->headers->clearCookie(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
+                $response->headers->clearCookie(
+                    name: HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
+                    secure: $request->isSecure(),
+                );
             }
 
             return null;

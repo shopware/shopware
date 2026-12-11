@@ -307,10 +307,11 @@ class CacheResponseSubscriberTest extends TestCase
         yield 'currency' => [Defaults::CURRENCY];
     }
 
+    #[DataProvider('clearedCookieSecureProvider')]
     #[DisabledFeatures(['v6.8.0.0', 'PERFORMANCE_TWEAKS', 'CACHE_REWORK'])]
-    public function testStatesGetDeletedOnEmptyState(): void
+    public function testStatesGetDeletedOnEmptyState(string $uri, bool $expectedSecure): void
     {
-        $request = new Request();
+        $request = Request::create($uri);
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, static::createStub(SalesChannelContext::class));
         $request->cookies->set(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE, 'cart-filled');
 
@@ -334,6 +335,16 @@ class CacheResponseSubscriberTest extends TestCase
         static::assertCount(1, $cookies);
         static::assertNull($cookies[0]->getValue());
         static::assertSame(1, $cookies[0]->getExpiresTime());
+        static::assertSame($expectedSecure, $cookies[0]->isSecure());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function clearedCookieSecureProvider(): iterable
+    {
+        yield 'HTTP request clears an insecure cookie' => ['http://localhost', false];
+        yield 'HTTPS request clears a secure cookie' => ['https://localhost', true];
     }
 
     public function testAdminPagesNotCached(): void

@@ -323,7 +323,10 @@ class CacheResponseSubscriber implements EventSubscriberInterface
         if ($states === []) {
             if ($request->cookies->has(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE)) {
                 $response->headers->removeCookie(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE);
-                $response->headers->clearCookie(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE);
+                $response->headers->clearCookie(
+                    name: HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE,
+                    secure: $request->isSecure(),
+                );
             }
 
             return [];

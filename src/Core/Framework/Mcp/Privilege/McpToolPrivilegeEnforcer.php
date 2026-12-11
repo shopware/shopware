@@ -221,8 +221,11 @@ class McpToolPrivilegeEnforcer
      * Only a caller that holds exactly one of `<entity>:create` and `<entity>:update` gets its ids looked up, as
      * only then the answer decides the call. A caller that holds both needs no lookup, and a caller that holds
      * neither needs both for any record with an id: looking its ids up would tell it which ids exist in a table
-     * it may not even read. Without a context, as in tests that only ask for the declared privileges, the ids are
-     * looked up in the live version.
+     * it may not even read.
+     *
+     * An id is looked up in the version the DAL writes its record to: the `versionId` of the record if it is a valid
+     * id, else the version of the context. Without a context, as in tests that only ask for the declared
+     * privileges, that is the live version.
      *
      * @param list<mixed> $records
      *
@@ -232,17 +235,19 @@ class McpToolPrivilegeEnforcer
     {
         $needsCreate = false;
         $needsUpdate = false;
-        $ids = [];
+        $contextVersionId = $context?->getVersionId() ?? Defaults::LIVE_VERSION;
+        $idsByVersion = [];
 
         foreach ($records as $record) {
             if (\is_array($record) && isset($record['id']) && \is_string($record['id']) && Uuid::isValid($record['id'])) {
-                $ids[] = $record['id'];
+                $versionId = isset($record['versionId']) && \is_string($record['versionId']) && Uuid::isValid($record['versionId']) ? $record['versionId'] : $contextVersionId;
+                $idsByVersion[$versionId][] = $record['id'];
             } else {
                 $needsCreate = true;
             }
         }
 
-        if ($ids === []) {
+        if ($idsByVersion === []) {
             return [$needsCreate, $needsUpdate];
         }
 
@@ -250,13 +255,15 @@ class McpToolPrivilegeEnforcer
             return [true, true];
         }
 
-        $existing = $this->existingIds($entity, array_values(array_unique($ids)), $context?->getVersionId() ?? Defaults::LIVE_VERSION);
+        foreach ($idsByVersion as $versionId => $ids) {
+            $existing = $this->existingIds($entity, array_values(array_unique($ids)), (string) $versionId);
 
-        foreach ($ids as $id) {
-            if (isset($existing[$id])) {
-                $needsUpdate = true;
-            } else {
-                $needsCreate = true;
+            foreach ($ids as $id) {
+                if (isset($existing[$id])) {
+                    $needsUpdate = true;
+                } else {
+                    $needsCreate = true;
+                }
             }
         }
 

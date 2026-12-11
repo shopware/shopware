@@ -21,7 +21,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Util\Base64;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
@@ -38,7 +39,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 #[Group('store-api')]
 class CartLoadRouteTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
 
     private KernelBrowser $browser;
@@ -104,7 +106,7 @@ class CartLoadRouteTest extends TestCase
     }
 
     /**
-     * @param array<string, string|array<string, string>>|null $ruleConditions
+     * @param array{type: string, value?: array{operator: string, amount: float}}|null $ruleConditions
      */
     #[DataProvider('dataProviderPaymentMethodRule')]
     public function testFilledCart(?array $ruleConditions, int $errorCount): void
@@ -130,8 +132,6 @@ class CartLoadRouteTest extends TestCase
             ->request(
                 'GET',
                 '/store-api/checkout/cart',
-                [
-                ]
             );
 
         $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
@@ -144,7 +144,7 @@ class CartLoadRouteTest extends TestCase
     }
 
     /**
-     * @return array<string, array<int|array<string, string|array<string, string>>|null>>
+     * @return array<string, array{array{type: string, value?: array{operator: string, amount: float}}|null, int}>
      */
     public static function dataProviderPaymentMethodRule(): array
     {
@@ -162,7 +162,7 @@ class CartLoadRouteTest extends TestCase
                     'type' => (new CartAmountRule())->getName(),
                     'value' => [
                         'operator' => Rule::OPERATOR_EQ,
-                        'amount' => '-1.0',
+                        'amount' => -1.1,
                     ],
                 ],
                 1,

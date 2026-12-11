@@ -116,8 +116,9 @@ readonly class SalesChannelDomainUtil
         while ($redirectCount <= self::MAX_REDIRECTS) {
             // The probe is rendered as an anonymous main request, but with the context of the outer request
             // (e.g. storefront redirects like the maintenance mode are resolved against the outer main request).
-            // Its response must never end up in the HTTP cache, where it would be served to real visitors.
-            $currentRequest->attributes->set(PlatformRequest::ATTRIBUTE_NO_STORE, true);
+            // It bypasses the HTTP cache: what it renders must never be served to real visitors (for example probes
+            // can reach pages even in maintenance mode), and a cache hit would report the page as healthy without rendering it.
+            $currentRequest->attributes->set(PlatformRequest::ATTRIBUTE_SYSTEM_CHECK_PROBE, true);
 
             $requestStart = (float) $this->clock->now()->format(Defaults::MICROTIME_FORMAT);
             try {

@@ -840,7 +840,7 @@ class RobotsPageLoaderTest extends TestCase
      */
     private function assertDirectivePaths(array $directives, RobotsDirectiveType $type, array $expectedPaths): void
     {
-        $filteredDirectives = array_filter($directives, static fn ($d) => $d->type === $type);
+        $filteredDirectives = array_filter($directives, static fn (RobotsDirective $d): bool => $d->type === $type);
         $actualPaths = array_map(static fn ($d) => $d->value, array_values($filteredDirectives));
         sort($actualPaths);
         sort($expectedPaths);

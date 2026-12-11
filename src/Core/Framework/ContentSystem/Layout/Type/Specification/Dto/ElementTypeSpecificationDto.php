@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\PreviewProperty;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotRepeatOverProperty;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -12,6 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 #[Package('framework')]
 #[PreviewProperty]
+#[SlotRepeatOverProperty]
 final readonly class ElementTypeSpecificationDto
 {
     /**

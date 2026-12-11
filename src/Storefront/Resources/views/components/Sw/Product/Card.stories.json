@@ -122,8 +122,8 @@
         },
         "layout": {
             "control": "select",
-            "options": ["default", "horizontal"],
-            "description": "Layout of the card.",
+            "options": ["default", "horizontal", "listing"],
+            "description": "Layout of the card. `listing` follows the `listingLayout` query parameter like the default card of a product listing and renders as `default` without it.",
             "table": {
                 "defaultValue": {
                     "summary": "default"

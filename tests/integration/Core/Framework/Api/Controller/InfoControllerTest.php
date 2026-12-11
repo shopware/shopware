@@ -767,6 +767,7 @@ class InfoControllerTest extends TestCase
         $nameCandidate = $candidatesByPath['category.name'] ?? null;
         static::assertIsArray($nameCandidate);
         static::assertSame('{{map:category.name}}', $nameCandidate['canonicalToken']);
+        static::assertSame('{{map:item@category.name}}', $nameCandidate['canonicalItemToken']);
 
         foreach ($paths as $path) {
             static::assertStringStartsWith('category.', (string) $path);
@@ -938,6 +939,18 @@ class InfoControllerTest extends TestCase
                 'inputs' => [],
             ],
             $typesByName['Sw:Media:Image']['bindingSpecifications']['core:Sw:Media:Image'],
+        );
+
+        static::assertArrayHasKey('Sw:Product:Listing', $typesByName);
+        static::assertSame(
+            [['filters-panel', null], ['product-grid', null], ['product-card', ['over' => 'listing', 'as' => 'product']], ['pagination', null]],
+            array_map(static fn (array $slot): array => [$slot['name'], $slot['repeat']], $typesByName['Sw:Product:Listing']['slots']),
+        );
+
+        static::assertArrayHasKey('Sw:Product:Slider', $typesByName);
+        static::assertSame(
+            [['product-card', ['over' => 'products', 'as' => 'product']]],
+            array_map(static fn (array $slot): array => [$slot['name'], $slot['repeat']], $typesByName['Sw:Product:Slider']['slots']),
         );
 
         // A type with no registered specification carries an empty map, encoded as {} on the wire.

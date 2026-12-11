@@ -28,6 +28,24 @@ class MapPropertyRequestTest extends TestCase
         static::assertSame($source, $request->source);
         static::assertSame('product', $request->rootSource);
         static::assertSame($layout, $request->layout);
+        static::assertSame('root', $request->scope);
+    }
+
+    public function testAcceptsTheItemScope(): void
+    {
+        $request = new MapPropertyRequest('element-1', 'text', [], 'product', scope: 'item');
+
+        static::assertCount(0, Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($request));
+        static::assertSame('item', $request->scope);
+    }
+
+    public function testRejectsAScopeAMappingCannotHave(): void
+    {
+        $request = new MapPropertyRequest('element-1', 'text', [], 'product', scope: 'parent');
+        $violations = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($request);
+
+        static::assertCount(1, $violations);
+        static::assertSame('scope', $violations->get(0)->getPropertyPath());
     }
 
     public function testRejectsAnEmptyRootSource(): void

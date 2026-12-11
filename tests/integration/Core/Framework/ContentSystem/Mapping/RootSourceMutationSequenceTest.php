@@ -16,6 +16,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
@@ -143,7 +144,7 @@ class RootSourceMutationSequenceTest extends TestCase
 
     private function replace(string $elementId): ReplaceElement
     {
-        return new ReplaceElement($this->types, $elementId, 'Sw:Product:Manufacturer', $this->bindings, $this->bindingApplicator, static::getContainer()->get(StoredMappingInspector::class));
+        return new ReplaceElement($this->types, $elementId, 'Sw:Product:Manufacturer', $this->bindings, $this->bindingApplicator, static::getContainer()->get(StoredMappingInspector::class), static::getContainer()->get(RepeatedSlotResolver::class));
     }
 
     private function mutateTree(LayoutMutation $mutation, StoredTree $tree): MutationResult

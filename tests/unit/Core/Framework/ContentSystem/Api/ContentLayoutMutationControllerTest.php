@@ -35,6 +35,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\Abstract
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
@@ -130,6 +131,48 @@ class ContentLayoutMutationControllerTest extends TestCase
         $invoke($this->controller($mutator));
 
         static::assertInstanceOf($expectedOp, $captured);
+    }
+
+    /**
+     * An item-scoped map needs no layout root source, so the two scopes fail on an unbound, empty tree with
+     * different errors.
+     */
+    #[DataProvider('mappingScopeProvider')]
+    #[TestDox('forwards the requested mapping scope to the map operation')]
+    public function testMapPropertyForwardsTheRequestedScope(string $scope, string $expectedErrorCode): void
+    {
+        $captured = null;
+        $mutator = static::createStub(PersistedLayoutMutator::class);
+        $mutator->method('mutate')->willReturnCallback(
+            function (string $layoutId, string $expectedHeadRevisionId, LayoutMutation $mutation) use (&$captured): LiveMutationResult {
+                $captured = $mutation;
+
+                return new LiveMutationResult(MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []), 'written');
+            }
+        );
+
+        $this->controller($mutator)->mapProperty(
+            'layout-1',
+            new ContentLayoutMapPropertyRequest('el', 'text', ['type' => 'root', 'id' => 'product', 'path' => 'name'], expectedHeadRevisionId: self::HEAD, scope: $scope),
+            Context::createDefaultContext(),
+        );
+
+        static::assertInstanceOf(MapProperty::class, $captured);
+        try {
+            $captured->apply(new StoredTree([]));
+            static::fail('Expected the map operation to reject the empty tree.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame($expectedErrorCode, $exception->getErrorCode());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function mappingScopeProvider(): iterable
+    {
+        yield 'a root mapping requires the layout root source' => ['root', ContentSystemException::MAPPING_ROOT_SOURCE_MISSING];
+        yield 'an item mapping looks for its element instead' => ['item', ContentSystemException::MUTATION_TARGET_NOT_FOUND];
     }
 
     /**
@@ -268,6 +311,7 @@ class ContentLayoutMutationControllerTest extends TestCase
             $compatibility,
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($typeRegistry)
         );
 
         return new ContentLayoutMutationController(
@@ -280,6 +324,7 @@ class ContentLayoutMutationControllerTest extends TestCase
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $typeRegistry),
             new PropertyMappingMutationFactory($typeRegistry, $mappingInspector),
             $mappingInspector,
+            new RepeatedSlotResolver($typeRegistry),
         );
     }
 

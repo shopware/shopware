@@ -1,5 +1,8 @@
 import type { ContentElementContextConsumer, ContentElementNode } from 'src/core/service/content-element.types';
-import type { ContentSystemElementTypeProperty } from 'src/core/service/api/content-system-element-type.api.service';
+import type {
+    ContentSystemElementTypeProperty,
+    ContentSystemElementTypeSpecification,
+} from 'src/core/service/api/content-system-element-type.api.service';
 import type { ContentSystemMappingCandidate } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 
 /**
@@ -15,6 +18,15 @@ function isMappingConsumer(
 ): consumer is ContentElementContextConsumer & { source: NonNullable<ContentElementContextConsumer['source']> } {
     return typeof consumer?.source === 'object' && consumer.source !== null;
 }
+/**
+ * What a whole-field mapping resolves against: the layout's root entity, or the current item of the repeated slot
+ * enclosing the element. Mirrors the mapping scopes of the server's `ConsumerScope`.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export type MappingScope = 'root' | 'item';
+
 /**
  * @private
  * @sw-package discovery
@@ -120,6 +132,28 @@ export function getInlineMappingLabel(
 }
 
 /**
+ * The readable label of an inline mapping token, as `getInlineMappingLabel` names it from the catalogue of its
+ * scope. A token for the current item additionally says that it reads the current item.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function getInlineMappingTokenLabel(
+    { path, scope }: { path: string; scope: MappingScope },
+    catalogues: Record<MappingScope, ContentSystemMappingCandidate[]>,
+    exists: (key: string) => boolean,
+    translate: (key: string, values?: Record<string, unknown>) => string,
+): string {
+    if (scope === 'root') {
+        return getInlineMappingLabel(catalogues.root, path, exists, translate);
+    }
+
+    return translate('sw-experience-studio.detail.elementSettings.mapping.itemLabel', {
+        label: getInlineMappingLabel(catalogues.item, path, exists, translate),
+    });
+}
+
+/**
  * Formats a valid serialized source like
  * Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference::displayName().
  *
@@ -157,6 +191,193 @@ export function findPropertyMapping(element: ContentElementNode | null, property
     }
 
     return null;
+}
+
+/**
+ * @returns the item source the element's subtree offers, null when the element sits in no repeated slot, or
+ * undefined when the element is not in this subtree
+ */
+function searchEnclosingItemSource(
+    element: ContentElementNode,
+    elementId: string,
+    itemSource: string | null,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): string | null | undefined {
+    if (element.id === elementId) {
+        return itemSource;
+    }
+
+    const declaredSlots = getElementType(element.component)?.slots ?? [];
+
+    for (const [
+        slotName,
+        children,
+    ] of Object.entries(element.slots ?? {})) {
+        const childItemSource = declaredSlots.find((slot) => slot.name === slotName)?.repeat?.as ?? itemSource;
+
+        for (const child of children) {
+            const found = searchEnclosingItemSource(child, elementId, childItemSource, getElementType);
+
+            if (found !== undefined) {
+                return found;
+            }
+        }
+    }
+
+    return undefined;
+}
+
+// SYNC-WITH: src/Core/Framework/ContentSystem/Layout/Type/RepeatedSlotResolver.php enclosingItemSource() applies the same rule.
+/**
+ * Names the item source whose catalogue applies to an element: the `repeat.as` of the closest repeated slot
+ * enclosing it.
+ *
+ * @returns null when the element sits in no repeated slot or is not in the layout
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function findEnclosingItemSource(
+    roots: ContentElementNode[],
+    elementId: string,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): string | null {
+    for (const root of roots) {
+        const found = searchEnclosingItemSource(root, elementId, null, getElementType);
+
+        if (found !== undefined) {
+            return found;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Mirrors the item marker of the server's `InlineMappingTokenParser::TOKEN_PATTERN`. The editor otherwise takes a
+ * token's scope from the server's parse result, which exists only for the text being edited. Like
+ * `StoredMappingInspector::readsCurrentItem()`, it counts every item token, including malformed ones and ones inside
+ * markup.
+ */
+const INLINE_ITEM_TOKEN_PATTERN = /\{\{\s*map:item@[^{}]*?\s*\}\}/;
+
+function containsInlineItemToken(value: unknown): boolean {
+    if (typeof value === 'string') {
+        return INLINE_ITEM_TOKEN_PATTERN.test(value);
+    }
+
+    // A translatable property stores its text per language ID.
+    if (typeof value === 'object' && value !== null) {
+        return Object.values(value).some((text) => typeof text === 'string' && INLINE_ITEM_TOKEN_PATTERN.test(text));
+    }
+
+    return false;
+}
+
+/**
+ * Whether the element itself, not its subtree, resolves anything against the current item of its repeated slot:
+ * an item-scoped mapping, or an item token in an inline-mappable property.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function hasItemBinding(
+    element: ContentElementNode,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): boolean {
+    if (
+        Object.values(element.acceptsContext ?? {}).some(
+            (consumer) => isMappingConsumer(consumer) && consumer.scope === 'item',
+        )
+    ) {
+        return true;
+    }
+
+    const declaredProperties = getElementType(element.component)?.properties ?? {};
+
+    return Object.entries(element.properties ?? {}).some(
+        ([
+            propertyKey,
+            value,
+        ]) => {
+            const property = declaredProperties[propertyKey];
+
+            return property !== undefined && isInlineMappableProperty(property) && containsInlineItemToken(value);
+        },
+    );
+}
+
+// SYNC-WITH: src/Core/Framework/ContentSystem/Mutation/MutationPipeline.php rejectDetachedItemBindings() rejects such a move with CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED.
+/**
+ * Whether moving `movedElement` from `currentItemSource` into a slot offering `targetItemSource` takes an item binding
+ * in its subtree away from the item source it resolves against: the binding's element would then sit in no repeated
+ * slot or in one repeating other items. A binding outside any repeated slot is not detached, as it resolves nothing
+ * yet, and a repeated slot inside the moved subtree keeps offering its own items.
+ *
+ * @param currentItemSource the item source of the slot the element sits in, see `findEnclosingItemSource`
+ * @param targetItemSource the item source of the target slot, see `findSlotItemSource`
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function detachesItemBindings(
+    movedElement: ContentElementNode,
+    currentItemSource: string | null,
+    targetItemSource: string | null,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): boolean {
+    if (
+        currentItemSource !== null &&
+        currentItemSource !== targetItemSource &&
+        hasItemBinding(movedElement, getElementType)
+    ) {
+        return true;
+    }
+
+    const declaredSlots = getElementType(movedElement.component)?.slots ?? [];
+
+    return Object.entries(movedElement.slots ?? {}).some(
+        ([
+            slotName,
+            children,
+        ]) => {
+            const repeatedItemSource = declaredSlots.find((slot) => slot.name === slotName)?.repeat?.as;
+
+            return children.some((child) =>
+                detachesItemBindings(
+                    child,
+                    repeatedItemSource ?? currentItemSource,
+                    repeatedItemSource ?? targetItemSource,
+                    getElementType,
+                ),
+            );
+        },
+    );
+}
+
+/**
+ * Names the item source an element placed into `slotName` of `parentElement` would see: the slot's own `repeat.as`,
+ * else the item source enclosing the parent.
+ *
+ * @returns null for the layout root, which a null `parentElement` stands for, and outside any repeated slot
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function findSlotItemSource(
+    roots: ContentElementNode[],
+    parentElement: ContentElementNode | null,
+    slotName: string | null,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): string | null {
+    if (parentElement === null) {
+        return null;
+    }
+
+    const repeatedItemSource = getElementType(parentElement.component)?.slots.find((slot) => slot.name === slotName)?.repeat
+        ?.as;
+
+    return repeatedItemSource ?? findEnclosingItemSource(roots, parentElement.id, getElementType);
 }
 
 /**

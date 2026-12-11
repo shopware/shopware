@@ -46,6 +46,23 @@ describe('module/sw-experience-studio/util/content-element-label.util inline map
         ).toEqual([{ kind: 'mapping', text: 'product.name' }]);
     });
 
+    it('passes the scope of each token to the resolver, with the path after the item marker', () => {
+        const resolve = jest.fn((path: string, scope: string) => `${scope}:${path}`);
+
+        expect(
+            getContentElementLabelSegments(
+                textElement('{{ map:item@product.name }} in {{map:category.name}}'),
+                elementType(MAPPABLE_TEXT),
+                SYSTEM_LANGUAGE_ID,
+                { resolveMappingLabel: resolve },
+            ),
+        ).toEqual([
+            { kind: 'mapping', text: 'item:product.name' },
+            { kind: 'text', text: ' in ' },
+            { kind: 'mapping', text: 'root:category.name' },
+        ]);
+    });
+
     it.each(['{{map:}}', '{{ map: }}'])('keeps the token %j without a path as text', (token) => {
         expect(segmentsOf(`Before ${token} after`)).toEqual([{ kind: 'text', text: `Before ${token} after` }]);
     });

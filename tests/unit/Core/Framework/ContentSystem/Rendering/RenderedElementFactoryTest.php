@@ -18,6 +18,7 @@ use Shopware\Core\Framework\ContentSystem\Output\Index\ValueFingerprinter;
 use Shopware\Core\Framework\ContentSystem\Output\Index\ValueOrigin;
 use Shopware\Core\Framework\ContentSystem\Output\Index\ValueProvenance;
 use Shopware\Core\Framework\ContentSystem\Rendering\ElementMintResult;
+use Shopware\Core\Framework\ContentSystem\Rendering\ItemDelivery;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElementFactory;
 use Shopware\Core\Framework\ContentSystem\Rendering\ResolvedLoaderValue;
@@ -599,6 +600,131 @@ class RenderedElementFactoryTest extends TestCase
         yield 'an array' => ['array', [['type' => 'px', 'value' => 300], ['type' => 'auto']]];
     }
 
+    #[TestDox('serves an item-mapped destination per item and leaves it out of the shared properties')]
+    public function testItemMappedDestinationRendersOnlyInTheItemOverlays(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', 'Authored')
+            ->withProperty('items', 'Shared')
+            ->withConsumer('headline', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->build();
+
+        $result = $this->mintResult($stored, [], [], [], [], itemDeliveries: [
+            new ItemDelivery(['headline' => 'First']),
+            new ItemDelivery(['headline' => null]),
+        ]);
+
+        static::assertSame(['items' => 'Shared'], $result->element->properties);
+        static::assertSame([['headline' => 'First'], ['headline' => null]], $result->element->itemProperties);
+        static::assertEquals(
+            [
+                ['headline' => new ValueProvenance(ValueOrigin::DeliveredContext)],
+                ['headline' => new ValueProvenance(ValueOrigin::DeliveredContext)],
+            ],
+            $result->itemProvenance,
+        );
+    }
+
+    #[TestDox('falls back to the authored or loader-resolved value for an item whose source has no value')]
+    public function testItemFallbackUsesTheAuthoredOrLoaderResolvedValue(): void
+    {
+        $loaded = new StubStruct();
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', 'Authored')
+            ->withDataRequirement('product', 'product', new StubLoaderConfig())
+            ->withConsumer('headline', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+            ->build();
+
+        $result = $this->mintResult($stored, ['product' => $loaded], [], [], [], itemDeliveries: [
+            new ItemDelivery([], ['headline', 'product']),
+        ]);
+
+        static::assertSame([], $result->element->properties);
+        static::assertSame([['headline' => 'Authored', 'product' => $loaded]], $result->element->itemProperties);
+        static::assertSame(ValueOrigin::DeclaredAuthored, $result->itemProvenance[0]['headline']->origin);
+        static::assertSame(ValueOrigin::LoaderResolved, $result->itemProvenance[0]['product']->origin);
+    }
+
+    #[TestDox('carries no overlays when no item renders a value of its own')]
+    public function testItemOverlaysThatAreAllEmptyCollapseToNone(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withConsumer('headline', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->build();
+
+        $result = $this->mintResult($stored, [], [], [], [], itemDeliveries: [new ItemDelivery(), new ItemDelivery([], ['headline'])]);
+
+        static::assertSame([], $result->element->itemProperties);
+        static::assertSame([], $result->itemProvenance);
+    }
+
+    #[TestDox('keeps a root-scoped mapping out of the item overlays')]
+    public function testRootMappedDestinationStaysInTheSharedProperties(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withConsumer('headline', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', 'name'))
+            ->withConsumer('items', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->build();
+
+        $result = $this->mintResult($stored, [], ['headline' => 'Page'], [], [], itemDeliveries: [new ItemDelivery(['items' => 'Item'])]);
+
+        static::assertSame(['headline' => 'Page'], $result->element->properties);
+        static::assertSame([['items' => 'Item']], $result->element->itemProperties);
+    }
+
+    #[TestDox('serves a text expanded per item as each overlay\'s authored value and leaves it out of the shared properties')]
+    public function testItemExpandedTextRendersOnlyInTheItemOverlays(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', '{{map:item@product.name}}')
+            ->withProperty('items', 'Shared')
+            ->withConsumer('items', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->build();
+
+        $result = $this->mintResult($stored, [], [], ['headline'], [], itemDeliveries: [
+            new ItemDelivery(['items' => 'First'], [], ['headline' => 'First text']),
+            new ItemDelivery([], ['items'], ['headline' => '']),
+        ], itemExpandedKeys: ['headline']);
+
+        static::assertSame([], $result->element->properties);
+        static::assertSame(
+            [['headline' => 'First text', 'items' => 'First'], ['headline' => '', 'items' => 'Shared']],
+            $result->element->itemProperties,
+        );
+        static::assertSame(ValueOrigin::DeclaredAuthored, $result->itemProvenance[0]['headline']->origin);
+        static::assertSame(ValueOrigin::DeliveredContext, $result->itemProvenance[0]['items']->origin);
+    }
+
+    #[TestDox('keeps a loader value for a text expanded per item out of the shared properties too')]
+    public function testItemExpandedTextKeepsItsLoaderValueOutOfTheSharedProperties(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', '{{map:item@product.name}}')
+            ->withDataRequirement('headline', 'headline', new StubLoaderConfig())
+            ->build();
+
+        $result = $this->mintResult($stored, ['headline' => 'Loaded'], [], [], [], itemDeliveries: [
+            new ItemDelivery([], [], ['headline' => 'Expanded']),
+        ], itemExpandedKeys: ['headline']);
+
+        static::assertSame([], $result->element->properties);
+        static::assertSame([['headline' => 'Loaded']], $result->element->itemProperties);
+    }
+
+    #[TestDox('leaves a text expanded per item out of the shared properties when the slot has no items')]
+    public function testItemExpandedTextWithoutItemsRendersNowhere(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', '{{map:item@product.name}}')
+            ->build();
+
+        $result = $this->mintResult($stored, [], [], [], [], itemExpandedKeys: ['headline']);
+
+        static::assertSame([], $result->element->properties);
+        static::assertSame([], $result->element->itemProperties);
+    }
+
     /**
      * The rendered element alone, for every test about which keys survive. Raw loader values are wrapped in
      * their identity here so those tests keep saying what they are about.
@@ -627,6 +753,8 @@ class RenderedElementFactoryTest extends TestCase
      * @param array<string, list<RenderedElement>> $slots
      * @param string|list<string>|null $subjectType
      * @param list<string> $mappingFallbackKeys
+     * @param list<ItemDelivery> $itemDeliveries
+     * @param list<string> $itemExpandedKeys
      */
     private function mintResult(
         StoredElement $stored,
@@ -636,6 +764,8 @@ class RenderedElementFactoryTest extends TestCase
         array $slots,
         string|array|null $subjectType = null,
         array $mappingFallbackKeys = [],
+        array $itemDeliveries = [],
+        array $itemExpandedKeys = [],
     ): ElementMintResult {
         $fingerprinter = new ValueFingerprinter();
 
@@ -649,7 +779,7 @@ class RenderedElementFactoryTest extends TestCase
             $loaderValues
         );
 
-        return $this->factory($subjectType)->create($stored, $resolved, $delivered, $distributionKeys, $slots, $mappingFallbackKeys);
+        return $this->factory($subjectType)->create($stored, $resolved, $delivered, $distributionKeys, $slots, $mappingFallbackKeys, $itemDeliveries, $itemExpandedKeys);
     }
 
     /**

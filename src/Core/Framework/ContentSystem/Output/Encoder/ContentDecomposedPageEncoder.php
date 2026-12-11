@@ -57,6 +57,7 @@ class ContentDecomposedPageEncoder
             'skeletons' => array_map($this->encodeSkeleton(...), $result->tree),
             'data' => $index['data'],
             'assignments' => $index['assignments'],
+            ...(isset($index['itemAssignments']) ? ['itemAssignments' => $index['itemAssignments']] : []),
         ], self::PAGE_API_ALIAS);
     }
 

@@ -80,6 +80,7 @@ class ContentSystemException extends HttpException
     public const MUTATION_PROPERTY_VALUE_REJECTED = 'CONTENT_SYSTEM__MUTATION_PROPERTY_VALUE_REJECTED';
     public const MUTATION_PROPERTY_LANGUAGE_KEY_INVALID = 'CONTENT_SYSTEM__MUTATION_PROPERTY_LANGUAGE_KEY_INVALID';
     public const MUTATION_PROPERTY_NOT_TRANSLATABLE = 'CONTENT_SYSTEM__MUTATION_PROPERTY_NOT_TRANSLATABLE';
+    public const MUTATION_ITEM_BINDING_DETACHED = 'CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED';
 
     public const LAYOUT_VERSION_CONFLICT = 'CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT';
     public const INVALID_REVISION_ID = 'CONTENT_SYSTEM__INVALID_REVISION_ID';
@@ -113,6 +114,8 @@ class ContentSystemException extends HttpException
     public const INVALID_MAPPING_CANDIDATE_PATH = 'CONTENT_SYSTEM__INVALID_MAPPING_CANDIDATE_PATH';
     public const MAPPING_CANDIDATE_PATH_MISMATCH = 'CONTENT_SYSTEM__MAPPING_CANDIDATE_PATH_MISMATCH';
     public const MAPPING_CONTEXT_TYPE_MISMATCH = 'CONTENT_SYSTEM__MAPPING_CONTEXT_TYPE_MISMATCH';
+    public const ITEM_MAPPING_OUTSIDE_REPEATED_SLOT = 'CONTENT_SYSTEM__ITEM_MAPPING_OUTSIDE_REPEATED_SLOT';
+    public const NESTED_REPEATED_SLOT_RENDERED = 'CONTENT_SYSTEM__NESTED_REPEATED_SLOT_RENDERED';
     public const UNKNOWN_INLINE_MAPPING_PATH = 'CONTENT_SYSTEM__UNKNOWN_INLINE_MAPPING_PATH';
     public const MALFORMED_INLINE_MAPPING_TOKEN = 'CONTENT_SYSTEM__MALFORMED_INLINE_MAPPING_TOKEN';
     public const INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE = 'CONTENT_SYSTEM__INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE';
@@ -885,6 +888,27 @@ class ContentSystemException extends HttpException
         );
     }
 
+    /**
+     * An edit would take an existing element that reads the current item out of its item source, or place new such
+     * content outside every repeated slot. Like {@see mutationCycle()}, a structural mutation error.
+     *
+     * @param string|null $itemSource null for an element the edit adds to the tree
+     * @param string|null $targetItemSource null when the edit places the element outside every repeated slot
+     */
+    public static function mutationItemBindingDetached(string $elementId, ?string $itemSource, ?string $targetItemSource): self
+    {
+        $target = $targetItemSource === null
+            ? 'outside every repeated slot'
+            : \sprintf('into a repeated slot whose current item is a "%s"', $targetItemSource);
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MUTATION_ITEM_BINDING_DETACHED,
+            'Element "{{ elementId }}" reads the current item of a repeated slot and cannot be placed {{ target }}.',
+            ['elementId' => $elementId, 'itemSource' => $itemSource, 'targetItemSource' => $targetItemSource, 'target' => $target]
+        );
+    }
+
     public static function mutationUnknownType(string $type): self
     {
         return new self(
@@ -1160,9 +1184,37 @@ class ContentSystemException extends HttpException
         );
     }
 
-    // The client-facing 400s of the data-mapping write gate. A mapping is a root-scoped context consumer
-    // whose consumer-map key names a declared property of the element's type, so all four name a defect in a
+    // The client-facing 400s of the data-mapping write gate. A mapping is a root- or item-scoped context consumer
+    // whose consumer-map key names a declared property of the element's type, so each names a defect in a
     // stored mapping rather than in context wiring at large.
+
+    /**
+     * An item-scoped mapping outside every repeated slot: there is no current item to resolve it against. Rendering
+     * omits such a mapping like an uncatalogued one.
+     */
+    public static function itemMappingOutsideRepeatedSlot(string $propertyKey, string $path): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT,
+            'Item mapping "{{ path }}" onto property "{{ propertyKey }}" is outside a repeated slot, so there is no current item to resolve it against.',
+            ['propertyKey' => $propertyKey, 'path' => $path]
+        );
+    }
+
+    /**
+     * A stored tree that bypassed the write gate fills a repeated slot inside one that already renders per item.
+     * The write gate rejects the same shape with the `nested_repeated_slot` diagnostic.
+     */
+    public static function nestedRepeatedSlotRendered(string $elementId, string $slotName): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::NESTED_REPEATED_SLOT_RENDERED,
+            'Repeated slot "{{ slotName }}" of element "{{ elementId }}" is filled inside another repeated slot that renders per item. Nested repeated slots are not supported.',
+            ['elementId' => $elementId, 'slotName' => $slotName]
+        );
+    }
 
     // The declared property exists but its type did not opt in with `mappable: true`.
     public static function propertyNotMappable(string $component, string $propertyKey): self
@@ -1184,6 +1236,18 @@ class ContentSystemException extends HttpException
             self::UNKNOWN_MAPPING_PATH,
             'Mapping path "{{ path }}" is not offered for root source "{{ rootSource }}".',
             ['path' => $path, 'rootSource' => $rootSource]
+        );
+    }
+
+    // The path is not in the mapping catalogue of the item source of the repeated slot enclosing the element.
+    // WHY: the parameter keeps the key `rootSource` of unknownMappingPath(), so a client reads both rejections alike.
+    public static function unknownItemMappingPath(string $path, string $itemSource): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::UNKNOWN_MAPPING_PATH,
+            'Mapping path "{{ path }}" is not offered for item source "{{ rootSource }}".',
+            ['path' => $path, 'rootSource' => $itemSource]
         );
     }
 
@@ -1234,6 +1298,18 @@ class ContentSystemException extends HttpException
             self::UNKNOWN_INLINE_MAPPING_PATH,
             'Inline mapping path "{{ path }}" is not offered for root source "{{ rootSource }}".',
             ['path' => $path, 'rootSource' => $rootSource]
+        );
+    }
+
+    // The inline item token's path is not in the mapping catalogue of the item source of the enclosing repeated slot.
+    // WHY: the parameter keeps the key `rootSource` of unknownInlineMappingPath(), so a client reads both rejections alike.
+    public static function unknownInlineItemMappingPath(string $path, string $itemSource): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::UNKNOWN_INLINE_MAPPING_PATH,
+            'Inline mapping path "{{ path }}" is not offered for item source "{{ rootSource }}".',
+            ['path' => $path, 'rootSource' => $itemSource]
         );
     }
 

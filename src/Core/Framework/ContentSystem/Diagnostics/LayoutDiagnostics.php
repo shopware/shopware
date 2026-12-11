@@ -21,6 +21,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSy
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingProblem;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElementFactory;
 use Shopware\Core\Framework\ContentSystem\Resolution\AvailableContextResolver;
@@ -43,7 +44,8 @@ use Shopware\Core\System\Language\LanguageLoaderInterface;
  * The root SOURCE is a third, separate input, and it is not derivable from the other two. Data-mapping
  * admissibility is decided against the bound source's candidate catalogue, and a resolved root context
  * cannot be turned back into a source id, so a caller that has the id passes it and a caller that does not
- * gets only the inline-token check when the root context is also null; whole-field mappings stay unjudged.
+ * gets the item-scoped mappings and item tokens judged against their item source and, when the root context is also
+ * null, the root inline-token check; root-scoped whole-field mappings stay unjudged.
  * The diagnose route, both mutation routes and the persisted mutator all have the source;
  * `Validation/LayoutGate` passes it for mapped provider backing but disables mapping-problem reporting:
  * the write path uses `Validation/StoredMappingValidator` and its per-rule error codes for those findings.
@@ -72,7 +74,8 @@ class LayoutDiagnostics
 
     /**
      * Flattens the tree and runs the checks in a fixed order. The strict style option view is read once for
-     * the whole analysis. The duplicate-id check runs once as a cross-element batch over the whole tree.
+     * the whole analysis. The duplicate-id and nested repeated slot checks run once as cross-element batches over
+     * the whole tree.
      * Every element then runs its intrinsic checks, resolves its available context, and resolves its
      * properties. Ordinary binding checks run only when `$rootContext` is not null; mapping checks follow the
      * explicit root source and reporting flag, including source-less inline findings with null root context.
@@ -104,6 +107,10 @@ class LayoutDiagnostics
 
         foreach ((new StoredTree($tree))->duplicateElementIds() as $id) {
             $violations[] = Violation::duplicateElementId($id);
+        }
+
+        foreach ($this->nestedRepeatedSlotViolations($tree, insideRepeatedSlot: false) as $violation) {
+            $violations[] = $violation;
         }
 
         foreach ($elements as $element) {
@@ -178,11 +185,16 @@ class LayoutDiagnostics
         // source. Outside the per-element loop for the same reason the loop skips it: a mapping is judged
         // against the source id, which the loop above never sees.
         if ($reportMappingProblems && $rootSource !== null) {
-            foreach ($this->mappingViolations($tree, $rootSource) as $violation) {
+            foreach ($this->mappingViolations($this->mappingInspector->inspect($tree, $rootSource)) as $violation) {
                 $violations[] = $violation;
             }
-        } elseif ($reportMappingProblems && $rootContext === null) {
-            foreach ($this->inlineMappingViolationsWithoutRootSource($tree) as $violation) {
+        } elseif ($reportMappingProblems) {
+            // WHY: An item-scoped mapping or item token is judged against its repeated slot's item source, which needs no root source.
+            foreach ($this->mappingViolations($this->mappingInspector->inspectWholeField($tree, null)) as $violation) {
+                $violations[] = $violation;
+            }
+
+            foreach ($this->mappingViolations($this->mappingInspector->inspectInlineWithoutRootSource($tree, reportUnboundRootTokens: $rootContext === null)) as $violation) {
                 $violations[] = $violation;
             }
         }
@@ -210,20 +222,22 @@ class LayoutDiagnostics
     /**
      * Mapping problems as diagnostics. The same {@see StoredMappingInspector} findings the write gate
      * refuses a save over, reported here in a 200 body so the Experience Studio can mark the offending
-     * control while the author is still editing rather than at save time.
+     * control while the author is still editing rather than at save time. Without a bound source the inspector
+     * judges the item-scoped mappings and item tokens, and the explicit root inline tokens, whose missing prerequisite
+     * it reports.
      *
      * Keyed on the mapped PROPERTY, not the mapped path, so the entry lands on the control the author acted
      * on — the same choice {@see StoredMappingValidator} makes for its constraint violations.
      *
-     * @param list<StoredElement> $tree
+     * @param list<MappingProblem> $problems
      *
      * @return list<Violation>
      */
-    private function mappingViolations(array $tree, string $rootSource): array
+    private function mappingViolations(array $problems): array
     {
         $violations = [];
 
-        foreach ($this->mappingInspector->inspect($tree, $rootSource) as $problem) {
+        foreach ($problems as $problem) {
             $violations[] = new Violation(
                 ViolationCode::InvalidMapping,
                 $problem->elementId,
@@ -236,27 +250,58 @@ class LayoutDiagnostics
     }
 
     /**
-     * Explicit inline mapping intent needs a bound source to resolve. Report that missing prerequisite even
-     * when the caller has no catalogue to check; whole-field mappings remain unjudged in this case.
-     *
-     * @param list<StoredElement> $tree
+     * @param list<StoredElement> $elements
      *
      * @return list<Violation>
      */
-    private function inlineMappingViolationsWithoutRootSource(array $tree): array
+    private function nestedRepeatedSlotViolations(array $elements, bool $insideRepeatedSlot): array
     {
         $violations = [];
 
-        foreach ($this->mappingInspector->inspectInlineWithoutRootSource($tree) as $problem) {
-            $violations[] = new Violation(
-                ViolationCode::InvalidMapping,
-                $problem->elementId,
-                $problem->propertyKey,
-                $problem->exception->getMessage(),
-            );
+        foreach ($elements as $element) {
+            $repeatedSlotNames = $this->repeatedSlotNames($element->component);
+
+            foreach ($element->slots as $slotName => $children) {
+                $repeated = \in_array($slotName, $repeatedSlotNames, true);
+
+                // WHY: The owner of the inner slot is reported, because that slot adds the second loop.
+                if ($repeated && $insideRepeatedSlot && $children !== []) {
+                    $violations[] = new Violation(
+                        ViolationCode::NestedRepeatedSlot,
+                        $element->id,
+                        null,
+                        \sprintf('Repeated slot "%s" is filled inside another repeated slot. Nested repeated slots are not supported.', $slotName),
+                    );
+                }
+
+                foreach ($this->nestedRepeatedSlotViolations($children, $insideRepeatedSlot || $repeated) as $violation) {
+                    $violations[] = $violation;
+                }
+            }
         }
 
         return $violations;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function repeatedSlotNames(string $component): array
+    {
+        // WHY: An unregistered component is reported as UnregisteredComponent, not as a slot defect.
+        if (!$this->registry->has($component)) {
+            return [];
+        }
+
+        $names = [];
+
+        foreach ($this->registry->get($component)->slots() as $slot) {
+            if ($slot->repeat() !== null) {
+                $names[] = $slot->name();
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -477,8 +522,8 @@ class LayoutDiagnostics
 
     /**
      * A provider whose key is consumed by no descendant element is orphaned (warning, non-blocking). A
-     * root-scoped consumer does not count as consuming it: that consumer takes its value from the layout's
-     * root-ambient set, so the provider under the same key feeds nothing.
+     * root- or item-scoped consumer does not count as consuming it: that consumer takes its value from the
+     * layout's root-ambient set or the current item, so the provider under the same key feeds nothing.
      *
      * @return list<Violation>
      */
@@ -493,7 +538,7 @@ class LayoutDiagnostics
         $consumedKeys = [];
         foreach ($this->flatten($this->directChildren($element)) as $descendant) {
             foreach ($descendant->contextDefinitions->getAllConsumers() as $consumerKey => $consumer) {
-                if ($consumer->scope === ConsumerScope::Root) {
+                if ($consumer->scope !== ConsumerScope::Parent) {
                     continue;
                 }
 
@@ -809,14 +854,14 @@ class LayoutDiagnostics
     {
         $usable = array_filter(
             $candidates,
-            // Stored never reaches this filter: ElementResolver never adds a Stored candidate to
-            // PropertyResolution::candidates (it is only ever the resolved pick). The arm exists solely to
-            // keep this match exhaustive over the four-case CandidateOrigin enum.
+            // Stored and Item never reach this filter from ElementResolver: each is only ever the resolved pick,
+            // never a PropertyResolution::candidates entry. Their arms keep this match exhaustive over CandidateOrigin.
             static fn (ResolutionCandidate $candidate): bool => match ($candidate->origin) {
                 CandidateOrigin::Parent => true,
                 CandidateOrigin::Root => true,
                 CandidateOrigin::Loader => $candidate->configComplete,
                 CandidateOrigin::Stored => false,
+                CandidateOrigin::Item => false,
             },
         );
 

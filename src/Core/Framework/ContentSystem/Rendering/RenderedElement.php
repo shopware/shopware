@@ -13,9 +13,14 @@ use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 
 /**
  * One element as rendering and the Store API see it, and the counterpart to {@see StoredElement} on the far
- * side of the storage/render split. It carries `id`, `component`, a flat property map, its slots and its
- * style, and nothing else: no data requirements, no context wiring and no attribution, because those
- * authoring concerns have finished their work before anything renders.
+ * side of the storage/render split. It carries `id`, `component`, a flat property map, its slots, its style and
+ * its per-item property overlays, and nothing else: no data requirements, no context wiring and no attribution,
+ * because those authoring concerns have finished their work before anything renders.
+ *
+ * An element inside a repeated slot renders once per item. `itemProperties` holds one overlay map per item, in
+ * the order of the slot owner's collection, with the values that differ per item; `properties` keeps the values
+ * every item shares. {@see forItem()} merges one overlay into the property map, so a template reads one plain
+ * property map either way.
  *
  * Property values are raw PHP values rather than {@see StoredValue}s, hydrated entities included. That is
  * deliberate: the Twig filter chain needs the entity itself, so whatever produces a rendered element
@@ -34,9 +39,9 @@ use Shopware\Core\System\SalesChannel\Api\StructEncoder;
  * past {@see StructEncoder::encode()}, the framework's protection gate, and publish every field of it.
  *
  * Because this is not a `Struct`, `StoreApiSeoResolver` cannot walk it through `getVars()` and instead
- * hardcodes `properties` and `slots` in a branch of its own. Those two fields and their value domains are
- * what that branch reads: renaming either, or admitting a value shape it does not descend, needs the branch
- * changed with it. The other three fields carry no `Struct` and are not read there.
+ * hardcodes `properties`, `itemProperties` and `slots` in a branch of its own. Those three fields and their value
+ * domains are what that branch reads: renaming any of them, or admitting a value shape it does not descend, needs
+ * the branch changed with it. The other three fields carry no `Struct` and are not read there.
  */
 #[Package('framework')]
 final readonly class RenderedElement
@@ -44,6 +49,7 @@ final readonly class RenderedElement
     /**
      * @param array<string, mixed> $properties
      * @param array<string, list<RenderedElement>> $slots
+     * @param list<array<string, mixed>> $itemProperties one overlay per item of the enclosing repeated slot
      */
     public function __construct(
         public string $id,
@@ -51,10 +57,32 @@ final readonly class RenderedElement
         public array $properties = [],
         public array $slots = [],
         public ElementStyle $style = new ElementStyle(),
+        public array $itemProperties = [],
     ) {
         $this->rejectNumericPropertyKeys($properties);
         $this->rejectUnsupportedPropertyValues($properties);
         $this->rejectMalformedSlots($slots);
+        $this->rejectMalformedItemProperties($itemProperties);
+    }
+
+    /**
+     * The element as it renders for the item at `$index`, its descendants included: each overlay for that item is
+     * merged over the shared property map, and the copy carries no overlays of its own. An index without an
+     * overlay, such as one past the end of the collection or any index of a skeleton, yields the shared map alone.
+     */
+    public function forItem(int $index): self
+    {
+        // INVARIANT: every descendant takes the outer index, which holds because the write gate rejects a filled repeated slot inside another (`nested_repeated_slot`) and `ContextDeliveryResolver` fails the render of one that bypassed it.
+        $slots = [];
+        foreach ($this->slots as $name => $children) {
+            $slots[$name] = array_map(static fn (self $child): self => $child->forItem($index), $children);
+        }
+
+        return $this->copy(
+            properties: array_replace($this->properties, $this->itemProperties[$index] ?? []),
+            slots: $slots,
+            itemProperties: [],
+        );
     }
 
     /**
@@ -91,12 +119,24 @@ final readonly class RenderedElement
     }
 
     /**
+     * Replaces every item overlay at once. Goes through the constructor, so an overlay outside the property value
+     * domain is rejected here too.
+     *
+     * @param list<array<string, mixed>> $itemProperties
+     */
+    public function withItemProperties(array $itemProperties): self
+    {
+        return $this->copy(itemProperties: $itemProperties);
+    }
+
+    /**
      * The single place that enumerates every field, so adding one means touching this method and its own
      * `with*()` method only. A `null` argument means "not overridden": no field is nullable, so the
      * sentinel is unambiguous.
      *
      * @param array<string, mixed>|null $properties
      * @param array<string, list<RenderedElement>>|null $slots
+     * @param list<array<string, mixed>>|null $itemProperties
      */
     private function copy(
         ?string $id = null,
@@ -104,6 +144,7 @@ final readonly class RenderedElement
         ?array $properties = null,
         ?array $slots = null,
         ?ElementStyle $style = null,
+        ?array $itemProperties = null,
     ): self {
         return new self(
             $id ?? $this->id,
@@ -111,7 +152,34 @@ final readonly class RenderedElement
             $properties ?? $this->properties,
             $slots ?? $this->slots,
             $style ?? $this->style,
+            $itemProperties ?? $this->itemProperties,
         );
+    }
+
+    /**
+     * Each overlay is a property map of its own, so it takes the same key and value checks as `properties`.
+     *
+     * @param array<array-key, mixed> $itemProperties
+     */
+    private function rejectMalformedItemProperties(array $itemProperties): void
+    {
+        if (!array_is_list($itemProperties)) {
+            throw ContentSystemException::invalidMapValue('Rendered element item properties', 'itemProperties', 'list', 'map');
+        }
+
+        foreach ($itemProperties as $index => $overlay) {
+            if (!\is_array($overlay)) {
+                throw ContentSystemException::invalidMapValue(
+                    'Rendered element item properties',
+                    (string) $index,
+                    'property map',
+                    get_debug_type($overlay)
+                );
+            }
+
+            $this->rejectNumericPropertyKeys($overlay);
+            $this->rejectUnsupportedPropertyValues($overlay);
+        }
     }
 
     /**

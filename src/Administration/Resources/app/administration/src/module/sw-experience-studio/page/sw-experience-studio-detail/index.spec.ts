@@ -276,10 +276,113 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             {
                 elementId: 'element-1',
                 propertyKey: 'text',
-                ...(source === null ? {} : { source }),
+                ...(source === null ? {} : { source, scope: 'root' }),
             },
             expect.any(Function),
         );
+    });
+
+    it('sends the item scope a mapping was chosen with', async () => {
+        const executeStructuralDraftMutation = jest.fn().mockResolvedValue(undefined);
+        const source = { type: 'root', id: 'product', path: 'cover' };
+
+        await methods.onElementMappingChange.call(
+            {
+                layout: { layout: [] },
+                executeStructuralDraftMutation,
+                resolveMutationRootSource: jest.fn().mockReturnValue('category'),
+            },
+            { elementId: 'card-image', propertyKey: 'media', source, contextType: 'single', scope: 'item' },
+        );
+
+        expect(executeStructuralDraftMutation).toHaveBeenCalledWith(
+            'map-property',
+            { elementId: 'card-image', propertyKey: 'media', source, scope: 'item' },
+            expect.any(Function),
+        );
+    });
+
+    it('offers the catalogue of the item source enclosing the selected element', () => {
+        const coverCandidate = { path: 'product.cover' };
+        const getBySource = jest.fn((source: string | null) => (source === 'product' ? [coverCandidate] : []));
+        const computedProperties = (
+            detailComponent as unknown as { computed: Record<string, (...args: unknown[]) => unknown> }
+        ).computed;
+        const context = {
+            layout: {
+                layout: [
+                    {
+                        id: 'listing',
+                        component: 'Sw:Product:Listing',
+                        slots: { 'product-card': [{ id: 'card-image', component: 'Sw:Media:Image' }] },
+                    },
+                    { id: 'page-image', component: 'Sw:Media:Image' },
+                ],
+            },
+            selectedElementId: 'card-image',
+            elementTypeStore: {
+                getByName: (component: string) =>
+                    component === 'Sw:Product:Listing'
+                        ? { slots: [{ name: 'product-card', repeat: { over: 'listing', as: 'product' } }] }
+                        : null,
+            },
+            mappingCandidateStore: { getBySource },
+        };
+
+        expect(computedProperties.selectedElementItemMappingCandidates.call(context)).toEqual([coverCandidate]);
+        expect(
+            computedProperties.mappingCandidates.call({
+                ...context,
+                getLayoutRootSource: () => 'product',
+            }),
+        ).toEqual([coverCandidate]);
+        expect(
+            computedProperties.selectedElementItemMappingCandidates.call({ ...context, selectedElementId: 'page-image' }),
+        ).toEqual([]);
+        expect(getBySource).toHaveBeenLastCalledWith(null);
+        expect(
+            computedProperties.selectedElementItemMappingCandidates.call({ ...context, selectedElementId: null }),
+        ).toEqual([]);
+    });
+
+    it('offers each translated element the catalogue of the item source enclosing it, once per element', () => {
+        const coverCandidate = { path: 'product.cover' };
+        const getBySource = jest.fn((source: string | null) => (source === 'product' ? [coverCandidate] : []));
+        const computedProperties = (
+            detailComponent as unknown as { computed: Record<string, (...args: unknown[]) => unknown> }
+        ).computed;
+        const cardText = { id: 'card-text', component: 'Sw:Content:Text' };
+        const pageText = { id: 'page-text', component: 'Sw:Content:Text' };
+        const context = {
+            layout: {
+                layout: [
+                    { id: 'listing', component: 'Sw:Product:Listing', slots: { 'product-card': [cardText] } },
+                    pageText,
+                ],
+            },
+            translationFields: [
+                { element: cardText },
+                { element: cardText },
+                { element: pageText },
+            ],
+            elementTypeStore: {
+                getByName: (component: string) =>
+                    component === 'Sw:Product:Listing'
+                        ? { slots: [{ name: 'product-card', repeat: { over: 'listing', as: 'product' } }] }
+                        : null,
+            },
+            mappingCandidateStore: { getBySource },
+        };
+
+        expect(computedProperties.translationItemMappingCandidates.call(context)).toEqual({
+            'card-text': [coverCandidate],
+            'page-text': [],
+        });
+        expect(getBySource.mock.calls).toEqual([['product'], [null]]);
+        expect(computedProperties.translationItemMappingCandidates.call({ ...context, layout: null })).toEqual({
+            'card-text': [],
+            'page-text': [],
+        });
     });
 
     it('calls move mutation endpoint for move operations', async () => {
@@ -355,6 +458,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
                 ],
             },
             canInsertIntoSlot: () => true,
+            moveDetachesItemBindings: () => false,
         };
 
         expect(

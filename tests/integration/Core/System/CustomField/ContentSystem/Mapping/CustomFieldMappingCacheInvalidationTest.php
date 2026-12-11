@@ -12,6 +12,7 @@ use Shopware\Core\Framework\ContentSystem\Cache\CacheFinalizer;
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
@@ -214,7 +215,7 @@ class CustomFieldMappingCacheInvalidationTest extends TestCase
             $product->setTranslated(['name' => 'Core product', 'customFields' => [$this->fieldName => 'Cotton']]);
             $ambient = ['product' => $product];
             $context = new RenderingCacheContext();
-            $deliveries = static::getContainer()->get(ContextDeliveryResolver::class)->resolve([$element], [], $ambient, $context, 'product');
+            $deliveries = static::getContainer()->get(ContextDeliveryResolver::class)->resolve([$element], [], $ambient, $context, 'product', new InlineMappingMetadata(), new InlineMappingExpansionBudget());
             $expanded = static::getContainer()->get(InlineMappingExpander::class)->expand(
                 [$element],
                 $ambient,
@@ -223,7 +224,8 @@ class CustomFieldMappingCacheInvalidationTest extends TestCase
                 inlineMappings: new InlineMappingMetadata([
                     'mapped' => ['text' => (new InlineMappingTokenParser())->parse($text)],
                 ]),
-                loaderValues: []
+                loaderValues: [],
+                budget: new InlineMappingExpansionBudget()
             );
             $rendered = static::getContainer()->get(RenderedTreeFactory::class)->create($expanded, $deliveries, [], RenderingMode::FULL);
             $response = new Response($rendered->tree[0]->properties['text'] ?? '');

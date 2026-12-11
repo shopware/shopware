@@ -31,6 +31,19 @@ class ContentSkeletonElementTest extends TestCase
         static::assertSame(['id', 'component', 'slots'], array_keys($skeletons[0]->jsonSerialize()));
     }
 
+    #[TestDox('drops the item overlays of a rendered element as it drops its properties')]
+    public function testFromRenderedStripsItemProperties(): void
+    {
+        $element = new RenderedElement('price-1', 'Sw:Product:PriceDisplay', ['large' => true], [], new ElementStyle(), [
+            ['product' => 'first'],
+            ['product' => 'second'],
+        ]);
+
+        $skeletons = ContentSkeletonElement::fromRendered([$element]);
+
+        static::assertSame(['id', 'component', 'slots'], array_keys($skeletons[0]->jsonSerialize()));
+    }
+
     #[TestDox('projects a rendered forest recursively, keeping slot names and child order')]
     public function testFromRenderedPreservesSlotStructure(): void
     {

@@ -3,10 +3,13 @@
 namespace Shopware\Core\Framework\ContentSystem\Mapping\Inline;
 
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
+use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRejection;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolution;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolutionContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
@@ -70,21 +73,71 @@ final class InlineMappingInterpolator
         array $loaderValues,
         InlineMappingExpansionBudget $budget,
     ): ?string {
-        $resolved = $this->mappingResolver->resolveInline(
+        $text = $this->resolveText($path, $ambient, $rootSource, $element, $cacheContext, $loaderValues);
+
+        return $text === null ? null : $this->toReplacementHtml($text, $budget);
+    }
+
+    /**
+     * The value of a token as raw text, before sanitizing or escaping, without consuming any budget. A caller that writes the same value
+     * more than once resolves it here once and passes it through {@see toReplacementHtml()} for every write.
+     *
+     * @param array<string, mixed> $ambient root-ambient values keyed by page-level data requirement key
+     * @param array<string, mixed> $loaderValues resolved values for this element
+     *
+     * @return string|null the raw text, or null when the value is unavailable
+     */
+    public function resolveText(
+        string $path,
+        array $ambient,
+        string $rootSource,
+        StoredElement $element,
+        RenderingCacheContext $cacheContext,
+        array $loaderValues,
+    ): ?string {
+        return $this->stringifyResolution($this->mappingResolver->resolveInline(
             $rootSource,
             $path,
             new MappingSourceResolutionContext($element, $ambient, $loaderValues, $cacheContext),
-        );
-        if ($resolved instanceof MappingRejection || $resolved->isNoValue()) {
-            return null;
-        }
+        ));
+    }
 
-        $text = $this->stringify($resolved->value);
+    /**
+     * Like {@see interpolate()}, for a candidate {@see MappingRuntimeResolver::admitInline()} already admitted, so a
+     * caller resolving one token against many values admits it once.
+     *
+     * @param array<string, mixed> $ambient the values the candidate's source resolves against
+     * @param array<string, mixed> $loaderValues resolved values for this element
+     *
+     * @return string|null the replacement text, or null when the value is unavailable
+     */
+    public function interpolateAdmitted(
+        MappingCandidate $candidate,
+        array $ambient,
+        string $rootSource,
+        StoredElement $element,
+        RenderingCacheContext $cacheContext,
+        array $loaderValues,
+        InlineMappingExpansionBudget $budget,
+    ): ?string {
+        $text = $this->stringifyResolution($this->mappingResolver->resolveAdmittedProperty(
+            $rootSource,
+            $candidate,
+            $candidate->source,
+            new MappingSourceResolutionContext($element, $ambient, $loaderValues, $cacheContext),
+        ));
 
-        if ($text === null) {
-            return null;
-        }
+        return $text === null ? null : $this->toReplacementHtml($text, $budget);
+    }
 
+    /**
+     * Turns a resolved text into the replacement HTML for one write, checking it against the current allowances
+     * first: sanitized, or escaped when the sanitizer is disabled.
+     *
+     * @throws ContentSystemException when the text or its HTML form exceeds an allowance
+     */
+    public function toReplacementHtml(string $text, InlineMappingExpansionBudget $budget): string
+    {
         // Reject a large source before sanitizing or escaping, because both do work in proportion to its size.
         // This bounds the source size: a source larger than the remaining allowance is rejected even when sanitizing
         // would shrink it. The result is checked too: escaping can grow a value up to six times, and sanitizing adds
@@ -109,6 +162,15 @@ final class InlineMappingInterpolator
         }
 
         return $this->htmlSanitizer->sanitize($text);
+    }
+
+    private function stringifyResolution(MappingSourceResolution|MappingRejection $resolved): ?string
+    {
+        if ($resolved instanceof MappingRejection || $resolved->isNoValue()) {
+            return null;
+        }
+
+        return $this->stringify($resolved->value);
     }
 
     /**

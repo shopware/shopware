@@ -15,6 +15,7 @@ props
   allowEdit?: boolean  default=false  [private]
   fields: LayoutTranslationField[]  [private]
   isLoadingTypes?: boolean  default=false  [private]
+  itemMappingCandidates?: Record<string, ContentSystemMappingCandidate[]>  default=factory  [private]
   languageId?: string  default=factory  [private]
   languageName?: string  default=''  [private]
   mappingCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
@@ -35,6 +36,8 @@ computed
 
 methods
   getElementLabel(entry: TranslationElement): string  [private]
+  getItemMappingCandidates(group: TranslationElement): ContentSystemMappingCandidate[]  [private]
+  getItemMappingKeys(group: TranslationElement): string[]  [private]
   getMappings(group: TranslationElement): Record<string, string>  [private]
   getValues(group: TranslationElement): Record<string, unknown>  [private]
   onUpdateField(group: TranslationElement, payload: { key: string; value: unknown }): void  [private]

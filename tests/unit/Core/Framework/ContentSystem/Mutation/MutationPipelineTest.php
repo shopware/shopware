@@ -3,11 +3,13 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Mutation;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
+use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
@@ -19,8 +21,12 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
 use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
@@ -30,6 +36,9 @@ use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElements;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\DuplicateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\MoveElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\ReplaceElement;
+use Shopware\Core\Framework\ContentSystem\Mutation\Op\UnwrapElement;
+use Shopware\Core\Framework\ContentSystem\Mutation\Op\WrapElements;
+use Shopware\Core\Framework\ContentSystem\Mutation\SlotDefaultContentSeeder;
 use Shopware\Core\Framework\ContentSystem\Resolution\CandidateOrigin;
 use Shopware\Core\Framework\ContentSystem\Resolution\PropertyKind;
 use Shopware\Core\Framework\ContentSystem\Resolution\PropertyResolution;
@@ -39,6 +48,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\MappingTestFactory;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 
 /**
  * @internal
@@ -142,6 +152,21 @@ class MutationPipelineTest extends TestCase
         static::assertSame(ConsumerScope::Parent, $consumers['product']->scope);
     }
 
+    #[TestDox('seeds the declared default content of a fresh scaffold, mirrors its consumers and reports it as affected')]
+    public function testRunSeedsDefaultSlotContentOfFreshScaffolds(): void
+    {
+        $mutated = new StoredTree([new StoredElement('box', 'Sw:Box')]);
+
+        $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($this->mutation($mutated, ['box'], created: ['box']), $this->inputTree(), null);
+
+        $seeded = $result->layout->roots[0]->slots['content'][0] ?? null;
+        static::assertNotNull($seeded);
+        static::assertSame('Sw:Product:PriceDisplay', $seeded->component);
+        static::assertArrayHasKey('product', $seeded->contextDefinitions->getAllConsumers());
+        static::assertSame(['box', $seeded->id], $result->affectedElementIds);
+        static::assertSame(['box', $seeded->id], array_keys($result->resolutions));
+    }
+
     #[TestDox('re-analyzes the wired tree and assembles the result from that second analysis, not the first')]
     public function testRunReanalyzesTheWiredTree(): void
     {
@@ -207,6 +232,7 @@ class MutationPipelineTest extends TestCase
             static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $registry),
             $inspector,
+            new RepeatedSlotResolver($registry),
         );
 
         $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($replace, $this->unwiredTree(), null);
@@ -321,9 +347,145 @@ class MutationPipelineTest extends TestCase
         static::assertSame('category', $result->layout->rootSource);
     }
 
-    private function pipeline(LayoutDiagnostics $diagnostics): MutationPipeline
+    #[DataProvider('itemBindingDetachingEditProvider')]
+    #[TestDox('rejects $_dataName')]
+    public function testRejectsAnEditTakingAnItemBindingOutOfItsItemSource(\Closure $edit, ContentSystemException $expected): void
     {
-        $typeRegistry = $this->typeRegistry();
+        $registry = $this->repeatingTypeRegistry();
+
+        $this->expectExceptionObject($expected);
+
+        $this->pipeline($this->diagnosticsReturning(new LayoutAnalysis(new DiagnosticsReport([]), [])), $registry)
+            ->run($edit($registry), $this->repeatingTree(), null);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(AbstractContentSystemElementTypeRegistry): LayoutMutation, ContentSystemException}>
+     */
+    public static function itemBindingDetachingEditProvider(): iterable
+    {
+        yield 'a move of an item-mapped element out of every repeated slot' => [
+            static fn (): LayoutMutation => new MoveElement('mapped'),
+            ContentSystemException::mutationItemBindingDetached('mapped', 'product', null),
+        ];
+        yield 'a move of an item-mapped element into a slot repeating other items' => [
+            static fn (): LayoutMutation => new MoveElement('mapped', 'categories', 'card'),
+            ContentSystemException::mutationItemBindingDetached('mapped', 'product', 'category'),
+        ];
+        yield 'a move of a container whose child holds an item token out of every repeated slot' => [
+            static fn (): LayoutMutation => new MoveElement('box', 'products', 'header'),
+            ContentSystemException::mutationItemBindingDetached('tokened', 'product', null),
+        ];
+        yield 'an unwrap hoisting item-bound content out of its repeated slot' => [
+            static fn (): LayoutMutation => new UnwrapElement('products'),
+            ContentSystemException::mutationItemBindingDetached('mapped', 'product', null),
+        ];
+        yield 'a wrap putting item-bound content into a slot repeating other items' => [
+            static fn (AbstractContentSystemElementTypeRegistry $registry): LayoutMutation => new WrapElements($registry, ['mapped'], 'Sw:Category:List', 'card'),
+            ContentSystemException::mutationItemBindingDetached('mapped', 'product', 'category'),
+        ];
+    }
+
+    #[TestDox('rejects a replace whose new type repeats other items over a carried descendant holding an item token')]
+    public function testRejectsAReplaceTakingACarriedItemTokenOutOfItsItemSource(): void
+    {
+        $registry = $this->repeatingTypeRegistry();
+        $candidates = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
+        $candidates->method('forRootSource')->willReturn([]);
+        $replace = new ReplaceElement(
+            $registry,
+            'products',
+            'Sw:Category:List',
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $registry),
+            MappingTestFactory::inspector($registry, $candidates),
+            new RepeatedSlotResolver($registry),
+        );
+
+        $this->expectExceptionObject(ContentSystemException::mutationItemBindingDetached('tokened', 'product', 'category'));
+
+        $this->pipeline($this->diagnosticsReturning(new LayoutAnalysis(new DiagnosticsReport([]), [])), $registry)
+            ->run($replace, $this->repeatingTree(), null);
+    }
+
+    #[DataProvider('itemBindingKeepingEditProvider')]
+    #[TestDox('allows $_dataName')]
+    public function testAllowsAnEditKeepingEveryItemBindingInItsItemSource(\Closure $edit, string $movedId, ?string $expectedParentId): void
+    {
+        $registry = $this->repeatingTypeRegistry();
+
+        $result = $this->pipeline($this->diagnosticsReturning(new LayoutAnalysis(new DiagnosticsReport([]), [])), $registry)
+            ->run($edit($registry), $this->repeatingTree(), null);
+
+        $location = $result->layout->locate($movedId);
+        static::assertNotNull($location);
+        static::assertSame($expectedParentId, $location['parentId']);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(AbstractContentSystemElementTypeRegistry): LayoutMutation, string, string|null}>
+     */
+    public static function itemBindingKeepingEditProvider(): iterable
+    {
+        yield 'a move of an item-mapped element into another slot repeating the same items' => [
+            static fn (): LayoutMutation => new MoveElement('mapped', 'more-products', 'card'),
+            'mapped',
+            'more-products',
+        ];
+        yield 'a move of a whole repeating element with its item-bound content' => [
+            static fn (): LayoutMutation => new MoveElement('products', 'outer', 'content'),
+            'mapped',
+            'products',
+        ];
+        yield 'a move of content without item bindings out of a repeated slot' => [
+            static fn (): LayoutMutation => new MoveElement('plain'),
+            'plain',
+            null,
+        ];
+        yield 'a move of an item-mapped element that already sat outside every repeated slot' => [
+            static fn (): LayoutMutation => new MoveElement('stray', 'outer', 'content'),
+            'stray',
+            'outer',
+        ];
+    }
+
+    #[DataProvider('attachmentTargetProvider')]
+    #[TestDox('judges an attachment of item-bound content $_dataName')]
+    public function testJudgesAnAttachmentOfItemBoundContentByItsTargetOnly(?string $parentId, ?string $slot, bool $rejected): void
+    {
+        $registry = $this->repeatingTypeRegistry();
+        $attach = new AttachElement(
+            $registry,
+            new StoredElement('copied-box', 'Sw:Grid:Container', slots: ['content' => [self::itemMapped('copied')]]),
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $registry),
+            $parentId,
+            $slot,
+        );
+        $pipeline = $this->pipeline($this->diagnosticsReturning(new LayoutAnalysis(new DiagnosticsReport([]), [])), $registry);
+
+        if ($rejected) {
+            $this->expectException(ContentSystemException::class);
+            $this->expectExceptionMessageMatches('/cannot be placed outside every repeated slot/');
+        }
+
+        $result = $pipeline->run($attach, $this->repeatingTree(), null);
+
+        static::assertCount(1, $result->layout->find('categories')?->slots['card'] ?? []);
+    }
+
+    /**
+     * @return iterable<string, array{string|null, string|null, bool}>
+     */
+    public static function attachmentTargetProvider(): iterable
+    {
+        yield 'outside every repeated slot as a rejection, since it has no earlier item source' => [null, null, true];
+        yield 'in a repeated slot of any item source as admitted, leaving the catalogue to diagnostics' => ['categories', 'card', false];
+    }
+
+    private function pipeline(LayoutDiagnostics $diagnostics, ?AbstractContentSystemElementTypeRegistry $typeRegistry = null): MutationPipeline
+    {
+        $typeRegistry ??= $this->typeRegistry();
         $candidateRegistry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
         $candidateRegistry->method('forRootSource')->willReturn([]);
         $inspector = MappingTestFactory::inspector($typeRegistry, $candidateRegistry);
@@ -331,7 +493,10 @@ class MutationPipelineTest extends TestCase
         return new MutationPipeline(
             $diagnostics,
             new ContextConsumerMirror(),
-            new DefaultMappingSeeder($typeRegistry, $inspector),
+            new DefaultMappingSeeder($typeRegistry, $inspector, new RepeatedSlotResolver($typeRegistry)),
+            $this->slotDefaultContentSeeder($typeRegistry),
+            $inspector,
+            new RepeatedSlotResolver($typeRegistry),
         );
     }
 
@@ -355,7 +520,13 @@ class MutationPipelineTest extends TestCase
 
     private function typeRegistry(): AbstractContentSystemElementTypeRegistry
     {
-        $specs = ['Sw:New' => ContentSystemElementTypeSpecificationBuilder::create('Sw:New')->build()];
+        $specs = [
+            'Sw:New' => ContentSystemElementTypeSpecificationBuilder::create('Sw:New')->build(),
+            'Sw:Box' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Box')
+                ->slot(new SlotSpecification('content', null, [], '', null, [['component' => 'Sw:Product:PriceDisplay']]))
+                ->build(),
+            'Sw:Product:PriceDisplay' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Product:PriceDisplay')->build(),
+        ];
 
         $registry = static::createStub(AbstractContentSystemElementTypeRegistry::class);
         $registry->method('has')->willReturnCallback(static fn (string $name): bool => isset($specs[$name]));
@@ -479,5 +650,61 @@ class MutationPipelineTest extends TestCase
         $diagnostics->method('analyze')->willReturn($analysis);
 
         return $diagnostics;
+    }
+
+    private function slotDefaultContentSeeder(AbstractContentSystemElementTypeRegistry $types): SlotDefaultContentSeeder
+    {
+        return new SlotDefaultContentSeeder(
+            $types,
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $types),
+            new RepeatedSlotResolver($types),
+        );
+    }
+
+    private function repeatingTypeRegistry(): AbstractContentSystemElementTypeRegistry
+    {
+        $repeating = static fn (string $name, string $itemSource): ContentSystemElementTypeSpecification => ContentSystemElementTypeSpecificationBuilder::create($name)
+            ->slot(new SlotSpecification('header', null, [], ''))
+            ->slot(new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('items', $itemSource)))
+            ->build();
+
+        return TestElementTypeRegistry::of([
+            'Sw:Product:Listing' => $repeating('Sw:Product:Listing', 'product'),
+            'Sw:Category:List' => $repeating('Sw:Category:List', 'category'),
+            'Sw:Grid:Container' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Grid:Container')
+                ->slot(new SlotSpecification('content', null, [], ''))
+                ->build(),
+            'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
+                ->primitive('text', 'string', mappable: true, inlineMappable: true)
+                ->build(),
+        ]);
+    }
+
+    /**
+     * A product listing whose card slot holds an item-mapped text, a box with an item token and a plain text, a second
+     * product listing, a category list, and an item-mapped text that already sits outside every repeated slot.
+     */
+    private function repeatingTree(): StoredTree
+    {
+        $tokened = new StoredElement('tokened', 'Sw:Content:Text', properties: ['text' => StoredValue::ofString('Buy {{map:item@product.name}}')]);
+
+        return new StoredTree([
+            new StoredElement('products', 'Sw:Product:Listing', slots: ['card' => [
+                self::itemMapped('mapped'),
+                new StoredElement('box', 'Sw:Grid:Container', slots: ['content' => [$tokened]]),
+                new StoredElement('plain', 'Sw:Content:Text', properties: ['text' => StoredValue::ofString('Buy now')]),
+            ]]),
+            new StoredElement('more-products', 'Sw:Product:Listing'),
+            new StoredElement('categories', 'Sw:Category:List'),
+            new StoredElement('outer', 'Sw:Grid:Container', slots: ['content' => [self::itemMapped('stray')]]),
+        ]);
+    }
+
+    private static function itemMapped(string $id): StoredElement
+    {
+        return StoredElementBuilder::create('Sw:Content:Text', $id)
+            ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath('product.name'))
+            ->build();
     }
 }

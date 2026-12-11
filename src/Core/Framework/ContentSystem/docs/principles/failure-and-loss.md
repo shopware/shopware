@@ -34,7 +34,11 @@ In code:
 - `DatabaseTypeLoaderTest::testValidatesAllRowsTogetherAndFailsTheWholeLoad` pins that one invalid row fails the whole load.
 - See [architecture.md](../../Layout/Type/docs/architecture.md).
 
-Exceptions: Curated mapping candidates have a defined runtime collision policy: exclude every owner of the ambiguous name and warn, while unrelated candidates remain available. Stable declared collisions fail compilation, and provider load faults still propagate. This is separate from skipping malformed installed declaration rows. See [mapping overrides and collisions](data-mapping.md#intentional-overrides-cannot-skip-source-admission).
+Exceptions: An app or plugin type's default slot content that the registered types no longer resolve loses that slot's default content with a warning, while the type itself loads.
+Another app's or plugin's update, deactivation or uninstall can remove what it names after its own install.
+Core and bundle declarations fail the load; `ContentSystemElementTypeRegistryTest` pins both.
+Their default content therefore must name only core and bundle types, because the leniency keys on the declaring type's source and every load would fail once a named extension is gone.
+Curated mapping candidates have a defined runtime collision policy: exclude every owner of the ambiguous name and warn, while unrelated candidates remain available. Stable declared collisions fail compilation, and provider load faults still propagate. This is separate from skipping malformed installed declaration rows. See [mapping overrides and collisions](data-mapping.md#intentional-overrides-cannot-skip-source-admission).
 
 ## The module drops nothing silently and reports every loss
 

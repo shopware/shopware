@@ -109,6 +109,7 @@ function candidate(overrides: Partial<ContentSystemMappingCandidate> = {}): Cont
                 'boolean',
             ].includes(valueType),
         canonicalToken: `{{map:${overrides.path ?? 'category.name'}}}`,
+        canonicalItemToken: `{{map:item@${overrides.path ?? 'category.name'}}}`,
         contextType: 'single',
         ...overrides,
     };
@@ -203,6 +204,22 @@ describe('module/sw-experience-studio/util/element-mapping.util', () => {
             } satisfies ContentElementNode;
 
             expect(findPropertyMapping(element, 'text')?.path).toBe('category.name');
+        });
+
+        it('finds the item-scoped consumer that feeds the property from the current item', () => {
+            const consumer = {
+                type: 'single' as const,
+                required: false,
+                scope: 'item' as const,
+                source: { type: 'root', id: 'product' },
+            };
+            const element = {
+                id: 'price-1',
+                component: 'Sw:Product:PriceDisplay',
+                acceptsContext: { product: consumer },
+            } satisfies ContentElementNode;
+
+            expect(findPropertyMapping(element, 'product')).toEqual({ path: 'product', consumer });
         });
 
         it('keeps the source type in a non-root mapped source path', () => {

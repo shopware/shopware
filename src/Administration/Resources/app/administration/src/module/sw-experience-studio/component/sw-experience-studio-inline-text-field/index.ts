@@ -4,8 +4,13 @@ import type {
     ContentSystemInlineMappingToken,
     ContentSystemMappingCandidate,
 } from 'src/core/service/api/content-system-mapping-candidate.api.service';
-import { getInlineMappingLabel } from '../../util/element-mapping.util';
-import { editorHtmlToTokens, tokensToEditorHtml, MAPPING_TOKEN_NODE_NAME } from '../../util/inline-mapping.util';
+import { getInlineMappingTokenLabel, type MappingScope } from '../../util/element-mapping.util';
+import {
+    editorHtmlToTokens,
+    getMappingTokenKey,
+    tokensToEditorHtml,
+    MAPPING_TOKEN_NODE_NAME,
+} from '../../util/inline-mapping.util';
 import { createMappingTokenNode } from '../../util/mapping-token-node';
 import template from './sw-experience-studio-inline-text-field.html.twig';
 import './sw-experience-studio-inline-text-field.scss';
@@ -26,6 +31,8 @@ const INLINE_MAPPING_PARSE_DEBOUNCE_MS = 800;
  * The component owns the whole inline-mapping surface, which is why it exists rather than another branch in
  * `sw-experience-studio-settings-fields`: the editor, the token/node conversion on both sides of it, and the toolbar
  * button that inserts a mapping.
+ *
+ * Inside a repeated slot it also offers the item source's candidates, which insert tokens for the current item.
  *
  * @private
  * @sw-package discovery
@@ -50,6 +57,15 @@ export default Shopware.Component.wrapComponentConfig({
             default: null,
         },
         candidates: {
+            type: Array as PropType<ContentSystemMappingCandidate[]>,
+            required: false,
+            default: () => [],
+        },
+        /**
+         * The text candidates of the item source of the repeated slot enclosing the element; empty outside repeated
+         * slots.
+         */
+        itemCandidates: {
             type: Array as PropType<ContentSystemMappingCandidate[]>,
             required: false,
             default: () => [],
@@ -126,18 +142,27 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     computed: {
+        /**
+         * Canonical token texts keyed by `getMappingTokenKey()`.
+         */
         knownTokenTexts(): Map<string, string> {
             const canonicalTokens = new Map<string, string>();
 
             for (const candidate of this.candidates) {
                 if (candidate.canonicalToken !== null) {
-                    canonicalTokens.set(candidate.path, candidate.canonicalToken);
+                    canonicalTokens.set(getMappingTokenKey('root', candidate.path), candidate.canonicalToken);
+                }
+            }
+
+            for (const candidate of this.itemCandidates) {
+                if (candidate.canonicalItemToken !== null) {
+                    canonicalTokens.set(getMappingTokenKey('item', candidate.path), candidate.canonicalItemToken);
                 }
             }
 
             for (const token of this.parsedTokens) {
                 if (!token.malformed && token.canonicalToken !== null) {
-                    canonicalTokens.set(token.path, token.canonicalToken);
+                    canonicalTokens.set(getMappingTokenKey(token.scope, token.path), token.canonicalToken);
                 }
             }
 
@@ -243,7 +268,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.tipTapConfig = markRaw({
                 extensions: [
                     createMappingTokenNode({
-                        resolveLabel: (path) => this.getCandidateLabel(path),
+                        resolveLabel: (path, scope) => this.getCandidateLabel(path, scope),
                     }),
                 ],
             });
@@ -253,15 +278,18 @@ export default Shopware.Component.wrapComponentConfig({
                 label: this.$t('sw-experience-studio.detail.elementSettings.mapping.insertAction'),
                 icon: 'regular-variables-xs',
                 disabled: (_editor: unknown, globalDisabled: boolean): boolean =>
-                    globalDisabled || this.candidates.length === 0,
+                    globalDisabled || (this.candidates.length === 0 && this.itemCandidates.length === 0),
                 action: (editor: unknown): void => this.onOpenMappingModal(editor as MinimalEditor),
             } as CustomButton;
 
             this.customButtons = markRaw([insertMappingButton]);
         },
 
-        getCandidateLabel(path: string): string {
-            return getInlineMappingLabel(this.candidates, path, this.$te, this.$t);
+        /** A chip for the current item is labelled from the item catalogue and says that it reads the current item. */
+        getCandidateLabel(path: string, scope: MappingScope = 'root'): string {
+            const catalogues = { root: this.candidates, item: this.itemCandidates };
+
+            return getInlineMappingTokenLabel({ path, scope }, catalogues, this.$te, this.$t);
         },
 
         /**
@@ -300,7 +328,7 @@ export default Shopware.Component.wrapComponentConfig({
          * Inserts by node name, so the node is built against the editor's own schema. Nothing from our copy of
          * tiptap crosses into the editor here beyond the name and the attribute.
          */
-        onSelectMapping(candidate: ContentSystemMappingCandidate): void {
+        onSelectMapping(candidate: ContentSystemMappingCandidate, scope: MappingScope = 'root'): void {
             const editor = this.activeEditor;
 
             this.onCloseMappingModal();
@@ -314,7 +342,7 @@ export default Shopware.Component.wrapComponentConfig({
                 .focus()
                 .insertContent({
                     type: MAPPING_TOKEN_NODE_NAME,
-                    attrs: { path: candidate.path },
+                    attrs: { path: candidate.path, scope },
                 })
                 .run();
         },

@@ -164,8 +164,9 @@ class StoreApiSeoResolver implements EventSubscriberInterface
 
     /**
      * {@see RenderedElement} is not a {@see Struct}, so `getVars()` cannot walk it and the walk would stop at a
-     * content response's elements array. This branch hardcodes the element's `properties`/`slots` shape; the
-     * class docblock on the other side states the same coupling, so a shape change on either side finds this.
+     * content response's elements array. This branch hardcodes the element's `properties`/`itemProperties`/`slots`
+     * shape; the class docblock on the other side states the same coupling, so a shape change on either side finds
+     * this.
      *
      * @param \WeakMap<Struct|RenderedElement, true> $visited
      */
@@ -177,7 +178,26 @@ class StoreApiSeoResolver implements EventSubscriberInterface
 
         $visited[$element] = true;
 
-        foreach ($element->properties as $value) {
+        $this->findInProperties($data, $element->properties, $visited);
+
+        foreach ($element->itemProperties as $overlay) {
+            $this->findInProperties($data, $overlay, $visited);
+        }
+
+        foreach ($element->slots as $children) {
+            foreach ($children as $child) {
+                $this->findRenderedElement($data, $child, $visited);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     * @param \WeakMap<Struct|RenderedElement, true> $visited
+     */
+    private function findInProperties(SeoResolverData $data, array $properties, \WeakMap $visited): void
+    {
+        foreach ($properties as $value) {
             if ($value instanceof Struct) {
                 $this->findStruct($data, $value, $visited);
 
@@ -192,12 +212,6 @@ class StoreApiSeoResolver implements EventSubscriberInterface
                 if ($item instanceof Struct) {
                     $this->findStruct($data, $item, $visited);
                 }
-            }
-        }
-
-        foreach ($element->slots as $children) {
-            foreach ($children as $child) {
-                $this->findRenderedElement($data, $child, $visited);
             }
         }
     }

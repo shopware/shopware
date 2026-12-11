@@ -17,6 +17,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ConfigKeySpecific
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderProvider;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\LoaderConfigSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
@@ -24,6 +25,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyle;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\ContentSystem\Output\PartialRenderer;
@@ -245,6 +251,45 @@ class StoredTreePreparerTest extends TestCase
         foreach ($tokens as $token) {
             static::assertSame($token->match, substr($text, $token->offset, \strlen($token->match)));
         }
+    }
+
+    public function testRebuiltTokenMetadataPreservesTheItemScope(): void
+    {
+        $element = StoredElementBuilder::create('text', 'root-id')
+            ->withProperty('text', '{{prefix}} {{map:item@product.name}}')->build();
+
+        $result = $this->preparer()->prepare([$element], $this->specification(['prefix' => 'Longer prefix replacement']), RenderingMode::FULL, $this->salesChannelContext());
+
+        $tokens = $result->inlineMappings->tokensFor('root-id', 'text');
+        static::assertCount(1, $tokens);
+        static::assertSame(ConsumerScope::Item, $tokens[0]->scope);
+        static::assertSame('product.name', $tokens[0]->path);
+        static::assertSame(\strlen('Longer prefix replacement '), $tokens[0]->offset);
+    }
+
+    /**
+     * @param list<string> $expectedIds
+     */
+    #[DataProvider('repeatedSlotTargetTexts')]
+    #[TestDox('keeps the owner of the repeated slot in a partial render only when the target text holds an item token')]
+    public function testPrepareKeepsTheRepeatedSlotOwnerForATargetReadingTheItemThroughItsText(string $text, array $expectedIds): void
+    {
+        $listing = StoredElementBuilder::create('listing', 'listing-id')
+            ->withSlot('card', [StoredElementBuilder::create('text', 'target-id')->withProperty('text', $text)->build()])
+            ->build();
+
+        $prepared = $this->preparer()->prepare([$listing], $this->targetedSpecification('target-id'), RenderingMode::FULL, $this->salesChannelContext());
+
+        static::assertSame($expectedIds, $this->collectIds($prepared->tree));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function repeatedSlotTargetTexts(): iterable
+    {
+        yield 'an item token keeps the owner whose collection lists the items' => ['{{map:item@product.name}}', ['listing-id', 'target-id']];
+        yield 'a root token needs no owner' => ['{{map:product.name}}', ['target-id']];
     }
 
     #[TestDox('substitutes tokens in slot children at every depth')]
@@ -1123,7 +1168,15 @@ class StoredTreePreparerTest extends TestCase
         return new StoredTreePreparer(
             $this->typeRegistry,
             new VirtualRootWrapper(),
-            new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
+            new PartialRenderer(
+                new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([
+                    'listing' => new ContentSystemElementTypeSpecification('listing', 'Listing', '', null, null, new CopilotSpecification('', []), [], [
+                        new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product')),
+                    ]),
+                ]))),
+                new ContextDependencyAnalyzer(),
+                new SubTreeExtractor(),
+            ),
             new DataLoaderConfigSerializerProvider($serializerLocator),
             new DataLoaderProvider($loaderLocator),
             new InlineMappingTokenParser(),

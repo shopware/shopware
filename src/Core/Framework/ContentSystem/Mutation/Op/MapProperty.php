@@ -16,7 +16,9 @@ use Shopware\Core\Framework\ContentSystem\Mutation\AbstractLayoutMutation;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * Maps one declared property to a catalogued path on the layout's root source.
+ * Maps one declared property to a catalogued path, root-scoped on the layout's root source or item-scoped on the
+ * item source of the repeated slot enclosing the element. The caller names the scope; it is never inferred from
+ * the source.
  *
  * @internal
  */
@@ -29,15 +31,17 @@ final class MapProperty extends AbstractLayoutMutation
         private readonly string $elementId,
         private readonly string $propertyKey,
         private readonly MappingSourceReference $source,
+        private readonly ConsumerScope $scope = ConsumerScope::Root,
     ) {
     }
 
     public function apply(StoredTree $tree): StoredTree
     {
-        if ($tree->rootSource === null || $tree->rootSource === '') {
-            throw ContentSystemException::mappingRootSourceMissing($this->elementId, $this->propertyKey);
-        }
-
+        $rootSource = match ($this->scope) {
+            ConsumerScope::Root => $this->requireRootSource($tree),
+            ConsumerScope::Item => null,
+            ConsumerScope::Parent => throw ContentSystemException::invalidFieldValueType('scope', 'root|item', $this->scope->value),
+        };
         $node = $tree->find($this->elementId);
 
         if ($node === null) {
@@ -45,7 +49,9 @@ final class MapProperty extends AbstractLayoutMutation
         }
 
         $this->requireRegistered($this->typeRegistry, $node->component);
-        $candidate = $this->mappingInspector->admitProperty($node->component, $this->propertyKey, $this->source, $tree->rootSource);
+        $candidate = $rootSource === null
+            ? $this->mappingInspector->admitItemProperty($tree->roots, $node, $this->propertyKey, $this->source)
+            : $this->mappingInspector->admitProperty($node->component, $this->propertyKey, $this->source, $rootSource);
         if ($candidate instanceof ContentSystemException) {
             throw $candidate;
         }
@@ -71,7 +77,7 @@ final class MapProperty extends AbstractLayoutMutation
         $consumers[$this->propertyKey] = new ContextConsumer(
             type: $candidate->contextType,
             required: false,
-            scope: ConsumerScope::Root,
+            scope: $this->scope,
             source: $candidate->source,
         );
 
@@ -82,5 +88,14 @@ final class MapProperty extends AbstractLayoutMutation
         $this->affected = [$replacement->id];
 
         return $tree->replace($this->elementId, $replacement);
+    }
+
+    private function requireRootSource(StoredTree $tree): string
+    {
+        if ($tree->rootSource === null || $tree->rootSource === '') {
+            throw ContentSystemException::mappingRootSourceMissing($this->elementId, $this->propertyKey);
+        }
+
+        return $tree->rootSource;
     }
 }

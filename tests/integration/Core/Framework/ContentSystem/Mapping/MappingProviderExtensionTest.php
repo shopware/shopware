@@ -26,6 +26,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
@@ -166,7 +167,7 @@ class MappingProviderExtensionTest extends TestCase
             ->build();
         $cache = new RenderingCacheContext();
 
-        $deliveries = static::getContainer()->get(ContextDeliveryResolver::class)->resolve([$parent], [], [], $cache, 'product');
+        $deliveries = static::getContainer()->get(ContextDeliveryResolver::class)->resolve([$parent], [], [], $cache, 'product', new InlineMappingMetadata(), new InlineMappingExpansionBudget());
         $result = static::getContainer()->get(RenderedTreeFactory::class)->create([$parent], $deliveries, [], RenderingMode::FULL);
 
         $renderedChild = $result->tree[0]->slots['content'][0];
@@ -217,6 +218,8 @@ class MappingProviderExtensionTest extends TestCase
             [],
             new RenderingCacheContext(),
             'product',
+            new InlineMappingMetadata(),
+            new InlineMappingExpansionBudget(),
         );
         $result = static::getContainer()->get(RenderedTreeFactory::class)->create(
             [$parent],
@@ -581,12 +584,12 @@ class MappingProviderExtensionTest extends TestCase
         $product->setTranslated(['name' => 'Shirt', 'description' => 'Description']);
         $ambient = ['product' => $product];
         $cache ??= new RenderingCacheContext();
-        $deliveries = static::getContainer()->get(ContextDeliveryResolver::class)->resolve($forest, [], $ambient, $cache, 'product');
+        $deliveries = static::getContainer()->get(ContextDeliveryResolver::class)->resolve($forest, [], $ambient, $cache, 'product', new InlineMappingMetadata(), new InlineMappingExpansionBudget());
         $tokens = [];
         foreach ($forest as $element) {
             $tokens[$element->id]['text'] = (new InlineMappingTokenParser())->parse($element->property('text')?->asString() ?? '');
         }
-        $expanded = static::getContainer()->get(InlineMappingExpander::class)->expand($forest, $ambient, 'product', $cache, inlineMappings: new InlineMappingMetadata($tokens), loaderValues: []);
+        $expanded = static::getContainer()->get(InlineMappingExpander::class)->expand($forest, $ambient, 'product', $cache, inlineMappings: new InlineMappingMetadata($tokens), loaderValues: [], budget: new InlineMappingExpansionBudget());
         $result = static::getContainer()->get(RenderedTreeFactory::class)->create($expanded, $deliveries, [], RenderingMode::FULL);
 
         return array_map(static fn ($element): array => $element->properties, $result->tree);

@@ -61,6 +61,7 @@ class ViolationCodeTest extends TestCase
         yield 'unknown_style_option' => [ViolationCode::UnknownStyleOption, ViolationScope::Intrinsic];
         yield 'orphaned_provider' => [ViolationCode::OrphanedProvider, ViolationScope::Intrinsic];
         yield 'dangling_language' => [ViolationCode::DanglingLanguage, ViolationScope::Intrinsic];
+        yield 'nested_repeated_slot' => [ViolationCode::NestedRepeatedSlot, ViolationScope::Intrinsic];
         yield 'unresolved_required' => [ViolationCode::UnresolvedRequired, ViolationScope::Binding];
         yield 'ambiguous_required' => [ViolationCode::AmbiguousRequired, ViolationScope::Binding];
         yield 'broken_required_chain' => [ViolationCode::BrokenRequiredChain, ViolationScope::Binding];
@@ -82,6 +83,7 @@ class ViolationCodeTest extends TestCase
         yield 'mismatched_reference_type' => [ViolationCode::MismatchedReferenceType, ViolationSeverity::Error];
         yield 'mismatched_property_type' => [ViolationCode::MismatchedPropertyType, ViolationSeverity::Error];
         yield 'unknown_style_option' => [ViolationCode::UnknownStyleOption, ViolationSeverity::Error];
+        yield 'nested_repeated_slot' => [ViolationCode::NestedRepeatedSlot, ViolationSeverity::Error];
         yield 'unresolved_required' => [ViolationCode::UnresolvedRequired, ViolationSeverity::Error];
         yield 'ambiguous_required' => [ViolationCode::AmbiguousRequired, ViolationSeverity::Error];
         yield 'broken_required_chain' => [ViolationCode::BrokenRequiredChain, ViolationSeverity::Error];

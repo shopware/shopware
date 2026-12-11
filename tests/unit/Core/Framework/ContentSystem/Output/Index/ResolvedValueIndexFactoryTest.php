@@ -767,6 +767,82 @@ class ResolvedValueIndexFactoryTest extends TestCase
         $this->assertBuildFailsWithDuplicateId([$root], 'twin');
     }
 
+    #[TestDox('assigns each item overlay its own key map, in item order, an empty overlay included')]
+    public function testItemOverlaysGetOneAssignmentMapPerItem(): void
+    {
+        $element = RenderedElementBuilder::create('Sw:Tile', 'element-1')
+            ->withProperty('label', 'shared')
+            ->build()
+            ->withItemProperties([['product' => 'first'], [], ['product' => 'third']]);
+
+        $index = $this->factory()->create(
+            [$element],
+            ['element-1' => ['label' => new ValueProvenance(ValueOrigin::DeclaredAuthored)]],
+            ['element-1' => [
+                ['product' => new ValueProvenance(ValueOrigin::DeliveredContext)],
+                [],
+                ['product' => new ValueProvenance(ValueOrigin::DeliveredContext)],
+            ]],
+        );
+
+        $itemAssignments = $index->itemAssignments()['element-1'];
+        static::assertCount(3, $itemAssignments);
+        static::assertSame([], $itemAssignments[1]);
+        static::assertSame('first', $index->value($itemAssignments[0]['product']));
+        static::assertSame('third', $index->value($itemAssignments[2]['product']));
+        static::assertSame(['label'], array_keys($index->assignments()['element-1']));
+        static::assertSame(['shared', 'first', 'third'], array_values($index->data()));
+    }
+
+    #[TestDox('dedups an item value with an equal value elsewhere in the response')]
+    public function testItemValueSharesTheRefOfAnEqualValue(): void
+    {
+        $shared = new StubStruct();
+        $element = RenderedElementBuilder::create('Sw:Tile', 'element-1')
+            ->withProperty('label', 'same')
+            ->build()
+            ->withItemProperties([['caption' => 'same', 'product' => $shared], ['product' => $shared]]);
+
+        $index = $this->factory()->create([$element], [], []);
+
+        $assignments = $index->assignments()['element-1'];
+        $itemAssignments = $index->itemAssignments()['element-1'];
+        static::assertSame($assignments['label'], $itemAssignments[0]['caption']);
+        static::assertSame($itemAssignments[0]['product'], $itemAssignments[1]['product']);
+        static::assertCount(2, $index->data());
+    }
+
+    #[TestDox('dedups a loader-resolved item value by its loader identity and files a key without item provenance as injected')]
+    public function testItemValueFollowsItsOwnProvenance(): void
+    {
+        $first = new StubExtractorEntity('product-1');
+        $second = new StubExtractorEntity('product-1');
+        $element = RenderedElementBuilder::create('Sw:Text', 'element-1')
+            ->build()
+            ->withItemProperties([
+                ['product' => $first, 'note' => 'injected', 'zulu' => 'z'],
+                ['product' => $second],
+            ]);
+
+        $index = $this->factory()->create([$element], [], ['element-1' => [
+            ['product' => $this->loaderProvenance($first), 'zulu' => new ValueProvenance(ValueOrigin::DeclaredAuthored)],
+            ['product' => $this->loaderProvenance($second)],
+        ]]);
+
+        $itemAssignments = $index->itemAssignments()['element-1'];
+        static::assertSame(['zulu', 'product', 'note'], array_keys($itemAssignments[0]));
+        static::assertSame($itemAssignments[0]['product'], $itemAssignments[1]['product']);
+        static::assertSame($first, $index->value($itemAssignments[1]['product']));
+    }
+
+    #[TestDox('records no item assignments for an element without item overlays')]
+    public function testElementWithoutItemOverlaysHasNoItemAssignments(): void
+    {
+        $element = RenderedElementBuilder::create('Sw:Tile', 'element-1')->withProperty('label', 'shared')->build();
+
+        static::assertSame([], $this->factory()->create([$element], [])->itemAssignments());
+    }
+
     /**
      * The two shapes the value-equality scan can answer for: a scalar by `===`, a list positionally. An object
      * has no place here — it cannot reach the scan at all, which is exactly why this case was missing.

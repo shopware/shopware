@@ -12,10 +12,10 @@ Response:
 {
   "types": [
     {
-      "name": "Sw:Product:Card",
+      "name": "AcmeStore:Product:Card",
       "label": "Product Card",
       "description": "...",
-      "source": "core",
+      "source": "plugin:AcmeStore",
       "icon": null,
       "illustration": null,
       "category": null,
@@ -36,7 +36,7 @@ Response:
         }
       },
       "slots": [
-        { "name": "actions", "maxElements": 3, "allowList": ["Sw:Content:Button"], "title": "Actions", "description": "..." }
+        { "name": "actions", "maxElements": 3, "allowList": ["Sw:Content:Button"], "title": "Actions", "description": "...", "repeat": null }
       ],
       "storageSchema": {
         "<propertyName>": { "kind": "property", "type": "string", "required": true },
@@ -62,6 +62,10 @@ Response:
 A property `type` is a primitive name (`string`, `boolean`, `integer`, `number`), `object`, `array`, an FQCN for hydrated data, or a list of types.
 Objects describe named members through `properties`; arrays describe their entries through `items`.
 These nested declarations describe values but do not recursively validate stored values.
+
+A slot's `repeat` is `null`, or `{ "over": "<property>", "as": "<name>" }` for a slot the template renders once per item of the collection property `over`.
+See [Repeated slots](custom-types.md#repeated-slots).
+A slot's [default content](custom-types.md#default-slot-content) is not part of the schema; the elements it brings arrive in the mutation response that creates their element.
 
 `icon` is the Meteor icon name used by the sidebar tree and as the picker fallback.
 `illustration` is the independent SVG filename without its extension, or `null` when none is declared.
@@ -116,7 +120,7 @@ A custom element type registered by a plugin or app ([Custom Element Types](cust
 
 `defaultBindingRootSources` is always present and names the root sources on which an insert that names no binding specification succeeds.
 `null` means the type has no default or its default places no root-source restriction.
-A list holds root-source ids, the ids that key `mappingCandidates` in `GET /api/_info/content-system-mapping-candidates.json`, in the order the server lists known root sources.
+A list holds root-source ids, the root-source keys of `mappingCandidates` in `GET /api/_info/content-system-mapping-candidates.json` (that map also carries the item sources of repeated slots), in the order the server lists known root sources.
 An empty list means such an insert fails on every root source, because the type has more than one default or the scoped entries of its default share no root source.
 The field does not describe an insert that names a binding specification, which can succeed on root sources the list excludes.
 

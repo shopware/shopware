@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingToken;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
@@ -40,8 +41,8 @@ class InlineMappingTokenParserTest extends TestCase
             $actual = [];
             foreach ($this->parser()->parse($fixture['text']) as $token) {
                 $actual[] = [
-                    'path' => $token->path, 'match' => $token->match,
-                    'canonicalToken' => $token->malformed ? null : $this->parser()->canonicalToken($token->path),
+                    'path' => $token->path, 'scope' => $token->scope->value, 'match' => $token->match,
+                    'canonicalToken' => $token->malformed ? null : $this->parser()->canonicalToken($token->path, $token->scope),
                     'offset' => $token->offset, 'insideMarkup' => $token->insideMarkup, 'malformed' => $token->malformed,
                 ];
             }
@@ -248,7 +249,7 @@ class InlineMappingTokenParserTest extends TestCase
         $replaced = $parser->replaceTokens(
             $text,
             $tokens,
-            static fn (string $path): string => $path === 'product.name' ? 'Shirt' : '9.99',
+            static fn (InlineMappingToken $token): string => $token->path === 'product.name' ? 'Shirt' : '9.99',
             budget: new InlineMappingExpansionBudget()
         );
 
@@ -343,6 +344,68 @@ class InlineMappingTokenParserTest extends TestCase
     public function testCanonicalTokenCarriesThePrefixAndNoWhitespace(): void
     {
         static::assertSame('{{map:product.name}}', $this->parser()->canonicalToken('product.name'));
+    }
+
+    public function testCanonicalItemTokenCarriesTheItemScopeMarker(): void
+    {
+        static::assertSame('{{map:item@product.name}}', $this->parser()->canonicalToken('product.name', ConsumerScope::Item));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<array{string, ConsumerScope, bool}>}>
+     */
+    public static function scopedTokenProvider(): iterable
+    {
+        yield 'a root token keeps the root scope' => ['{{map:product.name}}', [['product.name', ConsumerScope::Root, false]]];
+        yield 'the item marker selects the item scope and leaves the path bare' => ['{{map:item@product.name}}', [['product.name', ConsumerScope::Item, false]]];
+        yield 'an item token tolerates the same inner whitespace' => ['{{ map:item@product.name }}', [['product.name', ConsumerScope::Item, false]]];
+        yield 'an item token can name a typed source' => ['{{map:item@plugin:example.message}}', [['plugin:example.message', ConsumerScope::Item, false]]];
+        yield 'root and item tokens mix in one text' => [
+            '{{map:category.name}}: {{map:item@product.name}}',
+            [['category.name', ConsumerScope::Root, false], ['product.name', ConsumerScope::Item, false]],
+        ];
+        yield 'an item marker without a path is malformed item intent' => ['{{map:item@}}', [['', ConsumerScope::Item, true]]];
+        yield 'an item marker without a member is malformed item intent' => ['{{map:item@product}}', [['product', ConsumerScope::Item, true]]];
+        yield 'a repeated marker is a malformed item path' => ['{{map:item@item@product.name}}', [['item@product.name', ConsumerScope::Item, true]]];
+        yield 'whitespace before the marker makes it part of a malformed root path' => ['{{map: item@product.name}}', [[' item@product.name', ConsumerScope::Root, true]]];
+        yield 'a typed source named item stays a root token' => ['{{map:item:product.name}}', [['item:product.name', ConsumerScope::Root, false]]];
+        yield 'a root source named item stays a root token' => ['{{map:item.product.name}}', [['item.product.name', ConsumerScope::Root, false]]];
+        yield 'marker casing is significant' => ['{{map:ITEM@product.name}}', [['ITEM@product.name', ConsumerScope::Root, true]]];
+    }
+
+    /**
+     * @param list<array{string, ConsumerScope, bool}> $expected path, scope and malformed flag per token
+     */
+    #[DataProvider('scopedTokenProvider')]
+    #[TestDox('reads the item scope only from the marker right after the prefix')]
+    public function testParseReadsTheScopeFromTheItemMarker(string $text, array $expected): void
+    {
+        $tokens = array_map(
+            static fn (InlineMappingToken $token): array => [$token->path, $token->scope, $token->malformed],
+            $this->parser()->parse($text)
+        );
+
+        static::assertSame($expected, $tokens);
+    }
+
+    public function testAnItemTokenIsReservedAgainstOrdinaryPlaceholders(): void
+    {
+        static::assertTrue(InlineMappingTokenParser::isReservedPlaceholderKey('map:item@product.name'));
+    }
+
+    public function testReplaceTokensHandsTheResolverTheScopedToken(): void
+    {
+        $parser = $this->parser();
+        $text = '{{map:category.name}} / {{map:item@product.name}}';
+
+        $replaced = $parser->replaceTokens(
+            $text,
+            $parser->parse($text),
+            static fn (InlineMappingToken $token): string => $token->scope->value . ':' . $token->path,
+            new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame('root:category.name / item:product.name', $replaced);
     }
 
     /**

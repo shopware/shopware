@@ -369,6 +369,22 @@ class StoredTreeWiringConstraintsTest extends StoredTreeConstraintsTestCase
             'This value must not be combined with "redistribute" set to true.',
         ];
 
+        yield 'an item-scoped consumer without a mapping source' => [
+            ['acceptsContext' => [
+                'items' => ['type' => 'single', 'required' => false, 'scope' => 'item'],
+            ]],
+            '[0][acceptsContext][items][scope]',
+            'This value requires a mapping "source".',
+        ];
+
+        yield 'a parent-scoped mapping consumer' => [
+            ['acceptsContext' => [
+                'items' => ['type' => 'single', 'required' => false, 'scope' => 'parent', 'source' => ['type' => 'root', 'id' => 'product']],
+            ]],
+            '[0][acceptsContext][items][source]',
+            'A mapping must be optional, root- or item-scoped, unaliased and non-redistributing.',
+        ];
+
         // Choice skips a null the way Type and Collection do, so the field's own NotNull is what keeps a
         // written null out of the write. Without it the descriptor would admit a payload decode refuses.
         yield 'a null consumer scope' => [
@@ -474,6 +490,12 @@ class StoredTreeWiringConstraintsTest extends StoredTreeConstraintsTestCase
             ['acceptsContext' => [
                 'product' => ['type' => 'single', 'required' => true],
                 'category' => ['type' => 'single', 'required' => true, 'propertyAlias' => 'item'],
+            ]],
+        ];
+
+        yield 'an item-scoped mapping consumer' => [
+            ['acceptsContext' => [
+                'product' => ['type' => 'single', 'required' => false, 'scope' => 'item', 'source' => ['type' => 'root', 'id' => 'product']],
             ]],
         ];
 

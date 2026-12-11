@@ -4,6 +4,7 @@
         "tokens": [
             {
                 "path": "category.description",
+                "scope": "root",
                 "match": "{{map:category.description}}",
                 "canonicalToken": "{{map:category.description}}",
                 "offset": 0,
@@ -17,6 +18,7 @@
         "tokens": [
             {
                 "path": "category.description",
+                "scope": "root",
                 "match": "{{map:category.description}}",
                 "canonicalToken": "{{map:category.description}}",
                 "offset": 7,
@@ -30,6 +32,7 @@
         "tokens": [
             {
                 "path": "category.description",
+                "scope": "root",
                 "match": "{{map:category.description}}",
                 "canonicalToken": "{{map:category.description}}",
                 "offset": 3,
@@ -43,6 +46,7 @@
         "tokens": [
             {
                 "path": "category.description",
+                "scope": "root",
                 "match": "{{map:category.description}}",
                 "canonicalToken": "{{map:category.description}}",
                 "offset": 3,
@@ -51,6 +55,7 @@
             },
             {
                 "path": "category.description",
+                "scope": "root",
                 "match": "{{map:category.description}}",
                 "canonicalToken": "{{map:category.description}}",
                 "offset": 34,
@@ -64,6 +69,7 @@
         "tokens": [
             {
                 "path": "category.description",
+                "scope": "root",
                 "match": "{{map:category.description}}",
                 "canonicalToken": "{{map:category.description}}",
                 "offset": 4,
@@ -77,6 +83,7 @@
         "tokens": [
             {
                 "path": "category.description",
+                "scope": "root",
                 "match": "{{map:category.description}}",
                 "canonicalToken": "{{map:category.description}}",
                 "offset": 11,
@@ -90,9 +97,70 @@
         "tokens": [
             {
                 "path": "category.nonsense",
+                "scope": "root",
                 "match": "{{map:category.nonsense}}",
                 "canonicalToken": "{{map:category.nonsense}}",
                 "offset": 3,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>{{map:item@product.name}} – Art. no. {{map:item@product.productNumber}}</p>",
+        "tokens": [
+            {
+                "path": "product.name",
+                "scope": "item",
+                "match": "{{map:item@product.name}}",
+                "canonicalToken": "{{map:item@product.name}}",
+                "offset": 3,
+                "insideMarkup": false,
+                "malformed": false
+            },
+            {
+                "path": "product.productNumber",
+                "scope": "item",
+                "match": "{{map:item@product.productNumber}}",
+                "canonicalToken": "{{map:item@product.productNumber}}",
+                "offset": 42,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "{{map:item@product.name}}",
+        "tokens": [
+            {
+                "path": "product.name",
+                "scope": "item",
+                "match": "{{map:item@product.name}}",
+                "canonicalToken": "{{map:item@product.name}}",
+                "offset": 0,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>{{map:category.name}}: {{map:item@product.name}}</p>",
+        "tokens": [
+            {
+                "path": "category.name",
+                "scope": "root",
+                "match": "{{map:category.name}}",
+                "canonicalToken": "{{map:category.name}}",
+                "offset": 3,
+                "insideMarkup": false,
+                "malformed": false
+            },
+            {
+                "path": "product.name",
+                "scope": "item",
+                "match": "{{map:item@product.name}}",
+                "canonicalToken": "{{map:item@product.name}}",
+                "offset": 26,
                 "insideMarkup": false,
                 "malformed": false
             }

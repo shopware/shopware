@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Mutation;
 
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
@@ -23,14 +24,22 @@ final readonly class PropertyMappingMutationFactory
     ) {
     }
 
-    public function map(string $elementId, string $propertyKey, MappingSourceReference $source): MapProperty
-    {
+    /**
+     * @param ConsumerScope::Root|ConsumerScope::Item $scope
+     */
+    public function map(
+        string $elementId,
+        string $propertyKey,
+        MappingSourceReference $source,
+        ConsumerScope $scope = ConsumerScope::Root,
+    ): MapProperty {
         return new MapProperty(
             $this->typeRegistry,
             $this->mappingInspector,
             $elementId,
             $propertyKey,
             $source,
+            $scope,
         );
     }
 

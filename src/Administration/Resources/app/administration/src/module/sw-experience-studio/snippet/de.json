@@ -770,6 +770,89 @@
           "title": "Produkt"
         }
       },
+      "product-card": {
+        "label": "Produktkarte",
+        "product": {
+          "title": "Produkt"
+        },
+        "layout": {
+          "title": "Layout",
+          "options": {
+            "listing": {
+              "label": "Wie im Listing"
+            },
+            "default": {
+              "label": "Standard"
+            },
+            "horizontal": {
+              "label": "Horizontal"
+            }
+          }
+        },
+        "showTaxInfo": {
+          "title": "Steuerinformationen anzeigen"
+        },
+        "border": {
+          "title": "Rahmen anzeigen"
+        },
+        "rounded": {
+          "title": "Abgerundete Ecken"
+        },
+        "slots": {
+          "header-top": {
+            "title": "Bildbereich oben",
+            "description": "Fügt Elemente über dem Produktbild hinzu."
+          },
+          "media": {
+            "title": "Bild",
+            "description": "Ersetzt das Vorschaubild des Produkts."
+          },
+          "badges": {
+            "title": "Badges",
+            "description": "Ersetzt die Produkt-Badges auf dem Bild."
+          },
+          "header-bottom": {
+            "title": "Bildbereich unten",
+            "description": "Fügt Elemente unter den Badges und dem Merkzettel-Button hinzu."
+          },
+          "body-top": {
+            "title": "Inhalt oben",
+            "description": "Fügt Elemente über dem Produktnamen hinzu."
+          },
+          "title": {
+            "title": "Produktname",
+            "description": "Ersetzt den Produktnamen."
+          },
+          "rating": {
+            "title": "Bewertung",
+            "description": "Ersetzt die Bewertungssterne."
+          },
+          "variants": {
+            "title": "Varianten",
+            "description": "Ersetzt die Übersicht der Variantenoptionen des Produkts."
+          },
+          "body-bottom": {
+            "title": "Inhalt unten",
+            "description": "Fügt Elemente unter der Produktbeschreibung hinzu."
+          },
+          "footer-top": {
+            "title": "Fußbereich oben",
+            "description": "Fügt Elemente über dem Preis hinzu."
+          },
+          "price": {
+            "title": "Preis",
+            "description": "Ersetzt den Produktpreis."
+          },
+          "actions": {
+            "title": "Aktionen",
+            "description": "Ersetzt den Kaufen-Button oder den Link zur Produktseite."
+          },
+          "footer-bottom": {
+            "title": "Fußbereich unten",
+            "description": "Fügt Elemente unter den Aktionen hinzu."
+          }
+        }
+      },
       "product-cross-selling": {
         "label": "Cross-Selling",
         "crossSellings": {
@@ -836,6 +919,10 @@
           "product-grid": {
             "title": "Produktraster",
             "description": "Ersetzt das Standard-Produktraster durch Deine eigenen Elemente."
+          },
+          "product-card": {
+            "title": "Produktkarte",
+            "description": "Ersetzt die Standard-Produktkarte jedes gelisteten Produkts durch Deine eigenen Elemente."
           },
           "pagination": {
             "title": "Seitennavigation",
@@ -956,6 +1043,12 @@
         },
         "showScrollbar": {
           "title": "Scrollleiste anzeigen"
+        },
+        "slots": {
+          "product-card": {
+            "title": "Produktkarte",
+            "description": "Ersetzt die Standard-Produktkarte jedes Produkts im Slider durch Deine eigenen Elemente."
+          }
         }
       },
       "product-variant-selection": {
@@ -1115,12 +1208,15 @@
         "addElement": "Element hinzufügen",
         "addElementToSlot": "Element zu {slot} hinzufügen",
         "addElementNoTypeAvailable": "Es ist kein registrierter Elementtyp zum Einfügen verfügbar.",
+        "itemBindingMoveBlocked": "Dieses Element zeigt Werte des aktuellen Eintrags, daher kannst Du es nur innerhalb eines Bereichs verschieben, der sich über dieselben Einträge wiederholt.",
         "addElementSlotFull": "In diesen Slot passt höchstens {count} Element. | In diesen Slot passen höchstens {count} Elemente.",
         "addElementNotAllowed": "Dieses Element kann nicht in den ausgewählten Slot eingefügt werden.",
         "childElementCount": "1 Element | {count} Elemente",
         "configureElement": "Element konfigurieren",
         "duplicateElement": "Element duplizieren",
-        "deleteElement": "Element löschen"
+        "deleteElement": "Element löschen",
+        "repeatedSlot": "Pro Eintrag",
+        "repeatedSlotHint": "Wird für jeden Eintrag aus „{over}“ einmal angezeigt"
       },
       "preview": {
         "title": "Vorschau",
@@ -1162,6 +1258,7 @@
           "mapAction": "Dynamische Daten",
           "insertAction": "Dynamische Daten einfügen",
           "unmapAction": "Dynamische Daten entfernen",
+          "itemLabel": "Aktueller Eintrag: {label}",
           "modalTitle": "Dynamische Daten auswählen",
           "modalIntro": "Wähle die Daten, die „{property}“ beim Anzeigen der Seite füllen.",
           "sourceIntro": "Wähle eine Eigenschaft für dieses Feld aus.",
@@ -1182,6 +1279,7 @@
           },
           "sources": {
             "rootEntity": "Stammentität",
+            "currentItem": "Aktueller Eintrag",
             "navigationLabel": "Datenquellen"
           }
         }
@@ -1209,6 +1307,7 @@
         "mappingTypeMismatch": "Diese Datenquelle ist mit der Eigenschaft nicht kompatibel. Wähle eine kompatible Quelle.",
         "propertyAliasCollision": "Diese Eigenschaft erhält bereits Daten aus einer anderen Bindung. Wähle eine andere Eigenschaft oder passe die bestehende Bindung an.",
         "invalidMappingSource": "Die gewählte Zuordnungsquelle ist ungültig. Wähle eine Quelle aus der verfügbaren Liste.",
+        "itemMappingOutsideRepeatedSlot": "Dieses Element liegt nicht in einem Bereich, der sich pro Eintrag wiederholt, daher kann es keine Daten des aktuellen Eintrags verwenden. Wähle eine andere Quelle.",
         "missingRootSource": "Dieses Layout hat keine Datenquelle, daher können keine dynamischen Daten hinzugefügt werden."
       },
       "mutationErrors": {
@@ -1217,6 +1316,7 @@
         "unknownElementType": "Dieser Elementtyp ist nicht mehr verfügbar. Wähle einen verfügbaren Elementtyp.",
         "invalidStructure": "Diese Änderung ist für die aktuelle Layout-Struktur nicht gültig. Prüfe die gewählten Elemente und ihre Positionen.",
         "bindingRootSourceNotScoped": "Dieses Element ist für diesen Layout-Typ nicht verfügbar. Wähle ein anderes Element oder eine andere Vorlage.",
+        "itemBindingDetached": "Diese Änderung würde Inhalte, die Werte des aktuellen Eintrags zeigen, aus dem Bereich nehmen, der sich über diese Einträge wiederholt. Lass solche Inhalte in ihrem sich wiederholenden Bereich.",
         "generic": "Die Layout-Änderung konnte nicht angewendet werden. Prüfe Deine Änderungen oder wende Dich an Deine Administration."
       },
       "messageSaved": "Inhaltslayout erfolgreich gespeichert.",

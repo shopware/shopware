@@ -4,14 +4,20 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Mutation\Op;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
-use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -24,6 +30,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 
 /**
  * @internal
@@ -167,23 +174,100 @@ class MapPropertyTest extends TestCase
         $this->map('text', 'product.name')->apply(new StoredTree([new StoredElement('element-1', 'Sw:Unknown')], 'product'));
     }
 
-    private function map(string $propertyKey, string $sourcePath): MapProperty
+    #[TestDox('maps against the item source of the enclosing repeated slot, not the layout\'s root source')]
+    public function testMapsAnElementInARepeatedSlotAgainstItsItemSource(): void
     {
-        return $this->mapSource($propertyKey, MappingSourceReference::fromRootPath($sourcePath));
+        $tree = new StoredTree([$this->listing('card', [new StoredElement('element-1', 'Sw:Text')])], 'category');
+
+        $consumer = $this->consumerOf($this->map('text', 'product.name', ConsumerScope::Item)->apply($tree));
+
+        static::assertSame(ConsumerScope::Item, $consumer->scope);
+        static::assertSame(ContextType::Single, $consumer->type);
+        static::assertFalse($consumer->required);
+        static::assertSame('product.name', $consumer->source?->displayName());
     }
 
-    private function mapSource(string $propertyKey, MappingSourceReference $source): MapProperty
+    #[DataProvider('unboundSources')]
+    public function testMapsAnItemSourceWithoutALayoutRootSource(?string $rootSource): void
     {
-        $specification = ContentSystemElementTypeSpecificationBuilder::create('Sw:Text')
-            ->primitive('text', 'string', mappable: true)
-            ->primitive('headline', 'string', mappable: true)
-            ->build();
+        $tree = new StoredTree([$this->listing('card', [new StoredElement('element-1', 'Sw:Text')])], $rootSource);
 
-        $typeRegistry = static::createStub(AbstractContentSystemElementTypeRegistry::class);
-        $typeRegistry->method('has')->willReturnCallback(static fn (string $name): bool => $name === 'Sw:Text');
-        $typeRegistry->method('get')->willReturnCallback(
-            static fn (string $name): ContentSystemElementTypeSpecification => $specification
-        );
+        $consumer = $this->consumerOf($this->map('text', 'product.name', ConsumerScope::Item)->apply($tree));
+
+        static::assertSame(ConsumerScope::Item, $consumer->scope);
+    }
+
+    public function testRejectsAnItemMappingOutsideARepeatedSlot(): void
+    {
+        $tree = new StoredTree([$this->listing('header', [new StoredElement('element-1', 'Sw:Text')])], 'product');
+
+        $this->expectExceptionObject(ContentSystemException::itemMappingOutsideRepeatedSlot('text', 'product.name'));
+
+        $this->map('text', 'product.name', ConsumerScope::Item)->apply($tree);
+    }
+
+    #[TestDox('rejects an item mapping onto a path the item catalogue does not offer, even when the root catalogue does')]
+    public function testRejectsAnItemMappingTheItemSourceDoesNotOffer(): void
+    {
+        $tree = new StoredTree([$this->categoryListing([new StoredElement('element-1', 'Sw:Text')])], 'product');
+
+        $this->expectExceptionObject(ContentSystemException::unknownItemMappingPath('product.name', 'category'));
+
+        $this->map('text', 'product.name', ConsumerScope::Item)->apply($tree);
+    }
+
+    #[TestDox('refuses the parent scope, which no mapping can carry, before reading the tree')]
+    public function testRejectsTheParentScope(): void
+    {
+        $tree = new StoredTree([$this->listing('card', [new StoredElement('element-1', 'Sw:Text')])], 'product');
+
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('scope', 'root|item', 'parent'));
+
+        $this->map('text', 'product.name', ConsumerScope::Parent)->apply($tree);
+    }
+
+    /**
+     * @return iterable<string, array{ConsumerScope::Root|ConsumerScope::Item, ConsumerScope::Root|ConsumerScope::Item}>
+     */
+    public static function scopeChanges(): iterable
+    {
+        yield 'a root mapping becomes an item mapping' => [ConsumerScope::Root, ConsumerScope::Item];
+        yield 'an item mapping becomes a root mapping' => [ConsumerScope::Item, ConsumerScope::Root];
+    }
+
+    /**
+     * @param ConsumerScope::Root|ConsumerScope::Item $before
+     * @param ConsumerScope::Root|ConsumerScope::Item $after
+     */
+    #[DataProvider('scopeChanges')]
+    public function testRemappingReplacesTheMappingWhateverItsScope(ConsumerScope $before, ConsumerScope $after): void
+    {
+        $tree = new StoredTree([$this->listing('card', [new StoredElement('element-1', 'Sw:Text')])], 'product');
+        $tree = $this->map('text', 'product.name', $before)->apply($tree);
+
+        $consumers = $this->listingChild($this->map('text', 'product.metaTitle', $after)->apply($tree))
+            ->contextDefinitions->getAllConsumers();
+
+        static::assertCount(1, $consumers);
+        static::assertSame($after, $consumers['text']->scope);
+        static::assertSame('product.metaTitle', $consumers['text']->source?->displayName());
+    }
+
+    private function map(string $propertyKey, string $sourcePath, ConsumerScope $scope = ConsumerScope::Root): MapProperty
+    {
+        return $this->mapSource($propertyKey, MappingSourceReference::fromRootPath($sourcePath), $scope);
+    }
+
+    private function mapSource(string $propertyKey, MappingSourceReference $source, ConsumerScope $scope = ConsumerScope::Root): MapProperty
+    {
+        $typeRegistry = TestElementTypeRegistry::of([
+            'Sw:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Text')
+                ->primitive('text', 'string', mappable: true)
+                ->primitive('headline', 'string', mappable: true)
+                ->build(),
+            'Sw:Listing' => $this->listingType('Sw:Listing', 'product'),
+            'Sw:CategoryListing' => $this->listingType('Sw:CategoryListing', 'category'),
+        ]);
 
         $candidateRegistry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
         $candidateRegistry->method('forRootSource')->willReturnCallback(fn (string $rootSource): array => $rootSource === 'product' ? [
@@ -200,11 +284,62 @@ class MapPropertyTest extends TestCase
                 new MappingTypeCompatibility(),
                 new MappingConsumers(),
                 new InlineMappingTokenParser(),
+                new RepeatedSlotResolver($typeRegistry)
             ),
             'element-1',
             $propertyKey,
             $source,
+            $scope,
         );
+    }
+
+    private function listingType(string $name, string $itemSource): ContentSystemElementTypeSpecification
+    {
+        return new ContentSystemElementTypeSpecification(
+            $name,
+            'Listing',
+            '',
+            null,
+            null,
+            new CopilotSpecification('', []),
+            [],
+            [
+                new SlotSpecification('header', null, [], ''),
+                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('entries', $itemSource)),
+            ],
+        );
+    }
+
+    /**
+     * @param list<StoredElement> $children
+     */
+    private function listing(string $slot, array $children): StoredElement
+    {
+        return new StoredElement(id: 'listing', component: 'Sw:Listing', slots: [$slot => $children]);
+    }
+
+    /**
+     * @param list<StoredElement> $children
+     */
+    private function categoryListing(array $children): StoredElement
+    {
+        return new StoredElement(id: 'listing', component: 'Sw:CategoryListing', slots: ['card' => $children]);
+    }
+
+    private function listingChild(StoredTree $tree): StoredElement
+    {
+        $child = $tree->find('element-1');
+        static::assertNotNull($child);
+
+        return $child;
+    }
+
+    private function consumerOf(StoredTree $tree): ContextConsumer
+    {
+        $consumer = $this->listingChild($tree)->contextDefinitions->getAllConsumers()['text'] ?? null;
+        static::assertNotNull($consumer);
+
+        return $consumer;
     }
 
     private function candidate(string $path): MappingCandidate

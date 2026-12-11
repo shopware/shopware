@@ -25,6 +25,10 @@ use Shopware\Core\Framework\Log\Package;
  * means `strcmp`, so a numeric-looking key sorts as the string it is rather than being renumbered the way
  * PHP's default sort would.
  *
+ * ITEM OVERLAYS follow the same grammar per item: after an element's own keys, each overlay in item order gets its
+ * refs in the emission order of its own keys and provenance, deduped through the same three lookups, so a value an
+ * item shares with another key shares its ref.
+ *
  * COVERAGE is total over the finished tree. A key on the element with no provenance entry is
  * {@see ValueOrigin::Injected} rather than an error, and a provenance entry for a key the element no longer
  * carries is ignored — a finishing step or a finalization listener may drop a node or a key after provenance
@@ -81,6 +85,7 @@ use Shopware\Core\Framework\Log\Package;
  * @phpstan-type IndexState array{
  *     data: array<string, mixed>,
  *     assignments: array<string, array<string, string>>,
+ *     itemAssignments: array<string, list<array<string, string>>>,
  *     loaderRefs: array<string, string>,
  *     instanceRefs: array<int, string>,
  *     valueRefs: list<array{value: mixed, ref: string}>,
@@ -102,13 +107,15 @@ final readonly class ResolvedValueIndexFactory
      * @param list<RenderedElement> $tree the finished rendered forest, after every finishing step and the
      *                                    finalization event have run
      * @param array<string, array<string, ValueProvenance>> $provenance element id => property key => provenance
+     * @param array<string, list<array<string, ValueProvenance>>> $itemProvenance element id => item index => property key => provenance
      */
-    public function create(array $tree, array $provenance): ResolvedValueIndex
+    public function create(array $tree, array $provenance, array $itemProvenance = []): ResolvedValueIndex
     {
         /** @var IndexState $state */
         $state = [
             'data' => [],
             'assignments' => [],
+            'itemAssignments' => [],
             'loaderRefs' => [],
             'instanceRefs' => [],
             'valueRefs' => [],
@@ -118,10 +125,10 @@ final readonly class ResolvedValueIndexFactory
         ];
 
         foreach ($tree as $element) {
-            $this->visit($element, $provenance, $state);
+            $this->visit($element, $provenance, $itemProvenance, $state);
         }
 
-        return new ResolvedValueIndex($state['data'], $state['assignments']);
+        return new ResolvedValueIndex($state['data'], $state['assignments'], $state['itemAssignments']);
     }
 
     /**
@@ -129,33 +136,61 @@ final readonly class ResolvedValueIndexFactory
      * the assignment map answers "which refs does this element point at", and an element pointing at none has
      * nothing to say. That is also what the extraction path this replaces does.
      *
+     * An element with item overlays gets one assignment map per overlay, an empty one included, so the item
+     * index of an entry is its position.
+     *
      * @param array<string, array<string, ValueProvenance>> $provenance
+     * @param array<string, list<array<string, ValueProvenance>>> $itemProvenance
      * @param IndexState $state
      */
-    private function visit(RenderedElement $element, array $provenance, array &$state): void
+    private function visit(RenderedElement $element, array $provenance, array $itemProvenance, array &$state): void
     {
         $this->rejectRepeatedId($element->id, $state);
 
-        $elementProvenance = $provenance[$element->id] ?? [];
-        $assignments = [];
-
-        foreach ($this->emissionOrder($element, $elementProvenance) as $key) {
-            $assignments[$key] = $this->refFor(
-                $element->properties[$key],
-                $elementProvenance[$key] ?? null,
-                $state
-            );
-        }
+        $assignments = $this->assign($element->component, $element->properties, $provenance[$element->id] ?? [], $state);
 
         if ($assignments !== []) {
             $state['assignments'][$element->id] = $assignments;
         }
 
+        if ($element->itemProperties !== []) {
+            $itemAssignments = [];
+
+            foreach ($element->itemProperties as $index => $overlay) {
+                $itemAssignments[] = $this->assign(
+                    $element->component,
+                    $overlay,
+                    $itemProvenance[$element->id][$index] ?? [],
+                    $state
+                );
+            }
+
+            $state['itemAssignments'][$element->id] = $itemAssignments;
+        }
+
         foreach ($element->slots as $children) {
             foreach ($children as $child) {
-                $this->visit($child, $provenance, $state);
+                $this->visit($child, $provenance, $itemProvenance, $state);
             }
         }
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     * @param array<string, ValueProvenance> $propertyProvenance
+     * @param IndexState $state
+     *
+     * @return array<string, string> property key => ref
+     */
+    private function assign(string $component, array $properties, array $propertyProvenance, array &$state): array
+    {
+        $assignments = [];
+
+        foreach ($this->emissionOrder($component, $properties, $propertyProvenance) as $key) {
+            $assignments[$key] = $this->refFor($properties[$key], $propertyProvenance[$key] ?? null, $state);
+        }
+
+        return $assignments;
     }
 
     /**
@@ -182,40 +217,42 @@ final readonly class ResolvedValueIndexFactory
 
     /**
      * The grammar, stated once. The five members are disjoint and their union is every rendered key, so the
-     * concatenation below is a permutation of `array_keys($element->properties)`.
+     * concatenation below is a permutation of `array_keys($properties)`.
      *
-     * @param array<string, ValueProvenance> $elementProvenance
+     * @param array<string, mixed> $properties
+     * @param array<string, ValueProvenance> $propertyProvenance
      *
      * @return list<string>
      */
-    private function emissionOrder(RenderedElement $element, array $elementProvenance): array
+    private function emissionOrder(string $component, array $properties, array $propertyProvenance): array
     {
         return [
             ...$this->declaredOrder(
-                $element->component,
-                $this->keysWithOrigin($element, $elementProvenance, ValueOrigin::DeclaredAuthored)
+                $component,
+                $this->keysWithOrigin($properties, $propertyProvenance, ValueOrigin::DeclaredAuthored)
             ),
-            ...$this->byteOrder($this->keysWithOrigin($element, $elementProvenance, ValueOrigin::LoaderResolved)),
-            ...$this->byteOrder($this->keysWithOrigin($element, $elementProvenance, ValueOrigin::DeliveredContext)),
-            ...$this->byteOrder($this->keysWithOrigin($element, $elementProvenance, ValueOrigin::DistributionReferenced)),
-            ...$this->byteOrder($this->keysWithOrigin($element, $elementProvenance, ValueOrigin::Injected)),
+            ...$this->byteOrder($this->keysWithOrigin($properties, $propertyProvenance, ValueOrigin::LoaderResolved)),
+            ...$this->byteOrder($this->keysWithOrigin($properties, $propertyProvenance, ValueOrigin::DeliveredContext)),
+            ...$this->byteOrder($this->keysWithOrigin($properties, $propertyProvenance, ValueOrigin::DistributionReferenced)),
+            ...$this->byteOrder($this->keysWithOrigin($properties, $propertyProvenance, ValueOrigin::Injected)),
         ];
     }
 
     /**
-     * The key set comes from the element and the category from the provenance map, which is why a provenance
-     * entry naming a key the element no longer carries contributes nothing here.
+     * The key set comes from the property map and the category from the provenance map, which is why a provenance
+     * entry naming a key the map no longer carries contributes nothing here.
      *
-     * @param array<string, ValueProvenance> $elementProvenance
+     * @param array<string, mixed> $properties
+     * @param array<string, ValueProvenance> $propertyProvenance
      *
      * @return list<string>
      */
-    private function keysWithOrigin(RenderedElement $element, array $elementProvenance, ValueOrigin $origin): array
+    private function keysWithOrigin(array $properties, array $propertyProvenance, ValueOrigin $origin): array
     {
         $keys = [];
 
-        foreach (array_keys($element->properties) as $key) {
-            if (($elementProvenance[$key]->origin ?? ValueOrigin::Injected) === $origin) {
+        foreach (array_keys($properties) as $key) {
+            if (($propertyProvenance[$key]->origin ?? ValueOrigin::Injected) === $origin) {
                 $keys[] = $key;
             }
         }

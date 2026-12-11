@@ -33,6 +33,7 @@ class ContentInlineMappingParseControllerTest extends TestCase
             'revision' => 7,
             'tokens' => [[
                 'path' => 'category.description',
+                'scope' => 'root',
                 'match' => '{{map:category.description}}',
                 'canonicalToken' => '{{map:category.description}}',
                 'offset' => 0,
@@ -57,6 +58,7 @@ class ContentInlineMappingParseControllerTest extends TestCase
             'tokens' => [
                 [
                     'path' => 'product',
+                    'scope' => 'root',
                     'match' => '{{ map:product }}',
                     'canonicalToken' => null,
                     'offset' => 5,
@@ -65,6 +67,7 @@ class ContentInlineMappingParseControllerTest extends TestCase
                 ],
                 [
                     'path' => 'AcmePlugin:unknown.title',
+                    'scope' => 'root',
                     'match' => '{{map:AcmePlugin:unknown.title}}',
                     'canonicalToken' => '{{map:AcmePlugin:unknown.title}}',
                     'offset' => 25,
@@ -73,6 +76,7 @@ class ContentInlineMappingParseControllerTest extends TestCase
                 ],
                 [
                     'path' => 'product.name',
+                    'scope' => 'root',
                     'match' => '{{map:product.name}}',
                     'canonicalToken' => '{{map:product.name}}',
                     'offset' => 68,
@@ -83,11 +87,34 @@ class ContentInlineMappingParseControllerTest extends TestCase
         ], json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR));
     }
 
+    public function testReportsTheItemScopeOfAnItemToken(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/inline-mapping/parse', [
+            'text' => 'Art. {{ map:item@product.productNumber }}', 'revision' => 9,
+        ]);
+
+        $response = $this->getBrowser()->getResponse();
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+        static::assertSame([
+            'revision' => 9,
+            'tokens' => [[
+                'path' => 'product.productNumber',
+                'scope' => 'item',
+                'match' => '{{ map:item@product.productNumber }}',
+                'canonicalToken' => '{{map:item@product.productNumber}}',
+                'offset' => 5,
+                'insideMarkup' => false,
+                'malformed' => false,
+            ]],
+        ], json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
     public function testResponseMatchesItsSchema(): void
     {
         $browser = $this->getBrowser(permissions: ['content_layout:read']);
         $browser->jsonRequest('POST', '/api/_action/content-system/inline-mapping/parse', [
-            'text' => '🙂 {{ map:product.name }}', 'revision' => 7,
+            'text' => '🙂 {{ map:product.name }} {{map:item@product.name}}', 'revision' => 7,
         ]);
 
         $response = $browser->getResponse();

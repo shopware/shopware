@@ -32,6 +32,89 @@ class ContentSystemExceptionTest extends TestCase
         static::assertStringContainsString($expectedMessageFragment, $exception->getMessage());
     }
 
+    #[TestDox('rejects an item mapping onto an uncatalogued path under the unknown-path code, naming the item source')]
+    public function testUnknownItemMappingPath(): void
+    {
+        $exception = ContentSystemException::unknownItemMappingPath('category.media', 'product');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::UNKNOWN_MAPPING_PATH, $exception->getErrorCode());
+        static::assertSame('Mapping path "category.media" is not offered for item source "product".', $exception->getMessage());
+        static::assertSame(['path' => 'category.media', 'rootSource' => 'product'], $exception->getParameters());
+    }
+
+    #[TestDox('rejects an inline root token naming an uncatalogued path under the inline unknown-path code, naming the root source')]
+    public function testUnknownInlineMappingPath(): void
+    {
+        $exception = ContentSystemException::unknownInlineMappingPath('category.internalNote', 'category');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::UNKNOWN_INLINE_MAPPING_PATH, $exception->getErrorCode());
+        static::assertSame('Inline mapping path "category.internalNote" is not offered for root source "category".', $exception->getMessage());
+        static::assertSame(['path' => 'category.internalNote', 'rootSource' => 'category'], $exception->getParameters());
+    }
+
+    #[TestDox('rejects an inline item token naming an uncatalogued path under the inline unknown-path code, naming the item source')]
+    public function testUnknownInlineItemMappingPath(): void
+    {
+        $exception = ContentSystemException::unknownInlineItemMappingPath('product.secret', 'product');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::UNKNOWN_INLINE_MAPPING_PATH, $exception->getErrorCode());
+        static::assertSame('Inline mapping path "product.secret" is not offered for item source "product".', $exception->getMessage());
+        static::assertSame(['path' => 'product.secret', 'rootSource' => 'product'], $exception->getParameters());
+    }
+
+    #[TestDox('rejects an item mapping outside a repeated slot as a 400 naming the property and the path')]
+    public function testItemMappingOutsideRepeatedSlot(): void
+    {
+        $exception = ContentSystemException::itemMappingOutsideRepeatedSlot('product', 'product.cover');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT, $exception->getErrorCode());
+        static::assertSame(
+            'Item mapping "product.cover" onto property "product" is outside a repeated slot, so there is no current item to resolve it against.',
+            $exception->getMessage(),
+        );
+        static::assertFalse(ContentSystemException::isClientDefect($exception));
+    }
+
+    #[TestDox('fails the render of a filled repeated slot inside items as a 500 naming the element and the slot')]
+    public function testNestedRepeatedSlotRendered(): void
+    {
+        $exception = ContentSystemException::nestedRepeatedSlotRendered('inner', 'card');
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::NESTED_REPEATED_SLOT_RENDERED, $exception->getErrorCode());
+        static::assertSame(
+            'Repeated slot "card" of element "inner" is filled inside another repeated slot that renders per item. Nested repeated slots are not supported.',
+            $exception->getMessage(),
+        );
+    }
+
+    #[TestDox('rejects an edit taking an item binding out of its item source as a 400 naming the target')]
+    public function testMutationItemBindingDetached(): void
+    {
+        $outside = ContentSystemException::mutationItemBindingDetached('card', 'product', null);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $outside->getStatusCode());
+        static::assertSame(ContentSystemException::MUTATION_ITEM_BINDING_DETACHED, $outside->getErrorCode());
+        static::assertSame(
+            'Element "card" reads the current item of a repeated slot and cannot be placed outside every repeated slot.',
+            $outside->getMessage(),
+        );
+        static::assertSame('product', $outside->getParameters()['itemSource']);
+        static::assertNull($outside->getParameters()['targetItemSource']);
+        static::assertFalse(ContentSystemException::isClientDefect($outside));
+
+        $elsewhere = ContentSystemException::mutationItemBindingDetached('card', 'product', 'category');
+
+        static::assertSame(
+            'Element "card" reads the current item of a repeated slot and cannot be placed into a repeated slot whose current item is a "category".',
+            $elsewhere->getMessage(),
+        );
+    }
+
     #[TestDox('renders the declared type and the actual shape into the whole translation-shape message')]
     public function testTranslationShapeInvalidRendersTheWholeMessage(): void
     {

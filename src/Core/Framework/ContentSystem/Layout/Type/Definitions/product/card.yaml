@@ -1,0 +1,156 @@
+meta:
+  label: "Product Card"
+  labelSnippet: "sw-experience-studio.elements.product-card.label"
+  description: "Displays one product as the standard product card with image, badges, name, rating, variants, price and actions. Its slots add content to the card or replace one of its parts."
+  icon: "regular-shopping-bag-product"
+  illustration: "product-card"
+  category: "commerce"
+  priority: 96
+  copilot:
+    summary: "Standard product card of one product, with slots to add or replace its parts."
+    hints:
+      - "A newly inserted Product Listing or Product Slider already holds one in its product-card slot; each card there shows the product of its own listing item or slider item without configuration. Removing it restores the built-in card. A card placed again in a listing's product-card slot behaves the same; in a slider the brought card is pinned to the default layout, while a card placed there again takes the type default listing."
+      - "On a product detail page the card shows the page's product. Elsewhere select the product manually."
+      - "Fill a slot such as footer-bottom to add content to the card. Inside a product listing or a product slider, a Text with an item token like {{map:item@product.productNumber}} there shows the value of each card's product."
+      - "The layout \"listing\", the default, follows the shopper's layout switch of the page's product listing and shows the default layout in a request without it. Outside the listing it follows the switch only on a full page load, because the switch reloads only the listing. Choose default or horizontal to keep one layout."
+      - "Without a product the card renders a placeholder and none of its slots."
+
+properties:
+  product:
+    type: Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity
+    required: false
+    title: "Product"
+    titleSnippet: "sw-experience-studio.elements.product-card.product.title"
+    description: "Hydrated product the card shows. Defaults to the current item inside the product-card slot of a product listing or a product slider and to the page's product on a product detail page, and can be mapped or selected manually. A card inserted as a Product Card loads a manually selected product with the groups of its variant options, which the variant summary names. Optional because a product may be unavailable; without a product, the component renders a placeholder card and none of its slots."
+    resolvedBy:
+      loader: entity
+      config:
+        entity: product
+        property: productId
+        associations:
+          - options.group
+    mappable: true
+    defaultMapping:
+      type: root
+      id: product
+    adminUI:
+      component: "entity-single-select"
+      entity: "product"
+
+  layout:
+    type: string
+    title: "Layout"
+    titleSnippet: "sw-experience-studio.elements.product-card.layout.title"
+    description: "Arrangement of the card. Listing follows the shopper's layout switch of the product listing, the listingLayout query parameter, as the listing's default card does, and shows the default arrangement in a request without it. The switch reloads only the listing, so a card outside it, such as in a product slider on a category page, follows the choice only on a full page load whose request carries the parameter. Default stacks the image above the content, horizontal places the image beside the content and shows the product description."
+    default: "listing"
+    enum:
+      - "listing"
+      - "default"
+      - "horizontal"
+    adminUI:
+      component: "select"
+      props:
+        options:
+          - value: "listing"
+            label: "As in the listing"
+            labelSnippet: "sw-experience-studio.elements.product-card.layout.options.listing.label"
+          - value: "default"
+            label: "Default"
+            labelSnippet: "sw-experience-studio.elements.product-card.layout.options.default.label"
+          - value: "horizontal"
+            label: "Horizontal"
+            labelSnippet: "sw-experience-studio.elements.product-card.layout.options.horizontal.label"
+
+  showTaxInfo:
+    type: boolean
+    title: "Show tax info"
+    titleSnippet: "sw-experience-studio.elements.product-card.showTaxInfo.title"
+    description: "Render the tax/shipping information link below the price of the default price content."
+    default: false
+    adminUI:
+      component: "switch"
+
+  border:
+    type: boolean
+    title: "Show border"
+    titleSnippet: "sw-experience-studio.elements.product-card.border.title"
+    description: "Draw a border around the card and pad its content."
+    default: false
+    adminUI:
+      component: "switch"
+
+  rounded:
+    type: boolean
+    title: "Rounded corners"
+    titleSnippet: "sw-experience-studio.elements.product-card.rounded.title"
+    description: "Round the corners of the card and of its buttons."
+    default: false
+    adminUI:
+      component: "switch"
+
+slots:
+  - name: header-top
+    title: "Image area top"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.header-top.title"
+    description: "Top of the image area, above the product image. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.header-top.description"
+  - name: media
+    title: "Image"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.media.title"
+    description: "Replaces the product's cover image. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.media.description"
+  - name: badges
+    title: "Badges"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.badges.title"
+    description: "Replaces the product badges on the image, such as the discount, new and top seller badges. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.badges.description"
+  - name: header-bottom
+    title: "Image area bottom"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.header-bottom.title"
+    description: "Bottom of the image area, below the badges and the wishlist button. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.header-bottom.description"
+  - name: body-top
+    title: "Content top"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.body-top.title"
+    description: "Top of the card body, above the product name. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.body-top.description"
+  - name: title
+    title: "Product name"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.title.title"
+    description: "Replaces the product name, which links to the product detail page. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.title.description"
+  - name: rating
+    title: "Rating"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.rating.title"
+    description: "Replaces the rating stars. Rendered only when the card has a product, the storefront shows reviews in listings and the product has an average rating."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.rating.description"
+  - name: variants
+    title: "Variants"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.variants.title"
+    description: "Replaces the summary of the product's variant options. Rendered only when the card has a product that is not a main product shown in place of its variants."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.variants.description"
+  - name: body-bottom
+    title: "Content bottom"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.body-bottom.title"
+    description: "Bottom of the card body, below the product description that the horizontal layout shows. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.body-bottom.description"
+  - name: footer-top
+    title: "Footer top"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.footer-top.title"
+    description: "Top of the card footer, above the price. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.footer-top.description"
+  - name: price
+    title: "Price"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.price.title"
+    description: "Replaces the product price. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.price.description"
+  - name: actions
+    title: "Actions"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.actions.title"
+    description: "Replaces the card actions, by default the buy button or a link to the product detail page. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.actions.description"
+  - name: footer-bottom
+    title: "Footer bottom"
+    titleSnippet: "sw-experience-studio.elements.product-card.slots.footer-bottom.title"
+    description: "Bottom of the card footer, below the actions. Rendered only when the card has a product."
+    descriptionSnippet: "sw-experience-studio.elements.product-card.slots.footer-bottom.description"

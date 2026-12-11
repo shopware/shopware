@@ -7,19 +7,24 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
+use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
@@ -34,7 +39,9 @@ use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\DuplicateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\WrapElements;
+use Shopware\Core\Framework\ContentSystem\Mutation\SlotDefaultContentSeeder;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Stub\ContentSystem\MappingTestFactory;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
@@ -72,7 +79,8 @@ class DefaultMappingSeederTest extends TestCase
         $element = new StoredElement('element-1', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder);
+        $types = static::createStub(AbstractContentSystemElementTypeRegistry::class);
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder, $this->slotDefaultContentSeeder($types), $this->inspector($types), new RepeatedSlotResolver($types));
 
         $result = $pipeline->run(new DuplicateElement($element->id), new StoredTree([$element], 'product'), null);
 
@@ -134,7 +142,7 @@ class DefaultMappingSeederTest extends TestCase
         $child = new StoredElement('existing-child', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source));
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source), $this->slotDefaultContentSeeder($registry), $this->inspector($registry), new RepeatedSlotResolver($registry));
 
         $result = $pipeline->run(new WrapElements($registry, [$child->id], 'test:Media', 'content'), new StoredTree([$child], 'product'), null);
 
@@ -203,7 +211,42 @@ class DefaultMappingSeederTest extends TestCase
         static::assertSame($tree, $this->seeder(MappingSourceReference::root('product', 'cover'))->seed($tree, []));
     }
 
-    private function specification(MappingSourceReference $source, string $propertyType = MediaEntity::class, bool $mappable = true): ContentSystemElementTypeSpecification
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public static function layoutRootSourceProvider(): iterable
+    {
+        yield 'a layout whose root source does not offer the default' => ['category'];
+        yield 'a layout whose root source offers it too, where the item source wins' => ['product'];
+        yield 'a layout without a root source' => [null];
+    }
+
+    #[DataProvider('layoutRootSourceProvider')]
+    public function testSeedsAnItemScopedDefaultInsideARepeatedSlotWhoseItemSourceOffersIt(?string $rootSource): void
+    {
+        $seeder = $this->seeder(MappingSourceReference::root('product', 'cover'), repeat: new SlotRepeatSpecification('media', 'product'));
+        $card = new StoredElement('card', 'test:Media');
+        $listing = new StoredElement('listing', 'test:Media', slots: ['content' => [$card]]);
+
+        $seeded = $seeder->seed(new StoredTree([$listing], $rootSource), [$card->id])->roots[0];
+
+        $consumer = $seeded->slots['content'][0]->contextDefinitions->getAllConsumers()['media'];
+        static::assertSame(ConsumerScope::Item, $consumer->scope);
+        static::assertSame(['type' => 'root', 'id' => 'product', 'path' => 'cover'], $consumer->source?->jsonSerialize());
+    }
+
+    public function testSeedsTheRootDefaultInsideARepeatedSlotWhoseItemSourceDoesNotOfferIt(): void
+    {
+        $seeder = $this->seeder(MappingSourceReference::root('product', 'cover'), repeat: new SlotRepeatSpecification('media', 'category'));
+        $card = new StoredElement('card', 'test:Media');
+        $listing = new StoredElement('listing', 'test:Media', slots: ['content' => [$card]]);
+
+        $seeded = $seeder->seed(new StoredTree([$listing], 'product'), [$card->id])->roots[0];
+
+        static::assertSame(ConsumerScope::Root, $seeded->slots['content'][0]->contextDefinitions->getAllConsumers()['media']->scope);
+    }
+
+    private function specification(MappingSourceReference $source, string $propertyType = MediaEntity::class, bool $mappable = true, ?SlotRepeatSpecification $repeat = null): ContentSystemElementTypeSpecification
     {
         $property = new PropertySpecification(
             'media',
@@ -225,13 +268,13 @@ class DefaultMappingSeederTest extends TestCase
             null,
             new CopilotSpecification('', []),
             ['media' => $property],
-            [new SlotSpecification('content', null, [], '')],
+            [new SlotSpecification('content', null, [], '', $repeat)],
         );
     }
 
-    private function seeder(MappingSourceReference $source, string $valueType = MediaEntity::class, ?string $propertyType = null, bool $mappable = true): DefaultMappingSeeder
+    private function seeder(MappingSourceReference $source, string $valueType = MediaEntity::class, ?string $propertyType = null, bool $mappable = true, ?SlotRepeatSpecification $repeat = null): DefaultMappingSeeder
     {
-        $specification = $this->specification($source, $propertyType ?? $valueType, $mappable);
+        $specification = $this->specification($source, $propertyType ?? $valueType, $mappable, $repeat);
         $types = static::createStub(AbstractContentSystemElementTypeRegistry::class);
         $types->method('has')->willReturn(true);
         $types->method('get')->willReturn($specification);
@@ -245,7 +288,24 @@ class DefaultMappingSeederTest extends TestCase
                 new MappingTypeCompatibility(),
                 new MappingConsumers(),
                 new InlineMappingTokenParser(),
+                new RepeatedSlotResolver($types)
             ),
+            new RepeatedSlotResolver($types),
+        );
+    }
+
+    private function inspector(AbstractContentSystemElementTypeRegistry $types): StoredMappingInspector
+    {
+        return MappingTestFactory::inspector($types, new ContentSystemMappingCandidateRegistry([], new NullLogger()));
+    }
+
+    private function slotDefaultContentSeeder(AbstractContentSystemElementTypeRegistry $types): SlotDefaultContentSeeder
+    {
+        return new SlotDefaultContentSeeder(
+            $types,
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $types),
+            new RepeatedSlotResolver($types),
         );
     }
 }

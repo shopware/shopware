@@ -31,7 +31,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingToken;
@@ -54,6 +58,7 @@ use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElementFactory;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedTreeFactory;
 use Shopware\Core\Framework\ContentSystem\RenderingMode;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
@@ -62,6 +67,7 @@ use Shopware\Core\Test\Stub\ContentSystem\MappingTestFactory;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfigSerializer;
+use Shopware\Core\Test\Stub\ContentSystem\StubPathStruct;
 use Shopware\Core\Test\Stub\ContentSystem\StubStruct;
 use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\TestNavigationShapedLoaderConfig;
@@ -187,6 +193,55 @@ class ElementLoweringTest extends TestCase
         static::assertSame(['text' => $expected], $result->tree[0]->slots['main'][0]->properties);
         static::assertSame($text, $parent->property('text')?->asString());
         static::assertNull($child->property('text'));
+    }
+
+    #[TestDox('expands a text with an item token once per item of the loaded collection, root tokens included, against one budget')]
+    public function testItemTokenTextIsExpandedPerItemAfterLoadingWithoutConsumingAPageRequirement(): void
+    {
+        $authored = '{{map:category.name}}: {{map:item@product.name}}';
+        $text = StoredElementBuilder::create('Sw:Content:Text', 'text-1')->withProperty('text', $authored)->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing-1')
+            ->withDataRequirement('products', 'entity', new StubLoaderConfig())
+            ->withSlot('card', [$text])
+            ->build();
+        $wrapper = $this->virtualRoot($listing);
+        $loader = $this->loader();
+        $loader->expects($this->exactly(2))->method('load')->willReturnOnConsecutiveCalls(
+            ContentDataLoaderResult::cached(new ArrayStruct([new StubPathStruct(name: 'Shirt'), new StubPathStruct(name: 'Shoe & Sock')])),
+            ContentDataLoaderResult::cached(new StubPathStruct(name: 'Clothing')),
+        );
+        $candidates = new TestMappingCandidateRegistry(
+            candidates: static fn (string $rootSource): array => [
+                $rootSource . '.name' => new MappingCandidate($rootSource . '.name', 'Name', '', 'basic', 'string'),
+            ],
+            resolution: static function (string $rootSource, MappingSourceReference $source, MappingSourceResolutionContext $context): MappingSourceResolution {
+                $value = $context->rootValues[$source->id] ?? null;
+
+                return $value instanceof StubPathStruct ? MappingSourceResolution::resolved($value->name) : MappingSourceResolution::noValue();
+            },
+        );
+
+        $result = $this->lowering($loader, candidates: $candidates)->lower(
+            [$wrapper],
+            RenderingMode::FULL,
+            Generator::generateSalesChannelContext(),
+            new Request(),
+            new RenderingCacheContext(),
+            [
+                new DataRequirement('category', 'entity', new StubLoaderConfig()),
+                new DataRequirement('product', 'entity', new StubLoaderConfig()),
+            ],
+            $wrapper,
+            rootSource: 'category',
+            inlineMappings: new InlineMappingMetadata([
+                'text-1' => ['text' => (new InlineMappingTokenParser())->parse($authored)],
+            ]),
+        );
+
+        $renderedText = $result->tree[0]->slots['__page_roots__'][0]->slots['card'][0];
+        static::assertSame([], $renderedText->properties);
+        static::assertSame([['text' => 'Clothing: Shirt'], ['text' => 'Clothing: Shoe &amp; Sock']], $renderedText->itemProperties);
+        static::assertSame($authored, $text->property('text')?->asString());
     }
 
     public function testKeyedDistributionUsesTheExpandedChildKey(): void
@@ -699,6 +754,52 @@ class ElementLoweringTest extends TestCase
         );
     }
 
+    #[TestDox('resolves a page-level requirement named by a root-scoped mapping')]
+    public function testFullModeResolvesARequirementNamedByARootScopedMapping(): void
+    {
+        $loader = $this->loader();
+        $loader->expects($this->once())->method('load')->willReturn(ContentDataLoaderResult::notFound());
+
+        $root = StoredElementBuilder::create('Sw:Section', 'root-1')
+            ->withSlot('main', [
+                StoredElementBuilder::create('Sw:Box', 'child-1')
+                    ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', 'name'))
+                    ->build(),
+            ])
+            ->build();
+        $wrapper = $this->virtualRoot($root);
+
+        $this->lower(
+            $loader,
+            [$wrapper],
+            [new DataRequirement('product', 'entity', new StubLoaderConfig())],
+            $wrapper
+        );
+    }
+
+    #[TestDox('does not resolve a page-level requirement named only by an item-scoped mapping')]
+    public function testFullModeDoesNotResolveARequirementNamedOnlyByAnItemScopedMapping(): void
+    {
+        $loader = $this->loader();
+        $loader->expects($this->never())->method('load');
+
+        $root = StoredElementBuilder::create('Sw:Section', 'root-1')
+            ->withSlot('main', [
+                StoredElementBuilder::create('Sw:Box', 'child-1')
+                    ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+                    ->build(),
+            ])
+            ->build();
+        $wrapper = $this->virtualRoot($root);
+
+        $this->lower(
+            $loader,
+            [$wrapper],
+            [new DataRequirement('product', 'entity', new StubLoaderConfig())],
+            $wrapper
+        );
+    }
+
     /**
      * Per requirement, not all-or-nothing: a page declaring two requirements where a root-scoped consumer
      * reads only one loads exactly that one, and its value is the one delivered to the consumer. The
@@ -916,6 +1017,8 @@ class ElementLoweringTest extends TestCase
                     $candidates,
                     $mappingInspector,
                 ),
+                new RepeatedSlotResolver($types),
+                $this->inlineMappingExpander($candidates),
             ),
             new RenderedTreeFactory(new RenderedElementFactory($types)),
             $this->inlineMappingExpander($candidates),
@@ -932,10 +1035,14 @@ class ElementLoweringTest extends TestCase
         $parser = new InlineMappingTokenParser();
         $mappingInspector = MappingTestFactory::inspector($this->typeRegistry(), $candidates, $parser);
 
+        $runtime = new MappingRuntimeResolver($candidates, $mappingInspector);
+
         return new InlineMappingExpander(
             $mappingInspector,
             $parser,
             MappingTestFactory::interpolator($candidates, $mappingInspector),
+            $runtime,
+            new RepeatedSlotResolver($this->typeRegistry()),
         );
     }
 
@@ -1001,6 +1108,16 @@ class ElementLoweringTest extends TestCase
             'Sw:MappedNumber' => ContentSystemElementTypeSpecificationBuilder::create('Sw:MappedNumber')
                 ->primitive('text', 'number', mappable: true)
                 ->build(),
+            'Sw:Listing' => new ContentSystemElementTypeSpecification(
+                'Sw:Listing',
+                'Listing',
+                '',
+                null,
+                null,
+                new CopilotSpecification('', []),
+                [],
+                [new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product'))],
+            ),
         ];
 
         $registry = static::createStub(AbstractContentSystemElementTypeRegistry::class);

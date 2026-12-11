@@ -10,6 +10,7 @@ use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -63,6 +64,7 @@ class MappingRuntimeResolverTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($types)
         ));
     }
 
@@ -96,6 +98,58 @@ class MappingRuntimeResolverTest extends TestCase
 
         static::assertSame($expected, $this->resolve($inline));
         static::assertSame(['provider-data'], $this->cacheContext->getTags());
+    }
+
+    public function testResolvesOneAdmittedPropertyAgainstEachValue(): void
+    {
+        $this->registry->method('forRootSource')->willReturn([$this->candidate->path => $this->candidate]);
+        $this->registry->expects($this->exactly(2))->method('resolveAdmittedSource')->willReturnCallback(
+            static fn (string $rootSource, MappingSourceReference $source, MappingSourceResolutionContext $context): MappingSourceResolution => MappingSourceResolution::resolved($context->rootValues['product']),
+        );
+
+        $candidate = $this->resolver->admitStoredProperty('product', 'Sw:Content:Text', 'text', ContextType::Single, $this->candidate->source, $this->cacheContext);
+        static::assertSame($this->candidate, $candidate);
+
+        $resolved = array_map(
+            fn (string $item): MappingSourceResolution|MappingRejection => $this->resolver->resolveAdmittedProperty(
+                'product',
+                $candidate,
+                $this->candidate->source,
+                new MappingSourceResolutionContext($this->context->element, ['product' => $item], [], $this->cacheContext),
+            ),
+            ['First', 'Second'],
+        );
+
+        static::assertEquals([MappingSourceResolution::resolved('First'), MappingSourceResolution::resolved('Second')], $resolved);
+    }
+
+    public function testAdmissionRejectionRecordsMetadataDependencies(): void
+    {
+        $this->registry->method('forRootSource')->willReturn([]);
+        $this->registry->expects($this->once())->method('cacheTagsForMapping')->with('product', 'product.name')->willReturn(['provider-metadata']);
+
+        static::assertSame(
+            MappingRejection::Unavailable,
+            $this->resolver->admitStoredProperty('product', 'Sw:Content:Text', 'text', ContextType::Single, $this->candidate->source, $this->cacheContext),
+        );
+        static::assertSame(['provider-metadata'], $this->cacheContext->getTags());
+    }
+
+    public function testAdmitsAnInlinePathWithoutResolvingIt(): void
+    {
+        $this->registry->method('forRootSource')->willReturn([$this->candidate->path => $this->candidate]);
+        $this->registry->expects($this->never())->method('resolveAdmittedSource');
+
+        static::assertSame($this->candidate, $this->resolver->admitInline('product', 'product.name', $this->cacheContext));
+    }
+
+    public function testInlineAdmissionRejectionRecordsMetadataDependencies(): void
+    {
+        $this->registry->method('forRootSource')->willReturn([]);
+        $this->registry->expects($this->once())->method('cacheTagsForMapping')->with('product', 'product.name')->willReturn(['provider-metadata']);
+
+        static::assertSame(MappingRejection::Unavailable, $this->resolver->admitInline('product', 'product.name', $this->cacheContext));
+        static::assertSame(['provider-metadata'], $this->cacheContext->getTags());
     }
 
     #[DataProvider('mappingKinds')]

@@ -9,8 +9,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
-use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -22,6 +25,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\PropertyMappingMutationFactor
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 
 /**
  * @internal
@@ -51,6 +55,21 @@ class PropertyMappingMutationFactoryTest extends TestCase
         static::assertSame('product.name', $tree->roots[0]->contextDefinitions->getAllConsumers()['text']->source?->displayName());
     }
 
+    public function testBuildsAnItemScopedMapMutation(): void
+    {
+        $tree = new StoredTree([
+            new StoredElement('listing', 'Sw:Listing', slots: ['card' => [new StoredElement('element-1', 'Sw:Text')]]),
+        ], 'product');
+
+        $tree = $this->factory()
+            ->map('element-1', 'text', MappingSourceReference::fromRootPath('product.name'), ConsumerScope::Item)
+            ->apply($tree);
+
+        $consumer = $tree->find('element-1')?->contextDefinitions->getAllConsumers()['text'] ?? null;
+        static::assertSame(ConsumerScope::Item, $consumer?->scope);
+        static::assertSame('product.name', $consumer->source?->displayName());
+    }
+
     public function testBuildsAnUnmapMutationFromTheSuppliedTarget(): void
     {
         $element = StoredElementBuilder::create('Sw:Text', 'element-1')
@@ -66,14 +85,21 @@ class PropertyMappingMutationFactoryTest extends TestCase
 
     private function factory(): PropertyMappingMutationFactory
     {
-        $specification = ContentSystemElementTypeSpecificationBuilder::create('Sw:Text')
-            ->primitive('text', 'string', mappable: true)
-            ->build();
-        $typeRegistry = static::createStub(AbstractContentSystemElementTypeRegistry::class);
-        $typeRegistry->method('has')->willReturn(true);
-        $typeRegistry->method('get')->willReturnCallback(
-            static fn (string $name): ContentSystemElementTypeSpecification => $specification
-        );
+        $typeRegistry = TestElementTypeRegistry::of([
+            'Sw:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Text')
+                ->primitive('text', 'string', mappable: true)
+                ->build(),
+            'Sw:Listing' => new ContentSystemElementTypeSpecification(
+                'Sw:Listing',
+                'Listing',
+                '',
+                null,
+                null,
+                new CopilotSpecification('', []),
+                [],
+                [new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product'))],
+            ),
+        ]);
 
         $candidateRegistry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
         $candidateRegistry->method('forRootSource')->willReturn([
@@ -93,6 +119,7 @@ class PropertyMappingMutationFactoryTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($typeRegistry)
         ));
     }
 }

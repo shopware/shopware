@@ -26,6 +26,7 @@ describe('Experience Studio inline mapping labels', () => {
         compatibleTypes: ['string'],
         inlineMappable: true,
         canonicalToken: '{{map:product.name}}',
+        canonicalItemToken: '{{map:item@product.name}}',
         contextType: 'single',
     };
 
@@ -37,6 +38,7 @@ describe('Experience Studio inline mapping labels', () => {
                 tokens: [
                     {
                         path: 'product.name',
+                        scope: 'root',
                         match: '{{map:product.name}}',
                         canonicalToken: '{{map:product.name}}',
                         offset: 3,
@@ -119,5 +121,58 @@ describe('Experience Studio inline mapping labels', () => {
         await flushPromises();
 
         expect(chip.element.textContent).toBe('product.name');
+    });
+
+    it('updates an item chip label when the item catalogue arrives late, without changing the document', async () => {
+        const itemValue = '<p>{{map:item@product.name}} text</p>';
+        jest.spyOn(Shopware, 'Service').mockReturnValue({
+            parseInlineMappingTokens: jest.fn((_text: string, revision: number) =>
+                Promise.resolve({
+                    revision,
+                    tokens: [
+                        {
+                            path: 'product.name',
+                            scope: 'item',
+                            match: '{{map:item@product.name}}',
+                            canonicalToken: '{{map:item@product.name}}',
+                            offset: 3,
+                            insideMarkup: false,
+                            malformed: false,
+                        },
+                    ],
+                }),
+            ),
+        } as never);
+        wrapper = mount(inlineTextFieldComponent as Component, {
+            props: { value: itemValue, itemCandidates: [] },
+            global: {
+                stubs: { 'sw-text-editor-toolbar-button-link': true },
+                mocks: {
+                    $te: () => true,
+                    $t: (key: string, params?: { label?: string }) => {
+                        if (key === 'sw-experience-studio.detail.elementSettings.mapping.itemLabel') {
+                            return `Current item: ${params?.label}`;
+                        }
+
+                        return key === candidate.label ? 'Product name' : key;
+                    },
+                },
+            },
+        });
+        await flushPromises();
+        const editor = wrapper.findComponent({ name: 'mt-text-editor-toolbar' }).props('editor') as TextEditor;
+        const chip = wrapper.find('.sw-experience-studio-mapping-token');
+        expect(chip.text()).toBe('Current item: product.name');
+        const html = editor.getHTML();
+        const updates = wrapper.emitted('update:value')?.length ?? 0;
+
+        await wrapper.setProps({ itemCandidates: [candidate] });
+        await flushPromises();
+
+        expect(chip.text()).toBe('Current item: Product name');
+        expect(wrapper.find('.sw-experience-studio-mapping-token').element).toBe(chip.element);
+        expect(editor.getHTML()).toBe(html);
+        expect(wrapper.emitted('update:value')?.length ?? 0).toBe(updates);
+        expect(wrapper.find('.mt-text-editor__gate').exists()).toBe(false);
     });
 });

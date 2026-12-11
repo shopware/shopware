@@ -34,9 +34,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -76,6 +78,7 @@ use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfigSerializer;
 use Shopware\Core\Test\Stub\ContentSystem\StubStruct;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -1253,7 +1256,7 @@ class ContentPipelineTest extends TestCase
         $preparation = (new StoredTreePreparer(
             $this->typeRegistry(),
             new VirtualRootWrapper(),
-            new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
+            new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
             $this->configSerializerProvider(),
             $this->dataLoaderProvider(),
             new InlineMappingTokenParser(),
@@ -1395,7 +1398,7 @@ class ContentPipelineTest extends TestCase
         $preparation = (new StoredTreePreparer(
             $this->typeRegistry(),
             $wrapper,
-            new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
+            new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
             $this->configSerializerProvider(),
             $this->dataLoaderProvider(),
             new InlineMappingTokenParser(),
@@ -1551,8 +1554,8 @@ class ContentPipelineTest extends TestCase
         // nothing wrong and serves one of two ambiguous elements. So this test pins "a check runs before the
         // extract", and no more: a check reading the post-prune tree still passes it. What pins the check to
         // the PRE-prune forest is testLoadRejectsARepeatedStoredIdWhoseTwinThePruneDiscards below.
-        $pruned = (new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
-            ->pruneToTarget($layout->elements, 'twin-id');
+        $pruned = (new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
+            ->pruneToTarget($layout->elements, 'twin-id', new InlineMappingMetadata());
         static::assertSame(['twin-id', 'twin-id'], $this->collectStoredIds($pruned));
 
         $this->eventDispatcher->method('dispatch')->willReturnArgument(0);
@@ -1589,8 +1592,8 @@ class ContentPipelineTest extends TestCase
         // prune drops the OTHER root wholesale and the post-prune tree carries exactly ONE twin. A check
         // reading `$preparation->tree` — or running anywhere after the prune — sees a well-formed forest and
         // serves one of two ambiguous elements. Only a check on the pre-prune forest fails this render.
-        $pruned = (new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
-            ->pruneToTarget($layout->elements, 'target-id');
+        $pruned = (new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
+            ->pruneToTarget($layout->elements, 'target-id', new InlineMappingMetadata());
         static::assertSame(['target-id', 'twin-id'], $this->collectStoredIds($pruned));
 
         $this->eventDispatcher->method('dispatch')->willReturnArgument(0);
@@ -1825,7 +1828,7 @@ class ContentPipelineTest extends TestCase
             new StoredTreePreparer(
                 $this->typeRegistry(),
                 new VirtualRootWrapper(),
-                new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
+                new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
                 $this->configSerializerProvider(),
                 $this->dataLoaderProvider(),
                 new InlineMappingTokenParser(),
@@ -1833,7 +1836,7 @@ class ContentPipelineTest extends TestCase
             new WiringPlanner(new ProviderDeliveryKeyResolver()),
             $this->lowering,
             new VirtualRootWrapper(),
-            new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
+            new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
             new ResolvedValueIndexFactory($this->typeRegistry(), new ValueFingerprinter()),
         );
     }
@@ -1885,6 +1888,8 @@ class ContentPipelineTest extends TestCase
                     $candidates,
                     $mappingInspector,
                 ),
+                new RepeatedSlotResolver($types),
+                $this->inlineMappingExpander($candidates),
             ),
             new RenderedTreeFactory(new RenderedElementFactory($types)),
             $this->inlineMappingExpander($candidates),
@@ -1906,10 +1911,14 @@ class ContentPipelineTest extends TestCase
         $parser = new InlineMappingTokenParser();
         $mappingInspector = MappingTestFactory::inspector($types, $candidates, $parser);
 
+        $runtime = new MappingRuntimeResolver($candidates, $mappingInspector);
+
         return new InlineMappingExpander(
             $mappingInspector,
             $parser,
             MappingTestFactory::interpolator($candidates, $mappingInspector),
+            $runtime,
+            new RepeatedSlotResolver($this->typeRegistry()),
         );
     }
 

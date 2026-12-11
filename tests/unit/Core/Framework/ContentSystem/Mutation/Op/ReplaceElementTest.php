@@ -26,10 +26,12 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyle;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
@@ -43,6 +45,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
+use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 use Shopware\Tests\Unit\Core\Framework\ContentSystem\Fixture\ScopedDefaultBindingFixture;
 
 /**
@@ -129,7 +132,7 @@ class ReplaceElementTest extends TestCase
         $consumer = new ContextConsumer(ContextType::Single, false, propertyAlias: $alias);
         $tree = new StoredTree([new StoredElement('el', 'Sw:Old', contextDefinitions: new ContextDefinitions([], [$contextKey => $consumer]))]);
         $registry = $this->registry();
-        $replace = new ReplaceElement($registry, 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($registry));
+        $replace = new ReplaceElement($registry, 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($registry), repeatedSlots: new RepeatedSlotResolver($registry));
 
         $result = $replace->apply($tree);
 
@@ -177,7 +180,7 @@ class ReplaceElementTest extends TestCase
     {
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', 'Authored')->build()]);
 
-        $result = (new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults())))->apply($tree);
+        $result = (new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults()), repeatedSlots: new RepeatedSlotResolver($this->registryWithDefaults())))->apply($tree);
 
         static::assertSame('Authored', $result->roots[0]->property('headline')?->jsonSerialize());
     }
@@ -193,7 +196,7 @@ class ReplaceElementTest extends TestCase
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty($propertyKey, $propertyValue)->build()]);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['ref' => new LoaderBinding($loaderType, ['entity' => 'media', 'property' => $propertyKey])], [], 'core');
 
-        $result = (new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry())))->apply($tree);
+        $result = (new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry())))->apply($tree);
 
         static::assertSame($expectedValue, $result->roots[0]->property($propertyKey)?->jsonSerialize());
     }
@@ -212,7 +215,7 @@ class ReplaceElementTest extends TestCase
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', $storedValue)->build()]);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['count' => new LoaderBinding('entity', ['entity' => 'category', 'property' => 'count'])], [], 'core');
 
-        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
+        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry()));
         $result = $replace->apply($tree);
 
         static::assertSame($expectedProperties, $this->rawProperties($result->roots[0]));
@@ -270,7 +273,7 @@ class ReplaceElementTest extends TestCase
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('mediaId', ['not', 'a', 'string'])->build()]);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['media' => new LoaderBinding('entity', ['entity' => 'media', 'property' => 'mediaId'])], [], 'core');
 
-        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
+        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry()));
         $result = $replace->apply($tree);
 
         static::assertNull($result->roots[0]->property('mediaId'));
@@ -288,7 +291,7 @@ class ReplaceElementTest extends TestCase
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('activeId', 'category-1')->build()]);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['navigation' => new LoaderBinding('navigation', ['entity' => 'category', 'property' => 'activeId'])], [], 'core');
 
-        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
+        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry()));
         $result = $replace->apply($tree);
 
         static::assertNull($result->roots[0]->property('activeId'));
@@ -446,7 +449,7 @@ class ReplaceElementTest extends TestCase
             'gallery' => new LoaderBinding('entity_collection', ['entity' => 'media', 'property' => 'galleryIds']),
         ], [], 'core');
 
-        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator($newConfig), mappingInspector: $this->mappingInspector($this->registry()));
+        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator($newConfig), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry()));
         $result = $replace->apply(new StoredTree([$old], 'product'));
 
         static::assertSame($carriedConfig, $result->roots[0]->dataRequirements['product']->config);
@@ -460,7 +463,7 @@ class ReplaceElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('el', 'Sw:Old')]);
 
-        $result = (new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults())))->apply($tree);
+        $result = (new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults()), repeatedSlots: new RepeatedSlotResolver($this->registryWithDefaults())))->apply($tree);
 
         static::assertSame('Default tagline', $result->roots[0]->property('tagline')?->jsonSerialize());
     }
@@ -468,7 +471,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('seeds the new type default for a key whose type-incompatible old value was dropped')]
     public function testReplaceSeedsNewTypeDefaultForDroppedIncompatibleKey(): void
     {
-        $replace = new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults()));
+        $replace = new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults()), repeatedSlots: new RepeatedSlotResolver($this->registryWithDefaults()));
 
         $result = $replace->apply(new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', 'not-an-int')->build()]));
 
@@ -624,7 +627,7 @@ class ReplaceElementTest extends TestCase
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('mediaId', 'media-1')->build()]);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['media' => new LoaderBinding('entity', ['entity' => 'media', 'property' => ['mediaId']])], [], 'core');
 
-        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
+        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry()));
         $result = $replace->apply($tree);
 
         static::assertNull($result->roots[0]->property('mediaId'));
@@ -644,6 +647,7 @@ class ReplaceElementTest extends TestCase
             $this->bindingRegistry(['core:Sw:New' => $first, 'app1:Sw:New' => $second]),
             $this->unboundApplicator(),
             mappingInspector: $this->mappingInspector($this->registry()),
+            repeatedSlots: new RepeatedSlotResolver($this->registry()),
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationDefaultAmbiguous('Sw:New', ['core:Sw:New', 'app1:Sw:New']));
@@ -662,6 +666,7 @@ class ReplaceElementTest extends TestCase
             $this->bindingRegistry(['core:Sw:New' => $default]),
             $this->unboundApplicator(),
             mappingInspector: $this->mappingInspector($this->registry()),
+            repeatedSlots: new RepeatedSlotResolver($this->registry()),
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingRootSourceNotScoped('core:Sw:New', 'media', 'el', $rootSource));
@@ -680,7 +685,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('rejects an unregistered new type with a 400')]
     public function testReplaceUnknownNewTypeRejected(): void
     {
-        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:Ghost', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registry()));
+        $replace = new ReplaceElement($this->registry(), 'el', 'Sw:Ghost', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry()));
 
         $this->expectExceptionObject(ContentSystemException::mutationUnknownType('Sw:Ghost'));
         $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')]));
@@ -689,7 +694,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('rejects replacing an element absent from the tree with a 400')]
     public function testReplaceMissingElementRejected(): void
     {
-        $replace = new ReplaceElement($this->registry(), 'ghost', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registry()));
+        $replace = new ReplaceElement($this->registry(), 'ghost', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registry()), repeatedSlots: new RepeatedSlotResolver($this->registry()));
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
         $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')]));
@@ -709,6 +714,7 @@ class ReplaceElementTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($registry)
         );
         $old = StoredElementBuilder::create('Sw:Old', 'el')
             ->withProperty('text', 'Authored text')
@@ -721,6 +727,7 @@ class ReplaceElementTest extends TestCase
             $this->bindingRegistry([]),
             $this->unboundApplicator(),
             $inspector,
+            new RepeatedSlotResolver($registry),
         );
 
         $result = $replace->apply(new StoredTree([$old], $rootSource));
@@ -729,6 +736,114 @@ class ReplaceElementTest extends TestCase
         static::assertSame($retained ? [] : ['text'], $replace->droppedWiring());
         static::assertSame('Authored text', $result->roots[0]->property('text')?->asString());
         static::assertSame($rootSource, $result->rootSource);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function itemMappingReplacementProvider(): iterable
+    {
+        yield 'inside the repeated slot, admitted against its item source' => ['card', true];
+        yield 'outside every repeated slot, dropped and reported' => ['header', false];
+    }
+
+    #[DataProvider('itemMappingReplacementProvider')]
+    #[TestDox('judges an item-scoped mapping of the replaced element against its enclosing item source, also without a root source')]
+    public function testReplaceJudgesAnItemMappingAgainstTheEnclosingItemSource(string $slot, bool $retained): void
+    {
+        $registry = TestElementTypeRegistry::of([
+            'Sw:New' => ContentSystemElementTypeSpecificationBuilder::create('Sw:New')->primitive('text', 'string', mappable: true)->build(),
+            'Sw:Old' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Old')->primitive('text', 'string', mappable: true)->build(),
+            'Sw:Listing' => new ContentSystemElementTypeSpecification(
+                'Sw:Listing',
+                'Listing',
+                '',
+                null,
+                null,
+                new CopilotSpecification('', []),
+                [],
+                [
+                    new SlotSpecification('header', null, [], ''),
+                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product')),
+                ],
+            ),
+        ]);
+        $candidates = new TestMappingCandidateRegistry(
+            static fn (string $rootSource): array => $rootSource === 'product'
+                ? ['product.name' => new MappingCandidate('product.name', 'Name', '', 'basic', 'string')]
+                : [],
+        );
+        $inspector = new StoredMappingInspector($registry, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser(), new RepeatedSlotResolver($registry));
+        $old = StoredElementBuilder::create('Sw:Old', 'el')
+            ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath('product.name'))
+            ->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot($slot, [$old])->build();
+        $replace = new ReplaceElement($registry, 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), $inspector, new RepeatedSlotResolver($registry));
+
+        $result = $replace->apply(new StoredTree([$listing], null));
+
+        static::assertSame($retained, isset($result->roots[0]->slots[$slot][0]->contextDefinitions->getAllConsumers()['text']));
+        static::assertSame($retained ? [] : ['text'], $replace->droppedWiring());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function keptSubtreeItemMappingProvider(): iterable
+    {
+        yield 'a new type repeating the slot keeps the descendants\' item mappings' => ['Sw:Slider', true];
+        yield 'a new type rendering the slot once drops and reports them' => ['Sw:Stack', false];
+    }
+
+    #[DataProvider('keptSubtreeItemMappingProvider')]
+    #[TestDox('judges the item-scoped mappings of the kept subtree against the item source the new type gives them: $_dataName')]
+    public function testReplaceDropsItemMappingsOfTheKeptSubtreeThatLoseTheirItemSource(string $newType, bool $retained): void
+    {
+        $slotsOf = static fn (bool $repeated): array => [
+            new SlotSpecification('card', null, [], '', $repeated ? new SlotRepeatSpecification('products', 'product') : null),
+            new SlotSpecification('header', null, [], ''),
+        ];
+        $owner = static fn (string $name, bool $repeated): ContentSystemElementTypeSpecification => new ContentSystemElementTypeSpecification($name, $name, '', null, null, new CopilotSpecification('', []), [], $slotsOf($repeated));
+        $registry = TestElementTypeRegistry::of([
+            'Sw:Listing' => $owner('Sw:Listing', true),
+            'Sw:Slider' => $owner('Sw:Slider', true),
+            'Sw:Stack' => $owner('Sw:Stack', false),
+            'Sw:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Text')
+                ->primitive('text', 'string', mappable: true)
+                ->primitive('title', 'string', mappable: true)
+                ->build(),
+            'Sw:Box' => new ContentSystemElementTypeSpecification('Sw:Box', 'Sw:Box', '', null, null, new CopilotSpecification('', []), [], [new SlotSpecification('content', null, [], '')]),
+        ]);
+        $candidates = new TestMappingCandidateRegistry(static fn (string $rootSource): array => [
+            'product.name' => new MappingCandidate('product.name', 'Name', '', 'basic', 'string'),
+        ]);
+        $inspector = new StoredMappingInspector($registry, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser(), new RepeatedSlotResolver($registry));
+        $card = StoredElementBuilder::create('Sw:Text', 'card-text')
+            ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath('product.name'))
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::fromRootPath('product.name'))
+            ->build();
+        $nested = StoredElementBuilder::create('Sw:Text', 'nested-text')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath('product.name'))
+            ->build();
+        $box = StoredElementBuilder::create('Sw:Box', 'box')->withSlot('content', [$nested])->build();
+        $header = StoredElementBuilder::create('Sw:Text', 'header-text')->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')
+            ->withSlot('card', [$card, $box])
+            ->withSlot('header', [$header])
+            ->build();
+        $replace = new ReplaceElement($registry, 'listing', $newType, $this->bindingRegistry([]), $this->unboundApplicator(), $inspector, new RepeatedSlotResolver($registry));
+
+        $result = $replace->apply(new StoredTree([$listing], 'product'));
+
+        $replaced = $result->roots[0];
+        $keptCard = $replaced->slots['card'][0]->contextDefinitions->getAllConsumers();
+        $keptNested = $replaced->slots['card'][1]->slots['content'][0]->contextDefinitions->getAllConsumers();
+        static::assertSame($retained, isset($keptCard['text']));
+        static::assertArrayHasKey('title', $keptCard);
+        static::assertSame($retained, isset($keptNested['title']));
+        static::assertSame($retained ? [] : ['text', 'title'], $replace->droppedWiring());
+        static::assertSame(['card', 'header'], array_keys($replaced->slots));
+        static::assertSame($header, $replaced->slots['header'][0]);
     }
 
     #[DataProvider('childMappingProblems')]
@@ -753,7 +868,7 @@ class ReplaceElementTest extends TestCase
         $candidates->method('forRootSource')->willReturn([
             'product.name' => new MappingCandidate('product.name', 'Name', '', 'basic', 'string'),
         ]);
-        $inspector = new StoredMappingInspector($registry, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser());
+        $inspector = new StoredMappingInspector($registry, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser(), new RepeatedSlotResolver($registry));
         $child = StoredElementBuilder::create('Sw:New', 'child')
             ->withProperty($childProperty, 'Child fallback')
             ->withConsumer($childProperty, ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', 'missing'))
@@ -763,7 +878,7 @@ class ReplaceElementTest extends TestCase
             ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', $parentMappingValid ? 'name' : 'missing'))
             ->withSlot('content', [$child])
             ->build();
-        $replace = new ReplaceElement($registry, 'parent', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), $inspector);
+        $replace = new ReplaceElement($registry, 'parent', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), $inspector, new RepeatedSlotResolver($registry));
 
         $result = $replace->apply(new StoredTree([$old], 'product'));
 
@@ -804,6 +919,7 @@ class ReplaceElementTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($registry)
         );
         $old = StoredElementBuilder::create('Sw:Old', 'el')->withProperty('text', 'Hello {{map:product.missing}}')->build();
         $replace = new ReplaceElement(
@@ -813,6 +929,7 @@ class ReplaceElementTest extends TestCase
             $this->bindingRegistry([]),
             $this->unboundApplicator(),
             $inspector,
+            new RepeatedSlotResolver($registry),
         );
 
         $result = $replace->apply(new StoredTree([$old], 'product'));
@@ -947,6 +1064,7 @@ class ReplaceElementTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($registry)
         );
     }
 
@@ -957,7 +1075,7 @@ class ReplaceElementTest extends TestCase
 
     private function replacementIn(AbstractContentSystemElementTypeRegistry $registry): ReplaceElement
     {
-        return new ReplaceElement($registry, 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($registry));
+        return new ReplaceElement($registry, 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($registry), repeatedSlots: new RepeatedSlotResolver($registry));
     }
 
     private function registry(): AbstractContentSystemElementTypeRegistry

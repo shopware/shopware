@@ -23,7 +23,8 @@ In code:
 - The integration test `LayoutAdmissionParityTest::testDraftAndLayoutWriteRejectTheSameTreeAlike` pins that a draft revision rejects a tree with the same codes, pointers and messages, in the same order, as a layout write.
 - See [Diagnostics/README.md](../../Diagnostics/README.md).
 
-Explicit `map-property` actions validate the requested source immediately, including property opt-in and exact catalogue admission. Rejecting an invalid requested operation with 400 does not require every other mapping in an unbound draft to be resolvable. Source-less diagnosis can still report explicit inline tokens as binding findings, see [mapping checks](../../Diagnostics/README.md#mapping-checks).
+Explicit `map-property` actions validate the requested source immediately, including property opt-in and exact catalogue admission against the catalogue of the requested scope.
+Rejecting an invalid requested operation with 400 does not require every other mapping in an unbound draft to be resolvable. Source-less diagnosis can still report explicit inline tokens as binding findings, see [mapping checks](../../Diagnostics/README.md#mapping-checks).
 
 ## Draft and persisted paths decode and check through the same components
 

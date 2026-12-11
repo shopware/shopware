@@ -66,6 +66,26 @@ class ContentPageEncoderTest extends TestCase
         static::assertSame([], $body['elements'][0]['properties']);
     }
 
+    #[TestDox('emits the item overlays after the properties, each struct leaf through the framework encoder')]
+    public function testEncodeWritesTheItemPropertiesAfterTheProperties(): void
+    {
+        $payload = new StubStruct();
+        $structEncoder = static::createMock(StructEncoder::class);
+        $structEncoder->expects($this->once())
+            ->method('encode')
+            ->with(static::identicalTo($payload))
+            ->willReturn(['protection' => 'applied']);
+
+        $element = new RenderedElement('leaf', 'Sw:Product:PriceDisplay', ['large' => true], [], new ElementStyle(), [
+            ['product' => $payload],
+            [],
+        ]);
+        $body = $this->encode([$element], $structEncoder);
+
+        static::assertSame(['id', 'component', 'properties', 'itemProperties', 'apiAlias'], array_keys($body['elements'][0]));
+        static::assertSame([['product' => ['protection' => 'applied']], []], $body['elements'][0]['itemProperties']);
+    }
+
     #[TestDox('emits the style value map of an element that carries style')]
     public function testEncodeWritesTheStyleValueMap(): void
     {

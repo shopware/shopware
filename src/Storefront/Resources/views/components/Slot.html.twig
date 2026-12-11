@@ -7,6 +7,7 @@
     elements = [],
     maxScopeDepth = 6,
     gridItems = false,
+    itemIndex = null,
 %}
 
 {% if elements is empty and name is not null %}
@@ -37,8 +38,16 @@
     {% set gridItemAlignmentOptions = ['align-self', 'justify-self'] %}
     {% block elements %}
         {% for element in elements %}
+            {% if itemIndex is not null %}
+                {% set element = element.forItem(itemIndex) %}
+            {% endif %}
+
             {% set elementProperties = element.properties %}
             {% set elementProperties = elementProperties|merge({ 'data-element-id': element.id }) %}
+
+            {% if itemIndex is not null %}
+                {% set elementProperties = elementProperties|merge({ 'data-element-item': itemIndex }) %}
+            {% endif %}
 
             {% if activeRoute === 'frontend.content-system.preview' %}
                 {% set elementProperties = elementProperties|merge({ preview: true }) %}

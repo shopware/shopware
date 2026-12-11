@@ -11,6 +11,10 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductMappingCandidateProvider;
 use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaEntity;
+use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -22,7 +26,15 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\In
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\KeyedDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
@@ -34,6 +46,9 @@ use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryIndex;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryResolver;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDistributor;
+use Shopware\Core\Framework\ContentSystem\Rendering\ItemDelivery;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Struct\Struct;
@@ -43,6 +58,7 @@ use Shopware\Core\Test\Stub\ContentSystem\MappingTestFactory;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubContextStruct;
 use Shopware\Core\Test\Stub\ContentSystem\StubPathStruct;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 
 /**
@@ -64,16 +80,9 @@ class ContextDeliveryResolverTest extends TestCase
 
         $child = $this->mappedChild();
         $root = StoredElementBuilder::create('Sw:Section', 'root-1')->withSlot('main', [$child])->build();
-        $resolver = new ContextDeliveryResolver(
-            new ContextDistributor(new ContextPathResolver()),
-            new ContextPathResolver(),
-            new MappingRuntimeResolver(
-                $registry = new ContentSystemMappingCandidateRegistry([new ProductMappingCandidateProvider(new ProductContentLayoutDefinition())], new NullLogger()),
-                $this->mappingInspector($registry, MediaEntity::class),
-            ),
-        );
+        $resolver = $this->deliveryResolver($registry = new ContentSystemMappingCandidateRegistry([new ProductMappingCandidateProvider(new ProductContentLayoutDefinition())], new NullLogger()), $this->mappingInspector($registry, MediaEntity::class), new RepeatedSlotResolver(TestElementTypeRegistry::of([])));
 
-        $index = $resolver->resolve([$root], [], ['product' => $product], rootSource: 'product', cacheContext: new RenderingCacheContext());
+        $index = $resolver->resolve([$root], [], ['product' => $product], rootSource: 'product', cacheContext: new RenderingCacheContext(), inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['cover' => $media], $index->all()['child-1']->context);
     }
@@ -88,7 +97,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product' => 'product-data'], $index->all()['child-1']->context);
     }
@@ -103,7 +112,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$this->consumer('child-1', 'product'), $bystander])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['root-1', 'child-1', 'child-2'], array_keys($index->all()));
         static::assertSame([], $index->all()['root-1']->context);
@@ -122,7 +131,7 @@ class ContextDeliveryResolverTest extends TestCase
             $this->providerRoot('root-2', 'child-2', 'second-data'),
         ];
 
-        $index = $this->resolver()->resolve($forest, [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve($forest, [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product' => 'first-data'], $index->all()['child-1']->context);
         static::assertSame(['product' => 'second-data'], $index->all()['child-2']->context);
@@ -148,7 +157,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$middle])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product' => 'product-data'], $index->all()['child-1']->context);
         static::assertSame(['product' => 'product-data'], $index->all()['grandchild-1']->context);
@@ -169,7 +178,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('right', [$this->consumer('child-3', 'items')])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['items' => 'first-item'], $index->all()['child-1']->context);
         static::assertSame(['items' => 'second-item'], $index->all()['child-2']->context);
@@ -184,7 +193,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$this->consumer('child-1', 'product')])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], ['root-1' => ['product' => 'loaded-data']], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], ['root-1' => ['product' => 'loaded-data']], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product' => 'loaded-data'], $index->all()['child-1']->context);
     }
@@ -198,7 +207,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$this->consumer('child-1', 'product')])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], ['root-1' => ['product' => 'loaded-data']], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], ['root-1' => ['product' => 'loaded-data']], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product' => 'loaded-data'], $index->all()['child-1']->context);
     }
@@ -219,7 +228,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$middle])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product' => 'inherited-data'], $index->all()['grandchild-1']->context);
     }
@@ -240,7 +249,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$this->consumer('child-1', 'product')])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], ['root-1' => ['product' => null]], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], ['root-1' => ['product' => null]], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame([], $index->all()['child-1']->context);
     }
@@ -266,7 +275,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['data_key' => 'present', 'items' => null], $index->all()['child-1']->context);
     }
@@ -284,7 +293,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['data_key'], $index->all()['child-1']->distributionReferencedKeys);
     }
@@ -299,7 +308,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame([], $child->properties());
         static::assertSame(['product' => 'product-data'], array_map(
@@ -311,7 +320,7 @@ class ContextDeliveryResolverTest extends TestCase
     #[TestDox('returns an empty index for an empty forest')]
     public function testEmptyForestYieldsAnEmptyIndex(): void
     {
-        $index = $this->resolver()->resolve([], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame([], $index->all());
     }
@@ -319,7 +328,7 @@ class ContextDeliveryResolverTest extends TestCase
     #[TestDox('reports an element id it never walked as absent rather than as having received nothing')]
     public function testAnIdOutsideTheForestIsAbsentFromTheIndex(): void
     {
-        $index = $this->resolver()->resolve([$this->providerRoot('root-1', 'child-1', 'product-data')], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$this->providerRoot('root-1', 'child-1', 'product-data')], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertTrue($index->has('child-1'));
         static::assertFalse($index->has('not-in-this-forest'));
@@ -341,7 +350,7 @@ class ContextDeliveryResolverTest extends TestCase
             ContentSystemException::contextPathNotResolvable('product.name', 'child-1', 'Context data is not a Struct instance')
         );
 
-        $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $this->resolver()->resolve([$root], [], [], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
     }
 
     /**
@@ -365,7 +374,7 @@ class ContextDeliveryResolverTest extends TestCase
         static::assertSame([], $root->contextDefinitions->getAllProviders());
         static::assertSame([], $middle->contextDefinitions->getAllProviders());
 
-        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['language' => 'page-language'], $index->all()['grandchild-1']->context);
         static::assertSame([], $index->all()['child-1']->context);
@@ -385,7 +394,7 @@ class ContextDeliveryResolverTest extends TestCase
             ])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['language' => 'page-language'], $index->all()['root-scoped-1']->context);
         static::assertSame([], $index->all()['parent-scoped-1']->context);
@@ -403,7 +412,9 @@ class ContextDeliveryResolverTest extends TestCase
             [],
             ['product' => new StubContextStruct('page-cover')],
             cacheContext: new RenderingCacheContext(),
-            rootSource: null
+            rootSource: null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget()
         );
 
         static::assertSame(['product.cover' => 'page-cover'], $index->all()['child-1']->context);
@@ -425,7 +436,7 @@ class ContextDeliveryResolverTest extends TestCase
             'Context data is not a Struct instance'
         ));
 
-        $this->resolver()->resolve([$root], [], ['product' => 'not-a-struct'], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $this->resolver()->resolve([$root], [], ['product' => 'not-a-struct'], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
     }
 
     /**
@@ -441,7 +452,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], ['product' => 'not-a-struct'], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['product' => 'not-a-struct'], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product.cover' => null], $index->all()['child-1']->context);
     }
@@ -459,7 +470,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], ['product' => new StubContextStruct()], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['product' => new StubContextStruct()], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['product.cover' => null], $index->all()['child-1']->context);
     }
@@ -477,7 +488,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$this->rootScopedConsumer('child-1', 'language')])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], ['language' => ''], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['language' => ''], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['language' => ''], $index->all()['child-1']->context);
     }
@@ -494,7 +505,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$this->rootScopedConsumer('child-1', 'language')])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], ['language' => null], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['language' => null], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame([], $index->all()['child-1']->context);
     }
@@ -509,7 +520,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['pageLanguage' => 'page-language'], $index->all()['child-1']->context);
     }
@@ -537,7 +548,7 @@ class ContextDeliveryResolverTest extends TestCase
         // can hand on is the one the ambient overlay put into its working map.
         static::assertNull($middle->property('language'));
 
-        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['language' => 'page-language'], $index->all()['child-1']->context);
         static::assertSame(['language' => 'page-language'], $index->all()['grandchild-1']->context);
@@ -565,7 +576,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$child])
             ->build();
 
-        $delivery = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null)->all()['child-1'];
+        $delivery = $this->resolver()->resolve([$root], [], ['language' => 'page-language'], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget())->all()['child-1'];
 
         // Fixture guard: the overlay really did run, so the delivery really was replaced.
         static::assertSame(
@@ -619,16 +630,9 @@ class ContextDeliveryResolverTest extends TestCase
         $mappingSources = $this->createPartialMock(AbstractContentSystemMappingCandidateRegistry::class, ['getDecorated', 'forRootSource', 'cacheTagsForMapping', 'reset', 'resolveAdmittedSource']);
         $mappingSources->expects($this->never())->method('forRootSource');
         $mappingSources->expects($this->never())->method('resolveAdmittedSource');
-        $resolver = new ContextDeliveryResolver(
-            new ContextDistributor(new ContextPathResolver()),
-            new ContextPathResolver(),
-            new MappingRuntimeResolver(
-                $mappingSources,
-                $this->mappingInspector($mappingSources),
-            ),
-        );
+        $resolver = $this->deliveryResolver($mappingSources, $this->mappingInspector($mappingSources), new RepeatedSlotResolver(TestElementTypeRegistry::of([])));
 
-        $delivery = $resolver->resolve([$this->mappedChild()], [], ['product' => new StubContextStruct('page-cover')], cacheContext: new RenderingCacheContext(), rootSource: null)->all()['child-1'];
+        $delivery = $resolver->resolve([$this->mappedChild()], [], ['product' => new StubContextStruct('page-cover')], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget())->all()['child-1'];
 
         static::assertSame([], $delivery->context);
         static::assertSame([], $delivery->mappingFallbackKeys);
@@ -642,14 +646,7 @@ class ContextDeliveryResolverTest extends TestCase
             candidates: ['product.cover' => $candidate],
             resolution: static fn (): never => throw $failure,
         );
-        $resolver = new ContextDeliveryResolver(
-            new ContextDistributor(new ContextPathResolver()),
-            new ContextPathResolver(),
-            new MappingRuntimeResolver(
-                $mappingSources,
-                $this->mappingInspector($mappingSources),
-            ),
-        );
+        $resolver = $this->deliveryResolver($mappingSources, $this->mappingInspector($mappingSources), new RepeatedSlotResolver(TestElementTypeRegistry::of([])));
 
         $this->expectExceptionObject($failure);
 
@@ -659,6 +656,8 @@ class ContextDeliveryResolverTest extends TestCase
             ['product' => new StubContextStruct('page-cover')],
             rootSource: 'product',
             cacheContext: new RenderingCacheContext(),
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
         );
     }
 
@@ -670,16 +669,9 @@ class ContextDeliveryResolverTest extends TestCase
         $child = StoredElementBuilder::create('Sw:Content:Text', 'child-1')
             ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', 'name'))
             ->build();
-        $resolver = new ContextDeliveryResolver(
-            new ContextDistributor(new ContextPathResolver()),
-            new ContextPathResolver(),
-            new MappingRuntimeResolver(
-                $registry = new ContentSystemMappingCandidateRegistry([new ProductMappingCandidateProvider(new ProductContentLayoutDefinition())], new NullLogger()),
-                $this->mappingInspector($registry),
-            ),
-        );
+        $resolver = $this->deliveryResolver($registry = new ContentSystemMappingCandidateRegistry([new ProductMappingCandidateProvider(new ProductContentLayoutDefinition())], new NullLogger()), $this->mappingInspector($registry), new RepeatedSlotResolver(TestElementTypeRegistry::of([])));
 
-        $index = $resolver->resolve([$child], [], ['product' => $product], rootSource: 'product', cacheContext: new RenderingCacheContext());
+        $index = $resolver->resolve([$child], [], ['product' => $product], rootSource: 'product', cacheContext: new RenderingCacheContext(), inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame(['text' => 'Inherited storefront name'], $index->all()['child-1']->context);
     }
@@ -772,16 +764,9 @@ class ContextDeliveryResolverTest extends TestCase
         $candidates = $this->createPartialMock(AbstractContentSystemMappingCandidateRegistry::class, ['getDecorated', 'forRootSource', 'cacheTagsForMapping', 'reset', 'resolveAdmittedSource']);
         $candidates->method('forRootSource')->willReturn(['product.cover' => $candidate]);
         $candidates->expects($this->never())->method('resolveAdmittedSource');
-        $resolver = new ContextDeliveryResolver(
-            new ContextDistributor(new ContextPathResolver()),
-            new ContextPathResolver(),
-            new MappingRuntimeResolver(
-                $candidates,
-                $this->mappingInspector($candidates, coverMappable: false),
-            ),
-        );
+        $resolver = $this->deliveryResolver($candidates, $this->mappingInspector($candidates, coverMappable: false), new RepeatedSlotResolver(TestElementTypeRegistry::of([])));
 
-        $delivery = $resolver->resolve([$this->mappedChild()], [], ['product' => new StubContextStruct('page-cover')], rootSource: 'product', cacheContext: new RenderingCacheContext());
+        $delivery = $resolver->resolve([$this->mappedChild()], [], ['product' => new StubContextStruct('page-cover')], rootSource: 'product', cacheContext: new RenderingCacheContext(), inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame([], $delivery->all()['child-1']->context);
     }
@@ -794,7 +779,7 @@ class ContextDeliveryResolverTest extends TestCase
             ->withSlot('main', [$this->rootScopedConsumer('child-1', 'product')])
             ->build();
 
-        $index = $this->resolver()->resolve([$root], [], ['product' => $ambientValue], cacheContext: new RenderingCacheContext(), rootSource: null);
+        $index = $this->resolver()->resolve([$root], [], ['product' => $ambientValue], cacheContext: new RenderingCacheContext(), rootSource: null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
 
         static::assertSame($ambientValue, $index->all()['child-1']->context['product']);
     }
@@ -825,6 +810,8 @@ class ContextDeliveryResolverTest extends TestCase
             ['product' => new StubContextStruct('Mapped value')],
             cacheContext: new RenderingCacheContext(),
             rootSource: 'product',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
         );
 
         static::assertSame([], $index->all()['parent']->context);
@@ -864,6 +851,8 @@ class ContextDeliveryResolverTest extends TestCase
             ['product' => $ambient],
             cacheContext: new RenderingCacheContext(),
             rootSource: 'product',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
         );
 
         static::assertSame($parentContext, $index->all()['parent']->context);
@@ -900,10 +889,520 @@ class ContextDeliveryResolverTest extends TestCase
             [],
             cacheContext: new RenderingCacheContext(),
             rootSource: null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
         );
 
         static::assertSame([], $index->all()['parent']->mappingFallbackKeys);
         static::assertSame([], $index->all()['child']->context);
+    }
+
+    public function testItemMappingResolvesOncePerItemOfTheEnclosingRepeatedSlot(): void
+    {
+        $box = $this->itemMappedBox('box', 'product.name');
+        $listing = $this->listing([StoredElementBuilder::create('Sw:Section', 'section')->withSlot('main', [$box])->build()]);
+
+        $index = $this->itemResolver()->resolve(
+            [$listing],
+            ['listing' => ['products' => ['first' => new StubPathStruct(name: 'First'), 'second' => new StubPathStruct(name: 'Second')]]],
+            [],
+            new RenderingCacheContext(),
+            'category',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        $delivery = $index->deliveryFor('box');
+        static::assertSame([], $delivery->context);
+        static::assertCount(2, $delivery->itemDeliveries);
+        static::assertSame(['title' => 'First'], $delivery->itemDeliveries[0]->context);
+        static::assertSame(['title' => 'Second'], $delivery->itemDeliveries[1]->context);
+        static::assertSame([], $index->deliveryFor('section')->itemDeliveries);
+    }
+
+    public function testItemsOfATraversableCollectionFollowItsIterationOrder(): void
+    {
+        $listing = $this->listing([$this->itemMappedBox('box', 'product.name')]);
+
+        $index = $this->itemResolver()->resolve(
+            [$listing],
+            ['listing' => ['products' => new \ArrayIterator(['a' => new StubPathStruct(name: 'A'), 'b' => new StubPathStruct(name: 'B')])]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        $itemDeliveries = $index->deliveryFor('box')->itemDeliveries;
+        static::assertSame(['title' => 'A'], $itemDeliveries[0]->context);
+        static::assertSame(['title' => 'B'], $itemDeliveries[1]->context);
+    }
+
+    #[TestDox('takes the items of a search result from its entities, in their order, without iterating the result itself')]
+    public function testItemsOfASearchResultAreItsEntities(): void
+    {
+        $products = new ProductCollection();
+        foreach (['B', 'A'] as $name) {
+            $product = new SalesChannelProductEntity();
+            $product->setId(Uuid::randomHex());
+            $product->setName($name);
+            $products->add($product);
+        }
+        $listing = new ProductListingResult('sales_channel_product', 2, $products, null, new Criteria(), Context::createDefaultContext());
+        $listing->getEntities()->sort(static fn (ProductEntity $first, ProductEntity $second): int => strcmp((string) $first->getName(), (string) $second->getName()));
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.name')])],
+            ['listing' => ['products' => $listing]],
+            [],
+            new RenderingCacheContext(),
+            'category',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame(
+            [['title' => 'A'], ['title' => 'B']],
+            array_map(static fn (ItemDelivery $delivery): array => $delivery->context, $index->deliveryFor('box')->itemDeliveries),
+        );
+    }
+
+    /**
+     * The product slider's loader resolves its products as an entity collection keyed by id, and its template loops
+     * over that collection, so item `i` must be the `i`-th entity of its iteration, not of any id order.
+     */
+    #[TestDox('takes the items of a loaded entity collection in its iteration order')]
+    public function testItemsOfALoadedEntityCollectionFollowItsIterationOrder(): void
+    {
+        $products = new SalesChannelProductCollection();
+        foreach (['ff' => 'Last id', '00' => 'First id'] as $idDigits => $name) {
+            $product = new SalesChannelProductEntity();
+            $product->setId(str_repeat($idDigits, 16));
+            $product->setName($name);
+            $products->add($product);
+        }
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.name')])],
+            ['listing' => ['products' => $products]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame(
+            [['title' => 'Last id'], ['title' => 'First id']],
+            array_map(static fn (ItemDelivery $delivery): array => $delivery->context, $index->deliveryFor('box')->itemDeliveries),
+        );
+    }
+
+    /**
+     * On a product page the root source and the item source are both `product` and offer the same source, so only
+     * the stored scope tells the page's product from the current item.
+     */
+    #[TestDox('resolves an item mapping against each item and a root mapping in the same slot against the page product')]
+    public function testRootAndItemMappingsOfTheSameSourceResolveAgainstTheirOwnScope(): void
+    {
+        $rootMapped = StoredElementBuilder::create('Sw:Box', 'root-box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::fromRootPath('product.name'))
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('item-box', 'product.name'), $rootMapped])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A'), new StubPathStruct(name: 'B')]]],
+            ['product' => new StubPathStruct(name: 'Page')],
+            new RenderingCacheContext(),
+            'product',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame(
+            [['title' => 'A'], ['title' => 'B']],
+            array_map(static fn (ItemDelivery $delivery): array => $delivery->context, $index->deliveryFor('item-box')->itemDeliveries),
+        );
+        static::assertSame([], $index->deliveryFor('item-box')->context);
+        static::assertSame(['title' => 'Page'], $index->deliveryFor('root-box')->context);
+        static::assertSame([], $index->deliveryFor('root-box')->itemDeliveries);
+    }
+
+    #[TestDox('fails on a filled repeated slot inside a repeated slot that renders per item, which the write gate never admits')]
+    public function testAFilledRepeatedSlotInsideItemsFails(): void
+    {
+        $inner = StoredElementBuilder::create('Sw:Listing', 'inner')->withSlot('card', [$this->itemMappedBox('inner-box', 'product.name')])->build();
+        $outer = $this->listing([$this->itemMappedBox('box', 'product.name'), $inner]);
+
+        $this->expectExceptionObject(ContentSystemException::nestedRepeatedSlotRendered('inner', 'card'));
+
+        $this->itemResolver()->resolve(
+            [$outer],
+            ['listing' => ['products' => [new StubPathStruct(name: 'First')]], 'inner' => ['products' => []]],
+            [],
+            new RenderingCacheContext(),
+            'category',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+    }
+
+    #[TestDox('walks no collection for a repeated slot whose content reads no item')]
+    public function testARepeatedSlotWithoutItemMappingsWalksNoCollection(): void
+    {
+        $unwalkable = new class implements \IteratorAggregate {
+            public function getIterator(): \Traversable
+            {
+                TestCase::fail('The collection must not be walked.');
+            }
+        };
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([StoredElementBuilder::create('Sw:Box', 'box')->build()])],
+            ['listing' => ['products' => $unwalkable]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+    }
+
+    #[TestDox('leaves the destination out for an item whose resolved value the candidate type rejects')]
+    public function testAnIncompatibleItemValueIsLeftOutForThatItem(): void
+    {
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.name')])],
+            ['listing' => ['products' => [42, new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        $itemDeliveries = $index->deliveryFor('box')->itemDeliveries;
+        static::assertSame([], $itemDeliveries[0]->context);
+        static::assertSame([], $itemDeliveries[0]->mappingFallbackKeys);
+        static::assertSame(['title' => 'A'], $itemDeliveries[1]->context);
+    }
+
+    #[TestDox('delivers nothing per item when every item mapping of the element is rejected')]
+    public function testOnlyRejectedItemMappingsDeliverNothingPerItem(): void
+    {
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.missing')])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+    }
+
+    public function testAValueThatIsNoCollectionYieldsNoItems(): void
+    {
+        $listing = $this->listing([$this->itemMappedBox('box', 'product.name')]);
+
+        $index = $this->itemResolver()->resolve([$listing], ['listing' => ['products' => 'not a collection']], [], new RenderingCacheContext(), null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+    }
+
+    public function testItemMappingOutsideARepeatedSlotResolvesNothing(): void
+    {
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')
+            ->withSlot('header', [$this->itemMappedBox('box', 'product.name')])
+            ->build();
+
+        $index = $this->itemResolver()->resolve([$listing], ['listing' => ['products' => [new StubPathStruct(name: 'A')]]], [], new RenderingCacheContext(), null, inlineMappings: new InlineMappingMetadata(), expansionBudget: new InlineMappingExpansionBudget());
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+        static::assertSame([], $index->deliveryFor('box')->context);
+    }
+
+    public function testItemOutcomesFollowTheRootMappingRules(): void
+    {
+        $box = StoredElementBuilder::create('Sw:Box', 'box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->withConsumer('subtitle', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'missing'))
+            ->build();
+        $listing = $this->listing([$box]);
+
+        $index = $this->itemResolver()->resolve(
+            [$listing],
+            ['listing' => ['products' => [new StubPathStruct(name: ''), new StubPathStruct(), 'no struct']]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        $itemDeliveries = $index->deliveryFor('box')->itemDeliveries;
+        static::assertSame([], $itemDeliveries[0]->context);
+        static::assertSame(['title'], $itemDeliveries[0]->mappingFallbackKeys);
+        static::assertSame(['title' => null], $itemDeliveries[1]->context);
+        static::assertSame([], $itemDeliveries[1]->mappingFallbackKeys);
+        static::assertSame([], $itemDeliveries[2]->context);
+        static::assertSame(['title'], $itemDeliveries[2]->mappingFallbackKeys);
+    }
+
+    public function testAnItemValueReachesNoProviderOfTheElement(): void
+    {
+        $box = StoredElementBuilder::create('Sw:Box', 'box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->withProvider('title', BroadcastDistributionConfig::simple())
+            ->withSlot('content', [$this->consumer('child', 'title')])
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$box])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame(['title' => 'A'], $index->deliveryFor('box')->itemDeliveries[0]->context);
+        static::assertArrayNotHasKey('title', $index->deliveryFor('child')->context);
+    }
+
+    public function testARootOverlayKeepsTheItemDeliveriesOfItsElement(): void
+    {
+        $box = StoredElementBuilder::create('Sw:Box', 'box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->withConsumer('page', ContextType::Single, scope: ConsumerScope::Root)
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$box])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            ['page' => 'Page'],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        $delivery = $index->deliveryFor('box');
+        static::assertSame(['page' => 'Page'], $delivery->context);
+        static::assertSame(['title' => 'A'], $delivery->itemDeliveries[0]->context);
+    }
+
+    #[TestDox('expands a text with an item token once per item, root tokens included, and keeps it out of the working map')]
+    public function testItemTokenTextIsExpandedPerItemAndReachesNoProvider(): void
+    {
+        $text = StoredElementBuilder::create('Sw:Content:Text', 'text')
+            ->withProperty('text', '{{map:category.name}}: {{map:item@product.name}}')
+            ->withProvider('text', BroadcastDistributionConfig::simple())
+            ->withSlot('content', [$this->consumer('child', 'text')])
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$text])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A'), new StubPathStruct(name: '<B>')]]],
+            ['category' => new StubPathStruct(name: 'Shoes')],
+            new RenderingCacheContext(),
+            'category',
+            $this->inlineMappings([$text]),
+            new InlineMappingExpansionBudget(),
+        );
+
+        $delivery = $index->deliveryFor('text');
+        static::assertSame(['text'], $delivery->itemExpandedKeys);
+        static::assertSame(
+            [['text' => 'Shoes: A'], ['text' => 'Shoes: <b></b>']],
+            array_map(static fn (ItemDelivery $itemDelivery): array => $itemDelivery->expandedProperties, $delivery->itemDeliveries),
+        );
+        static::assertSame([], $index->deliveryFor('child')->context);
+    }
+
+    #[TestDox('keeps a text expanded per item out of keyed selection, which matches its template text otherwise')]
+    public function testKeyedSelectionDoesNotSeeATextExpandedPerItem(): void
+    {
+        $template = '{{map:item@product.name}}';
+        $perItem = StoredElementBuilder::create('Sw:Content:Text', 'per-item')
+            ->withProperty('text', $template)
+            ->withConsumer('items', ContextType::Single)
+            ->build();
+        $plain = StoredElementBuilder::create('Sw:Content:Text', 'plain')
+            ->withProperty('text', 'plain')
+            ->withConsumer('items', ContextType::Single)
+            ->build();
+        $section = StoredElementBuilder::create('Sw:Section', 'section')
+            ->withProperty('items', [$template => 'template-item', 'plain' => 'plain-item'])
+            ->withProvider('items', KeyedDistributionConfig::fromArray(['keyProperty' => 'text']))
+            ->withSlot('main', [$perItem, $plain])
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$section])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            $this->inlineMappings([$perItem, $plain]),
+            new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame(['items' => null], $index->deliveryFor('per-item')->context);
+        static::assertSame(['text'], $index->deliveryFor('per-item')->itemExpandedKeys);
+        static::assertSame(['items' => 'plain-item'], $index->deliveryFor('plain')->context);
+    }
+
+    #[TestDox('expands a text with an item token beside the item mappings of the same element')]
+    public function testItemTokenTextAndItemMappingResolvePerItemTogether(): void
+    {
+        $card = StoredElementBuilder::create('Sw:Card', 'card')
+            ->withProperty('caption', '{{map:item@product.name}}!')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$card])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            $this->inlineMappings([$card]),
+            new InlineMappingExpansionBudget(),
+        );
+
+        $itemDelivery = $index->deliveryFor('card')->itemDeliveries[0];
+        static::assertSame(['title' => 'A'], $itemDelivery->context);
+        static::assertSame(['caption' => 'A!'], $itemDelivery->expandedProperties);
+    }
+
+    #[TestDox('leaves a text that context is delivered to unexpanded, because delivered context outranks authored text')]
+    public function testDeliveredContextOutranksATextWithAnItemToken(): void
+    {
+        $text = StoredElementBuilder::create('Sw:Content:Text', 'text')
+            ->withProperty('text', '{{map:item@product.name}}')
+            ->withConsumer('text', ContextType::Single)
+            ->build();
+        $section = StoredElementBuilder::create('Sw:Section', 'section')
+            ->withProperty('text', 'Delivered')
+            ->withProvider('text', BroadcastDistributionConfig::simple())
+            ->withSlot('main', [$text])
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$section])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            $this->inlineMappings([$text]),
+            new InlineMappingExpansionBudget(),
+        );
+
+        $delivery = $index->deliveryFor('text');
+        static::assertSame(['text' => 'Delivered'], $delivery->context);
+        static::assertSame([], $delivery->itemExpandedKeys);
+        static::assertSame([], $delivery->itemDeliveries);
+    }
+
+    #[TestDox('expands each item against the budget it is handed, so exhaustion aborts the render')]
+    public function testPerItemExpansionConsumesTheRenderBudget(): void
+    {
+        $text = StoredElementBuilder::create('Sw:Content:Text', 'text')->withProperty('text', '{{map:item@product.name}}')->build();
+        $item = new StubPathStruct(name: str_repeat('x', InlineMappingExpansionBudget::MAX_PROPERTY_BYTES));
+
+        $this->expectExceptionObject(ContentSystemException::inlineMappingExpansionTooLarge(InlineMappingExpansionBudget::MAX_RENDER_BYTES, 'render'));
+
+        $this->itemResolver()->resolve(
+            [$this->listing([$text])],
+            ['listing' => ['products' => array_fill(0, 5, $item)]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            $this->inlineMappings([$text]),
+            new InlineMappingExpansionBudget(),
+        );
+    }
+
+    /**
+     * The authored spans of the elements' string properties, as preparation captures them.
+     *
+     * @param list<StoredElement> $elements
+     */
+    private function inlineMappings(array $elements): InlineMappingMetadata
+    {
+        $tokens = [];
+        foreach ($elements as $element) {
+            foreach ($element->properties() as $key => $value) {
+                $tokens[$element->id][(string) $key] = (new InlineMappingTokenParser())->parse($value->asString());
+            }
+        }
+
+        return new InlineMappingMetadata($tokens);
+    }
+
+    private function itemResolver(): ContextDeliveryResolver
+    {
+        $candidate = new MappingCandidate('product.name', 'name', '', 'basic', 'string');
+        $mappingSources = new TestMappingCandidateRegistry(
+            candidates: static fn (string $rootSource): array => match ($rootSource) {
+                'product' => ['product.name' => $candidate],
+                'category' => ['category.name' => new MappingCandidate('category.name', 'name', '', 'basic', 'string')],
+                default => [],
+            },
+            resolution: static function (string $rootSource, MappingSourceReference $source, MappingSourceResolutionContext $context): MappingSourceResolution {
+                $item = $context->rootValues[$source->id] ?? null;
+                if (\is_int($item)) {
+                    return MappingSourceResolution::resolved($item);
+                }
+
+                if ($item instanceof SalesChannelProductEntity) {
+                    return MappingSourceResolution::resolved($item->getName());
+                }
+
+                if (!$item instanceof StubPathStruct) {
+                    return MappingSourceResolution::noValue();
+                }
+
+                return MappingSourceResolution::resolved($item->name);
+            },
+        );
+        $listing = new ContentSystemElementTypeSpecification(
+            'Sw:Listing',
+            'Listing',
+            '',
+            null,
+            null,
+            new CopilotSpecification('', []),
+            [],
+            [
+                new SlotSpecification('header', null, [], ''),
+                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product')),
+            ],
+        );
+
+        return $this->deliveryResolver($mappingSources, $this->mappingInspector($mappingSources), new RepeatedSlotResolver(TestElementTypeRegistry::of(['Sw:Listing' => $listing])));
+    }
+
+    /**
+     * @param list<StoredElement> $cards
+     */
+    private function listing(array $cards): StoredElement
+    {
+        return StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('card', $cards)->build();
+    }
+
+    private function itemMappedBox(string $id, string $path): StoredElement
+    {
+        return StoredElementBuilder::create('Sw:Box', $id)
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath($path))
+            ->build();
     }
 
     private function resolver(): ContextDeliveryResolver
@@ -952,12 +1451,27 @@ class ContextDeliveryResolverTest extends TestCase
             },
         );
 
+        return $this->deliveryResolver($mappingSources, $this->mappingInspector($mappingSources, $propertyValueType ?? $candidateValueType), new RepeatedSlotResolver(TestElementTypeRegistry::of([])));
+    }
+
+    private function deliveryResolver(
+        AbstractContentSystemMappingCandidateRegistry $candidates,
+        StoredMappingInspector $mappingInspector,
+        RepeatedSlotResolver $repeatedSlots,
+    ): ContextDeliveryResolver {
+        $runtime = new MappingRuntimeResolver($candidates, $mappingInspector);
+
         return new ContextDeliveryResolver(
             new ContextDistributor(new ContextPathResolver()),
             new ContextPathResolver(),
-            new MappingRuntimeResolver(
-                $mappingSources,
-                $this->mappingInspector($mappingSources, $propertyValueType ?? $candidateValueType),
+            $runtime,
+            $repeatedSlots,
+            new InlineMappingExpander(
+                $mappingInspector,
+                new InlineMappingTokenParser(),
+                MappingTestFactory::interpolator($candidates, $mappingInspector),
+                $runtime,
+                $repeatedSlots,
             ),
         );
     }
@@ -978,6 +1492,7 @@ class ContextDeliveryResolverTest extends TestCase
             'Sw:Card' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Card')
                 ->primitive('title', 'string', mappable: true)
                 ->primitive('subtitle', 'string', mappable: true)
+                ->primitive('caption', 'string', inlineMappable: true)
                 ->build(),
             'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
                 ->primitive('text', 'string', mappable: true, inlineMappable: true)
@@ -1012,7 +1527,9 @@ class ContextDeliveryResolverTest extends TestCase
                 [],
                 ['product' => $ambient],
                 rootSource: 'product',
-                cacheContext: new RenderingCacheContext()
+                cacheContext: new RenderingCacheContext(),
+                inlineMappings: new InlineMappingMetadata(),
+                expansionBudget: new InlineMappingExpansionBudget()
             );
     }
 

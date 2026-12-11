@@ -94,10 +94,12 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ElementTypeNameReso
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\YamlTypeLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\CachedContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeSpecificationSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredDefaultProvider;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredSchemaResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\ElementTypeCollisionDetector;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotDefaultContentReferenceValidator;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
@@ -112,6 +114,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\PersistedLayoutMutator;
 use Shopware\Core\Framework\ContentSystem\Mutation\PropertyMappingMutationFactory;
+use Shopware\Core\Framework\ContentSystem\Mutation\SlotDefaultContentSeeder;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\ContentSystem\Output\Encoder\ContentDataPageEncoder;
 use Shopware\Core\Framework\ContentSystem\Output\Encoder\ContentDecomposedPageEncoder;
@@ -384,6 +387,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContextDistributor::class),
             service(ContextPathResolver::class),
             service(MappingRuntimeResolver::class),
+            service(RepeatedSlotResolver::class),
+            service(InlineMappingExpander::class),
         ]);
 
     $services->set(RenderedTreeFactory::class)
@@ -409,9 +414,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // Layout Context Utilities
     $services->set(ContextDependencyAnalyzer::class);
     $services->set(ProviderDeliveryKeyResolver::class);
+    $services->set(RepeatedSlotResolver::class)
+        ->args([
+            service(ContentSystemElementTypeRegistry::class),
+        ]);
 
     // Output Services (Post-Hydration Processing)
-    $services->set(ElementTreePruner::class);
+    $services->set(ElementTreePruner::class)
+        ->args([
+            service(RepeatedSlotResolver::class),
+        ]);
     $services->set(SubTreeExtractor::class);
 
     // Entity Layout Services
@@ -538,9 +550,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('content_system.type_loader');
 
+    $services->set(SlotDefaultContentReferenceValidator::class);
+
     $services->set(ContentSystemElementTypeRegistry::class)
         ->args([
             tagged_iterator('content_system.type_loader'),
+            service(SlotDefaultContentReferenceValidator::class),
+            service('logger'),
         ]);
 
     $services->set(CachedContentSystemElementTypeRegistry::class)
@@ -825,9 +841,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(AbstractContentSystemMappingCandidateRegistry::class, ContentSystemMappingCandidateRegistry::class)->public();
 
-    // Inline mapping: the `{{map:path}}` tokens an author embeds in an inlineMappable string property. The parser
-    // is the single source of truth for the syntax and is shared by the render path and the write gate, so the
-    // text one admits and the other resolves cannot drift.
+    // Inline mapping: the `{{map:path}}` and `{{map:item@path}}` tokens an author embeds in an inlineMappable string
+    // property. The parser is the single source of truth for the syntax and is shared by the render path and the
+    // write gate, so the text one admits and the other resolves cannot drift.
     $services->set(InlineMappingTokenParser::class);
 
     $services->set(ContentInlineMappingParseController::class)
@@ -853,6 +869,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(StoredMappingInspector::class),
             service(InlineMappingTokenParser::class),
             service(InlineMappingInterpolator::class),
+            service(MappingRuntimeResolver::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // The mapping admissibility rules themselves, shared by the two surfaces that report them: the write
@@ -864,6 +882,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(MappingTypeCompatibility::class),
             service(MappingConsumers::class),
             service(InlineMappingTokenParser::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     $services->set(StoredMappingValidator::class)
@@ -958,11 +977,22 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutDiagnostics::class),
             service(ContextConsumerMirror::class),
             service(DefaultMappingSeeder::class),
+            service(SlotDefaultContentSeeder::class),
+            service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
+        ]);
+    $services->set(SlotDefaultContentSeeder::class)
+        ->args([
+            service(ContentSystemElementTypeRegistry::class),
+            service(ContentSystemBindingSpecificationRegistry::class),
+            service(BindingApplicator::class),
+            service(RepeatedSlotResolver::class),
         ]);
     $services->set(DefaultMappingSeeder::class)
         ->args([
             service(ContentSystemElementTypeRegistry::class),
             service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // Layout Mutation Actions (Admin API)
@@ -979,6 +1009,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContentSystemLayoutPresetRegistry::class),
             service(PropertyMappingMutationFactory::class),
             service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // Persisted Layout Mutation (load by id, mutate, commit through the gates)
@@ -1022,6 +1053,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(BindingApplicator::class),
             service(PropertyMappingMutationFactory::class),
             service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // Layout revision graph (drafts point into it, publishing moves the live pointer)

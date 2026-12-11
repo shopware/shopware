@@ -5,7 +5,10 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Type\Specifica
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotRepeatSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotSpecificationDto;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -75,5 +78,27 @@ class SlotSpecificationDtoTest extends TestCase
         yield 'a declared title must not be blank' => ['title', new SlotSpecificationDto('media', null, [], '', title: '')];
         yield 'a declared title snippet must not be blank' => ['titleSnippet', new SlotSpecificationDto('media', null, [], '', titleSnippet: '')];
         yield 'a declared description snippet must not be blank' => ['descriptionSnippet', new SlotSpecificationDto('media', null, [], '', descriptionSnippet: '')];
+    }
+
+    public function testBuildsASlotRenderedOnceWithoutRepeat(): void
+    {
+        $slot = (new SlotSpecificationDto('media', 1, ['Sw:Media:Image'], 'Media slot.'))->toSlotSpecification();
+
+        static::assertEquals(new SlotSpecification('media', 1, ['Sw:Media:Image'], 'Media slot.'), $slot);
+    }
+
+    public function testCarriesTheRepeatIntoTheSlot(): void
+    {
+        $dto = new SlotSpecificationDto('product-card', null, [], 'Per product.', new SlotRepeatSpecificationDto(over: 'listing', as: 'product'));
+
+        static::assertEquals(new SlotRepeatSpecification('listing', 'product'), $dto->toSlotSpecification()->repeat());
+    }
+
+    public function testCarriesTheDefaultContentIntoTheSlot(): void
+    {
+        $defaultContent = [['component' => 'Sw:Product:Card', 'slots' => ['footer-bottom' => [['component' => 'Sw:Content:Text']]]]];
+        $dto = new SlotSpecificationDto('product-card', null, [], 'Per product.', defaultContent: $defaultContent);
+
+        static::assertSame($defaultContent, $dto->toSlotSpecification()->defaultContent());
     }
 }

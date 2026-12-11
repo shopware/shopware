@@ -14,8 +14,9 @@ use Shopware\Core\System\SalesChannel\Api\ResponseFields;
 use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 
 /**
- * Turns a render result's {@see ResolvedValueIndex} into the two wire maps every index-reading format serves:
- * `data`, one ref to the value it holds, and `assignments`, one element id to its property keys to their refs.
+ * Turns a render result's {@see ResolvedValueIndex} into the wire maps every index-reading format serves:
+ * `data`, one ref to the value it holds, `assignments`, one element id to its property keys to their refs, and,
+ * only when an element renders per item, `itemAssignments`, one element id to one such key map per item.
  * The decomposed format serves the pair under its structure and the data format serves it alone; neither
  * derives it from the other, so the pair is encoded here once for both.
  *
@@ -51,7 +52,7 @@ class ResolvedValueIndexEncoder
     }
 
     /**
-     * @return array{data: array<string, mixed>, assignments: array<string, array<string, string>>}
+     * @return array{data: array<string, mixed>, assignments: array<string, array<string, string>>, itemAssignments?: array<string, list<array<string, string>>>}
      */
     public function encode(RenderResult $result): array
     {
@@ -59,10 +60,16 @@ class ResolvedValueIndexEncoder
             throw ContentSystemException::resolvedValueIndexMissing($result->reference->id);
         }
 
-        return [
+        $encoded = [
             'data' => array_map($this->encodeValue(...), $result->index->data()),
             'assignments' => $result->index->assignments(),
         ];
+
+        if ($result->index->itemAssignments() !== []) {
+            $encoded['itemAssignments'] = $result->index->itemAssignments();
+        }
+
+        return $encoded;
     }
 
     /**

@@ -14,7 +14,9 @@ component sw-experience-studio-mapping-modal  private  ts  [private]
 props
   candidates: ContentSystemMappingCandidate[]  [private]
   currentPath?: string  default=null  [private]
+  currentScope?: MappingScope  default='root'  [private]
   isLoading?: boolean  default=false  [private]
+  itemCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
   loadError?: string  default=null  [private]
   propertyTitle?: string  default=''  [private]
 
@@ -33,20 +35,20 @@ computed
   emptyStateDescription: string  [private]
   hasCandidates: boolean  [private]
   hasLoadError: boolean  [private]
-  matchingCandidates: ContentSystemMappingCandidate[]  [private]
   sourceGroups: MappingSourceGroup[]  [private]
 
 methods
+  filterCandidates(candidates: ContentSystemMappingCandidate[], scope: MappingScope): ContentSystemMappingCandidate[]  [private]
   getCandidateDescription(candidate: ContentSystemMappingCandidate): string  [private]
   getCandidateLabel(candidate: ContentSystemMappingCandidate): string  [private]
   getGroupLabel(group: string): string  [private]
-  getSourceKey(candidate: ContentSystemMappingCandidate): string  [private]
-  getSourceLabel(type: string, id: string): string  [private]
-  isSelectedCandidate(candidate: ContentSystemMappingCandidate): boolean  [private]
+  getSourceLabel(scope: MappingScope, type: string, id: string): string  [private]
+  groupBySource(candidates: ContentSystemMappingCandidate[], scope: MappingScope): MappingSourceGroup[]  [private]
+  isSelectedCandidate(candidate: ContentSystemMappingCandidate, scope: MappingScope): boolean  [private]
   isSelectedSource(group: MappingSourceGroup): boolean  [private]
   onClose(): void  [private]
   onRetry(): void  [private]
-  onSelectCandidate(candidate: ContentSystemMappingCandidate): void  [private]
+  onSelectCandidate(candidate: ContentSystemMappingCandidate, scope: MappingScope): void  [private]
   onSelectSource(group: MappingSourceGroup): void  [private]
 
 blocks

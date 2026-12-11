@@ -5,12 +5,20 @@ import sidebarTreeNodeComponent from './index';
 
 const ELEMENT_TYPES: Record<string, Record<string, unknown>> = {
     'Sw:Box': { label: 'Box', slots: [{ name: 'content' }] },
+    'Sw:Product:Slider': {
+        label: 'Product slider',
+        slots: [{ name: 'product-card', repeat: { over: 'products', as: 'product' } }],
+    },
     'Sw:Text': {
         label: 'Text',
         slots: [],
         properties: { text: { type: 'string', translatable: false, inlineMappable: true, adminUI: null } },
         previewProperty: 'text',
     },
+};
+
+const ITEM_CATALOGUES: Record<string, ContentSystemMappingCandidate[]> = {
+    product: [{ path: 'product.name', label: 'mapping.productName' } as ContentSystemMappingCandidate],
 };
 
 const NAME = '.sw-experience-studio-sidebar-tree-node__name';
@@ -31,6 +39,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     beforeEach(() => {
         getStore = jest.spyOn(Shopware.Store, 'get').mockReturnValue({
             getByName: (name: string) => ELEMENT_TYPES[name] ?? null,
+            getBySource: (source: string | null) => (source === null ? [] : (ITEM_CATALOGUES[source] ?? [])),
         } as never);
     });
 
@@ -49,7 +58,13 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 provide: { acl: { can: () => true } },
                 mocks: {
                     $te: (key: string) => key === 'mapping.productName',
-                    $t: (key: string) => (key === 'mapping.productName' ? 'Product name' : key),
+                    $t: (key: string, params?: Record<string, string>) => {
+                        if (key === 'sw-experience-studio.detail.elementSettings.mapping.itemLabel') {
+                            return `Item: ${params?.label ?? ''}`;
+                        }
+
+                        return key === 'mapping.productName' ? 'Product name' : key;
+                    },
                 },
                 stubs: { 'mt-icon': true },
             },
@@ -97,6 +112,33 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
 
         expect(wrapper.get(NAME).text()).toBe('Hello customer.firstName');
         expect(wrapper.get(MAPPING).text()).toBe('customer.firstName');
+    });
+
+    it('names an item token of a repeated slot from its item catalogue, like the text editor', () => {
+        wrapper = mountNode(
+            {
+                id: 'slider',
+                component: 'Sw:Product:Slider',
+                properties: {},
+                slots: {
+                    'product-card': [textElement('text', 'Buy {{ map:item@product.name }} now')],
+                },
+            } as unknown as ContentElementNode,
+            [candidate('category.name', 'mapping.categoryName')],
+        );
+        // `findComponent` would match the root node itself.
+        const textNode = wrapper.findAllComponents({ name: 'sw-experience-studio-sidebar-tree-node' }).at(-1);
+
+        expect(textNode?.get(NAME).text()).toBe('Buy Item: Product name now');
+        expect(textNode?.get(MAPPING).text()).toBe('Item: Product name');
+    });
+
+    it('keeps the path of an item token outside any repeated slot and still marks it as an item token', () => {
+        wrapper = mountNode(textElement('text', '{{map:item@product.name}}'), [
+            candidate('product.name', 'mapping.productName'),
+        ]);
+
+        expect(wrapper.get(MAPPING).text()).toBe('Item: product.name');
     });
 
     it('renders a configured label from the catalogue as text, never as markup', () => {

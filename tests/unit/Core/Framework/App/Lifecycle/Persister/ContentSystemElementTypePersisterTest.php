@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Lifecycle\Persister;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Aggregate\AppContentSystemElementType\AppContentSystemElementTypeCollection;
@@ -25,7 +26,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\CopilotSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\ElementTypeSpecificationDto;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\ElementTypeCollisionDetector;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotDefaultContentReferenceValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -330,7 +333,7 @@ class ContentSystemElementTypePersisterTest extends TestCase
         ]);
 
         $registry = static::createMock(AbstractContentSystemElementTypeRegistry::class);
-        $registry->expects($this->once())->method('all')->willReturnCallback(
+        $registry->expects($this->exactly(2))->method('all')->willReturnCallback(
             static function () use (&$lockHeld): array {
                 static::assertTrue($lockHeld);
 
@@ -534,6 +537,7 @@ class ContentSystemElementTypePersisterTest extends TestCase
             $this->runTransactionStub(),
             new LockFactory(new InMemoryStore()),
             static::createStub(AbstractContentSystemLayoutPresetRegistry::class),
+            new SlotDefaultContentReferenceValidator(),
         );
 
         try {
@@ -545,6 +549,50 @@ class ContentSystemElementTypePersisterTest extends TestCase
             static::assertStringContainsString('app:DemoApp', $e->getMessage());
             static::assertSame($dbalException, $e->getPrevious());
         }
+    }
+
+    /**
+     * @return iterable<string, array{list<array{component: string}>, string|null}>
+     */
+    public static function proposedDefaultContentProvider(): iterable
+    {
+        yield 'a registered type and a type the app proposes' => [[['component' => 'Sw:Content:Text'], ['component' => 'DemoApp:Badge']], null];
+        yield 'an unregistered type' => [[['component' => 'Other:Box']], 'component "Other:Box" is not registered'];
+        yield 'a type of the app that the update no longer ships' => [[['component' => 'DemoApp:Retired']], 'component "DemoApp:Retired" is not registered'];
+    }
+
+    /**
+     * @param list<array{component: string}> $defaultContent
+     */
+    #[DataProvider('proposedDefaultContentProvider')]
+    #[TestDox('resolves the default slot content of the proposed types against the registered types of other sources and the proposed types: $_dataName')]
+    public function testResolvesProposedDefaultContent(array $defaultContent, ?string $reason): void
+    {
+        $loader = static::createStub(YamlTypeLoader::class);
+        $loader->method('loadDtosFromDirectory')->willReturn([
+            $this->resolvedDto('DemoApp:Hero', [new SlotSpecificationDto(name: 'content', maxElements: null, allowList: [], description: '', defaultContent: $defaultContent)]),
+            $this->resolvedDto('DemoApp:Badge', []),
+        ]);
+
+        $registry = static::createStub(AbstractContentSystemElementTypeRegistry::class);
+        $registry->method('all')->willReturn([
+            'Sw:Content:Text' => new ContentSystemElementTypeSpecification('Sw:Content:Text', 'Text', '', null, null, new CopilotSpecification('', []), [], [], 'core'),
+            'DemoApp:Retired' => new ContentSystemElementTypeSpecification('DemoApp:Retired', 'Retired', '', null, null, new CopilotSpecification('', []), [], [], 'app:DemoApp'),
+        ]);
+
+        $repo = new StaticEntityRepository([new AppContentSystemElementTypeCollection(), new AppContentSystemElementTypeCollection()]);
+        $persister = $this->buildPersister($repo, $loader, $registry, presetRegistry: static::createStub(AbstractContentSystemLayoutPresetRegistry::class));
+
+        if ($reason !== null) {
+            $this->expectExceptionObject(AppException::contentSystemElementTypeLoadFailed(
+                'Resources/content-system/types',
+                'The default content of slot "content" of "DemoApp:Hero" is invalid: ' . $reason,
+            ));
+        }
+
+        $persister->persist($this->buildContext($this->buildRealFilesystem()));
+
+        static::assertCount(2, $repo->upserts[0]);
     }
 
     #[TestDox('throws collision exception when inactive app occupies the same type name')]
@@ -633,6 +681,27 @@ class ContentSystemElementTypePersisterTest extends TestCase
             $connection ?? $this->runTransactionStub(),
             $lockFactory ?? new LockFactory(new InMemoryStore()),
             $presetRegistry ?? static::createStub(AbstractContentSystemLayoutPresetRegistry::class),
+            new SlotDefaultContentReferenceValidator(),
+        );
+    }
+
+    /**
+     * @param list<SlotSpecificationDto> $slots
+     */
+    private function resolvedDto(string $name, array $slots): ResolvedElementTypeSpecificationDto
+    {
+        return new ResolvedElementTypeSpecificationDto(
+            name: $name,
+            source: 'app:DemoApp',
+            dto: new ElementTypeSpecificationDto(
+                label: $name,
+                description: 'test',
+                icon: null,
+                category: null,
+                copilot: new CopilotSpecificationDto(summary: 'test', hints: []),
+                properties: [],
+                slots: $slots,
+            ),
         );
     }
 

@@ -7,12 +7,17 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceQuantitySelector;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\Test\Assert\Serialization;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
@@ -148,5 +153,83 @@ class CheapestPriceUpdaterTest extends TestCase
         $price = $resolvedPrice->getPrice()->first();
         static::assertNotNull($price);
         static::assertSame(80.0, $price->getGross());
+    }
+
+    public function testStandaloneProductThatBecomesAVariantInheritsTheParentCheapestPrice(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $repository = $this->getContainer()->get('product.repository');
+
+        $repository->create([
+            (new ProductBuilder($ids, 'parent'))->price(20.0)->visibility()->build(),
+            (new ProductBuilder($ids, 'formerStandalone'))->price(20.0, listPriceGross: 40.0)->visibility()->build(),
+        ], $context);
+
+        static::assertNotNull($this->fetchOwnCheapestPrice($ids->get('formerStandalone')), 'The standalone product stores its own cheapest price');
+
+        $repository->update([['id' => $ids->get('formerStandalone'), 'parentId' => $ids->get('parent')]], $context);
+        $repository->update([['id' => $ids->get('formerStandalone'), 'price' => [[
+            'currencyId' => Defaults::CURRENCY,
+            'gross' => 20.0,
+            'net' => 20.0 / 115 * 100,
+            'linked' => false,
+        ]]]], $context);
+
+        static::assertNull($this->fetchOwnCheapestPrice($ids->get('formerStandalone')), 'The variant must inherit the cheapest price of its parent');
+
+        $salesChannelContext = $this->getContainer()->get(SalesChannelContextFactory::class)
+            ->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+
+        $variant = $this->getContainer()->get('sales_channel.product.repository')
+            ->search(new Criteria([$ids->get('formerStandalone')]), $salesChannelContext)
+            ->getEntities()
+            ->first();
+
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variant);
+        static::assertNull($variant->getCalculatedPrice()->getListPrice());
+        static::assertNull($variant->getCalculatedCheapestPrice()->getListPrice(), 'The list price of the former standalone product must not survive');
+    }
+
+    public function testUpdateRemovesAStaleCheapestPriceFromAVariant(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+
+        $this->getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'parent'))
+                ->price(20.0)
+                ->variant((new ProductBuilder($ids, 'variant'))->price(20.0)->build())
+                ->build(),
+        ], $context);
+
+        $connection = $this->getContainer()->get(Connection::class);
+        $storage = ['cheapest_price_blob' => $this->fetchOwnCheapestPrice($ids->get('parent'))];
+        if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
+            $storage['cheapest_price'] = $storage['cheapest_price_blob'];
+        }
+        $connection->update('product', $storage, ['id' => $ids->getBytes('variant')]);
+        static::assertNotNull($this->fetchOwnCheapestPrice($ids->get('variant')));
+
+        $updater = new CheapestPriceUpdater($connection, new CheapestPriceQuantitySelector(), $this->getContainer()->get('event_dispatcher'));
+        $updater->update([$ids->get('parent')], $context);
+
+        static::assertNull($this->fetchOwnCheapestPrice($ids->get('variant')));
+        static::assertNotNull($this->fetchOwnCheapestPrice($ids->get('parent')));
+        if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
+            static::assertNull($connection->fetchOne('SELECT cheapest_price FROM product WHERE id = :id', ['id' => $ids->getBytes('variant')]));
+        }
+    }
+
+    private function fetchOwnCheapestPrice(string $productId): ?string
+    {
+        $value = $this->getContainer()->get(Connection::class)->fetchOne(
+            'SELECT cheapest_price_blob FROM product WHERE id = :id AND version_id = :version',
+            ['id' => Uuid::fromHexToBytes($productId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+        );
+
+        static::assertNotFalse($value, 'Product row must exist');
+
+        return $value;
     }
 }

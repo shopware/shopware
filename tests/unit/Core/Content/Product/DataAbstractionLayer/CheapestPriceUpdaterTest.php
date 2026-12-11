@@ -78,7 +78,7 @@ class CheapestPriceUpdaterTest extends TestCase
 
         $dispatcher->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId) {
+            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId): bool {
                 return $event->getIds() === [$variantId] && $event->getContext() === $context;
             }));
 
@@ -276,7 +276,7 @@ class CheapestPriceUpdaterTest extends TestCase
             $rows,
             [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
             $withoutVariants ? [Uuid::fromHexToBytes($parentId) => $storedAccessor] : [],
-            $withoutVariants ? [] : [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => $storedAccessor]],
+            $withoutVariants ? [] : [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => $storedAccessor, 'hasCheapestPrice' => false]],
             $dispatcher
         );
 
@@ -304,7 +304,7 @@ class CheapestPriceUpdaterTest extends TestCase
             $rows,
             [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
             [],
-            [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => '{}']],
+            [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => '{}', 'hasCheapestPrice' => false]],
             $dispatcher
         );
 
@@ -322,7 +322,7 @@ class CheapestPriceUpdaterTest extends TestCase
      * @param array<int, array<string, mixed>> $priceRows
      * @param array<string, string> $storedPriceHashes
      * @param array<string, string> $storedParentAccessors
-     * @param list<array{parentId: string, id: string, accessor: string}> $storedVariantAccessors
+     * @param list<array{parentId: string, id: string, accessor: string, hasCheapestPrice: bool}> $storedVariantAccessors
      *
      * @return list<array{sql: string, params: array<mixed>}>
      */

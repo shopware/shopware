@@ -77,7 +77,7 @@ class DocumentTemplateRendererTest extends TestCase
             ->method('renderWithTimezoneOverride')
             ->with(
                 'path',
-                static::callback(function (array $parameters) use ($order) {
+                static::callback(function (array $parameters) use ($order): bool {
                     return $parameters['order'] === $order
                         && $parameters['documentNumber'] === '12345'
                         && $parameters['rootDir'] === 'rootDir'

@@ -947,6 +947,15 @@ class Configuration implements ConfigurationInterface
                             ->defaultValue(30)
                             ->end()
                 ->end()
+                ->end()
+                ->arrayNode('validation')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->arrayNode('ignored_tables')
+                            ->scalarPrototype()->end()
+                        ->end()
+                    ->end()
+                ->end()
             ->end();
 
         return $rootNode;
@@ -1456,7 +1465,7 @@ class Configuration implements ConfigurationInterface
                         ->end()
                     ->end()
                     ->validate()
-                        ->ifTrue(static function ($areas) {
+                        ->ifTrue(static function ($areas): bool {
                             $allowedAreas = ['storefront', 'store_api'];
                             $providedAreas = array_keys($areas);
 
@@ -1529,7 +1538,7 @@ class Configuration implements ConfigurationInterface
                 ->end()
             ->end()
             ->validate()
-                ->ifTrue(static function (array $config) {
+                ->ifTrue(static function (array $config): bool {
                     $policies = array_keys($config['policies'] ?? []);
 
                     // Check default_policies references

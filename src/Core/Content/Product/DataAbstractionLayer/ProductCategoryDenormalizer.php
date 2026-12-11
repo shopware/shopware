@@ -313,7 +313,7 @@ class ProductCategoryDenormalizer
         $query->setParameter('version', Uuid::fromHexToBytes($context->getVersionId()));
         $query->setParameter('live', Uuid::fromHexToBytes(Defaults::LIVE_VERSION));
 
-        $bytes = array_map(static fn (string $id) => Uuid::fromHexToBytes($id), $ids);
+        $bytes = array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $ids);
 
         $query->setParameter('ids', $bytes, ArrayParameterType::BINARY);
 

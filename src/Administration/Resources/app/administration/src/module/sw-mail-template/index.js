@@ -44,40 +44,35 @@ Module.register('sw-mail-template', {
     entity: 'mail_template',
 
     routes: {
-        index: (() => {
-            const route = {
-                component: 'sw-mail-template-index',
-                path: 'index',
-                meta: {
-                    parentPath: 'sw.settings.index',
-                    privilege: 'mail_templates.viewer',
-                },
-            };
-
-            if (Feature.isActive('V6_8_0_0')) {
-                route.redirect = { name: 'sw.mail.template.index.templates' };
-                route.children = {
-                    templates: {
-                        component: 'sw-mail-template-view-templates',
-                        path: 'templates',
-                        meta: {
-                            parentPath: 'sw.settings.index',
-                            privilege: 'mail_templates.viewer',
-                        },
-                    },
-                    header_footer: {
-                        component: 'sw-mail-template-view-header-footer',
-                        path: 'header-footer',
-                        meta: {
-                            parentPath: 'sw.settings.index',
-                            privilege: 'mail_templates.viewer',
-                        },
-                    },
-                };
-            }
-
-            return route;
-        })(),
+        index: {
+            component: 'sw-mail-template-index',
+            path: 'index',
+            redirect: Feature.isActive('V6_8_0_0') ? { name: 'sw.mail.template.index.templates' } : undefined,
+            children: Feature.isActive('V6_8_0_0')
+                ? {
+                      templates: {
+                          component: 'sw-mail-template-view-templates',
+                          path: 'templates',
+                          meta: {
+                              parentPath: 'sw.settings.index',
+                              privilege: 'mail_templates.viewer',
+                          },
+                      },
+                      header_footer: {
+                          component: 'sw-mail-template-view-header-footer',
+                          path: 'header-footer',
+                          meta: {
+                              parentPath: 'sw.settings.index',
+                              privilege: 'mail_templates.viewer',
+                          },
+                      },
+                  }
+                : undefined,
+            meta: {
+                parentPath: 'sw.settings.index',
+                privilege: 'mail_templates.viewer',
+            },
+        },
         create: {
             component: 'sw-mail-template-create',
             path: 'create',

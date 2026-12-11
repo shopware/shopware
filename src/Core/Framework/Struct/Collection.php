@@ -104,7 +104,9 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function has($key): bool
     {
-        return \array_key_exists($key, $this->elements);
+        // PHP 8.5 deprecates null as a key for array_key_exists(), it was treated as '' before.
+        // @see https://github.com/shopware/shopware/issues/23897
+        return \array_key_exists($key ?? '', $this->elements);
     }
 
     /**
@@ -191,7 +193,7 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function filterInstance(string $class): static
     {
-        return $this->filter(static function ($item) use ($class) {
+        return $this->filter(static function ($item) use ($class): bool {
             return $item instanceof $class;
         });
     }

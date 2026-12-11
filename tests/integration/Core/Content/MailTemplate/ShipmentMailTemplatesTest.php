@@ -18,12 +18,14 @@ use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\Collection;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\Test\Integration\Traits\OrderFixture;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\Tests\Integration\Core\Content\MailTemplate\_fixtures\PreviousVersionEntity;
 
 /**
  * @internal
@@ -70,7 +72,7 @@ class ShipmentMailTemplatesTest extends TestCase
 
         static::assertSame(
             $this->render($type, $variant, ['order' => $order]),
-            $this->render($type, $variant, ['order' => self::asOnThePreviousVersion($order)])
+            $this->render($type, $variant, ['order' => $this->asOnThePreviousVersion($order)])
         );
     }
 
@@ -78,7 +80,7 @@ class ShipmentMailTemplatesTest extends TestCase
     public function testRendersAnOrderWithSeveralShipmentsOnThePreviousVersion(string $type, string $variant): void
     {
         $order = $this->loadOrder($this->createOrder(true));
-        $data = ['order' => self::asOnThePreviousVersion($order)];
+        $data = ['order' => $this->asOnThePreviousVersion($order)];
 
         if (str_starts_with($type, 'order_delivery.')) {
             $data['orderDelivery'] = $order->getDeliveries()?->firstWhere(
@@ -104,67 +106,16 @@ class ShipmentMailTemplatesTest extends TestCase
     /**
      * The order as workers of the previous version load it: its deliveries have no getShipments() and no position
      */
-    private static function asOnThePreviousVersion(OrderEntity $order): object
+    private function asOnThePreviousVersion(OrderEntity $order): PreviousVersionEntity
     {
-        $withoutPosition = static fn (OrderDeliveryEntity $delivery): object => new class($delivery) {
-            public function __construct(private readonly OrderDeliveryEntity $delivery)
-            {
-            }
+        $deliveries = ($order->getDeliveries() ?? new OrderDeliveryCollection())->map(
+            static fn (OrderDeliveryEntity $delivery) => new PreviousVersionEntity($delivery, missing: ['position'])
+        );
 
-            public function __isset(string $name): bool
-            {
-                return $name !== 'position' && method_exists($this->delivery, 'get' . ucfirst($name));
-            }
+        /** @extends Collection<PreviousVersionEntity> */
+        $withoutShipments = new class(array_values($deliveries)) extends Collection {};
 
-            public function __get(string $name): mixed
-            {
-                // @phpstan-ignore method.dynamicName
-                return $this->delivery->{'get' . ucfirst($name)}();
-            }
-        };
-
-        /** @implements \IteratorAggregate<int, object> */
-        $deliveries = new class(array_values(($order->getDeliveries() ?? new OrderDeliveryCollection())->map($withoutPosition))) implements \IteratorAggregate {
-            /**
-             * @param list<object> $deliveries
-             */
-            public function __construct(private readonly array $deliveries)
-            {
-            }
-
-            public function getIterator(): \Traversable
-            {
-                return new \ArrayIterator($this->deliveries);
-            }
-
-            public function first(): ?object
-            {
-                return $this->deliveries[0] ?? null;
-            }
-        };
-
-        return new class($order, $deliveries) {
-            public function __construct(
-                private readonly OrderEntity $order,
-                private readonly object $deliveries,
-            ) {
-            }
-
-            public function __isset(string $name): bool
-            {
-                return method_exists($this->order, 'get' . ucfirst($name));
-            }
-
-            public function __get(string $name): mixed
-            {
-                if ($name === 'deliveries') {
-                    return $this->deliveries;
-                }
-
-                // @phpstan-ignore method.dynamicName
-                return $this->order->{'get' . ucfirst($name)}();
-            }
-        };
+        return new PreviousVersionEntity($order, replaced: ['deliveries' => $withoutShipments]);
     }
 
     /**

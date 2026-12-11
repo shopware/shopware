@@ -84,6 +84,14 @@ blocks
           sw_settings_tax_list_smart_bar_header_amount
           sw_settings_tax_list_smart_bar_header_title_text
 
+position-ids
+  sw-settings-tax-list-content  card  host=mt-card  block=sw_settings_tax_list_content_card
+  sw-settings-tax-list-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_list_content_card
+  sw-settings-tax-list-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_list_content_card
+  sw-settings-tax-provider-list-content  card  host=mt-card  block=sw_settings_tax_list_content
+  sw-settings-tax-provider-list-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_list_content
+  sw-settings-tax-provider-list-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_list_content
+
 refs
   swSettingsTaxGrid  -> sw-entity-listing  block=sw_settings_tax_list_grid
 ```

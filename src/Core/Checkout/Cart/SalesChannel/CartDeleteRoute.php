@@ -48,7 +48,7 @@ class CartDeleteRoute extends AbstractCartDeleteRoute
 
     private function _delete(SalesChannelContext $context): NoContentResponse
     {
-        return $this->cartLocker->locked($context, function () use ($context) {
+        return $this->cartLocker->locked($context, function () use ($context): NoContentResponse {
             $this->cartPersister->delete($context->getToken(), $context);
 
             $cartDeleteEvent = new CartDeletedEvent($context);

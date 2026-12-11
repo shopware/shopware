@@ -105,7 +105,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $paymentMethodRepository = StaticEntityRepository::of(
             PaymentMethodCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($baseContext) {
+                static function (Criteria $criteria, Context $context) use ($baseContext): EntitySearchResult {
                     static::assertCount(2, $criteria->getFilters());
                     static::assertEquals([
                         new EqualsFilter('active', 1),
@@ -128,7 +128,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $customerRepository = StaticEntityRepository::of(
             CustomerCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($customer) {
+                static function (Criteria $criteria, Context $context) use ($customer): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerDefinition::ENTITY_NAME,
                         1,
@@ -145,7 +145,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $addressRepository = StaticEntityRepository::of(
             CustomerAddressCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($addresses) {
+                static function (Criteria $criteria, Context $context) use ($addresses): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerAddressDefinition::ENTITY_NAME,
                         2,
@@ -245,7 +245,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $customerRepository = StaticEntityRepository::of(
             CustomerCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($customer) {
+                static function (Criteria $criteria, Context $context) use ($customer): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerDefinition::ENTITY_NAME,
                         1,
@@ -262,7 +262,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $addressRepository = StaticEntityRepository::of(
             CustomerAddressCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($addresses) {
+                static function (Criteria $criteria, Context $context) use ($addresses): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerAddressDefinition::ENTITY_NAME,
                         2,
@@ -351,7 +351,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $customerRepository = StaticEntityRepository::of(
             CustomerCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($customer) {
+                static function (Criteria $criteria, Context $context) use ($customer): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerDefinition::ENTITY_NAME,
                         1,
@@ -368,7 +368,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $addressRepository = StaticEntityRepository::of(
             CustomerAddressCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($addresses) {
+                static function (Criteria $criteria, Context $context) use ($addresses): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerAddressDefinition::ENTITY_NAME,
                         2,

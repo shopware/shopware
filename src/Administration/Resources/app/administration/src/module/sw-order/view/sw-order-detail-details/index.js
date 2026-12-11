@@ -134,6 +134,14 @@ export default {
         },
 
         transaction() {
+            const primaryTransaction = this.order.primaryOrderTransactionId
+                ? this.order.transactions.find((transaction) => transaction.id === this.order.primaryOrderTransactionId)
+                : null;
+
+            if (primaryTransaction) {
+                return primaryTransaction;
+            }
+
             for (let i = 0; i < this.order.transactions.length; i += 1) {
                 if (!['cancelled', 'failed'].includes(this.order.transactions[i].stateMachineState.technicalName)) {
                     return this.order.transactions[i];

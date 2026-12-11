@@ -7,8 +7,9 @@ description: >
   ("output a PR description", "write the PR text", "give me a PR title", "fill in the PR template"),
   a conventional title like `fix:` or `feat(admin):`, or when answering review feedback, reviewer comments, or
   requested changes, or when fixing CI failures on an open PR and adding a follow-up
-  commit. Also covers commit message bodies and AI-attribution trailers in a PR. Not for
-  writing the code or tests of a change, or for release notes.
+  commit. Also covers commit message bodies and AI-attribution trailers in a PR, and
+  references to issues and PRs in PR descriptions, issue or story descriptions, and
+  comments. Not for writing the code or tests of a change, or for release notes.
 license: MIT
 ---
 
@@ -28,6 +29,20 @@ Keep PR metadata predictable.
 - `.github/workflows/01-pr-domain-labeler.yml` derives `domain/*` and `component/*` labels from the changed files, using `.github/domains.json`.
   When asked which team owns a change, answer with the same rules, explained in [DOMAINS.md](../sw-triage/references/DOMAINS.md).
 - Never open a public PR for a security fix. Report it privately as described in [SECURITY.md](../../../SECURITY.md).
+
+## Issue and PR references
+
+- Applies to PR descriptions, issue and story descriptions, and comments on GitHub.
+- Reference another issue or PR as an explicit Markdown link, for example `[#24083](https://github.com/shopware/shopware/issues/24083)`.
+  GitHub expands a bare `#24083` or a bare issue URL into the full title with a status icon, which duplicates the text next to it.
+- In lists, describe the item in your own words and append the link.
+  Do not repeat the title of the linked issue:
+
+  ```markdown
+  1. **Operation duration and error metrics** [#24083](https://github.com/shopware/shopware/issues/24083).
+  ```
+
+- Keep the `closes #123` and `relates #123` lines of the PR template as they are.
 
 ## Before opening a PR or marking it ready
 

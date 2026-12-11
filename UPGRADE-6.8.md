@@ -57,6 +57,13 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 
 # Changed Functionality
 
+## UUID cursors for entity indexing
+
+Indexing iterators switched from row offsets to hex UUID cursors for entities whose only primary key is `id` and which have no auto-increment field.
+The cursor returned by `IterableQuery::getOffset()` and carried by `EntityIndexingMessage`, `IterateEntityIndexerMessage` and `IndexerOffset` can contain a string as well as an integer.
+Update custom `EntityIndexer::iterate()` implementations and cursor consumers to accept `array{offset: int|string|null}|null` and pass the cursor through unchanged instead of casting or incrementing it.
+Update all indexing workers before starting new indexing runs.
+
 <details>
 
 ## Reorder form line item blocks removed
@@ -405,7 +412,22 @@ Fix CMS text elements that still contain double-encoded entities, because they a
 
 After a customer logs out, the storefront session now holds the context token that `\Shopware\Core\Checkout\Customer\SalesChannel\LogoutRoute` created and returned in its response body, instead of a separately generated one. Both are fresh anonymous tokens, so no action is required unless an extension relied on the session token differing from the one the logout response returned.
 
+## Input field names in `config.xml` are unique across tabs
+
+`config.xsd` rejects a `config.xml` whose `<input-field>` names repeated across cards inside `<tab>` elements, or between a card inside a tab and one outside.
+Before, only cards directly under `<config>` were checked.
+Installing, updating or uninstalling a plugin or app with such a duplicate fails with an XML parsing error, and so does loading its configuration page in the Administration.
+
+Give each input field a unique name across all cards and tabs of your `config.xml`.
+
 # API
+
+## Product export validation returns HTTP 422 for invalid exports
+
+`POST /api/_action/product-export/validate` changed from HTTP 200 to HTTP 422 when the export renders but fails validation.
+Handle HTTP 422 in your client's error path and read `content` and `errors[].message` from the response body.
+Template rendering failures return the standard HTTP 400 error response.
+Successful validation returns HTTP 204.
 
 ## Business account registration requires a company
 
@@ -515,6 +537,22 @@ Previously, these routes could return unrelated records or fail because the unde
 
 # Core
 
+## Cheapest-price blob storage
+
+Serialized cheapest prices started migrating from `product.cheapest_price` to `product.cheapest_price_blob` during normal product indexing.
+Each indexing write stores the blob and clears the legacy value atomically.
+Reads prefer a non-null legacy value, which can be newer than the blob after an older application instance wrote it, and otherwise use the blob.
+This fallback remains available throughout 6.8, including for inherited product prices.
+There is no full-table cheapest-price backfill during the 6.8 upgrade.
+
+Update extensions that read these SQL columns directly to handle both storage states; prefer the product APIs instead.
+Writes should use the product APIs and indexing instead of modifying the serialized payload.
+The JSON data in `cheapest_price_accessor` is unchanged.
+
+Upgrade all remaining 6.7 instances and workers to a release with the blob read fallback before starting 6.8 indexing writes, or stop those instances.
+Older releases that only read `cheapest_price` cannot read products whose legacy values have been cleared.
+Clearing legacy payloads allows InnoDB to reuse storage after purge, but does not automatically shrink its tablespace files.
+The remaining legacy values are copied without recalculating prices during the 6.9 upgrade, before removal of the legacy column.
 ## Removed the denormalized media thumbnail column
 
 The destructive migration removed `media.thumbnails_ro`.
@@ -585,6 +623,11 @@ Remove references to the `http_cache` service from your project.
 `Shopware\Core\Framework\Rule\Container\Container::__unserialize()` no longer calls subclass `__wakeup()` hooks.
 Move custom rule container initialization from `__wakeup()` into `__unserialize(array $data): void` and call `parent::__unserialize($data)` before running it.
 Remove the old `__wakeup()` implementation to avoid duplicate initialization when supporting earlier Shopware versions that provide the compatibility call.
+
+## Rule conditions with a float constraint require numbers
+
+Acceptance of numeric strings in fields validated by `RuleConstraints::float()` was removed.
+When creating or updating affected rule conditions, pass an integer or float in PHP and a JSON number in API requests.
 
 ## Invalid price definition exceptions
 
@@ -1158,6 +1201,12 @@ The method `\Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument::getPrice()
 ## Removed `TaskScheduler::getNextExecutionTime()`
 
 The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler::getNextExecutionTime()` method was not used anymore and was removed.
+
+## OpenAPI builders are internal
+
+The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` are internal, and `DeactivateValidationAnalysis` was removed without replacement.
+Do not call, extend or decorate the builders.
+Contribute API schema through the bundle schema JSON files under `Resources/Schema/`, which did not change.
 
 ## SnippetValidator becomes internal
 
@@ -2084,6 +2133,12 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Removed `ssoSettingsService` injection from the profile and role pages
+
+The `ssoSettingsService` injection of `sw-profile-index`, `sw-users-permissions-role-detail` and `sw-users-permissions-role-listing` is deprecated and will be removed.
+These components verify the user through `userVerificationService.verify()`, which handles SSO sessions itself.
+Extensions that read `this.ssoSettingsService` in an override of these components should inject the service themselves.
 
 ## Address and canonical variant selects based on `sw-entity-single-select`
 

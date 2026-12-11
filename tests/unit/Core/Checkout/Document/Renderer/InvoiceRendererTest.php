@@ -96,7 +96,7 @@ class InvoiceRendererTest extends TestCase
 
         $validator = static::createStub(ValidatorInterface::class);
         if (isset($orderSettings['shouldCheckVatIdPattern']) && $orderSettings['shouldCheckVatIdPattern']) {
-            $validator->method('validate')->willReturnCallback(static function () use ($orderSettings) {
+            $validator->method('validate')->willReturnCallback(static function () use ($orderSettings): ConstraintViolationList {
                 if ($orderSettings['validVat'] ?? false) {
                     return new ConstraintViolationList();
                 }

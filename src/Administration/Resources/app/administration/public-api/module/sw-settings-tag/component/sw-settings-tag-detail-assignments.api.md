@@ -99,6 +99,11 @@ crossings
   v-if  sw_settings_tag_detail_assignments_entities_grid_column_name_order -> sw_settings_tag_detail_assignments_entities_grid_column_name_media
   v-if  sw_settings_tag_detail_assignments_entities_grid_column_name_product -> sw_settings_tag_detail_assignments_entities_grid_column_name_category
 
+position-ids
+  sw-settings-tag-detail-assignments-card  card  host=mt-card  block=sw_settings_tag_detail_assignments_card
+  sw-settings-tag-detail-assignments-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tag_detail_assignments_card
+  sw-settings-tag-detail-assignments-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tag_detail_assignments_card
+
 notes
   unresolved data ...this.initialCounts
 ```

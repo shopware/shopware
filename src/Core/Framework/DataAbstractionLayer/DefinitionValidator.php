@@ -56,6 +56,7 @@ class DefinitionValidator
         'product.sortedProperties',
         'product.cheapestPriceContainer',
         'product.cheapest_price',
+        'product.cheapest_price_blob',
         'product.cheapest_price_accessor',
         'sales_channel_domain.external_storefront_language_id',
         'product_document.media',
@@ -101,41 +102,6 @@ class DefinitionValidator
         'coverId',
         'productMediaVersionId',
         'featureSetId',
-    ];
-
-    private const TABLES_WITHOUT_DEFINITION = [
-        'admin_elasticsearch_index_task',
-        'app_config',
-        'app_feature',
-        'app_recovery',
-        'cart',
-        'deleted_apps',
-        'migration',
-        'sales_channel_api_context',
-        'elasticsearch_index_task',
-        'increment',
-        'messenger_messages',
-        'messenger_stats',
-        'payment_token',
-        'refresh_token',
-        'oauth_auth_code',
-        'usage_data_entity_deletion',
-        'one_time_tasks',
-        'invalidation_tags',
-        'subscription_cart',
-        'oauth_user',
-        'theme_runtime_config',
-        'consent_state',
-        'consent_log',
-        'mcp_tool_result_cache',
-        'mcp_toolset_session',
-        'mcp_list_version',
-        'cms_page_media_usage',
-        'category_translation_media_usage',
-        'product_translation_media_usage',
-        'landing_page_translation_media_usage',
-        'webhook_delivery',
-        'webhook_stream',
     ];
 
     /**
@@ -193,10 +159,13 @@ class DefinitionValidator
 
     /**
      * @internal
+     *
+     * @param list<string> $ignoredTables
      */
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly array $ignoredTables = [],
     ) {
     }
 
@@ -313,7 +282,7 @@ class DefinitionValidator
 
         foreach ($tables as $table) {
             $tableName = $table->getObjectName()->toString();
-            if (\in_array($tableName, self::TABLES_WITHOUT_DEFINITION, true)) {
+            if (\in_array($tableName, $this->ignoredTables, true)) {
                 continue;
             }
 
@@ -710,7 +679,7 @@ class DefinitionValidator
         $associationViolations = [];
 
         $reverseSide = $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof OneToOneAssociationField) {
                     return false;
                 }
@@ -771,7 +740,7 @@ class DefinitionValidator
         $associationViolations = [];
 
         $reverseSide = $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof OneToManyAssociationField) {
                     return false;
                 }
@@ -818,7 +787,7 @@ class DefinitionValidator
         $associationViolations = $this->validateSetterIsNotNull($definition, $association, $associationViolations);
 
         $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof ManyToOneAssociationField) {
                     return false;
                 }

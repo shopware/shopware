@@ -9,8 +9,6 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  *
  * @phpstan-import-type FeatureFlagConfig from Feature
- *
- * @codeCoverageIgnore
  */
 #[Package('framework')]
 class SavedConfig
@@ -24,4 +22,18 @@ class SavedConfig
      * @var array<string, mixed>
      */
     public array $savedServerVars = [];
+
+    public function restore(): void
+    {
+        if ($this->savedFeatureConfig === null) {
+            return;
+        }
+
+        $_SERVER = $this->savedServerVars;
+
+        Feature::resetRegisteredFeatures();
+        Feature::registerFeatures($this->savedFeatureConfig);
+
+        $this->savedFeatureConfig = null;
+    }
 }

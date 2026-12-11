@@ -623,9 +623,9 @@ class ImportExport
     }
 
     /**
-     * @param array<int|string, mixed> $data
+     * @param array<string, mixed> $data
      *
-     * @return array<int|string, mixed>
+     * @return array<string, mixed>
      */
     private function ensurePrimaryKeys(array $data): array
     {
@@ -699,7 +699,7 @@ class ImportExport
 
         $allowedMappings = array_filter(
             $config->getMapping()->getElements(),
-            static function ($mapping) use ($definition, $source) {
+            static function ($mapping) use ($definition, $source): bool {
                 $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor(
                     $definition,
                     $mapping->getKey()

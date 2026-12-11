@@ -113,4 +113,12 @@ blocks
 
 crossings
   v-if  sw_product_detail_prices_price_card_price_group_grid -> sw_product_detail_prices_price_card_price_group_empty_state
+
+position-ids
+  sw-product-detail-context-prices-context-price  card  host=mt-card  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-context-price__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-context-price__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-empty-state-card  card  host=mt-card  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-empty-state-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-empty-state-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
 ```

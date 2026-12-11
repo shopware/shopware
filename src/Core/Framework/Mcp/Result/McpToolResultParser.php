@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class McpToolResultParser
 {
-    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true, 'pointer' => true, 'recordIndex' => true];
+    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true, 'pointer' => true, 'recordIndex' => true, 'details' => true];
 
     public function parse(string $text): ?McpToolResult
     {
@@ -87,6 +87,7 @@ class McpToolResultParser
             return new McpToolError(
                 $error,
                 $code,
+                ($envelope->details ?? null) instanceof \stdClass ? get_object_vars($envelope->details) : [],
                 pointer: \is_string($envelope->pointer ?? null) ? $envelope->pointer : null,
                 recordIndex: \is_int($envelope->recordIndex ?? null) ? $envelope->recordIndex : null,
             );

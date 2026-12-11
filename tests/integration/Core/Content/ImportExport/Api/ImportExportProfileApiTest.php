@@ -448,7 +448,7 @@ class ImportExportProfileApiTest extends TestCase
     {
         return array_reduce(
             $this->connection->fetchAllAssociative('SELECT * FROM import_export_profile_translation'),
-            static function ($carry, $translationRecord) {
+            static function (array $carry, array $translationRecord) {
                 $carry[$translationRecord['import_export_profile_id']] = $translationRecord;
 
                 return $carry;

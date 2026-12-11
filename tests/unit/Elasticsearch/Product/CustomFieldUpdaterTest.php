@@ -152,7 +152,7 @@ class CustomFieldUpdaterTest extends TestCase
         $mappingHelper
             ->expects($this->once())
             ->method('createFieldsInIndices')
-            ->with(static::callback(static function (array $fields) {
+            ->with(static::callback(static function (array $fields): bool {
                 return isset($fields['test']) && $fields['test']['type'] === 'keyword';
             }));
 
@@ -241,7 +241,7 @@ class CustomFieldUpdaterTest extends TestCase
         $mappingHelper
             ->expects($this->once())
             ->method('createFieldsInIndices')
-            ->with(static::callback(static function (array $fields) {
+            ->with(static::callback(static function (array $fields): bool {
                 return isset($fields['field2']) && $fields['field2']['type'] === 'keyword';
             }));
 
@@ -307,7 +307,7 @@ class CustomFieldUpdaterTest extends TestCase
         $mappingHelper
             ->expects($this->once())
             ->method('createFieldsInIndices')
-            ->with(static::callback(static function (array $fields) {
+            ->with(static::callback(static function (array $fields): bool {
                 // Only field2 should be indexed (product-related, includeInSearch)
                 return isset($fields['field2'])
                     && !isset($fields['field1'])
@@ -418,7 +418,7 @@ class CustomFieldUpdaterTest extends TestCase
         $mappingHelper
             ->expects($this->once())
             ->method('createFieldsInIndices')
-            ->with(static::callback(static function (array $fields) {
+            ->with(static::callback(static function (array $fields): bool {
                 return isset($fields['searchableField']) && $fields['searchableField']['type'] === 'keyword';
             }));
 
@@ -512,7 +512,7 @@ class CustomFieldUpdaterTest extends TestCase
         $mappingHelper
             ->expects($this->once())
             ->method('createFieldsInIndices')
-            ->with(static::callback(static function (array $fields) {
+            ->with(static::callback(static function (array $fields): bool {
                 return isset($fields['searchableField']) && $fields['searchableField']['type'] === 'keyword';
             }));
 
@@ -570,7 +570,7 @@ class CustomFieldUpdaterTest extends TestCase
         $mappingHelper
             ->expects($this->once())
             ->method('createFieldsInIndices')
-            ->with(static::callback(static function (array $fields) {
+            ->with(static::callback(static function (array $fields): bool {
                 return isset($fields['searchableField']) && $fields['searchableField']['type'] === 'keyword';
             }));
 
@@ -661,7 +661,7 @@ class CustomFieldUpdaterTest extends TestCase
         $mappingHelper
             ->expects($this->once())
             ->method('createFieldsInIndices')
-            ->with(static::callback(static function (array $fields) {
+            ->with(static::callback(static function (array $fields): bool {
                 return isset($fields['appField']) && $fields['appField']['type'] === 'keyword';
             }));
 

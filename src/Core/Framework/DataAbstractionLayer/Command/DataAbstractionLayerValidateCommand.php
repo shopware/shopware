@@ -84,7 +84,7 @@ class DataAbstractionLayerValidateCommand extends Command
         if ($namespaces !== []) {
             $errors = array_filter(
                 $errors,
-                static function ($_, $class) use ($namespaces) {
+                static function ($_, $class) use ($namespaces): bool {
                     foreach ($namespaces as $ns) {
                         if (str_starts_with($class, (string) $ns)) {
                             return true;

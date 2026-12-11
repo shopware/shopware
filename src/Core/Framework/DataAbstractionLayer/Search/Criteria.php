@@ -406,7 +406,7 @@ class Criteria extends Struct implements \Stringable
         $found = false;
 
         foreach (explode('.', $field) as $part) {
-            if ($part === 'extensions') {
+            if (mb_strtolower($part) === 'extensions') {
                 continue;
             }
 

@@ -230,6 +230,16 @@ class CriteriaTest extends TestCase
         static::assertFalse($criteria->hasAssociation('categories.extensions.otherExtension'));
     }
 
+    public function testHasAssociationSkipsExtensionsCaseInsensitiveLikeAddAssociation(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('categories.Extensions.myExtension');
+
+        static::assertTrue($criteria->hasAssociation('categories.myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.Extensions.myExtension'));
+        static::assertTrue($criteria->hasAssociation('categories.EXTENSIONS.myExtension'));
+    }
+
     public function testHasAssociationDoesNotAddMissingAssociations(): void
     {
         $criteria = new Criteria();

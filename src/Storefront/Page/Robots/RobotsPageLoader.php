@@ -106,12 +106,10 @@ class RobotsPageLoader
             // Collect global User-agent blocks (deduplicate by hash)
             foreach ($parsed->userAgentBlocks as $block) {
                 $hash = $block->getHash();
-                if (!isset($globalBlocksByHash[$hash])) {
-                    $globalBlocksByHash[$hash] = [
-                        'block' => $block,
-                        'pathDirectives' => [],
-                    ];
-                }
+                $globalBlocksByHash[$hash] ??= [
+                    'block' => $block,
+                    'pathDirectives' => [],
+                ];
 
                 // Collect path directives from this block for this domain
                 foreach ($block->getPathDirectives() as $directive) {

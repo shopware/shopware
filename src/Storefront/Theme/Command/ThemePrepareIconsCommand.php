@@ -122,9 +122,7 @@ class ThemePrepareIconsCommand extends Command
                 }
             }
 
-            if ($use === null) {
-                $use = new SVGUse();
-            }
+            $use ??= new SVGUse();
 
             $use->setAttribute('xlink:href', '#' . $id);
             if ($fillcolor) {

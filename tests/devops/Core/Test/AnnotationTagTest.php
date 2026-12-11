@@ -215,12 +215,10 @@ class AnnotationTagTest extends TestCase
 
     private function getDeprecationTagTester(): AnnotationTagTester
     {
-        if ($this->deprecationTagTester === null) {
-            $this->deprecationTagTester = new AnnotationTagTester(
-                $this->getShopwareVersion(),
-                $this->getManifestVersion()
-            );
-        }
+        $this->deprecationTagTester ??= new AnnotationTagTester(
+            $this->getShopwareVersion(),
+            $this->getManifestVersion()
+        );
 
         return $this->deprecationTagTester;
     }

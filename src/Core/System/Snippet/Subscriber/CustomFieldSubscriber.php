@@ -53,9 +53,7 @@ class CustomFieldSubscriber implements EventSubscriberInterface
                 continue;
             }
 
-            if ($snippetSets === null) {
-                $snippetSets = $this->connection->fetchAllAssociative('SELECT id, iso FROM snippet_set');
-            }
+            $snippetSets ??= $this->connection->fetchAllAssociative('SELECT id, iso FROM snippet_set');
 
             if ($snippetSets === []) {
                 return;

@@ -1246,9 +1246,7 @@ class SalesChannelProxyControllerTest extends TestCase
 
         $categoryData = $data;
         $categoryData['active'] = true;
-        if (!isset($categoryData['id'])) {
-            $categoryData['id'] = Uuid::randomHex();
-        }
+        $categoryData['id'] ??= Uuid::randomHex();
 
         $this->getBrowser()->jsonRequest('POST', $baseResource, $categoryData);
         $response = $this->getBrowser()->getResponse();

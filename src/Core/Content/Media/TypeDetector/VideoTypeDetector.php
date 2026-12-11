@@ -29,9 +29,7 @@ class VideoTypeDetector implements TypeDetectorInterface
             return $previouslyDetectedType;
         }
 
-        if ($previouslyDetectedType === null) {
-            $previouslyDetectedType = new VideoType();
-        }
+        $previouslyDetectedType ??= new VideoType();
 
         $previouslyDetectedType->addFlags(self::SUPPORTED_FILE_EXTENSIONS[$fileExtension]);
 

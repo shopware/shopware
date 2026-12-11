@@ -43,9 +43,7 @@ class LineItemFactoryRegistry
      */
     public function create(array $data, SalesChannelContext $context): LineItem
     {
-        if (!isset($data['id'])) {
-            $data['id'] = Uuid::randomHex();
-        }
+        $data['id'] ??= Uuid::randomHex();
 
         $this->validate($data);
 

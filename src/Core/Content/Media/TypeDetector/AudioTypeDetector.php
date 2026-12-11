@@ -26,9 +26,7 @@ class AudioTypeDetector implements TypeDetectorInterface
             return $previouslyDetectedType;
         }
 
-        if ($previouslyDetectedType === null) {
-            $previouslyDetectedType = new AudioType();
-        }
+        $previouslyDetectedType ??= new AudioType();
 
         $previouslyDetectedType->addFlags(self::SUPPORTED_FILE_EXTENSIONS[$fileExtension]);
 

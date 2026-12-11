@@ -110,20 +110,21 @@ function componentLookup(use, data) {
 
 function elementLookup(use, data) {
     const byName = use.kind === 'block' && use.units.length === 0;
-    const components = byName ? componentsWithBlock(use, data) : use.units;
-    const known = components.filter((component) => componentOf(data, component) !== undefined);
-    const found = known.flatMap((component) => {
+    const lookedUp = (byName ? componentsWithBlock(use, data) : use.units).map((component) => {
         const unit = componentOf(data, component);
 
-        return elementsOf(use, unit).map((element) =>
-            foundEntry(`${capitalized(element.kind)} ${use.name} of ${component}`, element, unit.isPrivate),
-        );
+        return { component, unit, elements: elementsOf(use, unit) };
     });
+    const namesOf = (entries) => entries.map(({ component }) => component);
 
     return {
-        found,
-        missingIn: known.filter((component) => elementsOf(use, componentOf(data, component)).length === 0),
-        unknownIn: components.filter((component) => !known.includes(component)),
+        found: lookedUp.flatMap(({ component, unit, elements }) =>
+            elements.map((element) =>
+                foundEntry(`${capitalized(element.kind)} ${use.name} of ${component}`, element, unit.isPrivate),
+            ),
+        ),
+        missingIn: namesOf(lookedUp.filter(({ unit, elements }) => unit !== undefined && elements.length === 0)),
+        unknownIn: namesOf(lookedUp.filter(({ unit }) => unit === undefined)),
         byName,
     };
 }

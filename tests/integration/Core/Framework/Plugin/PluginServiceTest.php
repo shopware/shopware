@@ -281,9 +281,7 @@ class PluginServiceTest extends TestCase
 
     private function fetchSwagTestPluginEntity(?Context $context = null, string $baseClass = SwagTestPlugin::class): PluginEntity
     {
-        if ($context === null) {
-            $context = $this->context;
-        }
+        $context ??= $this->context;
 
         $criteria = (new Criteria())->addFilter(new EqualsFilter('baseClass', $baseClass));
 
@@ -298,9 +296,7 @@ class PluginServiceTest extends TestCase
 
     private function fetchSwagTestNoDefaultLangPluginEntity(?Context $context = null): PluginEntity
     {
-        if ($context === null) {
-            $context = $this->context;
-        }
+        $context ??= $this->context;
 
         $criteria = (new Criteria())->addFilter(new EqualsFilter('baseClass', SwagTestNoDefaultLang::class));
 

@@ -147,9 +147,7 @@ class MySQLFactory
             return $parameters;
         }
 
-        if (!isset($parameters['wrapperClass'])) {
-            $parameters['wrapperClass'] = PrimaryReadReplicaConnection::class;
-        }
+        $parameters['wrapperClass'] ??= PrimaryReadReplicaConnection::class;
 
         // Keep the replica connection distinct from the primary one, so
         // ReplicaConnectionResetter can switch back to the replica between

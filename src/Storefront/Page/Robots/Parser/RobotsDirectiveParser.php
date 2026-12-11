@@ -76,14 +76,12 @@ class RobotsDirectiveParser
                 // If the event was handled, skip warning; otherwise add custom issue or default warning
                 if (!$unknownDirectiveEvent->handled) {
                     $issue = $unknownDirectiveEvent->issue;
-                    if ($issue === null) {
-                        $issue = new ParseIssue(
-                            $lineNumber,
-                            $line,
-                            'Unknown directive type: \'' . $directiveType . '\'',
-                            ParseIssueSeverity::WARNING
-                        );
-                    }
+                    $issue ??= new ParseIssue(
+                        $lineNumber,
+                        $line,
+                        'Unknown directive type: \'' . $directiveType . '\'',
+                        ParseIssueSeverity::WARNING
+                    );
                     $issues[] = $issue;
                 }
 

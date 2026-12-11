@@ -282,9 +282,7 @@ class HttpCacheIntegrationTest extends TestCase
 
     private function createRequest(?string $url = null): Request
     {
-        if ($url === null) {
-            $url = static::getContainer()->get(Connection::class)->fetchOne('SELECT url FROM sales_channel_domain LIMIT 1');
-        }
+        $url ??= static::getContainer()->get(Connection::class)->fetchOne('SELECT url FROM sales_channel_domain LIMIT 1');
 
         $request = Request::create($url);
 

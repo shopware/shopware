@@ -59,9 +59,7 @@ class MediaUploadParameters
 
     public function getThumbnails(): ExternalThumbnailCollection
     {
-        if ($this->thumbnails === null) {
-            $this->thumbnails = new ExternalThumbnailCollection();
-        }
+        $this->thumbnails ??= new ExternalThumbnailCollection();
 
         return $this->thumbnails;
     }

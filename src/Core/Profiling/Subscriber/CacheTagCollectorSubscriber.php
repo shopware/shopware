@@ -165,9 +165,7 @@ class CacheTagCollectorSubscriber extends AbstractDataCollector implements Event
 
         foreach ($tagsWithoutValidUri as $tag => $callerCountArray) {
             foreach ($callerCountArray as $caller => $count) {
-                if (!isset($tags[$firstValidUri][$tag][$caller])) {
-                    $tags[$firstValidUri][$tag][$caller] = 0;
-                }
+                $tags[$firstValidUri][$tag][$caller] ??= 0;
 
                 $tags[$firstValidUri][$tag][$caller] += $count;
             }

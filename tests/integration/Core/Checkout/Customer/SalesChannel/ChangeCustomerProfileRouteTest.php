@@ -947,13 +947,9 @@ class ChangeCustomerProfileRouteTest extends TestCase
         $customerId = Uuid::randomHex();
         $addressId = Uuid::randomHex();
 
-        if ($email === null) {
-            $email = Uuid::randomHex() . '@example.com';
-        }
+        $email ??= Uuid::randomHex() . '@example.com';
 
-        if ($password === null) {
-            $password = Uuid::randomHex();
-        }
+        $password ??= Uuid::randomHex();
 
         $customer = [
             'id' => $customerId,

@@ -857,8 +857,8 @@ class AppManagerTest extends TestCase
         static::assertCount(1, $apps);
         $appEntity = $apps->first();
         static::assertNotNull($appEntity);
-        static::assertCount(0, $appEntity->getModules());
-        static::assertCount(0, $appEntity->getCookies());
+        static::assertSame([], $appEntity->getModules());
+        static::assertSame([], $appEntity->getCookies());
         static::assertNull($appEntity->getMainModule());
     }
 

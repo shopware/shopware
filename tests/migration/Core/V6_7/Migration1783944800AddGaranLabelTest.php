@@ -82,9 +82,20 @@ class Migration1783944800AddGaranLabelTest extends TestCase
 
         $confirmedColumn = TableHelper::getColumnOfTable($this->connection, 'product', 'guarantee_confirmed');
         static::assertSame('boolean', $confirmedColumn->type);
+        static::assertFalse($confirmedColumn->isNotNull);
+        static::assertSame('0', $confirmedColumn->defaultValue);
 
         $monthsColumn = TableHelper::getColumnOfTable($this->connection, 'product', 'guarantee_months');
         static::assertSame('integer', $monthsColumn->type);
+    }
+
+    public function testAddsTheMonthsColumnWhenAnEarlierRunOnlyAddedTheConfirmationColumn(): void
+    {
+        $this->connection->executeStatement('ALTER TABLE `product` ADD COLUMN `guarantee_confirmed` TINYINT(1) NULL DEFAULT \'0\'');
+
+        $this->migration->update($this->connection);
+
+        static::assertTrue(TableHelper::columnExists($this->connection, 'product', 'guarantee_months'));
     }
 
     public function testMailTemplateContainsGaranLabel(): void

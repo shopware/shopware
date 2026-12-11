@@ -188,6 +188,13 @@ function attributeRemovalRange(sourceCode, attribute) {
 }
 
 /**
+ * Whether `node` lies within `outer`.
+ */
+function contains(outer, node) {
+    return outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
+}
+
+/**
  * Visits every node below `root` depth-first. Skips `parent` links and token/comment arrays.
  */
 function walk(root, visit) {
@@ -222,6 +229,7 @@ function walk(root, visit) {
 
 module.exports = {
     walk,
+    contains,
     stringValue,
     readComponentCall,
     elementName,

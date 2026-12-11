@@ -25,12 +25,15 @@ const SPACE = String.raw`(?:\s|//[^\n]*|/\*[\s\S]*?\*/)*`;
 const DESTRUCTURING = /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*(?:Shopware\s*\.\s*)?Component\b(?!\s*\.)/g;
 const SOURCE_EXTENSION = /\.(?:[cm]?js|[cm]?ts|vue)$/;
 
-const folders = new Map();
-const callPatterns = new Map();
-
 function quoted(group, characters = String.raw`[\w-]`) {
     return `(?<${group}Quote>['"\`])(?<${group}>${characters}+)\\k<${group}Quote>`;
 }
+
+const FACTORY_CALLEE = `Component${SPACE}\\.${SPACE}(?<method>${METHODS.join('|')})`;
+const NAMES = `(?:${quoted('name')}${SPACE}(?:,${SPACE}${quoted('base')}${SPACE})?)?`;
+const LAZY_IMPORT = `(?:,${SPACE}(?:async${SPACE})?(?:\\(${SPACE}\\)${SPACE}=>${SPACE})?import${SPACE}\\(${SPACE}${quoted('specifier', String.raw`[^'"\`]`)})?`;
+
+const folders = new Map();
 
 /**
  * The methods a script destructures from `Component`, by their local names.
@@ -48,21 +51,15 @@ function destructuredMethods(source) {
     return methods;
 }
 
+/**
+ * A call through `Component.<method>` or through one of the destructured `locals`, with the names it passes and
+ * what it imports lazily.
+ */
 function callPattern(locals) {
-    const key = locals.join(',');
+    const destructured = locals.map((local) => local.replace(/\$/g, '\\$')).join('|');
+    const callee = destructured ? `${FACTORY_CALLEE}|(?<![\\w$.])(?<local>${destructured})` : FACTORY_CALLEE;
 
-    if (!callPatterns.has(key)) {
-        const bare = locals.length > 0 ? `|(?<![\\w$.])(?<local>${locals.map((local) => local.replace(/\$/g, '\\$')).join('|')})` : '';
-        const name = `(?:${quoted('name')}${SPACE}(?:,${SPACE}${quoted('base')}${SPACE})?)?`;
-        const lazy = `(?:,${SPACE}(?:async${SPACE})?(?:\\(${SPACE}\\)${SPACE}=>${SPACE})?import${SPACE}\\(${SPACE}${quoted('specifier', String.raw`[^'"\`]`)})?`;
-
-        callPatterns.set(
-            key,
-            new RegExp(`(?:Component${SPACE}\\.${SPACE}(?<method>${METHODS.join('|')})${bare})${SPACE}\\(${SPACE}${name}${lazy}`, 'g'),
-        );
-    }
-
-    return callPatterns.get(key);
+    return new RegExp(`(?:${callee})${SPACE}\\(${SPACE}${NAMES}${LAZY_IMPORT}`, 'g');
 }
 
 /**

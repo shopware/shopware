@@ -350,39 +350,41 @@ type SpreadKind = 'computed' | 'method';
 type MemberReader<Kind extends SpreadKind> = (entry: Entry, reading: Reading) => Member<Kind>;
 
 /**
- * The members of `computed` or `methods`, also those that a spread brings in: the names a helper adds, and the
+ * The reader of `computed` or `methods`. It also reads what a spread brings in: the names a helper adds, and the
  * members of an object literal, also one of another file, with their own lines there.
  */
 function spreadSection<Kind extends SpreadKind>(
-    value: ts.Node,
-    section: string,
-    reading: Reading,
-    declarations: Declarations,
+    option: string,
     readMember: MemberReader<Kind>,
-): Member<Kind>[] {
-    if (!ts.isObjectLiteralExpression(value)) {
-        reading.unresolved(section, value);
+    declarations: Declarations,
+): { option: string; read: (value: ts.Node, reading: Reading) => Member<Kind>[] } {
+    const read = (value: ts.Node, reading: Reading): Member<Kind>[] => {
+        if (!ts.isObjectLiteralExpression(value)) {
+            reading.unresolved(option, value);
 
-        return [];
-    }
-
-    const spreadMembers = (spread: ts.SpreadAssignment): Member<Kind>[] | null => {
-        const helper = helperEntries(spread, reading);
-        const literal = helper === null ? spreadLiteral(spread, declarations, reading) : null;
-
-        if (literal === null) {
-            return helper?.map((entry) => readMember(entry, reading)) ?? null;
+            return [];
         }
 
-        const literalReading = new Reading(literal.source);
-        const members = spreadSection(literal.node, section, literalReading, declarations, readMember);
+        const spreadMembers = (spread: ts.SpreadAssignment): Member<Kind>[] | null => {
+            const helper = helperEntries(spread, reading);
+            const literal = helper === null ? spreadLiteral(spread, declarations, reading) : null;
 
-        reading.notes.push(...literalReading.notes);
+            if (literal === null) {
+                return helper?.map((entry) => readMember(entry, reading)) ?? null;
+            }
 
-        return members;
+            const literalReading = new Reading(literal.source);
+            const members = read(literal.node, literalReading);
+
+            reading.notes.push(...literalReading.notes);
+
+            return members;
+        };
+
+        return readLiteral(value, option, reading, (member, name) => [readMember({ name, member }, reading)], spreadMembers);
     };
 
-    return readLiteral(value, section, reading, (member, name) => [readMember({ name, member }, reading)], spreadMembers);
+    return { option, read };
 }
 
 /** The option that declares the members of a kind, with its reader. A kind without an entry does not compile. */
@@ -396,14 +398,8 @@ function optionReaders(declarations: Declarations): OptionReader[] {
         prop: { option: 'props', read: props },
         emit: { option: 'emits', read: emits },
         data: { option: 'data', read: data },
-        computed: {
-            option: 'computed',
-            read: (value, reading) => spreadSection(value, 'computed', reading, declarations, computedMember),
-        },
-        method: {
-            option: 'methods',
-            read: (value, reading) => spreadSection(value, 'methods', reading, declarations, methodMember),
-        },
+        computed: spreadSection('computed', computedMember, declarations),
+        method: spreadSection('methods', methodMember, declarations),
     };
 
     return (Object.keys(sections) as OptionKind[]).map((kind): OptionReader => ({ kind, ...sections[kind] }));

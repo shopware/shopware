@@ -22,10 +22,9 @@
 const fs = require('fs');
 const path = require('path');
 const { isTwigFile } = require('./todo-comment');
-const { fileTargets } = require('./override-target');
+const { CORE_COMPONENT_NAME, fileTargets } = require('./override-target');
 const { componentCalls, lazyOwner, ownerOfCalls, readScripts } = require('./registering-calls');
 
-const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 
 function physicalFilename(context) {
     return context.physicalFilename ?? context.filename ?? '';
@@ -41,21 +40,19 @@ function joinedSources(directory) {
         .join('\n');
 }
 
+const isRegister = ({ method }) => method === 'register';
+const isOverride = (call) => !isRegister(call);
+
 /**
- * The components the `override('<name>'` and `extend('<new>', '<name>'` calls in `source` target.
+ * The components that the `override('<name>'` and `extend('<new>', '<name>'` calls among `calls` name.
  */
-function overrideTargets(source) {
-    return componentCalls(source)
-        .filter(({ method, target }) => method !== 'register' && target !== null)
-        .map(({ target }) => target);
-}
+function overrideTargets(calls) {
+    const targets = calls
+        .filter(isOverride)
+        .map(({ target }) => target)
+        .filter((target) => target !== null);
 
-function overridesComponent(source) {
-    return componentCalls(source).some(({ method }) => method !== 'register');
-}
-
-function registersComponent(source) {
-    return componentCalls(source).some(({ method }) => method === 'register');
+    return [...new Set(targets)];
 }
 
 function siblingFolders(folder) {
@@ -132,7 +129,7 @@ function ownerByName(filename) {
 
     return {
         targets: coreComponentNames(filename),
-        ownComponent: componentCalls(parentSources).some(({ method, name }) => method === 'register' && names.includes(name)),
+        ownComponent: componentCalls(parentSources).some((call) => isRegister(call) && names.includes(call.name)),
     };
 }
 
@@ -142,17 +139,17 @@ function ownerByName(filename) {
 function ownerBySiblings(context) {
     const filename = physicalFilename(context);
     const scripts = readScripts(path.dirname(filename));
-    const siblings = scripts.map(({ source }) => source).join('\n');
+    const calls = componentCalls(scripts.map(({ source }) => source).join('\n'));
 
-    if (overridesComponent(siblings)) {
-        const calls = overrideTargets(siblings);
+    if (calls.some(isOverride)) {
+        const targets = overrideTargets(calls);
 
-        return { targets: calls.length > 0 ? [...new Set(calls)] : coreComponentNames(filename), ownComponent: false };
+        return { targets: targets.length > 0 ? targets : coreComponentNames(filename), ownComponent: false };
     }
 
     const owner = scripts.map(({ file }) => lazyOwner(file)).find(Boolean);
 
-    if (registersComponent(siblings) || owner?.ownComponent) {
+    if (calls.some(isRegister) || owner?.ownComponent) {
         return { targets: coreComponentNames(filename), ownComponent: true };
     }
 
@@ -163,13 +160,14 @@ function ownerBySiblings(context) {
  * The core components one script that imports the template passes it to, by the calls of that script.
  */
 function scriptTargets({ file, source }, names) {
-    const calls = overrideTargets(source);
+    const calls = componentCalls(source);
+    const targets = overrideTargets(calls);
 
-    if (calls.length > 0) {
-        return calls;
+    if (targets.length > 0) {
+        return targets;
     }
 
-    if (registersComponent(source)) {
+    if (calls.some(isRegister)) {
         return [];
     }
 

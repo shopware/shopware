@@ -22,7 +22,7 @@
  * is no use; declaring one that the component has is.
  */
 
-const { walk } = require('../upgrade-helpers/component-tags');
+const { contains, walk } = require('../upgrade-helpers/component-tags');
 const { mergeVisitors } = require('../upgrade-helpers/create-todo-rule');
 const {
     declaredMembers,
@@ -30,7 +30,12 @@ const {
     templateMemberReferences,
     thisMemberName,
 } = require('../upgrade-helpers/member-usage');
-const { findOverrides, findOwnComponents, targetsAt } = require('../upgrade-helpers/override-target');
+const {
+    findOverrides,
+    findOwnComponents,
+    overriddenOptions,
+    targetsAt,
+} = require('../upgrade-helpers/override-target');
 const { defineKeyVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
@@ -51,10 +56,6 @@ const DECLARED_KINDS = {
 };
 
 const OWN_KINDS = ['data', 'computed', 'methods', 'props', 'inject'];
-
-function contains(outer, node) {
-    return outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
-}
 
 /** The member `$super('<name>')` calls, also for the getter or setter of a computed, `$super('<name>.get')`. */
 function superCallName(node) {
@@ -96,23 +97,9 @@ function ownNamesOf(options) {
  * the options object it applies in.
  */
 function ownNames(context) {
-    return [
-        ...findOverrides(context)
-            .map(({ options }) => options)
-            .filter(Boolean),
-        ...findOwnComponents(context),
-    ].map((options) => ({ options, names: ownNamesOf(options) }));
-}
-
-/** The options objects of the overrides in the file, each with the components it overrides. */
-function overriddenOptions(context) {
-    const byOptions = new Map();
-
-    findOverrides(context)
-        .filter(({ options }) => options)
-        .forEach(({ target, options }) => byOptions.set(options, [...(byOptions.get(options) ?? []), target]));
-
-    return [...byOptions].map(([options, targets]) => ({ options, targets }));
+    return [...overriddenOptions(context).map(({ options }) => options), ...findOwnComponents(context)].map(
+        (options) => ({ options, names: ownNamesOf(options) }),
+    );
 }
 
 /** A watcher of a name the override declares itself watches the plugin's own member. */

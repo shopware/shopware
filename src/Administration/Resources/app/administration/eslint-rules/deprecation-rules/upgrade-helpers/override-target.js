@@ -18,7 +18,7 @@
  */
 
 const path = require('path');
-const { walk, readComponentCall } = require('./component-tags');
+const { contains, walk, readComponentCall } = require('./component-tags');
 const { lazyOwner } = require('./registering-calls');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
@@ -145,12 +145,25 @@ function findOwnComponents(context) {
 }
 
 /**
- * The components whose override contains `node`: one for an override in the file, all for options that several
- * calls register.
+ * The options objects of the overrides in the linted file, each with the components it overrides: one for an
+ * override in the file, all for options that several calls register.
+ */
+function overriddenOptions(context) {
+    const byOptions = new Map();
+
+    findOverrides(context)
+        .filter(({ options }) => options)
+        .forEach(({ target, options }) => byOptions.set(options, [...(byOptions.get(options) ?? []), target]));
+
+    return [...byOptions].map(([options, targets]) => ({ options, targets }));
+}
+
+/**
+ * The components whose override contains `node`.
  */
 function targetsAt(context, node) {
     return findOverrides(context)
-        .filter(({ options }) => options && options.range[0] <= node.range[0] && node.range[1] <= options.range[1])
+        .filter(({ options }) => options && contains(options, node))
         .map(({ target }) => target);
 }
 
@@ -162,8 +175,10 @@ function fileTargets(context) {
 }
 
 module.exports = {
+    CORE_COMPONENT_NAME,
     unwrapOptions,
     findOverrides,
+    overriddenOptions,
     findOwnComponents,
     targetsAt,
     fileTargets,

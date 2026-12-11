@@ -22,12 +22,15 @@ final readonly class ToolSearchEntities
      * @param array<string, list<string>> $toolOperations tool name => the operations it needs on the entity it is passed, such as `read`
      * @param \Closure(string): bool $isAllowed whether the caller holds a privilege, such as `product:read`
      * @param \Closure(string): list<string> $fields the field names of an existing entity, such as `price` or `productNumber`
+     * @param list<string> $toolsWithoutPrivilege the tools that take any entity as a parameter but need no privilege on it,
+     *                                            such as `shopware-entity-schema`, which reads only the entity definition
      */
     public function __construct(
         private \Closure $exists,
         private array $toolOperations,
         private \Closure $isAllowed,
         private \Closure $fields,
+        private array $toolsWithoutPrivilege = [],
     ) {
     }
 
@@ -49,6 +52,10 @@ final readonly class ToolSearchEntities
      */
     public function allows(string $tool, string $entity): bool
     {
+        if (\in_array($tool, $this->toolsWithoutPrivilege, true)) {
+            return true;
+        }
+
         foreach ($this->toolOperations[$tool] ?? [] as $operation) {
             if (($this->isAllowed)($entity . ':' . $operation)) {
                 return true;

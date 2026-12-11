@@ -41,6 +41,19 @@ class ToolSearchEntitiesTest extends TestCase
         static::assertFalse($entities->allows('acme-entity-upsert', 'order'));
     }
 
+    public function testAllowsAToolThatNeedsNoPrivilegeWithoutAskingForOne(): void
+    {
+        $entities = new ToolSearchEntities(
+            static fn (): bool => true,
+            [],
+            static fn (string $privilege): bool => throw new \LogicException('Asked for ' . $privilege),
+            static fn (): array => [],
+            ['acme-entity-schema'],
+        );
+
+        static::assertTrue($entities->allows('acme-entity-schema', 'product'));
+    }
+
     public function testDoesNotAllowAToolWithoutEntityParameter(): void
     {
         $entities = new ToolSearchEntities(static fn (): bool => true, [], static fn (): bool => true, static fn (): array => []);

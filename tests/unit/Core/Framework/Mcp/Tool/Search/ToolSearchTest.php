@@ -393,11 +393,28 @@ class ToolSearchTest extends TestCase
         }
     }
 
+    public function testMatchesTheEntityForAToolThatNeedsNoPrivilege(): void
+    {
+        $search = new ToolSearch();
+
+        foreach (['tax schema' => 'tax', 'shipping method schema' => 'shipping_method'] as $query => $entity) {
+            $allowed = $search->search(self::catalogue(), $query, 10, self::entities());
+            $denied = $search->search(self::catalogue(), $query, 10, self::entities(static fn (): bool => false));
+
+            static::assertSame('shopware-entity-schema', $allowed[0]->tool->name, $query);
+            static::assertSame($entity, $allowed[0]->entity);
+            // The caller holds no privilege, so of the entity tools only the one that needs none matches the entity.
+            static::assertSame('shopware-entity-schema', $denied[0]->tool->name, $query);
+            static::assertSame($entity, $denied[0]->entity);
+            static::assertSame([], array_intersect(['shopware-entity-search', 'shopware-entity-upsert'], self::names($denied)), $query);
+        }
+    }
+
     public function testListsReadOnlyToolsFirstOnAnEqualScore(): void
     {
         $results = (new ToolSearch())->search(self::catalogue(), 'entity', 3);
 
-        static::assertSame(['shopware-entity-aggregate', 'shopware-entity-search', 'shopware-entity-delete'], self::names($results));
+        static::assertSame(['shopware-entity-aggregate', 'shopware-entity-schema', 'shopware-entity-search'], self::names($results));
     }
 
     #[DataProvider('catalogueQueryProvider')]
@@ -443,7 +460,9 @@ class ToolSearchTest extends TestCase
         return [
             self::tool('shopware-entity-aggregate', 'The correct tool for count, sum, average, and other aggregate questions. Use this for any \'how many\' query.', $entity + ['aggregations' => ['type' => 'string']], $readOnly),
             self::tool('shopware-entity-delete', 'Delete one entity by ID.', $entity),
+            self::tool('shopware-entity-schema', 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria.', $entity, $readOnly),
             self::tool('shopware-entity-search', 'Search, list and filter entities of any type, such as orders and customers. For count/sum/average reporting, use shopware-entity-aggregate instead.', $entity + ['criteria' => ['type' => 'string']], $readOnly),
+            self::tool('shopware-entity-upsert', 'Create or update Shopware entity data. If you don\'t already know the required fields, shopware-entity-schema will tell you.', $entity + ['payload' => ['type' => 'string']]),
             self::tool('acme-bestseller-report', 'Ranks individual products by units sold, the best sellers. Returns {productNumber, orderCount}.', ['from' => ['type' => 'string']], $readOnly),
             self::tool('acme-checkout-methods', 'Which payment methods and shipping methods a sales channel offers at checkout.', ['type' => ['type' => 'string']], $readOnly),
             self::tool('acme-customer-lookup', 'Pull up one customer account by email or customer number.', ['email' => ['type' => 'string']], $readOnly),
@@ -461,9 +480,11 @@ class ToolSearchTest extends TestCase
                 'shopware-entity-aggregate' => ['read'],
                 'shopware-entity-delete' => ['delete'],
                 'shopware-entity-search' => ['read'],
+                'shopware-entity-upsert' => ['create', 'update'],
             ],
             $isAllowed ?? static fn (string $privilege): bool => true,
             static fn (string $entity): array => $entity === 'product' ? ['price', 'purchaseUnit', 'stock'] : [],
+            ['shopware-entity-schema'],
         );
     }
 

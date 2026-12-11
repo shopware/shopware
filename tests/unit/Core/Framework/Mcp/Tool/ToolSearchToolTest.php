@@ -140,6 +140,18 @@ class ToolSearchToolTest extends TestCase
         }
     }
 
+    public function testEntitySchemaToolMatchesTheEntityWithoutPrivilege(): void
+    {
+        $data = $this->entityAwareTool([])('tax schema', 20);
+
+        static::assertIsArray($data->data);
+        static::assertCount(1, $data->data);
+        $first = $data->data[0];
+        static::assertInstanceOf(Tool::class, $first['tool']);
+        static::assertSame('shopware-entity-schema', $first['tool']->name);
+        static::assertSame('tax', $first['entity'] ?? null);
+    }
+
     /**
      * @param list<string> $permissions
      */
@@ -148,6 +160,7 @@ class ToolSearchToolTest extends TestCase
         $registry = new Registry();
         $registry->registerTool(self::tool('shopware-entity-aggregate', 'The correct tool for count, sum and average questions.'), 'Acme\\AggregateTool');
         $registry->registerTool(self::tool('acme-tax-report', 'Reports the count of taxes applied.'), 'Acme\\ReportTool');
+        $registry->registerTool(self::tool('shopware-entity-schema', 'Get the field schema of an entity definition.'), 'Acme\\SchemaTool');
 
         $definitions = new StaticDefinitionInstanceRegistry(
             [TaxDefinition::class],

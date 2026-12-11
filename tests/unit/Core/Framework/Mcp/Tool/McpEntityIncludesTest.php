@@ -9,6 +9,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
@@ -656,6 +657,63 @@ class McpEntityIncludesTest extends TestCase
 
         static::assertSame(
             ['id' => 'p', 'tags' => [['id' => 't1', 'translated' => ['name' => 'T']]]],
+            $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed)
+        );
+    }
+
+    public function testNarrowTranslatedRecursesIntoExtensionAssociations(): void
+    {
+        [$product] = $this->compileDefinitions([
+            'product' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                (new ManyToOneAssociationField('myManufacturer', 'manufacturer_id', 'manufacturer'))->addFlags(new Extension()),
+                (new OneToManyAssociationField('myCategories', 'category', 'product_id'))->addFlags(new Extension()),
+            ],
+            'manufacturer' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+            'category' => [
+                (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey()),
+                new TranslatedField('name'),
+                new TranslatedField('customFields'),
+            ],
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->addAssociation('myManufacturer');
+        $criteria->addAssociation('myCategories');
+        $criteria->setIncludes([
+            'product' => ['id', 'myManufacturer', 'myCategories'],
+            'manufacturer' => ['id', 'name'],
+            'category' => ['id', 'name'],
+        ]);
+
+        $narrowed = $this->includes->launchApplyDefaultIncludes($product, $criteria);
+
+        $translated = ['name' => 'N', 'customFields' => ['a' => 1]];
+        $encoded = [
+            'id' => 'p',
+            'extensions' => [
+                'myManufacturer' => ['id' => 'm', 'translated' => $translated],
+                'myCategories' => [
+                    ['id' => 'c1', 'translated' => $translated],
+                ],
+            ],
+        ];
+
+        static::assertSame(
+            [
+                'id' => 'p',
+                'extensions' => [
+                    'myManufacturer' => ['id' => 'm', 'translated' => ['name' => 'N']],
+                    'myCategories' => [
+                        ['id' => 'c1', 'translated' => ['name' => 'N']],
+                    ],
+                ],
+            ],
             $this->includes->launchNarrowTranslated($encoded, $product, $criteria, $narrowed)
         );
     }

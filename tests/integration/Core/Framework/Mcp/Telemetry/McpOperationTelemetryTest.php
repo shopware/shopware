@@ -131,6 +131,21 @@ class McpOperationTelemetryTest extends TestCase
         );
     }
 
+    public function testNamesACoreToolWhoseArgumentsViolateItsInputSchema(): void
+    {
+        $browser = $this->getBrowser();
+        $sessionId = $this->initialize($browser, '/api/_mcp');
+        $this->transport->reset();
+
+        // `criteria` is a JSON string in the input schema
+        $this->callTool($browser, '/api/_mcp', $sessionId, 'shopware-entity-search', ['entity' => 'product', 'criteria' => ['limit' => 1]]);
+
+        static::assertSame(
+            ['server' => 'admin', 'tool' => 'shopware-entity-search', 'error_type' => 'invalid_params'],
+            $this->metric(McpOperationTelemetrySubscriber::ERROR_METRIC)->labels,
+        );
+    }
+
     public function testTimesTheOperationsOfTheStoreApiServer(): void
     {
         $browser = $this->createSalesChannelBrowser();

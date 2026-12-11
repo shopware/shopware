@@ -293,6 +293,21 @@ class McpOperationTelemetrySubscriberTest extends TestCase
         );
     }
 
+    public function testNamesAListedToolThatNeverRanBecauseOfInvalidParams(): void
+    {
+        // the input schema rejected the arguments before the tool ran, so the recorder has no origin
+        $request = (new CallToolRequest('shopware-entity-search', ['criteria' => []]))->withId(1);
+
+        $this->start($request);
+        $this->subscriber->onError(new ErrorEvent(Error::forInvalidParams('Invalid parameters', 1), $request, static::createStub(SessionInterface::class), null));
+
+        static::assertSame('shopware-entity-search', $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC)['tool']);
+        static::assertSame(
+            ['server' => 'admin', 'tool' => 'shopware-entity-search', 'error_type' => 'invalid_params'],
+            $this->meter->getLabels(McpOperationTelemetrySubscriber::ERROR_METRIC),
+        );
+    }
+
     public function testLabelsAThrowingToolByItsRecordedOrigin(): void
     {
         $request = $this->toolCall('swag-example', ['Swag\\Example\\Mcp\\Tool', '__invoke']);

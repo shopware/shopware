@@ -175,6 +175,9 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
     /**
      * The tool name when the metric lists it, otherwise the origin bucket. Core lists its own tools; an extension
      * lists its tools with `add_allowed_values` in its `telemetry.yaml`.
+     *
+     * A listed name is kept even when the call never reached the tool, for example when its arguments violate the
+     * input schema: which tool clients call wrongly is the useful part of that error. The list bounds the values.
      */
     private function tool(Request $request, string $metric): string
     {
@@ -182,17 +185,12 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
             return 'none';
         }
 
-        $origin = $this->recorder->origin($request);
-        if ($origin === null) {
-            // The call never reached a tool, for example an unknown tool name or invalid arguments.
-            return 'other';
-        }
-
         if (\in_array($request->name, $this->allowedTools($metric), true)) {
             return $request->name;
         }
 
-        return match ($origin) {
+        // An unlisted name that never reached a tool has no origin, for example an unknown tool name.
+        return match ($this->recorder->origin($request)) {
             McpToolCallRecorder::ORIGIN_APP => 'app',
             McpToolCallRecorder::ORIGIN_PLUGIN => 'plugin',
             default => 'other',

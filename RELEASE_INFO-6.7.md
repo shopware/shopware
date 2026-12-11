@@ -354,6 +354,8 @@ Behind the `TELEMETRY_METRICS` feature flag, both MCP servers, `/api/_mcp` and `
 A tool result with `isError` counts as failed, with the `McpToolError` code as its `error_type`.
 
 Core tools are reported by name, other tools as `plugin` or `app`.
+A listed tool keeps its name even when the call fails before the tool runs, for example because its arguments violate the input schema.
+An unknown tool name is reported as `other`.
 To report an extension tool by name, add it to the `tool` label of both metrics with `add_allowed_values`:
 
 ```yaml

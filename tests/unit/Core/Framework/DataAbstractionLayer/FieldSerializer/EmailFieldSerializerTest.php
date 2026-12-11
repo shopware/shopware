@@ -42,7 +42,7 @@ class EmailFieldSerializerTest extends TestCase
     {
         $field = (new EmailField('email', 'email'))->addFlags(new Required());
 
-        WriteViolations::assertRejectedAt(['/email' => NotBlank::IS_BLANK_ERROR], fn () => $this->serializer->encode(
+        WriteViolations::assertRejectedAt(['/email' => NotBlank::IS_BLANK_ERROR], fn (): mixed => $this->serializer->encode(
             $field,
             EntityExistence::createEmpty(),
             new KeyValuePair('email', null, true),

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\System\Unit;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -51,7 +52,7 @@ class UnitUneceCodeTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/uneceCode' => UnitValidator::VIOLATION_INVALID_UNECE_CODE],
-            fn () => $this->createUnit('kgm'),
+            fn (): string => $this->createUnit('kgm'),
         );
     }
 
@@ -61,7 +62,7 @@ class UnitUneceCodeTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/uneceCode' => UnitValidator::VIOLATION_INVALID_UNECE_CODE],
-            fn () => $this->unitRepository->update([['id' => $id, 'uneceCode' => 'ZZZ']], Context::createDefaultContext()),
+            fn (): EntityWrittenContainerEvent => $this->unitRepository->update([['id' => $id, 'uneceCode' => 'ZZZ']], Context::createDefaultContext()),
         );
     }
 

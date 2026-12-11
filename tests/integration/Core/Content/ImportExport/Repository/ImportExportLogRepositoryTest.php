@@ -11,6 +11,7 @@ use Shopware\Core\Content\ImportExport\ImportExportProfileEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -112,7 +113,7 @@ class ImportExportLogRepositoryTest extends TestCase
             unset($entry[$property]);
 
             static::assertNotNull($entry);
-            WriteViolations::assertRejectedAt(['/0/' . $property => NotBlank::IS_BLANK_ERROR], fn () => $this->logRepository->create([$entry], $this->context));
+            WriteViolations::assertRejectedAt(['/0/' . $property => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->logRepository->create([$entry], $this->context));
         }
     }
 
@@ -154,7 +155,7 @@ class ImportExportLogRepositoryTest extends TestCase
             $data[] = $entry;
         }
 
-        WriteViolations::assertRejectedAt(['/2/activity' => NotBlank::IS_BLANK_ERROR, '/3/state' => NotBlank::IS_BLANK_ERROR, '/4/records' => NotBlank::IS_BLANK_ERROR], fn () => $this->logRepository->create(array_values($data), $this->context));
+        WriteViolations::assertRejectedAt(['/2/activity' => NotBlank::IS_BLANK_ERROR, '/3/state' => NotBlank::IS_BLANK_ERROR, '/4/records' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->logRepository->create(array_values($data), $this->context));
     }
 
     public function testImportExportLogReadSuccess(): void

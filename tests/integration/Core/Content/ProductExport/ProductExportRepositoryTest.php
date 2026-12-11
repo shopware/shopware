@@ -12,6 +12,7 @@ use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -78,7 +79,7 @@ class ProductExportRepositoryTest extends TestCase
     {
         $id = Uuid::randomHex();
 
-        WriteViolations::assertRejectedAt(['/0/storefrontSalesChannelId' => NotBlank::IS_BLANK_ERROR], fn () => $this->productExportRepository->upsert([
+        WriteViolations::assertRejectedAt(['/0/storefrontSalesChannelId' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->productExportRepository->upsert([
             [
                 'id' => $id,
                 'fileName' => 'Testexport',
@@ -130,7 +131,7 @@ class ProductExportRepositoryTest extends TestCase
     #[DataProvider('invalidFeedLabelProvider')]
     public function testFeedLabelRejectsInvalidValue(string $invalidValue): void
     {
-        WriteViolations::assertRejectedAt(['/0/feedLabel' => 'PRODUCT_EXPORT__INVALID_FEED_LABEL_FORMAT'], fn () => $this->upsertWithFeedLabel($invalidValue));
+        WriteViolations::assertRejectedAt(['/0/feedLabel' => 'PRODUCT_EXPORT__INVALID_FEED_LABEL_FORMAT'], fn (): string => $this->upsertWithFeedLabel($invalidValue));
     }
 
     public function testUpdateEntity(): void

@@ -168,7 +168,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
     {
         return array_map(
             static fn (WriteCommand $command) => $command->getPrimaryKey()['id'],
-            array_filter($event->getCommandsForEntity(OrderLineItemDefinition::ENTITY_NAME), static function (WriteCommand $command) {
+            array_filter($event->getCommandsForEntity(OrderLineItemDefinition::ENTITY_NAME), static function (WriteCommand $command): bool {
                 if ($command instanceof DeleteCommand || $command instanceof InsertCommand) {
                     return true;
                 }

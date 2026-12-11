@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
@@ -45,7 +46,7 @@ class LocaleValidatorTest extends TestCase
     {
         WriteViolations::assertRejected(
             ['SYSTEM__INVALID_LOCALE_CODE'],
-            fn () => $this->localeRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->localeRepository->create([
                 [
                     'code' => 'foo_BAR',
                     'name' => 'English',
@@ -61,7 +62,7 @@ class LocaleValidatorTest extends TestCase
         $definition = $this->definitionInstanceRegistry->get(LocaleDefinition::class);
         $entityExistinceMock = static::createStub(EntityExistence::class);
 
-        $commands = array_map(static fn (LocaleEntity $locale) => new UpdateCommand(
+        $commands = array_map(static fn (LocaleEntity $locale): UpdateCommand => new UpdateCommand(
             $definition,
             ['code' => $locale->getCode()],
             ['id' => Uuid::fromHexToBytes($locale->getId())],

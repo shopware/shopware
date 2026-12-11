@@ -48,7 +48,7 @@ class StateMachineStateFieldSerializerTest extends TestCase
     {
         $stateId = Uuid::randomHex();
 
-        $encoded = $this->withScope(Context::USER_SCOPE, fn (WriteParameterBag $parameters) => iterator_to_array($this->serializer->encode(
+        $encoded = $this->withScope(Context::USER_SCOPE, fn (WriteParameterBag $parameters): array => iterator_to_array($this->serializer->encode(
             $this->createField(),
             new EntityExistence(null, [], false, false, false, []),
             new KeyValuePair('stateId', $stateId, true),
@@ -61,7 +61,7 @@ class StateMachineStateFieldSerializerTest extends TestCase
     public function testEncodeRejectsStateChangeWhenScopeIsNotAllowed(): void
     {
         $this->withScope(Context::USER_SCOPE, function (WriteParameterBag $parameters): void {
-            WriteViolations::assertRejectedAt(['/stateId' => null], fn () => iterator_to_array($this->serializer->encode(
+            WriteViolations::assertRejectedAt(['/stateId' => null], fn (): array => iterator_to_array($this->serializer->encode(
                 $this->createField(),
                 new EntityExistence(null, [], true, false, false, []),
                 new KeyValuePair('stateId', Uuid::randomHex(), true),
@@ -74,7 +74,7 @@ class StateMachineStateFieldSerializerTest extends TestCase
     {
         $stateId = Uuid::randomHex();
 
-        $encoded = $this->withScope(Context::SYSTEM_SCOPE, fn (WriteParameterBag $parameters) => iterator_to_array($this->serializer->encode(
+        $encoded = $this->withScope(Context::SYSTEM_SCOPE, fn (WriteParameterBag $parameters): array => iterator_to_array($this->serializer->encode(
             $this->createField(),
             new EntityExistence(null, [], true, false, false, []),
             new KeyValuePair('stateId', $stateId, true),
@@ -89,7 +89,7 @@ class StateMachineStateFieldSerializerTest extends TestCase
         $id = Uuid::randomHex();
         $stateId = Uuid::randomHex();
 
-        $encoded = $this->withScope(Context::USER_SCOPE, fn (WriteParameterBag $parameters) => iterator_to_array($this->serializer->encode(
+        $encoded = $this->withScope(Context::USER_SCOPE, fn (WriteParameterBag $parameters): array => iterator_to_array($this->serializer->encode(
             $this->createField(),
             $this->createExistence($id),
             new KeyValuePair('stateId', $stateId, true),
@@ -109,7 +109,7 @@ class StateMachineStateFieldSerializerTest extends TestCase
         $queue = $this->createQueueWith($commandClass, $sameEntity ? $id : Uuid::randomHex());
 
         $this->withScope(Context::USER_SCOPE, function (WriteParameterBag $parameters) use ($id): void {
-            WriteViolations::assertRejectedAt(['/stateId' => null], fn () => iterator_to_array($this->serializer->encode(
+            WriteViolations::assertRejectedAt(['/stateId' => null], fn (): array => iterator_to_array($this->serializer->encode(
                 $this->createField(),
                 $this->createExistence($id),
                 new KeyValuePair('stateId', Uuid::randomHex(), true),

@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -94,7 +95,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        WriteViolations::assertAccepted(fn () => $this->shippingMethodRepository->delete(
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->delete(
             [['id' => $this->ids->get('shipping')]],
             $this->context
         ));
@@ -233,7 +234,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        WriteViolations::assertAccepted(fn () => $this->shippingMethodPriceRepository->upsert(
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->upsert(
             [$this->pricePayload('replacement') + ['shippingMethodId' => $this->ids->get('shipping')]],
             $this->context
         ));
@@ -271,7 +272,7 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: true, priceKeys: ['price']);
         $this->createShippingMethod(active: true, priceKeys: [], key: 'target');
 
-        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => $this->shippingMethodPriceRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
             'id' => $this->ids->get('price'),
             'shippingMethodId' => $this->ids->get('target'),
         ]], $this->context));
@@ -283,7 +284,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
         ]], $this->context));
@@ -293,7 +294,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        WriteViolations::assertAccepted(fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
             'prices' => [$this->pricePayload('price')],
@@ -304,7 +305,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        WriteViolations::assertAccepted(fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => false,
         ]], $this->context));
@@ -339,7 +340,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => $this->shippingMethodPriceRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
             'id' => $this->ids->get('price'),
             'currencyPrice' => null,
         ]], $this->context));
@@ -350,7 +351,7 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: false, priceKeys: []);
         $this->addPriceWithoutCurrencyValues('empty');
 
-        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
         ]], $this->context));
@@ -365,7 +366,7 @@ class ShippingMethodValidatorTest extends TestCase
             'taxId' => $this->getValidTaxId(),
         ]], $this->context);
 
-        WriteViolations::assertRejectedAt(['/0/taxId' => ShippingMethodValidator::VIOLATION_TAX_ID_REQUIRED], fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertRejectedAt(['/0/taxId' => ShippingMethodValidator::VIOLATION_TAX_ID_REQUIRED], fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'taxId' => null,
         ]], $this->context));
@@ -428,7 +429,7 @@ class ShippingMethodValidatorTest extends TestCase
     private function deletePrices(array $priceKeys): void
     {
         $this->shippingMethodPriceRepository->delete(
-            array_map(fn (string $key) => ['id' => $this->ids->get($key)], $priceKeys),
+            array_map(fn (string $key): array => ['id' => $this->ids->get($key)], $priceKeys),
             $this->context
         );
     }

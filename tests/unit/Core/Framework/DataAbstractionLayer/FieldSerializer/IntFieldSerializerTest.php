@@ -90,21 +90,21 @@ class IntFieldSerializerTest extends TestCase
         $existence = EntityExistence::createEmpty();
         $kv = new KeyValuePair('test', 3, true);
 
-        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn () => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
+        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn (): array => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
     }
 
     public function testRequiredNullValueThrowsConstraintViolation(): void
     {
         $field = $this->createField();
 
-        WriteViolations::assertRejectedAt(['/count' => NotBlank::IS_BLANK_ERROR], fn () => $this->encodeValue($field, null));
+        WriteViolations::assertRejectedAt(['/count' => NotBlank::IS_BLANK_ERROR], fn (): array => $this->encodeValue($field, null));
     }
 
     public function testWrongValueTypeThrowsConstraintViolation(): void
     {
         $field = $this->createField();
 
-        WriteViolations::assertRejectedAt(['/count' => Type::INVALID_TYPE_ERROR], fn () => $this->encodeValue($field, 'foo'));
+        WriteViolations::assertRejectedAt(['/count' => Type::INVALID_TYPE_ERROR], fn (): array => $this->encodeValue($field, 'foo'));
     }
 
     public function testZeroValueIsEncoded(): void

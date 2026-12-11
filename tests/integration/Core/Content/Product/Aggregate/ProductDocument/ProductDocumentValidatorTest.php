@@ -13,6 +13,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
@@ -68,7 +69,7 @@ class ProductDocumentValidatorTest extends TestCase
         // the Admin API user can't see the private file, so it counts as not found
         WriteViolations::assertRejectedAt(
             ['/0/documents/0/translations/' . $germanId . '/mediaId' => ProductDocumentValidator::VIOLATION_FILE_NOT_FOUND],
-            fn () => $this->productRepository->update([[
+            fn (): EntityWrittenContainerEvent => $this->productRepository->update([[
                 'id' => $this->ids->get('drill'),
                 'documents' => [[
                     'translations' => [
@@ -84,7 +85,7 @@ class ProductDocumentValidatorTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/documents/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/mediaId' => NotBlank::IS_BLANK_ERROR],
-            fn () => $this->productRepository->update([[
+            fn (): EntityWrittenContainerEvent => $this->productRepository->update([[
                 'id' => $this->ids->get('drill'),
                 'cover' => ['media' => ['id' => $this->createMedia('cover')]],
                 'documents' => [['translations' => [Defaults::LANGUAGE_SYSTEM => ['title' => 'Manual']]]],

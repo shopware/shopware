@@ -432,12 +432,12 @@ class ServicesLifecycleTest extends TestCase
             self::TWO => self::appInfo(name: self::TWO, version: '1.2.0', requirements: ['service_consent']),
         ];
         $this->responses = [
-            self::SERVICES_ENDPOINT => fn () => new JsonMockResponse([
+            self::SERVICES_ENDPOINT => fn (): JsonMockResponse => new JsonMockResponse([
                 'services' => $this->listed,
                 'pagination' => ['page' => 1, 'total-pages' => 1, 'pages' => 1, 'total' => \count($this->listed), 'limit' => 100],
             ]),
-            self::SELECT_APP_ENDPOINT . self::ONE => fn () => new JsonMockResponse($this->appInfo[self::ONE]),
-            self::SELECT_APP_ENDPOINT . self::TWO => fn () => new JsonMockResponse($this->appInfo[self::TWO]),
+            self::SELECT_APP_ENDPOINT . self::ONE => fn (): JsonMockResponse => new JsonMockResponse($this->appInfo[self::ONE]),
+            self::SELECT_APP_ENDPOINT . self::TWO => fn (): JsonMockResponse => new JsonMockResponse($this->appInfo[self::TWO]),
         ];
 
         $httpClient = new MockHttpClient(function (string $method, string $url): MockResponse {

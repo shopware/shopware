@@ -36,17 +36,17 @@ class WriteViolationsTest extends TestCase
     {
         $this->expectExceptionObject(new AssertionFailedError('Expected the write to be accepted'));
 
-        WriteViolations::assertAccepted(static fn () => throw $rejection);
+        WriteViolations::assertAccepted(static fn (): never => throw $rejection);
     }
 
     public function testARejectedWriteHasTheCodesOfAllItsViolationsInOrder(): void
     {
-        WriteViolations::assertRejected(['A', 'B', 'C'], fn () => throw $this->rejection(['A', 'B'], ['C']));
+        WriteViolations::assertRejected(['A', 'B', 'C'], fn (): never => throw $this->rejection(['A', 'B'], ['C']));
     }
 
     public function testABareConstraintViolationExceptionHasTheCodesOfItsViolations(): void
     {
-        WriteViolations::assertRejected(['A', 'B'], static fn () => throw self::violationException('', '/value', 'A', 'B'));
+        WriteViolations::assertRejected(['A', 'B'], static fn (): never => throw self::violationException('', '/value', 'A', 'B'));
     }
 
     #[TestDox('A write rejected with a $_dataName and other codes fails the rejected assertion')]
@@ -55,7 +55,7 @@ class WriteViolationsTest extends TestCase
     {
         $this->expectException(ExpectationFailedException::class);
 
-        WriteViolations::assertRejected(['B'], static fn () => throw $rejection);
+        WriteViolations::assertRejected(['B'], static fn (): never => throw $rejection);
     }
 
     public function testAnAcceptedWriteFailsTheRejectedAssertion(): void
@@ -69,7 +69,7 @@ class WriteViolationsTest extends TestCase
     {
         $this->expectException(ExpectationFailedException::class);
 
-        WriteViolations::assertRejected(['A'], static fn () => throw (new WriteException())->add(new \RuntimeException('no error code')));
+        WriteViolations::assertRejected(['A'], static fn (): never => throw (new WriteException())->add(new \RuntimeException('no error code')));
     }
 
     #[TestDox('A rejected write has the error codes of its other exceptions next to the codes of its violations')]
@@ -82,7 +82,7 @@ class WriteViolationsTest extends TestCase
 
         WriteViolations::assertRejected(
             ['A', 'FRAMEWORK__WRITE_UNEXPECTED_FIELD_ERROR', 'SYSTEM__INVALID_LOCALE_CODE'],
-            static fn () => throw $rejection
+            static fn (): never => throw $rejection
         );
     }
 
@@ -98,7 +98,7 @@ class WriteViolationsTest extends TestCase
             '/0/data' => 'FRAMEWORK__WRITE_UNEXPECTED_FIELD_ERROR',
             '/0/children' => 'FRAMEWORK__WRITE_MALFORMED_INPUT',
             '' => 'SYSTEM__INVALID_LOCALE_CODE',
-        ], static fn () => throw $rejection);
+        ], static fn (): never => throw $rejection);
     }
 
     public function testARejectedWriteHasItsCodesAtThePointerOfTheRecordAndTheField(): void
@@ -107,25 +107,25 @@ class WriteViolationsTest extends TestCase
             ->add(self::violationException('/0', '/name', 'A'))
             ->add(self::violationException('/1', '/price', 'B'));
 
-        WriteViolations::assertRejectedAt(['/1/price' => 'B', '/0/name' => 'A'], static fn () => throw $rejection);
+        WriteViolations::assertRejectedAt(['/1/price' => 'B', '/0/name' => 'A'], static fn (): never => throw $rejection);
     }
 
     #[TestDox('A pointer with several violations takes the list of their codes in order')]
     public function testAPointerWithSeveralViolationsTakesTheListOfTheirCodes(): void
     {
-        WriteViolations::assertRejectedAt(['/0/value' => ['A', 'B']], fn () => throw $this->rejection(['A', 'B']));
+        WriteViolations::assertRejectedAt(['/0/value' => ['A', 'B']], fn (): never => throw $this->rejection(['A', 'B']));
     }
 
     public function testABareConstraintViolationExceptionHasItsCodesAtThePointerOfTheField(): void
     {
-        WriteViolations::assertRejectedAt(['/value' => 'A'], static fn () => throw self::violationException('', '/value', 'A'));
+        WriteViolations::assertRejectedAt(['/value' => 'A'], static fn (): never => throw self::violationException('', '/value', 'A'));
     }
 
     public function testAViolationWithoutACodeTakesNull(): void
     {
         $violations = new ConstraintViolationList([new ConstraintViolation('', null, [], null, '/value', null)]);
 
-        WriteViolations::assertRejectedAt(['/0/value' => null], static fn () => throw new WriteConstraintViolationException($violations, '/0'));
+        WriteViolations::assertRejectedAt(['/0/value' => null], static fn (): never => throw new WriteConstraintViolationException($violations, '/0'));
     }
 
     /**
@@ -137,7 +137,7 @@ class WriteViolationsTest extends TestCase
     {
         $this->expectException(ExpectationFailedException::class);
 
-        WriteViolations::assertRejectedAt($expected, fn () => throw $this->rejection(['A', 'B']));
+        WriteViolations::assertRejectedAt($expected, fn (): never => throw $this->rejection(['A', 'B']));
     }
 
     public static function pointerMismatchProvider(): \Generator

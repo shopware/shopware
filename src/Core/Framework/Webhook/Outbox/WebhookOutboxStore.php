@@ -142,7 +142,7 @@ class WebhookOutboxStore
         );
 
         return array_map(
-            static fn (array $row) => new OutboxEntry(
+            static fn (array $row): OutboxEntry => new OutboxEntry(
                 webhookId: $row['webhook_id'] === null ? null : Uuid::fromBytesToHex($row['webhook_id']),
                 webhookEventId: Uuid::fromBytesToHex($row['webhook_event_log_id']),
                 sequence: (int) $row['id'],

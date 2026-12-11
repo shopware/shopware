@@ -282,7 +282,7 @@ class MediaRepositoryTest extends TestCase
             $this->context
         );
         $mediaRepository = $this->mediaRepository;
-        $media = $this->context->scope(Context::USER_SCOPE, static fn (Context $context) => $mediaRepository->search(new Criteria([$mediaId]), $context));
+        $media = $this->context->scope(Context::USER_SCOPE, static fn (Context $context): EntitySearchResult => $mediaRepository->search(new Criteria([$mediaId]), $context));
 
         static::assertInstanceOf(EntitySearchResult::class, $media);
         static::assertCount(0, $media->getEntities());
@@ -826,7 +826,7 @@ class MediaRepositoryTest extends TestCase
     {
         $mediaId = Uuid::randomHex();
 
-        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/alt' => Length::TOO_LONG_ERROR], fn () => $this->mediaRepository->create([
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/alt' => Length::TOO_LONG_ERROR], fn (): EntityWrittenContainerEvent => $this->mediaRepository->create([
             ['id' => $mediaId, 'name' => 'test media', 'alt' => str_repeat('a', 256)],
         ], $this->context));
 

@@ -28,6 +28,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
@@ -265,7 +266,7 @@ class ProductRepositoryTest extends TestCase
             'tax' => ['name' => 'test', 'taxRate' => 15],
         ];
 
-        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR], fn () => $this->repository->create([$data], $this->context));
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create([$data], $this->context));
 
         $id = Uuid::randomHex();
 
@@ -315,7 +316,7 @@ class ProductRepositoryTest extends TestCase
         ];
         $this->repository->create([$data], $this->context);
 
-        WriteViolations::assertRejectedAt([$pointer => ParentRelationValidator::VIOLATION_PARENT_RELATION_DOES_NOT_ALLOW_SELF_REFERENCES], fn () => $this->repository->update([$relationData], $this->context));
+        WriteViolations::assertRejectedAt([$pointer => ParentRelationValidator::VIOLATION_PARENT_RELATION_DOES_NOT_ALLOW_SELF_REFERENCES], fn (): EntityWrittenContainerEvent => $this->repository->update([$relationData], $this->context));
     }
 
     public static function dataProviderSelfReferences(): \Generator
@@ -351,7 +352,7 @@ class ProductRepositoryTest extends TestCase
         static::assertNotNull($product);
         static::assertInstanceOf(ProductSearchKeywordCollection::class, $product->getSearchKeywords());
 
-        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity) => $entity->getKeyword());
+        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity): string => $entity->getKeyword());
 
         static::assertContains('default', $keywords);
         static::assertContains('name', $keywords);
@@ -368,7 +369,7 @@ class ProductRepositoryTest extends TestCase
 
         static::assertInstanceOf(ProductSearchKeywordCollection::class, $product->getSearchKeywords());
 
-        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity) => $entity->getKeyword());
+        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity): string => $entity->getKeyword());
 
         static::assertNotContains('default', $keywords);
         static::assertNotContains('name', $keywords);
@@ -1112,7 +1113,7 @@ class ProductRepositoryTest extends TestCase
             '/0/stock' => NotBlank::IS_BLANK_ERROR,
             '/0/price' => NotBlank::IS_BLANK_ERROR,
             '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
-        ], fn () => $this->repository->upsert($data, Context::createDefaultContext()));
+        ], fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [
@@ -1206,7 +1207,7 @@ class ProductRepositoryTest extends TestCase
             '/0/price' => NotBlank::IS_BLANK_ERROR,
             '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
             '/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
-        ], fn () => $this->repository->upsert($data, Context::createDefaultContext()));
+        ], fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [
@@ -1412,7 +1413,7 @@ class ProductRepositoryTest extends TestCase
         $productMedia = $product->getMedia();
         static::assertNotNull($productMedia);
 
-        $ids = $productMedia->map(static fn (ProductMediaEntity $a) => $a->getId());
+        $ids = $productMedia->map(static fn (ProductMediaEntity $a): string => $a->getId());
 
         $order = [$a, $b, $c];
         static::assertSame($order, array_values($ids));
@@ -1427,7 +1428,7 @@ class ProductRepositoryTest extends TestCase
         $productMedia = $product->getMedia();
         static::assertNotNull($productMedia);
 
-        $ids = $productMedia->map(static fn (ProductMediaEntity $a) => $a->getId());
+        $ids = $productMedia->map(static fn (ProductMediaEntity $a): string => $a->getId());
 
         $order = [$d, $c, $b];
         static::assertSame($order, array_values($ids));

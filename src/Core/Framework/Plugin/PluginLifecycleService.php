@@ -748,7 +748,7 @@ class PluginLifecycleService
      */
     private function getEntities(array $plugins, Context $context): EntitySearchResult
     {
-        $names = array_map(static fn (Plugin $plugin) => $plugin->getName(), $plugins);
+        $names = array_map(static fn (Plugin $plugin): string => $plugin->getName(), $plugins);
 
         return $this->pluginRepo->search(
             (new Criteria())->addFilter(new EqualsAnyFilter('name', $names)),

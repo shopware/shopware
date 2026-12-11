@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -224,7 +225,7 @@ class PaymentMethodRepositoryTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
-            fn () => $this->paymentRepository->create($paymentMethod, $defaultContext)
+            fn (): EntityWrittenContainerEvent => $this->paymentRepository->create($paymentMethod, $defaultContext)
         );
     }
 

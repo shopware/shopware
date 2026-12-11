@@ -8,6 +8,7 @@ use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -144,7 +145,7 @@ class ShippingMethodRepositoryTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
-            fn () => $this->shippingRepository->create($shippingMethod, $defaultContext)
+            fn (): EntityWrittenContainerEvent => $this->shippingRepository->create($shippingMethod, $defaultContext)
         );
     }
 

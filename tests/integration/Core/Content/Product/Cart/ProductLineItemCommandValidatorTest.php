@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -161,7 +162,7 @@ class ProductLineItemCommandValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             ['CONTENT__PRODUCT_REFERENCED_ID_DIFFERENT', 'CONTENT__PRODUCT_LINE_ITEM_INCONSISTENT'],
-            fn () => $this->lineItemRepository->update([
+            fn (): EntityWrittenContainerEvent => $this->lineItemRepository->update([
                 ['id' => $first->getId(), 'productId' => $secondId],
             ], $context)
         );

@@ -98,7 +98,7 @@ class CacheHeadersServiceTest extends TestCase
         if ($hasCookie) {
             static::assertTrue($response->headers->has('set-cookie'));
 
-            $cookies = array_filter($response->headers->getCookies(), static fn (Cookie $cookie) => $cookie->getName() === HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
+            $cookies = array_filter($response->headers->getCookies(), static fn (Cookie $cookie): bool => $cookie->getName() === HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
 
             static::assertCount(1, $cookies);
             $cookie = array_shift($cookies);

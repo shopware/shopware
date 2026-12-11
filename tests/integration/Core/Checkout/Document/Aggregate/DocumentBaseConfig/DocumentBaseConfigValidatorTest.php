@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
@@ -52,7 +53,7 @@ class DocumentBaseConfigValidatorTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             self::BOTH_PDF_FORMATS,
-            fn () => $this->documentBaseConfigRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->create([
                 $this->salesChannelConfig('invoice', ['pdf' => '_same', 'zugferd_embedded_pdf' => '_same']),
             ], $this->context)
         );
@@ -64,7 +65,7 @@ class DocumentBaseConfigValidatorTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             self::BOTH_PDF_FORMATS,
-            fn () => $this->documentBaseConfigRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->create([
                 $this->salesChannelConfig('invoice', ['pdf' => '_zugferd']),
             ], $this->context)
         );
@@ -77,7 +78,7 @@ class DocumentBaseConfigValidatorTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             self::BOTH_PDF_FORMATS,
-            fn () => $this->documentBaseConfigRepository->update([[
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->update([[
                 'id' => $config['id'],
                 'filenameInfixes' => ['pdf' => '_same', 'zugferd_embedded_pdf' => '_same'],
             ]], $this->context)
@@ -93,7 +94,7 @@ class DocumentBaseConfigValidatorTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             self::BOTH_PDF_FORMATS,
-            fn () => $this->documentBaseConfigRepository->update([[
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->update([[
                 'id' => $config['id'],
                 'documentTypeId' => $this->documentTypeId('invoice'),
             ]], $this->context)

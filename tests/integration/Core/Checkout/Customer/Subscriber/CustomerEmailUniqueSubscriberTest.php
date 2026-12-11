@@ -8,6 +8,7 @@ use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -58,7 +59,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $email = Uuid::randomHex() . '@example.com';
         $this->createCustomer($email);
 
-        $this->expectCustomerEmailViolation(fn () => $this->createCustomer($email));
+        $this->expectCustomerEmailViolation(fn (): string => $this->createCustomer($email));
     }
 
     public function testAdminApiCreateRejectsDuplicateEmailWhenCustomersAreNotBoundToSalesChannel(): void
@@ -150,7 +151,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $email = Uuid::randomHex() . '@example.com';
         $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]);
 
-        $this->expectCustomerEmailViolation(fn () => $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]));
+        $this->expectCustomerEmailViolation(fn (): string => $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]));
     }
 
     public function testRepositoryCreateAllowsDuplicateGuestEmail(): void
@@ -172,7 +173,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $this->createCustomer($email);
         $customerId = $this->createCustomer(Uuid::randomHex() . '@example.com');
 
-        $this->expectCustomerEmailViolation(fn () => $this->customerRepository->update([[
+        $this->expectCustomerEmailViolation(fn (): EntityWrittenContainerEvent => $this->customerRepository->update([[
             'id' => $customerId,
             'email' => $email,
         ]], $this->context));
@@ -184,7 +185,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
 
         $email = Uuid::randomHex() . '@example.com';
 
-        $this->expectCustomerEmailViolation(fn () => $this->customerRepository->create([
+        $this->expectCustomerEmailViolation(fn (): EntityWrittenContainerEvent => $this->customerRepository->create([
             $this->createCustomerPayload($email),
             $this->createCustomerPayload($email),
         ], $this->context), ['/0/email', '/1/email']);

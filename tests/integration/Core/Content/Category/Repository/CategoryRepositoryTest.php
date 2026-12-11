@@ -12,6 +12,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeletedEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -245,7 +246,7 @@ class CategoryRepositoryTest extends TestCase
     {
         $id = Uuid::randomHex();
 
-        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/' . $field => Length::TOO_LONG_ERROR], fn () => $this->repository->create([
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/' . $field => Length::TOO_LONG_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create([
             ['id' => $id, 'name' => 'test', $field => str_repeat('a', 256)],
         ], Context::createDefaultContext()));
 

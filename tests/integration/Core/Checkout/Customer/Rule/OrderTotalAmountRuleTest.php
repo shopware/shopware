@@ -13,6 +13,7 @@ use Shopware\Core\Content\Rule\Aggregate\RuleCondition\RuleConditionCollection;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -62,7 +63,7 @@ class OrderTotalAmountRuleTest extends TestCase
                 '/0/value/amount' => NotBlank::IS_BLANK_ERROR,
                 '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
             ],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new OrderTotalAmountRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -75,7 +76,7 @@ class OrderTotalAmountRuleTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/value/amount' => NotBlank::IS_BLANK_ERROR],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new OrderTotalAmountRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -92,7 +93,7 @@ class OrderTotalAmountRuleTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/value/amount' => Feature::isActive('v6.8.0.0') ? AtLeastOneOf::AT_LEAST_ONE_OF_ERROR : Type::INVALID_TYPE_ERROR],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new OrderTotalAmountRule())->getName(),
                     'ruleId' => Uuid::randomHex(),

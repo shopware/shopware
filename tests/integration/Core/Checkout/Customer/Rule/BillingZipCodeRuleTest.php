@@ -8,6 +8,7 @@ use Shopware\Core\Content\Rule\Aggregate\RuleCondition\RuleConditionCollection;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
@@ -59,7 +60,7 @@ class BillingZipCodeRuleTest extends TestCase
                 '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
                 '/0/value/zipCodes' => NotBlank::IS_BLANK_ERROR,
             ],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'id' => $conditionId,
                     'type' => (new BillingZipCodeRule())->getName(),
@@ -73,7 +74,7 @@ class BillingZipCodeRuleTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/value/zipCodes' => NotBlank::IS_BLANK_ERROR],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new BillingZipCodeRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -90,7 +91,7 @@ class BillingZipCodeRuleTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/value/zipCodes' => null],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new BillingZipCodeRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -107,7 +108,7 @@ class BillingZipCodeRuleTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/value/zipCodes' => [Type::INVALID_TYPE_ERROR, Type::INVALID_TYPE_ERROR, Type::INVALID_TYPE_ERROR]],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new BillingZipCodeRule())->getName(),
                     'ruleId' => Uuid::randomHex(),

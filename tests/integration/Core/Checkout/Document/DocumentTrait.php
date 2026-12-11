@@ -365,7 +365,7 @@ trait DocumentTrait
         $positions = [];
         foreach ($quantities as $productNumber => $quantity) {
             $lineItem = $order->getLineItems()?->firstWhere(
-                static fn (OrderLineItemEntity $lineItem) => ($lineItem->getPayload()['productNumber'] ?? null) === $productNumber
+                static fn (OrderLineItemEntity $lineItem): bool => ($lineItem->getPayload()['productNumber'] ?? null) === $productNumber
             );
             static::assertNotNull($lineItem);
 

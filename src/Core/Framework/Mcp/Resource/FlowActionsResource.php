@@ -44,7 +44,7 @@ class FlowActionsResource
             ];
         }
 
-        usort($actions, fn (array $a, array $b) => $a['name'] <=> $b['name']);
+        usort($actions, fn (array $a, array $b): int => $a['name'] <=> $b['name']);
 
         return McpResourceCacheHint::read([
             'uri' => 'shopware://flow-actions',

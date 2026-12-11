@@ -536,7 +536,7 @@ class CategoryRouteTest extends TestCase
     private function createTranslatedData(array $actualData, Context $context, array $languageIds = self::LANGUAGE_IDS): void
     {
         $slotId = $this->ids->create('slot');
-        $templates = array_reduce($actualData['hasTemplate'], static function (array $accumulator, string $languageCode) {
+        $templates = array_reduce($actualData['hasTemplate'], static function (array $accumulator, string $languageCode): array {
             $accumulator[$languageCode] = [
                 'languageId' => self::LANGUAGE_IDS[$languageCode],
                 'config' => [
@@ -550,7 +550,7 @@ class CategoryRouteTest extends TestCase
             return $accumulator;
         }, []);
 
-        $overrides = array_reduce($actualData['hasSlotOverride'], static function (array $accumulator, string $languageCode) use ($slotId) {
+        $overrides = array_reduce($actualData['hasSlotOverride'], static function (array $accumulator, string $languageCode) use ($slotId): array {
             $accumulator[$languageCode] = [
                 'languageId' => self::LANGUAGE_IDS[$languageCode],
                 'slotConfig' => [

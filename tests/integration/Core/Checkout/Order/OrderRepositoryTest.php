@@ -24,6 +24,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityD
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
@@ -106,7 +107,7 @@ class OrderRepositoryTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/lineItems/0/price/calculatedTaxes' => NotNull::IS_NULL_ERROR],
-            fn () => $this->orderRepository->create($orderData, $defaultContext)
+            fn (): EntityWrittenContainerEvent => $this->orderRepository->create($orderData, $defaultContext)
         );
 
         $criteria = new Criteria([$orderId]);

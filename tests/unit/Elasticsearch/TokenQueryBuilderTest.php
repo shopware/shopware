@@ -871,7 +871,7 @@ class TokenQueryBuilderTest extends TestCase
      */
     private static function clauseName(string $field, string $term, int|float $ranking, string $type): string
     {
-        return (string) json_encode([
+        return json_encode([
             'field' => $field,
             'term' => $term,
             'ranking' => $ranking,

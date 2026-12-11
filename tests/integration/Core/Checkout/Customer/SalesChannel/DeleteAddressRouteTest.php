@@ -165,7 +165,7 @@ class DeleteAddressRouteTest extends TestCase
                 [],
                 [],
                 ['CONTENT_TYPE' => 'application/json'],
-                (string) \json_encode($data, \JSON_THROW_ON_ERROR)
+                \json_encode($data, \JSON_THROW_ON_ERROR)
             );
 
         $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
@@ -183,7 +183,7 @@ class DeleteAddressRouteTest extends TestCase
             [],
             [],
             ['CONTENT_TYPE' => 'application/json'],
-            (string) \json_encode($contextData, \JSON_THROW_ON_ERROR)
+            \json_encode($contextData, \JSON_THROW_ON_ERROR)
         );
 
         $this->browser

@@ -56,7 +56,7 @@ class FakeTokenGenerator
         }
 
         $header = self::base64UrlEncode(\json_encode($headerArray, \JSON_THROW_ON_ERROR));
-        $content = self::base64UrlEncode((string) json_encode([
+        $content = self::base64UrlEncode(json_encode([
             'aud' => $this->audience,
             'iss' => $this->issuer,
             'iat' => $this->issuedAt?->getTimestamp(),

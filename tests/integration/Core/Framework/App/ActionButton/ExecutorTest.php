@@ -375,7 +375,7 @@ class ExecutorTest extends TestCase
             ],
         ];
 
-        $responseData = (string) json_encode($responseData, \JSON_THROW_ON_ERROR);
+        $responseData = json_encode($responseData, \JSON_THROW_ON_ERROR);
 
         $this->appendNewResponse(
             new Response(

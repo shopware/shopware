@@ -265,7 +265,7 @@ class DocumentGenerationRequestResolverTest extends TestCase
     private function createRequest(array $payload): Request
     {
         $request = new Request(
-            content: (string) json_encode($payload, \JSON_THROW_ON_ERROR),
+            content: json_encode($payload, \JSON_THROW_ON_ERROR),
         );
         $request->headers->set('CONTENT_TYPE', 'application/json');
         $request->attributes->set(PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT, Context::createDefaultContext());

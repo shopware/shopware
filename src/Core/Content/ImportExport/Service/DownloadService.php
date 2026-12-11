@@ -226,7 +226,7 @@ class DownloadService
 
     private function resolveContentType(string $originalName): string
     {
-        return match (strtolower((string) pathinfo($originalName, \PATHINFO_EXTENSION))) {
+        return match (strtolower(pathinfo($originalName, \PATHINFO_EXTENSION))) {
             'csv' => 'text/csv',
             default => 'application/octet-stream',
         };

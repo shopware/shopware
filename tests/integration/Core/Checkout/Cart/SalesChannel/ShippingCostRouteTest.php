@@ -107,7 +107,7 @@ class ShippingCostRouteTest extends TestCase
             [],
             [],
             ['CONTENT_TYPE' => 'application/json'],
-            (string) json_encode([
+            json_encode([
                 'items' => [
                     [
                         'type' => LineItem::PRODUCT_LINE_ITEM_TYPE,

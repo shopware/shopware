@@ -26,6 +26,11 @@ blocks
       sw_import_export_tabs_import  [until v6.8.0] [private]
       sw_import_export_tabs_profiles  [until v6.8.0] [private]
 
+position-ids
+  sw-import-export  tabs  host=sw-tabs>mt-tabs  block=sw_import_export_tabs  [until v6.8.0] [public]
+  sw-import-export  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_import_export_tabs  [until v6.8.0] [public]
+  sw-import-export  tabs  host=mt-tabs  block=sw_import_export_mt_tabs  [from v6.8.0] [public]
+
 refs
   tabContent  -> router-view  block=sw_import_export  [private]
 ```

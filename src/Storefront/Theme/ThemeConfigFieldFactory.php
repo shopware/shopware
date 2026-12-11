@@ -4,11 +4,14 @@ namespace Shopware\Storefront\Theme;
 
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Storefront\Theme\Exception\InvalidThemeConfigException;
+use Shopware\Storefront\Theme\Exception\ThemeException;
 
 #[Package('discovery')]
 class ThemeConfigFieldFactory
 {
+    /**
+     * @param array<string, mixed> $configFieldArray
+     */
     public function create(string $name, array $configFieldArray): ThemeConfigField
     {
         $configField = new ThemeConfigField();
@@ -22,7 +25,7 @@ class ThemeConfigFieldFactory
         foreach ($configFieldArray as $key => $value) {
             $setter = 'set' . $key;
             if (!method_exists($configField, $setter)) {
-                throw new InvalidThemeConfigException($key);
+                throw ThemeException::invalidThemeConfig($key);
             }
             $configField->$setter($value); /* @phpstan-ignore-line */
         }

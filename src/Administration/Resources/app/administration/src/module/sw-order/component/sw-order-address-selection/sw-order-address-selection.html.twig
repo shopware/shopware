@@ -95,6 +95,18 @@
                     <p class="text-gray">
                         {{ item.street }}
                     </p>
+                    <p
+                        v-if="item.additionalAddressLine1"
+                        class="text-gray"
+                    >
+                        {{ item.additionalAddressLine1 }}
+                    </p>
+                    <p
+                        v-if="item.additionalAddressLine2"
+                        class="text-gray"
+                    >
+                        {{ item.additionalAddressLine2 }}
+                    </p>
                     <p class="text-gray">
                         {{ item.zipcode }} {{ item.city }}
                     </p>

@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Storefront\Theme\ConfigLoader\StaticFileConfigLoader;
+use Shopware\Storefront\Theme\Exception\ThemeException;
 
 /**
  * @internal
@@ -22,11 +23,12 @@ class StaticFileConfigLoaderTest extends TestCase
 {
     public function testFileNotExisting(): void
     {
-        $this->expectExceptionObject(new \RuntimeException('Cannot find theme configuration. Did you run bin/console theme:dump'));
+        $themeId = Uuid::randomHex();
+        $this->expectExceptionObject(ThemeException::themeConfigNotFound($themeId));
 
         $fs = new Filesystem(new InMemoryFilesystemAdapter());
         $s = new StaticFileConfigLoader($fs);
-        $s->load(Uuid::randomHex(), Context::createDefaultContext());
+        $s->load($themeId, Context::createDefaultContext());
     }
 
     public function testBuild(): void

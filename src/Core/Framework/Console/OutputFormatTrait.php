@@ -30,7 +30,7 @@ trait OutputFormatTrait
             'format',
             null,
             InputOption::VALUE_REQUIRED,
-            \sprintf('Output format. Available options: %s', implode(', ', array_map(static fn (string $format) => \sprintf('"%s"', $format), $formats))),
+            \sprintf('Output format. Available options: %s', implode(', ', array_map(static fn (string $format): string => \sprintf('"%s"', $format), $formats))),
             $default,
             $formats
         );

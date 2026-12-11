@@ -225,7 +225,7 @@ class ProductListingReadinessCheckTest extends TestCase
 
         $criteria = null;
         $this->createCheck([
-            function (Criteria $actual) use (&$criteria) {
+            function (Criteria $actual) use (&$criteria): array {
                 $criteria = $actual;
 
                 return [];

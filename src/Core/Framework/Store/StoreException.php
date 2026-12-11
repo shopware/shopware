@@ -32,6 +32,7 @@ class StoreException extends HttpException
     public const MISSING_INTEGRATION_IN_CONTEXT_SOURCE = 'FRAMEWORK__STORE_MISSING_INTEGRATION_IN_CONTEXT_SOURCE';
     public const MISSING_REQUEST_PARAMETER_CODE = 'FRAMEWORK__STORE_MISSING_REQUEST_PARAMETER';
     public const INVALID_TYPE = 'FRAMEWORK__STORE_INVALID_TYPE';
+    public const INVALID_FILTER_TYPE = 'FRAMEWORK__STORE_INVALID_FILTER_TYPE';
     public const JWKS_KEY_NOT_FOUND = 'FRAMEWORK__STORE_JWKS_NOT_FOUND';
     public const PLUGIN_NOT_A_ZIP_FILE = 'FRAMEWORK__PLUGIN_NOT_A_ZIP_FILE';
     public const INVALID_CONTEXT_SOURCE_USER = 'FRAMEWORK__INVALID_CONTEXT_SOURCE_USER';
@@ -174,6 +175,20 @@ class StoreException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::INVALID_TYPE,
             \sprintf('Expected collection element of type %s got %s', $expected, $actual)
+        );
+    }
+
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function invalidFilterType(mixed $type): self|\InvalidArgumentException
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return new \InvalidArgumentException(\sprintf('Filter type %s not allowed', get_debug_type($type)));
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_FILTER_TYPE,
+            \sprintf('Filter type %s not allowed', get_debug_type($type)),
         );
     }
 

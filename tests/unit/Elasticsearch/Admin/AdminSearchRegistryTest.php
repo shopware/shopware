@@ -302,9 +302,12 @@ class AdminSearchRegistryTest extends TestCase
 
         $indices = $this->createMock(IndicesNamespace::class);
         $indices
-            ->expects($this->exactly(2))
+            ->expects($this->exactly(4))
             ->method('existsAlias')
-            ->with(['name' => 'sw-admin-promotion-listing']);
+            ->willReturnMap([
+                [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                [['name' => 'sw-admin-promotion-listing'], false],
+            ]);
 
         $client = static::createStub(Client::class);
         $client->method('indices')->willReturn($indices);
@@ -466,9 +469,12 @@ class AdminSearchRegistryTest extends TestCase
         $client = static::createStub(Client::class);
         $indices = $this->createMock(IndicesNamespace::class);
         $indices
-            ->expects($this->exactly(2))
+            ->expects($this->exactly(4))
             ->method('existsAlias')
-            ->with(['name' => 'sw-admin-promotion-listing']);
+            ->willReturnMap([
+                [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                [['name' => 'sw-admin-promotion-listing'], false],
+            ]);
 
         $client->method('indices')->willReturn($indices);
 
@@ -517,9 +523,12 @@ class AdminSearchRegistryTest extends TestCase
         $client = static::createStub(Client::class);
         $indices = $this->createMock(IndicesNamespace::class);
         $indices
-            ->expects($this->exactly(2))
+            ->expects($this->exactly(4))
             ->method('existsAlias')
-            ->with(['name' => 'sw-admin-promotion-listing']);
+            ->willReturnMap([
+                [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                [['name' => 'sw-admin-promotion-listing'], false],
+            ]);
 
         $client->method('indices')->willReturn($indices);
 
@@ -598,9 +607,12 @@ class AdminSearchRegistryTest extends TestCase
         if ($refreshIndices) {
             $indices = $this->createMock(IndicesNamespace::class);
             $indices
-                ->expects($this->exactly(2))
+                ->expects($this->exactly(4))
                 ->method('existsAlias')
-                ->with(['name' => 'sw-admin-promotion-listing']);
+                ->willReturnMap([
+                    [['index' => 'sw-admin-promotion-listing_*', 'name' => 'sw-admin-promotion-listing'], false],
+                    [['name' => 'sw-admin-promotion-listing'], false],
+                ]);
 
             $client->method('indices')->willReturn($indices);
         }

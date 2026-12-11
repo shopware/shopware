@@ -71,7 +71,6 @@ Runtime, source revisions, sampling and validation details are recorded in [the 
 | 4,167 / 100 | Shared, read | 2,922.5 / 1,874.4 / 1,862.1 | 2,876.9 / 1,818.5 / 1,801.5 | 2,188.9 / 1,307.9 / 1,307.9 |
 
 Large shared reads benefit most; modifying all prices consumes much of the memory saving, while unique modified containers stay close to trunk's footprint.
-The standard 20-variant product detail page showed no measurable speedup: it hydrates the selected product rather than all sibling entities.
 
 ## Consequences
 

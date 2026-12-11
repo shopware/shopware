@@ -633,6 +633,12 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+### Values returned directly instead of through a temporary variable
+
+Methods and closures that assigned a value to a variable only to return it on the next line now return the value directly.
+The behavior, public method signatures and return values stay the same, so no changes are needed in extensions.
+The `SimplifyUselessVariableRector` rule is registered in `rector.php` to keep new code consistent.
+
 ## API
 
 ### App template priority requires a value when set explicitly

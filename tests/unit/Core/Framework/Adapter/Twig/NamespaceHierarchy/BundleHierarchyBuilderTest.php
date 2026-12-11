@@ -55,7 +55,12 @@ class BundleHierarchyBuilderTest extends TestCase
             $connection
         );
 
-        static::assertSame($expectedSorting, array_keys($builder->buildNamespaceHierarchy([])));
+        $hierarchy = $builder->buildNamespaceHierarchy([]);
+
+        static::assertSame($expectedSorting, array_keys($hierarchy));
+        foreach ($apps as $name => $priority) {
+            static::assertSame($priority, $hierarchy[$name]);
+        }
     }
 
     /**

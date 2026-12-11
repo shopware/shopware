@@ -93,6 +93,13 @@ When creating or updating these conditions through an extension or the Admin API
 Repeated template loader cache-key lookups are cached until `HierarchyAwareLoader::reset()` when auto-reload is disabled.
 Custom loaders that change their cache keys within the same request must reset `HierarchyAwareLoader` after the change.
 
+### App template priorities are independent of versions
+
+With an active storefront theme, app template precedence now follows `template-load-priority` rather than the app version.
+Apps and plugins now use the same precedence rule: higher numeric priority values take precedence, and equal priorities retain their existing relative order.
+Use a higher `template-load-priority` value when an app's templates should take precedence over other extensions, including plugins.
+App updates still invalidate compiled templates.
+
 ### Company accounts can register without a contact person
 
 `Settings > Login & Registration` gains `nameFieldsRequiredForCompanyAccounts`. It decides per sales channel whether a commercial customer has to name a contact person. The first and last name fields stay visible either way. It defaults to on, so nothing changes until a shop turns it off.

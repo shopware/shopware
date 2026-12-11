@@ -75,4 +75,29 @@ class ThemeInheritanceBuilderTest extends TestCase
             'Storefront' => 0,
         ], $result);
     }
+
+    public function testSortsAppsAndPluginsByTheSamePriority(): void
+    {
+        $result = $this->builder->build([
+            'LowPriorityApp' => -100,
+            'Framework' => -1,
+            'DefaultPriorityApp' => 0,
+            'Plugin' => 0,
+            'AnotherDefaultPriorityApp' => 0,
+            'PositivePriorityPlugin' => 1,
+            'Storefront' => 0,
+            'HighPriorityApp' => 100,
+        ], ['Storefront' => true]);
+
+        static::assertSame([
+            'HighPriorityApp' => 100,
+            'PositivePriorityPlugin' => 1,
+            'DefaultPriorityApp' => 0,
+            'Plugin' => 0,
+            'AnotherDefaultPriorityApp' => 0,
+            'Framework' => -1,
+            'LowPriorityApp' => -100,
+            'Storefront' => 0,
+        ], $result);
+    }
 }

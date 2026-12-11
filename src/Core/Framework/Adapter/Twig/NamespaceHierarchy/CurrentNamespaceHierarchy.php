@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy;
 
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
+use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Contracts\Service\ResetInterface;
@@ -30,25 +31,46 @@ class CurrentNamespaceHierarchy implements ResetInterface
 
     private ?string $compileKey = null;
 
+    private ?string $cacheKey = null;
+
     public function __construct(
         private readonly NamespaceHierarchyBuilder $namespaceHierarchyBuilder,
         private readonly TemplateScopeDetector $templateScopeDetector,
+        private readonly ?ActiveAppsLoader $activeAppsLoader = null,
     ) {
     }
 
     /**
      * Builds the hierarchy on the first call after construction or reset().
      *
-     * @return array<string, int|string> namespace priorities, or app versions for app namespaces
+     * @return array<string, int|string> namespace priorities or extension-provided cache metadata
      */
     public function get(): array
     {
         return $this->hierarchy ??= $this->namespaceHierarchyBuilder->buildHierarchy();
     }
 
+    public function getCacheKey(): string
+    {
+        if ($this->cacheKey !== null) {
+            return $this->cacheKey;
+        }
+
+        $hierarchy = $this->get();
+        $appVersions = [];
+        foreach ($this->activeAppsLoader?->getActiveApps() ?? [] as $app) {
+            if (\array_key_exists($app['name'], $hierarchy)) {
+                $appVersions[$app['name']] = $app['version'];
+            }
+        }
+        ksort($appVersions);
+
+        return $this->cacheKey = Hasher::hash([$hierarchy, $appVersions]);
+    }
+
     /**
      * Identifies everything that templates resolve through {@see TemplateFinder::find()} while they are compiled, such as
-     * `sw_extends` and static `sw_include` targets: the full hierarchy, including app versions, and the template scopes of
+     * `sw_extends` and static `sw_include` targets: the hierarchy, participating app versions, and the template scopes of
      * the current request.
      */
     public function getCompileKey(): string
@@ -58,7 +80,7 @@ class CurrentNamespaceHierarchy implements ResetInterface
         // WHY: this runs on every template class lookup, so the key is only hashed again when the scopes or the hierarchy change.
         if ($this->compileKey === null || $scopes !== $this->compileKeyScopes) {
             $this->compileKeyScopes = $scopes;
-            $this->compileKey = Hasher::hash([$this->get(), $scopes]);
+            $this->compileKey = Hasher::hash([$this->getCacheKey(), $scopes]);
         }
 
         return $this->compileKey;
@@ -67,6 +89,7 @@ class CurrentNamespaceHierarchy implements ResetInterface
     public function reset(): void
     {
         $this->hierarchy = null;
+        $this->cacheKey = null;
         $this->compileKey = null;
     }
 }

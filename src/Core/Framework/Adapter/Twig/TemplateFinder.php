@@ -4,7 +4,6 @@ namespace Shopware\Core\Framework\Adapter\Twig;
 
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Contracts\Service\ResetInterface;
 use Twig\Cache\FilesystemCache;
 use Twig\Environment;
@@ -161,25 +160,21 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
             return $this->namespaceHierarchy;
         }
 
-        // Hierarchy of the current reset cycle, an app namespace maps to its version:
-        // ['Storefront' => -2, 'MyApp' => '1.0.0', 'MyTheme' => 1]
+        // Priority hierarchy of the current reset cycle.
         $namespaceHierarchy = $this->currentNamespaceHierarchy->get();
 
         // Different hierarchies get different cache directories
-        $this->defineCache($namespaceHierarchy);
+        $this->defineCache();
 
         // Final step: Extract keys only, discarding the values
         // Transforms: ['Storefront' => -2, 'PayPal' => 0] → ['Storefront', 'PayPal']
         return $this->namespaceHierarchy = array_keys($namespaceHierarchy);
     }
 
-    /**
-     * @param array<string, int|string> $queue
-     */
-    private function defineCache(array $queue): void
+    private function defineCache(): void
     {
         if ($this->twig->getCache(false) instanceof FilesystemCache) {
-            $configHash = Hasher::hash($queue);
+            $configHash = $this->currentNamespaceHierarchy->getCacheKey();
 
             $fileSystemCache = new ConfigurableFilesystemCache($this->cacheDir);
             $fileSystemCache->setConfigHash($configHash);

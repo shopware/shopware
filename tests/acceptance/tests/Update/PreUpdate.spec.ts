@@ -7,19 +7,19 @@ import { readUpdateEntities, writeUpdateSnapshot } from '@helpers/update/snapsho
 test(
     `Create the update check data on the Shopware ${process.env.SHOPWARE_UPDATE_FROM} instance.`,
     { tag: '@PreUpdate' },
-    async ({ AdminApiContext, InstanceMeta }) => {
+    async ({ AdminApiContext, TestDataService, InstanceMeta }) => {
         const context = await getStorefrontContext(AdminApiContext);
 
-        await test.step('Create the entities through the Admin API', async () => {
-            await seedUpdateData(AdminApiContext, context);
+        const seed = await test.step('Create the entities with the TestDataService', async () => {
+            return seedUpdateData(TestDataService, AdminApiContext, context);
         });
 
         const orderId = await test.step('Place an order through the Store API', async () => {
-            return placeStoreApiOrder(context);
+            return placeStoreApiOrder(context, seed);
         });
 
         await test.step('Store the snapshot', async () => {
-            const entities = await readUpdateEntities(AdminApiContext, orderId);
+            const entities = await readUpdateEntities(AdminApiContext, seed, orderId);
 
             expect(
                 Object.entries(entities)
@@ -27,11 +27,12 @@ test(
                     .map(([key]) => key),
                 'missing entities',
             ).toEqual([]);
-            expect(entities.products, 'parent product and two variants').toHaveLength(3);
+            expect(entities.products, 'parent product and its variants').toHaveLength(seed.ids.variants.length + 1);
 
             writeUpdateSnapshot({
                 sourceVersion: InstanceMeta.version,
                 salesChannelId: context.salesChannelId,
+                seed,
                 orderId,
                 entities,
             });

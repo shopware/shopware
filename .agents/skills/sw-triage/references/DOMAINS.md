@@ -3,7 +3,7 @@
 Suggested labels MUST come from this list — every entry below exists as a real label on `shopware/shopware`. **Use 1–2 labels.** When picking, prefer the primary surface area where the user observes the bug.
 This limit is for issue triage. The pull request labeler suggests every domain that has at least half the weight of the top one, so a change across several domains reaches each of them.
 It also adds the domain and component labels of the issues the pull request closes,
-and `dx-tooling-impact` next to the domain when a change touches how Shopware is set up (`extraLabels` in `.github/domains.json`).
+and `dx-tooling-impact` next to the domain when a change touches how Shopware is set up or the schemas and tooling used by validate/fix tools (`extraLabels` in `.github/domains.json`).
 A domain label removes `needs-triage`, except on a pull request the labeler routed to a domain listed in `keepNeedsTriage` (currently `domain/framework`).
 That domain removes `needs-triage` by hand once it has qualified the pull request.
 A domain label a person assigns always removes it.
@@ -115,7 +115,7 @@ Includes `Api/`, `Demodata/`, `Sso/`, `Notification/`, `Mcp/`, `Telemetry/`, `Up
 ### `src/Storefront/`, `src/Administration/` — predominantly framework, with feature carve-outs
 
 **Storefront resources** (`src/Storefront/Resources/**`: Twig, SCSS, JS plugins) belong to `domain/discovery`, even where the file is marked `framework`.
-The customer account pages (`views/storefront/page/account/**`, `views/storefront/component/account/**`) belong to `domain/checkout`.
+The customer account and checkout pages (`views/storefront/page/{account,checkout}/**`, `views/storefront/component/{account,checkout,line-item,address,payment,shipping}/**`) belong to `domain/checkout`.
 The content system (`src/**/ContentSystem/**`, the new canvas) belongs to `domain/discovery`, even where the file is marked `framework`.
 Translations (the snippet files) belong to `domain/discovery`.
 A Storefront resource marked with another domain keeps that domain, and Storefront PHP outside `Resources/` follows its marker.

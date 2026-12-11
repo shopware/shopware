@@ -77,11 +77,18 @@ test('the marker decides, unless a path rule overrides it', () => {
         voteOf({ path: `${STOREFRONT}/app/storefront/src/a.js`, packageKey: 'checkout' }, config)?.label,
         'domain/checkout',
     );
-    // The customer account in the Storefront belongs to Checkout.
-    assert.equal(
-        voteOf({ path: `${STOREFRONT}/views/storefront/page/account/index.html.twig`, packageKey: null }, config)?.label,
-        'domain/checkout',
-    );
+    // The customer account and checkout templates in the Storefront belong to Checkout.
+    for (const path of [
+        `${STOREFRONT}/views/storefront/page/account/index.html.twig`,
+        `${STOREFRONT}/views/storefront/page/checkout/confirm/index.html.twig`,
+        `${STOREFRONT}/views/storefront/component/checkout/offcanvas-cart.html.twig`,
+        `${STOREFRONT}/views/storefront/component/line-item/line-item.html.twig`,
+        `${STOREFRONT}/views/storefront/component/address/address-form.html.twig`,
+        `${STOREFRONT}/views/storefront/component/payment/payment-method.html.twig`,
+        `${STOREFRONT}/views/storefront/component/shipping/shipping-method.html.twig`,
+    ]) {
+        assert.equal(voteOf({ path, packageKey: null }, config)?.label, 'domain/checkout', path);
+    }
     // Storefront PHP outside the resources keeps its marker.
     assert.equal(voteOf({ path: 'src/Storefront/Theme/A.php', packageKey: 'framework' }, config)?.label, 'domain/framework');
 });
@@ -106,7 +113,7 @@ test('the App System, webhooks and services belong to service-enablement', () =>
     );
 });
 
-test('a change to how Shopware is set up adds dx-tooling-impact next to the domain', () => {
+test('a change to setup or validate/fix tooling touchpoints adds dx-tooling-impact next to the domain', () => {
     const files = [{ path: 'src/Core/Maintenance/System/Command/SystemSetupCommand.php', packageKey: 'framework' }];
     assert.deepEqual(labelsOf(files), ['component/core', 'domain/framework', 'dx-tooling-impact']);
     // Paths the vote ignores still count, and the label alone is no domain.
@@ -121,6 +128,10 @@ test('a change to how Shopware is set up adds dx-tooling-impact next to the doma
         'src/Core/Installer/Controller/ShopConfigurationController.php',
         'src/Storefront/Theme/Command/ThemeCompileCommand.php',
         'bin/console',
+        'src/Administration/Resources/app/administration/extension-tooling/eslint.mjs',
+        'src/Core/Framework/App/Manifest/Schema/manifest-3.0.xsd',
+        'src/Core/Framework/App/Validation/AppValidator.php',
+        'src/Storefront/Resources/Schema/AdminApi/theme.json',
     ]) {
         assert.ok(labelsOf([{ path, packageKey: 'framework' }]).includes('dx-tooling-impact'), path);
     }

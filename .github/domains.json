@@ -111,7 +111,9 @@
         {
             "paths": [
                 "src/Storefront/Resources/views/storefront/page/account/**",
-                "src/Storefront/Resources/views/storefront/component/account/**"
+                "src/Storefront/Resources/views/storefront/component/account/**",
+                "src/Storefront/Resources/views/storefront/page/checkout/**",
+                "src/Storefront/Resources/views/storefront/component/{checkout,line-item,address,payment,shipping}/**"
             ],
             "label": "domain/checkout",
             "overridesPackages": [
@@ -428,7 +430,10 @@
                 "config/**",
                 ".shopware-project.yml",
                 "src/Core/Framework/Plugin/Command/**",
-                "src/Administration/Resources/app/administration/extension-tooling/**"
+                "src/Administration/Resources/app/administration/extension-tooling/**",
+                "src/**/*.xsd",
+                "src/Core/Framework/App/Validation/**",
+                "src/Storefront/Resources/Schema/AdminApi/theme.json"
             ]
         }
     ]

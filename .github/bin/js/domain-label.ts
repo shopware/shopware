@@ -21,7 +21,7 @@
  * from the files stay.
  *
  * `extraLabels` are added on top whenever a changed path matches, also paths `ignore` skips for the vote:
- * `dx-tooling-impact` marks changes to how Shopware is set up.
+ * `dx-tooling-impact` marks changes to how Shopware is set up and to validate/fix tooling touchpoints.
  *
  * The scope of a conventional pull request title (`fix(checkout): …`) adds the domain it names, listed in
  * `scopes`, when at least one changed file voted for it, or when no file voted at all. Layer scopes such as

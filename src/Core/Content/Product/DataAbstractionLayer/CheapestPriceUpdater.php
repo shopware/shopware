@@ -121,7 +121,7 @@ class CheapestPriceUpdater
         $updateQueue->execute(['version_id' => $versionId]);
 
         if ($variantIdsUpdated !== []) {
-            $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url']));
+            $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
         }
     }
 

@@ -466,7 +466,10 @@ class TestBootstrapper
 
     private function install(): void
     {
-        $application = new Application($this->getKernel());
+        KernelLifecycleManager::ensureKernelShutdown();
+
+        $kernel = KernelLifecycleManager::createKernel(loadPlugins: false);
+        $application = new Application($kernel);
 
         $returnCode = $application->doRun(
             new ArrayInput(
@@ -484,6 +487,8 @@ class TestBootstrapper
         if ($returnCode !== Command::SUCCESS) {
             throw new \RuntimeException('system:install failed');
         }
+
+        $kernel->shutdown();
 
         // create new kernel after install
         KernelLifecycleManager::bootKernel(false);

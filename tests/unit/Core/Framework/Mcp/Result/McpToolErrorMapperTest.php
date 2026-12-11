@@ -224,6 +224,43 @@ class McpToolErrorMapperTest extends TestCase
         ];
     }
 
+    #[DataProvider('databaseConstraintExceptions')]
+    public function testADatabaseConstraintIsLoggedWithItsSqlMessage(\Throwable $exception): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
+
+        $this->mapper($logger)->map((new WriteException())->add($exception));
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function databaseConstraintExceptions(): iterable
+    {
+        foreach (self::databaseConstraints() as $name => [$exception]) {
+            yield $name => [$exception];
+        }
+    }
+
+    public function testAMissingReferenceIsLoggedWithItsSqlMessage(): void
+    {
+        $violation = new ConstraintViolation('Original error: SQLSTATE[23000]', null, [], null, '/countryId', null, null, InvalidForeignKeyReferenceException::ERROR_CODE);
+        $exception = new InvalidForeignKeyReferenceException(new ConstraintViolationList([$violation, $violation]), '/0');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
+
+        $this->mapper($logger)->map((new WriteException())->add($exception));
+    }
+
+    public function testAValidationFailureIsNotLogged(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method(static::anything());
+
+        $this->mapper($logger)->map($this->writeException($this->violation('/0/name', 'This value should not be blank.', NotBlank::IS_BLANK_ERROR)));
+    }
+
     public function testADeleteRestrictedByTheDalKeepsItsUsages(): void
     {
         $restriction = new RestrictDeleteViolation(['product' => [['id' => 'a'], ['id' => 'b']]]);

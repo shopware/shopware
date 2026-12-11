@@ -31,8 +31,8 @@ use Symfony\Component\Validator\Constraints\NotNull;
  *
  * Only what the DAL, Doctrine and Shopware's own exceptions say about the payload reaches the message: a
  * database error is described by its kind (not null, foreign key, unique key), never by the SQL message, which
- * names tables, columns and values. An exception nothing is known about becomes
- * {@see McpToolError::INTERNAL_ERROR} without its message, and is logged on the `mcp` channel.
+ * names tables, columns and values. The database exception itself is logged on the `mcp` channel. An exception
+ * nothing is known about becomes {@see McpToolError::INTERNAL_ERROR} without its message, and is logged as well.
  *
  * A write that fails for several records or fields yields one error with the code
  * {@see McpToolError::WRITE_FAILED} and every failure under `details.violations`; a single failure is the
@@ -111,6 +111,11 @@ final class McpToolErrorMapper
         }
 
         if ($exception instanceof WriteConstraintViolationException) {
+            if ($exception instanceof InvalidForeignKeyReferenceException) {
+                // Its violations carry the SQL message, which the client does not get.
+                $this->logDatabaseConstraint($exception);
+            }
+
             return $this->violations($exception);
         }
 
@@ -119,6 +124,8 @@ final class McpToolErrorMapper
         }
 
         if ($exception instanceof ConstraintViolationException) {
+            $this->logDatabaseConstraint($exception);
+
             return [$this->databaseConstraint($exception)];
         }
 
@@ -254,6 +261,14 @@ final class McpToolErrorMapper
             McpToolError::MISSING_PRIVILEGE,
             ['privileges' => $privileges],
         );
+    }
+
+    /**
+     * The client only learns the kind of the constraint, so the SQL message and the trace are kept in the log.
+     */
+    private function logDatabaseConstraint(\Throwable $exception): void
+    {
+        $this->logger->error('An MCP tool write failed on a database constraint.', ['exception' => $exception]);
     }
 
     private function internal(\Throwable $exception): McpToolError

@@ -133,7 +133,7 @@ class DocumentRendererSnapshotTest extends TestCase
         $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->first();
         static::assertInstanceOf(OrderEntity::class, $order);
 
-        if ($documentType === DocumentType::INVOICE) {
+        if ($documentType === DocumentType::INVOICE || $documentType === DocumentType::CANCELLATION_INVOICE) {
             $product = $order->getLineItems()?->filterByType(LineItem::PRODUCT_LINE_ITEM_TYPE)->first()?->getProduct();
             static::assertNotNull($product);
             $product->setEan('4012345001235');
@@ -357,7 +357,13 @@ class DocumentRendererSnapshotTest extends TestCase
 
         $referencedInvoiceId = $this->seedReferenceInvoice($order->getId());
 
-        $order->getLineItems()?->add($this->buildCreditLineItem());
+        $product = $order->getLineItems()?->filterByType(LineItem::PRODUCT_LINE_ITEM_TYPE)->first()?->getProduct();
+        static::assertNotNull($product);
+        $product->setEan('4012345001235');
+
+        $creditItem = $this->buildCreditLineItem();
+        $creditItem->setProduct($product);
+        $order->getLineItems()?->add($creditItem);
 
         $provider = static::getContainer()->get(CreditNoteDataProvider::class);
 

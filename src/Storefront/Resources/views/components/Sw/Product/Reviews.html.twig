@@ -17,6 +17,8 @@
 {% set currentPage = reviews ? reviews.page : 1 %}
 {% set maxPoints = matrix ? matrix.maxPoints : 5 %}
 {% set totalPages = (productReviewCount / reviewsPerPage)|round(0, 'ceil') %}
+{# Set by the loader for a logged-in customer only, so guests never see a review marked as their own. #}
+{% set customerReviewId = reviews and reviews.customerReview ? reviews.customerReview.id : null %}
 
 {% set elementId = attributes.all()['data-element-id'] ?? null %}
 
@@ -41,21 +43,16 @@
         <div class="sw-product-reviews__inner">
             {# Only this region is swapped on sort/filter/paginate; summary and filters are separate elements. #}
             <div class="sw-product-reviews__results">
-                {% block counter %}
-                    {% if productReviewCount > 0 %}
-                        <hr>
-                        <p class="sw-product-reviews__counter text-end">
-                            <small><strong>{{ productReviewCount }}</strong> {{ 'detail.reviewCountAfter'|trans({ '%count%': productReviewCount })|sw_sanitize }}</small>
-                        </p>
-                    {% endif %}
-                {% endblock %}
-
                 {% block list %}
                     {% if productReviewCount > 0 %}
                         <twig:Slot name="list">
                             <div class="sw-product-reviews__list">
                                 {% for review in reviews.entities %}
-                                    <twig:Sw:Product:Review :review="review" :maxPoints="maxPoints" />
+                                    <twig:Sw:Product:Review
+                                        :review="review"
+                                        :maxPoints="maxPoints"
+                                        :isOwn="customerReviewId is not null and review.id == customerReviewId"
+                                    />
                                 {% endfor %}
                             </div>
                         </twig:Slot>

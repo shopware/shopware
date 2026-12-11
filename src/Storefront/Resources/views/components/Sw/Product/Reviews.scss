@@ -1,3 +1,7 @@
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
 .sw-product-reviews {
     display: block;
     margin-bottom: var(--spacer-md);
@@ -10,90 +14,226 @@
 }
 
 // Summary
-.sw-product-reviews__summary-title {
-    margin-bottom: var(--spacer-sm);
-}
-
 .sw-product-reviews__summary-rating {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: center;
-    gap: var(--spacer-sm);
-    margin-bottom: var(--spacer-md);
+    gap: var(--spacer-xs);
+    margin-bottom: var(--spacer-lg);
+    text-align: center;
 }
 
 .sw-product-reviews__summary-rating-value {
     margin-bottom: 0;
+    font-size: 3rem;
+    font-weight: var(--bs-font-weight-normal, 500);
+    line-height: 1;
+    letter-spacing: -0.02em;
 }
 
-// Per-star breakdown
+// Count-up of the average rating, in step with the breakdown bars and without JavaScript.
+// A registered integer property is animated from 0 to the rating times 100 and printed through two
+// counters by a pseudo-element, which covers the real text only while the animation runs.
+// Browsers without the math functions skip all of it and show the text right away.
+@property --sw-review-rating {
+    syntax: "<integer>";
+    initial-value: 0;
+    inherits: false;
+}
+
+@supports (width: round(down, 10px, 3px)) {
+    @media (prefers-reduced-motion: no-preference) {
+        .sw-product-reviews__summary-rating-value {
+            position: relative;
+            font-variant-numeric: tabular-nums;
+
+            &::before {
+                content: counter(sw-review-rating-int) "." counter(sw-review-rating-frac, decimal-leading-zero);
+                position: absolute;
+                inset: 0;
+                visibility: hidden;
+                counter-reset:
+                    sw-review-rating-int calc(round(down, var(--sw-review-rating) / 100, 1))
+                    sw-review-rating-frac calc(mod(var(--sw-review-rating), 100));
+                animation:
+                    sw-product-reviews-rating-count 0.6s ease-out 0.3s backwards,
+                    sw-product-reviews-rating-cover 0.6s step-end 0.3s backwards;
+            }
+        }
+
+        .sw-product-reviews__summary-rating-text {
+            animation: sw-product-reviews-rating-reveal 0.6s step-end 0.3s backwards;
+        }
+    }
+}
+
+@keyframes sw-product-reviews-rating-count {
+    from {
+        --sw-review-rating: 0;
+    }
+
+    to {
+        --sw-review-rating: var(--sw-review-rating-target);
+    }
+}
+
+@keyframes sw-product-reviews-rating-cover {
+    from {
+        visibility: visible;
+    }
+}
+
+@keyframes sw-product-reviews-rating-reveal {
+    from {
+        visibility: hidden;
+    }
+}
+
+.sw-product-reviews__summary-count {
+    margin-bottom: 0;
+    color: var(--bs-secondary-color);
+}
+
+// Sw:Rating:Stars ships a bottom margin utility; the flex gap handles spacing here.
+.sw-product-reviews__summary-stars,
+.sw-product-reviews__item-points .sw-rating-stars {
+    margin-bottom: 0 !important;
+}
+
+// Per-star breakdown: one shared grid, so ratings, bars and counts line up across all rows.
 .sw-product-reviews__breakdown {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: var(--spacer-sm);
+    row-gap: var(--spacer-sm);
     list-style: none;
     padding: 0;
-    margin: 0 0 var(--spacer-md);
+    margin: 0;
 }
 
 .sw-product-reviews__breakdown-row {
     display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr) max-content;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
-    gap: var(--spacer-sm);
-    margin-bottom: var(--spacer-xs);
 }
 
 .sw-product-reviews__breakdown-bar {
-    height: 14px;
+    --bs-progress-height: 0.5rem;
+    --bs-progress-border-radius: var(--bs-border-radius-pill);
 }
 
+// The bars grow in from the left. A CSS animation starts again whenever the element gets rendered,
+// so it also plays each time a hidden tab with the summary is opened, without any JavaScript.
 .sw-product-reviews__breakdown-fill {
-    background-color: var(--progress-bar-review, var(--bs-primary));
+    background-color: var(--sw-rating-color, #fbbc04);
+    transform-origin: left center;
+    animation: sw-product-reviews-breakdown-grow 0.6s ease-out 0.3s backwards;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
 }
 
-.sw-product-reviews__breakdown-percent {
+// One bar after the other, from the top row down. All wait for the fade of an opening tab to finish first.
+@for $row from 2 through 5 {
+    .sw-product-reviews__breakdown-row:nth-child(#{$row}) .sw-product-reviews__breakdown-fill {
+        animation-delay: #{0.3 + ($row - 1) * 0.08}s;
+    }
+}
+
+@keyframes sw-product-reviews-breakdown-grow {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+.sw-product-reviews__breakdown-label,
+.sw-product-reviews__breakdown-count {
+    font-variant-numeric: tabular-nums;
+}
+
+.sw-product-reviews__breakdown-count {
     text-align: right;
+    color: var(--bs-secondary-color);
 }
 
 // Filters
 .sw-product-reviews__filters {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: var(--spacer-sm);
+}
+
+.sw-product-reviews__language {
+    margin-bottom: 0;
 }
 
 .sw-product-reviews__sort {
     display: flex;
     align-items: center;
-    gap: var(--spacer-xs);
+    gap: var(--spacer-sm);
+}
+
+.sw-product-reviews__sort-label {
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+.sw-product-reviews__sort .form-select {
+    width: auto;
 }
 
 // List + item
-.sw-product-reviews__counter {
-    margin-bottom: var(--spacer-sm);
+.sw-product-reviews__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-md);
 }
 
 .sw-product-reviews__item {
-    border-bottom: 1px solid var(--bs-border-color);
-    margin-bottom: var(--spacer-lg);
-    padding-bottom: var(--spacer-md);
+    padding: var(--spacer-md);
+    background-color: var(--bs-tertiary-bg);
+    // Transparent so the own-review border does not shift the card content.
+    border: var(--bs-border-width) solid transparent;
+    border-radius: var(--bs-border-radius-lg);
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+}
+
+// Same info colours as `Sw:Alert`, which overrides the Bootstrap subtle colours for `.sw-alert` only.
+.sw-product-reviews__item.is--own {
+    --bs-info-border-subtle: var(--bs-info);
+    border-color: var(--bs-info-border-subtle);
+    background-color: var(--bs-body-bg);
+}
+
+// Skeleton shown while the list reloads. The component fixes the height to that of the card it replaces.
+.sw-product-reviews__item.is--loading {
+    overflow: hidden;
 }
 
 .sw-product-reviews__item-info {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacer-sm);
+    gap: var(--spacer-xs) var(--spacer-sm);
     margin-bottom: var(--spacer-sm);
 }
 
 .sw-product-reviews__item-date {
-    flex-basis: 100%;
-    margin-bottom: 0;
+    margin-left: auto;
+    color: var(--bs-secondary-color);
 }
 
 .sw-product-reviews__item-title {
-    margin-bottom: 0;
+    margin-bottom: var(--spacer-xs);
+    font-size: var(--bs-body-font-size);
+    font-weight: var(--bs-font-weight-bold, 700);
 }
 
 .sw-product-reviews__item-content {
@@ -101,5 +241,11 @@
 }
 
 .sw-product-reviews__pagination {
-    margin-top: var(--spacer-md);
+    margin-top: var(--spacer-lg);
+}
+
+@include media-breakpoint-up(md) {
+    .sw-product-reviews__item {
+        padding: var(--spacer-lg);
+    }
 }

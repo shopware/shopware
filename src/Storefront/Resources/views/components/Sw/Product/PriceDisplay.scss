@@ -19,3 +19,8 @@
     box-sizing: border-box;
     vertical-align: 0.25rem;
 }
+
+// Keeps the gap to the prices around it, which used to come from the legacy badge margin.
+.badge.sw-badge.sw-product-price-display__list-price-badge {
+    margin: 0 5px;
+}

@@ -12,17 +12,42 @@ layout:
       gridLayout:
         lg:
           columns: [{ type: px, value: 300 }, { type: auto }]
-          areas: [[a1, a1], [a2, a3], [a2, a4]]
+          areas: [[a1, a2]]
         sm:
           columns: [{ type: auto }]
           areas: [[a1]]
         md:
           columns: [{ type: auto }]
           areas: [[a1]]
+      align: start
       justify: stretch
     slots:
       content:
-        - component: Sw:Product:ReviewFilters
-        - component: Sw:Product:ReviewSummary
-        - component: Sw:Product:Reviews
-        - component: Sw:Product:ReviewForm
+        - component: Sw:Grid:Container
+          properties:
+            justify: stretch
+            margin:
+              xs: "0"
+              sm: "0"
+              md: "0"
+              lg: "0"
+              xl: "0"
+              xxl: "0"
+          slots:
+            content:
+              - component: Sw:Product:ReviewSummary
+              - component: Sw:Product:ReviewForm
+        - component: Sw:Grid:Container
+          properties:
+            justify: stretch
+            margin:
+              xs: "0"
+              sm: "0"
+              md: "0"
+              lg: "0"
+              xl: "0"
+              xxl: "0"
+          slots:
+            content:
+              - component: Sw:Product:ReviewFilters
+              - component: Sw:Product:Reviews

@@ -21,6 +21,11 @@ $icon-review-color: #fedc70 !default;
 
 $progress-bar-review: $icon-review-color !default;
 
+// Rating stars and rating bars of the Twig UX components in `views/components`.
+// The legacy templates keep using `$icon-review-color` and `$progress-bar-review`.
+$sw-rating-color: #fbbc04 !default;
+$sw-rating-empty-color: $gray-300 !default;
+
 $element-backdrop-bg: rgba(#fff, 0.5) !default;
 
 $spacer-xs: ($spacer * 0.25) !default;

@@ -101,17 +101,21 @@ class ReviewsComponentTest extends TestCase
         static::assertStringNotContainsString('js-reviews-sort', $html);
     }
 
-    public function testReviewFormShowsLoginNoticeForGuests(): void
+    public function testReviewFormLinksGuestsToTheLogin(): void
     {
         // Generator defaults to a logged-in customer, so a guest state has to be requested explicitly.
         $guest = new CustomerEntity();
         $guest->setId(Uuid::randomHex());
         $guest->setGuest(true);
 
-        $html = $this->render('Sw:Product:ReviewForm', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0), $guest);
+        $result = $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0);
+        $html = $this->render('Sw:Product:ReviewForm', $result, $guest);
 
-        // Guests get the login prompt instead of the form.
-        static::assertStringContainsString('sw-product-review-form__login', $html);
+        // Guests get a link to the login page that returns them to the product, and neither modal nor form.
+        static::assertStringContainsString('sw-product-review-form__trigger', $html);
+        static::assertStringContainsString('redirectTo=frontend.detail.page', $html);
+        static::assertStringContainsString(urlencode('redirectParameters[productId]') . '=' . $result->getProductId(), $html);
+        static::assertStringNotContainsString('sw-product-review-form__modal', $html);
         static::assertStringNotContainsString('sw-product-review-form__form', $html);
     }
 
@@ -123,7 +127,10 @@ class ReviewsComponentTest extends TestCase
 
         $html = $this->render('Sw:Product:ReviewForm', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0), $customer);
 
-        static::assertStringNotContainsString('sw-product-review-form__login', $html);
+        // The button opens the modal instead of linking to the login.
+        static::assertStringNotContainsString('redirectTo=frontend.detail.page', $html);
+        static::assertStringContainsString('data-bs-toggle="modal"', $html);
+        static::assertStringContainsString('sw-product-review-form__modal', $html);
 
         // The AJAX form and its fields render for a logged-in customer.
         static::assertStringContainsString('sw-product-review-form__form', $html);
@@ -135,14 +142,9 @@ class ReviewsComponentTest extends TestCase
         static::assertStringContainsString('sw-form-star-rating', $html);
         static::assertStringContainsString('sw-form-star-rating__star', $html);
         static::assertStringContainsString('data-star-point="5"', $html);
-
-        // Without an existing review the edit teaser is present but hidden (revealed after submitting),
-        // and the form is visible right away.
-        static::assertMatchesRegularExpression('/js-review-form-teaser[^"]*d-none/', $html);
-        static::assertDoesNotMatchRegularExpression('/sw-product-review-form__form[^"]*d-none/', $html);
     }
 
-    public function testReviewFormShowsEditTeaserWhenCustomerHasReviewed(): void
+    public function testReviewFormPrefillsTheExistingReview(): void
     {
         $customer = new CustomerEntity();
         $customer->setId(Uuid::randomHex());
@@ -158,13 +160,6 @@ class ReviewsComponentTest extends TestCase
 
         $html = $this->render('Sw:Product:ReviewForm', $result, $customer);
 
-        // The teaser stands in for the form, which is present but hidden and offers a cancel action.
-        static::assertStringContainsString('js-review-form-teaser', $html);
-        static::assertStringContainsString('js-review-form-toggle', $html);
-        static::assertStringContainsString('js-review-form-cancel', $html);
-        static::assertMatchesRegularExpression('/sw-product-review-form__form[^"]*d-none/', $html);
-
-        // The existing review pre-fills the form.
         static::assertStringContainsString('My review title', $html);
         static::assertStringContainsString('name="id"', $html);
     }

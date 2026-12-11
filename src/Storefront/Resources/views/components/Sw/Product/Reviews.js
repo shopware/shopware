@@ -82,30 +82,93 @@ export default class ProductReviews extends ShopwareComponent {
         return params;
     }
 
+    /**
+     * Every review card turns into a skeleton of its own size, so the list keeps its height and position
+     * while loading, however long it is. A list without cards is short enough for the centered indicator.
+     *
+     * @returns {Function} puts the cards back, for a reload that brought nothing to replace them with
+     */
+    startLoading() {
+        this.el.setAttribute('aria-busy', 'true');
+
+        const cards = Array.from(this.el.querySelectorAll('.sw-product-reviews__item'));
+
+        if (cards.length === 0) {
+            ElementLoadingIndicatorUtil.create(this.el);
+
+            return () => {};
+        }
+
+        const originals = cards.map((card) => ({
+            card,
+            className: card.className,
+            content: [...card.childNodes],
+        }));
+
+        cards.forEach((card) => {
+            card.style.height = `${card.getBoundingClientRect().height}px`;
+            card.className = 'sw-product-reviews__item is--loading placeholder-glow';
+            card.setAttribute('aria-hidden', 'true');
+            card.innerHTML = this.getSkeletonTemplate();
+        });
+
+        return () => originals.forEach(({ card, className, content }) => {
+            card.style.height = '';
+            card.className = className;
+            card.removeAttribute('aria-hidden');
+            card.replaceChildren(...content);
+        });
+    }
+
+    /** Stars and date, title, text: the rows of a review card as Bootstrap placeholders. */
+    getSkeletonTemplate() {
+        return `
+            <div class="sw-product-reviews__item-info">
+                <span class="placeholder col-3 col-md-2"></span>
+                <span class="sw-product-reviews__item-date placeholder col-3 col-md-2"></span>
+            </div>
+            <div class="sw-product-reviews__item-title"><span class="placeholder col-6 col-md-4"></span></div>
+            <div><span class="placeholder col-12 mb-1"></span><span class="placeholder col-8"></span></div>
+        `;
+    }
+
     async reload() {
+
         if (!this.options.contentUrl) {
             return;
         }
 
-        ElementLoadingIndicatorUtil.create(this.el);
+        const restore = this.startLoading();
 
         // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
         const url = new URL(this.options.contentUrl, window.location.origin);
         Object.entries(this.activeParams).forEach(([key, value]) => url.searchParams.set(key, value));
 
-        const response = await fetch(url);
-        const html = await response.text();
-        const fresh = this.domParser
-            .parseFromString(html, 'text/html')
-            .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
+        let fresh = null;
+        try {
+            const response = await fetch(url);
+            const html = await response.text();
+            fresh = this.domParser
+                .parseFromString(html, 'text/html')
+                .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
+        } catch (error) {
+            console.error('[Sw:Product:Reviews]: Reload failed.', error);
+        }
 
         // Swap only the inner content, keeping this element and this component instance alive — so the event-bus
         // listeners stay registered exactly once and never accumulate. The fresh pagination re-initializes itself.
         if (fresh) {
             this.el.replaceChildren(...fresh.childNodes);
+        } else {
+            restore();
         }
 
+        this.el.removeAttribute('aria-busy');
         ElementLoadingIndicatorUtil.remove(this.el);
+
+        if (!fresh) {
+            return;
+        }
 
         // Keep the URL and back button in sync with the applied sort, filter and page — not the elementId hint.
         const query = new URLSearchParams(this.activeParams).toString();

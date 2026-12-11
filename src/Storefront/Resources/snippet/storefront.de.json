@@ -674,6 +674,8 @@
     "reviewTitle": "%count% von %total% Bewertungen",
     "reviewVerifiedItemTooltip": "Verifizierter Käufer",
     "reviewCommentLabel": "Unser Kommentar: ",
+    "reviewOwnBadge": "Ihre Bewertung",
+    "reviewPendingBadge": "Wartet auf Freigabe",
     "reviewLinkText": "{1} Bewertung|[0,Inf[ Bewertungen",
     "reviewFormRatingLabel": "Ihre Bewertung",
     "reviewFormTitleLabel": "Titel",

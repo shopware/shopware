@@ -34,18 +34,18 @@
         {% endfor %}
     {% endif %}
 
-    {# Half star, shown as a clipped solid star over an empty one #}
+    {# Half star, shown as a clipped solid star over an empty (grey) one #}
     {% if half %}
         <span class="sw-rating-stars__half" style="--sw-rating-stars-fill: {{ (1 - left) * 100 }}%">
-            <span class="sw-rating-stars__half-empty"><twig:Sw:Icon name="star" size="{{ size }}" /></span>
+            <span class="sw-rating-stars__half-empty sw-rating-stars__empty"><twig:Sw:Icon name="star" pack="solid" size="{{ size }}" /></span>
             <span class="sw-rating-stars__half-fill"><twig:Sw:Icon name="star" pack="solid" size="{{ size }}" /></span>
         </span>
     {% endif %}
 
-    {# Remaining stars #}
+    {# Remaining stars: the same solid star, in grey #}
     {% if blank > 0 %}
         {% for starEmpty in range(1, blank) %}
-            <twig:Sw:Icon name="star" size="{{ size }}" />
+            <twig:Sw:Icon class="sw-rating-stars__empty" name="star" pack="solid" size="{{ size }}" />
         {% endfor %}
     {% endif %}
 

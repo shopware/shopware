@@ -674,6 +674,8 @@
     "reviewTitle": "%count% of %total% reviews",
     "reviewVerifiedItemTooltip": "Verified buyer",
     "reviewCommentLabel": "Our feedback: ",
+    "reviewOwnBadge": "Your review",
+    "reviewPendingBadge": "Awaiting approval",
     "reviewLinkText": "{1} Review|[0,Inf[ Reviews",
     "reviewFormRatingLabel": "Your rating",
     "reviewFormTitleLabel": "Title",

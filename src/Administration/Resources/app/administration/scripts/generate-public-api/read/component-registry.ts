@@ -133,20 +133,17 @@ function lazyImport(config: ts.Expression): string | undefined {
         : undefined;
 }
 
-/** What the comment above the `export default` of the component and the one above its registration decide. */
-function componentDoc(
-    exportDoc: UnitDoc,
-    registrationDoc: UnitDoc,
-): Pick<Registration, 'visibility' | 'visibilitySource' | 'markers'> {
-    const markers = distinctMarkers([...exportDoc.markers, ...registrationDoc.markers]);
-
-    if (exportDoc.isPrivate) {
-        return { visibility: 'private', visibilitySource: 'export', markers };
+function visibilityOf(
+    privateExport: boolean,
+    privateRegistration: boolean,
+): Pick<Registration, 'visibility' | 'visibilitySource'> {
+    if (privateExport) {
+        return { visibility: 'private', visibilitySource: 'export' };
     }
 
-    return registrationDoc.isPrivate
-        ? { visibility: 'private', visibilitySource: 'registration', markers }
-        : { visibility: 'public', visibilitySource: 'default', markers };
+    return privateRegistration
+        ? { visibility: 'private', visibilitySource: 'registration' }
+        : { visibility: 'public', visibilitySource: 'default' };
 }
 
 interface ComponentCall {
@@ -212,10 +209,12 @@ function registrationOf(
     }
 
     const { exportDoc, ...componentSource } = files;
+    const registrationDoc = unitDoc({ node: statementOf(call), source });
 
     return {
         ...componentSource,
-        ...componentDoc(exportDoc, unitDoc({ node: statementOf(call), source })),
+        ...visibilityOf(exportDoc.isPrivate, registrationDoc.isPrivate),
+        markers: distinctMarkers([...exportDoc.markers, ...registrationDoc.markers]),
         kind,
         name,
         extends: parent,

@@ -49,12 +49,12 @@ function publicApiConfig(
     files,
     {
         apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined,
-        targetSeverity,
-        severity = 'warn',
-        privateHints = true,
+        publicApiTargetSeverity,
+        publicApiSeverity = 'warn',
+        publicApiPrivateHints = true,
     },
 ) {
-    const effectiveTargetSeverity = targetSeverity ?? (apiTarget ? 'warn' : 'off');
+    const targetSeverity = publicApiTargetSeverity ?? (apiTarget ? 'warn' : 'off');
 
     return {
         name: 'shopware/admin-extension/public-api',
@@ -63,9 +63,9 @@ function publicApiConfig(
             'sw-deprecation-rules': swDeprecationRules,
         },
         rules: {
-            'sw-deprecation-rules/no-unknown-public-api': [severity, { privateHints }],
+            'sw-deprecation-rules/no-unknown-public-api': [publicApiSeverity, { privateHints: publicApiPrivateHints }],
             'sw-deprecation-rules/no-removed-public-api':
-                effectiveTargetSeverity === 'off' ? 'off' : [effectiveTargetSeverity, { target: apiTarget }],
+                targetSeverity === 'off' ? 'off' : [targetSeverity, { target: apiTarget }],
         },
     };
 }
@@ -308,9 +308,9 @@ export function shopwareAdminExtension(options = {}) {
         },
         publicApiConfig(scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]), {
             apiTarget,
-            targetSeverity: publicApiTargetSeverity,
-            severity: publicApiSeverity,
-            privateHints: publicApiPrivateHints,
+            publicApiTargetSeverity,
+            publicApiSeverity,
+            publicApiPrivateHints,
         }),
         // typescript-eslint types `.vue` SFCs only partially — without the Vue
         // language service the program falls back to `any` for some Vue surfaces

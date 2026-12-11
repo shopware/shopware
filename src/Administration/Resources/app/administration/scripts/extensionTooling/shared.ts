@@ -148,14 +148,18 @@ export function apiTargetName({ majorVersion }: PublicApiTarget): string {
 export const API_TARGET_ENV = 'SHOPWARE_ADMIN_API_TARGET';
 
 /**
- * The major that `--target` names, as `6.8`. It must be the next major of the
- * installed Administration, which the public API data of setup describes, and
- * may be written as `6.8`, `v6.8` or `6.8.0`.
+ * The major that `--target` names, as `6.8`, none without the flag. It must be
+ * the next major of the installed Administration, which the public API data of
+ * setup describes, and may be written as `6.8`, `v6.8` or `6.8.0`.
  */
 export function resolveApiTarget(
-    value: string,
+    value: string | undefined,
     publicApi: PublicApiTarget | null | undefined,
-): { target: PublicApiTarget & { name: string } } | { error: string } {
+): { target: (PublicApiTarget & { name: string }) | undefined } | { error: string } {
+    if (value === undefined) {
+        return { target: undefined };
+    }
+
     if (!publicApi) {
         return {
             error: '--target needs the public API data of the Administration, which setup could not build (see the warning).',

@@ -30,7 +30,7 @@ function snippetNamespaces(data) {
 }
 
 /** Every component the use can mean is one of the core, and none has the name. */
-function isUnknown({ found, missingIn, unknownIn }) {
+function isMissingEverywhere({ found, missingIn, unknownIn }) {
     return found.length === 0 && unknownIn.length === 0 && missingIn.length > 0;
 }
 
@@ -39,7 +39,7 @@ function isUnknown({ found, missingIn, unknownIn }) {
  * is, for an override and for an extension alike.
  */
 function isTemplateWithoutEffect(use, data, file) {
-    file.withoutEffect ??= use.templateBlocks.every((name) => isUnknown(lookUp({ ...use, name }, data)));
+    file.withoutEffect ??= use.templateBlocks.every((name) => isMissingEverywhere(lookUp({ ...use, name }, data)));
 
     return file.withoutEffect;
 }
@@ -62,10 +62,10 @@ const NOT_FOUND = {
             : [];
     },
     block(use, lookup, data, file) {
-        return !use.nested && isUnknown(lookup) ? [blockNotFound(use, lookup, data, file)] : [];
+        return !use.nested && isMissingEverywhere(lookup) ? [blockNotFound(use, lookup, data, file)] : [];
     },
     member(use, lookup) {
-        return use.via === 'super' && isUnknown(lookup)
+        return use.via === 'super' && isMissingEverywhere(lookup)
             ? [`$super('${use.name}'): ${use.name} not found in ${lookup.missingIn.join(' or ')}.`]
             : [];
     },
@@ -79,7 +79,7 @@ const PRIVATE_HINTS = {
 
         file.privateComponents.add(use.name);
 
-        return [`${PRIVATE_PREFIX}Component ${use.name} is private.`];
+        return [`${PRIVATE_PREFIX}${found[0].subject} is private.`];
     },
     member(use, { found }) {
         return found

@@ -62,6 +62,9 @@ class Action extends XmlElement
         ]);
     }
 
+    /**
+     * @return array<string, XmlElement>
+     */
     protected static function parse(\DOMElement $element): array
     {
         $values = [];

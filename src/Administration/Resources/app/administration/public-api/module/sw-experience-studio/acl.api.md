@@ -13,6 +13,8 @@ privileges
     dependency  experience_studio.editor
     dependency  experience_studio.viewer
     privilege  content_layout:create
+    privilege  landing_page:create
+    privilege  landing_page_sales_channel:create
   experience_studio.deleter  category=permissions  parent=content
     dependency  experience_studio.viewer
     privilege  content_layout:delete

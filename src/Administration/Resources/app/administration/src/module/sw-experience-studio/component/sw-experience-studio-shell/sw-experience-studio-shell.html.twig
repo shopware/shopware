@@ -1,0 +1,70 @@
+{% block sw_experience_studio_shell %}
+<div class="sw-experience-studio-shell">
+    {% block sw_experience_studio_shell_toolbar %}
+    <nav
+        class="sw-experience-studio-shell__toolbar"
+        :aria-label="$t('sw-experience-studio.shell.toolbarLabel')"
+    >
+        {% block sw_experience_studio_shell_back %}
+        <mt-tooltip
+            :content="$t('sw-experience-studio.shell.backToAdministration')"
+            placement="right"
+        >
+            <template #default="tooltipProps">
+                <router-link
+                    v-bind="tooltipProps"
+                    class="sw-experience-studio-shell__toolbar-item sw-experience-studio-shell__back"
+                    :to="administrationRoute"
+                    :aria-label="$t('sw-experience-studio.shell.backToAdministration')"
+                >
+                    <mt-icon
+                        name="regular-long-arrow-left"
+                        size="18"
+                        aria-hidden="true"
+                    />
+                </router-link>
+            </template>
+        </mt-tooltip>
+        {% endblock %}
+
+        {% block sw_experience_studio_shell_toolbar_items %}
+        <ul class="sw-experience-studio-shell__toolbar-list">
+            <li
+                v-for="item in toolbarItems"
+                :key="item.area"
+            >
+                <mt-tooltip
+                    :content="item.label"
+                    placement="right"
+                >
+                    <template #default="tooltipProps">
+                        <router-link
+                            v-bind="tooltipProps"
+                            class="sw-experience-studio-shell__toolbar-item"
+                            :class="{ 'is--active': item.area === area }"
+                            :to="item.to"
+                            :aria-label="item.label"
+                            :aria-current="item.area === area ? 'page' : undefined"
+                            :data-area="item.area"
+                        >
+                            <mt-icon
+                                :name="item.icon"
+                                size="18"
+                                aria-hidden="true"
+                            />
+                        </router-link>
+                    </template>
+                </mt-tooltip>
+            </li>
+        </ul>
+        {% endblock %}
+    </nav>
+    {% endblock %}
+
+    {% block sw_experience_studio_shell_content %}
+    <div class="sw-experience-studio-shell__content">
+        <slot></slot>
+    </div>
+    {% endblock %}
+</div>
+{% endblock %}

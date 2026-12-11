@@ -5379,7 +5379,8 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_create_wizard"
+                "sw_experience_studio_create_wizard",
+                "sw_experience_studio_create_wizard_additional_fields"
             ]
         },
         "sw-experience-studio-detail": {
@@ -5477,6 +5478,34 @@
                 "sw_experience_studio_media_collection_field_upload_listener"
             ]
         },
+        "sw-experience-studio-overview": {
+            "file": "module/sw-experience-studio/page/sw-experience-studio-overview",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_experience_studio_overview",
+                "sw_experience_studio_overview_create",
+                "sw_experience_studio_overview_create_modal",
+                "sw_experience_studio_overview_details",
+                "sw_experience_studio_overview_grid",
+                "sw_experience_studio_overview_header",
+                "sw_experience_studio_overview_list",
+                "sw_experience_studio_overview_stage",
+                "sw_experience_studio_overview_table",
+                "sw_experience_studio_overview_toolbar",
+                "sw_experience_studio_overview_views"
+            ]
+        },
+        "sw-experience-studio-overview-create-modal": {
+            "file": "module/sw-experience-studio/component/sw-experience-studio-overview-create-modal",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_experience_studio_overview_create_modal",
+                "sw_experience_studio_overview_create_modal_error",
+                "sw_experience_studio_overview_create_modal_page"
+            ]
+        },
         "sw-experience-studio-preview": {
             "file": "module/sw-experience-studio/component/sw-experience-studio-preview",
             "visibility": "private",
@@ -5499,6 +5528,18 @@
             "extends": null,
             "blocks": [
                 "sw_experience_studio_settings_fields"
+            ]
+        },
+        "sw-experience-studio-shell": {
+            "file": "module/sw-experience-studio/component/sw-experience-studio-shell",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_experience_studio_shell",
+                "sw_experience_studio_shell_back",
+                "sw_experience_studio_shell_content",
+                "sw_experience_studio_shell_toolbar",
+                "sw_experience_studio_shell_toolbar_items"
             ]
         },
         "sw-experience-studio-sidebar-tree": {
@@ -17193,6 +17234,10 @@
             "file": "core/service/api/content-system-layout-draft-mutation.api.service",
             "visibility": "public"
         },
+        "contentSystemLayoutOverviewService": {
+            "file": "core/service/api/content-system-layout-overview.api.service",
+            "visibility": "private"
+        },
         "contentSystemLayoutPresetService": {
             "file": "core/service/api/content-system-layout-preset.api.service",
             "visibility": "public"
@@ -17721,6 +17766,10 @@
         },
         "experienceStudioMappingCandidate": {
             "file": "module/sw-experience-studio/store/experience-studio-mapping-candidate.store",
+            "visibility": "private"
+        },
+        "experienceStudioShell": {
+            "file": "module/sw-experience-studio/store/experience-studio-shell.store",
             "visibility": "private"
         },
         "experienceStudioStyleOption": {
@@ -22355,6 +22404,9 @@
             "sw-dashboard"
         ],
         "sw.experience.studio.detail": [
+            "sw-experience-studio"
+        ],
+        "sw.experience.studio.editor": [
             "sw-experience-studio"
         ],
         "sw.experience.studio.index": [
@@ -31875,6 +31927,180 @@
         "sw-experience-studio.mapping.product.productNumber.label": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.overview.assigned.category": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.assigned.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.assigned.product": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.action.any": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.action.category": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.action.landingPage": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.action.product": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.error.failed": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.pageHint": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.salesChannelsLabel": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.salesChannelsPlaceholder": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.urlHelpText": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.create.urlLabel": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.default.all": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.default.chip": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.default.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.default.none": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.default.salesChannels": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.details.activity": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.details.close": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.details.created": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.details.editDesign": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.details.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.displayMode.grid": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.displayMode.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.displayMode.table": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.edited": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.empty.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.empty.headline": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.kind.category": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.kind.landingPage": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.kind.product": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.loadError.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.loadError.headline": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.loadError.retry": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.nothingFound.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.nothingFound.headline": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.nothingFound.searchAll": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.searchPlaceholder": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.sort.kind": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.sort.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.sort.lastEdit": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.sort.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.sort.reverse": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.sort.status": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.sort.usage": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.status.published": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.status.unpublishedChanges": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.usage.category": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.usage.notUsed": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.usage.product": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.view.all": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.view.category": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.view.landingPage": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.view.product": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.view.unused": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.overview.viewsLabel": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.presets.buy-box.description": [
             "sw-experience-studio"
         ],
@@ -31921,6 +32147,18 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.presets.tab-panel.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.shell.backToAdministration": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.shell.editor": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.shell.overview": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.shell.toolbarLabel": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.styles.align-self.description": [

@@ -45,6 +45,9 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         creator: {
             privileges: [
                 'content_layout:create',
+                // A new page gets its landing page, see the create action of the Overview.
+                'landing_page:create',
+                'landing_page_sales_channel:create',
             ],
             dependencies: [
                 'experience_studio.viewer',

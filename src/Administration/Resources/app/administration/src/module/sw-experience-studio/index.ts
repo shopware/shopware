@@ -17,6 +17,27 @@ Shopware.Component.register('sw-experience-studio-detail', () => import('./page/
  * @private
  * @sw-package discovery
  */
+Shopware.Component.register('sw-experience-studio-overview', () => import('./page/sw-experience-studio-overview'));
+
+/**
+ * @private
+ * @sw-package discovery
+ */
+Shopware.Component.register('sw-experience-studio-shell', () => import('./component/sw-experience-studio-shell'));
+
+/**
+ * @private
+ * @sw-package discovery
+ */
+Shopware.Component.register(
+    'sw-experience-studio-overview-create-modal',
+    () => import('./component/sw-experience-studio-overview-create-modal'),
+);
+
+/**
+ * @private
+ * @sw-package discovery
+ */
 Shopware.Component.register('sw-experience-studio-toolbar', () => import('./component/sw-experience-studio-toolbar'));
 
 /**
@@ -204,18 +225,32 @@ Shopware.Module.register('sw-experience-studio', {
     favicon: 'icon-module-content.png',
     entity: 'content_layout',
 
+    // The module runs in its own browser tab and has its own main toolbar, so every route hides the navigation of
+    // the Administration.
     routes: {
         index: {
-            component: 'sw-experience-studio-detail',
+            component: 'sw-experience-studio-overview',
             path: 'index',
             meta: {
                 privilege: 'experience_studio.viewer',
+                noNav: true,
+            },
+        },
+        editor: {
+            component: 'sw-experience-studio-detail',
+            path: 'editor',
+            meta: {
+                privilege: 'experience_studio.viewer',
+                noNav: true,
             },
         },
         workspace: {
             component: 'sw-experience-studio-detail',
             path: 'workspace/:workspaceId',
-            meta: { privilege: 'experience_studio.viewer' },
+            meta: {
+                privilege: 'experience_studio.viewer',
+                noNav: true,
+            },
         },
         detail: {
             component: 'sw-experience-studio-detail',
@@ -223,6 +258,7 @@ Shopware.Module.register('sw-experience-studio', {
             meta: {
                 parentPath: 'sw.experience.studio.index',
                 privilege: 'experience_studio.viewer',
+                noNav: true,
             },
         },
     },
@@ -233,6 +269,8 @@ Shopware.Module.register('sw-experience-studio', {
             label: 'sw-experience-studio.general.mainMenuItemGeneral',
             color: 'var(--color-pink-500)',
             path: 'sw.experience.studio.index',
+            // The module has its own main toolbar, so the entry opens it in a new browser tab.
+            target: '_blank',
             icon: 'regular-palette',
             position: 5,
             parent: 'sw-content',

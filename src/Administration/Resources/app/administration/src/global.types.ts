@@ -21,6 +21,7 @@ import type CustomSnippetApiService from 'src/core/service/api/custom-snippet.ap
 import type MediaService from 'src/core/service/api/media.api.service';
 import type createMediaDefaultFolderService from 'src/app/service/media-default-folder.service';
 import type ContentSystemElementTypeApiService from 'src/core/service/api/content-system-element-type.api.service';
+import type ContentSystemLayoutOverviewApiService from 'src/core/service/api/content-system-layout-overview.api.service';
 import type ContentSystemLayoutPresetApiService from 'src/core/service/api/content-system-layout-preset.api.service';
 import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
 import type ContentSystemMappingCandidateApiService from 'src/core/service/api/content-system-mapping-candidate.api.service';
@@ -275,6 +276,7 @@ declare global {
         contentSystemLayoutDraftMutationService: $TSFixMe;
         contentSystemEntityTypeService: $TSFixMe;
         contentSystemElementTypeService: ContentSystemElementTypeApiService;
+        contentSystemLayoutOverviewService: ContentSystemLayoutOverviewApiService;
         contentSystemLayoutPresetService: ContentSystemLayoutPresetApiService;
         contentSystemLayoutWriteService: ContentSystemLayoutWriteApiService;
         contentSystemStyleOptionService: $TSFixMe;

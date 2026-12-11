@@ -57,6 +57,8 @@ interface Navigation {
     id: string;
     path?: string;
     link?: string;
+    /** The browsing context of the entry, for example `_blank` to open it in a new browser tab. */
+    target?: string;
     label?: string;
     position?: number;
     privilege?: string;

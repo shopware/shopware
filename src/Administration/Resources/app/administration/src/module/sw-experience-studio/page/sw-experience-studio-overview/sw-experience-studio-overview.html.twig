@@ -1,0 +1,522 @@
+{% block sw_experience_studio_overview %}
+<sw-experience-studio-shell area="overview">
+    <div class="sw-experience-studio-overview">
+        {% block sw_experience_studio_overview_views %}
+        <nav
+            class="sw-experience-studio-overview__panel"
+            :aria-label="$t('sw-experience-studio.overview.viewsLabel')"
+        >
+            <div class="sw-experience-studio-overview__panel-header">
+                <mt-text
+                    as="h1"
+                    size="s"
+                    weight="semibold"
+                >
+                    {{ $t('sw-experience-studio.overview.title') }}
+                </mt-text>
+            </div>
+
+            <ul class="sw-experience-studio-overview__view-list">
+                <li
+                    v-for="entry in viewEntries"
+                    :key="entry.view"
+                >
+                    <button
+                        type="button"
+                        class="sw-experience-studio-overview__view"
+                        :class="{ 'is--active': entry.view === view }"
+                        :aria-current="entry.view === view ? 'page' : undefined"
+                        :data-view="entry.view"
+                        @click="selectView(entry.view)"
+                    >
+                        <mt-icon
+                            :name="entry.icon"
+                            size="16"
+                            aria-hidden="true"
+                        />
+                        <span class="sw-experience-studio-overview__view-label">{{ entry.label }}</span>
+                        <span class="sw-experience-studio-overview__view-count">{{ entry.count }}</span>
+                    </button>
+                </li>
+            </ul>
+        </nav>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_create_modal %}
+        <sw-experience-studio-overview-create-modal
+            v-if="isCreateModalOpen"
+            :kind="createKind"
+            @created="onItemCreated"
+            @close="isCreateModalOpen = false"
+        />
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_stage %}
+        <section
+            class="sw-experience-studio-overview__stage"
+            aria-labelledby="sw-experience-studio-overview-heading"
+        >
+            {% block sw_experience_studio_overview_header %}
+            <header class="sw-experience-studio-overview__header">
+                <mt-text
+                    id="sw-experience-studio-overview-heading"
+                    class="sw-experience-studio-overview__heading"
+                    as="h2"
+                    size="l"
+                    weight="semibold"
+                >
+                    {{ getViewLabel(view) }}
+                    <span class="sw-experience-studio-overview__heading-count">({{ viewItemCount }})</span>
+                </mt-text>
+
+                {% block sw_experience_studio_overview_create %}
+                <mt-button
+                    v-if="allowCreate"
+                    class="sw-experience-studio-overview__create"
+                    variant="primary"
+                    size="small"
+                    @click="isCreateModalOpen = true"
+                >
+                    <template #iconFront>
+                        <mt-icon
+                            name="regular-plus-xs"
+                            size="10"
+                            aria-hidden="true"
+                        />
+                    </template>
+                    {{ createLabel }}
+                </mt-button>
+                {% endblock %}
+            </header>
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_toolbar %}
+            <div class="sw-experience-studio-overview__toolbar">
+                <mt-search
+                    class="sw-experience-studio-overview__search"
+                    size="small"
+                    :model-value="search"
+                    :placeholder="$t('sw-experience-studio.overview.searchPlaceholder')"
+                    @update:model-value="onSearch"
+                />
+
+                <div class="sw-experience-studio-overview__toolbar-actions">
+                    <template v-if="displayMode === 'grid'">
+                        <mt-select
+                            class="sw-experience-studio-overview__sort-field"
+                            small
+                            hide-clearable-button
+                            :aria-label="$t('sw-experience-studio.overview.sort.label')"
+                            :options="sortFieldOptions"
+                            :model-value="sort.field"
+                            @update:model-value="sortBy($event, sort.direction)"
+                        />
+
+                        <mt-button
+                            class="sw-experience-studio-overview__sort-direction"
+                            variant="secondary"
+                            size="small"
+                            square
+                            :aria-label="$t('sw-experience-studio.overview.sort.reverse')"
+                            @click="reverseSort"
+                        >
+                            <mt-icon
+                                :name="sort.direction === 'asc' ? 'regular-long-arrow-up' : 'regular-long-arrow-down'"
+                                size="14"
+                                aria-hidden="true"
+                            />
+                        </mt-button>
+                    </template>
+
+                    <mt-segmented-control
+                        class="sw-experience-studio-overview__display-mode"
+                        :actions="displayModeActions"
+                        :aria-label="$t('sw-experience-studio.overview.displayMode.label')"
+                    />
+                </div>
+            </div>
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_list %}
+            <div class="sw-experience-studio-overview__list">
+                <mt-loader v-if="isLoading" />
+
+                <mt-empty-state
+                    v-else-if="hasLoadError"
+                    class="sw-experience-studio-overview__error"
+                    icon="regular-exclamation-triangle"
+                    :headline="$t('sw-experience-studio.overview.loadError.headline')"
+                    :description="$t('sw-experience-studio.overview.loadError.description')"
+                >
+                    <template #button>
+                        <mt-button
+                            variant="secondary"
+                            @click="loadItems()"
+                        >
+                            {{ $t('sw-experience-studio.overview.loadError.retry') }}
+                        </mt-button>
+                    </template>
+                </mt-empty-state>
+
+                <mt-empty-state
+                    v-else-if="listedItems.length === 0 && search !== ''"
+                    class="sw-experience-studio-overview__nothing-found"
+                    icon="regular-search"
+                    :headline="$t('sw-experience-studio.overview.nothingFound.headline')"
+                    :description="$t('sw-experience-studio.overview.nothingFound.description', { view: getViewLabel(view), search })"
+                >
+                    <template
+                        v-if="showSearchAllItems"
+                        #button
+                    >
+                        <mt-button
+                            class="sw-experience-studio-overview__search-all"
+                            variant="secondary"
+                            @click="searchAllItems"
+                        >
+                            {{ $t('sw-experience-studio.overview.nothingFound.searchAll') }}
+                        </mt-button>
+                    </template>
+                </mt-empty-state>
+
+                <mt-empty-state
+                    v-else-if="listedItems.length === 0"
+                    class="sw-experience-studio-overview__empty"
+                    icon="regular-layout"
+                    :headline="$t('sw-experience-studio.overview.empty.headline')"
+                    :description="$t('sw-experience-studio.overview.empty.description')"
+                />
+
+                {% block sw_experience_studio_overview_grid %}
+                <div
+                    v-else-if="displayMode === 'grid'"
+                    class="sw-experience-studio-overview__grid"
+                >
+                    <button
+                        v-for="item in listedItems"
+                        :key="item.id"
+                        type="button"
+                        class="sw-experience-studio-overview__card sw-experience-studio-overview__item"
+                        :class="{ 'is--selected': selectedItem?.id === item.id }"
+                        :aria-pressed="selectedItem?.id === item.id"
+                        :data-item-id="item.id"
+                        @click="selectItem(item)"
+                        @dblclick="openInEditor(item)"
+                        @keydown="onItemKeydown($event, item)"
+                    >
+                        <span
+                            class="sw-experience-studio-overview__picture"
+                            aria-hidden="true"
+                        >
+                            <mt-icon
+                                :name="getKindIcon(item)"
+                                size="32"
+                            />
+                        </span>
+
+                        <span class="sw-experience-studio-overview__card-body">
+                            <span class="sw-experience-studio-overview__item-name">{{ item.name }}</span>
+                            <mt-badge
+                                v-if="getDefaultLabel(item)"
+                                class="sw-experience-studio-overview__default-chip"
+                                variant="neutral"
+                                size="s"
+                            >
+                                {{ $t('sw-experience-studio.overview.default.chip') }}
+                            </mt-badge>
+
+                            <span class="sw-experience-studio-overview__facts">
+                                <span
+                                    v-if="getKindLabel(item)"
+                                    class="sw-experience-studio-overview__item-kind"
+                                >{{ getKindLabel(item) }}</span>
+                                <span
+                                    class="sw-experience-studio-overview__item-status"
+                                >
+                                    <mt-status-dot
+                                        size="s"
+                                        :variant="getStatusVariant(item)"
+                                    />
+                                    {{ getStatusLabel(item) }}
+                                </span>
+                                <span
+                                    class="sw-experience-studio-overview__item-fact"
+                                    :class="{ 'is--unused': item.usage === 0 }"
+                                >{{ getFactLabel(item) }}</span>
+                            </span>
+                        </span>
+                    </button>
+                </div>
+                {% endblock %}
+
+                {% block sw_experience_studio_overview_table %}
+                <table
+                    v-else
+                    class="sw-experience-studio-overview__table"
+                >
+                    <thead>
+                        <tr>
+                            <th
+                                scope="col"
+                                :aria-sort="getAriaSort('name')"
+                            >
+                                <button
+                                    type="button"
+                                    class="sw-experience-studio-overview__column-sort"
+                                    data-column="name"
+                                    @click="sortBy('name')"
+                                >
+                                    {{ $t('sw-experience-studio.overview.sort.name') }}
+                                    <mt-icon
+                                        v-if="sort.field === 'name'"
+                                        :name="sort.direction === 'asc' ? 'regular-chevron-up-xxs' : 'regular-chevron-down-xxs'"
+                                        size="8"
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </th>
+                            <th
+                                v-for="column in tableColumns"
+                                :key="column"
+                                scope="col"
+                                :aria-sort="getAriaSort(column)"
+                            >
+                                <button
+                                    type="button"
+                                    class="sw-experience-studio-overview__column-sort"
+                                    :data-column="column"
+                                    @click="sortBy(column)"
+                                >
+                                    {{ $t(`sw-experience-studio.overview.sort.${column}`) }}
+                                    <mt-icon
+                                        v-if="sort.field === column"
+                                        :name="sort.direction === 'asc' ? 'regular-chevron-up-xxs' : 'regular-chevron-down-xxs'"
+                                        size="8"
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="item in listedItems"
+                            :key="item.id"
+                            class="sw-experience-studio-overview__row"
+                            :class="{ 'is--selected': selectedItem?.id === item.id }"
+                            @dblclick="openInEditor(item)"
+                        >
+                            <th scope="row">
+                                <button
+                                    type="button"
+                                    class="sw-experience-studio-overview__row-name sw-experience-studio-overview__item"
+                                    :aria-pressed="selectedItem?.id === item.id"
+                                    :data-item-id="item.id"
+                                    @click="selectItem(item)"
+                                    @keydown="onItemKeydown($event, item)"
+                                >
+                                    <span class="sw-experience-studio-overview__item-name">{{ item.name }}</span>
+                                    <mt-badge
+                                        v-if="getDefaultLabel(item)"
+                                        class="sw-experience-studio-overview__default-chip"
+                                        variant="neutral"
+                                        size="s"
+                                    >
+                                        {{ $t('sw-experience-studio.overview.default.chip') }}
+                                    </mt-badge>
+                                </button>
+                            </th>
+                            <td
+                                v-for="column in tableColumns"
+                                :key="column"
+                                :data-column="column"
+                            >
+                                <span
+                                    v-if="column === 'status'"
+                                    class="sw-experience-studio-overview__item-status"
+                                >
+                                    <mt-status-dot
+                                        size="s"
+                                        :variant="getStatusVariant(item)"
+                                    />
+                                    {{ getStatusLabel(item) }}
+                                </span>
+                                <time
+                                    v-else-if="column === 'lastEdit'"
+                                    :datetime="item.lastEditedAt"
+                                >{{ formatShortDate(item.lastEditedAt) }}</time>
+                                <span
+                                    v-else-if="column === 'usage'"
+                                    class="sw-experience-studio-overview__item-usage"
+                                    :class="{ 'is--unused': item.usage === 0 }"
+                                >{{ getUsageLabel(item) || '–' }}</span>
+                                <span
+                                    v-else
+                                    class="sw-experience-studio-overview__item-kind"
+                                >{{ getKindLabel(item) || '–' }}</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                {% endblock %}
+            </div>
+            {% endblock %}
+        </section>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_details %}
+        <transition name="sw-experience-studio-overview__details">
+            <aside
+                v-if="selectedItem"
+                class="sw-experience-studio-overview__details"
+                :aria-label="$t('sw-experience-studio.overview.details.label', { name: selectedItem.name })"
+            >
+                <header class="sw-experience-studio-overview__details-header">
+                    <div class="sw-experience-studio-overview__details-title">
+                        <mt-text
+                            class="sw-experience-studio-overview__details-name"
+                            as="h2"
+                            size="m"
+                            weight="semibold"
+                        >
+                            <span class="sw-experience-studio-overview__details-name-text">{{ selectedItem.name }}</span>
+                            <mt-badge
+                                v-if="getDefaultLabel(selectedItem)"
+                                class="sw-experience-studio-overview__default-chip"
+                                variant="neutral"
+                                size="s"
+                            >
+                                {{ $t('sw-experience-studio.overview.default.chip') }}
+                            </mt-badge>
+                        </mt-text>
+
+                        <span class="sw-experience-studio-overview__facts">
+                            <span v-if="getKindLabel(selectedItem)">{{ getKindLabel(selectedItem) }}</span>
+                            <span
+                                class="sw-experience-studio-overview__item-status"
+                            >
+                                <mt-status-dot
+                                    size="s"
+                                    :variant="getStatusVariant(selectedItem)"
+                                />
+                                {{ getStatusLabel(selectedItem) }}
+                            </span>
+                        </span>
+                    </div>
+
+                    <mt-button
+                        class="sw-experience-studio-overview__details-close"
+                        variant="tertiary"
+                        size="small"
+                        square
+                        :aria-label="$t('sw-experience-studio.overview.details.close')"
+                        @click="closeDetails"
+                    >
+                        <mt-icon
+                            name="regular-times-s"
+                            size="16"
+                            aria-hidden="true"
+                        />
+                    </mt-button>
+                </header>
+
+                <div class="sw-experience-studio-overview__details-picture">
+                    <span
+                        class="sw-experience-studio-overview__picture"
+                        aria-hidden="true"
+                    >
+                        <mt-icon
+                            :name="getKindIcon(selectedItem)"
+                            size="40"
+                        />
+                    </span>
+                </div>
+
+                <div class="sw-experience-studio-overview__details-actions">
+                    <mt-button
+                        class="sw-experience-studio-overview__edit-design"
+                        variant="secondary"
+                        size="small"
+                        @click="openInEditor(selectedItem)"
+                    >
+                        <template #iconFront>
+                            <mt-icon
+                                name="regular-pencil-s"
+                                size="14"
+                                aria-hidden="true"
+                            />
+                        </template>
+                        {{ $t('sw-experience-studio.overview.details.editDesign') }}
+                    </mt-button>
+                </div>
+
+                <dl class="sw-experience-studio-overview__details-list">
+                    <div v-if="getKindLabel(selectedItem)">
+                        <dt>{{ $t('sw-experience-studio.overview.sort.kind') }}</dt>
+                        <dd data-detail="kind">
+                            {{ getKindLabel(selectedItem) }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>{{ $t('sw-experience-studio.overview.sort.status') }}</dt>
+                        <dd data-detail="status">
+                            <span
+                                class="sw-experience-studio-overview__item-status"
+                            >
+                                <mt-status-dot
+                                    size="s"
+                                    :variant="getStatusVariant(selectedItem)"
+                                />
+                                {{ getStatusLabel(selectedItem) }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div v-if="getUsageLabel(selectedItem)">
+                        <dt>{{ $t('sw-experience-studio.overview.sort.usage') }}</dt>
+                        <dd data-detail="usage">
+                            {{ getUsageLabel(selectedItem) }}
+                        </dd>
+                    </div>
+                    <div v-if="selectedItem.kind === 'product' || selectedItem.kind === 'category'">
+                        <dt>{{ $t('sw-experience-studio.overview.default.label') }}</dt>
+                        <dd data-detail="default">
+                            {{ getDefaultLabel(selectedItem) || $t('sw-experience-studio.overview.default.none') }}
+                        </dd>
+                    </div>
+                    <div v-if="getAssignedLabel(selectedItem)">
+                        <dt>{{ $t('sw-experience-studio.overview.assigned.label') }}</dt>
+                        <dd data-detail="assigned">
+                            {{ getAssignedLabel(selectedItem) }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <mt-text
+                    class="sw-experience-studio-overview__details-section"
+                    as="h3"
+                    size="s"
+                    weight="semibold"
+                >
+                    {{ $t('sw-experience-studio.overview.details.activity') }}
+                </mt-text>
+
+                <dl class="sw-experience-studio-overview__details-list">
+                    <div>
+                        <dt>{{ $t('sw-experience-studio.overview.sort.lastEdit') }}</dt>
+                        <dd data-detail="lastEdit">
+                            <time :datetime="selectedItem.lastEditedAt">{{ formatDate(selectedItem.lastEditedAt) }}</time>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>{{ $t('sw-experience-studio.overview.details.created') }}</dt>
+                        <dd data-detail="created">
+                            <time :datetime="selectedItem.createdAt">{{ formatDate(selectedItem.createdAt) }}</time>
+                        </dd>
+                    </div>
+                </dl>
+            </aside>
+        </transition>
+        {% endblock %}
+    </div>
+</sw-experience-studio-shell>
+{% endblock %}

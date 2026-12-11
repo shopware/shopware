@@ -137,7 +137,7 @@ describe('Experience Studio workspace management', () => {
             vm.workspaceStore.remove.mock.invocationCallOrder[0],
         );
         expect(vm.resetWorkspaceEditor).toHaveBeenCalledTimes(1);
-        expect(vm.$router.replace).toHaveBeenCalledWith({ name: 'sw.experience.studio.index' });
+        expect(vm.$router.replace).toHaveBeenCalledWith({ name: 'sw.experience.studio.editor' });
         expect(vm.isWorkspacePickerOpen).toBe(true);
         expect(vm.managedWorkspace).toBeNull();
     });

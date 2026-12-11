@@ -1,0 +1,60 @@
+{% block sw_experience_studio_overview_create_modal %}
+<sw-experience-studio-create-wizard
+    class="sw-experience-studio-overview-create-modal"
+    :name="name"
+    :selected-type="selectedKind"
+    :type-options="typeOptions"
+    :is-valid="isValid"
+    :is-processing="isCreating"
+    @update:name="name = $event ?? ''"
+    @update:selected-type="selectedKind = $event"
+    @complete="create"
+    @cancel="onCancel"
+>
+    <template #additional-fields>
+        {% block sw_experience_studio_overview_create_modal_page %}
+        <div
+            v-if="isPage"
+            class="sw-experience-studio-overview-create-modal__page"
+        >
+            <mt-text-field
+                class="sw-experience-studio-overview-create-modal__url"
+                required
+                :label="$t('sw-experience-studio.overview.create.urlLabel')"
+                :help-text="$t('sw-experience-studio.overview.create.urlHelpText')"
+                :model-value="url"
+                @update:model-value="url = $event ?? ''"
+            />
+
+            <mt-select
+                class="sw-experience-studio-overview-create-modal__sales-channels"
+                required
+                enable-multi-selection
+                :label="$t('sw-experience-studio.overview.create.salesChannelsLabel')"
+                :placeholder="$t('sw-experience-studio.overview.create.salesChannelsPlaceholder')"
+                :options="salesChannelOptions"
+                :model-value="salesChannelIds"
+                @update:model-value="salesChannelIds = $event ?? []"
+            />
+
+            <mt-text
+                class="sw-experience-studio-overview-create-modal__hint"
+                size="xs"
+            >
+                {{ $t('sw-experience-studio.overview.create.pageHint') }}
+            </mt-text>
+        </div>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_create_modal_error %}
+        <mt-banner
+            v-if="hasCreateError"
+            class="sw-experience-studio-overview-create-modal__create-error"
+            variant="critical"
+        >
+            {{ $t('sw-experience-studio.overview.create.error.failed', { name: name.trim() }) }}
+        </mt-banner>
+        {% endblock %}
+    </template>
+</sw-experience-studio-create-wizard>
+{% endblock %}

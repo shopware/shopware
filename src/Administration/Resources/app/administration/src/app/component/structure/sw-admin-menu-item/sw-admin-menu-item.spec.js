@@ -80,6 +80,35 @@ describe('src/app/component/structure/sw-admin-menu-item', () => {
         });
     });
 
+    /**
+     * An entry with a route path was hidden when it tried to open in a new tab through `link`,
+     * so a route entry carries the target itself.
+     * @characterization
+     */
+    it('should pass the target of an entry with a path to its link', async () => {
+        const wrapper = await createWrapper({
+            props: {
+                entry: {
+                    id: 'sw-product',
+                    label: 'sw-product.general.mainMenuItemGeneral',
+                    path: 'sw.product.index',
+                    target: '_blank',
+                    icon: 'regular-products',
+                    parent: 'sw-catalogue',
+                    position: 10,
+                    level: 1,
+                    moduleType: 'core',
+                    children: [],
+                },
+            },
+        });
+
+        const routerLink = wrapper.findComponent('.navigation-list-item__sw-product .router-link');
+
+        expect(routerLink.props().to).toMatchObject({ name: 'sw.product.index' });
+        expect(routerLink.attributes('target')).toBe('_blank');
+    });
+
     it('should not show a link when no path is provided', async () => {
         const wrapper = await createWrapper({
             props: {

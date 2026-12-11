@@ -72,6 +72,10 @@
         </div>
     </div>
 
+    {% block sw_experience_studio_create_wizard_additional_fields %}
+    <slot name="additional-fields"></slot>
+    {% endblock %}
+
     <template #modal-footer>
         <mt-button
             variant="secondary"
@@ -82,6 +86,7 @@
 
         <mt-button
             variant="primary"
+            :is-loading="isProcessing"
             :disabled="!isCompletable || undefined"
             @click="onComplete"
         >

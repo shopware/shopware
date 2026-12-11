@@ -520,6 +520,64 @@ keys
   sw-experience-studio.mapping.product.name.label
   sw-experience-studio.mapping.product.productNumber.description
   sw-experience-studio.mapping.product.productNumber.label
+  sw-experience-studio.overview.assigned.category  {count}  plural/2
+  sw-experience-studio.overview.assigned.label
+  sw-experience-studio.overview.assigned.product  {count}  plural/2
+  sw-experience-studio.overview.create.action.any
+  sw-experience-studio.overview.create.action.category
+  sw-experience-studio.overview.create.action.landingPage
+  sw-experience-studio.overview.create.action.product
+  sw-experience-studio.overview.create.error.failed  {name}
+  sw-experience-studio.overview.create.pageHint
+  sw-experience-studio.overview.create.salesChannelsLabel
+  sw-experience-studio.overview.create.salesChannelsPlaceholder
+  sw-experience-studio.overview.create.urlHelpText
+  sw-experience-studio.overview.create.urlLabel
+  sw-experience-studio.overview.default.all
+  sw-experience-studio.overview.default.chip
+  sw-experience-studio.overview.default.label
+  sw-experience-studio.overview.default.none
+  sw-experience-studio.overview.default.salesChannels  {salesChannels}
+  sw-experience-studio.overview.details.activity
+  sw-experience-studio.overview.details.close
+  sw-experience-studio.overview.details.created
+  sw-experience-studio.overview.details.editDesign
+  sw-experience-studio.overview.details.label  {name}
+  sw-experience-studio.overview.displayMode.grid
+  sw-experience-studio.overview.displayMode.label
+  sw-experience-studio.overview.displayMode.table
+  sw-experience-studio.overview.edited  {date}
+  sw-experience-studio.overview.empty.description
+  sw-experience-studio.overview.empty.headline
+  sw-experience-studio.overview.kind.category
+  sw-experience-studio.overview.kind.landingPage
+  sw-experience-studio.overview.kind.product
+  sw-experience-studio.overview.loadError.description
+  sw-experience-studio.overview.loadError.headline
+  sw-experience-studio.overview.loadError.retry
+  sw-experience-studio.overview.nothingFound.description  {search, view}
+  sw-experience-studio.overview.nothingFound.headline
+  sw-experience-studio.overview.nothingFound.searchAll
+  sw-experience-studio.overview.searchPlaceholder
+  sw-experience-studio.overview.sort.kind
+  sw-experience-studio.overview.sort.label
+  sw-experience-studio.overview.sort.lastEdit
+  sw-experience-studio.overview.sort.name
+  sw-experience-studio.overview.sort.reverse
+  sw-experience-studio.overview.sort.status
+  sw-experience-studio.overview.sort.usage
+  sw-experience-studio.overview.status.published
+  sw-experience-studio.overview.status.unpublishedChanges
+  sw-experience-studio.overview.title
+  sw-experience-studio.overview.usage.category  {count}  plural/2
+  sw-experience-studio.overview.usage.notUsed
+  sw-experience-studio.overview.usage.product  {count}  plural/2
+  sw-experience-studio.overview.view.all
+  sw-experience-studio.overview.view.category
+  sw-experience-studio.overview.view.landingPage
+  sw-experience-studio.overview.view.product
+  sw-experience-studio.overview.view.unused
+  sw-experience-studio.overview.viewsLabel
   sw-experience-studio.presets.buy-box.description
   sw-experience-studio.presets.buy-box.name
   sw-experience-studio.presets.category-page-full-width.description
@@ -536,6 +594,10 @@ keys
   sw-experience-studio.presets.product-reviews.name
   sw-experience-studio.presets.tab-panel.description
   sw-experience-studio.presets.tab-panel.name
+  sw-experience-studio.shell.backToAdministration
+  sw-experience-studio.shell.editor
+  sw-experience-studio.shell.overview
+  sw-experience-studio.shell.toolbarLabel
   sw-experience-studio.styles.align-self.description
   sw-experience-studio.styles.align-self.label
   sw-experience-studio.styles.align-self.options.auto.label

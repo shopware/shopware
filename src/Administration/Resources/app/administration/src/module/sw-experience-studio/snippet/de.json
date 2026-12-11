@@ -1301,6 +1301,102 @@
       "splitColumns": "Nur Spalten teilen",
       "splitRows": "Nur Zeilen teilen",
       "merge": "Zusammenführen"
+    },
+    "shell": {
+      "toolbarLabel": "Experience Studio",
+      "overview": "Übersicht",
+      "editor": "Editor",
+      "backToAdministration": "Zurück zur Administration"
+    },
+    "overview": {
+      "title": "Übersicht",
+      "viewsLabel": "Ansichten",
+      "searchPlaceholder": "Nach Namen suchen",
+      "view": {
+        "all": "Alle",
+        "product": "Produkt-Templates",
+        "category": "Kategorie-Templates",
+        "landingPage": "Seiten",
+        "unused": "Ungenutzt"
+      },
+      "kind": {
+        "product": "Produkt-Template",
+        "category": "Kategorie-Template",
+        "landingPage": "Seite"
+      },
+      "status": {
+        "published": "Veröffentlicht",
+        "unpublishedChanges": "Unveröffentlichte Änderungen"
+      },
+      "usage": {
+        "notUsed": "Nicht verwendet",
+        "product": "{count} Produkt | {count} Produkte",
+        "category": "{count} Kategorie | {count} Kategorien"
+      },
+      "assigned": {
+        "label": "Zugewiesen",
+        "product": "{count} Produkt | {count} Produkte",
+        "category": "{count} Kategorie | {count} Kategorien"
+      },
+      "default": {
+        "label": "Standard",
+        "chip": "Standard",
+        "all": "Standard für alle Verkaufskanäle",
+        "salesChannels": "Standard in {salesChannels}",
+        "none": "Nicht der Standard"
+      },
+      "sort": {
+        "label": "Sortieren nach",
+        "reverse": "Sortierung umkehren",
+        "name": "Name",
+        "kind": "Art",
+        "status": "Status",
+        "lastEdit": "Zuletzt bearbeitet",
+        "usage": "Verwendet von"
+      },
+      "displayMode": {
+        "label": "Darstellung",
+        "grid": "Raster",
+        "table": "Tabelle"
+      },
+      "details": {
+        "label": "Details zu {name}",
+        "close": "Details schließen",
+        "editDesign": "Layout bearbeiten",
+        "created": "Erstellt",
+        "activity": "Aktivität"
+      },
+      "nothingFound": {
+        "headline": "Nichts gefunden",
+        "description": "Keine Seite und kein Template in „{view}“ passt zu „{search}“.",
+        "searchAll": "Alle Einträge durchsuchen"
+      },
+      "empty": {
+        "headline": "Noch keine Seiten oder Templates",
+        "description": "Seiten und Templates, die Du erstellst, werden hier aufgelistet."
+      },
+      "loadError": {
+        "headline": "Übersicht konnte nicht geladen werden",
+        "description": "Versuche es erneut. Wenn das Problem weiterhin besteht, prüfe das Systemprotokoll.",
+        "retry": "Erneut versuchen"
+      },
+      "edited": "Bearbeitet {date}",
+      "create": {
+        "action": {
+          "any": "Erstellen",
+          "landingPage": "Seite erstellen",
+          "product": "Produkt-Template erstellen",
+          "category": "Kategorie-Template erstellen"
+        },
+        "urlLabel": "URL",
+        "urlHelpText": "Die URL in der Standardsprache Deines Shops, zum Beispiel „winter-sale“.",
+        "salesChannelsLabel": "Storefronts",
+        "salesChannelsPlaceholder": "Storefronts auswählen",
+        "pageHint": "Die Seite bleibt offline, bis Du sie online stellst.",
+        "error": {
+          "failed": "„{name}“ konnte nicht erstellt werden. Versuche es erneut. Wenn das Problem weiterhin besteht, prüfe das Systemlog."
+        }
+      }
     }
   }
 }

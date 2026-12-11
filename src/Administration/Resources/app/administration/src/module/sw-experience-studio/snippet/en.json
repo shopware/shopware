@@ -1301,6 +1301,102 @@
       "splitColumns": "Split only columns",
       "splitRows": "Split only rows",
       "merge": "Merge"
+    },
+    "shell": {
+      "toolbarLabel": "Experience Studio",
+      "overview": "Overview",
+      "editor": "Editor",
+      "backToAdministration": "Back to Administration"
+    },
+    "overview": {
+      "title": "Overview",
+      "viewsLabel": "Views",
+      "searchPlaceholder": "Search by name",
+      "view": {
+        "all": "All",
+        "product": "Product templates",
+        "category": "Category templates",
+        "landingPage": "Pages",
+        "unused": "Unused"
+      },
+      "kind": {
+        "product": "Product template",
+        "category": "Category template",
+        "landingPage": "Page"
+      },
+      "status": {
+        "published": "Published",
+        "unpublishedChanges": "Unpublished changes"
+      },
+      "usage": {
+        "notUsed": "Not used",
+        "product": "{count} product | {count} products",
+        "category": "{count} category | {count} categories"
+      },
+      "assigned": {
+        "label": "Assigned",
+        "product": "{count} product | {count} products",
+        "category": "{count} category | {count} categories"
+      },
+      "default": {
+        "label": "Default",
+        "chip": "Default",
+        "all": "Default for all sales channels",
+        "salesChannels": "Default in {salesChannels}",
+        "none": "Not the default"
+      },
+      "sort": {
+        "label": "Sort by",
+        "reverse": "Reverse sort order",
+        "name": "Name",
+        "kind": "Kind",
+        "status": "Status",
+        "lastEdit": "Last edited",
+        "usage": "Used by"
+      },
+      "displayMode": {
+        "label": "Display",
+        "grid": "Grid",
+        "table": "Table"
+      },
+      "details": {
+        "label": "Details of {name}",
+        "close": "Close details",
+        "editDesign": "Edit layout",
+        "created": "Created",
+        "activity": "Activity"
+      },
+      "nothingFound": {
+        "headline": "Nothing found",
+        "description": "No page or template in “{view}” matches “{search}”.",
+        "searchAll": "Search all items"
+      },
+      "empty": {
+        "headline": "No pages or templates yet",
+        "description": "Pages and templates you create are listed here."
+      },
+      "loadError": {
+        "headline": "Unable to load the overview",
+        "description": "Try again. If the problem continues, check the system log.",
+        "retry": "Try again"
+      },
+      "edited": "Edited {date}",
+      "create": {
+        "action": {
+          "any": "Create",
+          "landingPage": "Create page",
+          "product": "Create product template",
+          "category": "Create category template"
+        },
+        "urlLabel": "URL",
+        "urlHelpText": "The URL in the default language of your shop, for example \"winter-sale\".",
+        "salesChannelsLabel": "Storefronts",
+        "salesChannelsPlaceholder": "Select storefronts",
+        "pageHint": "The page stays offline until you put it online.",
+        "error": {
+          "failed": "Unable to create \"{name}\". Try again. If the problem continues, check the system log."
+        }
+      }
     }
   }
 }

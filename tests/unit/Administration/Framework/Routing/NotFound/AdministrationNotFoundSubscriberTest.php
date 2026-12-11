@@ -34,15 +34,12 @@ class AdministrationNotFoundSubscriberTest extends TestCase
     }
 
     #[DataProvider('getInterceptingData')]
-    public function testShowErrorPage(string $root, string $route): void
+    public function testShowErrorPage(string $route, string ...$pathOverride): void
     {
         $container = new ContainerBuilder();
         $container->set('twig', static::createStub(Environment::class));
 
-        $subscriber = new AdministrationNotFoundSubscriber(
-            $root,
-            $container
-        );
+        $subscriber = new AdministrationNotFoundSubscriber($container, ...$pathOverride);
 
         $event = new ExceptionEvent(
             static::createStub(Kernel::class),
@@ -64,10 +61,7 @@ class AdministrationNotFoundSubscriberTest extends TestCase
         $container = new ContainerBuilder();
         $container->set('twig', static::createStub(Environment::class));
 
-        $subscriber = new AdministrationNotFoundSubscriber(
-            'admin',
-            $container
-        );
+        $subscriber = new AdministrationNotFoundSubscriber($container);
 
         $event = new ExceptionEvent(
             static::createStub(Kernel::class),
@@ -103,17 +97,11 @@ class AdministrationNotFoundSubscriberTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array<string>>
+     * @return iterable<string, array{string, 1?: string}>
      */
     public static function getInterceptingData(): iterable
     {
-        yield 'default admin route' => [
-            'root' => 'admin',
-            'route' => '/admin/foo',
-        ];
-        yield 'edited admin route' => [
-            'root' => 'backend',
-            'route' => '/backend/foo',
-        ];
+        yield 'default admin route' => ['/admin/foo'];
+        yield 'custom admin route' => ['/backend/foo', 'backend'];
     }
 }

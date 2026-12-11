@@ -18,14 +18,14 @@ inject
   feature
 
 data
-  term: any  [deprecated tag:v6.8.0]
+  term: any
 
 computed
   mailTemplateTabs: any
   searchType: any
 
 methods
-  getList(): any  [deprecated tag:v6.8.0]
+  getList(): any
   onChangeLanguage(languageId: any): any
   onCreateMailTemplate(): any
 
@@ -44,6 +44,9 @@ blocks
       sw_mail_template_list_smart_bar_header_title
         sw_mail_template_list_smart_bar_header_title_text
     sw_mail_templates_list_search_bar
+
+position-ids
+  sw-mail-template-index  tabs  host=mt-tabs  block=sw_mail_template_list_mt_tabs  [from v6.8.0]
 
 refs
   mailHeaderFooterList  -> sw-mail-header-footer-list  block=sw_mail_template_list_content_card  [until v6.8.0]

@@ -69,7 +69,7 @@ class SystemChecker
      */
     private function runChecks(array $checks): array
     {
-        return array_map(static function (BaseCheck $check) {
+        return array_map(static function (BaseCheck $check): Result {
             try {
                 return $check->run();
             } catch (\Throwable $e) {

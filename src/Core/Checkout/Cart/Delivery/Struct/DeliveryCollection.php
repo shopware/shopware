@@ -5,6 +5,7 @@ namespace Shopware\Core\Checkout\Cart\Delivery\Struct;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Order\IdStruct;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
+use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
 use Shopware\Core\Framework\Log\Package;
@@ -25,7 +26,7 @@ class DeliveryCollection extends Collection
      */
     public function sortDeliveries(): self
     {
-        $this->sort(static function (Delivery $a, Delivery $b) {
+        $this->sort(static function (Delivery $a, Delivery $b): int {
             if ($a->getLocation() !== $b->getLocation()) {
                 return -1;
             }
@@ -71,7 +72,7 @@ class DeliveryCollection extends Collection
     public function getShippingCosts(): PriceCollection
     {
         return new PriceCollection(
-            $this->map(static fn (Delivery $delivery): \Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice => $delivery->getShippingCosts())
+            $this->map(static fn (Delivery $delivery): CalculatedPrice => $delivery->getShippingCosts())
         );
     }
 

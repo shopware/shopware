@@ -39,7 +39,7 @@ class ConfigJsonFieldSerializerTest extends TestCase
 
         $this->definitionRegistry
             ->method('getSerializer')
-            ->willReturnCallback(fn (string $class): \Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\JsonFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\ConfigJsonFieldSerializer => match ($class) {
+            ->willReturnCallback(fn (string $class): JsonFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\ConfigJsonFieldSerializer => match ($class) {
                 JsonFieldSerializer::class => $jsonSerializer,
                 ConfigJsonFieldSerializer::class => $this->serializer,
                 default => throw new \LogicException(\sprintf('Unexpected serializer "%s".', $class)),

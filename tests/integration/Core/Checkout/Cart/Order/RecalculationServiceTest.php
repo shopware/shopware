@@ -54,6 +54,7 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Feature;
@@ -2098,7 +2099,7 @@ class RecalculationServiceTest extends TestCase
         $order['deliveries'] = array_map(static fn (array $delivery): array => [...$delivery, 'id' => $delivery['identifier']], $deliveries);
         $order['primaryOrderDeliveryId'] = $deliveries[0]['identifier'];
 
-        $this->salesChannelContext->getContext()->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderRepository->create([$order], $context));
+        $this->salesChannelContext->getContext()->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderRepository->create([$order], $context));
 
         $orderId = $order['id'];
         static::assertIsString($orderId);

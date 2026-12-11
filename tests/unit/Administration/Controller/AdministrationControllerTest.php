@@ -680,7 +680,7 @@ class AdministrationControllerTest extends TestCase
             $this->ids->create('jp-JP') => 'jp-JP',
         ];
 
-        $languages = \array_map(static function (string $locale, string $languageId) {
+        $languages = \array_map(static function (string $locale, string $languageId): LanguageEntity {
             $localeEntity = new LocaleEntity();
             $localeEntity->setCode($locale);
 

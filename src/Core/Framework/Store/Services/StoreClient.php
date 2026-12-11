@@ -139,7 +139,7 @@ class StoreClient
             ];
         }
 
-        return $this->cache->get(self::EXTENSION_LIST_CACHE, function (ItemInterface $item) use ($extensionList, $context) {
+        return $this->cache->get(self::EXTENSION_LIST_CACHE, function (ItemInterface $item) use ($extensionList, $context): array {
             $item->expiresAfter(self::EXTENSION_LIST_TTL);
 
             return $this->getUpdateListFromStore($extensionList, $context);

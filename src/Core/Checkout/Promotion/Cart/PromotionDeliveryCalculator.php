@@ -212,7 +212,7 @@ class PromotionDeliveryCalculator
 
         // if there are more than one fixed price lineitems in filtered collection
         // we are sorting all by lowest fixed price (lowest price to beginning)
-        $fixedPricesDiscountLineItems->sort(static function (LineItem $discountA, LineItem $discountB) {
+        $fixedPricesDiscountLineItems->sort(static function (LineItem $discountA, LineItem $discountB): int {
             $priceDefA = $discountA->getPriceDefinition();
             $priceDefB = $discountB->getPriceDefinition();
 

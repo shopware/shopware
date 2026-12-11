@@ -101,7 +101,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     {
         static::expectExceptionObject(FeatureException::error('Tried to access deprecated functionality: ' . Feature::deprecatedMethodMessage(ComparatorException::class, ComparatorException::class . '::operatorNotSupported', 'v6.8.0.0')));
 
-        Feature::fake(['v6.8.0.0'], static fn (): \Shopware\Core\Framework\Util\Exception\ComparatorException => ComparatorException::operatorNotSupported('invalid'));
+        Feature::fake(['v6.8.0.0'], static fn (): ComparatorException => ComparatorException::operatorNotSupported('invalid'));
     }
 
     /**

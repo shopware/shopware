@@ -51,7 +51,7 @@ class JsonFieldSerializerTest extends TestCase
 
         $this->definitionRegistry
             ->method('getSerializer')
-            ->willReturnCallback(fn (string $class): \Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\DateFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\DateTimeFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\IntFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\JsonFieldSerializer => match ($class) {
+            ->willReturnCallback(fn (string $class): DateFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\DateTimeFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\IntFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\JsonFieldSerializer => match ($class) {
                 DateFieldSerializer::class => $dateSerializer,
                 DateTimeFieldSerializer::class => $dateTimeSerializer,
                 IntFieldSerializer::class => $intSerializer,

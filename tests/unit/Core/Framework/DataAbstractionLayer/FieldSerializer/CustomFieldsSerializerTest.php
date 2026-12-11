@@ -175,7 +175,7 @@ class CustomFieldsSerializerTest extends TestCase
             'json' => new JsonField('json', 'json'),
         ];
         $attributeService = static::createStub(CustomFieldService::class);
-        $attributeService->method('getCustomField')->willReturnCallback(static fn (string $name): \Shopware\Core\Framework\DataAbstractionLayer\Field\IntField|\Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField|\Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField|\Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField => $fields[$name]);
+        $attributeService->method('getCustomField')->willReturnCallback(static fn (string $name): IntField|\Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField|\Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField|\Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField => $fields[$name]);
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $validator = static::createStub(ValidatorInterface::class);
         $serializers = [
@@ -184,7 +184,7 @@ class CustomFieldsSerializerTest extends TestCase
             DateTimeFieldSerializer::class => new DateTimeFieldSerializer($validator, $registry),
             JsonFieldSerializer::class => new JsonFieldSerializer($validator, $registry),
         ];
-        $registry->method('getSerializer')->willReturnCallback(static fn (string $class): \Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\IntFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\BoolFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\DateTimeFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\JsonFieldSerializer => $serializers[$class]);
+        $registry->method('getSerializer')->willReturnCallback(static fn (string $class): IntFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\BoolFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\DateTimeFieldSerializer|\Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\JsonFieldSerializer => $serializers[$class]);
         $serializer = new CustomFieldsSerializer($registry, $validator, $attributeService);
         $field = $this->customFieldsField();
         $input = ['count' => '12', 'enabled' => 1, 'date' => '2026-01-02T03:04:05+00:00', 'json' => ['fraction' => 1.0, 'null' => null]];

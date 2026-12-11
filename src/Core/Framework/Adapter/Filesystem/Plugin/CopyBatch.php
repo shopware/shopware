@@ -42,7 +42,7 @@ class CopyBatch
         }
 
         // Do not declare closure as static
-        $func = \Closure::bind(fn (): \League\Flysystem\FilesystemAdapter => $filesystem->adapter, $filesystem, $filesystem::class);
+        $func = \Closure::bind(fn (): FilesystemAdapter => $filesystem->adapter, $filesystem, $filesystem::class);
 
         return $func();
     }

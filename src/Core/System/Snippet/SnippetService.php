@@ -546,7 +546,7 @@ class SnippetService
         $mainSet = $snippets[$sort['sortBy']];
         unset($snippets[$sort['sortBy']]);
 
-        uasort($mainSet['snippets'], static function ($a, $b) use ($sort) {
+        uasort($mainSet['snippets'], static function ($a, $b) use ($sort): int {
             $a = mb_strtolower($a['value']);
             $b = mb_strtolower($b['value']);
 

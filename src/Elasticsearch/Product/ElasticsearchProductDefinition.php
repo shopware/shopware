@@ -282,7 +282,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'isCloseout' => (bool) $item['isCloseout'],
                 'shippingFree' => (bool) $item['shippingFree'],
                 'markAsTopseller' => (bool) $item['markAsTopseller'],
-                'visibilities' => array_map(static function (array $visibility) {
+                'visibilities' => array_map(static function (array $visibility): array {
                     return array_merge([
                         '_count' => 1,
                     ], $visibility);
@@ -306,7 +306,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'categoryTree' => ElasticsearchIndexingUtils::parseJson($item, 'categoryTree'),
                 'categoriesRo' => array_values(array_map(static fn (string $categoryId): array => ['id' => $categoryId, '_count' => 1], ElasticsearchIndexingUtils::parseJson($item, 'categoryTree'))),
                 'taxId' => $item['taxId'],
-                'tags' => array_filter(array_map(static function (array $tag) {
+                'tags' => array_filter(array_map(static function (array $tag): ?array {
                     return ($tag['id'] ?? '') === '' ? null : [
                         'id' => $tag['id'],
                         'name' => ElasticsearchIndexingUtils::stripText($tag['name'] ?? ''),
@@ -328,13 +328,13 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                     'name' => ElasticsearchFieldMapper::translated(field: 'deliveryTimeName', items: $translation),
                     '_count' => 1,
                 ],
-                'properties' => array_values(array_map(static function (string $propertyId) use ($groups) {
+                'properties' => array_values(array_map(static function (string $propertyId) use ($groups): array {
                     return array_merge([
                         'id' => $propertyId,
                         '_count' => 1,
                     ], $groups[$propertyId] ?? []);
                 }, ElasticsearchIndexingUtils::parseJson($item, 'propertyIds'))),
-                'options' => array_values(array_map(static function (string $optionId) use ($groups) {
+                'options' => array_values(array_map(static function (string $optionId) use ($groups): array {
                     return array_merge([
                         'id' => $optionId,
                         '_count' => 1,

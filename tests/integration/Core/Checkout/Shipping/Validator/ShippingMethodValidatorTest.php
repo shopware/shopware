@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
@@ -102,7 +103,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        $exception = $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodRepository->delete(
+        $exception = $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->delete(
             [['id' => $this->ids->get('shipping')]],
             $this->context
         ));
@@ -255,7 +256,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        $exception = $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->upsert(
+        $exception = $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->upsert(
             [$this->pricePayload('replacement') + ['shippingMethodId' => $this->ids->get('shipping')]],
             $this->context
         ));
@@ -300,7 +301,7 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: true, priceKeys: ['price']);
         $this->createShippingMethod(active: true, priceKeys: [], key: 'target');
 
-        $exception = $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
+        $exception = $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
             'id' => $this->ids->get('price'),
             'shippingMethodId' => $this->ids->get('target'),
         ]], $this->context));
@@ -318,7 +319,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        $exception = $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
+        $exception = $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
         ]], $this->context));
@@ -334,7 +335,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        static::assertNull($this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
+        static::assertNull($this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
             'prices' => [$this->pricePayload('price')],
@@ -345,7 +346,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        static::assertNull($this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
+        static::assertNull($this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => false,
         ]], $this->context)));
@@ -386,7 +387,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        $exception = $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
+        $exception = $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
             'id' => $this->ids->get('price'),
             'currencyPrice' => null,
         ]], $this->context));
@@ -403,7 +404,7 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: false, priceKeys: []);
         $this->addPriceWithoutCurrencyValues('empty');
 
-        $exception = $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
+        $exception = $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
         ]], $this->context));
@@ -424,7 +425,7 @@ class ShippingMethodValidatorTest extends TestCase
             'taxId' => $this->getValidTaxId(),
         ]], $this->context);
 
-        $exception = $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
+        $exception = $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'taxId' => null,
         ]], $this->context));
@@ -489,7 +490,7 @@ class ShippingMethodValidatorTest extends TestCase
      */
     private function deletePrices(array $priceKeys): ?WriteException
     {
-        return $this->write(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->delete(
+        return $this->write(fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->delete(
             array_map(fn (string $key): array => ['id' => $this->ids->get($key)], $priceKeys),
             $this->context
         ));

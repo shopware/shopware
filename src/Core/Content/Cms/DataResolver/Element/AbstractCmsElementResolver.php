@@ -182,7 +182,7 @@ abstract class AbstractCmsElementResolver implements CmsElementResolverInterface
         // https://regex101.com/r/idIfbk/1
         return preg_replace_callback(
             '/{{\s*(?<property>[\w.\d]+)\s*}}/',
-            function ($matches) use ($resolverContext) {
+            function ($matches) use ($resolverContext): string {
                 try {
                     return $this->resolveEntityValueToString($resolverContext->getEntity(), $matches['property'], $resolverContext);
                 } catch (PropertyNotFoundException|\InvalidArgumentException) {

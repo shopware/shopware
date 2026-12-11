@@ -73,7 +73,7 @@ class CustomerAddressCollection extends EntityCollection
 
     public function sortByDefaultAddress(CustomerEntity $customer): CustomerAddressCollection
     {
-        $this->sort(static function (CustomerAddressEntity $a, CustomerAddressEntity $b) use ($customer) {
+        $this->sort(static function (CustomerAddressEntity $a, CustomerAddressEntity $b) use ($customer): int {
             if ($a->getId() === $customer->getDefaultBillingAddressId() || $a->getId() === $customer->getDefaultShippingAddressId()) {
                 return -1;
             }

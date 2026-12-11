@@ -34,7 +34,7 @@ class ShopSecretInvalidMiddleware implements MiddlewareInterface
             /** @var PromiseInterface $promise */
             $promise = $handler($request, $options);
 
-            return $promise->then(function (ResponseInterface $response) {
+            return $promise->then(function (ResponseInterface $response): ResponseInterface {
                 if ($response->getStatusCode() !== 401) {
                     return $response;
                 }

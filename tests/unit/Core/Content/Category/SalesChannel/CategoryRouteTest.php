@@ -346,7 +346,7 @@ class CategoryRouteTest extends TestCase
             ],
         ]);
 
-        $categoryTranslations = array_map(static function (string $languageCode) {
+        $categoryTranslations = array_map(static function (string $languageCode): CategoryTranslationEntity {
             $translation = new CategoryTranslationEntity();
             $translation->setUniqueIdentifier('category-translation-' . $languageCode);
             $translation->setLanguageId(self::LANGUAGE_IDS[$languageCode]);

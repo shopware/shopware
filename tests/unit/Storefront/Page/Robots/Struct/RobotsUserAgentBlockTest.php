@@ -31,7 +31,7 @@ class RobotsUserAgentBlockTest extends TestCase
         static::assertCount(2, $pathDirectives);
         static::assertContainsOnlyInstancesOf(RobotsDirective::class, $pathDirectives);
 
-        $types = array_map(static fn (RobotsDirective $d): \Shopware\Storefront\Page\Robots\Struct\RobotsDirectiveType => $d->type, $pathDirectives);
+        $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $pathDirectives);
         static::assertContains(RobotsDirectiveType::DISALLOW, $types);
         static::assertContains(RobotsDirectiveType::ALLOW, $types);
     }
@@ -51,7 +51,7 @@ class RobotsUserAgentBlockTest extends TestCase
         static::assertCount(2, $nonPathDirectives);
         static::assertContainsOnlyInstancesOf(RobotsDirective::class, $nonPathDirectives);
 
-        $types = array_map(static fn (RobotsDirective $d): \Shopware\Storefront\Page\Robots\Struct\RobotsDirectiveType => $d->type, $nonPathDirectives);
+        $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $nonPathDirectives);
         static::assertContains(RobotsDirectiveType::CRAWL_DELAY, $types);
         static::assertContains(RobotsDirectiveType::SITEMAP, $types);
     }

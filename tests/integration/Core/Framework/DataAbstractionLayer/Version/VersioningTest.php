@@ -2503,7 +2503,7 @@ class VersioningTest extends TestCase
             ]
         );
 
-        return array_map(static function (array $row) {
+        return array_map(static function (array $row): array {
             $row['entity_id'] = json_decode((string) $row['entity_id'], true, 512, \JSON_THROW_ON_ERROR);
             $row['payload'] = json_decode((string) $row['payload'], true, 512, \JSON_THROW_ON_ERROR);
 
@@ -2532,7 +2532,7 @@ class VersioningTest extends TestCase
             ]
         );
 
-        return array_map(static function (array $row) {
+        return array_map(static function (array $row): array {
             $row['entity_id'] = json_decode((string) $row['entity_id'], true, 512, \JSON_THROW_ON_ERROR);
             $row['payload'] = json_decode((string) $row['payload'], true, 512, \JSON_THROW_ON_ERROR);
 
@@ -2561,7 +2561,7 @@ class VersioningTest extends TestCase
             ]
         );
 
-        return array_map(static function (array $row) {
+        return array_map(static function (array $row): array {
             $row['entity_id'] = json_decode((string) $row['entity_id'], true, 512, \JSON_THROW_ON_ERROR);
             $row['payload'] = json_decode((string) $row['payload'], true, 512, \JSON_THROW_ON_ERROR);
 

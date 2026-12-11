@@ -12,6 +12,7 @@ use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector
 use Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromReturnDirectArrayRector;
+use Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector;
 use Rector\TypeDeclaration\Rector\FuncCall\AddArrowFunctionParamArrayWhereDimFetchRector;
 use Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayMapRector;
 use Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayReduceRector;
@@ -58,14 +59,17 @@ return RectorConfig::configure()
         StrlenZeroToIdenticalEmptyStringRector::class,
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
 
-        // types
+        // return types
         AddArrowFunctionReturnTypeRector::class,
+        ReturnTypeFromReturnDirectArrayRector::class,
+        ReturnNeverTypeRector::class,
+        ClosureReturnTypeRector::class,
+
+        // parameter types
         AddArrowFunctionParamArrayWhereDimFetchRector::class,
         AddClosureParamTypeForArrayMapRector::class,
         AddClosureParamTypeForArrayReduceRector::class,
         AddParamTypeBasedOnPHPUnitDataProviderRector::class,
-        ReturnTypeFromReturnDirectArrayRector::class,
-        ReturnNeverTypeRector::class,
 
         // array docblocks
         AddReturnDocblockForJsonArrayRector::class,

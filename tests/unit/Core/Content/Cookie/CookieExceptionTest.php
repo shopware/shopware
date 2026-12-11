@@ -24,7 +24,7 @@ class CookieExceptionTest extends TestCase
 
     public function testInvalidLegacyCookieGroupProvided(): void
     {
-        $exception = Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieGroupProvided(['isRequired' => true]));
+        $exception = Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieGroupProvided(['isRequired' => true]));
 
         static::assertSame('CONTENT__COOKIE_INVALID_LEGACY_COOKIE_GROUP_PROVIDED', $exception->getErrorCode());
         static::assertSame('Invalid legacy cookie group provided: {"isRequired":true}. The key "snippet_name" is required.', $exception->getMessage());
@@ -33,7 +33,7 @@ class CookieExceptionTest extends TestCase
 
     public function testInvalidLegacyCookieEntryProvided(): void
     {
-        $exception = Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieEntryProvided(['value' => '1']));
+        $exception = Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieEntryProvided(['value' => '1']));
 
         static::assertSame('CONTENT__COOKIE_INVALID_LEGACY_COOKIE_ENTRY_PROVIDED', $exception->getErrorCode());
         static::assertSame('Invalid legacy cookie entry provided: {"value":"1"}. The key "cookie" is required.', $exception->getMessage());
@@ -42,7 +42,7 @@ class CookieExceptionTest extends TestCase
 
     public function testInvalidLegacyCookieGroupWithInvalidEncoding(): void
     {
-        $exception = Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieGroupProvided(['snippet_name' => "\xB1\x31"]));
+        $exception = Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieGroupProvided(['snippet_name' => "\xB1\x31"]));
 
         static::assertSame('Invalid legacy cookie group provided: Could not encode cookie group to JSON. The key "snippet_name" is required.', $exception->getMessage());
         static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
@@ -50,7 +50,7 @@ class CookieExceptionTest extends TestCase
 
     public function testInvalidLegacyCookieEntryWithInvalidEncoding(): void
     {
-        $exception = Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieEntryProvided(['cookie' => "\xB1\x31"]));
+        $exception = Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieEntryProvided(['cookie' => "\xB1\x31"]));
 
         static::assertSame('Invalid legacy cookie entry provided: Could not encode cookie entry to JSON. The key "cookie" is required.', $exception->getMessage());
         static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());

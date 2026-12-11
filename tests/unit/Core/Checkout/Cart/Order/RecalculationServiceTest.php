@@ -149,7 +149,7 @@ class RecalculationServiceTest extends TestCase
         $orderConverter
             ->expects($this->once())
             ->method('convertToCart')
-            ->willReturnCallback(static function (OrderEntity $order, Context $context) use ($cart) {
+            ->willReturnCallback(static function (OrderEntity $order, Context $context) use ($cart): Cart {
                 static::assertSame($order->getTaxStatus(), CartPrice::TAX_STATE_FREE);
                 static::assertSame($context->getTaxState(), CartPrice::TAX_STATE_FREE);
 
@@ -772,7 +772,7 @@ class RecalculationServiceTest extends TestCase
         $orderConverter
             ->expects($this->once())
             ->method('convertToOrder')
-            ->with(static::anything(), static::anything(), static::callback(static function (OrderConversionContext $context) {
+            ->with(static::anything(), static::anything(), static::callback(static function (OrderConversionContext $context): bool {
                 return $context->shouldIncludeDeliveries();
             }))
             ->willReturnCallback(static function (Cart $cart, SalesChannelContext $context, OrderConversionContext $conversionContext): array {

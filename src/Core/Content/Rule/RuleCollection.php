@@ -19,7 +19,7 @@ class RuleCollection extends EntityCollection
     public function filterMatchingRules(Cart $cart, SalesChannelContext $context): self
     {
         return $this->filter(
-            static function (RuleEntity $rule) use ($cart, $context) {
+            static function (RuleEntity $rule) use ($cart, $context): bool {
                 if (!$rule->getPayload() instanceof Rule) {
                     return false;
                 }

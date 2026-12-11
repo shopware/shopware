@@ -63,8 +63,8 @@ class ReverseProxyServiceFactoryTest extends TestCase
     private function createStoreLocator(StoreInterface $defaultStore, StoreInterface $reverseProxyStore): ServiceLocator
     {
         return new ServiceLocator([
-            ReverseProxyServiceFactory::DEFAULT_STORE => static fn (): \Symfony\Component\HttpKernel\HttpCache\StoreInterface => $defaultStore,
-            ReverseProxyServiceFactory::REVERSE_PROXY_STORE => static fn (): \Symfony\Component\HttpKernel\HttpCache\StoreInterface => $reverseProxyStore,
+            ReverseProxyServiceFactory::DEFAULT_STORE => static fn (): StoreInterface => $defaultStore,
+            ReverseProxyServiceFactory::REVERSE_PROXY_STORE => static fn (): StoreInterface => $reverseProxyStore,
         ]);
     }
 
@@ -74,8 +74,8 @@ class ReverseProxyServiceFactoryTest extends TestCase
     private function createGatewayLocator(AbstractReverseProxyGateway $varnish, AbstractReverseProxyGateway $fastly): ServiceLocator
     {
         return new ServiceLocator([
-            ReverseProxyServiceFactory::VARNISH_GATEWAY => static fn (): \Shopware\Core\Framework\Adapter\Cache\ReverseProxy\AbstractReverseProxyGateway => $varnish,
-            ReverseProxyServiceFactory::FASTLY_GATEWAY => static fn (): \Shopware\Core\Framework\Adapter\Cache\ReverseProxy\AbstractReverseProxyGateway => $fastly,
+            ReverseProxyServiceFactory::VARNISH_GATEWAY => static fn (): AbstractReverseProxyGateway => $varnish,
+            ReverseProxyServiceFactory::FASTLY_GATEWAY => static fn (): AbstractReverseProxyGateway => $fastly,
         ]);
     }
 }

@@ -184,7 +184,7 @@ class DeleteNotUsedMediaCommand extends Command
         );
 
         $totalCount = 0;
-        $finished = $this->consumeGeneratorInBatches($mediaBatches, 20, static function ($batchNum, array $medias) use ($io, $cursor, &$totalCount, $input) {
+        $finished = $this->consumeGeneratorInBatches($mediaBatches, 20, static function ($batchNum, array $medias) use ($io, $cursor, &$totalCount, $input): bool {
             if ($batchNum === 0 && $medias === []) {
                 return true;
             }

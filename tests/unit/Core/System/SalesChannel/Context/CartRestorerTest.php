@@ -351,7 +351,7 @@ class CartRestorerTest extends TestCase
         );
 
         $this->cartService->method('getCart')->willReturnCallback(
-            static fn (string $token): \Shopware\Core\Checkout\Cart\Cart => $token === $guestCart->getToken() ? $guestCart : $customerCart
+            static fn (string $token): Cart => $token === $guestCart->getToken() ? $guestCart : $customerCart
         );
         $this->cartService->method('add')->willReturnArgument(0);
 

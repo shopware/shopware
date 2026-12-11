@@ -336,7 +336,7 @@ class ProductFeatureBuilder
         }
 
         $properties = $properties->fmap(
-            static function (PropertyGroupOptionEntity $property) use ($id) {
+            static function (PropertyGroupOptionEntity $property) use ($id): ?array {
                 if ($property->getGroupId() !== $id) {
                     return null;
                 }

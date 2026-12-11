@@ -34,6 +34,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaIdsException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
@@ -303,7 +304,7 @@ class RecalculationService
         $this->deleteOldDiscountDeliveries($orderData, $order, $context);
 
         // change scope to be able to write protected state fields of transactions and deliveries
-        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderRepository->upsert([$orderData], $context));
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderRepository->upsert([$orderData], $context));
     }
 
     /**
@@ -316,7 +317,7 @@ class RecalculationService
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderLineItemRepository->delete(
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderLineItemRepository->delete(
                 \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
@@ -349,7 +350,7 @@ class RecalculationService
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderDeliveryRepository->delete(
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderDeliveryRepository->delete(
                 \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));

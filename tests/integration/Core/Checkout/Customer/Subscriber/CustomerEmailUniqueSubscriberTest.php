@@ -8,6 +8,7 @@ use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
@@ -173,7 +174,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $this->createCustomer($email);
         $customerId = $this->createCustomer(Uuid::randomHex() . '@example.com');
 
-        $this->expectCustomerEmailViolation(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->customerRepository->update([[
+        $this->expectCustomerEmailViolation(fn (): EntityWrittenContainerEvent => $this->customerRepository->update([[
             'id' => $customerId,
             'email' => $email,
         ]], $this->context));
@@ -185,7 +186,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
 
         $email = Uuid::randomHex() . '@example.com';
 
-        $this->expectCustomerEmailViolation(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->customerRepository->create([
+        $this->expectCustomerEmailViolation(fn (): EntityWrittenContainerEvent => $this->customerRepository->create([
             $this->createCustomerPayload($email),
             $this->createCustomerPayload($email),
         ], $this->context));

@@ -117,7 +117,7 @@ class CompiledFieldCollection extends FieldCollection
     public function getBasicFields(): self
     {
         return $this->filter(
-            static function (Field $field) {
+            static function (Field $field): bool {
                 if ($field instanceof AssociationField) {
                     return $field->getAutoload();
                 }

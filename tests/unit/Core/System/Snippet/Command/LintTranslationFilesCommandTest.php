@@ -562,7 +562,7 @@ class LintTranslationFilesCommandTest extends TestCase
     private function createFilesFromList(array $files, string $path): array
     {
         return array_map(
-            fn (string $filename): \Symfony\Component\Finder\SplFileInfo => $this->createMockFile($filename, $path),
+            fn (string $filename): SplFileInfo => $this->createMockFile($filename, $path),
             $files
         );
     }

@@ -278,7 +278,7 @@ class DocumentPersisterTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentGeneratedEvent::class))
-            ->willReturnCallback(function (DocumentGeneratedEvent $event) {
+            ->willReturnCallback(function (DocumentGeneratedEvent $event): DocumentGeneratedEvent {
                 static::assertNotSame('', $event->documentId);
                 static::assertSame($this->generationRequest->orderId, $event->orderId);
                 static::assertSame($this->renderInput->order->getVersionId(), $event->orderVersionId);
@@ -421,7 +421,7 @@ class DocumentPersisterTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentGeneratedEvent::class))
-            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId, $documentRepository, $documentNumber) {
+            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId, $documentRepository, $documentNumber): DocumentGeneratedEvent {
                 static::assertSame($orderId, $event->orderId);
                 static::assertSame($orderVersionId, $event->orderVersionId);
                 static::assertSame($documentRepository->creates[0][0]['id'], $event->documentId);

@@ -3174,7 +3174,7 @@ class EntityReaderTest extends TestCase
         $media = $product->getMedia();
         static::assertNotNull($media);
 
-        static::assertSame($expectedMedia, array_values($media->map(static function (ProductMediaEntity $m) {
+        static::assertSame($expectedMedia, array_values($media->map(static function (ProductMediaEntity $m): ?string {
             $mediaEntity = $m->getMedia();
             static::assertNotNull($mediaEntity);
 

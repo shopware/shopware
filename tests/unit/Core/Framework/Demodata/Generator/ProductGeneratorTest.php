@@ -453,7 +453,7 @@ class ProductGeneratorTest extends TestCase
         $productRepository = new StaticEntityRepository([]);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('getRepository')->willReturnCallback(static fn (string $entity): \Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository => match ($entity) {
+        $registry->method('getRepository')->willReturnCallback(static fn (string $entity): StaticEntityRepository => match ($entity) {
             'tax' => $taxRepository,
             'media' => $mediaRepository,
             default => $productRepository,

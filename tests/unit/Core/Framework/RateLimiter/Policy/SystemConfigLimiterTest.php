@@ -122,7 +122,7 @@ class SystemConfigLimiterTest extends TestCase
             ->expects($this->atLeast(1))
             ->method('save')
             ->willReturnCallback(
-                fn (TimeBackoff $timeBackoff): \Shopware\Core\Framework\RateLimiter\Policy\TimeBackoff => $this->cache[$timeBackoff->getId()] = $timeBackoff
+                fn (TimeBackoff $timeBackoff): TimeBackoff => $this->cache[$timeBackoff->getId()] = $timeBackoff
             );
         $cacheStorage
             ->method('delete')

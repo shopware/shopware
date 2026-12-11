@@ -79,7 +79,7 @@ class RequirementsValidator
      */
     public function resolveActiveDependants(PluginEntity $dependency, array $dependants): array
     {
-        return array_values(array_filter($dependants, function (PluginEntity $dependant) use ($dependency) {
+        return array_values(array_filter($dependants, function (PluginEntity $dependant) use ($dependency): bool {
             if (!$dependant->getActive()) {
                 return false;
             }

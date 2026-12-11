@@ -32,7 +32,7 @@ class CountryStateCollection extends EntityCollection
     {
         Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Use sorting via SQL instead of this method.');
 
-        uasort($this->elements, static function (CountryStateEntity $a, CountryStateEntity $b) {
+        uasort($this->elements, static function (CountryStateEntity $a, CountryStateEntity $b): int {
             $aPosition = $a->getPosition();
             $bPosition = $b->getPosition();
 

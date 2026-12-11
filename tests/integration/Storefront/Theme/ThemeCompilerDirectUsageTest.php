@@ -249,7 +249,7 @@ SCSS;
         $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
             new CompilerConfiguration([
                 'importPaths' => [
-                    function (string $path) use ($vendorPath) {
+                    function (string $path) use ($vendorPath): ?string {
                         if (str_starts_with($path, '~vendor/')) {
                             $relativePath = substr($path, 8); // Remove '~vendor/'
                             $fullPath = $vendorPath . '/' . $relativePath;

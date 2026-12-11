@@ -9,7 +9,8 @@ use Shopware\Core\Framework\Log\Package;
  * reads the prefilled form and submits it with their own GitHub account.
  *
  * Every field of the report is a query parameter named after the field id of the issue form of the repository
- * (see "Feedback tool" in Mcp/Tool/AGENTS.md). A query string has a practical size limit, so the longest
+ * (see "Feedback tool" in Mcp/Tool/AGENTS.md). The link sets no labels: GitHub applies the `labels` query parameter only
+ * for people who may label issues in the repository, so the repository labels reports itself. A query string has a practical size limit, so the longest
  * fields are cut until the link fits; the complete report stays in the tool result.
  *
  * @experimental stableVersion:v6.8.0
@@ -22,8 +23,6 @@ class McpFeedbackIssueLink
     public const REPOSITORY_URL = 'https://github.com/shopware/shopware-mcp-feedback';
 
     public const ISSUE_FORM = 'mcp-feedback.yml';
-
-    public const LABEL_PREFIX = 'feedback:';
 
     /**
      * The longest link that is built. A budget chosen well below the 8 KB request line many servers and
@@ -38,22 +37,22 @@ class McpFeedbackIssueLink
      *
      * @return array{url: string, truncated: bool}
      */
-    public function build(string $title, string $category, array $fields): array
+    public function build(string $title, array $fields): array
     {
         $truncated = false;
 
-        $url = $this->url($title, $category, $fields);
+        $url = $this->url($title, $fields);
 
         while (mb_strlen($url) > self::MAX_URL_LENGTH) {
             $longest = $this->longestField($fields);
 
             if ($longest === null) {
                 // Nothing left to shorten, so the fields are dropped rather than a link that does not open.
-                return ['url' => $this->url($title, $category, []), 'truncated' => true];
+                return ['url' => $this->url($title, []), 'truncated' => true];
             }
 
             $fields[$longest] = $this->shorten($fields[$longest]);
-            $url = $this->url($title, $category, $fields);
+            $url = $this->url($title, $fields);
             $truncated = true;
         }
 
@@ -63,12 +62,11 @@ class McpFeedbackIssueLink
     /**
      * @param array<string, string> $fields
      */
-    private function url(string $title, string $category, array $fields): string
+    private function url(string $title, array $fields): string
     {
         return self::REPOSITORY_URL . '/issues/new?' . http_build_query([
             'template' => self::ISSUE_FORM,
             'title' => $title,
-            'labels' => self::LABEL_PREFIX . $category,
             ...$fields,
         ], '', '&', \PHP_QUERY_RFC3986);
     }

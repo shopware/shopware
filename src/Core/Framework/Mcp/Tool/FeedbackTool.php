@@ -160,7 +160,6 @@ class FeedbackTool extends McpToolResponse
 
         $issue = $this->issueLink->build(
             $this->title($category, $goalText),
-            $category,
             $this->formFields($report),
         );
 

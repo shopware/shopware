@@ -226,6 +226,8 @@ class McpFeedbackScrubberTest extends TestCase
         yield 'literal inside a URL' => ['Opened https://shop.example/jane-doe/orders failed', ['jane-doe'], 'Opened [url] failed'];
         yield 'literal inside a long token' => ['Key ab12cd34janedoe56ef78gh90 rejected', ['janedoe'], 'Key [token] rejected'];
         yield 'literal that is only a placeholder once scrubbed leaves other matches of that rule alone' => ['Mail alice@example.com and bob@example.com', ['alice@example.com'], 'Mail [redacted] and [email]'];
+        yield 'shop host whose last label a rule matches on its own' => ['Price set on acme-store.localhost failed', ['acme-store.localhost'], 'Price set on [redacted] failed'];
+        yield 'subdomain of a shop host whose last label a rule matches on its own' => ['Opened music.acme-store.localhost failed', ['acme-store.localhost'], 'Opened music.[redacted] failed'];
     }
 
     public function testIgnoresLiteralsShorterThanThreeCharacters(): void

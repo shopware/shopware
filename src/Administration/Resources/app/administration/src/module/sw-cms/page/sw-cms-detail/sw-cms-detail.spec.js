@@ -426,6 +426,45 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         expect(wrapper.vm.validationWarnings).toHaveLength(2);
     });
 
+    /**
+     * Saving an incomplete product page layout opened the missing-elements modal
+     * without naming the missing slots.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23981
+     */
+    it('should name the missing product page elements in the modal', async () => {
+        localStorage.removeItem('cmsMissingElementDontRemind');
+        global.activeAclRoles = ['cms.editor'];
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const page = (slots) => ({
+            type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
+            name: 'Product page',
+            sections: [{ blocks: [{ slots }], visibility: [{ mobile: true, tablet: true, desktop: true }] }],
+        });
+        const save = async (slots) => {
+            await wrapper.setData({ isLoading: false, page: page(slots) });
+            await wrapper.find('.sw-cms-detail__save-action').trigger('click');
+        };
+        const missing = () => {
+            return wrapper.findComponent('sw-cms-missing-element-modal-stub').attributes('missing-elements') ?? '';
+        };
+
+        await save([{ type: 'buy-box' }]);
+        expect(missing()).toBe('productDescriptionReviews,crossSelling');
+
+        await save([{ type: 'buy-box' }]);
+        expect(missing()).toBe('productDescriptionReviews,crossSelling');
+
+        await save([
+            { type: 'buy-box' },
+            { type: 'product-description-reviews' },
+            { type: 'cross-selling' },
+        ]);
+        expect(missing()).toBe('');
+    });
+
     it('should not show layout assignment when saving', async () => {
         global.activeAclRoles = ['cms.editor'];
 

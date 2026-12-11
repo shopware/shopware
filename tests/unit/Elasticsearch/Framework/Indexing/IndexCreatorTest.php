@@ -218,6 +218,47 @@ class IndexCreatorTest extends TestCase
         $index->createIndex($definition, 'foo', 'bla', Context::createDefaultContext());
     }
 
+    public function testCreateIndexDeletesAnExistingIndexFirst(): void
+    {
+        $calls = [];
+        $indices = static::createStub(IndicesNamespace::class);
+        $indices->method('exists')->willReturnCallback(static function (array $params) use (&$calls): bool {
+            $calls[] = ['exists', $params];
+
+            return true;
+        });
+        $indices->method('delete')->willReturnCallback(static function (array $params) use (&$calls): array {
+            $calls[] = ['delete', $params];
+
+            return [];
+        });
+        $indices->method('create')->willReturnCallback(static function (array $params) use (&$calls): array {
+            $calls[] = ['create', $params['index']];
+
+            return [];
+        });
+        $indices->method('existsAlias')->willReturn(true);
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $index = new IndexCreator(
+            $client,
+            [],
+            static::createStub(IndexMappingProvider::class),
+            new EventDispatcher(),
+            static::createStub(ElasticsearchHelper::class)
+        );
+
+        $index->createIndex(static::createStub(ElasticsearchProductDefinition::class), 'foo', 'bla', Context::createDefaultContext());
+
+        static::assertSame([
+            ['exists', ['index' => 'foo']],
+            ['delete', ['index' => 'foo']],
+            ['create', 'foo'],
+        ], $calls);
+    }
+
     public function testAliasExists(): void
     {
         $client = static::createStub(Client::class);

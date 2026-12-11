@@ -601,7 +601,7 @@ class ApiController extends AbstractController
 
             // get inverse association to filter to parent value
             $reverse = $definition->getFields()->firstWhere(
-                static function (Field $field) use ($parentDefinition, $association) {
+                static function (Field $field) use ($parentDefinition, $association): bool {
                     return $field instanceof OneToManyAssociationField
                         && $parentDefinition === $field->getReferenceDefinition()
                         && $association->getStorageName() === $field->getReferenceField();
@@ -627,7 +627,7 @@ class ApiController extends AbstractController
 
             // get inverse association to filter to parent value
             $reverse = $definition->getFields()->firstWhere(
-                static function (Field $field) use ($parentDefinition, $association) {
+                static function (Field $field) use ($parentDefinition, $association): bool {
                     return $field instanceof OneToOneAssociationField
                         && $parentDefinition === $field->getReferenceDefinition()
                         && $association->getStorageName() === $field->getReferenceField();
@@ -821,6 +821,10 @@ class ApiController extends AbstractController
             $id = $payload['id'];
         }
 
+        $criteria = new Criteria([$id]);
+        // Criteria construction would fail, if $id would be null
+        \assert($id !== null);
+
         $payload = [
             'id' => $parent['value'],
             $manyToManyAssociation->getPropertyName() => [
@@ -832,7 +836,6 @@ class ApiController extends AbstractController
         $repository->update([$payload], $context);
 
         $repository = $this->definitionRegistry->getRepository($reference->getEntityName());
-        $criteria = new Criteria([$id]);
 
         $entities = $repository->search($criteria, $context);
         $entity = $entities->getEntities()->first();

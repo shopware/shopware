@@ -651,7 +651,7 @@ class CriteriaParser
      */
     private function prepareTermsQueryWithNullSupport(string $fieldName, array $values): BuilderInterface
     {
-        $nonNullValues = array_values(array_filter($values, static fn ($value) => $value !== null));
+        $nonNullValues = array_values(array_filter($values, static fn (?string $value): bool => $value !== null));
         $hasNull = \count($nonNullValues) !== \count($values);
 
         if (!$hasNull) {

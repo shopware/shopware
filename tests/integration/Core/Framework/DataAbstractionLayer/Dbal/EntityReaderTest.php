@@ -145,7 +145,7 @@ class EntityReaderTest extends TestCase
         static::assertInstanceOf(EntityCollection::class, $translations);
         static::assertCount(2, $translations);
         $deDeTranslation = $translations
-            ->filter(fn (Entity $entity) => $entity->get('languageId') === $this->getDeDeLanguageId())
+            ->filter(fn (Entity $entity): bool => $entity->get('languageId') === $this->getDeDeLanguageId())
             ->first();
         static::assertSame('Deutscher Name', $deDeTranslation?->get('name'));
     }

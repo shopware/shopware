@@ -3,6 +3,7 @@
 namespace Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\Tests;
 
 use PhpParser\Node;
+use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\New_;
@@ -117,7 +118,7 @@ class StaticEntityRepositoryVarAnnotationRule implements Rule
         }
 
         $types = $searches instanceof Array_
-            ? array_map(static fn ($item) => $scope->getType($item->value), array_filter($searches->items))
+            ? array_map(static fn (ArrayItem $item): Type => $scope->getType($item->value), array_filter($searches->items))
             : [$scope->getType($searches)->getIterableValueType()];
 
         foreach ($types as $type) {

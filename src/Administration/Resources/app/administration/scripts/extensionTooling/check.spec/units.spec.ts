@@ -13,6 +13,7 @@ import {
     parseTypeScriptFindings,
 } from '../check-parsing';
 import { createLimiter, runPool } from '../check-pipeline';
+import { runCommand } from '../probe-command';
 import { appendFixHint, buildEslintArguments, computeExitCode, recordProjectBaseline } from '../check-run';
 import { relativizeToolOutput } from '../shared';
 import { buildVueTscArguments } from '../check-typescript-program';
@@ -58,6 +59,48 @@ describe('scripts/extensionTooling/check units', () => {
             8,
         ]);
         expect(maxRunning).toBeLessThanOrEqual(3);
+    });
+
+    /** @characterization */
+    it('starts no further job after a rejection and lets running jobs finish before it rejects', async () => {
+        const started: number[] = [];
+        const finished: number[] = [];
+        const jobs = [
+            20,
+            5,
+            5,
+            5,
+        ].map((duration, jobIndex) => async () => {
+            started.push(jobIndex);
+            await new Promise((resolve) => {
+                setTimeout(resolve, duration);
+            });
+
+            if (jobIndex === 1) {
+                throw new Error('job 1 failed');
+            }
+
+            finished.push(jobIndex);
+
+            return jobIndex;
+        });
+
+        await expect(runPool(jobs, 2)).rejects.toThrow('job 1 failed');
+
+        expect(started).toEqual([
+            0,
+            1,
+        ]);
+        expect(finished).toEqual([0]);
+    });
+
+    /** @characterization */
+    it('tells a process that exited from one that was killed', async () => {
+        const exited = await runCommand(process.execPath, ['-e', 'process.exit(1)'], projectRoot);
+        const killed = await runCommand(process.execPath, ['-e', "process.kill(process.pid, 'SIGKILL')"], projectRoot);
+
+        expect(exited).toMatchObject({ status: 1, exited: true });
+        expect(killed).toMatchObject({ status: 1, exited: false });
     });
 
     it('bounds concurrent limited jobs and releases slots when a job rejects', async () => {

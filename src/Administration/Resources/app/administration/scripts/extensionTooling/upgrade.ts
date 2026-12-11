@@ -31,6 +31,8 @@ import {
     toPosix,
 } from './shared';
 import type { BundleConfig, ExtensionToolingProject } from './shared';
+import { defaultWorkerCount, runPool } from './check-pipeline';
+import { runCommand } from './probe-command';
 import { CliUsageError, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
 import { CODEMODS, CodemodSelectionError, availableTargets, selectCodemods } from './upgrade-codemods';
@@ -80,6 +82,8 @@ export interface UpgradeExtensionsOptions {
     write?: boolean;
     /** Write even when git cannot protect the extension. */
     skipGitCheck?: boolean;
+    /** Extensions upgraded at the same time. */
+    maxWorkers?: number;
 }
 
 export interface UpgradeExtensionsResult {
@@ -152,6 +156,25 @@ function writeCodemodConfig(administrationRoot: string, codemods: EslintCodemod[
     return configPath;
 }
 
+/** One config per distinct codemod list, shared by every extension of a run and removed by `dispose`. */
+function createCodemodConfigs(administrationRoot: string): { configFor: CodemodConfigProvider; dispose: () => void } {
+    const configs = new Map<string, string>();
+
+    return {
+        configFor: (codemods) => {
+            const key = codemods.map((codemod) => codemod.id).join(',');
+            const configPath = configs.get(key) ?? writeCodemodConfig(administrationRoot, codemods);
+
+            configs.set(key, configPath);
+
+            return configPath;
+        },
+        dispose: () => {
+            configs.forEach((configPath) => fs.rmSync(path.dirname(configPath), { recursive: true, force: true }));
+        },
+    };
+}
+
 const VITE_CONFIG_NAMES = [
     'js',
     'mjs',
@@ -170,20 +193,20 @@ function viteConfigFiles(sourceDirectories: string[]): string[] {
     );
 }
 
-function runEslint(options: {
+async function runEslint(options: {
     administrationRoot: string;
     configPath: string;
     extensionRoot: string;
     sourceDirectories: string[];
     fix: boolean;
-}): EslintFileResult[] | { error: string } {
+}): Promise<EslintFileResult[] | { error: string }> {
     const eslintPath = path.join(options.administrationRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
 
     if (!fs.existsSync(eslintPath)) {
         return { error: `ESLint is not installed in the Administration (${eslintPath}). Run "npm ci" there first.` };
     }
 
-    const run = spawnSync(
+    const run = await runCommand(
         process.execPath,
         [
             eslintPath,
@@ -199,12 +222,13 @@ function runEslint(options: {
                 (entry) => path.relative(options.extensionRoot, entry) || '.',
             ),
         ],
-        { cwd: options.extensionRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
+        options.extensionRoot,
+        { timeoutMs: 0, maxBuffer: 256 * 1024 * 1024 },
     );
 
-    // ESLint exits 1 when it reports problems; only 2 (or a signal) means the run itself failed.
-    if (run.status !== 0 && run.status !== 1) {
-        return { error: `ESLint failed: ${(run.stderr || run.stdout || String(run.error ?? '')).trim()}` };
+    // ESLint exits 1 when it reports problems; any other exit or an abort means the run itself failed.
+    if (!run.exited || (run.status !== 0 && run.status !== 1)) {
+        return { error: `ESLint failed: ${(run.stderr || run.stdout || run.output).trim()}` };
     }
 
     try {
@@ -226,7 +250,11 @@ interface CodemodRunContext {
     extensionRoot: string;
     sourceDirectories: string[];
     write: boolean;
+    configFor: CodemodConfigProvider;
 }
+
+/** The path of the ESLint config that enables exactly these codemods. */
+type CodemodConfigProvider = (codemods: EslintCodemod[]) => string;
 
 interface CodemodRunResult {
     tallies: Map<string, CodemodTally>;
@@ -242,10 +270,10 @@ function emptyRunResult(codemods: Codemod[]): CodemodRunResult {
     };
 }
 
-function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]): CodemodRunResult {
+async function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]): Promise<CodemodRunResult> {
     const result = emptyRunResult(codemods);
+    const configPath = context.configFor(codemods);
     const codemodByRule = new Map(codemods.map((codemod) => [codemod.rule, codemod]));
-    const configPath = writeCodemodConfig(context.administrationRoot, codemods);
     const relativeFile = (filePath: string) => toPosix(path.relative(context.extensionRoot, filePath));
     const tallyOf = (message: EslintMessage) => {
         const codemod = message.ruleId ? codemodByRule.get(message.ruleId) : undefined;
@@ -266,55 +294,51 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
         errors: [error],
     });
 
-    try {
-        const preview = lint(false);
+    const preview = await lint(false);
 
-        if ('error' in preview) {
-            return failed(preview.error);
-        }
-
-        for (const file of preview) {
-            for (const message of file.messages) {
-                if (message.fatal) {
-                    result.warnings.push(`Could not parse ${relativeFile(file.filePath)}: ${message.message}`);
-                }
-
-                const tally = tallyOf(message);
-
-                if (tally && message.fix) {
-                    tally.changes += 1;
-                    tally.files.add(relativeFile(file.filePath));
-                }
-            }
-        }
-
-        const hasChanges = [...result.tallies.values()].some((tally) => tally.changes > 0);
-        // What is left after fixing is exactly what needs a human.
-        const remaining = context.write && hasChanges ? lint(true) : preview;
-
-        if ('error' in remaining) {
-            return failed(remaining.error);
-        }
-
-        for (const file of remaining) {
-            for (const message of file.messages) {
-                const tally = tallyOf(message);
-
-                if (tally && !message.fix) {
-                    tally.manual.push({
-                        file: relativeFile(file.filePath),
-                        line: message.line,
-                        column: message.column,
-                        message: message.message,
-                    });
-                }
-            }
-        }
-
-        return result;
-    } finally {
-        fs.rmSync(path.dirname(configPath), { recursive: true, force: true });
+    if ('error' in preview) {
+        return failed(preview.error);
     }
+
+    for (const file of preview) {
+        for (const message of file.messages) {
+            if (message.fatal) {
+                result.warnings.push(`Could not parse ${relativeFile(file.filePath)}: ${message.message}`);
+            }
+
+            const tally = tallyOf(message);
+
+            if (tally && message.fix) {
+                tally.changes += 1;
+                tally.files.add(relativeFile(file.filePath));
+            }
+        }
+    }
+
+    const hasChanges = [...result.tallies.values()].some((tally) => tally.changes > 0);
+    // What is left after fixing is exactly what needs a human.
+    const remaining = context.write && hasChanges ? await lint(true) : preview;
+
+    if ('error' in remaining) {
+        return failed(remaining.error);
+    }
+
+    for (const file of remaining) {
+        for (const message of file.messages) {
+            const tally = tallyOf(message);
+
+            if (tally && !message.fix) {
+                tally.manual.push({
+                    file: relativeFile(file.filePath),
+                    line: message.line,
+                    column: message.column,
+                    message: message.message,
+                });
+            }
+        }
+    }
+
+    return result;
 }
 
 async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigrationCodemod): Promise<CodemodRunResult> {
@@ -357,7 +381,7 @@ async function runCodemods(context: CodemodRunContext, codemods: Codemod[]): Pro
     const results: CodemodRunResult[] = [];
 
     if (eslint.length > 0) {
-        results.push(runEslintCodemods(context, eslint));
+        results.push(await runEslintCodemods(context, eslint));
     }
 
     if (sfc) {
@@ -381,7 +405,14 @@ function emptyUpgrade(project: ExtensionToolingProject, skipped?: string): Exten
 
 async function upgradeExtension(
     project: ExtensionToolingProject,
-    options: { projectRoot: string; administrationRoot: string; codemods: Codemod[]; optIns: string[]; write: boolean },
+    options: {
+        projectRoot: string;
+        administrationRoot: string;
+        codemods: Codemod[];
+        optIns: string[];
+        write: boolean;
+        configFor: CodemodConfigProvider;
+    },
 ): Promise<ExtensionUpgrade> {
     const upgrade = emptyUpgrade(project);
     const codemods = options.codemods.filter(
@@ -395,6 +426,7 @@ async function upgradeExtension(
         administrationRoot: options.administrationRoot,
         extensionRoot: path.join(options.projectRoot, project.basePath),
         sourceDirectories: project.targets.map((target) => path.join(options.projectRoot, target.sourcePath)),
+        configFor: options.configFor,
     };
     const tallies = new Map<string, CodemodTally>();
 
@@ -519,10 +551,20 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
         }
     }
 
-    for (const project of runnable) {
+    const { configFor, dispose } = createCodemodConfigs(administrationRoot);
+
+    try {
         result.extensions.push(
-            await upgradeExtension(project, { projectRoot, administrationRoot, codemods, optIns, write }),
+            ...(await runPool(
+                runnable.map(
+                    (project) => () =>
+                        upgradeExtension(project, { projectRoot, administrationRoot, codemods, optIns, write, configFor }),
+                ),
+                options.maxWorkers ?? defaultWorkerCount(),
+            )),
         );
+    } finally {
+        dispose();
     }
 
     result.exitCode = result.extensions.some((extension) => extension.errors.length > 0) ? 1 : 0;

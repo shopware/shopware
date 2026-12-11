@@ -1,0 +1,7 @@
+.sw-settings-listing-visibility-detail__visibility {
+    cursor: pointer;
+
+    &:has(:disabled) {
+        cursor: not-allowed;
+    }
+}

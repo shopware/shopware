@@ -20,6 +20,14 @@
         height: 30px;
     }
 
+    &__base-currency {
+        cursor: pointer;
+
+        &:has(:disabled) {
+            cursor: not-allowed;
+        }
+    }
+
     &__grid {
         .sw-data-grid__cell--actions .sw-country-currency-hamburger-menu__button.mt-button:not(:last-child) {
             margin-right: 0;
@@ -33,16 +41,6 @@
         /* stylelint-disable-next-line max-line-length */
         &.sw-data-grid.sw-data-grid--plain-appearance .sw-data-grid__body .sw-data-grid__row:last-child .sw-data-grid__cell {
             border-bottom: 1px solid var(--color-border-secondary-default);
-        }
-
-        .sw-data-grid__row .sw-data-grid__cell {
-            .sw-field--radio .group-bordered {
-                margin-bottom: 0;
-            }
-        }
-
-        &.sw-data-grid .sw-data-grid__cell-content .sw-field--radio {
-            margin: 0 auto;
         }
 
         &.sw-data-grid .sw-data-grid__cell--sortable:hover {

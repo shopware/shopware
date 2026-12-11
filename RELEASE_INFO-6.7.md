@@ -797,6 +797,7 @@ The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can n
 
 These Administration screens render the Meteor radio group instead of `sw-radio-field`:
 the duplicate media modal, the update wizard, the mailer settings and the mailer step of the first run wizard, the promotion discount selection, the search behaviour settings, the product feature set modal, the variant delivery listing, the tax calculation and hreflang settings of sales channels, and the tax display and price basis of customer groups.
+The radio buttons in the rows of the default address columns of customers, the sales channel visibility of products and of the listing settings, and the base currency of currency dependent values use `mt-radio-group-indicator`.
 The Twig blocks around these fields keep their names.
 If your extension overrides one of these blocks or styles the `sw-field__radio-*` classes on these screens, check it against the new markup.
 

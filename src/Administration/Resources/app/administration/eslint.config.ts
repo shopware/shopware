@@ -597,6 +597,7 @@ export default [
                     'warn',
                 ]),
             ),
+            'vuejs-accessibility/label-has-for': ['warn', { controlComponents: ['mt-radio-group-indicator'] }],
             'no-warning-comments': [
                 'error',
                 { location: 'anywhere' },

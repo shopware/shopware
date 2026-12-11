@@ -10,7 +10,7 @@
     {% set usesMeasurementUnit = isLength or isWeight %}
 
     {% if label == 'releaseDate' %}
-        {{ value|sw_sanitize|date('Y-m-d') }}
+        {{ value|sw_sanitize|format_date('short', locale=app.request.locale) }}
     {% elseif usesMeasurementUnit %}
         {% set fromUnit = isWeight ? 'kg' : 'mm' %}
         {{ value|sw_sanitize|sw_convert_unit(fromUnit) }}

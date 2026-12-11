@@ -38,4 +38,10 @@ blocks
   sw_flow_index_modal_content_custom  [private]
   sw_flow_index_smart_bar_actions_extension  [private]
   sw_flow_tabs_header_extension  [until v6.8.0] [private]
+
+position-ids
+  sw-flow-listing  tabs  host=sw-tabs>mt-tabs  block=(root)  [until v6.8.0] [public]
+  sw-flow-listing  tabs  host=sw-tabs>sw-tabs-deprecated  block=(root)  [until v6.8.0] [public]
+  sw-flow-listing  tabs  host=mt-tabs  block=(root)  [from v6.8.0] [public]
+  sw-flow-upload-flow-button  teaserPopover  host=sw-extension-teaser-popover  block=sw_flow_index_smart_bar_actions_extension  [public]
 ```

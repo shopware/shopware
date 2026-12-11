@@ -1,0 +1,204 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Product Export",
+    "version": "v1"
+  },
+  "paths": {
+    "/_action/product-export/validate": {
+      "post": {
+        "tags": [
+          "Product Export"
+        ],
+        "summary": "Validate a product export",
+        "description": "Renders the product export and checks for template and provider validation errors. Requires the `product_export:update` privilege.",
+        "operationId": "validateProductExport",
+        "requestBody": {
+          "required": true,
+          "description": "Send all required fields. The controller reads the request values directly; missing or incorrectly typed values can result in HTTP 500.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "productStreamId",
+                  "includeVariants",
+                  "encoding",
+                  "fileFormat",
+                  "fileName",
+                  "accessKey",
+                  "salesChannelId",
+                  "salesChannelDomainId",
+                  "currencyId"
+                ],
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "headerTemplate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "bodyTemplate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "footerTemplate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "productStreamId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "includeVariants": {
+                    "type": "boolean"
+                  },
+                  "encoding": {
+                    "type": "string"
+                  },
+                  "fileFormat": {
+                    "type": "string"
+                  },
+                  "fileName": {
+                    "type": "string"
+                  },
+                  "accessKey": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "feedLabel": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "salesChannelId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "salesChannelDomainId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "currencyId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rendered export failed validation. Returned while the 6.8 feature flag is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductExportValidationResult"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Validation completed without errors."
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The template cannot be rendered."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The product stream contains no products for export."
+          },
+          "422": {
+            "description": "The rendered export failed validation. Returned when the 6.8 feature flag is active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductExportValidationResult"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The sales channel or domain could not be resolved, or a required request field was missing or had an invalid type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProductExportValidationResult": {
+        "type": "object",
+        "required": [
+          "content",
+          "errors"
+        ],
+        "properties": {
+          "content": {
+            "description": "Rendered export content as UTF-8.",
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "message",
+                "line",
+                "column"
+              ],
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "column": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

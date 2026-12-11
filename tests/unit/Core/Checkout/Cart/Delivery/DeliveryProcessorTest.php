@@ -198,8 +198,11 @@ class DeliveryProcessorTest extends TestCase
         $processor = new DeliveryProcessor($builder, $calculator, static::createStub(EntityRepository::class), $matcher);
         $processor->process(new CartDataCollection(), $original, $toCalculate, static::createStub(SalesChannelContext::class), $behavior);
 
-        static::assertSame($delivery, $toCalculate->getDeliveries()->first());
-        static::assertNull($delivery->getRuleIds());
+        $calculatedDelivery = $toCalculate->getDeliveries()->first();
+        static::assertInstanceOf(Delivery::class, $calculatedDelivery);
+        static::assertNotSame($delivery, $calculatedDelivery);
+        static::assertNull($calculatedDelivery->getRuleIds());
+        static::assertSame($delivery, $original->getDeliveries()->first());
     }
 
     public function testManualShippingCostsOnlyApplyToThePrimaryDeliveryOnRecalculation(): void
@@ -232,8 +235,12 @@ class DeliveryProcessorTest extends TestCase
         );
         $processor->process(new CartDataCollection(), $original, $toCalculate, $context, $behavior);
 
-        static::assertCount(2, $toCalculate->getDeliveries());
-        static::assertSame(7.0, $primaryDelivery->getShippingCosts()->getTotalPrice());
+        $calculatedDeliveries = $toCalculate->getDeliveries();
+        static::assertCount(2, $calculatedDeliveries);
+        static::assertSame(7.0, $calculatedDeliveries->first()?->getShippingCosts()->getTotalPrice());
+        static::assertSame(4.99, $calculatedDeliveries->last()?->getShippingCosts()->getTotalPrice());
+
+        static::assertSame(0.0, $primaryDelivery->getShippingCosts()->getTotalPrice());
         static::assertSame(4.99, $secondDelivery->getShippingCosts()->getTotalPrice());
     }
 

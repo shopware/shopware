@@ -319,6 +319,7 @@ valid-functions = [
     "sw_block",
     "sw_source",
     "sw_include",
+    "sw_has_cms_template",
     "config",
     "theme_config",
     "theme_scripts",

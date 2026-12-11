@@ -853,6 +853,25 @@ To change how the state is fetched, for example to send credentials, override th
 
 The option is experimental and becomes stable with 6.8.0.
 
+### CMS sections and form elements without a template no longer break the page in production
+
+A CMS section, or the element of a form block, whose type has no Storefront template, for example because the plugin that adds it was deactivated, no longer breaks the whole content page with `Unable to load template`.
+With `APP_ENV=prod`, the Storefront skips it, renders the rest of the page and logs an error with the new error code `STOREFRONT__CMS_TEMPLATE_NOT_FOUND`.
+In `dev` and `test` it still throws, so a broken template reference stays visible during development.
+
+To keep failing in production as well, set `LOGGER_ENFORCE_THROW_EXCEPTION=1` (`shopware.logger.enforce_throw_exception`).
+To lower the log level, add the code to `shopware.logger.error_code_log_levels`:
+
+```yaml
+shopware:
+    logger:
+        error_code_log_levels:
+            STOREFRONT__CMS_TEMPLATE_NOT_FOUND: notice
+```
+
+The two includes use the new Twig function `sw_has_cms_template()`, which does the check.
+A general approach for missing Storefront includes is proposed in [ADR #17806](https://github.com/shopware/shopware/pull/17806).
+
 # 6.7.17.0
 
 ## Critical Fixes

@@ -4,7 +4,10 @@
 
     <div class="col-12" data-cms-element-id="{{ element.id }}">
         {% block block_form_inner %}
-            {% sw_include '@Storefront/storefront/element/cms-element-' ~ element.type ~ '.html.twig' %}
+            {% set elementTemplate = '@Storefront/storefront/element/cms-element-' ~ element.type ~ '.html.twig' %}
+            {% if sw_has_cms_template(elementTemplate) %}
+                {% sw_include elementTemplate %}
+            {% endif %}
         {% endblock %}
     </div>
 {% endblock %}

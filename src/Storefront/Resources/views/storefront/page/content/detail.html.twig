@@ -57,7 +57,10 @@
                         {% endif %}
                     {% endblock %}
 
-                    {% sw_include '@Storefront/storefront/section/cms-section-' ~ section.type ~ '.html.twig' %}
+                    {% set sectionTemplate = '@Storefront/storefront/section/cms-section-' ~ section.type ~ '.html.twig' %}
+                    {% if sw_has_cms_template(sectionTemplate) %}
+                        {% sw_include sectionTemplate %}
+                    {% endif %}
                 </div>
             {% endblock %}
         {% endfor %}

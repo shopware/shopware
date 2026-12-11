@@ -23,6 +23,7 @@ class StorefrontFrameworkException extends HttpException
     public const INVALID_ARGUMENT = 'STOREFRONT__INVALID_ARGUMENT';
     public const SALES_CHANNEL_MAPPING_EXCEPTION = 'FRAMEWORK__INVALID_SALES_CHANNEL_MAPPING';
     public const MEDIA_VALIDATOR_MISSING = 'STOREFRONT__MEDIA_VALIDATOR_MISSING';
+    public const CMS_TEMPLATE_NOT_FOUND = 'STOREFRONT__CMS_TEMPLATE_NOT_FOUND';
 
     public static function appTemplateFileNotReadable(string $path): self
     {
@@ -74,6 +75,17 @@ class StorefrontFrameworkException extends HttpException
     public static function salesChannelMappingException(string $url): self
     {
         return new SalesChannelMappingException($url);
+    }
+
+    public static function cmsTemplateNotFound(string $template, \Throwable $previous): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::CMS_TEMPLATE_NOT_FOUND,
+            'The CMS template "{{ template }}" was not found.',
+            ['template' => $template],
+            $previous,
+        );
     }
 
     #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]

@@ -35,7 +35,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\ScriptDefinition;
 use Shopware\Core\Framework\Webhook\WebhookDefinition;
@@ -111,13 +110,13 @@ class AppDefinition extends EntityDefinition
             (new BoolField('allow_disable', 'allowDisable'))->addFlags(new Required())->setDescription('When boolean value is `true`, then the users have the option to deactivate specific aspects of the app.'),
             (new StringField('base_app_url', 'baseAppUrl', 1024))->setDescription('Root URL for an app.'),
             (new ListField('allowed_hosts', 'allowedHosts', StringField::class))->setDescription('Indicates the allowed or permitted hosts that the application can communicate with or accept requests from.'),
-            (new IntField('template_load_priority', 'templateLoadPriority'))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : []))->setDescription('A numerical value to prioritize one of the templates from the list.'),
+            (new IntField('template_load_priority', 'templateLoadPriority'))->addFlags(new Required())->setDescription('A numerical value to prioritize one of the templates from the list.'),
             new StringField('checkout_gateway_url', 'checkoutGatewayUrl'),
             new StringField('context_gateway_url', 'contextGatewayUrl'),
             new StringField('in_app_purchases_gateway_url', 'inAppPurchasesGatewayUrl'),
-            (new StringField('source_type', 'sourceType', 20))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : [])),
+            (new StringField('source_type', 'sourceType', 20))->addFlags(new Required()),
             new JsonField('source_config', 'sourceConfig'),
-            (new BoolField('self_managed', 'selfManaged'))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : [])),
+            (new BoolField('self_managed', 'selfManaged'))->addFlags(new Required()),
             (new ListField('requested_privileges', 'requestedPrivileges', StringField::class))->addFlags(new Required()),
 
             (new TranslationsAssociationField(AppTranslationDefinition::class, 'app_id'))->addFlags(new Required(), new CascadeDelete()),

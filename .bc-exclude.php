@@ -231,7 +231,6 @@ return [
             ['default', 'NULL', var_export([], true), ['modules', 'cookies']],
             ['default', 'NULL', '0', ['templateLoadPriority']],
             ['property', 'array', null, ['modules', 'cookies']],
-            ['property', 'int', null, ['templateLoadPriority']],
         ]),
         $entityExclusions('Shopware\Core\Framework\Plugin\PluginEntity', [
             ['default', 'NULL', 'false', ['active', 'managedByComposer']],

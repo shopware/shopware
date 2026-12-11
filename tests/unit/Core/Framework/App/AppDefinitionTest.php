@@ -10,7 +10,6 @@ use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -37,7 +36,7 @@ class AppDefinitionTest extends TestCase
         static::assertNotNull($this->createDefinition()->getFields()->get('id'));
     }
 
-    public function testAppSettingsAreRequiredIn68(): void
+    public function testAppSettingsAreRequired(): void
     {
         $fields = $this->createDefinition()->getFields();
 
@@ -46,14 +45,13 @@ class AppDefinitionTest extends TestCase
         static::assertTrue($fields->get('templateLoadPriority')?->is(Required::class));
     }
 
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testAppSettingsAreOptionalBefore68(): void
+    public function testRequiredAppSettingsHaveDefaults(): void
     {
-        $fields = $this->createDefinition()->getFields();
+        $defaults = $this->createDefinition()->getDefaults();
 
-        static::assertFalse($fields->get('sourceType')?->is(Required::class));
-        static::assertFalse($fields->get('selfManaged')?->is(Required::class));
-        static::assertFalse($fields->get('templateLoadPriority')?->is(Required::class));
+        static::assertSame('local', $defaults['sourceType']);
+        static::assertFalse($defaults['selfManaged']);
+        static::assertSame(0, $defaults['templateLoadPriority']);
     }
 
     private function createDefinition(): AppDefinition

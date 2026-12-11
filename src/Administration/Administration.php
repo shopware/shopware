@@ -40,6 +40,9 @@ class Administration extends Bundle
         $container->addCompilerPass(new AdministrationPathCompilerPass(), priority: 50);
     }
 
+    /**
+     * @return list<PentatrionViteBundle>
+     */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {
         return [

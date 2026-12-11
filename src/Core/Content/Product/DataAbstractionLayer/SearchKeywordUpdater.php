@@ -14,7 +14,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
@@ -28,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -39,6 +39,8 @@ use Symfony\Contracts\Service\ResetInterface;
 #[Package('framework')]
 class SearchKeywordUpdater implements ResetInterface
 {
+    private const BATCH_SIZE = 500;
+
     /**
      * @var array<string, array<int, ConfigField>>
      */
@@ -117,9 +119,6 @@ class SearchKeywordUpdater implements ResetInterface
 
         $now = $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
 
-        $keywords = [];
-        $dictionary = [];
-
         $context->setConsiderInheritance(true);
         $criteria = new Criteria();
         $this->buildCriteria(array_column($configFields, 'field'), $criteria, $context);
@@ -136,36 +135,12 @@ class SearchKeywordUpdater implements ResetInterface
 
         $this->assignParentProducts($existingProducts, $configFields, $context);
 
-        $oldKeywordsByProductId = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(product_id)) as product_id, keyword, ranking FROM product_search_keyword WHERE language_id = :languageId AND product_id IN (:productIds) AND product_version_id = :version',
-            [
-                'languageId' => $languageId,
-                'productIds' => Uuid::fromHexToBytesList(array_keys($existingProducts)),
-                'version' => $versionId,
-            ],
-            [
-                'productIds' => ArrayParameterType::BINARY,
-            ],
-        );
-
-        $oldKeywordsByProductId = FetchModeHelper::group($oldKeywordsByProductId);
-
-        $productIdsToRewrite = [];
+        $stored = $this->fetchStoredKeywords(array_keys($existingProducts), $languageId, $versionId);
+        $analyzedByProductId = [];
         $analyzedKeywordPool = [];
 
         foreach ($existingProducts as $product) {
             $analyzed = $this->analyzer->analyze($product, $context, $configFields);
-
-            $storedRows = $oldKeywordsByProductId[$product->getId()] ?? [];
-
-            $storedKeywords = [];
-            foreach ($storedRows as $row) {
-                if (!isset($row['keyword'], $row['ranking'])) {
-                    continue;
-                }
-
-                $storedKeywords[$row['keyword']] = (float) $row['ranking'];
-            }
 
             $analyzedKeywords = [];
             foreach ($analyzed as $keyword) {
@@ -175,30 +150,39 @@ class SearchKeywordUpdater implements ResetInterface
             // collected for every product, also the ones skipped below: a keyword needs its
             // dictionary row regardless of whether the product's own rows are up to date
             $analyzedKeywordPool += $analyzedKeywords;
+            $analyzedByProductId[$product->getId()] = $analyzedKeywords;
+        }
 
-            ksort($storedKeywords);
-            ksort($analyzedKeywords);
+        $changes = $this->diffKeywords($analyzedByProductId, $stored);
+        if ($changes !== []) {
+            // Serialize complete replacements, then recheck the rows another worker may have changed.
+            RetryableTransaction::retryable($this->connection, function () use ($changes, $languageId, $versionId, $now): void {
+                $lockedIds = $this->lockProducts(array_keys($changes), $versionId);
+                $rewrite = $this->diffKeywords(
+                    array_intersect_key($changes, array_flip($lockedIds)),
+                    $this->fetchStoredKeywords($lockedIds, $languageId, $versionId)
+                );
 
-            // neither the keywords nor their rankings changed, leave the stored rows untouched
-            if ($storedKeywords === $analyzedKeywords && \count($storedRows) === \count($analyzed)) {
-                continue;
-            }
+                $keywords = [];
+                foreach ($rewrite as $productId => $analyzedKeywords) {
+                    $productId = Uuid::fromHexToBytes($productId);
+                    foreach ($analyzedKeywords as $keyword => $ranking) {
+                        $keywords[] = [
+                            'id' => Hasher::hashBinary($productId . $versionId . $languageId . $keyword, 'md5'),
+                            'version_id' => $versionId,
+                            'product_version_id' => $versionId,
+                            'language_id' => $languageId,
+                            'product_id' => $productId,
+                            'keyword' => (string) $keyword,
+                            'ranking' => $ranking,
+                            'created_at' => $now,
+                        ];
+                    }
+                }
 
-            $productId = Uuid::fromHexToBytes($product->getId());
-            $productIdsToRewrite[] = $productId;
-
-            foreach ($analyzed as $keyword) {
-                $keywords[] = [
-                    'id' => Uuid::randomBytes(),
-                    'version_id' => $versionId,
-                    'product_version_id' => $versionId,
-                    'language_id' => $languageId,
-                    'product_id' => $productId,
-                    'keyword' => $keyword->getKeyword(),
-                    'ranking' => $keyword->getRanking(),
-                    'created_at' => $now,
-                ];
-            }
+                $this->deleteKeywords(array_values(Uuid::fromHexToBytesList(array_keys($rewrite))), $languageId, $versionId);
+                $this->insertKeywords($keywords);
+            });
         }
 
         // The dictionary is part of what a rebuild used to write, so it is part of what has to be
@@ -209,6 +193,7 @@ class SearchKeywordUpdater implements ResetInterface
             $languageId
         );
 
+        $dictionary = [];
         foreach ($missingKeywords as $missingKeyword) {
             $dictionary[$missingKeyword] = [
                 'id' => Uuid::randomBytes(),
@@ -217,19 +202,84 @@ class SearchKeywordUpdater implements ResetInterface
             ];
         }
 
-        if ($productIdsToRewrite === [] && $dictionary === []) {
-            return $existingProducts;
-        }
-
-        // One transaction for all three writes, so an interrupted run cannot leave a product
-        // indexed without the dictionary rows its keywords imply.
-        RetryableTransaction::retryable($this->connection, function () use ($productIdsToRewrite, $languageId, $versionId, $keywords, $dictionary): void {
-            $this->deleteKeywords($productIdsToRewrite, $languageId, $versionId);
-            $this->insertKeywords($keywords);
-            $this->insertDictionary($dictionary);
-        });
+        $this->insertDictionary($dictionary);
 
         return $existingProducts;
+    }
+
+    /**
+     * @param array<string, array<int|string, float>> $analyzed
+     * @param array<string, list<array{keyword: string, ranking: float|string}>> $stored
+     *
+     * @return array<string, array<int|string, float>>
+     */
+    private function diffKeywords(array $analyzed, array $stored): array
+    {
+        $changes = [];
+        foreach ($analyzed as $productId => $keywords) {
+            $storedRows = $stored[$productId] ?? [];
+            $storedKeywords = [];
+            foreach ($storedRows as $row) {
+                $storedKeywords[$row['keyword']] = (float) $row['ranking'];
+            }
+
+            ksort($storedKeywords);
+            ksort($keywords);
+
+            if ($storedKeywords !== $keywords || \count($storedRows) !== \count($keywords)) {
+                $changes[$productId] = $keywords;
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * @param list<string> $productIds
+     *
+     * @return array<string, list<array{keyword: string, ranking: float|string}>>
+     */
+    private function fetchStoredKeywords(array $productIds, string $languageId, string $versionId): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        /** @var list<array{product_id: string, keyword: string, ranking: float|string}> $rows */
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(product_id)) as product_id, keyword, ranking FROM product_search_keyword WHERE language_id = :languageId AND product_id IN (:productIds) AND product_version_id = :version',
+            ['languageId' => $languageId, 'productIds' => Uuid::fromHexToBytesList($productIds), 'version' => $versionId],
+            ['productIds' => ArrayParameterType::BINARY]
+        );
+
+        $stored = [];
+        foreach ($rows as $row) {
+            $stored[$row['product_id']][] = ['keyword' => $row['keyword'], 'ranking' => $row['ranking']];
+        }
+
+        return $stored;
+    }
+
+    /**
+     * @param list<string> $productIds
+     *
+     * @return list<string>
+     */
+    private function lockProducts(array $productIds, string $versionId): array
+    {
+        $ids = Uuid::fromHexToBytesList($productIds);
+        sort($ids);
+
+        $locked = [];
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
+            $locked = [...$locked, ...array_keys($this->connection->fetchAllKeyValue(
+                'SELECT LOWER(HEX(id)), id FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
+                ['ids' => $chunk, 'version' => $versionId],
+                ['ids' => ArrayParameterType::BINARY]
+            ))];
+        }
+
+        return $locked;
     }
 
     /**
@@ -243,20 +293,20 @@ class SearchKeywordUpdater implements ResetInterface
             return [];
         }
 
-        $existing = [];
-
-        foreach (array_chunk($keywords, 500) as $chunk) {
-            $existing = [
-                ...$existing,
-                ...$this->connection->fetchFirstColumn(
-                    'SELECT keyword FROM product_keyword_dictionary WHERE language_id = :languageId AND keyword IN (:keywords)',
-                    ['languageId' => $languageId, 'keywords' => $chunk],
-                    ['keywords' => ArrayParameterType::STRING]
-                ),
-            ];
-        }
-
-        return array_values(array_diff($keywords, $existing));
+        return $this->connection->fetchFirstColumn(
+            <<<'SQL'
+            SELECT DISTINCT candidate.term
+            FROM JSON_TABLE(:terms, '$[*]' COLUMNS (
+                term VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci PATH '$'
+            )) AS candidate
+            WHERE NOT EXISTS (
+                SELECT 1 FROM product_keyword_dictionary d
+                WHERE d.language_id = :language AND d.keyword = candidate.term
+            )
+            ORDER BY candidate.term
+            SQL,
+            ['terms' => json_encode($keywords, \JSON_THROW_ON_ERROR), 'language' => $languageId],
+        );
     }
 
     /**
@@ -291,7 +341,7 @@ class SearchKeywordUpdater implements ResetInterface
      */
     private function insertKeywords(array $keywords): void
     {
-        $queue = new MultiInsertQueryQueue($this->connection, ignoreErrors: true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::BATCH_SIZE, ignoreErrors: true);
         foreach ($keywords as $insert) {
             $queue->addInsert(ProductSearchKeywordDefinition::ENTITY_NAME, $insert);
         }
@@ -303,7 +353,7 @@ class SearchKeywordUpdater implements ResetInterface
      */
     private function insertDictionary(array $dictionary): void
     {
-        $queue = new MultiInsertQueryQueue($this->connection, ignoreErrors: true, useReplace: true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::BATCH_SIZE, ignoreErrors: true);
 
         foreach ($dictionary as $insert) {
             $queue->addInsert(ProductKeywordDictionaryDefinition::ENTITY_NAME, $insert);

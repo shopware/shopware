@@ -81,12 +81,10 @@ class CategoryIndexerTest extends TestCase
         static::assertNotNull($message);
         $this->messageBus->dispatch($message);
 
-        $this->runWorker();
-
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'CategoryIndexer.php';
         });
 
@@ -114,7 +112,7 @@ class CategoryIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'CategoryIndexer.php';
         });
 

@@ -1,7 +1,7 @@
 {% block component_customer_overview_personal %}
     {% set address = customer.defaultBillingAddress %}
 
-    <p>
+    <p{% if paragraphClass is defined and paragraphClass %} class="{{ paragraphClass }}"{% endif %}>
         {% block component_customer_overview_personal_company %}
             {% if customer.company %}
                 {{ customer.company }}{% if address.department %} - {{ address.department }}{% endif %}

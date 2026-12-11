@@ -160,4 +160,54 @@ blocks
     sw_bulk_edit_product_smart_bar_back
     sw_bulk_edit_product_smart_bar_header
       sw_bulk_edit_product_smart_bar_header_title
+
+position-ids
+  sw-bulk-edit-product-advanced-prices  card  host=mt-card  block=sw_bulk_edit_product_content_advanced_prices_card
+  sw-bulk-edit-product-advanced-prices__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_advanced_prices_card
+  sw-bulk-edit-product-advanced-prices__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_advanced_prices_card
+  sw-bulk-edit-product-assignment  card  host=mt-card  block=sw_bulk_edit_product_content_assignments_card
+  sw-bulk-edit-product-assignment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_assignments_card
+  sw-bulk-edit-product-assignment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_assignments_card
+  sw-bulk-edit-product-custom-fields  card  host=mt-card  block=sw_bulk_edit_product_content_meansures_custom_field_card
+  sw-bulk-edit-product-custom-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_meansures_custom_field_card
+  sw-bulk-edit-product-custom-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_meansures_custom_field_card
+  sw-bulk-edit-product-deliverability  card  host=mt-card  block=sw_bulk_edit_product_content_deliverability_card
+  sw-bulk-edit-product-deliverability__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_deliverability_card
+  sw-bulk-edit-product-deliverability__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_deliverability_card
+  sw-bulk-edit-product-essential  card  host=mt-card  block=sw_bulk_edit_product_content_essential_card
+  sw-bulk-edit-product-essential__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_essential_card
+  sw-bulk-edit-product-essential__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_essential_card
+  sw-bulk-edit-product-guarantee  card  host=mt-card  block=sw_bulk_edit_product_content_guarantee_card
+  sw-bulk-edit-product-guarantee__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_guarantee_card
+  sw-bulk-edit-product-guarantee__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_guarantee_card
+  sw-bulk-edit-product-info  card  host=mt-card  block=sw_bulk_edit_product_content_gereral_information_card
+  sw-bulk-edit-product-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_gereral_information_card
+  sw-bulk-edit-product-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_gereral_information_card
+  sw-bulk-edit-product-inheritance  card  host=mt-card  block=sw_bulk_edit_product_content_inheritance_card
+  sw-bulk-edit-product-inheritance__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_inheritance_card
+  sw-bulk-edit-product-inheritance__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_inheritance_card
+  sw-bulk-edit-product-labelling  card  host=mt-card  block=sw_bulk_edit_product_content_labelling_card
+  sw-bulk-edit-product-labelling__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_labelling_card
+  sw-bulk-edit-product-labelling__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_labelling_card
+  sw-bulk-edit-product-measures  card  host=mt-card  block=sw_bulk_edit_product_content_measurement_card
+  sw-bulk-edit-product-measures__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_measurement_card
+  sw-bulk-edit-product-measures__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_measurement_card
+  sw-bulk-edit-product-media  card  host=mt-card  block=sw_bulk_edit_product_content_media_card
+  sw-bulk-edit-product-media__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_media_card
+  sw-bulk-edit-product-media__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_media_card
+  sw-bulk-edit-product-prices  card  host=mt-card  block=sw_bulk_edit_product_content_prices_card
+  sw-bulk-edit-product-prices__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_prices_card
+  sw-bulk-edit-product-prices__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_prices_card
+  sw-bulk-edit-product-property  card  host=mt-card  block=sw_bulk_edit_product_content_property_card
+  sw-bulk-edit-product-property__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_property_card
+  sw-bulk-edit-product-property__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_property_card
+  sw-bulk-edit-product-restricted-fields  card  host=mt-card  block=sw_bulk_edit_product_content
+  sw-bulk-edit-product-restricted-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content
+  sw-bulk-edit-product-restricted-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content
+  sw-bulk-edit-product-selling-packaging  card  host=mt-card  block=sw_bulk_edit_product_content_selling_packaging_card
+  sw-bulk-edit-product-selling-packaging__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_selling_packaging_card
+  sw-bulk-edit-product-selling-packaging__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_selling_packaging_card
+  sw-bulk-edit-product-seo  card  host=mt-card  block=sw_bulk_edit_product_content_seo_card
+  sw-bulk-edit-product-seo__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_seo_card
+  sw-bulk-edit-product-seo__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_seo_card
 ```

@@ -3,15 +3,21 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal\Common;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationDefinition;
 use Shopware\Core\Content\Category\CategoryDefinition;
+use Shopware\Core\Content\Media\MediaDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\LastIdQuery;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\OffsetQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
@@ -22,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -32,6 +39,16 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(IteratorFactory::class)]
 class IteratorFactoryTest extends TestCase
 {
+    private DefinitionInstanceRegistry&Stub $registry;
+
+    private IteratorFactory $factory;
+
+    protected function setUp(): void
+    {
+        $this->registry = static::createStub(DefinitionInstanceRegistry::class);
+        $this->factory = new IteratorFactory(static::createStub(Connection::class), $this->registry);
+    }
+
     /**
      * @param positive-int $configuredSize
      */
@@ -84,6 +101,134 @@ class IteratorFactoryTest extends TestCase
 
         static::assertSame(500, $iterator->getQuery()->getMaxResults());
         static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $iterator->getQuery()->getParameters()['versionId']);
+    }
+
+    #[DisabledFeatures(['PERFORMANCE_TWEAKS'])]
+    public function testSingleIdUsesUuidPagination(): void
+    {
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+        $this->registry->method('getByEntityName')->willReturn($definition);
+
+        $iterator = $this->factory->createIterator('media', limit: 100);
+
+        static::assertInstanceOf(LastIdQuery::class, $iterator);
+        static::assertArrayNotHasKey('lastId', $iterator->getQuery()->getParameters());
+        static::assertSame(100, $iterator->getQuery()->getMaxResults());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testPerformanceTweaksEnableUuidPagination(): void
+    {
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+
+        static::assertInstanceOf(LastIdQuery::class, $this->factory->createIterator($definition));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0', 'PERFORMANCE_TWEAKS'])]
+    public function testInitialIterationKeepsOffsetPaginationBefore68(): void
+    {
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+
+        static::assertInstanceOf(OffsetQuery::class, $this->factory->createIterator($definition));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0', 'PERFORMANCE_TWEAKS'])]
+    public function testUuidCursorResumesAfterDisablingTheFeature(): void
+    {
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+        $id = '31323334353637383930313233343536';
+
+        // @phpstan-ignore argument.type (v6.8.0: exercise UUID cursors while retaining the public integer PHPDoc.)
+        $iterator = $this->factory->createIterator($definition, ['offset' => $id]);
+
+        static::assertInstanceOf(LastIdQuery::class, $iterator);
+        static::assertSame(Uuid::fromHexToBytes($id), $iterator->getQuery()->getParameter('lastId'));
+        static::assertSame(ParameterType::BINARY, $iterator->getQuery()->getParameterType('lastId'));
+        static::assertSame(0, $iterator->getQuery()->getFirstResult());
+    }
+
+    public function testNumericCursorKeepsOffsetPagination(): void
+    {
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+
+        $iterator = $this->factory->createIterator($definition, ['offset' => 42]);
+
+        static::assertInstanceOf(OffsetQuery::class, $iterator);
+        static::assertSame(42, $iterator->getQuery()->getFirstResult());
+    }
+
+    #[DataProvider('numericStringOffsets')]
+    #[DisabledFeatures(['PERFORMANCE_TWEAKS'])]
+    public function testNumericStringKeepsOffsetPagination(string $offset, bool $uuidPaginationEnabled): void
+    {
+        $_SERVER['V6_8_0_0'] = $uuidPaginationEnabled;
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+
+        // @phpstan-ignore argument.type (Numeric strings remain supported for HTTP requests despite the integer PHPDoc.)
+        $iterator = $this->factory->createIterator($definition, ['offset' => $offset]);
+
+        static::assertInstanceOf(OffsetQuery::class, $iterator);
+        static::assertSame((int) $offset, $iterator->getQuery()->getFirstResult());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function numericStringOffsets(): iterable
+    {
+        yield 'zero offset before 6.8' => ['0', false];
+        yield 'odd-length offset before 6.8' => ['5', false];
+        yield 'even-length offset before 6.8' => ['50', false];
+        yield 'zero offset with UUID pagination enabled' => ['0', true];
+        yield 'odd-length offset with UUID pagination enabled' => ['5', true];
+        yield 'even-length offset with UUID pagination enabled' => ['50', true];
+    }
+
+    public function testCompositePrimaryKeyKeepsOffsetPagination(): void
+    {
+        $definition = new ProductManufacturerDefinition();
+        $definition->compile($this->registry);
+
+        static::assertInstanceOf(OffsetQuery::class, $this->factory->createIterator($definition));
+    }
+
+    public function testAutoIncrementKeepsNumericCursor(): void
+    {
+        $definition = new CategoryDefinition();
+        $definition->compile($this->registry);
+
+        $iterator = $this->factory->createIterator($definition, ['offset' => 42]);
+
+        static::assertInstanceOf(LastIdQuery::class, $iterator);
+        static::assertSame(42, $iterator->getQuery()->getParameter('lastId'));
+    }
+
+    public function testPrimaryKeyWithAnotherColumnNameKeepsOffsetPagination(): void
+    {
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'custom_entity';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new IdField('custom_id', 'customId'))->addFlags(new PrimaryKey()),
+                ]);
+            }
+        };
+        $definition->compile($registry);
+        $factory = new IteratorFactory(static::createStub(Connection::class), $registry);
+
+        static::assertInstanceOf(OffsetQuery::class, $factory->createIterator($definition));
     }
 
     public function testCreateIteratorAddsVersionFilterWhenVersionAwareAndProvided(): void

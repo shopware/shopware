@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
@@ -11,7 +12,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -45,8 +49,14 @@ class IteratorFactory
         $entity = $definition->getEntityName();
 
         $escaped = EntityDefinitionQueryHelper::escape($entity);
-        $query = new QueryBuilder($this->connection);
-        $query->from($escaped);
+        $index = $this->getIterationIndex($definition);
+        if ($index === null) {
+            $query = new QueryBuilder($this->connection);
+            $query->from($escaped);
+        } else {
+            $query = new PrimaryKeyScanQueryBuilder($this->connection, $entity, $index);
+            $query->orderBy($escaped . '.id');
+        }
         $query->setMaxResults($limit ?? $this->indexingBatchSize);
 
         if ($definition->isVersionAware() && $versionId !== null) {
@@ -82,6 +92,28 @@ class IteratorFactory
             return new LastIdQuery($query);
         }
 
+        $primaryKeys = $definition->getPrimaryKeys();
+        $primaryKey = $primaryKeys->first();
+        /** @var int|string|null $offset */
+        // @phpstan-ignore varTag.type (v6.8.0: UUID cursors are supported internally before the public PHPDoc widens.)
+        $offset = $lastId['offset'] ?? null;
+        // Jobs queued before UUID pagination must retain their numeric row offsets.
+        if ($primaryKeys->count() === 1 && $primaryKey instanceof IdField && $primaryKey->getStorageName() === 'id'
+            && (($offset === null && (Feature::isActive('v6.8.0.0') || Feature::isActive('PERFORMANCE_TWEAKS')))
+                || (\is_string($offset) && Uuid::isValid($offset)))) {
+            $query->select($escaped . '.id', 'LOWER(HEX(' . $escaped . '.id)) as id');
+            $query->orderBy($escaped . '.id');
+            $predicate = $escaped . '.id > :lastId';
+            if ($offset === null) {
+                return new LastIdQuery($query, $predicate);
+            }
+
+            $query->andWhere($predicate);
+            $query->setParameter('lastId', Uuid::fromHexToBytes($offset), ParameterType::BINARY);
+
+            return new LastIdQuery($query);
+        }
+
         $id = $escaped . '.id';
 
         if ($definition instanceof EntityTranslationDefinition) {
@@ -102,5 +134,18 @@ class IteratorFactory
         }
 
         return new OffsetQuery($query);
+    }
+
+    private function getIterationIndex(EntityDefinition $definition): ?string
+    {
+        $field = $definition->getField('id');
+        $index = $field?->getFlag(PrimaryKey::class)?->iterationIndex;
+        if ($index === null || !$field instanceof IdField || $field->getStorageName() !== 'id'
+            || $definition->getPrimaryKeys()->count() !== 1 || $definition->hasAutoIncrement()
+            || $definition->isVersionAware() || $definition instanceof EntityTranslationDefinition) {
+            return null;
+        }
+
+        return $index;
     }
 }

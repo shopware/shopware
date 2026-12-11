@@ -40,7 +40,7 @@ General styling for cms sections
         @extend .container;
     }
 
-    &:has(.full-width) {
+    &:has(.full-width, .cms-section-sidebar) {
         overflow-x: clip;
     }
 

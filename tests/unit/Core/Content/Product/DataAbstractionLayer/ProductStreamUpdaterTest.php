@@ -92,7 +92,7 @@ class ProductStreamUpdaterTest extends TestCase
         $messageBusMock = $this->createMock(MessageBusInterface::class);
         $expectedMessages = [$updatedStreamId, $deletedStreamId];
         $matcher = $this->exactly(\count($expectedMessages));
-        $messageBusMock->expects($matcher)->method('dispatch')->willReturnCallback(static function ($message) use ($matcher, $expectedMessages) {
+        $messageBusMock->expects($matcher)->method('dispatch')->willReturnCallback(static function ($message) use ($matcher, $expectedMessages): Envelope {
             static::assertInstanceOf(ProductStreamMappingIndexingMessage::class, $message);
             static::assertSame($expectedMessages[$matcher->numberOfInvocations() - 1], $message->getData());
             static::assertSame('product_stream_mapping.indexer', $message->getIndexer());

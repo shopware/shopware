@@ -1082,6 +1082,18 @@
                             "type": "integer"
                         }
                     }
+                },
+                "validation": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "ignored_tables": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
                 }
             },
             "title": "DAL"

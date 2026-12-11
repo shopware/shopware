@@ -93,7 +93,7 @@ class CartRuleLoader implements ResetInterface
             $deferredErrorIds = Feature::isActive('DEFERRED_CART_ERRORS') ? $cart->getErrors()->getKeys() : [];
 
             $timestamps = $cart->getLineItems()->fmap(static fn (LineItem $lineItem) => $lineItem->getDataTimestamp()?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
-            $dataHashes = $cart->getLineItems()->fmap(static fn (LineItem $lineItem) => $lineItem->getDataContextHash());
+            $dataHashes = $cart->getLineItems()->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getDataContextHash());
 
             $result = $this->extensions->publish(
                 name: CheckoutCartRuleLoaderExtension::NAME,
@@ -137,7 +137,7 @@ class CartRuleLoader implements ResetInterface
         // For existing carts filter rules to only contain the rules from the current cart
         if ($new === false) {
             $rules = $rules->filter(
-                static fn (RuleEntity $rule) => \in_array($rule->getId(), $originalCart->getRuleIds(), true)
+                static fn (RuleEntity $rule): bool => \in_array($rule->getId(), $originalCart->getRuleIds(), true)
             );
         }
 

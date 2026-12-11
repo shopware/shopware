@@ -346,6 +346,12 @@ function methodMember({ name, member }: Entry, reading: Reading): Member<'method
     return { kind: 'method', ...reading.common(name, member), ...signatureOf(fn, name, reading) };
 }
 
+/** The option that declares the members of a kind, with its reader. */
+interface Section<Kind extends OptionKind> {
+    option: string;
+    read: (value: ts.Node, reading: Reading) => Member<Kind>[];
+}
+
 type SpreadKind = 'computed' | 'method';
 type MemberReader<Kind extends SpreadKind> = (entry: Entry, reading: Reading) => Member<Kind>;
 
@@ -357,7 +363,7 @@ function spreadSection<Kind extends SpreadKind>(
     option: string,
     readMember: MemberReader<Kind>,
     declarations: Declarations,
-): { option: string; read: (value: ts.Node, reading: Reading) => Member<Kind>[] } {
+): Section<Kind> {
     const read = (value: ts.Node, reading: Reading): Member<Kind>[] => {
         if (!ts.isObjectLiteralExpression(value)) {
             reading.unresolved(option, value);
@@ -387,11 +393,9 @@ function spreadSection<Kind extends SpreadKind>(
     return { option, read };
 }
 
-/** The option that declares the members of a kind, with its reader. A kind without an entry does not compile. */
+/** The readers of all kinds. A kind without an entry does not compile. */
 function optionReaders(declarations: Declarations): OptionReader[] {
-    const sections: {
-        [Kind in OptionKind]: { option: string; read: (value: ts.Node, reading: Reading) => Member<Kind>[] };
-    } = {
+    const sections: { [Kind in OptionKind]: Section<Kind> } = {
         mixin: { option: 'mixins', read: mixins },
         inject: { option: 'inject', read: inject },
         provide: { option: 'provide', read: provide },

@@ -23,8 +23,15 @@ const fs = require('fs');
 const path = require('path');
 const { isTwigFile } = require('./todo-comment');
 const { CORE_COMPONENT_NAME, fileTargets } = require('./override-target');
-const { componentCalls, lazyOwner, ownerOfCalls, readScripts } = require('./registering-calls');
-
+const {
+    componentCalls,
+    isOverride,
+    isRegister,
+    lazyOwner,
+    overrideTargets,
+    ownerOfCalls,
+    readScripts,
+} = require('./registering-calls');
 
 function physicalFilename(context) {
     return context.physicalFilename ?? context.filename ?? '';
@@ -34,25 +41,9 @@ function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function joinedSources(directory) {
-    return readScripts(directory)
-        .map(({ source }) => source)
-        .join('\n');
-}
-
-const isRegister = ({ method }) => method === 'register';
-const isOverride = (call) => !isRegister(call);
-
-/**
- * The components that the `override('<name>'` and `extend('<new>', '<name>'` calls among `calls` name.
- */
-function overrideTargets(calls) {
-    const targets = calls
-        .filter(isOverride)
-        .map(({ target }) => target)
-        .filter((target) => target !== null);
-
-    return [...new Set(targets)];
+/** The registering calls of several scripts, as one list. */
+function callsIn(scripts) {
+    return componentCalls(scripts.map(({ source }) => source).join('\n'));
 }
 
 function siblingFolders(folder) {
@@ -125,11 +116,11 @@ function coreComponentNames(filename) {
 
 function ownerByName(filename) {
     const names = templateNames(filename);
-    const parentSources = joinedSources(path.dirname(path.dirname(filename)));
+    const parentCalls = callsIn(readScripts(path.dirname(path.dirname(filename))));
 
     return {
         targets: coreComponentNames(filename),
-        ownComponent: componentCalls(parentSources).some((call) => isRegister(call) && names.includes(call.name)),
+        ownComponent: parentCalls.some((call) => isRegister(call) && names.includes(call.name)),
     };
 }
 
@@ -139,7 +130,7 @@ function ownerByName(filename) {
 function ownerBySiblings(context) {
     const filename = physicalFilename(context);
     const scripts = readScripts(path.dirname(filename));
-    const calls = componentCalls(scripts.map(({ source }) => source).join('\n'));
+    const calls = callsIn(scripts);
 
     if (calls.some(isOverride)) {
         const targets = overrideTargets(calls);

@@ -83,6 +83,21 @@ function componentCalls(source) {
     });
 }
 
+const isRegister = ({ method }) => method === 'register';
+const isOverride = (call) => !isRegister(call);
+
+/**
+ * The components that the override and extend calls among `calls` name.
+ */
+function overrideTargets(calls) {
+    const targets = calls
+        .filter(isOverride)
+        .map(({ target }) => target)
+        .filter((target) => target !== null);
+
+    return [...new Set(targets)];
+}
+
 function scriptNames(names) {
     return names.filter((name) => SCRIPT.test(name) && !SPEC.test(name)).sort();
 }
@@ -198,9 +213,9 @@ function ownerOfCalls(calls) {
         return null;
     }
 
-    const targets = calls.filter(({ method }) => method !== 'register').map(({ target }) => target);
+    const targets = overrideTargets(calls);
 
-    return { targets: [...new Set(targets)], ownComponent: targets.length === 0 };
+    return { targets, ownComponent: targets.length === 0 };
 }
 
 /**
@@ -213,6 +228,9 @@ function lazyOwner(filename) {
 module.exports = {
     readScripts,
     componentCalls,
+    isRegister,
+    isOverride,
+    overrideTargets,
     ownerOfCalls,
     lazyOwner,
 };

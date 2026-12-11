@@ -50,6 +50,19 @@ fs.writeFileSync(
     path.join(directory, 'plugin/src/module/acme/snippet/en-GB.json'),
     JSON.stringify({ 'sw-order': { acme: { title: 'Acme' } } }),
 );
+fs.mkdirSync(path.join(directory, 'plugin/src/module/acme/i18n'), { recursive: true });
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/module/acme/i18n/de-DE.json'),
+    JSON.stringify({ 'sw-order': { acme: { label: 'Acme' } } }),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/app/administration.json'),
+    JSON.stringify({ 'sw-order': { acme: { hint: 'Acme' } } }),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/module/acme/snippet/config.json'),
+    JSON.stringify({ 'sw-order': { acme: { setting: 'Acme' } } }),
+);
 
 const options = [{ dataFile }];
 const template = (body) => `<template>\n${body}\n</template>`;
@@ -104,6 +117,12 @@ describe('no-unknown-public-api', () => {
                 name: 'a snippet key in a namespace of the core that the extension defines itself, or a group of them',
                 filename: path.join(directory, 'plugin/src/app/acme-listing.js'),
                 code: "const keys = ['sw-order.acme.title', 'sw-order.acme'];",
+                options,
+            },
+            {
+                name: 'a snippet key the extension defines in a file the server loads outside a snippet folder',
+                filename: path.join(directory, 'plugin/src/app/acme-listing.js'),
+                code: "const keys = ['sw-order.acme.label', 'sw-order.acme.hint'];",
                 options,
             },
             {
@@ -179,6 +198,13 @@ describe('no-unknown-public-api', () => {
                 code: "const key = 'sw-order.acme.subtitle';",
                 options,
                 errors: [{ message: 'Snippet key sw-order.acme.subtitle not found in the Administration.' }],
+            },
+            {
+                name: 'a snippet key that only a file the server does not load defines',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const key = 'sw-order.acme.setting';",
+                options,
+                errors: [{ message: 'Snippet key sw-order.acme.setting not found in the Administration.' }],
             },
             {
                 name: 'the override of a private component, once per file',

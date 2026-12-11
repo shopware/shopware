@@ -263,6 +263,12 @@ While a stored file is kept, the document also keeps its order version and confi
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
 
+### Flows generate the delivery note of the shipment that changed
+
+When an order has more than one shipment, the Flow Builder action "Generate document" (`action.generate.document`) creates the delivery note of the shipment the flow carries as `orderDelivery`, for example on the delivery state triggers.
+The note lists only that shipment, like a note generated with `custom.orderDeliveryId`.
+Orders with one shipment and flows without a delivery get the note of the whole order as before.
+
 ### Price sorted listings can display the variant that determines the position
 
 The new listing setting `core.listing.ignoreMainVariantOnPriceSorting` ("Ignore main variant on price sorting") is disabled by default.

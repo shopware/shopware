@@ -135,6 +135,23 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
     });
 
     /** @characterization */
+    it('finds the computed whose getter or setter an override calls through $super', () => {
+        const uses = usesOf(
+            'src/super-getter.js',
+            "Shopware.Component.override('sw-order-list', { computed: { total: { get() { return this.$super('total.get'); } } } });",
+        );
+
+        expect(uses).toContainEqual({
+            kind: 'member',
+            units: ['sw-order-list'],
+            name: 'total',
+            via: 'super',
+            memberKinds: ['method', 'computed'],
+            line: 1,
+        });
+    });
+
+    /** @characterization */
     it('finds what an override reads through this, but not what it declares in its own data', () => {
         const uses = usesOf(
             'src/this.js',
@@ -210,7 +227,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
     });
 
     /** @characterization */
-    it('finds the blocks an override template overrides, with their content', () => {
+    it('finds the blocks an override template overrides, with their content and whether they stand in another one', () => {
         write('src/extension/sw-order-detail/index.js', "import template from './sw-order-detail.html.twig';\nexport default { template };");
 
         const uses = usesOf(
@@ -233,6 +250,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 via: 'target',
                 line: 2,
                 content: '{% block sw_order_detail_content_tabs %}{{ item.id }}{% endblock %}',
+                nested: false,
             },
             {
                 kind: 'block',
@@ -241,6 +259,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 via: 'target',
                 line: 3,
                 content: '{{ item.id }}',
+                nested: true,
             },
         ]);
     });
@@ -250,7 +269,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         const uses = usesOf('src/acme/acme-card.html.twig', '<template>{% block sw_card_title %}{% endblock %}</template>');
 
         expect(uses).toEqual([
-            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1 },
+            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1, nested: false },
         ]);
     });
 
@@ -273,6 +292,25 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
             { kind: 'literal', units: [], name: 'sw-order-detail-base', via: 'literal', line: 1 },
             { kind: 'literal', units: [], name: 'sw-order.title', via: 'literal', line: 1 },
         ]);
+    });
+
+    /** @characterization */
+    it('finds no string in a template literal with expressions, whose parts are no whole name', () => {
+        expect(usesOf('src/strings.js', 'const key = `sw-order.list.${name}`; const whole = `sw-order.title`;')).toEqual([
+            { kind: 'literal', units: [], name: 'sw-order.title', via: 'literal', line: 1 },
+        ]);
+    });
+
+    it('finds no field path of a Criteria call and no value of a static data attribute', () => {
+        const scriptUses = usesOf('src/strings.js', "Shopware.Data.Criteria.equals('locale.code', code); this.$tc('locale.title');");
+        const templateUses = usesOf('src/acme/acme.html.twig', '<template><a data-analytics-id="sw-order.open" label="sw-order.title"></a></template>');
+
+        expect(scriptUses).toEqual([{ kind: 'literal', units: [], name: 'locale.title', via: 'literal', line: 1 }]);
+        expect(templateUses).toEqual([{ kind: 'literal', units: [], name: 'sw-order.title', via: 'literal', line: 1 }]);
+    });
+
+    it('finds no string that is an operand of +, which only starts or ends the name', () => {
+        expect(usesOf('src/strings.js', "const key = 'sw-order.list.' + name; const end = prefix + `sw-order.title`;")).toEqual([]);
     });
 
     /** @characterization */

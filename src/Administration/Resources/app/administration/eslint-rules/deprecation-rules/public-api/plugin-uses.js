@@ -13,6 +13,8 @@
  * - `memberKinds`: for a member, the kinds of member the use can mean, all when absent
  * - `callsSuper`: for a declared `computed` or `methods` entry, whether the override calls `$super('<name>')`
  * - `content`: for a block, the text of the override, which a change about one scope variable needs
+ * - `nested`: for a block, whether it stands inside another block of the file. Such a block does not override
+ *   anything by itself, so a name the core lacks is the plugin's own block.
  *
  * A name that an override declares itself in `data`, `props`, `computed`, `methods` or `inject`, a member of a
  * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them
@@ -28,7 +30,7 @@ const {
     thisMemberName,
 } = require('../upgrade-helpers/member-usage');
 const { findOverrides, findOwnComponents, targetAt } = require('../upgrade-helpers/override-target');
-const { defineStringVisitors } = require('../upgrade-helpers/string-literals');
+const { defineKeyVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
 const { locOf, twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
@@ -53,6 +55,7 @@ function contains(outer, node) {
     return outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
 }
 
+/** The member `$super('<name>')` calls, also for the getter or setter of a computed, `$super('<name>.get')`. */
 function superCallName(node) {
     if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') {
         return null;
@@ -61,7 +64,7 @@ function superCallName(node) {
     const [first] = node.arguments;
 
     return thisMemberName(node.callee) === '$super' && first?.type === 'Literal' && typeof first.value === 'string'
-        ? first.value
+        ? first.value.replace(/\.(?:get|set)$/, '')
         : null;
 }
 
@@ -186,7 +189,7 @@ function blockUses(context, emit) {
 
     const { sourceCode } = context;
 
-    blocksWithContent(sourceCode.text).forEach(({ name, range, content }) => {
+    blocksWithContent(sourceCode.text).forEach(({ name, range, content, nested }) => {
         emit({
             kind: 'block',
             units: owner.targets,
@@ -194,6 +197,7 @@ function blockUses(context, emit) {
             loc: locOf(sourceCode, { range }),
             via: 'target',
             content,
+            nested,
         });
     });
 }
@@ -259,7 +263,7 @@ function definePluginUses(context, onUse) {
     const scriptVisitors = isTwigFile(context)
         ? { Program: () => blockUses(context, emit) }
         : scriptUses(context, emit);
-    const stringVisitors = defineStringVisitors(context, literal);
+    const stringVisitors = defineKeyVisitors(context, literal);
     const parserServices = context.sourceCode.parserServices;
 
     if (!parserServices?.defineTemplateBodyVisitor) {

@@ -18,6 +18,8 @@ module.exports = {
         'valid-api-markers': require('./valid-api-markers'),
         // The check of `admin:check-extensions --target`, switched on by the extension preset.
         'no-removed-public-api': require('./no-removed-public-api'),
+        // The check of `admin:check-extensions` against the installed Administration, on in the extension preset.
+        'no-unknown-public-api': require('./no-unknown-public-api'),
         // The 6.8 codemods of `administration:upgrade-extensions`. The runner keys its config by rule name,
         // so a rule that serves a second codemod with other options is registered under a second name.
         'no-deprecated-components-6-8': require('./no-deprecated-components'),

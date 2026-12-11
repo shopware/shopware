@@ -87,7 +87,7 @@ function componentsWithBlock(use, data) {
 }
 
 function foundEntry(subject, record, inPrivateUnit) {
-    return { subject, changes: record.inTarget, isPrivate: inPrivateUnit || record.isPrivate };
+    return { subject, changes: record.inTarget, isPrivate: inPrivateUnit || record.isPrivate, inPrivateUnit };
 }
 
 function sharedLookup(use, data) {
@@ -103,33 +103,44 @@ function sharedLookup(use, data) {
 function componentLookup(use, data) {
     const unit = componentOf(data, use.name);
 
-    return { found: unit ? [foundEntry(`Component ${use.name}`, unit, unit.isPrivate)] : [] };
+    return unit
+        ? { found: [foundEntry(`Component ${use.name}`, unit, unit.isPrivate)] }
+        : { found: [], unknownIn: [use.name] };
 }
 
 function elementLookup(use, data) {
     const byName = use.kind === 'block' && use.units.length === 0;
-    const components = byName ? componentsWithBlock(use, data) : use.units;
-    const found = components.flatMap((component) => {
+    const lookedUp = (byName ? componentsWithBlock(use, data) : use.units).map((component) => {
         const unit = componentOf(data, component);
 
-        return elementsOf(use, unit).map((element) =>
-            foundEntry(`${capitalized(element.kind)} ${use.name} of ${component}`, element, unit.isPrivate),
-        );
+        return { component, unit, elements: elementsOf(use, unit) };
     });
+    const namesOf = (entries) => entries.map(({ component }) => component);
 
-    return { found, byName };
+    return {
+        found: lookedUp.flatMap(({ component, unit, elements }) =>
+            elements.map((element) =>
+                foundEntry(`${capitalized(element.kind)} ${use.name} of ${component}`, element, unit.isPrivate),
+            ),
+        ),
+        missingIn: namesOf(lookedUp.filter(({ unit, elements }) => unit !== undefined && elements.length === 0)),
+        unknownIn: namesOf(lookedUp.filter(({ unit }) => unit === undefined)),
+        byName,
+    };
 }
 
 const LOOKUPS = { literal: sharedLookup, component: componentLookup, member: elementLookup, block: elementLookup };
 
 /**
- * What a use names in the data:
- * - `found`: per element, or per unit for an override, `{ subject, changes, isPrivate }` with what the next major
- *   does to it
+ * What a use names in the data, in any flag state:
+ * - `found`: per element, or per unit for an override, `{ subject, changes, isPrivate, inPrivateUnit }` with what
+ *   the next major does to it
+ * - `missingIn`: the components of the data that lack the name
+ * - `unknownIn`: the components the data does not have
  * - `byName`: whether the components come from the name of a block, because the template names none
  */
 function lookUp(use, data) {
-    return { byName: false, ...LOOKUPS[use.kind](use, data) };
+    return { missingIn: [], unknownIn: [], byName: false, ...LOOKUPS[use.kind](use, data) };
 }
 
 module.exports = {

@@ -68,7 +68,8 @@
                         {% block element_product_slider_inner %}
                             {% block element_product_slider_element %}
                                 <div class="product-slider-container"
-                                     data-product-slider-container="true">
+                                     data-product-slider-container="true"
+                                     {% if sliderConfig.elMinWidth.value %}style="--product-slider-item-min-width: {{ sliderConfig.elMinWidth.value }}"{% endif %}>
                                     {% for product in element.data.products.elements %}
                                         {% block element_product_slider_inner_item %}
                                             <div class="product-slider-item">

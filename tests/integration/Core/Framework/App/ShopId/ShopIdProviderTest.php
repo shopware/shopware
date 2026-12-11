@@ -5,14 +5,20 @@ namespace Shopware\Tests\Integration\Core\Framework\App\ShopId;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\Fingerprint\AppUrl;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\AppSystemTestBehaviour;
+use Shopware\Core\Test\Integration\App\TestAppServer;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 /**
  * @internal
@@ -24,8 +30,10 @@ use Shopware\Core\Test\AppSystemTestBehaviour;
 class ShopIdProviderTest extends TestCase
 {
     use AppSystemTestBehaviour;
+    use ClockSensitiveTrait;
+    use DatabaseTransactionBehaviour;
     use EnvTestBehaviour;
-    use IntegrationTestBehaviour;
+    use KernelTestBehaviour;
 
     private ShopIdProvider $shopIdProvider;
 
@@ -134,6 +142,23 @@ class ShopIdProviderTest extends TestCase
 
         static::assertNull($this->systemConfigService->get(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY));
         static::assertNull($this->systemConfigService->get(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2));
+    }
+
+    public function testStoresTheAppSecretsForRecoveryWhenDeletingTheShopId(): void
+    {
+        $this->loadAppsFromDir(__DIR__ . '/../Manifest/_fixtures/test');
+        $appSecretStore = static::getContainer()->get(AppSecretStore::class);
+        $appSecretStore->add(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, new AppSecret('test', 'pending-secret'));
+        $shopId = $this->shopIdProvider->getShopId()->id;
+        static::mockTime('2026-01-01 12:00:00');
+
+        $this->shopIdProvider->deleteShopId();
+
+        $expiresAt = new \DateTimeImmutable('2026-01-04 12:00:00');
+        static::assertEquals([
+            new AppSecret('test', 'pending-secret', $expiresAt, ['shopId' => $shopId]),
+            new AppSecret('test', TestAppServer::APP_SECRET, $expiresAt, ['shopId' => $shopId]),
+        ], $appSecretStore->find(ShopIdProvider::APP_SECRET_TYPE_RECOVERY, 'test'));
     }
 
     /**

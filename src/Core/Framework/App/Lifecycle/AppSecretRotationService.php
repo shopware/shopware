@@ -74,11 +74,18 @@ class AppSecretRotationService
      * walks on to the next candidate — a refused signature and an unreachable app are indistinguishable — and
      * {@see AppException::appSecretRecoveryFailed} is thrown if none is accepted. No database transaction is
      * held open across the registration HTTP call.
+     *
+     * $adoptedSecrets are secrets an operator moved here from another shop that may hold the app's registration;
+     * when given, only they are tried, never this shop's own secrets.
+     *
+     * @param list<string> $adoptedSecrets
      */
     public function rotateNow(
         string $appId,
         Context $context,
-        string $trigger
+        string $trigger,
+        #[\SensitiveParameter]
+        array $adoptedSecrets = []
     ): void {
         $app = $this->loadApp($appId, $context);
 
@@ -98,7 +105,8 @@ class AppSecretRotationService
             throw AppException::appInstallationIncomplete($app->getName());
         }
 
-        $candidateSecrets = $this->candidateSecrets($app);
+        $ownSecrets = $this->candidateSecrets($app);
+        $candidateSecrets = $adoptedSecrets !== [] ? $adoptedSecrets : $ownSecrets;
 
         $this->logger->info('Starting app secret rotation', [
             'appId' => $app->getId(),
@@ -169,7 +177,7 @@ class AppSecretRotationService
             // minted secret is stored — so an unchanged unconfirmed list means nothing reached the app and it
             // is still on the previous integration. Only then is switching back safe; keeping an integration
             // the app never received would let a cleanup delete the one it actually uses.
-            if ($integrationUpdated && $this->candidateSecrets($app) === $candidateSecrets) {
+            if ($integrationUpdated && $this->candidateSecrets($app) === $ownSecrets) {
                 $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($app, $currentIntegrationId, $newIntegrationId): void {
                     $this->appRepository->update([[
                         'id' => $app->getId(),

@@ -486,6 +486,12 @@ Apps that need such a section should require that version in `<compatibility>`.
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
 
+### Recover app registrations a shop copy took over
+
+When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.
+Before a shop gets a new ShopId or removes its apps, it keeps its app secrets for 72 hours, so the copy can hand them to production.
+See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
+
 ## Administration
 
 ### User verification before sensitive actions through `userVerificationService`

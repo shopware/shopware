@@ -36,6 +36,7 @@ computed
   seoUrlReplacePrefix: string  [private]
 
 methods
+  addProtocolToLink(link: string): string  [private]
   createdComponent(): void  [private]
   getCategoryCollection(categoryId: EntityKey<'category'>): Promise<EntityCollection<'category'>>  [private]
   getEmptyCategoryCollection(): EntityCollection<'category'>  [private]

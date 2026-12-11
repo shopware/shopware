@@ -195,9 +195,27 @@ export default Shopware.Component.wrapComponentConfig({
                     return `mailto:${this.linkTarget}`;
                 case 'phone':
                     return `tel:${this.linkTarget.replace(/\//, '')}`;
+                case 'link':
+                    return this.addProtocolToLink(this.linkTarget);
                 default:
                     return this.linkTarget;
             }
+        },
+
+        addProtocolToLink(link: string): string {
+            if (/(^(\w+):\/\/)|(mailto:)|(fax:)|(tel:)/.test(link)) {
+                return link;
+            }
+
+            const isInternal = /^\/[^\/\s]/.test(link);
+            const isAnchor = link.substring(0, 1) === '#';
+            const isProtocolRelative = /^\/\/[^\/\s]/.test(link);
+
+            if (!isInternal && !isAnchor && !isProtocolRelative) {
+                link = `http://${link}`;
+            }
+
+            return link;
         },
 
         removeLink(): void {

@@ -6,10 +6,14 @@ use Doctrine\DBAL\Connection;
 use OpenSearch\Client;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexer;
 use Shopware\Elasticsearch\Test\ElasticsearchTestTestBehaviour;
@@ -22,6 +26,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class ElasticsearchIndexerTest extends TestCase
 {
     use BasicTestDataBehaviour;
+    use DatabaseTransactionBehaviour;
     use ElasticsearchTestTestBehaviour;
     use KernelTestBehaviour;
 
@@ -108,6 +113,27 @@ class ElasticsearchIndexerTest extends TestCase
             $c->fetchAllAssociative('SELECT `entity` FROM elasticsearch_index_task ORDER BY `entity`')
         );
         static::assertSame('swag_other', $c->fetchOne('SELECT `entity` FROM elasticsearch_index_task WHERE id = :id', ['id' => $otherTaskId]));
+    }
+
+    public function testUpdateIdsCreatesTheIndicesWhenTheAliasIsMissing(): void
+    {
+        $ids = new IdsCollection();
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'p1'))->price(100)->visibility()->build(),
+        ], Context::createDefaultContext());
+
+        $this->clearElasticsearch();
+
+        $client = static::getContainer()->get(Client::class);
+        $definition = static::getContainer()->get(ProductDefinition::class);
+        $alias = static::getContainer()->get(ElasticsearchHelper::class)->getIndexName($definition);
+        static::assertFalse($client->indices()->existsAlias(['name' => $alias]));
+
+        static::getContainer()->get(ElasticsearchIndexer::class)->updateIds($definition, [$ids->get('p1')]);
+
+        static::assertTrue($client->indices()->existsAlias(['name' => $alias]));
+        $client->indices()->refresh(['index' => $alias]);
+        static::assertTrue($client->exists(['index' => $alias, 'id' => $ids->get('p1')]));
     }
 
     protected function getDiContainer(): ContainerInterface

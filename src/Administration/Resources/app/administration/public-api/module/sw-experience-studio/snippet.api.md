@@ -57,6 +57,7 @@ keys
   sw-experience-studio.detail.canvas.previewLabel  {name, number, viewport}
   sw-experience-studio.detail.canvas.resetZoom
   sw-experience-studio.detail.canvas.resizeEast
+  sw-experience-studio.detail.canvas.resizeSidebar
   sw-experience-studio.detail.canvas.resizeSouth
   sw-experience-studio.detail.canvas.resizeWest
   sw-experience-studio.detail.canvas.settings
@@ -149,6 +150,9 @@ keys
   sw-experience-studio.detail.sidebarTree.addElement
   sw-experience-studio.detail.sidebarTree.addElementNoTypeAvailable
   sw-experience-studio.detail.sidebarTree.addElementNotAllowed
+  sw-experience-studio.detail.sidebarTree.addElementSlotFull  {count}  plural/2
+  sw-experience-studio.detail.sidebarTree.addElementToSlot  {slot}
+  sw-experience-studio.detail.sidebarTree.childElementCount  {count}  plural/2
   sw-experience-studio.detail.sidebarTree.configureElement
   sw-experience-studio.detail.sidebarTree.deleteElement
   sw-experience-studio.detail.sidebarTree.duplicateElement
@@ -295,6 +299,8 @@ keys
   sw-experience-studio.elements.grid-container.shadowOffsetY.title
   sw-experience-studio.elements.grid-container.shadowOpacity.title
   sw-experience-studio.elements.grid-container.shadowSpread.title
+  sw-experience-studio.elements.grid-container.slots.content.description
+  sw-experience-studio.elements.grid-container.slots.content.title
   sw-experience-studio.elements.media-gallery.autoplayVideos.title
   sw-experience-studio.elements.media-gallery.displayMode.options.auto.label
   sw-experience-studio.elements.media-gallery.displayMode.options.fixedHeight.label
@@ -383,6 +389,12 @@ keys
   sw-experience-studio.elements.product-listing.page.title
   sw-experience-studio.elements.product-listing.showLayoutSwitch.title
   sw-experience-studio.elements.product-listing.showSorting.title
+  sw-experience-studio.elements.product-listing.slots.filters-panel.description
+  sw-experience-studio.elements.product-listing.slots.filters-panel.title
+  sw-experience-studio.elements.product-listing.slots.pagination.description
+  sw-experience-studio.elements.product-listing.slots.pagination.title
+  sw-experience-studio.elements.product-listing.slots.product-grid.description
+  sw-experience-studio.elements.product-listing.slots.product-grid.title
   sw-experience-studio.elements.product-manufacturer.label
   sw-experience-studio.elements.product-manufacturer.newTab.title
   sw-experience-studio.elements.product-manufacturer.product.title
@@ -405,6 +417,10 @@ keys
   sw-experience-studio.elements.product-review-summary.reviews.title
   sw-experience-studio.elements.product-reviews.label
   sw-experience-studio.elements.product-reviews.reviews.title
+  sw-experience-studio.elements.product-reviews.slots.list.description
+  sw-experience-studio.elements.product-reviews.slots.list.title
+  sw-experience-studio.elements.product-reviews.slots.pagination.description
+  sw-experience-studio.elements.product-reviews.slots.pagination.title
   sw-experience-studio.elements.product-slider.itemSizing.helpText
   sw-experience-studio.elements.product-slider.itemSizing.options.fit.label
   sw-experience-studio.elements.product-slider.itemSizing.options.fixed.label
@@ -442,11 +458,15 @@ keys
   sw-experience-studio.elements.tabs-panel.alignment.options.start.label
   sw-experience-studio.elements.tabs-panel.alignment.title
   sw-experience-studio.elements.tabs-panel.label
+  sw-experience-studio.elements.tabs-panel.slots.tabs.description
+  sw-experience-studio.elements.tabs-panel.slots.tabs.title
   sw-experience-studio.elements.tabs-panel.variant.options.pills.label
   sw-experience-studio.elements.tabs-panel.variant.options.tabs.label
   sw-experience-studio.elements.tabs-panel.variant.options.underline.label
   sw-experience-studio.elements.tabs-panel.variant.title
   sw-experience-studio.elements.tabs-tab.label
+  sw-experience-studio.elements.tabs-tab.slots.content.description
+  sw-experience-studio.elements.tabs-tab.slots.content.title
   sw-experience-studio.elements.tabs-tab.title.title
   sw-experience-studio.general.createNewLayout
   sw-experience-studio.general.descriptionTextModule

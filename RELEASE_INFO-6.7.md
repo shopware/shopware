@@ -78,6 +78,12 @@ Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of trans
 bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
 ```
 
+### Association filters in large DAL searches
+
+DAL searches can evaluate filter-only to-many associations without multiplying the outer result rows.
+This also applies to association-ID null checks, reducing grouping work in searches such as product exports.
+No criteria changes are required.
+
 ### Extension field classes in migration generation
 
 `dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.

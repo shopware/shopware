@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldResolver\CriteriaPartResolver;
@@ -55,7 +56,7 @@ class CriteriaQueryBuilder
             $criteria->addQuery(...$queries);
         }
 
-        $filters = $this->groupFilters($definition, $criteria, $paths);
+        $filters = $this->groupFilters($definition, $criteria, $context, $paths);
 
         $this->criteriaPartResolver->resolve($filters, $definition, $query, $context);
 
@@ -269,7 +270,7 @@ class CriteriaQueryBuilder
      *
      * @return list<Filter>
      */
-    private function groupFilters(EntityDefinition $definition, Criteria $criteria, array $additionalFields = []): array
+    private function groupFilters(EntityDefinition $definition, Criteria $criteria, Context $context, array $additionalFields = []): array
     {
         $filters = [];
         foreach ($criteria->getFilters() as $filter) {
@@ -283,7 +284,29 @@ class CriteriaQueryBuilder
         // $additionalFields is used by the entity aggregator.
         // For example, if an aggregation is to be created on a to-many-association that is already stored as a filter.
         // The association is therefore referenced twice in the query and would have to be created as a sub-join in each case. But since only the filters are considered, the association is referenced only once.
-        return $this->joinGrouper->group($filters, $definition, $additionalFields);
+        $keepJoined = $additionalFields;
+        // To-one ancestors in draft searches need the join resolver's fallback to the live version.
+        if ($context->getVersionId() !== Defaults::LIVE_VERSION) {
+            foreach ($filters as $filter) {
+                foreach ($filter->getFields() as $accessor) {
+                    $path = JoinGroupBuilder::findAssociationPath($definition, $accessor);
+                    if ($path !== null && substr_count($path, '.') > 1) {
+                        $keepJoined[] = $path;
+                    }
+                }
+            }
+        }
+
+        foreach ([...$criteria->getSorting(), ...$criteria->getGroupFields(), ...$criteria->getQueries()] as $part) {
+            foreach ($part->getFields() as $accessor) {
+                $path = JoinGroupBuilder::findAssociationPath($definition, $accessor);
+                if ($path !== null) {
+                    $keepJoined[] = $path;
+                }
+            }
+        }
+
+        return $this->joinGrouper->group($filters, $definition, $additionalFields, useExists: true, keepJoined: $keepJoined);
     }
 
     private function hasScoreSorting(Criteria $criteria): bool

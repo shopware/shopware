@@ -22,6 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaPartInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SingleFieldFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
@@ -94,7 +95,9 @@ class CriteriaPartResolver
             $filter = new OrFilter($group->getQueries());
         }
 
-        $parsed = $this->parser->parse($filter, $definition, $context);
+        // An association-id null check means no related row, including when a to-one ancestor is absent.
+        $condition = $group->isEmpty() ? new NotFilter(MultiFilter::CONNECTION_AND, $group->getQueries()) : $filter;
+        $parsed = $this->parser->parse($condition, $definition, $context);
         if ($parsed->getWheres() === []) {
             return;
         }
@@ -116,7 +119,7 @@ class CriteriaPartResolver
         // Since all single field filters will just be combined using AND/OR operators on the same level, we only
         // need to include our EXISTS sub query for one of these filters. The where conditions actually representing
         // these filters have been added to the subquery above.
-        array_shift($singleFieldFilters)->setResolved('EXISTS (' . $subQuery->getSQL() . ')');
+        array_shift($singleFieldFilters)->setResolved(($group->isEmpty() ? 'NOT EXISTS (' : 'EXISTS (') . $subQuery->getSQL() . ')');
 
         // All other filters will be resolved to a constant value of FALSE or TRUE, depending on the operator used.
         // For example, if the root filter has 3 queries:
@@ -147,7 +150,7 @@ class CriteriaPartResolver
                 '#root#' => self::escape($definition->getEntityName()),
                 '#source_column#' => $this->getSourceColumn($field, $context),
                 '#alias#' => self::escape($alias),
-                '#reference_column#' => self::escape($field->getReferenceField()),
+                '#reference_column#' => $this->getReferenceColumn($context, $field),
             ];
 
             $query->andWhere(str_replace(
@@ -309,17 +312,14 @@ class CriteriaPartResolver
         return $resolver->join($context);
     }
 
-    private function getReferenceColumn(Context $context, ManyToManyAssociationField $field): string
+    private function getReferenceColumn(Context $context, ManyToManyAssociationField|OneToManyAssociationField $field): string
     {
-        if (!$field->is(ReverseInherited::class)) {
+        $reverseInherited = $field->getFlag(ReverseInherited::class);
+        if ($reverseInherited === null || !$context->considerInheritance()) {
             return self::escape($field->getReferenceField());
         }
 
-        if (!$context->considerInheritance()) {
-            return self::escape($field->getReferenceField());
-        }
-
-        return self::escape($field->getFlag(ReverseInherited::class)->getReversedPropertyName());
+        return self::escape($reverseInherited->getReversedPropertyName());
     }
 
     private function buildMappingVersionWhere(EntityDefinition $definition, AssociationField $field): string
@@ -336,7 +336,7 @@ class CriteriaPartResolver
         return ' AND #alias#.`version_id` = #mapping#.' . $versionField;
     }
 
-    private function buildVersionWhere(EntityDefinition $definition, AssociationField $field): string
+    private function buildVersionWhere(EntityDefinition $definition, OneToManyAssociationField $field): string
     {
         if (!$definition->isVersionAware()) {
             return '';
@@ -345,9 +345,18 @@ class CriteriaPartResolver
             return '';
         }
 
-        $versionField = '`' . $definition->getEntityName() . '_version_id`';
+        $reference = $field->getReferenceDefinition();
+        $versionField = $definition->getEntityName() . '_version_id';
+        if ($reference->getFields()->getByStorageName($versionField)) {
+            return ' AND #root#.`version_id` = #alias#.' . self::escape($versionField);
+        }
 
-        return ' AND #root#.`version_id` = #alias#.' . $versionField;
+        $versionField = substr($field->getReferenceField(), 0, -3) . '_version_id';
+        if ($reference->getFields()->getByStorageName($versionField)) {
+            return ' AND #root#.`version_id` = #alias#.' . self::escape($versionField);
+        }
+
+        return ' AND #root#.`version_id` = #alias#.`version_id`';
     }
 
     private static function escape(string $string): string

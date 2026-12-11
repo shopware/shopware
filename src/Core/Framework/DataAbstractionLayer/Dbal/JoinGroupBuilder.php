@@ -4,10 +4,12 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ReverseInherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
@@ -34,21 +36,42 @@ class JoinGroupBuilder
      * - Filters inside a `multi-filter` will be grouped together
      * - A `JoinGroup` is generated when a to-many association is filtered with a `not-filter`
      * - A `JoinGroup` is generated when a to-many association is filtered by more than one `multi-filter`
-     * - An "empty" filter will not lead to a join group (example `new EqualsFilter('product.tags.id', null)`)
+     * - With `$useExists`, filter-only associations also use a join group, including absence checks
+     * - Nullable values and associations needed outside the filters retain their existing join behavior
      *
      * @param list<Filter> $filters
      * @param list<string> $additionalFields
+     * @param list<string> $keepJoined
      *
      * @return list<Filter>
      */
-    public function group(array $filters, EntityDefinition $definition, array $additionalFields = []): array
+    public function group(array $filters, EntityDefinition $definition, array $additionalFields = [], bool $useExists = false, array $keepJoined = []): array
     {
+        if ($useExists) {
+            $keepJoined = array_merge($keepJoined, $this->getRequiredJoins($filters, $definition));
+        }
+
         $mapped = $this->recursion($filters, $definition, MultiFilter::CONNECTION_AND, false);
 
         $new = [];
         if (\array_key_exists(self::NOT_RELEVANT, $mapped)) {
             $new = $mapped[self::NOT_RELEVANT];
             unset($mapped[self::NOT_RELEVANT]);
+        }
+
+        if ($useExists) {
+            foreach ($new as $key => $filter) {
+                if (!$filter instanceof SingleFieldFilter || !$this->isEmptyFilter($filter)) {
+                    continue;
+                }
+
+                $path = $this->findToManyPath($filter, $definition);
+                if ($path === null || \in_array($path, $keepJoined, true)) {
+                    continue;
+                }
+
+                $new[$key] = new JoinGroup([$filter], $path, '_empty_' . $key, MultiFilter::CONNECTION_AND, empty: true);
+            }
         }
 
         $duplicates = $this->getDuplicates($mapped, $additionalFields);
@@ -61,7 +84,8 @@ class JoinGroupBuilder
             unset($groups['operator'], $groups['negated']);
 
             foreach ($groups as $path => $groupFilters) {
-                $relevant = \in_array($path, $duplicates, true) || $negated;
+                $relevant = \in_array($path, $duplicates, true) || $negated
+                    || ($useExists && !\in_array($path, $keepJoined, true));
 
                 if (!$relevant) {
                     $new = array_merge($new, $groupFilters);
@@ -79,6 +103,102 @@ class JoinGroupBuilder
         }
 
         return $new;
+    }
+
+    /**
+     * Returns the path to the first to-many association of an accessor.
+     */
+    public static function findAssociationPath(EntityDefinition $definition, string $accessor): ?string
+    {
+        $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($definition, $accessor, false);
+        $path = [$definition->getEntityName()];
+        foreach ($fields as $field) {
+            if (!$field instanceof AssociationField) {
+                break;
+            }
+            $path[] = $field->getPropertyName();
+            if ($field instanceof ManyToManyAssociationField || $field instanceof OneToManyAssociationField) {
+                return implode('.', $path);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * XOR, nullable values and null checks below another association need the original joined rows.
+     * Only the primary key of the first to-many association represents absence of that association.
+     *
+     * @param array<Filter> $filters
+     *
+     * @return list<string>
+     */
+    private function getRequiredJoins(array $filters, EntityDefinition $definition): array
+    {
+        $paths = [];
+        foreach ($filters as $filter) {
+            if ($filter instanceof MultiFilter) {
+                if ($filter->getOperator() === MultiFilter::CONNECTION_XOR) {
+                    foreach ($filter->getFields() as $accessor) {
+                        $path = self::findAssociationPath($definition, $accessor);
+                        if ($path !== null) {
+                            $paths[] = $path;
+                        }
+                    }
+                }
+
+                $paths = array_merge($paths, $this->getRequiredJoins($filter->getQueries(), $definition));
+
+                continue;
+            }
+
+            if (!$filter instanceof SingleFieldFilter) {
+                continue;
+            }
+
+            $path = $this->findToManyPath($filter, $definition);
+            if ($path === null) {
+                continue;
+            }
+
+            $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($definition, $filter->getField(), false);
+            // Inherited to-one ancestors need the regular resolver's source and reference expressions.
+            foreach ($fields as $ancestor) {
+                if ($ancestor instanceof OneToManyAssociationField || $ancestor instanceof ManyToManyAssociationField) {
+                    break;
+                }
+                if ($ancestor instanceof AssociationField && ($ancestor->is(Inherited::class) || $ancestor->is(ReverseInherited::class))) {
+                    $paths[] = $path;
+                }
+            }
+
+            if ($filter instanceof EqualsAnyFilter && \in_array(null, $filter->getValue(), true)) {
+                $paths[] = $path;
+
+                continue;
+            }
+
+            if (!$filter instanceof EqualsFilter || $filter->getValue() !== null) {
+                continue;
+            }
+
+            $field = array_pop($fields);
+            \assert($field !== null);
+            $association = array_pop($fields);
+            if (!$field->is(PrimaryKey::class) || (!$association instanceof OneToManyAssociationField && !$association instanceof ManyToManyAssociationField)) {
+                $paths[] = $path;
+
+                continue;
+            }
+
+            foreach ($fields as $ancestor) {
+                if ($ancestor instanceof OneToManyAssociationField || $ancestor instanceof ManyToManyAssociationField) {
+                    $paths[] = $path;
+                }
+            }
+        }
+
+        return $paths;
     }
 
     /**
@@ -143,35 +263,11 @@ class JoinGroupBuilder
             return null;
         }
 
-        // contains later the path to the first to many association
-        $path = [$definition->getEntityName()];
-
-        $found = false;
-
-        /** @var Field $field */
-        foreach ($fields as $field) {
-            if (!$field instanceof AssociationField) {
-                break;
-            }
-
-            // if to many not already detected, continue with path building
-            $path[] = $field->getPropertyName();
-
-            if ($field instanceof ManyToManyAssociationField || $field instanceof OneToManyAssociationField) {
-                $found = true;
-
-                break;
-            }
-        }
         $field = array_pop($fields);
 
         $filter->setIsPrimary($field->is(PrimaryKey::class));
 
-        if ($found) {
-            return implode('.', $path);
-        }
-
-        return null;
+        return self::findAssociationPath($definition, $filter->getField());
     }
 
     private function isEmptyFilter(SingleFieldFilter $filter): bool

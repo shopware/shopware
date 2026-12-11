@@ -5,6 +5,7 @@
 import { mount } from '@vue/test-utils';
 import 'src/app/component/form/field-base/sw-base-field';
 import 'src/app/component/form/sw-radio-field';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
 
 const createWrapper = async () => {
     const baseComponent = {
@@ -54,6 +55,10 @@ const createWrapper = async () => {
 };
 
 describe('components/form/sw-radio-field', () => {
+    beforeEach(() => {
+        allowDeprecation('The component "sw-radio-field" is deprecated');
+    });
+
     it('should renders correctly with children slot', async () => {
         const wrapper = await createWrapper();
 
@@ -160,5 +165,22 @@ describe('components/form/sw-radio-field', () => {
         await flushPromises();
 
         expect(wrapper.find('label').text()).toBe('Label from slot');
+    });
+});
+
+describe('components/form/sw-radio-field deprecation guard', () => {
+    it('should report the deprecation while the 6.9 major is inactive', async () => {
+        await createWrapper();
+
+        expect(deprecations).toHaveTriggered(
+            'The component "sw-radio-field" is deprecated and will be removed in Shopware v6.9.0.0.\n' +
+                'Use "mt-radio-group-root" instead.',
+        );
+    });
+
+    it.activeFeatureFlags(['v6.9.0.0'])('should throw once the 6.9 major is active', async () => {
+        await expect(createWrapper()).rejects.toThrow(
+            'Tried to access deprecated functionality: The component "sw-radio-field__wrapped" is deprecated',
+        );
     });
 });

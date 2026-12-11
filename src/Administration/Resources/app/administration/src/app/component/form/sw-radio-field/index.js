@@ -7,6 +7,9 @@ const { Mixin } = Shopware;
  * @sw-package framework
  *
  * @private
+ *
+ * @deprecated tag:v6.9.0 - Will be removed. Use `mt-radio-group-root` instead.
+ *
  * @description radio input field.
  * @status ready
  * @example-type static
@@ -24,6 +27,8 @@ const { Mixin } = Shopware;
  */
 export default {
     template,
+
+    deprecated: { version: 'v6.9.0.0', comment: 'Use "mt-radio-group-root" instead.' },
 
     inheritAttrs: false,
 

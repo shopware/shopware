@@ -9,6 +9,9 @@ const utils = Shopware.Utils;
 
 /**
  * @private
+ *
+ * @deprecated tag:v6.9.0 - Will be removed. Use `mt-radio-group-card-item` instead.
+ *
  * @description Radio panel that can be used for radio input with bigger content.
  * It is possible to define custom content via slots.
  * @status ready
@@ -23,6 +26,8 @@ const utils = Shopware.Utils;
  */
 export default {
     template,
+
+    deprecated: { version: 'v6.9.0.0', comment: 'Use "mt-radio-group-card-item" instead.' },
 
     inject: ['feature'],
 

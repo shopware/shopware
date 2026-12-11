@@ -525,11 +525,9 @@ class AdminSearchRegistry implements EventSubscriberInterface
      */
     private function getIndexersArray(): array
     {
-        if ($this->indexers === null) {
-            $this->indexers = $this->indexer instanceof \Traversable
-                ? iterator_to_array($this->indexer)
-                : $this->indexer;
-        }
+        $this->indexers ??= $this->indexer instanceof \Traversable
+            ? iterator_to_array($this->indexer)
+            : $this->indexer;
 
         return array_filter($this->indexers, static fn (AbstractAdminIndexer $indexer): bool => $indexer->isEnabled());
     }

@@ -662,9 +662,7 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
         }
 
         $currentState = $this->primaryKeyBag?->getExistenceState($definition, $decodedPrimaryKey);
-        if ($currentState === null) {
-            $currentState = $this->fetchFromDatabase($definition, $primaryKey);
-        }
+        $currentState ??= $this->fetchFromDatabase($definition, $primaryKey);
 
         $parent = $this->getParentField($definition);
 

@@ -35,9 +35,7 @@ class Migration1717601705AddIntraCommunityLabelDocumentConfigToStorno extends Mi
 
             $config = json_decode($stornoConfig['config'], true, 512, \JSON_THROW_ON_ERROR);
 
-            if (!isset($config['displayAdditionalNoteDelivery'])) {
-                $config['displayAdditionalNoteDelivery'] = false;
-            }
+            $config['displayAdditionalNoteDelivery'] ??= false;
 
             $transaction->executeStatement(
                 'UPDATE `document_base_config` SET `config` = :config WHERE `id` = :id;',

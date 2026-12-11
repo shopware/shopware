@@ -119,9 +119,7 @@ class SyncService implements SyncServiceInterface
         foreach ($result->getEvents() ?? [] as $event) {
             $entity = $event->getEntityName();
 
-            if (!isset($entities[$entity])) {
-                $entities[$entity] = [];
-            }
+            $entities[$entity] ??= [];
 
             $entities[$entity] = array_merge($entities[$entity], $event->getIds());
         }

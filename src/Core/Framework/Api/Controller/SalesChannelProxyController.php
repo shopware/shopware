@@ -353,9 +353,7 @@ class SalesChannelProxyController extends AbstractController
     {
         $contextToken = $request->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN);
 
-        if ($contextToken === null) {
-            $contextToken = Random::getAlphanumericString(32);
-        }
+        $contextToken ??= Random::getAlphanumericString(32);
 
         return $contextToken;
     }

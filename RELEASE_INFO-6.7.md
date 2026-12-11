@@ -362,6 +362,12 @@ A `{% set %}` variable now resolves to each possible value, for example both sid
 Later accesses, filters like `|first` or `|last`, and `{% for %}` loops load the nested associations of each value.
 Template authors don't need to change anything.
 
+### Null coalescing assignments instead of null checks
+
+Code that assigned a value inside `if ($value === null)` or `if (!isset($value))` blocks now uses the `??=` operator.
+The behavior, public method signatures and return values stay the same, so no changes are needed in extensions.
+The `IfToNullCoalescingAssignRector` rule is registered in `rector.php` to keep new code consistent.
+
 ### PHPUnit 13 allowed
 
 The platform's development dependency on PHPUnit now allows version 13 next to version 11.

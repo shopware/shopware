@@ -208,13 +208,11 @@ class CustomerGroupRegistrationSeoUrlSubscriber implements EventSubscriberInterf
                         continue;
                     }
 
-                    if (!isset($buildUrls[$languageId])) {
-                        $buildUrls[$languageId] = [
-                            'languageId' => $languageId,
-                            'urls' => [],
-                            'salesChannel' => $registrationSalesChannel,
-                        ];
-                    }
+                    $buildUrls[$languageId] ??= [
+                        'languageId' => $languageId,
+                        'urls' => [],
+                        'salesChannel' => $registrationSalesChannel,
+                    ];
 
                     $buildUrls[$languageId]['urls'][] = [
                         'salesChannelId' => $registrationSalesChannel->getId(),

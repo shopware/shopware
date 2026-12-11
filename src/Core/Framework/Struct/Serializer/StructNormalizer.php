@@ -169,9 +169,7 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
      */
     private function getReflectionClass(string $class): \ReflectionClass
     {
-        if (!isset($this->classes[$class])) {
-            $this->classes[$class] = new \ReflectionClass($class);
-        }
+        $this->classes[$class] ??= new \ReflectionClass($class);
 
         return $this->classes[$class];
     }

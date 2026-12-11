@@ -123,9 +123,7 @@ class SourceResolver implements ResetInterface
     {
         $this->appFilesystemCache[$this->cacheKey($app)] = $filesystem;
 
-        if (!isset($this->sourceFilesystemCache[$sourceClass])) {
-            $this->sourceFilesystemCache[$sourceClass] = [];
-        }
+        $this->sourceFilesystemCache[$sourceClass] ??= [];
 
         $this->sourceFilesystemCache[$sourceClass][] = $filesystem;
     }

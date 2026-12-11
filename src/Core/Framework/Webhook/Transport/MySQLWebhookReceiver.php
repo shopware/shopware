@@ -178,9 +178,7 @@ class MySQLWebhookReceiver implements ReceiverInterface, KeepaliveReceiverInterf
 
         // 2. Claim or verify the lease. Reuse checks ownership without extending it.
         $lease = $this->currentLease !== null ? $this->ensureLeaseOwnership() : null;
-        if ($lease === null) {
-            $lease = $this->acquireLease();
-        }
+        $lease ??= $this->acquireLease();
 
         if ($lease === null) {
             return;

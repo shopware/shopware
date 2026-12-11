@@ -36,9 +36,7 @@ class ActiveAppsLoader implements ResetInterface
      */
     public function getActiveApps(): array
     {
-        if ($this->activeApps === null) {
-            $this->activeApps = $this->loadApps();
-        }
+        $this->activeApps ??= $this->loadApps();
 
         return $this->activeApps;
     }

@@ -35,9 +35,7 @@ class Uuid
      */
     public static function randomBytes(): string
     {
-        if (self::$generator === null) {
-            self::$generator = new UnixTimeGenerator((new RandomGeneratorFactory())->getGenerator());
-        }
+        self::$generator ??= new UnixTimeGenerator((new RandomGeneratorFactory())->getGenerator());
         $bytes = self::$generator->generate();
 
         $bytes[6] = \chr((\ord($bytes[6]) & 0x0F) | 0x70);

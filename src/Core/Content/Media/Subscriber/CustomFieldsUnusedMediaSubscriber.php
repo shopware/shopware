@@ -206,9 +206,7 @@ class CustomFieldsUnusedMediaSubscriber implements EventSubscriberInterface
     {
         $fieldsPerEntity = [];
         foreach ($customMediaFields as $field) {
-            if (!isset($fieldsPerEntity[$field['entity_name']])) {
-                $fieldsPerEntity[$field['entity_name']] = [];
-            }
+            $fieldsPerEntity[$field['entity_name']] ??= [];
             $fieldsPerEntity[$field['entity_name']][] = $field['name'];
         }
 

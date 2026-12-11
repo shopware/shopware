@@ -298,9 +298,7 @@ class UserController extends AbstractController
 
         $data = $request->request->all();
 
-        if (!isset($data['id'])) {
-            $data['id'] = $roleId;
-        }
+        $data['id'] ??= $roleId;
 
         $events = $this->roleRepository->upsert([$data], $context);
         $eventIds = $events->getEventByEntityName(AclRoleDefinition::ENTITY_NAME)?->getIds() ?? [];

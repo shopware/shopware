@@ -283,6 +283,87 @@ Check existing environment-specific configuration that was previously ignored, i
 While a stored file is kept, the document also keeps its order version and config.
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
+### Company tax exemption accepts VAT IDs from other EU member states
+
+The new *Shop owner's country* setting in Settings > Basic information (`core.basicInformation.sellerCountryId`, per sales channel) names the EU member state the goods are dispatched from.
+While it is empty or lies outside the EU, the exemption works as before.
+Administrators allowed to change the system settings see a one-time notification after the update that asks them to set it.
+New installations get no notification and have to set it themselves.
+
+For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
+
+- A VAT ID of any other EU member state is exempt.
+- A delivery within the shop owner's country is never exempt.
+- A customer with a VAT ID of the shop owner's country is not exempt and is taxed with the tax rules of the shop owner's country instead of the delivery country.
+- Invoices, cancellation invoices and credit notes print the intra-community delivery note for exactly the orders the cart exempted, together with the customer's VAT ID, also with *Display customer VAT ID* off.
+- Their ZUGFeRD and XRechnung XML uses VAT category `K` with the exemption reason code `VATEX-EU-IC` and the text "Intra-community supply", and contains the customer's VAT ID and the delivery address, also with the *"intra-Community delivery" label* setting off.
+  The XML keeps VAT category `Z` as before if the document settings have no *VAT-ID*, if none of the VAT IDs saved on the order is a VAT ID of an EU member state with its country code in front, or if the shipping address has no zip code.
+
+*Tax-free (B2C)* is unaffected, except that a private customer's cart whose products are all digital reads it from the billing country.
+
+Digital products are not physically shipped.
+For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address instead of the shipping address, if the shop owner's country is in the EU.
+A custom line item counts like a product: unless its `productType` payload is `digital`, it is shipped and the cart keeps the shipping address.
+Such a cart of a business customer is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country, also if that country is outside the EU or has *Tax-free (B2B)* disabled.
+Such a cart of a private customer is taxed with the tax rules and the *Tax-free (B2C)* setting of the billing country.
+A tax-free shipping address never exempts it, because the order has no shipping address a document could state.
+All other carts keep the shipping address.
+The order recalculation in the Administration decides such orders by the order's billing address.
+Invoices, cancellation invoices and credit notes of such an order of a business customer print the note "Reverse charge" (German "Steuerschuldnerschaft des Leistungsempfängers") and the customer's VAT ID instead of the intra-community delivery note, if the cart exempted the order for an EU billing country.
+The VAT ID is printed even with *Display customer VAT ID* off.
+The *"intra-Community delivery" label* document setting switches both notes.
+The ZUGFeRD and XRechnung XML of these documents uses VAT category `AE` with the exemption reason code `VATEX-EU-AE` and the text "Reverse charge", and contains the customer's VAT ID, also with the *"intra-Community delivery" label* setting off.
+It keeps VAT category `Z` as before if the document settings have no *VAT-ID* or if none of the VAT IDs saved on the order starts with the code of an EU member state.
+
+Limitations:
+
+- The goods are assumed to leave from one country per sales channel.
+  Warehouses in other countries are not covered.
+- A VAT ID of the shop owner's country wins over every other VAT ID of the customer, because an order does not record which VAT ID the customer used.
+- The ZUGFeRD and XRechnung XML of tax-free orders that are neither intra-community deliveries nor reverse-charge orders of digital products, for example orders to third countries or of tax-free customer groups, keeps VAT category `Z`.
+- Apart from the billing address, digital products follow the same rules as goods.
+- A cart with physical and digital products is decided by the shipping address.
+- Product prices outside the cart, for example in listings and on detail pages, use the shipping address for digital products as well.
+
+Plugins can lift the first two with the extension events below.
+
+Independently of the setting:
+
+- A customer counts as a business based on `accountType` instead of a non-empty `company`.
+- `store-api/account/register` and `store-api/account/change-profile` accept a VAT ID of any EU member state for an EU billing country with *Check VAT ID pattern* enabled.
+  The Storefront registration and profile forms check the same rule while the customer types.
+- The Administration blocks saving a business customer whose VAT ID is missing although required, or does not match with *Check VAT ID pattern* enabled.
+- The new `customer.vatIdCountryId` field (association `vatIdCountry`) holds the country of the first VAT ID and is updated on every write of `vatIds`.
+  It is not available via the Store API.
+  Existing customers keep `null` until their VAT IDs are written again.
+- The cart hash also covers the active billing and shipping address (id, country, country state, zip code, city) and the customer's account type, company and VAT IDs.
+
+For extension developers:
+
+- Two extension events decide the exemption, the tax country and how documents state the exemption:
+  - `ResolveDispatchCountryExtension` (`checkout.tax.resolve-dispatch-country`) returns the id of the country the goods are dispatched from.
+  - `ResolveVatIdsExtension` (`checkout.tax.resolve-vat-ids`) returns the VAT IDs that count, by default all VAT IDs of the customer, or the ones saved on the order for documents.
+
+  Both carry the sales channel id, the `taxCountry`, the customer and, for documents, the order.
+  The `taxCountry` is the delivery country.
+  When a customer's billing address is not the shipping address, `ResolveDispatchCountryExtension` is dispatched once more with the billing country as `taxCountry`, for a business customer `ResolveVatIdsExtension` as well.
+  Only a cart whose products are all digital uses that result.
+  Documents of a business customer's order whose products are all digital dispatch them with the order's billing country.
+  The tax rules are fixed when the sales channel context is built, before there is a cart, so the cart content cannot decide the dispatch country.
+- `AbstractDocumentRenderer::isAllowIntraCommunityDelivery()` and `isValidVat()` are deprecated and will be removed in 6.8.0.
+  Custom document renderers should inject the new public service `IntraCommunityTaxResolver` and call `isIntraCommunityDelivery($order)` instead; it only returns `true` for tax-free orders.
+  It returns `false` for orders of business customers whose products are all digital, which print the reverse-charge note instead if the shop owner's country is in the EU: call `isReverseCharge($order)` for those and pass the result to the templates as `reverseCharge`.
+- E-invoices take the intra-community decision from `isIntraCommunityDelivery()`, and for orders whose cart was decided by the billing address the reverse-charge decision from the same rules applied to the billing address.
+  Both write the first VAT ID returned by `ResolveVatIdsExtension` that starts with the code of an EU member state as the buyer's VAT ID.
+  Extensions that set VAT category `K` or `AE`, the buyer's VAT ID or the delivery address themselves, for example in a `ZugferdInvoiceGeneratedEvent` listener, should remove that workaround, otherwise the XML may contain them twice.
+- The new Twig block `document_reverse_charge` in `documents/includes/payment_shipping.html.twig` prints the reverse-charge note (snippet `document.reverseCharge`) when `config.reverseCharge` is `true`.
+- `TaxDetector` has a new constructor argument.
+  Decorate `AbstractTaxDetector` instead of replacing the service.
+- Templates overriding the `document_recipient` block should read `customer.vatIds` instead of `customer.customer.vatIds`.
+- The Storefront form validation reads `data-form-validation-<rule>-message` before `data-form-validation-error-message`.
+  Themes overriding `address-personal-vat-id.html.twig` should switch to `data-form-validation-pattern-message` and keep the new `data-eu-vat-id-patterns` attribute.
+- The new Twig function `sw_eu_vat_id_patterns()` returns the VAT ID patterns of all EU member states.
+- `CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` are deprecated and will be removed in 6.8.0.
 
 ### Price sorted listings can display the variant that determines the position
 

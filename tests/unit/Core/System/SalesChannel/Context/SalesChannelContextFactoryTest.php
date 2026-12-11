@@ -4,8 +4,10 @@ namespace Shopware\Tests\Unit\Core\System\SalesChannel\Context;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\ShippingLocation;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\TaxDetector;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressDefinition;
@@ -58,6 +60,16 @@ class SalesChannelContextFactoryTest extends TestCase
 
     private const DEFAULT_CUSTOMER_GROUP_ID = 'default-customer-group-id';
 
+    private IntraCommunityTaxResolver&Stub $intraCommunityTaxResolver;
+
+    protected function setUp(): void
+    {
+        $this->intraCommunityTaxResolver = static::createStub(IntraCommunityTaxResolver::class);
+        $this->intraCommunityTaxResolver->method('getTaxCountryId')->willReturnCallback(
+            static fn (mixed $customer, CountryEntity $country, string $salesChannelId): string => $country->getId()
+        );
+    }
+
     public function testCustomerPaymentMethodIsOnlyUsedIfActive(): void
     {
         $salesChannel = new SalesChannelEntity();
@@ -67,6 +79,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $basePaymentMethod->setId(Uuid::randomHex());
 
         $customer = new CustomerEntity();
+        $customer->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
         $customer->setId(Uuid::randomHex());
         $customer->setActive(true);
         $customer->setLastPaymentMethodId(Uuid::randomHex());
@@ -82,6 +95,7 @@ class SalesChannelContextFactoryTest extends TestCase
 
         $billingAddress = new CustomerAddressEntity();
         $billingAddress->setId($customer->getDefaultBillingAddressId());
+        $billingAddress->setCountry($country);
         $shippingAddress = new CustomerAddressEntity();
         $shippingAddress->setId($customer->getDefaultShippingAddressId());
         $shippingAddress->setCountry($country);
@@ -180,6 +194,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            $this->intraCommunityTaxResolver,
             static::createStub(EntityRepository::class),
         );
 
@@ -196,6 +211,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $basePaymentMethod->setId(Uuid::randomHex());
 
         $customer = new CustomerEntity();
+        $customer->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
         $customer->setId(Uuid::randomHex());
         $customer->setActive(false);
         $customer->setLastPaymentMethodId(Uuid::randomHex());
@@ -211,6 +227,7 @@ class SalesChannelContextFactoryTest extends TestCase
 
         $billingAddress = new CustomerAddressEntity();
         $billingAddress->setId($customer->getDefaultBillingAddressId());
+        $billingAddress->setCountry($country);
         $shippingAddress = new CustomerAddressEntity();
         $shippingAddress->setId($customer->getDefaultShippingAddressId());
         $shippingAddress->setCountry($country);
@@ -286,6 +303,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            $this->intraCommunityTaxResolver,
             static::createStub(EntityRepository::class),
         );
 
@@ -302,6 +320,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $basePaymentMethod->setId(Uuid::randomHex());
 
         $customer = new CustomerEntity();
+        $customer->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
         $customer->setId(Uuid::randomHex());
         $customer->setActive(true);
         $customer->setLastPaymentMethodId(Uuid::randomHex());
@@ -317,6 +336,7 @@ class SalesChannelContextFactoryTest extends TestCase
 
         $billingAddress = new CustomerAddressEntity();
         $billingAddress->setId($customer->getDefaultBillingAddressId());
+        $billingAddress->setCountry($country);
         $shippingAddress = new CustomerAddressEntity();
         $shippingAddress->setId($customer->getDefaultShippingAddressId());
         $shippingAddress->setCountry($country);
@@ -392,6 +412,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            $this->intraCommunityTaxResolver,
             static::createStub(EntityRepository::class),
         );
 
@@ -410,6 +431,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $salesChannel->setId(Uuid::randomHex());
 
         $customer = new CustomerEntity();
+        $customer->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
         $customer->setId(Uuid::randomHex());
         $customer->setActive(true);
         $customer->setDefaultBillingAddressId(Uuid::randomHex());
@@ -512,6 +534,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            $this->intraCommunityTaxResolver,
             static::createStub(EntityRepository::class),
         );
 
@@ -641,6 +664,30 @@ class SalesChannelContextFactoryTest extends TestCase
         static::assertNull($context->getCustomer());
         static::assertSame($injectedAddress, $context->getShippingLocation()->getAddress());
         static::assertSame($injectedAddress->getCountry(), $context->getShippingLocation()->getCountry());
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('billingTaxRulesProvider')]
+    public function testBillingTaxRulesAreOnlyBuiltForABillingAddressThatIsNotTheShippingAddress(array $options, bool $withCustomer, bool $isTaxedByBillingCountry, bool $hasBillingTaxRules): void
+    {
+        $this->intraCommunityTaxResolver->method('isTaxedByBillingCountry')->willReturn($isTaxedByBillingCountry);
+
+        $context = $this->createContext($options, $withCustomer);
+
+        static::assertSame($hasBillingTaxRules, $context->getBillingTaxRules() !== null);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, bool, bool, bool}>
+     */
+    public static function billingTaxRulesProvider(): iterable
+    {
+        yield 'billing address is not the shipping address' => [[], true, true, true];
+        yield 'customer whose digital-only carts keep the shipping address' => [[], true, false, false];
+        yield 'billing address is the shipping address' => [[SalesChannelContextService::SHIPPING_ADDRESS_ID => self::CUSTOMER_BILLING_ADDRESS_ID], true, true, false];
+        yield 'no customer' => [[], false, true, false];
     }
 
     public function testProspectiveCustomerDefinesTheShippingLocationAndTheRuleCustomer(): void
@@ -799,6 +846,7 @@ class SalesChannelContextFactoryTest extends TestCase
         $salesChannel->setId(Uuid::randomHex());
 
         $customer = new CustomerEntity();
+        $customer->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
         $customer->setId(Uuid::randomHex());
         $customer->setActive(true);
         $customer->setDefaultBillingAddressId(self::CUSTOMER_BILLING_ADDRESS_ID);
@@ -855,6 +903,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            $this->intraCommunityTaxResolver,
             $countryRepository ?? static::createStub(EntityRepository::class),
         );
 

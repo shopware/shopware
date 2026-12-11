@@ -6,20 +6,20 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelFunctionalTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\Locale\Exception\InvalidLocaleCodeException;
 use Shopware\Core\System\Locale\LocaleCollection;
 use Shopware\Core\System\Locale\LocaleDefinition;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\Locale\Subscriber\LocaleValidator;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -44,25 +44,16 @@ class LocaleValidatorTest extends TestCase
 
     public function testItCannotCreateLocaleWithInvalidCode(): void
     {
-        try {
-            $this->localeRepository->create([
+        WriteViolations::assertRejected(
+            ['SYSTEM__INVALID_LOCALE_CODE'],
+            fn (): EntityWrittenContainerEvent => $this->localeRepository->create([
                 [
                     'code' => 'foo_BAR',
                     'name' => 'English',
                     'territory' => 'USA',
                 ],
-            ], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            static::assertInstanceOf(InvalidLocaleCodeException::class, $e->getExceptions()[0]);
-            static::assertSame(
-                'Cannot create or update locale with invalid code "foo_BAR"',
-                $e->getExceptions()[0]->getMessage()
-            );
-
-            return;
-        }
-
-        static::fail('WriteException not thrown');
+            ], Context::createDefaultContext())
+        );
     }
 
     public function testItValidatesAllDefaultLocalesWithoutErrors(): void

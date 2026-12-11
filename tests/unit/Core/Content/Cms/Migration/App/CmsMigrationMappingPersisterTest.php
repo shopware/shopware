@@ -40,7 +40,7 @@ class CmsMigrationMappingPersisterTest extends TestCase
         static::assertSame([[['id' => 'stale-mapping-id']]], $repository->deletes);
         static::assertCount(1, $repository->creates);
         $created = $repository->creates[0][0];
-        static::assertSame(['app-id', 'elements', 'image', ['layout' => [['component' => 'AcmeApp:Image']]]], [$created['appId'], $created['kind'], $created['type'], $created['mapping']]);
+        static::assertSame(['app-id', 'image', ['layout' => [['component' => 'AcmeApp:Image']]]], [$created['appId'], $created['type'], $created['mapping']]);
     }
 
     public function testWritesNothingForAnAppWithoutMappings(): void

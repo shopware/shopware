@@ -23,13 +23,12 @@ class Migration1796897347AddAppCmsMigrationMappingTable extends MigrationStep
             CREATE TABLE IF NOT EXISTS `app_cms_migration_mapping` (
                 `id` BINARY(16) NOT NULL,
                 `app_id` BINARY(16) NOT NULL,
-                `kind` VARCHAR(16) NOT NULL,
                 `type` VARCHAR(255) NOT NULL,
                 `mapping` JSON NOT NULL,
                 `created_at` DATETIME(3) NOT NULL,
                 `updated_at` DATETIME(3) NULL,
                 PRIMARY KEY (`id`),
-                UNIQUE KEY `uniq.app_cms_migration_mapping.app_kind_type` (`app_id`, `kind`, `type`),
+                UNIQUE KEY `uniq.app_cms_migration_mapping.app_type` (`app_id`, `type`),
                 CONSTRAINT `json.app_cms_migration_mapping.mapping` CHECK (JSON_VALID(`mapping`)),
                 CONSTRAINT `fk.app_cms_migration_mapping.app_id`
                     FOREIGN KEY (`app_id`) REFERENCES `app` (`id`)

@@ -18,8 +18,8 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Loads the mapping files of core, then every bundle and plugin and, in the dev environment, every active app,
- * so a later mapping of the same type replaces an earlier one. A mapping is a YAML file named after the old type
- * under `Resources/cms-migration/{elements,blocks}/`.
+ * so a later mapping of the same element type replaces an earlier one. A mapping is a YAML file named after the old
+ * element type in `Resources/cms-migration/`.
  *
  * @internal
  *
@@ -59,9 +59,7 @@ class YamlCmsMigrationMappingLoader extends AbstractCmsMigrationMappingLoader
 
         $mappings = [];
         foreach ($directories as $directory) {
-            foreach ($this->loadDirectory($directory) as $kind => $byType) {
-                $mappings[$kind] = [...$mappings[$kind] ?? [], ...$byType];
-            }
+            $mappings = [...$mappings, ...$this->loadDirectory($directory)];
         }
 
         return $mappings;
@@ -75,21 +73,19 @@ class YamlCmsMigrationMappingLoader extends AbstractCmsMigrationMappingLoader
     public function loadDirectory(string $directory): array
     {
         $filesystem = new Filesystem($directory);
+        if (!$filesystem->has()) {
+            return [];
+        }
+
         $mappings = [];
-        foreach (CmsMigrationMappingKind::cases() as $kind) {
-            if (!$filesystem->has($kind->value)) {
-                continue;
+        foreach ([...$filesystem->findFiles('*.yaml', ''), ...$filesystem->findFiles('*.yml', '')] as $file) {
+            try {
+                $mapping = Yaml::parse($file->getContents());
+            } catch (ParseException $exception) {
+                throw CmsException::migrationInvalidMapping($file->getPathname(), '', 'invalid YAML: ' . $exception->getMessage());
             }
 
-            foreach ([...$filesystem->findFiles('*.yaml', $kind->value), ...$filesystem->findFiles('*.yml', $kind->value)] as $file) {
-                try {
-                    $mapping = Yaml::parse($file->getContents());
-                } catch (ParseException $exception) {
-                    throw CmsException::migrationInvalidMapping($file->getPathname(), '', 'invalid YAML: ' . $exception->getMessage());
-                }
-
-                $mappings[$kind->value][$file->getFilenameWithoutExtension()] = $this->validator->validate($mapping, $file->getPathname(), $kind === CmsMigrationMappingKind::Block);
-            }
+            $mappings[$file->getFilenameWithoutExtension()] = $this->validator->validate($mapping, $file->getPathname());
         }
 
         return $mappings;

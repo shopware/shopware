@@ -10,13 +10,13 @@ use Shopware\Core\Framework\Log\Package;
  *
  * @internal
  *
- * @phpstan-type Mappings array<value-of<CmsMigrationMappingKind>, array<string, array<string, mixed>>>
+ * @phpstan-type Mappings array<string, array<string, mixed>>
  */
 #[Package('discovery')]
 abstract class AbstractCmsMigrationMappingLoader
 {
     /**
-     * @return Mappings validated mappings by kind, keyed by the old element or block type
+     * @return Mappings validated mappings, keyed by the old element type
      */
     abstract public function load(): array;
 }

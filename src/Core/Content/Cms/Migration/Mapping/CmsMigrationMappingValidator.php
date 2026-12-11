@@ -25,34 +25,23 @@ class CmsMigrationMappingValidator
      *
      * @return array<string, mixed>
      */
-    public function validate(mixed $mapping, string $file, bool $isBlock): array
+    public function validate(mixed $mapping, string $file): array
     {
         if (!\is_array($mapping)) {
             throw CmsException::migrationInvalidMapping($file, '', 'the file must contain a map');
         }
 
-        $this->assertKeys($mapping, $isBlock ? ['gridLayout', 'layout'] : ['layout'], $file, '');
-
-        if ($isBlock) {
-            if (isset($mapping['gridLayout']) === isset($mapping['layout'])) {
-                throw CmsException::migrationInvalidMapping($file, '', 'a block mapping declares exactly one of "gridLayout" and "layout"');
-            }
-
-            if (isset($mapping['gridLayout']) && !\is_array($mapping['gridLayout']['lg']['areas'] ?? null)) {
-                throw CmsException::migrationInvalidMapping($file, 'gridLayout', 'the "lg" breakpoint with its "areas" is required');
-            }
-        } elseif (!\is_array($mapping['layout'] ?? null)) {
-            throw CmsException::migrationInvalidMapping($file, 'layout', 'an element mapping declares a list of nodes, which may be empty');
+        $this->assertKeys($mapping, ['layout'], $file, '');
+        if (!\is_array($mapping['layout'] ?? null)) {
+            throw CmsException::migrationInvalidMapping($file, 'layout', 'a mapping declares a list of nodes, which may be empty');
         }
 
-        if (isset($mapping['layout'])) {
-            $this->assertNodes($mapping['layout'], $file, 'layout', $isBlock);
-        }
+        $this->assertNodes($mapping['layout'], $file, 'layout');
 
         return $mapping;
     }
 
-    private function assertNodes(mixed $nodes, string $file, string $path, bool $isBlock): void
+    private function assertNodes(mixed $nodes, string $file, string $path): void
     {
         if (!\is_array($nodes) || !array_is_list($nodes)) {
             throw CmsException::migrationInvalidMapping($file, $path, 'must be a list of nodes');
@@ -73,30 +62,21 @@ class CmsMigrationMappingValidator
                 continue;
             }
 
-            if (isset($node['slot'])) {
-                $this->assertKeys($node, ['slot'], $file, $nodePath);
-                if (!$isBlock || !\is_string($node['slot'])) {
-                    throw CmsException::migrationInvalidMapping($file, $nodePath, 'a "slot" node names an old slot and is only allowed in a block mapping');
-                }
-
-                continue;
-            }
-
             $this->assertKeys($node, ['component', 'properties', 'slots', 'style', 'acceptsContext'], $file, $nodePath);
             if (!\is_string($node['component'] ?? null)) {
-                throw CmsException::migrationInvalidMapping($file, $nodePath, 'a node needs a "component", a "preset" or a "slot"');
+                throw CmsException::migrationInvalidMapping($file, $nodePath, 'a node needs a "component" or a "preset"');
             }
 
             foreach ($node['properties'] ?? [] as $key => $value) {
                 if (\is_array($value) && \array_key_exists('block', $value)) {
                     $this->assertBlockExpression($value, $file, $nodePath . '.properties.' . $key);
                 } elseif (\is_array($value) && \array_key_exists('config', $value)) {
-                    $this->assertExpression($value, $file, $nodePath . '.properties.' . $key, $isBlock);
+                    $this->assertExpression($value, $file, $nodePath . '.properties.' . $key);
                 }
             }
 
             foreach ($node['slots'] ?? [] as $name => $children) {
-                $this->assertNodes($children, $file, $nodePath . '.slots.' . $name, $isBlock);
+                $this->assertNodes($children, $file, $nodePath . '.slots.' . $name);
             }
         }
     }
@@ -104,16 +84,12 @@ class CmsMigrationMappingValidator
     /**
      * @param array<string, mixed> $expression
      */
-    private function assertExpression(array $expression, string $file, string $path, bool $isBlock): void
+    private function assertExpression(array $expression, string $file, string $path): void
     {
-        $this->assertKeys($expression, ['config', 'slot', 'map', 'default', 'mapTo', 'mappedFormat'], $file, $path);
+        $this->assertKeys($expression, ['config', 'map', 'default', 'mapTo', 'mappedFormat'], $file, $path);
 
         if (!\is_string($expression['config']) || \in_array('', explode('.', $expression['config']), true)) {
             throw CmsException::migrationInvalidMapping($file, $path . '.config', 'must name a config key of the old element, optionally followed by a path like "sliderItems.*.mediaId"');
-        }
-
-        if ($isBlock !== isset($expression['slot']) || (isset($expression['slot']) && !\is_string($expression['slot']))) {
-            throw CmsException::migrationInvalidMapping($file, $path . '.slot', $isBlock ? 'a block mapping names the old slot to read from' : 'an element mapping reads its own config and names no slot');
         }
 
         foreach (['mapTo', 'mappedFormat'] as $key) {

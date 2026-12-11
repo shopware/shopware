@@ -7,6 +7,8 @@
   Check: no class outside these references a class in this directory, except `cms.php` registering the services.
 - Never change content-system code to make a migration work; compose its existing services.
   Check: the diff touches nothing under `src/Core/Framework/ContentSystem/`.
+- Migrate only what the database holds; never carry over layout that exists only in storefront templates or CSS, such as the column widths of a block.
+  Check: there is no per-block mapping, every block gets the same grid from its slot names.
 - Save only layouts `CmsMigratedLayoutAdmission` admitted, so a migrated layout always passes the write gate.
   Check: every write path goes through `CmsPageMigrator::migrate()`.
 - Report every element or slot the migration replaces or cannot place, and every mapped value it cannot carry over, through `CmsMigrationNotes`.

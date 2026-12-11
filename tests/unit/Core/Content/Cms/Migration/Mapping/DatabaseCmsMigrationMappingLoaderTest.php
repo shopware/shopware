@@ -19,25 +19,25 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 #[CoversClass(DatabaseCmsMigrationMappingLoader::class)]
 class DatabaseCmsMigrationMappingLoaderTest extends TestCase
 {
-    public function testLoadsStoredAppMappingsByKindAndType(): void
+    public function testLoadsStoredAppMappingsByType(): void
     {
-        $loader = $this->createLoader([$this->createStoredMapping('blocks', 'acme-teaser', ['gridLayout' => ['lg' => ['areas' => [['left', 'right']]]]])]);
+        $loader = $this->createLoader([$this->createStoredMapping('acme-teaser', ['layout' => [['component' => 'AcmeApp:Teaser']]])]);
 
-        static::assertSame(['blocks' => ['acme-teaser' => ['gridLayout' => ['lg' => ['areas' => [['left', 'right']]]]]]], $loader->load());
+        static::assertSame(['acme-teaser' => ['layout' => [['component' => 'AcmeApp:Teaser']]]], $loader->load());
     }
 
     public function testLoadsNothingInTheDevEnvironment(): void
     {
-        $loader = $this->createLoader([$this->createStoredMapping('blocks', 'acme-teaser', ['layout' => []])], 'dev');
+        $loader = $this->createLoader([$this->createStoredMapping('acme-teaser', ['layout' => []])], 'dev');
 
         static::assertSame([], $loader->load());
     }
 
     public function testRejectsAnInvalidStoredMapping(): void
     {
-        $loader = $this->createLoader([$this->createStoredMapping('elements', 'text', ['nodes' => []])]);
+        $loader = $this->createLoader([$this->createStoredMapping('text', ['nodes' => []])]);
 
-        $this->expectExceptionObject(CmsException::migrationInvalidMapping('app_cms_migration_mapping elements/text', '', 'unknown key "nodes", allowed are: layout'));
+        $this->expectExceptionObject(CmsException::migrationInvalidMapping('app_cms_migration_mapping text', '', 'unknown key "nodes", allowed are: layout'));
 
         $loader->load();
     }
@@ -57,11 +57,10 @@ class DatabaseCmsMigrationMappingLoaderTest extends TestCase
     /**
      * @param array<string, mixed> $mapping
      */
-    private function createStoredMapping(string $kind, string $type, array $mapping): AppCmsMigrationMappingEntity
+    private function createStoredMapping(string $type, array $mapping): AppCmsMigrationMappingEntity
     {
         $stored = new AppCmsMigrationMappingEntity();
-        $stored->setId($kind . '-' . $type);
-        $stored->setKind($kind);
+        $stored->setId($type);
         $stored->setType($type);
         $stored->setMapping($mapping);
 

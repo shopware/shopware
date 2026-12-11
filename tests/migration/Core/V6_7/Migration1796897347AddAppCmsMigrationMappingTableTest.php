@@ -56,10 +56,10 @@ class Migration1796897347AddAppCmsMigrationMappingTableTest extends TestCase
         $migration->update($this->connection);
 
         $columns = $this->connection->fetchFirstColumn('SHOW COLUMNS FROM `app_cms_migration_mapping`');
-        static::assertEqualsCanonicalizing(['id', 'app_id', 'kind', 'type', 'mapping', 'created_at', 'updated_at'], $columns);
+        static::assertEqualsCanonicalizing(['id', 'app_id', 'type', 'mapping', 'created_at', 'updated_at'], $columns);
     }
 
-    public function testAllowsOneMappingPerAppKindAndType(): void
+    public function testAllowsOneMappingPerAppAndType(): void
     {
         (new Migration1796897347AddAppCmsMigrationMappingTable())->update($this->connection);
         $this->app = (new AppFixture(static::getContainer()->get('app.repository')))->createAppFromData();
@@ -89,7 +89,6 @@ class Migration1796897347AddAppCmsMigrationMappingTableTest extends TestCase
         $this->connection->insert('app_cms_migration_mapping', [
             'id' => Uuid::randomBytes(),
             'app_id' => Uuid::fromHexToBytes($this->app->getId()),
-            'kind' => 'elements',
             'type' => $type,
             'mapping' => json_encode(['layout' => [['component' => 'AcmeApp:Image']]], \JSON_THROW_ON_ERROR),
             'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),

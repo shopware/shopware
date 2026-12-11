@@ -50,10 +50,8 @@ class CmsMigrationMappingPersister
             }
 
             $rows = [];
-            foreach ($mappings as $kind => $byType) {
-                foreach ($byType as $type => $mapping) {
-                    $rows[] = ['id' => Uuid::randomHex(), 'appId' => $appId, 'kind' => $kind, 'type' => (string) $type, 'mapping' => $mapping];
-                }
+            foreach ($mappings as $type => $mapping) {
+                $rows[] = ['id' => Uuid::randomHex(), 'appId' => $appId, 'type' => (string) $type, 'mapping' => $mapping];
             }
 
             $this->connection->transactional(function () use ($existingIds, $rows, $context): void {

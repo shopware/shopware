@@ -1,8 +1,0 @@
-# Old block "image-simple-grid": two stacked images on the left, one image spanning both rows on the right.
-gridLayout:
-  lg:
-    columns: [{ type: auto }, { type: auto }]
-    areas: [[left-top, right], [left-bottom, right]]
-  sm:
-    columns: [{ type: auto }]
-    areas: [[left-top]]

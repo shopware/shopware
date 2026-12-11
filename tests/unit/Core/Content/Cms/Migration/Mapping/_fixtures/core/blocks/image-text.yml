@@ -1,4 +1,0 @@
-gridLayout:
-  lg:
-    columns: [{ type: auto }, { type: auto }]
-    areas: [[left, right]]

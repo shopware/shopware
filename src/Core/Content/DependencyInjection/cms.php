@@ -193,7 +193,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(CmsLayoutStructureConverter::class)
         ->args([
-            service(CmsMigrationMappingRegistry::class),
             service(CmsElementConverter::class),
             service(CmsMigrationNodeFactory::class),
         ]);

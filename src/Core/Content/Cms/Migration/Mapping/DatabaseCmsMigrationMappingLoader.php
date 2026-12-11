@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Content\Cms\Migration\Mapping;
 
-use Shopware\Core\Content\Cms\CmsException;
 use Shopware\Core\Content\Cms\Migration\App\AppCmsMigrationMappingCollection;
 use Shopware\Core\Content\Cms\Migration\App\CmsMigrationMappingPersister;
 use Shopware\Core\Framework\Context;
@@ -43,11 +42,8 @@ class DatabaseCmsMigrationMappingLoader extends AbstractCmsMigrationMappingLoade
 
         $mappings = [];
         foreach ($this->repository->search($criteria, Context::createDefaultContext())->getEntities() as $stored) {
-            $origin = \sprintf('app_cms_migration_mapping %s/%s', $stored->getKind(), $stored->getType());
-            $kind = CmsMigrationMappingKind::tryFrom($stored->getKind())
-                ?? throw CmsException::migrationInvalidMapping($origin, 'kind', 'unknown kind');
-
-            $mappings[$kind->value][$stored->getType()] = $this->validator->validate($stored->getMapping(), $origin, $kind === CmsMigrationMappingKind::Block);
+            $origin = \sprintf('app_cms_migration_mapping %s', $stored->getType());
+            $mappings[$stored->getType()] = $this->validator->validate($stored->getMapping(), $origin);
         }
 
         return $mappings;

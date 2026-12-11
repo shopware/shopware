@@ -19,8 +19,6 @@ class AppCmsMigrationMappingEntity extends Entity
 
     protected string $appId;
 
-    protected string $kind;
-
     protected string $type;
 
     /**
@@ -38,16 +36,6 @@ class AppCmsMigrationMappingEntity extends Entity
     public function setAppId(string $appId): void
     {
         $this->appId = $appId;
-    }
-
-    public function getKind(): string
-    {
-        return $this->kind;
-    }
-
-    public function setKind(string $kind): void
-    {
-        $this->kind = $kind;
     }
 
     public function getType(): string

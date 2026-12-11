@@ -144,22 +144,26 @@ class CmsPageMigratorTest extends TestCase
         static::assertSame($mediaIds, $gallery['properties']['mediaIds']);
     }
 
-    public function testPlacesTheSlotsOfABlockMappingByTheirGridAreas(): void
+    public function testPlacesTheSlotsOfABlockInOneRowLeftToRight(): void
     {
-        $text = ['content' => ['source' => 'static', 'value' => '<p>x</p>']];
+        $text = static fn (string $content): array => ['content' => ['source' => 'static', 'value' => '<p>' . $content . '</p>']];
         $pageId = $this->createPage('landingpage', [
             $this->section('default', [
-                $this->block('image-simple-grid', [
-                    'right' => $this->slot('text', $text),
-                    'left-bottom' => $this->slot('text', $text),
-                    'left-top' => $this->slot('text', $text),
+                $this->block('image-text-row', [
+                    'right-text' => $this->slot('text', $text('right')),
+                    'center-text' => $this->slot('text', $text('center')),
+                    'left-text' => $this->slot('text', $text('left')),
                 ]),
             ]),
         ]);
 
-        $layout = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId);
+        $block = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId)[0]['slots']['content'][0];
 
-        static::assertSame([['a1', 'a2'], ['a3', 'a2']], $layout[0]['slots']['content'][0]['properties']['gridLayout']['lg']['areas']);
+        static::assertSame([['a1', 'a2', 'a3']], $block['properties']['gridLayout']['lg']['areas']);
+        static::assertSame(
+            ['<p>left</p>', '<p>center</p>', '<p>right</p>'],
+            array_map(static fn (array $node): string => reset($node['properties']['text']), $block['slots']['content']),
+        );
     }
 
     public function testSplitsASidebarSectionIntoTwoColumns(): void

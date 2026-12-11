@@ -55,7 +55,6 @@ class AppCmsMigrationMappingDefinition extends EntityDefinition
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
             (new FkField('app_id', 'appId', AppDefinition::class))->addFlags(new Required()),
-            (new StringField('kind', 'kind', 16))->addFlags(new Required()),
             (new StringField('type', 'type'))->addFlags(new Required()),
             (new JsonField('mapping', 'mapping'))->addFlags(new Required()),
             new ManyToOneAssociationField('app', 'app_id', AppDefinition::class),

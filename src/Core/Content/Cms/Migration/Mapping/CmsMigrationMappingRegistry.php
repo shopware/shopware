@@ -30,20 +30,18 @@ class CmsMigrationMappingRegistry implements ResetInterface
     }
 
     /**
-     * @return array<string, mixed>|null the validated mapping, null when none exists for the type
+     * @return array<string, mixed>|null the validated mapping, null when none exists for the element type
      */
-    public function get(CmsMigrationMappingKind $kind, string $type): ?array
+    public function get(string $type): ?array
     {
         if ($this->mappings === null) {
             $this->mappings = [];
             foreach ($this->loaders as $loader) {
-                foreach ($loader->load() as $kindKey => $byType) {
-                    $this->mappings[$kindKey] = [...$this->mappings[$kindKey] ?? [], ...$byType];
-                }
+                $this->mappings = [...$this->mappings, ...$loader->load()];
             }
         }
 
-        return $this->mappings[$kind->value][$type] ?? null;
+        return $this->mappings[$type] ?? null;
     }
 
     public function reset(): void

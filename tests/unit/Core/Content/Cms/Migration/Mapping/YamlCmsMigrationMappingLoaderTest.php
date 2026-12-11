@@ -23,13 +23,12 @@ class YamlCmsMigrationMappingLoaderTest extends TestCase
 {
     private const FIXTURES = __DIR__ . '/_fixtures';
 
-    public function testKeysCoreMappingsByKindAndFileName(): void
+    public function testKeysCoreMappingsByFileName(): void
     {
         $mappings = $this->createLoader()->load();
 
-        static::assertSame('Sw:Content:Text', $mappings['elements']['text']['layout'][0]['component'] ?? null);
-        static::assertArrayHasKey('image', $mappings['elements']);
-        static::assertSame(['image-text'], array_keys($mappings['blocks']));
+        static::assertSame('Sw:Content:Text', $mappings['text']['layout'][0]['component'] ?? null);
+        static::assertEqualsCanonicalizing(['text', 'image'], array_keys($mappings));
     }
 
     public function testABundleMappingReplacesTheCoreMappingOfTheSameType(): void
@@ -38,7 +37,7 @@ class YamlCmsMigrationMappingLoaderTest extends TestCase
 
         static::assertSame(
             [['component' => 'AcmePlugin:Text', 'properties' => ['body' => ['config' => 'content']]]],
-            $mappings['elements']['text']['layout'] ?? null,
+            $mappings['text']['layout'] ?? null,
         );
     }
 
@@ -51,16 +50,16 @@ class YamlCmsMigrationMappingLoaderTest extends TestCase
         $dev = $this->createLoader(apps: [$app], environment: 'dev')->load();
         $prod = $this->createLoader(apps: [$app])->load();
 
-        static::assertSame([['component' => 'AcmeApp:Image']], $dev['elements']['image']['layout'] ?? null);
-        static::assertSame('Sw:Media:Image', $prod['elements']['image']['layout'][0]['component'] ?? null);
+        static::assertSame([['component' => 'AcmeApp:Image']], $dev['image']['layout'] ?? null);
+        static::assertSame('Sw:Media:Image', $prod['image']['layout'][0]['component'] ?? null);
     }
 
     public function testRejectsAnInvalidMappingWithItsFileAndPosition(): void
     {
         $this->expectExceptionObject(CmsException::migrationInvalidMapping(
-            self::FIXTURES . '/invalid-mapping/elements/text.yaml',
+            self::FIXTURES . '/invalid-mapping/text.yaml',
             'layout.0.properties.text',
-            'unknown key "plcuk", allowed are: config, slot, map, default, mapTo, mappedFormat',
+            'unknown key "plcuk", allowed are: config, map, default, mapTo, mappedFormat',
         ));
 
         $this->createLoader()->loadDirectory(self::FIXTURES . '/invalid-mapping');

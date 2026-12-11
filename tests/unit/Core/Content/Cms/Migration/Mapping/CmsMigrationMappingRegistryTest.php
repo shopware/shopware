@@ -5,7 +5,6 @@ namespace Shopware\Tests\Unit\Core\Content\Cms\Migration\Mapping;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cms\Migration\Mapping\AbstractCmsMigrationMappingLoader;
-use Shopware\Core\Content\Cms\Migration\Mapping\CmsMigrationMappingKind;
 use Shopware\Core\Content\Cms\Migration\Mapping\CmsMigrationMappingRegistry;
 use Shopware\Core\Framework\Log\Package;
 
@@ -19,23 +18,23 @@ class CmsMigrationMappingRegistryTest extends TestCase
     public function testALaterLoaderReplacesAMappingOfTheSameType(): void
     {
         $registry = new CmsMigrationMappingRegistry([
-            new StaticCmsMigrationMappingLoader(['elements' => ['text' => ['layout' => []], 'image' => ['layout' => []]]]),
-            new StaticCmsMigrationMappingLoader(['elements' => ['text' => ['layout' => [['component' => 'AcmeApp:Text']]]]]),
+            new StaticCmsMigrationMappingLoader(['text' => ['layout' => []], 'image' => ['layout' => []]]),
+            new StaticCmsMigrationMappingLoader(['text' => ['layout' => [['component' => 'AcmeApp:Text']]]]),
         ]);
 
-        static::assertSame(['layout' => [['component' => 'AcmeApp:Text']]], $registry->get(CmsMigrationMappingKind::Element, 'text'));
-        static::assertSame(['layout' => []], $registry->get(CmsMigrationMappingKind::Element, 'image'));
-        static::assertNull($registry->get(CmsMigrationMappingKind::Block, 'text'));
+        static::assertSame(['layout' => [['component' => 'AcmeApp:Text']]], $registry->get('text'));
+        static::assertSame(['layout' => []], $registry->get('image'));
+        static::assertNull($registry->get('video'));
     }
 
     public function testLoadsAgainAfterAReset(): void
     {
-        $loader = new StaticCmsMigrationMappingLoader(['elements' => ['text' => ['layout' => []]]]);
+        $loader = new StaticCmsMigrationMappingLoader(['text' => ['layout' => []]]);
         $registry = new CmsMigrationMappingRegistry([$loader]);
 
-        $registry->get(CmsMigrationMappingKind::Element, 'text');
+        $registry->get('text');
         $registry->reset();
-        $registry->get(CmsMigrationMappingKind::Element, 'text');
+        $registry->get('text');
 
         static::assertSame(2, $loader->loadCount);
     }

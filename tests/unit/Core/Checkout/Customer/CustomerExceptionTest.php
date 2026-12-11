@@ -153,7 +153,7 @@ class CustomerExceptionTest extends TestCase
         $exception = CustomerException::customerNotFoundByHash();
         static::assertSame(Response::HTTP_NOT_FOUND, $exception->getStatusCode());
         static::assertSame(CustomerException::CUSTOMER_NOT_FOUND_BY_HASH, $exception->getErrorCode());
-        static::assertSame('No matching customer for the recovery hash was found.', $exception->getMessage());
+        static::assertSame('No matching customer for the given hash was found.', $exception->getMessage());
         static::assertSame([], $exception->getParameters());
     }
 

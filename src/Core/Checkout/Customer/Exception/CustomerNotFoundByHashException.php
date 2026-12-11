@@ -27,7 +27,7 @@ class CustomerNotFoundByHashException extends CustomerException
         parent::__construct(
             Response::HTTP_NOT_FOUND,
             self::CUSTOMER_NOT_FOUND_BY_HASH,
-            'No matching customer for the recovery hash was found.'
+            'No matching customer for the given hash was found.'
         );
     }
 }

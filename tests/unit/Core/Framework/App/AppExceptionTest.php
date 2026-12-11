@@ -329,4 +329,13 @@ class AppExceptionTest extends TestCase
         static::assertSame('FRAMEWORK__APP_URL_VERIFICATION_UNAVAILABLE', $e->getErrorCode());
         static::assertSame('APP_URL "https://shop.test" could not be reached. Try again later, or run bin/console app:url:verify for details.', $e->getMessage());
     }
+
+    public function testAnUnknownAppUrlVerificationTokenIsAConflict(): void
+    {
+        $e = AppException::appUrlVerificationTokenUnknown();
+
+        static::assertSame(Response::HTTP_CONFLICT, $e->getStatusCode());
+        static::assertSame('FRAMEWORK__APP_URL_VERIFICATION_TOKEN_UNKNOWN', $e->getErrorCode());
+        static::assertSame('The APP_URL verification token is unknown to this installation.', $e->getMessage());
+    }
 }

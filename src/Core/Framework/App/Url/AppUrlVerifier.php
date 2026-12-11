@@ -12,7 +12,6 @@ use Symfony\Component\Lock\Exception\ExceptionInterface as LockException;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
 use Symfony\Contracts\Cache\CacheInterface;
-use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -26,7 +25,6 @@ use Symfony\Contracts\Service\ResetInterface;
 class AppUrlVerifier implements ResetInterface
 {
     public const VERIFICATION_RESULT_CACHE_KEY = 'app_url_verification_result';
-    private const VERIFICATION_CACHE_KEY_PREFIX = 'app_url_verify-';
 
     private const NON_HARD_FAIL_TTL = 60 * 60 * 24; // 24h
     private const INITIAL_SOFT_FAIL_BACKOFF = 60; // 1 minute
@@ -45,6 +43,7 @@ class AppUrlVerifier implements ResetInterface
         private readonly ClockInterface $clock,
         private readonly string $appUrl,
         private readonly bool $appUrlCheckDisabled,
+        private readonly AppUrlVerificationTokenStorage $tokenStorage,
     ) {
     }
 
@@ -145,20 +144,27 @@ class AppUrlVerifier implements ResetInterface
         return $this->verify();
     }
 
+    public function verifyForRegistration(): void
+    {
+        [$status, $info, $statusCode, $body] = $this->executeVerify();
+
+        if ($status !== VerificationStatus::HARD_FAIL || $this->isAnsweredByAnOlderShopwareVersion($statusCode, $body)) {
+            return;
+        }
+
+        throw AppException::appUrlFailedVerification(new VerificationState($this->appUrl, $status, 1, $this->clock->now(), $info, $statusCode));
+    }
+
     /**
-     * Finalize verification, check if the given token and key matches what is stored in the cache.
+     * Finalize verification, check if the given token and key matches what is stored.
      */
     public function completeVerification(string $runId, string $token): bool
     {
-        $cacheKey = AppUrlVerifier::VERIFICATION_CACHE_KEY_PREFIX . $runId;
+        $storedToken = $this->tokenStorage->get($runId);
 
-        $item = $this->cache->getItem($cacheKey);
-
-        if (!$item->isHit()) {
+        if ($storedToken === null) {
             return false;
         }
-
-        $storedToken = $item->get();
 
         if (\strlen($storedToken) !== 32 || \strlen($token) !== 32) {
             return false;
@@ -242,19 +248,19 @@ class AppUrlVerifier implements ResetInterface
     }
 
     /**
-     * @return array{0: VerificationStatus, 1: string|null, 2: int|null}
+     * @return array{0: VerificationStatus, 1: string|null, 2: int|null, 3: string|null}
      */
     private function executeVerify(): array
     {
         try {
             $url = $this->buildVerificationUrl();
         } catch (AppException $e) {
-            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null];
+            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null, null];
         }
 
         $runId = bin2hex(random_bytes(8));
-        $cacheKey = self::VERIFICATION_CACHE_KEY_PREFIX . $runId;
-        $token = $this->createAndPersistToken($cacheKey);
+        $token = bin2hex(random_bytes(16));
+        $this->tokenStorage->save($runId, $token);
 
         try {
             $response = $this->httpClient->request(
@@ -269,13 +275,13 @@ class AppUrlVerifier implements ResetInterface
             $status = $response->getStatusCode();
 
             if ($status === Response::HTTP_NO_CONTENT) {
-                return [VerificationStatus::PASS, null, $status];
+                return [VerificationStatus::PASS, null, $status, null];
             }
 
             // Treat any unexpected non-204 success as hard fail
             $info = $this->extractInfo($response);
 
-            return [VerificationStatus::HARD_FAIL, $info, $status];
+            return [VerificationStatus::HARD_FAIL, $info, $status, $response->getContent(false)];
         } catch (HttpExceptionInterface $e) {
             // 300-599
             $info = $this->extractInfo($e->getResponse());
@@ -285,17 +291,17 @@ class AppUrlVerifier implements ResetInterface
                 || $e->getResponse()->getStatusCode() === Response::HTTP_TOO_MANY_REQUESTS
             ) {
                 // Server errors and rate-limiting are often transient, soft fail
-                return [VerificationStatus::SOFT_FAIL, $info, $e->getResponse()->getStatusCode()];
+                return [VerificationStatus::SOFT_FAIL, $info, $e->getResponse()->getStatusCode(), $e->getResponse()->getContent(false)];
             }
 
             // 3xx and 4xx are treated as hard fails
-            return [VerificationStatus::HARD_FAIL, $info, $e->getResponse()->getStatusCode()];
+            return [VerificationStatus::HARD_FAIL, $info, $e->getResponse()->getStatusCode(), $e->getResponse()->getContent(false)];
         } catch (TransportExceptionInterface $e) {
-            return [VerificationStatus::SOFT_FAIL, 'Failed to connect to APP_URL: ' . $e->getMessage(), null];
+            return [VerificationStatus::SOFT_FAIL, 'Failed to connect to APP_URL: ' . $e->getMessage(), null, null];
         } catch (\Throwable $e) {
-            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null];
+            return [VerificationStatus::HARD_FAIL, $e->getMessage(), null, null];
         } finally {
-            $this->cache->deleteItem($cacheKey);
+            $this->tokenStorage->delete($runId);
         }
     }
 
@@ -325,19 +331,6 @@ class AppUrlVerifier implements ResetInterface
         ];
     }
 
-    private function createAndPersistToken(string $cacheKey): string
-    {
-        $this->cache->deleteItem($cacheKey);
-
-        $result = $this->cache->get($cacheKey, function (ItemInterface $item): string {
-            $item->expiresAfter(60 * 2); // 2 minutes
-
-            return bin2hex(random_bytes(16));
-        });
-
-        return $result;
-    }
-
     private function buildVerificationUrl(): string
     {
         $trimmed = rtrim($this->appUrl, '/');
@@ -352,5 +345,16 @@ class AppUrlVerifier implements ResetInterface
         }
 
         return $trimmed . self::VERIFY_PATH;
+    }
+
+    private function isAnsweredByAnOlderShopwareVersion(?int $statusCode, ?string $body): bool
+    {
+        return match ($statusCode) {
+            // 6.7.9.0 to 6.7.17.x: the verify endpoint answers an unknown token with 400 and an empty body
+            Response::HTTP_BAD_REQUEST => $body === '[]',
+            // before 6.7.9.0: the verify endpoint does not exist
+            Response::HTTP_NOT_FOUND => $body !== null && str_contains($body, '"detail":"No route found for '),
+            default => false,
+        };
     }
 }

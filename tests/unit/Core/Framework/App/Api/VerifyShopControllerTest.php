@@ -8,6 +8,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Api\DTO\VerifyShop;
 use Shopware\Core\Framework\App\Api\VerifyShopController;
+use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
@@ -71,7 +72,7 @@ class VerifyShopControllerTest extends TestCase
         ];
     }
 
-    public function testFailedVerificationReturnsBadRequestAndKeepsTheRateLimitCount(): void
+    public function testFailedVerificationThrowsConflictAndKeepsTheRateLimitCount(): void
     {
         $appUrlVerifier = static::createMock(AppUrlVerifier::class);
         $appUrlVerifier->expects($this->once())
@@ -87,9 +88,9 @@ class VerifyShopControllerTest extends TestCase
             server: ['REMOTE_ADDR' => '127.0.0.1']
         );
 
-        $response = $controller->verify(new VerifyShop('some-run-id', 'some-token'), $request);
+        static::expectExceptionObject(AppException::appUrlVerificationTokenUnknown());
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        $controller->verify(new VerifyShop('some-run-id', 'some-token'), $request);
     }
 
     public function testSuccessfulVerificationReturnsNoContentAndResetsTheRateLimit(): void

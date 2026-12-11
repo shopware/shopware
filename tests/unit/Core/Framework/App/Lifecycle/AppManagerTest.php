@@ -31,6 +31,8 @@ use Shopware\Core\Framework\App\Manifest\ManifestFactory;
 use Shopware\Core\Framework\App\Recovery\AppSecret;
 use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\Source\SourceResolver;
+use Shopware\Core\Framework\App\Url\VerificationState;
+use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\App\Validation\AppValidator;
 use Shopware\Core\Framework\App\Validation\CompatibilityValidator;
 use Shopware\Core\Framework\App\Validation\Error\IncompatibleAppError;
@@ -201,6 +203,7 @@ class AppManagerTest extends TestCase
     public static function registrationFailures(): iterable
     {
         yield 'app rejects the registration' => [AppException::registrationFailed('test', 'registration failed')];
+        yield 'APP_URL reaches another shop' => [AppException::appUrlFailedVerification(new VerificationState('http://shop.test', VerificationStatus::HARD_FAIL, 1, new \DateTimeImmutable(), info: null, statusCode: 409))];
     }
 
     #[DataProvider('registrationFailures')]

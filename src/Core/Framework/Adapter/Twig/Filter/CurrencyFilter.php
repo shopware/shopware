@@ -47,9 +47,7 @@ class CurrencyFilter extends AbstractExtension
      */
     public function formatCurrency($twigContext, $price, $currencyIsoCode = null, $languageId = null, ?int $decimals = null)
     {
-        if ($price === null) {
-            $price = 0.0;
-        }
+        $price ??= 0.0;
 
         $context = TwigContextHelper::getContext($twigContext);
         if (!$context instanceof Context) {
@@ -72,9 +70,7 @@ class CurrencyFilter extends AbstractExtension
             throw AdapterException::currencyFilterMissingIsoCode();
         }
 
-        if ($languageId === null) {
-            $languageId = $context->getLanguageId();
-        }
+        $languageId ??= $context->getLanguageId();
 
         return $this->currencyFormatter->formatCurrencyByLanguage($price, $currencyIsoCode, $languageId, $context, $decimals);
     }

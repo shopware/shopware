@@ -16,9 +16,7 @@ class SeoResolverData
 
     public function add(string $entityName, Entity $entity): void
     {
-        if (!isset($this->entityMap[$entityName])) {
-            $this->entityMap[$entityName] = [];
-        }
+        $this->entityMap[$entityName] ??= [];
 
         if (!isset($this->entityMap[$entityName][$entity->getUniqueIdentifier()])) {
             $this->entityMap[$entityName][$entity->getUniqueIdentifier()] = [];

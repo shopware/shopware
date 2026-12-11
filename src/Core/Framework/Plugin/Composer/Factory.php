@@ -15,9 +15,7 @@ class Factory
 {
     public static function createComposer(string $composerJsonDir, ?IOInterface $composerIO = null): Composer
     {
-        if ($composerIO === null) {
-            $composerIO = new NullIO();
-        }
+        $composerIO ??= new NullIO();
 
         $composerJsonPath = $composerJsonDir . '/composer.json';
 

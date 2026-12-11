@@ -129,9 +129,7 @@ class KernelLifecycleManager
                     $existingConnection = null;
                 }
             }
-            if ($existingConnection === null) {
-                $existingConnection = self::$connection = $kernelClass::getConnection();
-            }
+            $existingConnection ??= self::$connection = $kernelClass::getConnection();
 
             // force connection to database
             $existingConnection->fetchOne('SELECT 1');

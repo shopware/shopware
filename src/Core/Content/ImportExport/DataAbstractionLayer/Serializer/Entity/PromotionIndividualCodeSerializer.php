@@ -70,9 +70,7 @@ class PromotionIndividualCodeSerializer extends EntitySerializer implements Rese
 
         // set promotion useIndividualCodes to true if not specified otherwise
         // this ensures that the imported codes are needed for the promotion
-        if (!isset($deserialized['promotion']['useIndividualCodes'])) {
-            $deserialized['promotion']['useIndividualCodes'] = true;
-        }
+        $deserialized['promotion']['useIndividualCodes'] ??= true;
 
         // if useIndividualCodes is set -> also set useCodes because the admin needs it.
         if (

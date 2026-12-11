@@ -68,9 +68,7 @@ class ImportExportService
             throw ImportExportException::profileWrongType($profileEntity->getId(), $profileEntity->getType());
         }
 
-        if ($originalFileName === null) {
-            $originalFileName = $this->fileService->generateFilename($profileEntity);
-        }
+        $originalFileName ??= $this->fileService->generateFilename($profileEntity);
 
         if ($profileEntity->getMapping() !== null) {
             $mappings = MappingCollection::fromIterable($profileEntity->getMapping());

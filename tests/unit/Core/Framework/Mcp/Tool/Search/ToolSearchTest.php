@@ -177,6 +177,9 @@ class ToolSearchTest extends TestCase
         static::assertSame(['acme-delete'], self::names($search->search($tools, 'remove', 10)));
         static::assertSame(['acme-upsert'], self::names($search->search($tools, 'add', 10)));
         static::assertSame(['acme-upsert'], self::names($search->search($tools, 'rename', 10)));
+        foreach (['activate', 'disable', 'enable', 'switch'] as $verb) {
+            static::assertSame(['acme-upsert'], self::names($search->search($tools, $verb, 10)), $verb);
+        }
         static::assertSame(['acme-read'], self::names($search->search($tools, 'get', 10)));
         static::assertSame(['acme-read'], self::names($search->search($tools, 'fetch', 10)));
     }

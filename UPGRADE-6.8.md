@@ -529,11 +529,6 @@ Previously, these routes could return unrelated records or fail because the unde
 
 # Core
 
-## Exception change in struct denormalization
-
-`StructNormalizer::denormalize()` now throws `Shopware\Core\Framework\Struct\StructException` for unknown classes, non-struct classes, and missing required constructor arguments.
-Update catch blocks that handled `Symfony\Component\Serializer\Exception\InvalidArgumentException` from these failures.
-
 ## Removed the denormalized media thumbnail column
 
 The destructive migration removed `media.thumbnails_ro`.

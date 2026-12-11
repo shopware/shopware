@@ -4,9 +4,9 @@ namespace Shopware\Core\Framework\Struct\Serializer;
 
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
-use Shopware\Core\Framework\Struct\StructException;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\Encoder\JsonEncode;
+use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
@@ -109,12 +109,14 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
         try {
             $reflectionClass = $this->getReflectionClass($class);
         } catch (\ReflectionException $exception) {
-            throw StructException::normalizeError($exception->getMessage());
+            // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for unsupported input.)
+            throw new InvalidArgumentException($exception->getMessage());
         }
 
         $struct = $reflectionClass->newInstanceWithoutConstructor();
         if (!$struct instanceof Struct) {
-            throw StructException::normalizeError(\sprintf('Unable to unserialize a non-struct class: %s', $reflectionClass->getName()));
+            // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for unsupported input.)
+            throw new InvalidArgumentException(\sprintf('Unable to unserialize a non-struct class: %s', $reflectionClass->getName()));
         }
 
         if (!$reflectionClass->getConstructor()) {
@@ -136,7 +138,8 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
 
             if (!\array_key_exists($name, $arguments)) {
                 if (!$constructorParam->isOptional()) {
-                    throw StructException::normalizeError(\sprintf(
+                    // @phpstan-ignore shopware.domainException (Symfony's DenormalizerInterface declares this exception for invalid arguments.)
+                    throw new InvalidArgumentException(\sprintf(
                         'Required constructor parameter missing: "$%s". Please check if the property is protected and not private.',
                         $name
                     ));
@@ -153,9 +156,7 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
         }
 
         $struct = $reflectionClass->newInstanceArgs($params);
-        if (!$struct instanceof Struct) {
-            throw StructException::normalizeError(\sprintf('Unable to unserialize a non-struct class: %s', $reflectionClass->getName()));
-        }
+        \assert($struct instanceof Struct, 'Ensured by the instanceof check above');
         $struct->assign($arguments);
 
         return $struct;

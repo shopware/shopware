@@ -38,11 +38,7 @@ class StateMachineLocker implements ResetInterface
             return $closure();
         }
 
-        $lock = $this->lockManager->acquire(
-            $lockKey,
-            ttl: self::LOCK_TTL,
-            blocking: true,
-        ) ?? throw StateMachineException::stateMachineTransitionLocked($transition->getEntityName(), $transition->getEntityId());
+        $lock = $this->lockManager->waitAndAcquire($lockKey, ttl: self::LOCK_TTL);
 
         $this->acquiredLocks[$lockKey] = true;
 

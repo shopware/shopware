@@ -45,13 +45,7 @@ class CustomEntitySchemaUpdater
 
     private function lock(\Closure $closure): void
     {
-        $lock = $this->lockManager->acquire('custom-entity::schema-update', ttl: 30, blocking: true);
-
-        if ($lock !== null) {
-            $closure();
-
-            $lock->release();
-        }
+        $this->lockManager->waitAndRun('custom-entity::schema-update', $closure, ttl: 30);
     }
 
     private function applyNewSchema(Schema $baseSchema, Schema $update): void

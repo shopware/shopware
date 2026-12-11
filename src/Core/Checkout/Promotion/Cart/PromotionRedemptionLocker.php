@@ -4,7 +4,6 @@ namespace Shopware\Core\Checkout\Promotion\Cart;
 
 use Shopware\Core\Checkout\Cart\Extension\CheckoutPlaceOrderExtension;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\LockExtension;
-use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -58,13 +57,7 @@ class PromotionRedemptionLocker implements EventSubscriberInterface
                 continue;
             }
 
-            $lock = $this->lockManager->acquire(
-                $this->getLockKey($key),
-                ttl: self::LOCK_TTL,
-                blocking: true,
-            ) ?? throw PromotionException::promotionUsageLocked($key);
-
-            $locks[$key] = $lock;
+            $locks[$key] = $this->lockManager->waitAndAcquire($this->getLockKey($key), ttl: self::LOCK_TTL);
         }
 
         if ($locks === []) {

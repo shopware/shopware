@@ -181,12 +181,11 @@ class CacheClearer
      */
     private function lock(\Closure $closure, string $key, int $timeToLive, string $operation): void
     {
-        $this->lockManager->runWithLock(
+        $this->lockManager->runIfFree(
             'cache-clearer::' . $key,
             $closure,
             fn (): never => throw AdapterException::cacheCleanerLocked($operation, $key),
             ttl: $timeToLive,
-            blocking: false,
         );
     }
 

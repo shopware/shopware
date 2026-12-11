@@ -33,7 +33,7 @@ class CartLocker
         }
 
         $lockKey = $this->getLockKey($context->getToken());
-        $lock = $this->lockManager->acquire($lockKey, ttl: self::LOCK_TTL)
+        $lock = $this->lockManager->acquireIfFree($lockKey, ttl: self::LOCK_TTL)
             ?? throw CartException::cartLocked($context->getToken());
 
         try {

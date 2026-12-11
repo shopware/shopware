@@ -56,7 +56,7 @@ class ConsumeMessagesController extends AbstractController
             throw MessageQueueException::validReceiverNameNotProvided();
         }
 
-        $consumerLock = $this->lockManager->acquire('message_queue_consume_' . $receiverName)
+        $consumerLock = $this->lockManager->acquireIfFree('message_queue_consume_' . $receiverName)
             ?? throw MessageQueueException::workerIsLocked($receiverName);
 
         $receiver = $this->receiverLocator->get($receiverName);

@@ -11,7 +11,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\StateMachineEntity;
-use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\Core\System\StateMachine\StateMachineLocker;
 use Shopware\Core\System\StateMachine\StateMachineTransitionResult;
 use Shopware\Core\System\StateMachine\Transition;
@@ -121,36 +120,6 @@ class StateMachineLockerTest extends TestCase
         );
 
         static::assertSame($transitionResult, $result);
-    }
-
-    public function testLockedThrowsExceptionOnFailure(): void
-    {
-        $transition = $this->createTransition();
-        $context = Context::createDefaultContext();
-        $lockFactory = $this->createMock(LockFactory::class);
-        $lock = $this->createMock(SharedLockInterface::class);
-        $locker = new StateMachineLocker(new LockManager($lockFactory));
-
-        $lockFactory->expects($this->once())
-            ->method('createLock')
-            ->with($locker->getLockKey($transition, $context), 5.0)
-            ->willReturn($lock);
-
-        $lock->expects($this->once())
-            ->method('acquire')
-            ->with(true)
-            ->willReturn(false);
-
-        $lock->expects($this->never())
-            ->method('release');
-
-        $this->expectExceptionObject(StateMachineException::stateMachineTransitionLocked('order_transaction', '018f7bb26244728091f5077b7c20f8ca'));
-
-        $locker->locked(
-            $transition,
-            $context,
-            fn (): StateMachineTransitionResult => $this->createTransitionResult()
-        );
     }
 
     public function testGetLockKey(): void

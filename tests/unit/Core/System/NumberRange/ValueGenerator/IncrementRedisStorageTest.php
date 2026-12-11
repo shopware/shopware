@@ -380,32 +380,6 @@ class IncrementRedisStorageTest extends TestCase
         $this->storage->increaseToAtLeast($configurationId, 10);
     }
 
-    public function testIncreaseToAtLeastDoesNothingWhenLockCannotBeAcquired(): void
-    {
-        $configurationId = Uuid::randomHex();
-
-        $lock = $this->createMock(SharedLockInterface::class);
-        $lock->expects($this->once())
-            ->method('acquire')
-            ->with(true)
-            ->willReturn(false);
-        $lock->expects($this->never())->method('release');
-
-        $this->lockFactoryMock->expects($this->once())
-            ->method('createLock')
-            ->with('number-range-' . $configurationId)
-            ->willReturn($lock);
-
-        $this->redisMock->expects($this->never())
-            ->method('get')
-            ->with($this->getKey($configurationId));
-
-        $this->redisMock->expects($this->never())
-            ->method('incrBy');
-
-        $this->storage->increaseToAtLeast($configurationId, 10);
-    }
-
     private function getKey(string $id): string
     {
         return 'number_range:' . $id;

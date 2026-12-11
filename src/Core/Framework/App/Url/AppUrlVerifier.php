@@ -10,7 +10,6 @@ use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Lock\Exception\ExceptionInterface as LockException;
-use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\LockInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
@@ -71,14 +70,9 @@ class AppUrlVerifier implements ResetInterface
         }
 
         try {
-            $lock = $this->lockManager->acquire('app-url-verification-force', ttl: 10, blocking: true);
+            $lock = $this->lockManager->waitAndAcquire('app-url-verification-force', ttl: 10);
         } catch (LockException $e) {
             return $this->recordLockFailure($e);
-        }
-
-        if ($lock === null) {
-            // a blocking acquisition either succeeds or throws, this only guards the nullable return type
-            return $this->recordLockFailure(new LockConflictedException('The verification lock is held by another process.'));
         }
 
         try {
@@ -107,7 +101,7 @@ class AppUrlVerifier implements ResetInterface
         }
 
         try {
-            $lock = $this->lockManager->acquire('app-url-verification', ttl: 10);
+            $lock = $this->lockManager->acquireIfFree('app-url-verification', ttl: 10);
         } catch (LockException $e) {
             return $this->recordLockFailure($e)->isNotHardFail();
         }

@@ -24,6 +24,16 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Lock helper `LockManager`
+
+The new service `Shopware\Core\Framework\Adapter\Lock\LockManager` wraps the lock workflows that core services repeated on top of `LockFactory`.
+It is experimental until 6.8, so method names and signatures may still change in a minor release.
+`runIfFree()` and `waitAndRun()` run a callback while holding a lock and always release it, also when the callback throws.
+`acquireIfFree()` and `waitAndAcquire()` hand the lock to the caller, who releases it.
+The `wait*` variants block until the lock is free; the `*IfFree` variants return `null` or run a fallback when the lock is held elsewhere.
+Core services that used `LockFactory` directly now take the `LockManager`; their lock keys, TTLs and blocking behavior are unchanged.
+`PromotionException::promotionUsageLocked()` and `StateMachineException::stateMachineTransitionLocked()` were deprecated, because the blocking lock acquisition never threw them.
+
 ### Cheapest-price blob storage
 
 Product indexing now also writes serialized cheapest prices to `product.cheapest_price_blob`.

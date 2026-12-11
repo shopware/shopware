@@ -10,7 +10,6 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\LockExtension;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionRedemptionLocker;
-use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -172,33 +171,6 @@ class PromotionRedemptionLockerTest extends TestCase
         static::assertNotNull($lockExtension);
 
         static::assertSame(['promotion-code' => $lock], $lockExtension->locks);
-    }
-
-    public function testAcquireLockWithValidPromotionItemFails(): void
-    {
-        $lockFactory = $this->createMock(LockFactory::class);
-        $lock = $this->createMock(SharedLockInterface::class);
-        $lock->expects($this->once())
-            ->method('acquire')
-            ->with(true)
-            ->willReturn(false);
-
-        $lockFactory->expects($this->once())
-            ->method('createLock')
-            ->with('promotion-promotion-code', 5.0, true)
-            ->willReturn($lock);
-
-        $locker = new PromotionRedemptionLocker(new LockManager($lockFactory));
-
-        $cart = new Cart('test');
-        $lineItem = new LineItem('id', PromotionProcessor::LINE_ITEM_TYPE);
-        $lineItem->setPayloadValue('code', 'promotion-code');
-        $lineItem->setPayloadValue('limitedRedemptions', true);
-        $cart->add($lineItem);
-        $extension = new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag());
-
-        $this->expectExceptionObject(PromotionException::promotionUsageLocked('promotion-code'));
-        $locker->acquireLocks($extension);
     }
 
     public function testAcquireLockWithUnlimitedPromotionItem(): void

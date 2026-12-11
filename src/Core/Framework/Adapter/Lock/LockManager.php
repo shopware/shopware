@@ -3,83 +3,135 @@
 namespace Shopware\Core\Framework\Adapter\Lock;
 
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Lock\Exception\ExceptionInterface as LockException;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
 
 /**
- * Provides the common lock handling patterns used across the platform.
+ * Provides the common lock workflows of the platform on top of Symfony's lock component.
  *
- * Use runWithLock() when the protected work starts and ends in the same call. The manager owns
- * the acquired lock and always releases it in a finally block. Use acquire() when the caller owns
- * the lock lifecycle.
+ * This is a facade over symfony/lock, not an abstraction of it: the returned locks are Symfony's
+ * LockInterface, and failures of the lock store surface as Symfony's lock exceptions.
  *
- * @internal
+ * Pick the method by two questions:
+ *
+ * 1. Does the protected work start and end in the same call?
+ *    Yes: runIfFree() and waitAndRun() own the lock and always release it, also when the callback throws.
+ *    No:  acquireIfFree() and waitAndAcquire() hand the lock to the caller, who must release it.
+ * 2. Should the call wait for a lock that is currently held elsewhere?
+ *    No:  runIfFree() and acquireIfFree(). A held lock is part of the normal control flow:
+ *         acquireIfFree() returns null, runIfFree() runs the fallback. Neither throws for a held lock.
+ *    Yes: waitAndRun() and waitAndAcquire(). They block until the lock is free, so a held lock never surfaces.
+ *
+ * Whether a wait* call blocks natively or polls depends on the configured store: stores implementing
+ * BlockingStoreInterface block, all others (Redis, database, ...) poll until the lock is free or the
+ * holder's TTL expires. There is no wait timeout.
+ *
+ * @experimental stableVersion:v6.8.0
+ *
+ * @final
  */
 #[Package('framework')]
 class LockManager
 {
+    /**
+     * Mirrors the default of Symfony's LockFactory, pinned here so the helper's behavior is explicit.
+     */
     public const DEFAULT_TTL = 300.0;
 
-    public function __construct(
-        private readonly LockFactory $lockFactory,
-        private readonly string $keyPrefix = '',
-    ) {
+    /**
+     * @internal
+     */
+    public function __construct(private readonly LockFactory $lockFactory)
+    {
     }
 
     /**
-     * Acquires a lock, executes the callback and releases the lock afterwards.
+     * Runs the callback while holding the lock and always releases it afterwards.
      *
-     * The failure callback keeps domain-specific fallback behavior and exceptions at the call site.
+     * When the lock is held elsewhere, the fallback runs instead. The fallback decides what a held
+     * lock means for the caller: return a default value, or throw a domain exception.
      *
      * @template T
      *
      * @param \Closure(): T $callback
-     * @param \Closure(): T $onLockAcquisitionFailed
+     * @param \Closure(): T $onLocked
+     *
+     * @throws LockException when the lock store fails, the lock expired before use, or the release fails
      *
      * @return T
      */
-    public function runWithLock(
+    public function runIfFree(
         string $key,
         \Closure $callback,
-        \Closure $onLockAcquisitionFailed,
+        \Closure $onLocked,
         float $ttl = self::DEFAULT_TTL,
-        bool $blocking = false,
     ): mixed {
-        $lock = $this->acquire($key, $ttl, $blocking);
+        $lock = $this->acquireIfFree($key, $ttl);
 
         if ($lock === null) {
-            return $onLockAcquisitionFailed();
+            return $onLocked();
         }
 
+        return $this->runAndRelease($lock, $callback);
+    }
+
+    /**
+     * Waits until the lock is free, runs the callback while holding it and always releases it afterwards.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @throws LockException when the lock store fails, the lock expired before use, or the release fails
+     *
+     * @return T
+     */
+    public function waitAndRun(string $key, \Closure $callback, float $ttl = self::DEFAULT_TTL): mixed
+    {
+        return $this->runAndRelease($this->waitAndAcquire($key, $ttl), $callback);
+    }
+
+    /**
+     * Acquires the lock without waiting and hands it to the caller, who must release it.
+     *
+     * @throws LockException when the lock store fails or the lock expired before use
+     *
+     * @return LockInterface|null null when the lock is held elsewhere
+     */
+    public function acquireIfFree(string $key, float $ttl = self::DEFAULT_TTL): ?LockInterface
+    {
+        $lock = $this->lockFactory->createLock($key, $ttl);
+
+        return $lock->acquire() ? $lock : null;
+    }
+
+    /**
+     * Waits until the lock is free, acquires it and hands it to the caller, who must release it.
+     *
+     * @throws LockException when the lock store fails or the lock expired before use
+     */
+    public function waitAndAcquire(string $key, float $ttl = self::DEFAULT_TTL): LockInterface
+    {
+        $lock = $this->lockFactory->createLock($key, $ttl);
+        $lock->acquire(true);
+
+        return $lock;
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    private function runAndRelease(LockInterface $lock, \Closure $callback): mixed
+    {
         try {
             return $callback();
         } finally {
             $lock->release();
         }
-    }
-
-    /**
-     * Acquires a lock and returns it to the caller.
-     *
-     * The caller owns the returned lock and must release it. This method is intended for workflows
-     * where a missing lock is part of the normal control flow.
-     */
-    public function acquire(
-        string $key,
-        float $ttl = self::DEFAULT_TTL,
-        bool $blocking = false,
-    ): ?LockInterface {
-        $lock = $this->lockFactory->createLock($this->getLockKey($key), $ttl);
-
-        if ($lock->acquire($blocking)) {
-            return $lock;
-        }
-
-        return null;
-    }
-
-    private function getLockKey(string $key): string
-    {
-        return $this->keyPrefix . $key;
     }
 }

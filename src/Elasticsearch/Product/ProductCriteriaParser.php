@@ -33,9 +33,10 @@ class ProductCriteriaParser extends CriteriaParser
         EntityDefinitionQueryHelper $helper,
         CustomFieldService $customFieldService,
         private readonly AbstractKeyValueStorage $storage,
-        private readonly CriteriaParser $decorated
+        private readonly CriteriaParser $decorated,
+        ?int $precisionThreshold = null,
     ) {
-        parent::__construct($helper, $customFieldService, $storage);
+        parent::__construct($helper, $customFieldService, $storage, $precisionThreshold);
     }
 
     public function parseFilter(Filter $filter, EntityDefinition $definition, string $root, Context $context): BuilderInterface

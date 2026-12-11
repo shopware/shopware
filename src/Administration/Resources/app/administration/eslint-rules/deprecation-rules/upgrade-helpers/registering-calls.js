@@ -22,7 +22,8 @@ const SPEC = /\.spec\.[cm]?[jt]s$/;
 const ENTRY = /^main\.[jt]s$/;
 const LEVELS_ABOVE = 6;
 const METHODS = ['register', 'override', 'extend'];
-const SPACE = String.raw`(?:\s|//[^\n]*|/\*[\s\S]*?\*/)*`;
+// Each comment matches in one way only, otherwise a failing call backtracks through every split of a run of comments.
+const SPACE = String.raw`(?:\s|//[^\n]*(?![^\n])|/\*(?:[^*]|\*(?!/))*\*/)*`;
 const DESTRUCTURING = /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*(?:Shopware\s*\.\s*)?Component\b(?!\s*\.)/g;
 const SOURCE_EXTENSION = /\.(?:[cm]?js|[cm]?ts|vue)$/;
 

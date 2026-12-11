@@ -353,6 +353,11 @@ Use it for indexers that depend on a license or a setting that can change withou
 Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.
 If you write app records directly through the DAL or SQL, pass an integer for the template priority or omit the field on create to use `0`.
 This should really be an edge-case, as services like the `AppManager` are meant to be used for handling apps.
+### Store API cookie groups can omit the YouTube and Vimeo entries
+
+`GET /store-api/cookie-groups` no longer returns the `youtube-video` and `vimeo-video` entries for a sales channel where `core.basicInformation.hideYoutubeVideoCookieEntry` or `core.basicInformation.hideVimeoVideoCookieEntry` is enabled.
+If both are enabled and no extension adds entries, the comfort features group is missing entirely.
+Headless frontends that render the cookie consent from this response should not expect these entries.
 
 ### Product export validation status change
 
@@ -831,6 +836,13 @@ The format comes from the new snippet `general.pagination.metaPageSuffix`, set i
 The notice SVGs are now `aria-hidden`, and the notice link is described by the notice's text, visually hidden and rendered by the new Twig filter `sw_legal_guarantee_notice_text`.
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
+
+### YouTube and Vimeo cookie entries can be hidden per sales channel
+
+Two new settings in Basic information > Legal and compliance hide the "YouTube video" and "Vimeo video" entries from the cookie consent of a sales channel: `core.basicInformation.hideYoutubeVideoCookieEntry` and `core.basicInformation.hideVimeoVideoCookieEntry`.
+Both default to `false`, so existing shops keep both entries.
+Enable them when the matching CMS element is not used, so customers are not asked for consent to unused services.
+The CMS elements are not changed and still ask for consent in their own overlay.
 
 ### Manufacturer filter sorting
 

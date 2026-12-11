@@ -301,6 +301,7 @@ export default {
 
         createConditionCriteria(page) {
             const criteria = new Criteria(page);
+            criteria.addAssociation('appScriptCondition');
 
             criteria.addSorting(Criteria.sort('parentId'));
             criteria.addSorting(Criteria.sort('position'));

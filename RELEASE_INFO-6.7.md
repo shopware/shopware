@@ -198,6 +198,11 @@ Hydrated `CheapestPriceContainer` instances share array data through copy-on-wri
 Custom mutators in subclasses must call `releaseHydrationSource()` before changing state.
 Mutable objects in nested arrays are not supported by the inherited copying contract; keep mutable state in Struct extensions or override `copyForHydration()` to return `null` and use normal deserialization.
 
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` will become internal in 6.8.
+Its instances are PHP-serialized into `product.cheapest_price`, including their concrete class names.
+Persisting a plugin-defined subclass makes stored prices depend on that plugin's classes remaining available after uninstall.
+Plugins that persist subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer before removing those classes.
+
 ### Faster DAL writes
 
 DAL writes avoid redundant database queries for versioned entities and translations.

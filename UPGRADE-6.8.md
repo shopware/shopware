@@ -1176,6 +1176,12 @@ The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## CheapestPriceContainer became internal
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` became internal and is no longer a supported extension API.
+Do not subclass it: PHP serialization stores the concrete class name in `product.cheapest_price`, so a persisted plugin subclass cannot be restored as a usable container after its class is removed.
+Plugins with persisted subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer while those classes are still available, before removing them.
+
 ## Persistent search configuration cache removed
 
 `CachedSearchConfigLoader` was deprecated and is removed in 6.8.

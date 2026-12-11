@@ -9,10 +9,11 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCopyStruct;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\PriceCollection;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 
-// @phpstan-ignore shopware.internalClass (The hydration base is internal; this existing struct remains public and extensible.)
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0', description: 'Database-serialized price data must remain independent of plugin-defined classes.')]
 class CheapestPriceContainer extends HydrationCopyStruct
 {
     /**

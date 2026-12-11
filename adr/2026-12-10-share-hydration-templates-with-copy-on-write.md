@@ -40,6 +40,8 @@ Ordinary Struct cloning would eagerly copy arrays and lose the intended memory s
 The serializer depends on the opt-in contract rather than a specific product struct.
 `CheapestPriceContainer` inherits the copying lifecycle from the internal base.
 Subclasses inherit the same contract and may return `null` from `copyForHydration()` when their state needs different handling.
+The product container remains public in 6.7 and is scheduled to become internal in 6.8.
+Persisting a plugin-defined subclass embeds its class name in the database, making stored price data depend on that class remaining available after plugin removal.
 
 ### Let copies own the template lifetime
 
@@ -80,7 +82,7 @@ The entry's destructor checks the exact weak-reference identity before removing 
   Other object-valued properties are declined, except immutable enums.
 - **Subclass behavior:** custom mutators must release ownership before mutation.
   Subclasses that require different copying, constructor or clone behavior must override the opt-in method or decline copying.
-  Inheriting from the public product struct does not make the internal hydration base a supported extension API.
+  Inheriting from the product struct while it remains public in 6.7 does not make the internal hydration base a supported extension API.
 - **Ordinary clones:** preserve existing Struct clone behavior and clear only the clone's entry reference.
   A deep clone must not retain an unnecessary pristine template or release the original copy's ownership.
 - **Serialization:** omit the runtime entry property without mutating the live object's ownership.

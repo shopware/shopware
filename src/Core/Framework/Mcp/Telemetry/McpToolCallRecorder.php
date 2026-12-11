@@ -47,7 +47,7 @@ class McpToolCallRecorder
 
     public function recordTool(CallToolRequest $request, ToolReference $reference): void
     {
-        $this->calls[$request] = ['origin' => self::classify($reference), 'errorCode' => null];
+        $this->calls[$request] = ['origin' => $this->classify($reference), 'errorCode' => null];
     }
 
     public function recordErrorCode(CallToolRequest $request, string $code): void
@@ -76,7 +76,7 @@ class McpToolCallRecorder
      * PHP tools are registered with their class, app tools as a closure by
      * {@see \Shopware\Core\Framework\Mcp\Loader\AppMcpToolLoader}.
      */
-    private static function classify(ToolReference $reference): string
+    private function classify(ToolReference $reference): string
     {
         $handler = $reference->handler;
         if ($handler instanceof \Closure) {

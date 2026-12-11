@@ -64,6 +64,7 @@
         "createdAt": "Erstelldatum",
         "description": "Beschreibung",
         "descriptionLong": "Langbeschreibung",
+        "documents": "Hat Dokumente",
         "ean": "GTIN/EAN",
         "gross": "Brutto",
         "group": "Eigenschaft",
@@ -150,7 +151,7 @@
     },
     "previewModal": {
       "title": "Vorschau",
-      "empty": "Es wurden keine Produkte gefunden."
+      "empty": "Keine Produkte gefunden"
     }
   },
   "sw-privileges": {

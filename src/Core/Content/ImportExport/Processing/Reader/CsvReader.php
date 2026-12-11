@@ -4,6 +4,7 @@ namespace Shopware\Core\Content\ImportExport\Processing\Reader;
 
 use Shopware\Core\Content\ImportExport\ImportExportException;
 use Shopware\Core\Content\ImportExport\Struct\Config;
+use Shopware\Core\Content\ImportExport\Util\FormulaEscaper;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('fundamentals@after-sales')]
@@ -27,7 +28,7 @@ class CsvReader extends AbstractReader
     public function __construct(
         private string $delimiter = ';',
         private string $enclosure = '"',
-        private string $escape = '\\',
+        private string $escape = '',
         private bool $withHeader = true
     ) {
     }
@@ -40,7 +41,7 @@ class CsvReader extends AbstractReader
     public function read(Config $config, $resource, int $offset): iterable
     {
         if (!\is_resource($resource)) {
-            throw new \InvalidArgumentException('Argument $resource is not a resource');
+            throw ImportExportException::invalidResource('$resource');
         }
 
         $this->loadConfig($config);
@@ -97,7 +98,7 @@ class CsvReader extends AbstractReader
             $record = $this->mapRecord($record);
 
             // skip empty
-            if ($record === null || array_filter($record) === []) {
+            if ($record === null || array_filter($record, static fn (mixed $value): bool => $value !== null && $value !== '') === []) {
                 continue;
             }
 
@@ -133,7 +134,7 @@ class CsvReader extends AbstractReader
     private function mapRecord(array $record): ?array
     {
         if (!$this->withHeader) {
-            return $record;
+            return array_map(FormulaEscaper::unescape(...), $record);
         }
 
         // get header and read next line
@@ -145,7 +146,7 @@ class CsvReader extends AbstractReader
 
         $assoc = [];
         foreach ($this->header as $idx => $key) {
-            $assoc[$key] = $record[$idx] ?? '';
+            $assoc[$key] = FormulaEscaper::unescape($record[$idx] ?? '');
         }
 
         return $assoc;

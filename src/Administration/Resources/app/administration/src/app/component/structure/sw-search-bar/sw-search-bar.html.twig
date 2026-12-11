@@ -147,7 +147,10 @@
             {% block sw_search_bar_results_content %}
             <div class="sw-search-bar__results-wrapper-content">
                 {% block sw_search_bar_results_empty_state %}
-                <sw-loader v-if="isLoading" />
+                <mt-loader
+                    v-if="isLoading"
+                    :backdrop="false"
+                />
                 {% endblock %}
 
                 <!-- eslint-disable sw-deprecation-rules/no-twigjs-blocks -->
@@ -189,6 +192,7 @@
                                 :index="index"
                                 :entity-icon-color="getEntityIconColor(entity.entity)"
                                 :entity-icon-name="getEntityIconName(entity.entity)"
+                                @click-search-result="onClickSearchResult"
                             />
 
                             {% block sw_search_bar_results_list_bar_item %}
@@ -437,6 +441,7 @@
                                 :index="index"
                                 :entity-icon-color="getEntityIconColor(item.entity)"
                                 :entity-icon-name="getEntityIconName(item.entity)"
+                                @click-search-result="onClickSearchResult"
                             />
                         </ul>
                         {% endblock %}

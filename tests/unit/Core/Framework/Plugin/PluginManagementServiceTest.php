@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Plugin\PluginService;
 use Shopware\Core\Framework\Plugin\PluginZipDetector;
 use Shopware\Core\Framework\Store\Struct\PluginDownloadDataStruct;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
@@ -44,7 +45,8 @@ class PluginManagementServiceTest extends TestCase
             $pluginService,
             static::createStub(Filesystem::class),
             static::createStub(CacheClearer::class),
-            $client
+            $client,
+            static::createStub(EventDispatcherInterface::class)
         );
 
         $pluginManagementService->downloadStorePlugin(
@@ -81,7 +83,8 @@ class PluginManagementServiceTest extends TestCase
             $pluginService,
             static::createStub(Filesystem::class),
             $cacheClearer,
-            $client
+            $client,
+            static::createStub(EventDispatcherInterface::class)
         );
 
         $pluginManagementService->extractPluginZip(
@@ -113,7 +116,8 @@ class PluginManagementServiceTest extends TestCase
             $pluginService,
             static::createStub(Filesystem::class),
             static::createStub(CacheClearer::class),
-            $client
+            $client,
+            static::createStub(EventDispatcherInterface::class)
         );
 
         $pluginManagementService->extractPluginZip(
@@ -136,7 +140,8 @@ class PluginManagementServiceTest extends TestCase
             $pluginService,
             static::createStub(Filesystem::class),
             static::createStub(CacheClearer::class),
-            $client
+            $client,
+            static::createStub(EventDispatcherInterface::class)
         );
 
         $pluginManagementService->downloadStorePlugin(
@@ -157,7 +162,8 @@ class PluginManagementServiceTest extends TestCase
             static::createStub(PluginService::class),
             $fs,
             static::createStub(CacheClearer::class),
-            new Client(['handler' => new MockHandler()])
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
         );
 
         $plugin = new PluginEntity();
@@ -181,7 +187,8 @@ class PluginManagementServiceTest extends TestCase
             static::createStub(PluginService::class),
             $fs,
             static::createStub(CacheClearer::class),
-            new Client(['handler' => new MockHandler()])
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
         );
 
         $plugin = new PluginEntity();
@@ -205,7 +212,8 @@ class PluginManagementServiceTest extends TestCase
             static::createStub(PluginService::class),
             $fs,
             static::createStub(CacheClearer::class),
-            new Client(['handler' => new MockHandler()])
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
         );
 
         $plugin = new PluginEntity();

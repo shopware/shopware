@@ -12,6 +12,7 @@ use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOp
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Exception\InvalidUuidException;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Tests\Integration\Core\Content\ImportExport\AbstractImportExportTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Messenger\TraceableMessageBus;
@@ -28,7 +29,7 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
         static::assertInstanceOf(TraceableMessageBus::class, $messageBus);
 
         $importExportMessageCount = \count(
-            \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+            \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
                 return $message['message'] instanceof ImportExportMessage;
             })
         );
@@ -57,7 +58,7 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
 
         $importExportHandler->__invoke($importExportMessage);
 
-        $messages = \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+        $messages = \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
             return $message['message'] instanceof ImportExportMessage;
         });
 
@@ -84,7 +85,7 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
 
         $importExportMessageCount
             = \count(
-                \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+                \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
                     return $message['message'] instanceof ImportExportMessage;
                 })
             );
@@ -108,29 +109,28 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
 
         $importExportMessage = new ImportExportMessage($context, 'invalid_id', ImportExportLogEntity::ACTIVITY_IMPORT);
 
-        $importExportExceptionImportExportHandlerEventCount = 0;
+        $events = [];
 
-        $this->listener
-            ->addListener(
-                ImportExportExceptionImportExportHandlerEvent::class,
-                static function (ImportExportExceptionImportExportHandlerEvent $event) use (&$importExportExceptionImportExportHandlerEventCount, $importExportMessage): void {
-                    static::assertInstanceOf(InvalidUuidException::class, $event->getException());
-                    static::assertSame(
-                        0,
-                        $event->getException()->getCode()
-                    );
-                    static::assertSame($importExportMessage, $event->getMessage());
-                    ++$importExportExceptionImportExportHandlerEventCount;
-                }
-            );
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            ImportExportExceptionImportExportHandlerEvent::class,
+            static function (ImportExportExceptionImportExportHandlerEvent $event) use (&$events): void {
+                $events[] = $event;
+            }
+        );
 
         $importExportHandler->__invoke($importExportMessage);
 
-        $messages = \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+        $messages = \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
             return $message['message'] instanceof ImportExportMessage;
         });
 
         static::assertCount($importExportMessageCount, $messages);
-        static::assertSame(1, $importExportExceptionImportExportHandlerEventCount);
+        static::assertCount(1, $events);
+        static::assertInstanceOf(InvalidUuidException::class, $events[0]->getException());
+        static::assertSame(
+            0,
+            $events[0]->getException()->getCode()
+        );
+        static::assertSame($importExportMessage, $events[0]->getMessage());
     }
 }

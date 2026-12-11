@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -21,6 +22,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Integration\Traits\OrderFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
 
@@ -96,7 +98,11 @@ class DaysSinceLastOrderRuleTest extends TestCase
             static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
 
             static::assertSame('/0/value/daysPassed', $exceptions[1]['source']['pointer']);
-            static::assertSame(Type::INVALID_TYPE_ERROR, $exceptions[1]['code']);
+            if (Feature::isActive('v6.8.0.0')) {
+                static::assertSame(AtLeastOneOf::AT_LEAST_ONE_OF_ERROR, $exceptions[1]['code']);
+            } else {
+                static::assertSame(Type::INVALID_TYPE_ERROR, $exceptions[1]['code']);
+            }
         }
     }
 
@@ -165,8 +171,8 @@ class DaysSinceLastOrderRuleTest extends TestCase
         $orderRepository->create($orderData, $defaultContext);
         $criteria = new Criteria([$orderData[0]['orderCustomer']['customer']['id']]);
 
-        /** @var CustomerEntity $customer */
         $customer = $customerRepository->search($criteria, $defaultContext)->getEntities()->first();
+        static::assertInstanceOf(CustomerEntity::class, $customer);
 
         return $customer;
     }

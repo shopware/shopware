@@ -4,6 +4,8 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 async function createWrapper(propsOverride) {
     return mount(
         await wrapTestComponent('sw-cms-el-category-name', {
@@ -52,7 +54,7 @@ describe('module/sw-cms/elements/category-name/component', () => {
 
     it('maps to category.name when used on a category detail page', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
         });
         const wrapper = await createWrapper();
 
@@ -62,7 +64,7 @@ describe('module/sw-cms/elements/category-name/component', () => {
 
     it('does not overwrite an existing translated config', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
         });
         const wrapper = await createWrapper({
             element: {
@@ -97,7 +99,7 @@ describe('module/sw-cms/elements/category-name/component', () => {
 
     it('shows a placeholder when mapped to category.name and no demo entity is loaded', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
         });
         const wrapper = await createWrapper();
 

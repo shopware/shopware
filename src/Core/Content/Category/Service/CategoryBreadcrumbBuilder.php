@@ -15,6 +15,7 @@ use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Seo\MainCategory\MainCategoryCollection;
+use Shopware\Core\Content\Seo\MainCategory\MainCategoryEntity;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -77,7 +78,7 @@ class CategoryBreadcrumbBuilder
 
     public function getProductSeoCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
     {
-        $category = $this->getMainCategory($product, $context);
+        $category = $this->resolveMainCategory($product, $context);
         if ($category !== null) {
             return $category;
         }
@@ -97,7 +98,7 @@ class CategoryBreadcrumbBuilder
         if ($categoryIds !== []) {
             $criteria->setIds($categoryIds);
         } else {
-            $criteria->addFilter(new EqualsAnyFilter('productStream.id', $productStreamIds));
+            $criteria->addFilter(new EqualsAnyFilter('productStreamId', $productStreamIds));
             $criteria->addFilter(new EqualsFilter('productAssignmentType', CategoryDefinition::PRODUCT_ASSIGNMENT_TYPE_PRODUCT_STREAM));
         }
 
@@ -165,13 +166,21 @@ class CategoryBreadcrumbBuilder
         return $product;
     }
 
-    private function getMainCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
+    private function resolveMainCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
     {
-        if ($mainCategory = $this->getMainCategoryFromProduct($product, $context)) {
-            return $mainCategory;
-        }
-
         $categoryIds = $product->getCategoryIds() ?? [];
+
+        $preloadedMainCategory = $product->getMainCategories()?->filterBySalesChannelId($context->getSalesChannelId())->first();
+        $preloadedCategory = $this->getLoadedCategory($preloadedMainCategory);
+        if ($preloadedMainCategory !== null && $preloadedCategory !== null) {
+            if (\in_array($preloadedCategory->getId(), $categoryIds, true) && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)) {
+                return $preloadedCategory;
+            }
+
+            if (!$this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory)) {
+                return null;
+            }
+        }
 
         if ($categoryIds === []) {
             return null;
@@ -197,23 +206,24 @@ class CategoryBreadcrumbBuilder
         return $product->getMainCategories()->first()?->getCategory();
     }
 
-    private function getMainCategoryFromProduct(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
+    private function getLoadedCategory(?MainCategoryEntity $mainCategory): ?CategoryEntity
     {
-        if (!$product->getMainCategories()?->count()) {
-            return null;
-        }
-
-        $category = $product->getMainCategories()->filterBySalesChannelId($context->getSalesChannelId())->first()?->getCategory();
+        $category = $mainCategory?->getCategory();
 
         if (
             !$category instanceof CategoryEntity
-            || !\in_array($category->getId(), $product->getCategoryIds() ?? [], true)
-            || !$this->isCategoryAvailableForCustomer($category, $context)
+            // @deprecated tag:v6.8.0 - Remove when MainCategoryEntity::getCategory() returns null instead of an empty entity.
+            || !isset($category->id)
         ) {
             return null;
         }
 
         return $category;
+    }
+
+    private function isOwnMainCategoryOfVariant(ProductEntity $product, MainCategoryEntity $mainCategory): bool
+    {
+        return $product->getParentId() !== null && $mainCategory->getProductId() === $product->getId();
     }
 
     /**

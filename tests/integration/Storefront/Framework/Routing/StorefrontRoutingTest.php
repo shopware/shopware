@@ -51,7 +51,8 @@ class StorefrontRoutingTest extends TestCase
             new CoreRequestTransformer(),
             static::getContainer()->get(SeoResolver::class),
             static::getContainer()->getParameter('shopware.routing.registered_api_prefixes'),
-            static::getContainer()->get(DomainLoader::class)
+            static::getContainer()->get(DomainLoader::class),
+            static::getContainer()->getParameter('shopware.routing.api_context_route_prefixes'),
         );
 
         $this->seoUrlReplacer = static::getContainer()->get(SeoUrlPlaceholderHandlerInterface::class);
@@ -227,7 +228,7 @@ class StorefrontRoutingTest extends TestCase
      */
     private function createSalesChannels(array $salesChannels): SalesChannelContext
     {
-        $salesChannels = array_map(function ($salesChannelData) {
+        $salesChannels = array_map(function (array $salesChannelData) {
             $defaults = [
                 'typeId' => Defaults::SALES_CHANNEL_TYPE_STOREFRONT,
                 'accessKey' => AccessKeyHelper::generateAccessKey('sales-channel'),

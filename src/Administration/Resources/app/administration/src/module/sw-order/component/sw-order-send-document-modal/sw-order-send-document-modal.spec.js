@@ -18,6 +18,7 @@ const mockOrder = {
         email: 'test@shopware.com',
         firstName: 'Test',
         lastName: 'Tester',
+        displayName: 'Test Tester',
     },
     salesChannelId: uuid.get('salesChannelId0'),
 };
@@ -260,6 +261,28 @@ async function createWrapper(props = defaultProps, sendingSucceds = true, mailTe
 }
 
 describe('src/module/sw-order/component/sw-order-send-document-modal', () => {
+    /**
+     * Document type names were empty when the content language lacked a translation.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20936
+     */
+    it('should show the translated document type when the current language has no name', async () => {
+        const wrapper = await createWrapper({
+            ...defaultProps,
+            document: {
+                ...mockDocuments[0],
+                documentType: {
+                    name: null,
+                    technicalName: 'storno',
+                    translated: { name: 'Cancellation invoice' },
+                },
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.findAll('.sw-description-list > dd')[1].text()).toBe('Cancellation invoice');
+    });
+
     it('should display the correct order and document information', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -553,13 +576,20 @@ describe('src/module/sw-order/component/sw-order-send-document-modal', () => {
         ]);
     });
 
+    /**
+     * ZUGFeRD document types had no mail template mapping, so none was preselected when sending.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16019
+     */
     describe('auto select mail template by document type', () => {
+        /** @regression */
         it('should have a mapping entry for every DOCUMENT_TYPES value', () => {
             Object.values(DOCUMENT_TYPES).forEach((docType) => {
                 expect(DOCUMENT_MAIL_TEMPLATE_MAPPING).toHaveProperty(docType);
             });
         });
 
+        /** @regression */
         it.each([
             ['invoice', 'invoice_mail'],
             ['delivery_note', 'delivery_mail'],
@@ -575,6 +605,7 @@ describe('src/module/sw-order/component/sw-order-send-document-modal', () => {
             expect(DOCUMENT_MAIL_TEMPLATE_MAPPING[docType]).toBe(mailTemplateType);
         });
 
+        /** @regression */
         it.each([
             ['zugferd_invoice', 'invoice_mail'],
             ['zugferd_embedded_invoice', 'invoice_mail'],

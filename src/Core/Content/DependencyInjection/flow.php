@@ -48,6 +48,7 @@ use Shopware\Core\Content\Flow\Dispatching\Storer\LanguageStorer;
 use Shopware\Core\Content\Flow\Dispatching\Storer\MailStorer;
 use Shopware\Core\Content\Flow\Dispatching\Storer\MessageStorer;
 use Shopware\Core\Content\Flow\Dispatching\Storer\NewsletterRecipientStorer;
+use Shopware\Core\Content\Flow\Dispatching\Storer\OrderDeliveryStorer;
 use Shopware\Core\Content\Flow\Dispatching\Storer\OrderStorer;
 use Shopware\Core\Content\Flow\Dispatching\Storer\OrderTransactionStorer;
 use Shopware\Core\Content\Flow\Dispatching\Storer\ProductStorer;
@@ -63,6 +64,7 @@ use Shopware\Core\Content\Flow\Indexing\FlowPayloadUpdater;
 use Shopware\Core\Content\Flow\Rule\FlowRuleScopeBuilder;
 use Shopware\Core\Content\Flow\Rule\OrderCreatedByAdminRule;
 use Shopware\Core\Content\Flow\Rule\OrderCustomFieldRule;
+use Shopware\Core\Content\Flow\Rule\OrderDaysSincePlacedRule;
 use Shopware\Core\Content\Flow\Rule\OrderDeliveryStatusRule;
 use Shopware\Core\Content\Flow\Rule\OrderDocumentTypeRule;
 use Shopware\Core\Content\Flow\Rule\OrderDocumentTypeSentRule;
@@ -77,6 +79,7 @@ use Shopware\Core\Content\Shared\MailFlow\DataProvider\CustomerGroupProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\CustomerProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\CustomerRecoveryProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\NewsletterRecipientProvider;
+use Shopware\Core\Content\Shared\MailFlow\DataProvider\OrderDeliveryProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\OrderProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\OrderTransactionProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\ProductProvider;
@@ -88,7 +91,8 @@ use Shopware\Core\Framework\App\Flow\Action\AppFlowActionProvider;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
-use Shopware\Core\Framework\Telemetry\Metrics\Meter;
+use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
+use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -165,11 +169,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(FlowMetricsInstrumentor::class),
         ]);
 
-    $services->set(TriggerGroupResolver::class);
+    $services->set(TriggerGroupResolver::class)
+        ->args([
+            service(LabelMappingRegistry::class),
+        ]);
 
     $services->set(FlowMetricsInstrumentor::class)
         ->args([
-            service(Meter::class),
+            service(Telemetry::class),
             service(TriggerGroupResolver::class),
         ]);
 
@@ -404,6 +411,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('flow.storer');
 
+    $services->set(OrderDeliveryStorer::class)
+        ->args([
+            service(OrderDeliveryProvider::class),
+        ])
+        ->tag('flow.storer');
+
     $services->set(NewsletterRecipientStorer::class)
         ->args([
             service('newsletter_recipient.repository'),
@@ -440,6 +453,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.rule.definition');
 
     $services->set(OrderTrackingCodeRule::class)
+        ->tag('shopware.rule.definition');
+
+    $services->set(OrderDaysSincePlacedRule::class)
         ->tag('shopware.rule.definition');
 
     $services->set(OrderDeliveryStatusRule::class)

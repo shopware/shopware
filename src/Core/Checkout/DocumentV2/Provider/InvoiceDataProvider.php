@@ -108,7 +108,7 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
             ->allowsNegativeLineItems();
 
         $lineItems = LineItemView::listFromOrder($order, $allowNegative);
-        $allowanceCharges = AllowanceChargeView::listFromOrder($order);
+        $allowanceCharges = AllowanceChargeView::listFromOrder($order, $lineItems);
 
         return new InvoiceRenderData(
             typeCode: TypeCode::INVOICE,

@@ -24,7 +24,9 @@ export default {
         'acl',
         'searchPreferencesService',
         'searchRankingService',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
         'ssoSettingsService',
+        'userVerificationService',
         'validationApiService',
         'feature',
     ],
@@ -270,26 +272,29 @@ export default {
                 return;
             }
 
-            this.ssoSettingsService.isSso().then(async (response) => {
-                if (response.isSso) {
-                    this.saveUser();
+            this.verifyAndSaveUser();
+        },
 
-                    return;
-                }
+        async verifyAndSaveUser() {
+            const isValid = await this.validationApiService.validateEmailAddress(this.user.email);
 
-                const isValid = await this.validationApiService.validateEmailAddress(this.user.email);
-
-                if (isValid) {
-                    const passwordCheck = this.checkPassword();
-                    if (passwordCheck === null || passwordCheck === true) {
-                        this.confirmPasswordModal = true;
-                    }
-
-                    return;
-                }
-
+            if (!isValid) {
                 this.createErrorMessage(this.$t('sw-profile.index.notificationInvalidEmailErrorMessage'));
-            });
+
+                return;
+            }
+
+            const passwordCheck = this.checkPassword();
+            if (passwordCheck !== null && passwordCheck !== true) {
+                return;
+            }
+
+            this.confirmPasswordModal = true;
+
+            return this.userVerificationService
+                .verify()
+                .then((context) => this.onVerifyPasswordFinished(context))
+                .catch(() => this.onCloseConfirmPasswordModal());
         },
 
         /**
@@ -297,6 +302,11 @@ export default {
          * @returns {boolean}
          */
         checkEmail() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-profile-index.checkEmail() is deprecated. Will be removed.',
+            );
+
             if (!this.user.email || !email(this.user.email)) {
                 this.createErrorMessage(this.$t('sw-profile.index.notificationInvalidEmailErrorMessage'));
 
@@ -329,10 +339,17 @@ export default {
         saveUser(context) {
             if (!this.acl.can('user:editor')) {
                 const changes = this.userRepository.getSyncChangeset([this.user]);
-                delete changes.changeset[0].changes.id;
 
-                this.userService
-                    .updateUser(changes.changeset[0].changes)
+                let saveFunc;
+
+                if (changes.changeset[0]) {
+                    delete changes.changeset[0].changes.id;
+                    saveFunc = this.userService.updateUser(changes.changeset[0].changes);
+                } else {
+                    saveFunc = Promise.resolve();
+                }
+
+                saveFunc
                     .then(async () => {
                         if (this.newPassword) {
                             try {
@@ -354,13 +371,18 @@ export default {
                     })
                     .catch((error) => {
                         if (error?.response?.data?.errors?.[0]) {
+                            const field =
+                                error.response.data.errors[0].code === 'USER__USERNAME_NOT_UNIQUE' ? 'username' : 'password';
                             Shopware.Store.get('error').addApiError({
-                                expression: `user.${this.user?.id}.password`,
+                                expression: `user.${this.user?.id}.${field}`,
                                 error: new Shopware.Classes.ShopwareError(error.response.data.errors[0]),
                             });
                         }
                         this.createNotificationError({
-                            message: this.$t('sw-profile.index.notificationSaveErrorMessage'),
+                            message:
+                                error?.response?.data?.errors?.[0]?.code === 'USER__USERNAME_NOT_UNIQUE'
+                                    ? this.$t('global.error-codes.USER__USERNAME_NOT_UNIQUE')
+                                    : this.$t('sw-profile.index.notificationSaveErrorMessage'),
                         });
                         this.isLoading = false;
                         this.isSaveSuccessful = false;
@@ -393,8 +415,8 @@ export default {
                     this.newPassword = '';
                     this.newPasswordConfirm = '';
                 })
-                .catch(() => {
-                    this.handleUserSaveError();
+                .catch((error) => {
+                    this.handleUserSaveError(error);
                     this.isLoading = false;
                     this.isSaveSuccessful = false;
                 });
@@ -438,10 +460,13 @@ export default {
             this.showMediaModal = true;
         },
 
-        handleUserSaveError() {
+        handleUserSaveError(error) {
             if (this.$route.name.includes('sw.profile.index')) {
                 this.createNotificationError({
-                    message: this.$t('sw-profile.index.notificationSaveErrorMessage'),
+                    message:
+                        error?.response?.data?.errors?.[0]?.code === 'USER__USERNAME_NOT_UNIQUE'
+                            ? this.$t('global.error-codes.USER__USERNAME_NOT_UNIQUE')
+                            : this.$t('sw-profile.index.notificationSaveErrorMessage'),
                 });
             }
             this.isLoading = false;
@@ -491,7 +516,12 @@ export default {
             return this.mediaDefaultFolderService.getDefaultFolderId('user');
         },
 
-        saveMinSearchTermLength() {
+        async saveMinSearchTermLength() {
+            const savedMinSearchTermLength = await this.searchRankingService.getMinSearchTermLength();
+            if (!this.acl.can('system.system_config') || this.minSearchTermLength === savedMinSearchTermLength) {
+                return savedMinSearchTermLength;
+            }
+
             return this.searchRankingService.saveMinSearchTermLength(this.minSearchTermLength);
         },
 

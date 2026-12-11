@@ -36,31 +36,26 @@ export default {
             required: false,
             default: 'name',
         },
-
         resultLimit: {
             type: Number,
             required: false,
             default: 25,
         },
-
         valueLimit: {
             type: Number,
             required: false,
             default: 5,
         },
-
         placeholder: {
             type: String,
             required: false,
             default: '',
         },
-
         alwaysShowPlaceholder: {
             type: Boolean,
             required: false,
             default: false,
         },
-
         criteria: {
             type: Object,
             required: false,
@@ -68,30 +63,25 @@ export default {
                 return new Criteria(1, props.resultLimit);
             },
         },
-
         disabled: {
             type: Boolean,
             required: false,
             default: undefined,
         },
-
         highlightSearchTerm: {
             type: Boolean,
             required: false,
             default: true,
         },
-
         entityCollection: {
             type: Array,
             required: true,
         },
-
         entityName: {
             type: String,
             required: false,
             default: null,
         },
-
         context: {
             type: Object,
             required: false,
@@ -99,19 +89,16 @@ export default {
                 return Shopware.Context.api;
             },
         },
-
         hideLabels: {
             type: Boolean,
             required: false,
             default: false,
         },
-
         selectionDisablingMethod: {
             type: Function,
             required: false,
             default: () => false,
         },
-
         descriptionPosition: {
             type: String,
             required: false,
@@ -121,7 +108,21 @@ export default {
                 return ['bottom', 'right'].includes(value);
             },
         },
-
+        descriptionProperty: {
+            type: String,
+            required: false,
+            default: null,
+        },
+        descriptionFormatter: {
+            type: String,
+            required: false,
+            default: null,
+        },
+        descriptionFormatterArgs: {
+            type: Array,
+            required: false,
+            default: () => [],
+        },
         advancedSelectionComponent: {
             type: String,
             required: false,
@@ -129,7 +130,6 @@ export default {
                 return '';
             },
         },
-
         advancedSelectionParameters: {
             type: Object,
             required: false,
@@ -137,7 +137,6 @@ export default {
                 return {};
             },
         },
-
         displayVariants: {
             type: Boolean,
             required: false,
@@ -164,10 +163,21 @@ export default {
             currentCollection: null,
             resultCollection: null,
             isAdvancedSelectionModalVisible: false,
+            latestRequestId: 0,
         };
     },
 
     computed: {
+        descriptionFormatterFn() {
+            if (!this.descriptionFormatter) {
+                return null;
+            }
+
+            const formatter = Shopware.Filter.getByName(this.descriptionFormatter);
+
+            return typeof formatter === 'function' ? formatter : null;
+        },
+
         repository() {
             return this.repositoryFactory.create(this.entityName || this.entityCollection.entity);
         },
@@ -238,7 +248,17 @@ export default {
         loadData() {
             this.isLoading = true;
 
+            // Only a reset of the results starts a new request, pagination appends to the current one
+            if (!this.resultCollection) {
+                this.latestRequestId += 1;
+            }
+            const requestId = this.latestRequestId;
+
             return this.repository.search(this.criteria, { ...this.context, inheritance: true }).then((result) => {
+                if (requestId !== this.latestRequestId) {
+                    return result;
+                }
+
                 this.displaySearch(result);
 
                 this.isLoading = false;
@@ -277,6 +297,25 @@ export default {
             }
         },
 
+        displayDescriptionProperty(item) {
+            if (!this.descriptionProperty) {
+                return '';
+            }
+
+            const value =
+                this.getKey(item, this.descriptionProperty) ?? this.getKey(item, `translated.${this.descriptionProperty}`);
+
+            if (value === null || value === undefined) {
+                return '';
+            }
+
+            if (!this.descriptionFormatterFn) {
+                return value;
+            }
+
+            return this.descriptionFormatterFn(value, ...this.descriptionFormatterArgs);
+        },
+
         displayLabelProperty(item) {
             const labelProperties = [];
 
@@ -306,7 +345,7 @@ export default {
         },
 
         paginate() {
-            if (!this.resultCollection || this.resultCollection.total < this.criteria.page * this.criteria.limit) {
+            if (!this.resultCollection || this.resultCollection.length < this.criteria.page * this.criteria.limit) {
                 return;
             }
 

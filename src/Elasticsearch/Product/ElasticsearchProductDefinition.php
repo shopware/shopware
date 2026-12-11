@@ -59,12 +59,11 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
         $salesChannelByLanguage = $this->salesChannelLanguageLoader->loadLanguages();
         $allSalesChannels = array_values(array_unique(array_merge(...array_values($salesChannelByLanguage))));
 
+        $visibilityField = ['type' => 'integer'];
         $visibilities = [];
 
         foreach ($allSalesChannels as $salesChannelId) {
-            $visibilities['visibility_' . $salesChannelId] = [
-                'type' => 'integer',
-            ];
+            $visibilities['visibility_' . $salesChannelId] = $visibilityField;
         }
 
         $debug = $this->environment === 'dev' || $this->environment === 'test';
@@ -98,6 +97,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'group' => ElasticsearchFieldBuilder::nested(),
             ]),
             'parentId' => self::KEYWORD_FIELD,
+            'price' => ['type' => 'object', 'dynamic' => true],
             'active' => self::BOOLEAN_FIELD,
             'available' => self::BOOLEAN_FIELD,
             'isCloseout' => self::BOOLEAN_FIELD,
@@ -134,6 +134,9 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'visibility' => self::INT_FIELD,
             ]),
             'coverId' => self::KEYWORD_FIELD,
+            'documents' => ElasticsearchFieldBuilder::nested([
+                'translations' => ElasticsearchFieldBuilder::nested(['languageId' => self::KEYWORD_FIELD]),
+            ]),
             'weight' => self::FLOAT_FIELD,
             'width' => self::FLOAT_FIELD,
             'type' => self::KEYWORD_FIELD,
@@ -159,6 +162,21 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                     'price_percentage' => [
                         'path_match' => 'price.*.percentage.*',
                         'mapping' => ['type' => 'double'],
+                    ],
+                ],
+                [
+                    // without it a price is detected as a 32 bit float, which cannot hold every price to the cent
+                    'price_fields' => [
+                        'path_match' => 'price.*.*',
+                        'mapping' => ['type' => 'double'],
+                    ],
+                ],
+                [
+                    // a sales channel created after the last full index has no explicit field yet, it must not become a double
+                    'visibility' => [
+                        'path_match' => 'visibility_*',
+                        'match_mapping_type' => 'long',
+                        'mapping' => $visibilityField,
                     ],
                 ],
                 [
@@ -215,6 +233,8 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
 
         $groups = $this->fetchProperties(\array_keys($groupIds));
 
+        $productDocuments = $this->fetchDocuments(\array_keys($data));
+
         $languageMapping = $this->getLanguageMapping();
 
         foreach ($data as $id => $item) {
@@ -253,10 +273,9 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 continue;
             }
 
-            /** @var array<string, string> $item */
             $documents[$id] = [
                 'id' => $id,
-                'autoIncrement' => (float) $item['autoIncrement'],
+                'autoIncrement' => (int) $item['autoIncrement'],
                 'ratingAverage' => (float) $item['ratingAverage'],
                 'active' => (bool) $item['active'],
                 'available' => (bool) $item['available'],
@@ -296,6 +315,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 }, ElasticsearchIndexingUtils::parseJson($item, 'tags'))),
                 'parentId' => $item['parentId'],
                 'coverId' => $item['coverId'],
+                'documents' => $productDocuments[$id] ?? [],
                 'childCount' => (int) $item['childCount'],
                 'categories' => ElasticsearchFieldMapper::toManyAssociations(items: $categories, translatedFields: ['name']),
                 'manufacturer' => [
@@ -337,6 +357,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'metaTitle' => ElasticsearchFieldMapper::translated(field: 'metaTitle', items: $translation),
                 'metaDescription' => ElasticsearchFieldMapper::translated(field: 'metaDescription', items: $translation),
                 'customSearchKeywords' => ElasticsearchFieldMapper::translated(field: 'customSearchKeywords', items: $translation),
+                'price' => $this->mapPrice(ElasticsearchIndexingUtils::parseJson($item, 'price')),
                 ...$this->mapCheapestPrice(ElasticsearchIndexingUtils::parseJson($item, 'cheapest_price_accessor')),
                 ...$visibilitiesFlatten,
             ];
@@ -369,8 +390,17 @@ SELECT
     LOWER(HEX(p.id)) AS id,
     IFNULL(p.active, pp.active) AS active,
     p.available AS available,
-    #tags#,
-    #visibilities#,
+    (
+        SELECT #tags#
+        FROM product_tag
+            LEFT JOIN tag ON tag.id = product_tag.tag_id
+        WHERE product_tag.product_id = p.tags AND product_tag.product_version_id = p.version_id
+    ) AS tags,
+    (
+        SELECT #visibilities#
+        FROM product_visibility
+        WHERE product_visibility.product_id = p.visibilities AND product_visibility.product_version_id = p.version_id
+    ) AS visibilities,
     IFNULL(p.manufacturer_number, pp.manufacturer_number) AS manufacturerNumber,
     IFNULL(p.available_stock, pp.available_stock) AS availableStock,
     IFNULL(p.rating_average, pp.rating_average) AS ratingAverage,
@@ -401,19 +431,15 @@ SELECT
     p.auto_increment as autoIncrement,
     p.display_group as displayGroup,
     IFNULL(p.cheapest_price_accessor, pp.cheapest_price_accessor) as cheapest_price_accessor,
+    IFNULL(p.price, pp.price) as price,
     LOWER(HEX(p.parent_id)) as parentId,
     p.child_count as childCount,
     p.type#states#
 
 FROM product p
     LEFT JOIN product pp ON(p.parent_id = pp.id AND pp.version_id = :liveVersionId)
-    LEFT JOIN product_visibility ON(product_visibility.product_id = p.visibilities AND product_visibility.product_version_id = p.version_id)
-    LEFT JOIN product_tag ON (product_tag.product_id = p.tags AND product_tag.product_version_id = p.version_id)
-    LEFT JOIN tag ON tag.id = product_tag.tag_id
 
 WHERE p.id IN (:ids) AND p.version_id = :liveVersionId AND (p.child_count = 0 OR p.parent_id IS NOT NULL OR JSON_EXTRACT(`p`.`variant_listing_config`, "$.displayParent") = 1)
-
-GROUP BY p.id
 SQL;
 
         $baseMapping = [
@@ -517,6 +543,71 @@ SQL;
     }
 
     /**
+     * @param array<string> $productIds
+     *
+     * @return array<string, list<array{id: string, _count: int, translations: list<array{languageId: string, _count: int}>}>>
+     */
+    private function fetchDocuments(array $productIds): array
+    {
+        $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+
+        /** @var array<string, string> $ownerIds */
+        $ownerIds = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(id)), LOWER(HEX(documents)) FROM product WHERE id IN (:ids) AND version_id = :liveVersionId AND documents IS NOT NULL',
+            ['ids' => Uuid::fromHexToBytesList($productIds), 'liveVersionId' => $liveVersionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        if ($ownerIds === []) {
+            return [];
+        }
+
+        $sql = <<<'SQL'
+SELECT
+       LOWER(HEX(pd.product_id)) AS ownerId,
+       LOWER(HEX(pd.id)) AS id,
+       LOWER(HEX(pdt.language_id)) AS languageId
+FROM product_document pd
+         LEFT JOIN product_document_translation pdt
+            ON pdt.product_document_id = pd.id
+            AND pdt.product_document_version_id = pd.version_id
+WHERE pd.product_id IN (:ownerIds)
+  AND pd.product_version_id = :liveVersionId
+  AND pd.version_id = :liveVersionId
+SQL;
+
+        /** @var list<array{ownerId: string, id: string, languageId: string|null}> $rows */
+        $rows = $this->connection->fetchAllAssociative(
+            $sql,
+            [
+                'ownerIds' => Uuid::fromHexToBytesList(array_values(array_unique($ownerIds))),
+                'liveVersionId' => $liveVersionId,
+            ],
+            [
+                'ownerIds' => ArrayParameterType::BINARY,
+            ]
+        );
+
+        $documentsByOwner = [];
+        foreach ($rows as $row) {
+            $documentsByOwner[$row['ownerId']][$row['id']] ??= ['id' => $row['id'], '_count' => 1, 'translations' => []];
+
+            if ($row['languageId'] !== null) {
+                $documentsByOwner[$row['ownerId']][$row['id']]['translations'][] = ['languageId' => $row['languageId'], '_count' => 1];
+            }
+        }
+
+        $documents = [];
+        foreach ($ownerIds as $productId => $ownerId) {
+            if (isset($documentsByOwner[$ownerId])) {
+                $documents[$productId] = array_values($documentsByOwner[$ownerId]);
+            }
+        }
+
+        return $documents;
+    }
+
+    /**
      * @param list<string> $propertyIds
      *
      * @return array<string, array{id: string, groupId: string, group: array<string, string|int>, translations?: string, name: array<string, string|null>}>
@@ -599,6 +690,35 @@ SQL;
                 $key = 'cheapest_price_' . $rule . '_' . $currency . '_net_percentage';
                 $mapped[$key] = $taxes['percentage']['net'];
             }
+        }
+
+        return $mapped;
+    }
+
+    /**
+     * The database keys a price by `c<currencyId>`, the index uses `c_<currencyId>`, which is the accessor
+     * {@see \Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser::buildAccessor()} builds
+     * for a price field. An entry that is not keyed by currency is skipped, as the database accessor cannot
+     * resolve it either.
+     *
+     * @param array<array-key, array{gross?: float|string, net?: float|string}> $price
+     *
+     * @return array<string, array{gross: float, net: float}>
+     */
+    private function mapPrice(array $price): array
+    {
+        $mapped = [];
+
+        foreach ($price as $currency => $taxes) {
+            if (!\is_string($currency) || !str_starts_with($currency, 'c') || !isset($taxes['gross'], $taxes['net'])) {
+                continue;
+            }
+
+            // only the single `c` prefix is stripped - a currency id is hex and may start with a `c` itself
+            $mapped['c_' . substr($currency, 1)] = [
+                'gross' => (float) $taxes['gross'],
+                'net' => (float) $taxes['net'],
+            ];
         }
 
         return $mapped;

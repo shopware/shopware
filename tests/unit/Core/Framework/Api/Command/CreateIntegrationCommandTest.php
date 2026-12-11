@@ -37,7 +37,7 @@ class CreateIntegrationCommandTest extends TestCase
         $admin = null;
         $integrationRepository->expects($this->once())
             ->method('create')
-            ->with(static::callback(static function ($input) use (&$accessKey, &$secretAccessKey, &$admin) {
+            ->with(static::callback(static function ($input) use (&$accessKey, &$secretAccessKey, &$admin): bool {
                 $accessKey = $input[0]['accessKey'];
                 $secretAccessKey = $input[0]['secretAccessKey'];
                 $admin = $input[0]['admin'];
@@ -60,7 +60,7 @@ class CreateIntegrationCommandTest extends TestCase
         static::assertSame($adminOption, $admin);
 
         $output = $cmd->getDisplay();
-        static::assertNotEmpty($output);
+        static::assertNotSame('', $output);
 
         $parsedEnv = (new Dotenv())->parse($output);
         static::assertCount(2, $parsedEnv);
@@ -80,7 +80,7 @@ class CreateIntegrationCommandTest extends TestCase
         $admin = null;
         $integrationRepository->expects($this->once())
             ->method('create')
-            ->with(static::callback(static function ($input) use (&$accessKey, &$secretAccessKey, &$admin) {
+            ->with(static::callback(static function ($input) use (&$accessKey, &$secretAccessKey, &$admin): bool {
                 $accessKey = $input[0]['accessKey'];
                 $secretAccessKey = $input[0]['secretAccessKey'];
                 $admin = $input[0]['admin'];
@@ -102,7 +102,7 @@ class CreateIntegrationCommandTest extends TestCase
         static::assertFalse($admin);
 
         $output = $cmd->getDisplay();
-        static::assertNotEmpty($output);
+        static::assertNotSame('', $output);
 
         $parsedEnv = (new Dotenv())->parse($output);
         static::assertCount(2, $parsedEnv);

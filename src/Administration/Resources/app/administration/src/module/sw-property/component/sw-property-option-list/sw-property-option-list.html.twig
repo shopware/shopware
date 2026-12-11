@@ -133,6 +133,7 @@
         {% block sw_settings_country_state_list_empty %}
         <mt-empty-state
             v-if="showEmptyState"
+            centered
             :icon="$route.meta.$module.icon"
             :headline="$t('sw-property.detail.messageOptionsEmpty')"
             :description="$t('sw-property.detail.messageOptionsEmptySubline')"
@@ -152,7 +153,10 @@
     {% endblock %}
 
     {% block sw_property_option_list_loader %}
-    <sw-loader v-if="isLoading" />
+    <mt-loader
+        v-if="isLoading"
+        :backdrop="false"
+    />
     {% endblock %}
 </mt-card>
 {% endblock %}

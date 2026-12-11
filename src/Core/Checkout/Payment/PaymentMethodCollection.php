@@ -29,7 +29,7 @@ class PaymentMethodCollection extends EntityCollection
         );
 
         return $this->filter(
-            static function (PaymentMethodEntity $paymentMethod) use ($salesChannelContext) {
+            static function (PaymentMethodEntity $paymentMethod) use ($salesChannelContext): bool {
                 if ($paymentMethod->getAvailabilityRuleId() === null) {
                     return true;
                 }

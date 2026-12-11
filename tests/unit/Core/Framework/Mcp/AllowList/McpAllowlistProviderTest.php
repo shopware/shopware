@@ -253,7 +253,6 @@ class McpAllowlistProviderTest extends TestCase
     public function testCopilotIntersectsIntegrationAndUserAllowlists(): void
     {
         $appUserId = Uuid::randomHex();
-        $appUserIdBytes = Uuid::fromHexToBytes($appUserId);
 
         $connection = static::createStub(Connection::class);
         // Integration allowlist: tools A + B
@@ -290,7 +289,7 @@ class McpAllowlistProviderTest extends TestCase
         $connection->method('fetchOne')
             ->willReturn('{"tools":["tool-a","tool-b"],"resources":null,"prompts":null}');
         $connection->method('fetchAssociative')
-            ->willReturnCallback(function (string $sql, array $params) use (&$capturedParams) {
+            ->willReturnCallback(function (string $sql, array $params) use (&$capturedParams): array {
                 $capturedParams = $params;
 
                 return ['mcp_allowlist' => '{"tools":["tool-b"],"resources":null,"prompts":null}', 'admin' => false];

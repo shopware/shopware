@@ -96,7 +96,7 @@ class RedisIncrementer extends AbstractIncrementer
         $keysToDelete = $this->getKeys($cluster);
 
         if ($keys !== []) {
-            $keysToDelete = array_map(fn (string $keySuffix) => $this->getKey($cluster, $keySuffix), $keys);
+            $keysToDelete = array_map(fn (string $keySuffix): string => $this->getKey($cluster, $keySuffix), $keys);
         }
 
         if ($keysToDelete === []) {

@@ -186,7 +186,7 @@ async function createWrapper() {
                     `,
                 },
                 'sw-product-add-properties-modal': true,
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-simple-search-field': true,
                 'sw-label': true,
                 'sw-help-text': true,
@@ -236,7 +236,6 @@ describe('src/module/sw-product/component/sw-product-properties', () => {
         const wrapper = await createWrapper();
         await flushPromises();
 
-        await wrapper.vm.$nextTick();
         Store.get('swProductDetail').product = productMock;
         await wrapper.vm.getGroupIds();
 
@@ -248,7 +247,6 @@ describe('src/module/sw-product/component/sw-product-properties', () => {
         const wrapper = await createWrapper();
         await flushPromises();
 
-        await wrapper.vm.$nextTick();
         Store.get('swProductDetail').product = {};
         await wrapper.vm.getGroupIds();
 

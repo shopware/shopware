@@ -28,12 +28,17 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateCollection;
+use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
+use Shopware\Core\System\Country\CountryCollection;
+use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\BaseSalesChannelContext;
 use Shopware\Core\System\SalesChannel\Context\AbstractBaseSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\Tax\TaxCollection;
 use Shopware\Core\Test\Generator;
@@ -47,6 +52,12 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 #[CoversClass(SalesChannelContextFactory::class)]
 class SalesChannelContextFactoryTest extends TestCase
 {
+    private const CUSTOMER_BILLING_ADDRESS_ID = 'customer-billing-address-id';
+
+    private const CUSTOMER_SHIPPING_ADDRESS_ID = 'customer-shipping-address-id';
+
+    private const DEFAULT_CUSTOMER_GROUP_ID = 'default-customer-group-id';
+
     public function testCustomerPaymentMethodIsOnlyUsedIfActive(): void
     {
         $salesChannel = new SalesChannelEntity();
@@ -91,9 +102,10 @@ class SalesChannelContextFactoryTest extends TestCase
             MeasurementUnits::createDefaultUnits()
         );
 
-        $paymentMethodRepository = new StaticEntityRepository(
+        $paymentMethodRepository = StaticEntityRepository::of(
+            PaymentMethodCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($baseContext) {
+                static function (Criteria $criteria, Context $context) use ($baseContext): EntitySearchResult {
                     static::assertCount(2, $criteria->getFilters());
                     static::assertEquals([
                         new EqualsFilter('active', 1),
@@ -113,9 +125,10 @@ class SalesChannelContextFactoryTest extends TestCase
             new PaymentMethodDefinition(),
         );
 
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($customer) {
+                static function (Criteria $criteria, Context $context) use ($customer): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerDefinition::ENTITY_NAME,
                         1,
@@ -129,9 +142,10 @@ class SalesChannelContextFactoryTest extends TestCase
             new CustomerDefinition(),
         );
 
-        $addressRepository = new StaticEntityRepository(
+        $addressRepository = StaticEntityRepository::of(
+            CustomerAddressCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($addresses) {
+                static function (Criteria $criteria, Context $context) use ($addresses): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerAddressDefinition::ENTITY_NAME,
                         2,
@@ -166,6 +180,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            static::createStub(EntityRepository::class),
         );
 
         $generatedContext = $factory->create(Uuid::randomHex(), $salesChannel->getId(), $options);
@@ -227,9 +242,10 @@ class SalesChannelContextFactoryTest extends TestCase
             ->with($salesChannel->getId(), $options)
             ->willReturn($baseContext);
 
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($customer) {
+                static function (Criteria $criteria, Context $context) use ($customer): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerDefinition::ENTITY_NAME,
                         1,
@@ -243,9 +259,10 @@ class SalesChannelContextFactoryTest extends TestCase
             new CustomerDefinition(),
         );
 
-        $addressRepository = new StaticEntityRepository(
+        $addressRepository = StaticEntityRepository::of(
+            CustomerAddressCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($addresses) {
+                static function (Criteria $criteria, Context $context) use ($addresses): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerAddressDefinition::ENTITY_NAME,
                         2,
@@ -269,6 +286,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            static::createStub(EntityRepository::class),
         );
 
         $generatedContext = $factory->create(Uuid::randomHex(), $salesChannel->getId(), $options);
@@ -330,9 +348,10 @@ class SalesChannelContextFactoryTest extends TestCase
             ->with($salesChannel->getId(), $options)
             ->willReturn($baseContext);
 
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($customer) {
+                static function (Criteria $criteria, Context $context) use ($customer): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerDefinition::ENTITY_NAME,
                         1,
@@ -346,9 +365,10 @@ class SalesChannelContextFactoryTest extends TestCase
             new CustomerDefinition(),
         );
 
-        $addressRepository = new StaticEntityRepository(
+        $addressRepository = StaticEntityRepository::of(
+            CustomerAddressCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($addresses) {
+                static function (Criteria $criteria, Context $context) use ($addresses): EntitySearchResult {
                     return new EntitySearchResult(
                         CustomerAddressDefinition::ENTITY_NAME,
                         2,
@@ -372,6 +392,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            static::createStub(EntityRepository::class),
         );
 
         $generatedContext = $factory->create(Uuid::randomHex(), $salesChannel->getId(), $options);
@@ -440,7 +461,8 @@ class SalesChannelContextFactoryTest extends TestCase
             MeasurementUnits::createDefaultUnits()
         );
 
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [
                 static fn (Criteria $criteria, Context $context) => new EntitySearchResult(
                     CustomerDefinition::ENTITY_NAME,
@@ -454,7 +476,8 @@ class SalesChannelContextFactoryTest extends TestCase
             new CustomerDefinition(),
         );
 
-        $addressRepository = new StaticEntityRepository(
+        $addressRepository = StaticEntityRepository::of(
+            CustomerAddressCollection::class,
             [
                 static fn (Criteria $criteria, Context $context) => new EntitySearchResult(
                     CustomerAddressDefinition::ENTITY_NAME,
@@ -489,6 +512,7 @@ class SalesChannelContextFactoryTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(EntityRepository::class),
             $baseSalesChannelContextFactory,
+            static::createStub(EntityRepository::class),
         );
 
         $generatedContext = $factory->create(Uuid::randomHex(), $salesChannel->getId(), $options);
@@ -515,5 +539,329 @@ class SalesChannelContextFactoryTest extends TestCase
         yield 'dangling default billing address' => [['billing'], false, true, 'shipping-address'];
         yield 'dangling default shipping address' => [['shipping'], true, false, 'billing-address'];
         yield 'both default addresses dangling' => [['billing', 'shipping'], false, false, 'sales-channel'];
+    }
+
+    public function testInjectedShippingAddressBecomesTheActiveShippingAddress(): void
+    {
+        $injectedAddress = $this->createInjectedAddress();
+
+        $context = $this->createContext([SalesChannelContextService::SHIPPING_ADDRESS => $injectedAddress]);
+
+        $customer = $context->getCustomer();
+        static::assertNotNull($customer);
+        static::assertSame($injectedAddress, $customer->getActiveShippingAddress());
+        static::assertSame($injectedAddress, $context->getShippingLocation()->getAddress());
+        static::assertSame($injectedAddress->getCountry(), $context->getShippingLocation()->getCountry());
+        static::assertSame(self::CUSTOMER_BILLING_ADDRESS_ID, $customer->getActiveBillingAddress()?->getId());
+    }
+
+    public function testInjectedBillingAddressBecomesTheActiveBillingAddress(): void
+    {
+        $injectedAddress = $this->createInjectedAddress();
+
+        $context = $this->createContext([SalesChannelContextService::BILLING_ADDRESS => $injectedAddress]);
+
+        $customer = $context->getCustomer();
+        static::assertNotNull($customer);
+        static::assertSame($injectedAddress, $customer->getActiveBillingAddress());
+        static::assertSame(self::CUSTOMER_SHIPPING_ADDRESS_ID, $customer->getActiveShippingAddress()?->getId());
+    }
+
+    #[DataProvider('addressOptionProvider')]
+    public function testExistingAddressIdTakesPrecedenceOverTheInjectedAddress(string $idOption, string $addressOption, string $customerAddressId): void
+    {
+        $context = $this->createContext([
+            $idOption => $customerAddressId,
+            $addressOption => $this->createInjectedAddress(),
+        ]);
+
+        $customer = $context->getCustomer();
+        static::assertNotNull($customer);
+
+        $activeAddress = $addressOption === SalesChannelContextService::BILLING_ADDRESS
+            ? $customer->getActiveBillingAddress()
+            : $customer->getActiveShippingAddress();
+
+        static::assertSame($customerAddressId, $activeAddress?->getId());
+    }
+
+    #[DataProvider('unknownAddressIdProvider')]
+    public function testUnknownAddressIdFallsBackToTheInjectedAddress(string $idOption, string $addressOption): void
+    {
+        $injectedAddress = $this->createInjectedAddress();
+
+        $context = $this->createContext([
+            $idOption => Uuid::randomHex(),
+            $addressOption => $injectedAddress,
+        ]);
+
+        $customer = $context->getCustomer();
+        static::assertNotNull($customer);
+
+        $activeAddress = $addressOption === SalesChannelContextService::BILLING_ADDRESS
+            ? $customer->getActiveBillingAddress()
+            : $customer->getActiveShippingAddress();
+
+        static::assertSame($injectedAddress, $activeAddress);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function addressOptionProvider(): iterable
+    {
+        yield 'billing address' => [
+            SalesChannelContextService::BILLING_ADDRESS_ID,
+            SalesChannelContextService::BILLING_ADDRESS,
+            self::CUSTOMER_BILLING_ADDRESS_ID,
+        ];
+
+        yield 'shipping address' => [
+            SalesChannelContextService::SHIPPING_ADDRESS_ID,
+            SalesChannelContextService::SHIPPING_ADDRESS,
+            self::CUSTOMER_SHIPPING_ADDRESS_ID,
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unknownAddressIdProvider(): iterable
+    {
+        yield 'billing address' => [SalesChannelContextService::BILLING_ADDRESS_ID, SalesChannelContextService::BILLING_ADDRESS];
+        yield 'shipping address' => [SalesChannelContextService::SHIPPING_ADDRESS_ID, SalesChannelContextService::SHIPPING_ADDRESS];
+    }
+
+    public function testInjectedShippingAddressDefinesTheShippingLocationWithoutCustomer(): void
+    {
+        $injectedAddress = $this->createInjectedAddress();
+
+        $context = $this->createContext([SalesChannelContextService::SHIPPING_ADDRESS => $injectedAddress], withCustomer: false);
+
+        static::assertNull($context->getCustomer());
+        static::assertSame($injectedAddress, $context->getShippingLocation()->getAddress());
+        static::assertSame($injectedAddress->getCountry(), $context->getShippingLocation()->getCountry());
+    }
+
+    public function testProspectiveCustomerDefinesTheShippingLocationAndTheRuleCustomer(): void
+    {
+        $country = $this->createCountry();
+
+        $context = $this->createContext([
+            SalesChannelContextService::PROSPECTIVE_CUSTOMER => [
+                'shippingAddress' => ['countryId' => $country->getId(), 'countryStateId' => null, 'zipcode' => '48624', 'city' => 'Schöppingen', 'street' => null],
+            ],
+        ], withCustomer: false, salesChannelCountry: $country);
+
+        static::assertNull($context->getCustomer());
+
+        $prospectiveCustomer = $context->getProspectiveCustomer();
+        static::assertNotNull($prospectiveCustomer);
+        static::assertNull($prospectiveCustomer->getBillingAddress());
+
+        $address = $context->getShippingLocation()->getAddress();
+        static::assertNotNull($address);
+        static::assertSame($country, $context->getShippingLocation()->getCountry());
+        static::assertSame('48624', $address->getZipcode());
+        static::assertSame('Schöppingen', $address->getCity());
+        static::assertSame('', $address->getStreet());
+
+        $ruleCustomer = $prospectiveCustomer->getRuleCustomer();
+        static::assertTrue($ruleCustomer->getGuest());
+        static::assertTrue($ruleCustomer->getActive());
+        static::assertSame(self::DEFAULT_CUSTOMER_GROUP_ID, $ruleCustomer->getGroupId());
+        static::assertSame(0, $ruleCustomer->getOrderCount());
+        static::assertSame(CustomerEntity::ACCOUNT_TYPE_PRIVATE, $ruleCustomer->getAccountType());
+        static::assertSame($address, $ruleCustomer->getActiveShippingAddress());
+        static::assertSame($address, $ruleCustomer->getActiveBillingAddress(), 'Without a billing address, the visitor is billed at the shipping address');
+    }
+
+    public function testProspectiveAddressIdsStayTheSameForAToken(): void
+    {
+        $country = $this->createCountry();
+        $options = [
+            SalesChannelContextService::PROSPECTIVE_CUSTOMER => [
+                'shippingAddress' => ['countryId' => $country->getId(), 'zipcode' => '48624'],
+                'billingAddress' => ['countryId' => $country->getId(), 'zipcode' => '48619'],
+            ],
+        ];
+
+        $first = $this->createContext($options, withCustomer: false, salesChannelCountry: $country, token: 'token')->getProspectiveCustomer()?->getRuleCustomer();
+        $second = $this->createContext($options, withCustomer: false, salesChannelCountry: $country, token: 'token')->getProspectiveCustomer()?->getRuleCustomer();
+        $otherToken = $this->createContext($options, withCustomer: false, salesChannelCountry: $country, token: 'other-token')->getProspectiveCustomer()?->getRuleCustomer();
+
+        static::assertNotNull($first);
+        static::assertNotNull($second);
+        static::assertNotNull($otherToken);
+        static::assertSame($first->getId(), $second->getId());
+        static::assertSame($first->getActiveShippingAddress()?->getId(), $second->getActiveShippingAddress()?->getId());
+        static::assertSame($first->getActiveBillingAddress()?->getId(), $second->getActiveBillingAddress()?->getId());
+        static::assertNotSame($first->getActiveShippingAddress()?->getId(), $first->getActiveBillingAddress()?->getId());
+        static::assertNotSame($first->getActiveShippingAddress()?->getId(), $otherToken->getActiveShippingAddress()?->getId());
+    }
+
+    public function testProspectiveCustomerIsIgnoredForALoggedInCustomer(): void
+    {
+        $country = $this->createCountry();
+
+        $context = $this->createContext([
+            SalesChannelContextService::PROSPECTIVE_CUSTOMER => [
+                'shippingAddress' => ['countryId' => $country->getId(), 'zipcode' => '48624'],
+            ],
+        ], salesChannelCountry: $country);
+
+        static::assertNotNull($context->getCustomer());
+        static::assertNull($context->getProspectiveCustomer());
+        static::assertSame(self::CUSTOMER_SHIPPING_ADDRESS_ID, $context->getShippingLocation()->getAddress()?->getId());
+    }
+
+    public function testProspectiveCustomerIsIgnoredWhenTheContextCountryWasChangedAfterwards(): void
+    {
+        $context = $this->createContext([
+            SalesChannelContextService::PROSPECTIVE_CUSTOMER => [
+                'shippingAddress' => ['countryId' => Uuid::randomHex(), 'zipcode' => '48624'],
+            ],
+        ], withCustomer: false);
+
+        static::assertNull($context->getProspectiveCustomer());
+        static::assertNull($context->getShippingLocation()->getAddress());
+    }
+
+    public function testProspectiveBillingAddressInAnotherCountryLoadsItsCountryAndState(): void
+    {
+        $shippingCountry = $this->createCountry();
+
+        $billingState = new CountryStateEntity();
+        $billingState->setId(Uuid::randomHex());
+        $billingCountry = $this->createCountry();
+        $billingCountry->setStates(new CountryStateCollection([$billingState]));
+
+        $context = $this->createContext([
+            SalesChannelContextService::PROSPECTIVE_CUSTOMER => [
+                'shippingAddress' => ['countryId' => $shippingCountry->getId(), 'zipcode' => '48624'],
+                'billingAddress' => ['countryId' => $billingCountry->getId(), 'countryStateId' => $billingState->getId(), 'zipcode' => '1010'],
+            ],
+        ], withCustomer: false, salesChannelCountry: $shippingCountry, countryRepository: new StaticEntityRepository([new CountryCollection([$billingCountry])], new CountryDefinition()));
+
+        $billingAddress = $context->getProspectiveCustomer()?->getRuleCustomer()->getActiveBillingAddress();
+        static::assertNotNull($billingAddress);
+        static::assertSame($billingCountry, $billingAddress->getCountry());
+        static::assertSame($billingState, $billingAddress->getCountryState());
+        static::assertSame('1010', $billingAddress->getZipcode());
+        static::assertSame($shippingCountry, $context->getShippingLocation()->getCountry(), 'The billing address must not change the shipping location');
+    }
+
+    public function testProspectiveBillingAddressOfADeletedCountryFallsBackToTheShippingAddress(): void
+    {
+        $country = $this->createCountry();
+
+        $context = $this->createContext([
+            SalesChannelContextService::PROSPECTIVE_CUSTOMER => [
+                'shippingAddress' => ['countryId' => $country->getId()],
+                'billingAddress' => ['countryId' => Uuid::randomHex()],
+            ],
+        ], withCustomer: false, salesChannelCountry: $country, countryRepository: new StaticEntityRepository([new CountryCollection()], new CountryDefinition()));
+
+        $ruleCustomer = $context->getProspectiveCustomer()?->getRuleCustomer();
+        static::assertNotNull($ruleCustomer);
+        static::assertSame($ruleCustomer->getActiveShippingAddress(), $ruleCustomer->getActiveBillingAddress());
+    }
+
+    private function createCountry(): CountryEntity
+    {
+        $country = new CountryEntity();
+        $country->setId(Uuid::randomHex());
+
+        return $country;
+    }
+
+    private function createInjectedAddress(): CustomerAddressEntity
+    {
+        $country = new CountryEntity();
+        $country->setId(Uuid::randomHex());
+
+        $address = new CustomerAddressEntity();
+        $address->setId(Uuid::randomHex());
+        $address->setZipcode('48624');
+        $address->setCountryId($country->getId());
+        $address->setCountry($country);
+
+        return $address;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param EntityRepository<CountryCollection>|null $countryRepository
+     */
+    private function createContext(array $options, bool $withCustomer = true, ?CountryEntity $salesChannelCountry = null, ?EntityRepository $countryRepository = null, ?string $token = null): SalesChannelContext
+    {
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(Uuid::randomHex());
+
+        $customer = new CustomerEntity();
+        $customer->setId(Uuid::randomHex());
+        $customer->setActive(true);
+        $customer->setDefaultBillingAddressId(self::CUSTOMER_BILLING_ADDRESS_ID);
+        $customer->setDefaultShippingAddressId(self::CUSTOMER_SHIPPING_ADDRESS_ID);
+        $customer->setGroupId(Uuid::randomHex());
+
+        if ($salesChannelCountry === null) {
+            $salesChannelCountry = new CountryEntity();
+            $salesChannelCountry->setId(Uuid::randomHex());
+        }
+
+        $customerGroup = new CustomerGroupEntity();
+        $customerGroup->setId(self::DEFAULT_CUSTOMER_GROUP_ID);
+
+        $billingAddress = new CustomerAddressEntity();
+        $billingAddress->setId(self::CUSTOMER_BILLING_ADDRESS_ID);
+        $billingAddress->setCountry($salesChannelCountry);
+
+        $shippingAddress = new CustomerAddressEntity();
+        $shippingAddress->setId(self::CUSTOMER_SHIPPING_ADDRESS_ID);
+        $shippingAddress->setCountry($salesChannelCountry);
+
+        $currency = new CurrencyEntity();
+        $currency->setId(Uuid::randomHex());
+        $currency->setFactor(1);
+        $currency->setItemRounding(new CashRoundingConfig(2, 0.01, true));
+        $currency->setTotalRounding(new CashRoundingConfig(2, 0.01, true));
+
+        $baseContext = new BaseSalesChannelContext(
+            Context::createDefaultContext(new SalesChannelApiSource($salesChannel->getId())),
+            $salesChannel,
+            $currency,
+            $customerGroup,
+            new TaxCollection(),
+            new PaymentMethodEntity(),
+            new ShippingMethodEntity(),
+            new ShippingLocation($salesChannelCountry, null, null),
+            new CashRoundingConfig(2, 0.01, true),
+            new CashRoundingConfig(2, 0.01, true),
+            Generator::createLanguageInfo(),
+            MeasurementUnits::createDefaultUnits()
+        );
+
+        $baseSalesChannelContextFactory = static::createStub(AbstractBaseSalesChannelContextFactory::class);
+        $baseSalesChannelContextFactory->method('create')->willReturn($baseContext);
+
+        $factory = new SalesChannelContextFactory(
+            new StaticEntityRepository([new CustomerCollection([$customer])], new CustomerDefinition()),
+            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([new CustomerAddressCollection([$billingAddress, $shippingAddress])], new CustomerAddressDefinition()),
+            static::createStub(EntityRepository::class),
+            static::createStub(TaxDetector::class),
+            [],
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(EntityRepository::class),
+            $baseSalesChannelContextFactory,
+            $countryRepository ?? static::createStub(EntityRepository::class),
+        );
+
+        if ($withCustomer) {
+            $options[SalesChannelContextService::CUSTOMER_ID] = $customer->getId();
+        }
+
+        return $factory->create($token ?? Uuid::randomHex(), $salesChannel->getId(), $options);
     }
 }

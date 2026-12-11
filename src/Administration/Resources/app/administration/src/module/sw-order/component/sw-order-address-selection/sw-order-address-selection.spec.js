@@ -1,6 +1,7 @@
 import { DOMWrapper, mount } from '@vue/test-utils';
 import ShopwareError from 'src/core/data/ShopwareError';
 import EntityValidationService from 'src/app/service/entity-validation.service';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 /**
  * @sw-package checkout
@@ -51,6 +52,13 @@ function createCustomerMock() {
 }
 
 async function createWrapper(propsData, customerResponse = createCustomerMock()) {
+    // The customer is shared between all address selections of an order, so it is loaded through the store.
+    jest.spyOn(Shopware.Store.get('swOrderDetail'), 'loadCustomer').mockImplementation(() => {
+        Shopware.Store.get('swOrderDetail').customer = customerResponse;
+
+        return Promise.resolve(customerResponse);
+    });
+
     return mount(await wrapTestComponent('sw-order-address-selection', { sync: true }), {
         global: {
             stubs: {
@@ -112,7 +120,6 @@ async function createWrapper(propsData, customerResponse = createCustomerMock())
                         save: () => {
                             return Promise.resolve();
                         },
-                        get: () => Promise.resolve(customerResponse),
                         create: () => ({
                             _isNew: true,
                             getEntityName: () => 'customer_address',
@@ -163,38 +170,33 @@ async function createWrapper(propsData, customerResponse = createCustomerMock())
 describe('src/module/sw-order/component/sw-order-address-selection', () => {
     let wrapper;
 
-    beforeAll(() => {
-        Shopware.Store.unregister('swOrderDetail');
-        Shopware.Store.register({
-            id: 'swOrderDetail',
-            state: () => ({
-                isLoading: false,
-                isSavedSuccessful: false,
-                versionContext: {},
-                order: {
-                    addresses: [
-                        {
-                            street: 'Denesik Bridge',
-                            zipcode: '05132',
-                            city: 'Bernierstad',
-                            id: '38e8895864a649a1b2ec806dad02ab87',
-                            country: {
-                                translated: {
-                                    name: 'Buzbach',
-                                },
-                            },
+    beforeEach(async () => {
+        allowDeprecation('sw-order-address-selection.customerCriteria is deprecated');
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+
+        orderDetailStore.$reset();
+        orderDetailStore.resetCustomer();
+        orderDetailStore.versionContext = {};
+        orderDetailStore.order = {
+            addresses: [
+                {
+                    street: 'Denesik Bridge',
+                    zipcode: '05132',
+                    city: 'Bernierstad',
+                    id: '38e8895864a649a1b2ec806dad02ab87',
+                    country: {
+                        translated: {
+                            name: 'Buzbach',
                         },
-                    ],
-                    billingAddressId: '38e8895864a649a1b2ec806dad02ab87',
-                    orderCustomer: {
-                        customerId: '63e27affb5804538b5b06cb4e344b130',
                     },
                 },
-            }),
-        });
-    });
+            ],
+            billingAddressId: '38e8895864a649a1b2ec806dad02ab87',
+            orderCustomer: {
+                customerId: '63e27affb5804538b5b06cb4e344b130',
+            },
+        };
 
-    beforeEach(async () => {
         wrapper = await createWrapper();
     });
 
@@ -210,7 +212,7 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
 
         await selectEdit.get('.sw-context-menu-item').trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.currentAddress).toMatchObject({
             street: 'Denesik Bridge',
@@ -291,6 +293,11 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(new DOMWrapper(document.body).findAll('.sw-select-result')).toHaveLength(1);
     });
 
+    /**
+     * A newly created inline address was not emitted as the order address, so saving failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16802
+     */
     it('should select a newly created address after saving it', async () => {
         wrapper = await createWrapper({
             type: 'shipping',
@@ -325,6 +332,74 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         ]);
     });
 
+    /**
+     * Address selections kept separate customers, so edited addresses did not sync until reload.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20211
+     */
+    it('should read the customer from the order detail store so all address selections stay in sync', async () => {
+        await flushPromises();
+
+        expect(wrapper.vm.customer).toBe(Shopware.Store.get('swOrderDetail').customer);
+        expect(Shopware.Store.get('swOrderDetail').loadCustomer).toHaveBeenCalledWith('63e27affb5804538b5b06cb4e344b130');
+    });
+
+    it('should write the customer back to the store, so inheriting modules can still replace it', async () => {
+        await flushPromises();
+
+        const replacement = createCustomerMock();
+        replacement.id = 'replacedCustomerId';
+
+        wrapper.vm.customer = replacement;
+
+        expect(Shopware.Store.get('swOrderDetail').customer.id).toBe('replacedCustomerId');
+        expect(wrapper.vm.customer).toBe(Shopware.Store.get('swOrderDetail').customer);
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed with the `customerCriteria` computed property.
+    it.deprecated('v6.8.0.0')('should still provide the deprecated customerCriteria', async () => {
+        await flushPromises();
+
+        const { associations } = wrapper.vm.customerCriteria.parse();
+
+        expect(Object.keys(associations)).toEqual(['addresses']);
+        expect(Object.keys(associations.addresses.associations)).toEqual(['country']);
+    });
+
+    /**
+     * A saved order address did not show up in the other address selections until page reload.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20211
+     */
+    it('should reload the shared customer after saving an address, so it is selectable in the other selections', async () => {
+        await flushPromises();
+
+        wrapper.vm.createNewCustomerAddress();
+        Object.assign(wrapper.vm.currentAddress, {
+            id: 'newCustomerAddressId',
+            firstName: 'Ada',
+            lastName: 'Lovelace',
+            street: 'Example Street 1',
+            zipcode: '12345',
+            city: 'Example City',
+            countryId: 'countryId',
+        });
+
+        wrapper.vm.isValidAddress = jest.fn(() => true);
+
+        await wrapper.vm.onSaveAddress();
+
+        expect(Shopware.Store.get('swOrderDetail').loadCustomer).toHaveBeenCalledWith(
+            '63e27affb5804538b5b06cb4e344b130',
+            true,
+        );
+    });
+
+    /**
+     * Inline-created addresses lost their id, so saving the order address mapping failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16802
+     */
     it('should keep id on options for addresses where id is not enumerable via spread', async () => {
         await flushPromises();
 
@@ -395,6 +470,34 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(secondSelection.findAll('p').at(3).text()).toBe('Buzbach');
     });
 
+    /**
+     * The address options listed street, zipcode and city, but dropped both additional address lines.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4248
+     */
+    it('should show the additional address lines in the address options', async () => {
+        wrapper = await createWrapper({
+            address: {
+                ...wrapper.props('address'),
+                additionalAddressLine1: 'Building 7',
+                additionalAddressLine2: 'Second floor',
+            },
+        });
+
+        await flushPromises();
+
+        await wrapper.find('.sw-select__selection').trigger('click');
+        await flushPromises();
+
+        const list = new DOMWrapper(document.body).get('.sw-select-result-list__item-list');
+        const firstAddress = list.get('.sw-select-result .sw-order-address-selection__information');
+        const secondAddress = list.findAll('.sw-select-result .sw-order-address-selection__information').at(1);
+
+        expect(firstAddress.text()).toContain('Building 7');
+        expect(firstAddress.text()).toContain('Second floor');
+        expect(secondAddress.text()).not.toContain('Building 7');
+    });
+
     it('should be able to get the options with not props', async () => {
         wrapper = await createWrapper({
             address: null,
@@ -418,6 +521,11 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(information.findAll('p').at(3).text()).toBe('Buzbach');
     });
 
+    /**
+     * Required-field errors of an address were never cleared, leaving a stale banner on the order page.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should report and clear required field errors when validating an address', async () => {
         await flushPromises();
 
@@ -471,6 +579,11 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(errorStore.getApiError(address, 'lastName')).toBeInstanceOf(ShopwareError);
     });
 
+    /**
+     * Required-field warnings stayed on the order page after closing the address modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should not leave any warnings on the order page when the address modal is closed', async () => {
         await flushPromises();
 
@@ -511,6 +624,11 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(errorStore.getApiError(address, 'additionalAddressLine1')).toBeInstanceOf(ShopwareError);
     });
 
+    /**
+     * Required-field warnings stayed on the order page after closing the address modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should clear pending required field errors when the component is torn down', async () => {
         await flushPromises();
 

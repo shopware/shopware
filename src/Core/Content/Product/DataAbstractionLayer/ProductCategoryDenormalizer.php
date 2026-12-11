@@ -8,14 +8,21 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
-use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
+/**
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizerTest
+ */
 #[Package('framework')]
 class ProductCategoryDenormalizer
 {
+    private const BATCH_SIZE = 500;
+
     /**
      * @internal
      */
@@ -29,7 +36,6 @@ class ProductCategoryDenormalizer
     public function update(array $ids, Context $context): void
     {
         $ids = array_unique(\array_filter($ids));
-        $allIds = [];
 
         if ($ids === []) {
             return;
@@ -38,27 +44,85 @@ class ProductCategoryDenormalizer
         $categories = $this->fetchMapping($ids, $context);
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
-        $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
-        $inserts = [];
-        $updates = [];
+        $changes = $this->diff(
+            $categories,
+            array_map(static fn (array $mapping): ?string => $mapping['tree'] ?? null, $categories),
+            $this->fetchStoredTrees(array_keys($categories), $versionId)
+        );
+
+        if ($changes === []) {
+            return;
+        }
+
+        // One transaction: until the new rows are inserted, other connections would see these products without
+        // categories, and e.g. ProductStreamUpdater::updateProducts() would drop them from category based streams
+        RetryableTransaction::retryable($this->connection, function () use ($categories, $changes, $versionId): void {
+            $storedColumns = $this->lockProducts(array_keys($changes), $versionId);
+
+            $this->write(
+                $this->diff(
+                    array_intersect_key($categories, $storedColumns),
+                    $storedColumns,
+                    $this->fetchStoredTrees(array_keys($storedColumns), $versionId)
+                ),
+                $versionId
+            );
+        });
+    }
+
+    /**
+     * @param array<string, array<string, string|null>> $categories
+     * @param array<string, string|null> $storedColumns
+     * @param array<string, list<string>> $storedTrees
+     *
+     * @return array<string, array{tree: string|null, added: list<string>, deleted: list<string>}>
+     */
+    private function diff(array $categories, array $storedColumns, array $storedTrees): array
+    {
+        $changes = [];
+
         foreach ($categories as $productId => $mapping) {
-            $productId = Uuid::fromHexToBytes($productId);
-            $allIds[] = $productId;
+            $productId = (string) $productId;
             $categoryIds = $this->mapCategories($mapping);
+            $oldTrees = $storedTrees[$productId] ?? [];
 
-            $json = null;
-            if ($categoryIds !== []) {
-                $json = json_encode($categoryIds, \JSON_THROW_ON_ERROR);
-            }
+            $toBeDeleted = array_values(array_diff($oldTrees, $categoryIds));
+            $toBeAdded = array_values(array_diff($categoryIds, $oldTrees));
 
-            $updates[] = ['id' => $productId, 'tree' => $json, 'version' => $versionId];
-
-            if ($categoryIds === []) {
+            // The rows and the denormalized column are written independently, so the column is also
+            // compared: it has to be repaired when it drifted even though the rows are up to date.
+            if ($toBeDeleted === [] && $toBeAdded === [] && $this->treeColumnMatches($storedColumns[$productId] ?? null, $categoryIds)) {
                 continue;
             }
 
-            foreach ($categoryIds as $id) {
+            $changes[$productId] = [
+                'tree' => $categoryIds === [] ? null : json_encode($categoryIds, \JSON_THROW_ON_ERROR),
+                'added' => $toBeAdded,
+                'deleted' => $toBeDeleted,
+            ];
+        }
+
+        return $changes;
+    }
+
+    /**
+     * @param array<string, array{tree: string|null, added: list<string>, deleted: list<string>}> $changes
+     */
+    private function write(array $changes, string $versionId): void
+    {
+        $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+
+        $inserts = [];
+        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: self::BATCH_SIZE);
+        $deletes = [];
+
+        foreach ($changes as $productId => $change) {
+            $productId = Uuid::fromHexToBytes((string) $productId);
+
+            $updates->addUpdate($productId, ['category_tree' => $change['tree']]);
+
+            foreach ($change['added'] as $id) {
                 $inserts[] = [
                     'product_id' => $productId,
                     'product_version_id' => $versionId,
@@ -66,25 +130,126 @@ class ProductCategoryDenormalizer
                     'category_version_id' => $liveVersionId,
                 ];
             }
+
+            foreach ($change['deleted'] as $id) {
+                $deletes[] = ['product_id' => $productId, 'category_id' => Uuid::fromHexToBytes($id)];
+            }
         }
 
-        RetryableTransaction::retryable($this->connection, function () use ($allIds, $versionId): void {
-            $this->connection->executeStatement(
-                'DELETE FROM product_category_tree WHERE `product_id` IN (:ids) AND `product_version_id` = :version',
-                ['ids' => $allIds, 'version' => $versionId],
-                ['ids' => ArrayParameterType::BINARY]
-            );
-        });
+        $this->deleteTree($deletes, $versionId);
 
-        RetryableTransaction::retryable($this->connection, function () use ($updates): void {
-            $query = $this->connection->prepare('UPDATE product SET category_tree = :tree WHERE id = :id AND version_id = :version');
-
-            foreach ($updates as $update) {
-                StatementHelper::executeStatement($query, $update);
-            }
-        });
+        $updates->execute(['version_id' => $versionId]);
 
         $this->insertTree($inserts);
+    }
+
+    /**
+     * @param list<string> $productIds
+     *
+     * @return array<string, string|null>
+     */
+    private function lockProducts(array $productIds, string $versionId): array
+    {
+        $ids = Uuid::fromHexToBytesList($productIds);
+        sort($ids);
+
+        $columns = [];
+        foreach (array_chunk($ids, 250) as $chunk) {
+            /** @var array<string, string|null> $locked */
+            $locked = $this->connection->fetchAllKeyValue(
+                'SELECT LOWER(HEX(id)), category_tree FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
+                ['ids' => $chunk, 'version' => $versionId],
+                ['ids' => ArrayParameterType::BINARY]
+            );
+
+            $columns += $locked;
+        }
+
+        return $columns;
+    }
+
+    /**
+     * @param array<int|string> $productIds
+     *
+     * @return array<string, list<string>>
+     */
+    private function fetchStoredTrees(array $productIds, string $versionId): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(product_id)), LOWER(HEX(category_id)) as category_id FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version',
+            ['ids' => Uuid::fromHexToBytesList(array_map(strval(...), $productIds)), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        /** @var array<string, list<string>> $trees */
+        $trees = FetchModeHelper::group(
+            $rows,
+            static fn (array $row): string => (string) $row['category_id']
+        );
+
+        return $trees;
+    }
+
+    /**
+     * The order of the stored ids is not significant, `category_tree` is only read with contains
+     * checks, and the order the ids are collected in is not stable. Comparing the encoded strings
+     * would therefore report a difference on every run and rewrite the column each time.
+     *
+     * @param array<int, string> $categoryIds
+     */
+    private function treeColumnMatches(?string $storedTree, array $categoryIds): bool
+    {
+        if ($categoryIds === []) {
+            return $storedTree === null;
+        }
+
+        if ($storedTree === null) {
+            return false;
+        }
+
+        $stored = json_decode($storedTree, true);
+
+        if (!\is_array($stored)) {
+            return false;
+        }
+
+        return array_diff($stored, $categoryIds) === [] && array_diff($categoryIds, $stored) === [];
+    }
+
+    /**
+     * `category_version_id` is intentionally not constrained: the inserts always write the live
+     * category version, so matching it against `$versionId` would never delete anything in a non
+     * live version context.
+     *
+     * @param list<array{product_id: string, category_id: string}> $deletes
+     */
+    private function deleteTree(array $deletes, string $versionId): void
+    {
+        if ($deletes === []) {
+            return;
+        }
+
+        foreach (array_chunk($deletes, 250) as $chunk) {
+            // one placeholder pair per row to delete, so the whole chunk is a single statement
+            $tuples = implode(', ', array_fill(0, \count($chunk), '(?, ?)'));
+
+            $parameters = [$versionId];
+            foreach ($chunk as $delete) {
+                $parameters[] = $delete['product_id'];
+                $parameters[] = $delete['category_id'];
+            }
+
+            $this->connection->executeStatement(
+                'DELETE FROM product_category_tree
+                    WHERE `product_version_id` = ?
+                        AND (`product_id`, `category_id`) IN (' . $tuples . ')',
+                $parameters
+            );
+        }
     }
 
     /**
@@ -96,7 +261,7 @@ class ProductCategoryDenormalizer
             return;
         }
 
-        $queue = new MultiInsertQueryQueue($this->connection, 250, true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::BATCH_SIZE, true);
         foreach ($inserts as $insert) {
             $queue->addInsert('product_category_tree', $insert);
         }
@@ -106,7 +271,7 @@ class ProductCategoryDenormalizer
     /**
      * @param array<int, string> $ids
      *
-     * @return array<string, array<string, string>>
+     * @return array<string, array<string, string|null>>
      */
     private function fetchMapping(array $ids, Context $context): array
     {
@@ -115,6 +280,8 @@ class ProductCategoryDenormalizer
             'LOWER(HEX(product.id)) as product_id',
             'GROUP_CONCAT(category.path SEPARATOR \'\') as paths',
             'GROUP_CONCAT(LOWER(HEX(category.id)) SEPARATOR \'|\') as ids',
+            // carried along so the denormalized column can be repaired when it drifted from the rows
+            'product.category_tree as tree',
         );
         $query->from('product');
         $query->leftJoin(
@@ -146,13 +313,13 @@ class ProductCategoryDenormalizer
         $query->setParameter('version', Uuid::fromHexToBytes($context->getVersionId()));
         $query->setParameter('live', Uuid::fromHexToBytes(Defaults::LIVE_VERSION));
 
-        $bytes = array_map(static fn (string $id) => Uuid::fromHexToBytes($id), $ids);
+        $bytes = array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $ids);
 
         $query->setParameter('ids', $bytes, ArrayParameterType::BINARY);
 
         $rows = $query->executeQuery()->fetchAllAssociative();
 
-        /** @var array<string, array<string, string>> $unique */
+        /** @var array<string, array<string, string|null>> $unique */
         $unique = FetchModeHelper::groupUnique($rows);
 
         return $unique;

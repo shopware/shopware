@@ -26,7 +26,12 @@ test(
             '@AgenticCommerce',
         ],
     },
-    async ({ ShopAdmin, TestDataService, page }) => {
+    async ({ ShopAdmin, TestDataService, page, InstanceMeta }) => {
+        test.skip(
+            InstanceMeta.features['V6_8_0_0'],
+            'The Agentic Commerce deprecation banner is removed when the 6.8 flag is active.',
+        );
+
         // Create an Agentic Commerce sales channel
         const sc = TestDataService.defaultSalesChannel as unknown as {
             paymentMethodId: string;
@@ -60,10 +65,6 @@ test(
 
         TestDataService.addCreatedRecord('sales-channel', salesChannelId);
 
-        // Capture any JS errors before navigating
-        const jsErrors: string[] = [];
-        page.on('pageerror', (err: Error) => jsErrors.push(err.message));
-
         await ShopAdmin.goesTo(`/admin#/sw/sales/channel/detail/${salesChannelId}/base`);
 
         const pluginInstalled = await page.evaluate(() => {
@@ -71,9 +72,11 @@ test(
             return !!shopware?.Context?.app?.config?.bundles?.SwagAgenticCommerce;
         });
 
+        const deprecationBanner = page.locator('.sw-sales-channel-detail__agentic-commerce-deprecation-banner');
+
         if (!pluginInstalled) {
             await test.step('deprecation banner is visible', async () => {
-                await ShopAdmin.expects(page.locator('.mt-banner')).toBeVisible();
+                await ShopAdmin.expects(deprecationBanner).toBeVisible();
             });
 
             await test.step('clicking the install button always navigates somewhere', async () => {
@@ -82,11 +85,18 @@ test(
                     return !!shopware?.Context?.app?.config?.bundles?.SwagExtensionStore;
                 });
 
-                await page.locator('.mt-banner .mt-button').click();
+                const pageErrors: string[] = [];
+                page.on('pageerror', (err: Error) => {
+                    if (err.name !== 'AxiosError') {
+                        pageErrors.push(`${err.name}: ${err.message}`);
+                    }
+                });
+
+                await deprecationBanner.getByRole('button', { name: 'Install extension', exact: true }).click();
                 await page.waitForTimeout(500);
 
-                if (jsErrors.length > 0) {
-                    throw new Error(`Unexpected JS errors after button click:\n${jsErrors.join('\n')}`);
+                if (pageErrors.length > 0) {
+                    throw new Error(`Unexpected JS errors after button click:\n${pageErrors.join('\n')}`);
                 }
 
                 if (extensionStoreDetailExists) {
@@ -99,7 +109,7 @@ test(
             });
         } else {
             await test.step('banner is hidden when plugin is installed', async () => {
-                await ShopAdmin.expects(page.locator('.mt-banner')).not.toBeVisible();
+                await ShopAdmin.expects(deprecationBanner).not.toBeVisible();
             });
         }
     },

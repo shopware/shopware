@@ -8,9 +8,11 @@ use Mcp\Schema\ResourceDefinition;
 use Mcp\Schema\Tool;
 use Mcp\Server\Builder;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpDebugCommandCompilerPass;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpServerBuilderCompilerPass;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\McpCapabilityCatalog;
+use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Util\Json;
@@ -37,6 +39,8 @@ class DebugMcpCommand extends Command
      * @internal
      *
      * @param array<string, list<string>> $unassigned kind => service ids the bundle assigned to no server
+     * @param array<string, array<string, string>> $demotedDiscoveryTools scope => tool name => class of tools that claimed the reserved discovery group
+     * @param array<string, string> $protocolEras server name => configured protocol era, see `shopware.mcp.protocol_era`
      *
      * The builder and registry arguments are nullable via nullOnInvalid(): null when the MCP
      * bundle is absent. Once MCP is stable (v6.8.0) remove the nullable
@@ -51,6 +55,8 @@ class DebugMcpCommand extends Command
         private readonly ?RegistryInterface $storeApiRegistry = null,
         private readonly ?McpCapabilityCatalog $storeApiCatalog = null,
         private readonly array $unassigned = [],
+        private readonly array $demotedDiscoveryTools = [],
+        private readonly array $protocolEras = [],
     ) {
         parent::__construct();
     }
@@ -125,10 +131,8 @@ class DebugMcpCommand extends Command
         $toolsAllowlist = null;
         if ($integration !== null && $integration !== '') {
             $allowlist = $this->allowlistProvider->forAccessKey($integration);
-            $toolsAllowlist = $allowlist->tools;
-            if ($toolsAllowlist === null) {
-                $io->note(\sprintf('Integration "%s": no tool restriction (all tools allowed).', $integration));
-            } elseif ($toolsAllowlist === []) {
+            $toolsAllowlist = $allowlist->tools ?? [];
+            if ($toolsAllowlist === []) {
                 $io->note(\sprintf(
                     'Integration "%s": no tools allowed. Integrations have no administrator bypass, so an unset MCP allowlist grants nothing.',
                     $integration,
@@ -148,11 +152,13 @@ class DebugMcpCommand extends Command
 
         foreach ($scopes as $scopeId => $scope) {
             $io->title($scope['label']);
+            $io->text($this->describeProtocolEra($scopeId));
 
             $this->renderTools($io, $scope, $scopeId === ApiRouteScope::ID ? $toolsAllowlist : null);
         }
 
         $this->renderUnassigned($io);
+        $this->renderDemotedDiscoveryTools($io, $requestedScopes);
 
         $io->writeln('Run <comment>debug:mcp <name></comment> to see full details for a specific capability.');
         if (\count($scopes) > 1) {
@@ -165,6 +171,16 @@ class DebugMcpCommand extends Command
         $io->newLine();
 
         return self::SUCCESS;
+    }
+
+    private function describeProtocolEra(string $scopeId): string
+    {
+        $server = $scopeId === ApiRouteScope::ID ? 'admin' : 'store_api';
+        $era = $this->protocolEras[$server] ?? McpServerBuilderCompilerPass::ERA_LEGACY;
+
+        return $era === McpServerBuilderCompilerPass::ERA_AUTO
+            ? \sprintf('Protocol era: %s (handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision)', $era)
+            : \sprintf('Protocol era: %s (handshake revisions up to 2025-11-25)', $era);
     }
 
     /**
@@ -192,6 +208,38 @@ class DebugMcpCommand extends Command
 
         $io->warning(array_merge(
             ['Registered with an MCP attribute but exposed by no server, so unreachable on both endpoints:'],
+            $lines,
+        ));
+    }
+
+    /**
+     * Lists extension tools moved out of the reserved discovery group, for the requested scopes.
+     *
+     * @param list<string> $scopeIds
+     */
+    private function renderDemotedDiscoveryTools(SymfonyStyle $io, array $scopeIds): void
+    {
+        $lines = [];
+        foreach ($this->demotedDiscoveryTools as $scope => $tools) {
+            if (!\in_array($scope, $scopeIds, true)) {
+                continue;
+            }
+
+            foreach ($tools as $name => $class) {
+                $lines[] = \sprintf('%s (%s, %s)', $name, $scope, $class);
+            }
+        }
+
+        if ($lines === []) {
+            return;
+        }
+
+        $io->warning(array_merge(
+            [\sprintf(
+                'Moved from the reserved "%s" group to "%s":',
+                McpToolsetRegistry::DISCOVERY_GROUP,
+                McpToolsetRegistry::FALLBACK_GROUP,
+            )],
             $lines,
         ));
     }
@@ -311,9 +359,8 @@ class DebugMcpCommand extends Command
     {
         $rows = [];
         $properties = $tool->inputSchema['properties'] ?? [];
-        // sdk 0.8 types 'required' as `string[]|null`, and the SchemaGenerator omits the key
-        // entirely when no parameter is required; third-party registrations may carry anything
-        $required = \is_array($tool->inputSchema['required'] ?? null) ? $tool->inputSchema['required'] : [];
+        // the SchemaGenerator omits 'required' when no parameter is required
+        $required = $tool->inputSchema['required'] ?? [];
 
         if (\is_array($properties)) {
             foreach ($properties as $paramName => $def) {
@@ -340,7 +387,7 @@ class DebugMcpCommand extends Command
             ['Title' => $tool->title !== null && $tool->title !== '' ? $tool->title : '-'],
             ['Type' => 'tool'],
             ['Scope' => $scopeLabel],
-            ['Group' => $toolData['group'] ?? 'other'],
+            ['Group' => $toolData['group'] ?? McpToolsetRegistry::FALLBACK_GROUP],
         ];
         if ($deps !== []) {
             $meta[] = ['Dependencies' => implode(', ', $deps)];

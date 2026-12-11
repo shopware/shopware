@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Media;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaException;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -46,6 +47,16 @@ class MediaExceptionTest extends TestCase
         static::assertSame(MediaException::MEDIA_ILLEGAL_URL, $exception->getErrorCode());
         static::assertSame('Provided URL "http://illegal-url" is not allowed.', $exception->getMessage());
         static::assertSame(['url' => $url], $exception->getParameters());
+    }
+
+    public function testUrlExceptionsOmitCredentials(): void
+    {
+        $url = 'ftp://user:s3cret@ftp.example.com/file.jpg';
+        $expected = ['url' => 'ftp://ftp.example.com/file.jpg'];
+
+        static::assertSame($expected, MediaException::invalidUrl($url)->getParameters());
+        static::assertSame($expected, MediaException::illegalUrl($url)->getParameters());
+        static::assertSame($expected, MediaException::cannotOpenSourceStreamToRead($url)->getParameters());
     }
 
     public function testDisableUrlUploadFeature(): void
@@ -122,6 +133,15 @@ class MediaExceptionTest extends TestCase
         static::assertSame(MediaException::MEDIA_ILLEGAL_FILE_NAME, $exception->getErrorCode());
         static::assertSame('Provided filename "illegal-filename" is not permitted: cause', $exception->getMessage());
         static::assertSame(['fileName' => $fileName, 'cause' => $cause], $exception->getParameters());
+    }
+
+    public function testIllegalPath(): void
+    {
+        $exception = MediaException::illegalPath();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(MediaException::MEDIA_ILLEGAL_PATH, $exception->getErrorCode());
+        static::assertSame('The media path can only be set to an external http(s) URL.', $exception->getMessage());
     }
 
     public function testMediaNotFound(): void
@@ -425,6 +445,26 @@ class MediaExceptionTest extends TestCase
         static::assertSame(['parameter' => $parameterName], $exception->getParameters());
     }
 
+    public function testVideoCaptionAlreadyLinked(): void
+    {
+        $exception = MediaException::videoCaptionAlreadyLinked('caption-file-id');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(MediaException::MEDIA_VIDEO_CAPTION_ALREADY_LINKED, $exception->getErrorCode());
+        static::assertSame('The caption file with id caption-file-id is already linked to a video.', $exception->getMessage());
+        static::assertSame(['mediaId' => 'caption-file-id'], $exception->getParameters());
+    }
+
+    public function testDuplicateVideoCaptionLanguage(): void
+    {
+        $exception = MediaException::duplicateVideoCaptionLanguage('de');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(MediaException::MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE, $exception->getErrorCode());
+        static::assertSame('A video can only have one caption file per language, "de" was given more than once.', $exception->getMessage());
+        static::assertSame(['language' => 'de'], $exception->getParameters());
+    }
+
     public function testEmptyMediaPath(): void
     {
         $mediaId = 'media-id-123';
@@ -601,5 +641,15 @@ class MediaExceptionTest extends TestCase
         static::assertSame('Failed to generate presigned URL: S3 connection failed', $exception->getMessage());
         static::assertSame(['message' => 'S3 connection failed'], $exception->getParameters());
         static::assertSame($previousException, $exception->getPrevious());
+    }
+
+    public function testMissingPrivileges(): void
+    {
+        $exception = MediaException::missingPrivileges(['media:create']);
+
+        static::assertInstanceOf(MissingPrivilegeException::class, $exception);
+        static::assertSame(Response::HTTP_FORBIDDEN, $exception->getStatusCode());
+        static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, $exception->getErrorCode());
+        static::assertSame('{"message":"Missing privilege","missingPrivileges":["media:create"]}', $exception->getMessage());
     }
 }

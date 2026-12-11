@@ -23,14 +23,9 @@ class SalutationKeyFkResolver extends AbstractFkResolver
         return 'salutation.salutation_key';
     }
 
-    /**
-     * @param array<FkReference> $map
-     *
-     * @return array<FkReference>
-     */
     public function resolve(array $map): array
     {
-        $keys = \array_map(static fn ($id) => $id->value, $map);
+        $keys = \array_map(static fn (FkReference $id) => $id->value, $map);
 
         $keys = \array_filter(\array_unique($keys));
 

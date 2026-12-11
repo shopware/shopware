@@ -41,7 +41,7 @@ async function mountConverted({
                 'converted-component': {
                     name: 'converted-component',
                     components: { 'sw-block': swBlock },
-                    template: `<sw-block name="converted-block">${blockContent}</sw-block>`,
+                    template: `<sw-block name="converted-block" sw-internal-component-name="single-root-spec">${blockContent}</sw-block>`,
                     data() {
                         return { ...componentData };
                     },
@@ -68,6 +68,11 @@ function convertedRoot(wrapper: VueWrapper): Node {
 global.allowedErrors.push({ method: 'warn', msg: 'Extraneous non-props attributes' });
 
 describe('sw-block single root', () => {
+    /**
+     * Non-prop attributes passed by callers were dropped on converted components.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/19554
+     */
     it('passes attributes the caller sets on to the block content', async () => {
         const wrapper = await mountConverted({
             callerAttributes: 'id="outer" data-caller="yes"',
@@ -99,6 +104,11 @@ describe('sw-block single root', () => {
         expect(onClick).toHaveBeenCalledTimes(1);
     });
 
+    /**
+     * The `$el` of a converted component was a text anchor instead of an element.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/19559
+     */
     it('exposes the block content element as `$el`', async () => {
         const wrapper = await mountConverted();
 
@@ -118,7 +128,8 @@ describe('sw-block single root', () => {
 
     it('stays single rooted through nested blocks', async () => {
         const wrapper = await mountConverted({
-            blockContent: '<sw-block name="inner-block"><div class="inner">content</div></sw-block>',
+            blockContent:
+                '<sw-block name="inner-block" sw-internal-component-name="single-root-spec"><div class="inner">content</div></sw-block>',
             callerAttributes: 'id="outer"',
         });
 
@@ -155,7 +166,7 @@ describe('sw-block single root', () => {
         const wrapper = await mountConverted({
             callerAttributes: 'id="outer"',
             overrides: `
-                <sw-block extends="converted-block">
+                <sw-block extends="converted-block" sw-internal-component-name="single-root-spec">
                     <div class="overridden">override</div>
                 </sw-block>
             `,
@@ -169,7 +180,7 @@ describe('sw-block single root', () => {
         const wrapper = await mountConverted({
             callerAttributes: 'id="outer"',
             overrides: `
-                <sw-block extends="converted-block">
+                <sw-block extends="converted-block" sw-internal-component-name="single-root-spec">
                     <sw-block-parent />
                 </sw-block>
             `,
@@ -186,7 +197,7 @@ describe('sw-block single root', () => {
             blockContent: '<div class="inner">{{ label }}</div>',
             componentData: { label: 'initial' },
             overrides: `
-                <sw-block extends="converted-block">
+                <sw-block extends="converted-block" sw-internal-component-name="single-root-spec">
                     <sw-block-parent />
                 </sw-block>
             `,

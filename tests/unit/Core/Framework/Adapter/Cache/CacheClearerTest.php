@@ -17,7 +17,6 @@ use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Finder\Finder;
 use Symfony\Component\HttpKernel\CacheClearer\CacheClearerInterface;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
@@ -31,6 +30,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[CoversClass(CacheClearer::class)]
 class CacheClearerTest extends TestCase
 {
+    private const FIXTURES = __DIR__ . '/_fixtures';
+
     private CacheClearer $cacheClearer;
 
     /**
@@ -48,7 +49,7 @@ class CacheClearerTest extends TestCase
 
     private CacheInvalidator&MockObject $invalidator;
 
-    private Filesystem $filesystem;
+    private Filesystem&MockObject $filesystem;
 
     private MessageBusInterface&Stub $messageBus;
 
@@ -69,7 +70,7 @@ class CacheClearerTest extends TestCase
         $this->symfonyCache = $this->createMock(CacheClearerInterface::class);
         $this->reverseProxyCache = $this->createMock(AbstractReverseProxyGateway::class);
         $this->invalidator = $this->createMock(CacheInvalidator::class);
-        $this->filesystem = new Filesystem(); // Use real filesystem
+        $this->filesystem = $this->createMock(Filesystem::class);
         $this->messageBus = static::createStub(MessageBusInterface::class);
         $this->logger = static::createStub(LoggerInterface::class);
 
@@ -80,14 +81,8 @@ class CacheClearerTest extends TestCase
             ->willReturn($lock);
         $this->lockManager = new LockManager($lockFactory);
 
-        // Create a nested directory structure to avoid scanning system temp directories
-        $testBase = sys_get_temp_dir() . '/shopware_test_' . uniqid();
-        $this->cacheDir = $testBase . '/cache/test_cache_' . uniqid();
-
-        // Create the cache directory for tests
-        if (!is_dir($this->cacheDir)) {
-            mkdir($this->cacheDir, 0777, true);
-        }
+        // Checked-in cache tree with a twig directory and the URL generator files, the Finder only reads it
+        $this->cacheDir = self::FIXTURES . '/clear/test';
 
         $this->cacheClearer = new CacheClearer(
             $this->adapters,
@@ -105,28 +100,8 @@ class CacheClearerTest extends TestCase
         );
     }
 
-    protected function tearDown(): void
-    {
-        // Clean up the entire test base directory (includes all nested test directories)
-        $testBase = \dirname($this->cacheDir, 2); // Go up two levels to shopware_test_* directory
-        if (is_dir($testBase) && str_starts_with(basename($testBase), 'shopware_test_')) {
-            $this->filesystem->remove($testBase);
-        }
-
-        parent::tearDown();
-    }
-
     public function testClearWithHttpCache(): void
     {
-        // Create twig cache directory and files
-        $twigDir = $this->cacheDir . '/twig';
-        mkdir($twigDir, 0777, true);
-        file_put_contents($twigDir . '/test.cache', 'test content');
-
-        // Create URL generator cache files
-        file_put_contents($this->cacheDir . '/UrlGenerator.php', '<?php // test');
-        file_put_contents($this->cacheDir . '/UrlGenerator.php.meta', 'meta content');
-
         $this->appAdapter->expects($this->once())->method('clear');
         $this->httpAdapter->expects($this->once())->method('clear');
 
@@ -134,21 +109,14 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->once())->method('invalidateExpired');
         $this->symfonyCache->expects($this->once())->method('clear')->with($this->cacheDir);
 
-        $this->cacheClearer->clear(true);
+        // Verify twig directory and URL generator files were removed
+        $this->expectRemovals($this->expectedClearRemovals());
 
-        // Verify twig directory was removed
-        static::assertDirectoryDoesNotExist($twigDir);
-        // Verify URL generator files were removed
-        static::assertFileDoesNotExist($this->cacheDir . '/UrlGenerator.php');
-        static::assertFileDoesNotExist($this->cacheDir . '/UrlGenerator.php.meta');
+        $this->cacheClearer->clear(true);
     }
 
     public function testClearWithoutHttpCache(): void
     {
-        // Create twig cache directory
-        $twigDir = $this->cacheDir . '/twig';
-        mkdir($twigDir, 0777, true);
-
         $this->appAdapter->expects($this->once())->method('clear');
         $this->httpAdapter->expects($this->once())->method('clear');
 
@@ -156,18 +124,14 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->once())->method('invalidateExpired');
         $this->symfonyCache->expects($this->once())->method('clear')->with($this->cacheDir);
 
-        $this->cacheClearer->clear(false);
-
         // Verify twig directory was removed
-        static::assertDirectoryDoesNotExist($twigDir);
+        $this->expectRemovals($this->expectedClearRemovals());
+
+        $this->cacheClearer->clear(false);
     }
 
     public function testClearWithInvalidatorException(): void
     {
-        // Create twig cache directory
-        $twigDir = $this->cacheDir . '/twig';
-        mkdir($twigDir, 0777, true);
-
         $this->appAdapter->expects($this->once())->method('clear');
         $this->httpAdapter->expects($this->once())->method('clear');
 
@@ -199,10 +163,10 @@ class CacheClearerTest extends TestCase
             $this->lockManager
         );
 
-        $cacheClearer->clear();
-
         // Verify twig directory was removed despite the exception
-        static::assertDirectoryDoesNotExist($twigDir);
+        $this->expectRemovals($this->expectedClearRemovals());
+
+        $cacheClearer->clear();
     }
 
     public function testClearWithUnwritableCacheDir(): void
@@ -229,6 +193,7 @@ class CacheClearerTest extends TestCase
         $this->reverseProxyCache->expects($this->once())->method('banAll');
         $this->invalidator->expects($this->once())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
+        $this->filesystem->expects($this->never())->method('remove');
 
         $this->expectException(AdapterException::class);
         $cacheClearer->clear();
@@ -236,11 +201,6 @@ class CacheClearerTest extends TestCase
 
     public function testClearInClusterMode(): void
     {
-        // Create twig cache directory that should NOT be deleted in cluster mode
-        $twigDir = $this->cacheDir . '/twig';
-        mkdir($twigDir, 0777, true);
-        file_put_contents($twigDir . '/test.cache', 'test content');
-
         $cacheClearer = new CacheClearer(
             $this->adapters,
             $this->symfonyCache,
@@ -263,19 +223,14 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->once())->method('invalidateExpired');
         $this->symfonyCache->expects($this->once())->method('clear')->with($this->cacheDir);
 
-        $cacheClearer->clear();
-
         // In cluster mode, filesystem operations should not be performed
-        static::assertDirectoryExists($twigDir);
-        static::assertFileExists($twigDir . '/test.cache');
+        $this->filesystem->expects($this->never())->method('remove');
+
+        $cacheClearer->clear();
     }
 
     public function testClearWithoutReverseProxyCache(): void
     {
-        // Create twig cache directory
-        $twigDir = $this->cacheDir . '/twig';
-        mkdir($twigDir, 0777, true);
-
         $cacheClearer = new CacheClearer(
             $this->adapters,
             $this->symfonyCache,
@@ -298,24 +253,30 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->once())->method('invalidateExpired');
         $this->symfonyCache->expects($this->once())->method('clear')->with($this->cacheDir);
 
-        $cacheClearer->clear();
-
         // Verify twig directory was removed
-        static::assertDirectoryDoesNotExist($twigDir);
+        $this->expectRemovals($this->expectedClearRemovals());
+
+        $cacheClearer->clear();
     }
 
     public function testClearContainerCache(): void
     {
-        // Create container cache files to be found by Finder
-        $containerFile1 = $this->cacheDir . '/TestContainer.php';
-        $containerFile2 = $this->cacheDir . '/CachedContainer.php';
-        $containerDir = $this->cacheDir . '/ContainerXYZ';
-        $nonContainerFile = $this->cacheDir . '/other.php';
-
-        touch($containerFile1);
-        touch($containerFile2);
-        mkdir($containerDir, 0777, true);
-        touch($nonContainerFile);
+        // Checked-in cache tree with container files, a container directory and an unrelated file
+        $cacheDir = self::FIXTURES . '/container/test';
+        $cacheClearer = new CacheClearer(
+            $this->adapters,
+            $this->symfonyCache,
+            $this->reverseProxyCache,
+            $this->invalidator,
+            $this->filesystem,
+            $cacheDir,
+            'test',
+            false,
+            true,
+            $this->messageBus,
+            $this->logger,
+            $this->lockManager
+        );
 
         $this->appAdapter->expects($this->never())->method('clear');
         $this->httpAdapter->expects($this->never())->method('clear');
@@ -323,29 +284,25 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
 
-        $this->cacheClearer->clearContainerCache();
+        // Verify container files/dirs were removed and the non-container file was kept
+        $this->expectRemovals([[
+            $cacheDir . '/CachedContainer.php',
+            $cacheDir . '/ContainerXYZ',
+            $cacheDir . '/TestContainer.php',
+        ]]);
 
-        // Verify container files/dirs were removed
-        static::assertFileDoesNotExist($containerFile1);
-        static::assertFileDoesNotExist($containerFile2);
-        static::assertDirectoryDoesNotExist($containerDir);
-        // Verify non-container file was not removed
-        static::assertFileExists($nonContainerFile);
+        $cacheClearer->clearContainerCache();
     }
 
     public function testClearContainerCacheInClusterMode(): void
     {
-        // Create container cache files that should NOT be deleted in cluster mode
-        $containerFile = $this->cacheDir . '/TestContainer.php';
-        touch($containerFile);
-
         $cacheClearer = new CacheClearer(
             $this->adapters,
             $this->symfonyCache,
             $this->reverseProxyCache,
             $this->invalidator,
             $this->filesystem,
-            $this->cacheDir,
+            self::FIXTURES . '/container/test',
             'test',
             true, // cluster mode enabled
             true,
@@ -360,10 +317,10 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
 
-        $cacheClearer->clearContainerCache();
-
         // In cluster mode, files should not be deleted
-        static::assertFileExists($containerFile);
+        $this->filesystem->expects($this->never())->method('remove');
+
+        $cacheClearer->clearContainerCache();
     }
 
     public function testScheduleCacheFolderCleanup(): void
@@ -394,6 +351,7 @@ class CacheClearerTest extends TestCase
         $this->reverseProxyCache->expects($this->never())->method('banAll');
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
+        $this->filesystem->expects($this->never())->method('remove');
 
         $cacheClearer->scheduleCacheFolderCleanup();
     }
@@ -412,6 +370,7 @@ class CacheClearerTest extends TestCase
         $this->reverseProxyCache->expects($this->never())->method('banAll');
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
+        $this->filesystem->expects($this->never())->method('remove');
 
         $this->cacheClearer->deleteItems($keys);
     }
@@ -422,7 +381,6 @@ class CacheClearerTest extends TestCase
         $pruneableAdapter = $this->createMock(PruneableInterface::class);
         $pruneableAdapter->expects($this->once())->method('prune');
 
-        /** @var CacheItemPoolInterface&Stub $nonPruneableAdapter */
         $nonPruneableAdapter = static::createStub(CacheItemPoolInterface::class);
 
         $cacheClearer = new CacheClearer(
@@ -448,21 +406,30 @@ class CacheClearerTest extends TestCase
         $this->reverseProxyCache->expects($this->never())->method('banAll');
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
+        $this->filesystem->expects($this->never())->method('remove');
 
         $cacheClearer->prune();
     }
 
     public function testCleanupOldContainerCacheDirectories(): void
     {
-        // Create old cache directories in the parent directory (within our test structure)
-        $parentDir = \dirname($this->cacheDir);
-        $oldCacheDir1 = $parentDir . '/test_old_cache_1';
-        $oldCacheDir2 = $parentDir . '/test_another_cache';
-        $currentEnvDir = $parentDir . '/test_different'; // same env prefix
-
-        mkdir($oldCacheDir1, 0777, true);
-        mkdir($oldCacheDir2, 0777, true);
-        mkdir($currentEnvDir, 0777, true);
+        // Checked-in cache tree whose parent holds other directories with the same environment prefix
+        $parentDir = self::FIXTURES . '/old-dirs';
+        $cacheDir = $parentDir . '/test';
+        $cacheClearer = new CacheClearer(
+            $this->adapters,
+            $this->symfonyCache,
+            $this->reverseProxyCache,
+            $this->invalidator,
+            $this->filesystem,
+            $cacheDir,
+            'test',
+            false,
+            true,
+            $this->messageBus,
+            $this->logger,
+            $this->lockManager
+        );
 
         $this->appAdapter->expects($this->never())->method('clear');
         $this->httpAdapter->expects($this->never())->method('clear');
@@ -470,30 +437,25 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
 
-        $this->cacheClearer->cleanupOldContainerCacheDirectories();
+        // Old cache directories with matching environment prefix are removed, the current one is kept
+        $this->expectRemovals([[
+            $parentDir . '/test_another_cache',
+            $parentDir . '/test_different',
+            $parentDir . '/test_old_cache_1',
+        ]]);
 
-        // Old cache directories with matching environment prefix should be removed
-        static::assertDirectoryDoesNotExist($oldCacheDir1);
-        static::assertDirectoryDoesNotExist($oldCacheDir2);
-        static::assertDirectoryDoesNotExist($currentEnvDir);
-        // Current cache directory should still exist
-        static::assertDirectoryExists($this->cacheDir);
+        $cacheClearer->cleanupOldContainerCacheDirectories();
     }
 
     public function testCleanupOldContainerCacheDirectoriesInClusterMode(): void
     {
-        // Create old cache directory that should NOT be deleted in cluster mode
-        $parentDir = \dirname($this->cacheDir);
-        $oldCacheDir = $parentDir . '/test_old_cache';
-        mkdir($oldCacheDir, 0777, true);
-
         $cacheClearer = new CacheClearer(
             $this->adapters,
             $this->symfonyCache,
             $this->reverseProxyCache,
             $this->invalidator,
             $this->filesystem,
-            $this->cacheDir,
+            self::FIXTURES . '/old-dirs/test',
             'test',
             true, // cluster mode enabled
             true,
@@ -508,10 +470,10 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
 
-        $cacheClearer->cleanupOldContainerCacheDirectories();
-
         // In cluster mode, directories should not be deleted
-        static::assertDirectoryExists($oldCacheDir);
+        $this->filesystem->expects($this->never())->method('remove');
+
+        $cacheClearer->cleanupOldContainerCacheDirectories();
     }
 
     public function testClearHttpCacheWithReverseProxy(): void
@@ -522,6 +484,7 @@ class CacheClearerTest extends TestCase
 
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
+        $this->filesystem->expects($this->never())->method('remove');
 
         $this->cacheClearer->clearHttpCache();
     }
@@ -549,16 +512,41 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->never())->method('invalidateExpired');
         $this->symfonyCache->expects($this->never())->method('clear');
         $this->reverseProxyCache->expects($this->never())->method('banAll');
+        $this->filesystem->expects($this->never())->method('remove');
+
+        $cacheClearer->clearHttpCache();
+    }
+
+    public function testClearHttpCacheWithRegisteredButDisabledReverseProxy(): void
+    {
+        $cacheClearer = new CacheClearer(
+            $this->adapters,
+            $this->symfonyCache,
+            $this->reverseProxyCache,
+            $this->invalidator,
+            $this->filesystem,
+            $this->cacheDir,
+            'test',
+            false,
+            false,
+            $this->messageBus,
+            $this->logger,
+            $this->lockManager
+        );
+
+        $this->appAdapter->expects($this->never())->method('clear');
+        $this->httpAdapter->expects($this->once())->method('clear');
+
+        $this->invalidator->expects($this->never())->method('invalidateExpired');
+        $this->symfonyCache->expects($this->never())->method('clear');
+        $this->reverseProxyCache->expects($this->never())->method('banAll');
+        $this->filesystem->expects($this->never())->method('remove');
 
         $cacheClearer->clearHttpCache();
     }
 
     public function testClearWithReverseHttpCacheDisabled(): void
     {
-        // Create twig cache directory
-        $twigDir = $this->cacheDir . '/twig';
-        mkdir($twigDir, 0777, true);
-
         $cacheClearer = new CacheClearer(
             $this->adapters,
             $this->symfonyCache,
@@ -581,9 +569,39 @@ class CacheClearerTest extends TestCase
         $this->invalidator->expects($this->once())->method('invalidateExpired');
         $this->symfonyCache->expects($this->once())->method('clear')->with($this->cacheDir);
 
-        $cacheClearer->clear(true);
-
         // Verify twig directory was removed
-        static::assertDirectoryDoesNotExist($twigDir);
+        $this->expectRemovals($this->expectedClearRemovals());
+
+        $cacheClearer->clear(true);
+    }
+
+    /**
+     * clear() removes the twig directory first and then the URL generator files it found
+     *
+     * @return list<list<string>>
+     */
+    private function expectedClearRemovals(): array
+    {
+        return [
+            [$this->cacheDir . '/twig'],
+            [$this->cacheDir . '/UrlGenerator.php', $this->cacheDir . '/UrlGenerator.php.meta'],
+        ];
+    }
+
+    /**
+     * @param list<list<string>> $expected every Filesystem::remove() call in order, each one as a sorted list of paths
+     */
+    private function expectRemovals(array $expected): void
+    {
+        $matcher = $this->exactly(\count($expected));
+        $this->filesystem->expects($matcher)
+            ->method('remove')
+            ->with(static::callback(static function (string|iterable $files) use ($matcher, $expected): bool {
+                $files = \is_string($files) ? [$files] : array_values([...$files]);
+                sort($files);
+                static::assertSame($expected[$matcher->numberOfInvocations() - 1], $files);
+
+                return true;
+            }));
     }
 }

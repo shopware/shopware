@@ -275,6 +275,11 @@ export default Shopware.Component.wrapComponentConfig({
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-dashboard-statistics.dateFilter is deprecated. Will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
     },
@@ -436,7 +441,7 @@ export default Shopware.Component.wrapComponentConfig({
                 },
                 {
                     property: 'orderCustomer.firstName',
-                    dataIndex: 'orderCustomer.firstName,orderCustomer.lastName',
+                    dataIndex: 'orderCustomer.lastName,orderCustomer.firstName,orderCustomer.company',
                     label: 'sw-order.list.columnCustomerName',
                     allowResize: true,
                 },
@@ -517,8 +522,3 @@ export default Shopware.Component.wrapComponentConfig({
         },
     },
 });
-
-/**
- * @private might get removed with any update (even minor!) as it likely gets replaced by shopware analytics
- */
-export type { HistoryDateRange };

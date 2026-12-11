@@ -52,26 +52,26 @@ class TreeBuildingNavigationRoute extends AbstractNavigationRoute
             return $response;
         }
 
-        $categories = $this->buildTree($rootId, $response->getCategories()->getElements());
+        $categoriesByParentId = [];
+        foreach ($response->getCategories() as $category) {
+            $parentId = $category->getParentId();
+            if ($parentId !== null) {
+                $categoriesByParentId[$parentId][] = $category;
+            }
+        }
+
+        $categories = $this->buildTree($rootId, $categoriesByParentId);
 
         return new NavigationRouteResponse($categories);
     }
 
     /**
-     * @param CategoryEntity[] $categories
+     * @param array<string, list<CategoryEntity>> $categoriesByParentId
      */
-    private function buildTree(?string $parentId, array $categories): CategoryCollection
+    private function buildTree(string $parentId, array &$categoriesByParentId): CategoryCollection
     {
-        $children = new CategoryCollection();
-        foreach ($categories as $key => $category) {
-            if ($category->getParentId() !== $parentId) {
-                continue;
-            }
-
-            unset($categories[$key]);
-
-            $children->add($category);
-        }
+        $children = new CategoryCollection($categoriesByParentId[$parentId] ?? []);
+        unset($categoriesByParentId[$parentId]);
 
         $children->sortByPosition();
 
@@ -81,7 +81,7 @@ class TreeBuildingNavigationRoute extends AbstractNavigationRoute
                 continue;
             }
 
-            $child->setChildren($this->buildTree($child->getId(), $categories));
+            $child->setChildren($this->buildTree($child->getId(), $categoriesByParentId));
 
             $items->add($child);
         }

@@ -13,7 +13,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
@@ -34,6 +33,7 @@ use Shopware\Core\System\UsageData\Services\EntityDefinitionService;
 use Shopware\Core\System\UsageData\Services\UsageDataAllowListService;
 use Shopware\Core\System\UsageData\Subscriber\EntityDeleteSubscriber;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\_fixtures\NonStorageAwareField;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -465,18 +465,6 @@ class IgnoredEntityDefinition extends EntityDefinition
             new NonStorageAwareField('name'),
             new ReferenceVersionField(ProductDefinition::class, 'product_version_id'),
         ]);
-    }
-}
-
-/**
- * @internal
- */
-class NonStorageAwareField extends Field
-{
-    protected function getSerializerClass(): string
-    {
-        /** @phpstan-ignore return.type (for test purpose) */
-        return '';
     }
 }
 

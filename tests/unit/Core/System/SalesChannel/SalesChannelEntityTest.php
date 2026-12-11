@@ -8,7 +8,7 @@ use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupCollect
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerWishlist\CustomerWishlistCollection;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelCollection;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
@@ -85,10 +85,6 @@ class SalesChannelEntityTest extends TestCase
 
     public function testDeprecatedGetterThrowsWhenMajorIsActive(): void
     {
-        if (!Feature::isActive('v6.8.0.0')) {
-            static::markTestSkipped('The deprecation only throws while the v6.8.0.0 feature flag is active.');
-        }
-
         $this->expectException(\Throwable::class);
 
         (new SalesChannelEntity())->getMaintenanceIpWhitelist();
@@ -201,7 +197,7 @@ class SalesChannelEntityTest extends TestCase
         $numberRangeSalesChannels = new NumberRangeSalesChannelCollection();
         $footerCategory = new CategoryEntity();
         $serviceCategory = new CategoryEntity();
-        $documentBaseConfigSalesChannels = new DocumentBaseConfigDefinition();
+        $documentBaseConfigSalesChannels = new DocumentBaseConfigSalesChannelCollection();
         $productReviews = new ProductReviewCollection();
         $seoUrls = new SeoUrlCollection();
         $seoUrlTemplates = new SeoUrlTemplateCollection();
@@ -297,5 +293,12 @@ class SalesChannelEntityTest extends TestCase
         static::assertSame($wishlists, $salesChannel->getWishlists());
         static::assertSame($landingPages, $salesChannel->getLandingPages());
         static::assertSame($measurementUnits, $salesChannel->getMeasurementUnits());
+    }
+
+    public function testGetMeasurementUnitsReturnsDefaultsWhenUnset(): void
+    {
+        $salesChannel = new SalesChannelEntity();
+
+        static::assertEquals(MeasurementUnits::createDefaultUnits(), $salesChannel->getMeasurementUnits());
     }
 }

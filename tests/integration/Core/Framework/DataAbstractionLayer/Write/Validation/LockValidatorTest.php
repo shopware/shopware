@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Write\Validation;
 
 use Doctrine\DBAL\Connection;
+use Pdo\Mysql;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
@@ -18,6 +19,8 @@ use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\Validation\TestDefin
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * @internal
@@ -41,8 +44,11 @@ class LockValidatorTest extends TestCase
         $this->testDefinition = $definition;
         $this->entityWriter = static::getContainer()->get(EntityWriter::class);
 
+        $this->connection->rollBack();
+        $this->connection->executeStatement('DROP TABLE IF EXISTS _test_lock');
+        $this->connection->executeStatement('DROP TABLE IF EXISTS _test_lock_translation');
+
         $table = <<<EOF
-DROP TABLE IF EXISTS _test_lock;
 CREATE TABLE `_test_lock` (
   `id` binary(16) NOT NULL,
   `description` varchar(255) NULL,
@@ -52,7 +58,10 @@ CREATE TABLE `_test_lock` (
   PRIMARY KEY `id` (`id`)
 );
 
-DROP TABLE IF EXISTS _test_lock_translation;
+EOF;
+        $this->connection->executeStatement($table);
+
+        $table = <<<EOF
 CREATE TABLE `_test_lock_translation` (
   `_test_lock_id` binary(16) NOT NULL,
   `language_id` binary(16) NOT NULL,
@@ -62,7 +71,6 @@ CREATE TABLE `_test_lock_translation` (
   PRIMARY KEY `id` (`_test_lock_id`, `language_id`)
 );
 EOF;
-        $this->connection->rollBack();
         $this->connection->executeStatement($table);
         $this->connection->beginTransaction();
     }
@@ -155,6 +163,29 @@ EOF;
         }
 
         $this->assertLockException($exception);
+    }
+
+    public function testUpdateOnLockedShouldBePreventedWithUnbufferedQueries(): void
+    {
+        $data = ['id' => Uuid::randomHex(), 'description' => 'foo'];
+        $this->entityWriter->insert($this->testDefinition, [$data], $this->getWriteContext());
+        $this->connection->executeStatement('UPDATE `_test_lock` SET `locked` = 1 WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($data['id'])]);
+
+        $pdo = $this->connection->getNativeConnection();
+        static::assertInstanceOf(\PDO::class, $pdo);
+        $pdo->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, false);
+
+        $message = 'The _test_lock entity is locked and can neither be modified nor deleted.';
+        $violation = new ConstraintViolation($message, $message, [], null, '/', null, null, LockValidator::VIOLATION_LOCKED);
+        $this->expectExceptionObject(
+            (new WriteException())->add(new WriteConstraintViolationException(new ConstraintViolationList([$violation])))
+        );
+
+        try {
+            $this->entityWriter->update($this->testDefinition, [['id' => $data['id'], 'description' => 'bar']], $this->getWriteContext());
+        } finally {
+            $pdo->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, true);
+        }
     }
 
     public function testDeleteOnLockedShouldBePrevented(): void
@@ -269,11 +300,10 @@ EOF;
 
         static::assertCount(1, $exception->getExceptions());
 
-        /** @var WriteConstraintViolationException $violationException */
         $violationException = $exception->getExceptions()[0];
+        static::assertInstanceOf(WriteConstraintViolationException::class, $violationException);
         $violation = $violationException->getViolations()->findByCodes(LockValidator::VIOLATION_LOCKED);
 
-        static::assertNotNull($violation);
         static::assertSame(LockValidator::VIOLATION_LOCKED, $violation->get(0)->getCode());
     }
 }

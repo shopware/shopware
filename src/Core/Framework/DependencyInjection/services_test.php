@@ -14,6 +14,7 @@ use Shopware\Core\Content\Test\Category\Service\CountingEntitySearcher;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler;
 use Shopware\Core\Framework\App\Payment\Payload\PaymentPayloadService;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PasswordFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\Test\Api\Acl\fixtures\AclTestController;
@@ -38,12 +39,16 @@ use Shopware\Core\Framework\Test\MessageQueue\fixtures\TestMessageHandler;
 use Shopware\Core\Framework\Test\TestCacheClearer;
 use Shopware\Core\Framework\Test\TestCaseHelper\StoreApiSessionListener;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
+use Shopware\Core\Framework\Test\TestResetCounter;
 use Shopware\Core\Framework\Test\TestSessionStorageFactory;
 use Shopware\Core\Framework\Test\Webhook\StaticWebhookTargetValidatorFactory;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Webhook\Validation\WebhookTargetValidator;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\Test\Integration\App\GuzzleHistoryCollector;
 use Shopware\Core\Test\Integration\App\TestAppServer;
+use Shopware\Core\Test\Integration\DataAbstractionLayer\LowCostPasswordFieldSerializer;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Mailer\Mailer;
@@ -54,6 +59,12 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
+    // Clearing a filesystem pool scans its hash directories, which is slow when the project directory is a bind mount.
+    $containerConfigurator->parameters()->set(
+        'shopware.test.cache_pool_directory',
+        sys_get_temp_dir() . '/shopware-test-cache-pools/' . Hasher::hash(__DIR__) . '/%kernel.environment%_h%kernel.cache.hash%',
+    );
+
     $containerConfigurator->extension('monolog', [
         'handlers' => [
             'business_event_handler_discard' => [
@@ -145,6 +156,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(StoreApiSessionListener::class)
         ->tag('kernel.event_subscriber');
 
+    // innermost decorator, above core (up to 1000) and plugin priorities, so nested re-dispatches still reach the hooks
+    $services->set(EventHookDispatcher::class)
+        ->decorate('event_dispatcher', null, 100000)
+        ->args([
+            service(EventHookDispatcher::class . '.inner'),
+        ]);
+
+    $services->set(LowCostPasswordFieldSerializer::class)
+        ->decorate(PasswordFieldSerializer::class)
+        ->args([
+            service(LowCostPasswordFieldSerializer::class . '.inner'),
+        ]);
+
     $services->set('test.client', TestBrowser::class)
         ->share(false)
         ->public()
@@ -171,6 +195,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(CountingEntitySearcher::class . '.inner'),
         ]);
+
+    $services->set(TestResetCounter::class)
+        ->public()
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(TestCacheClearer::class)
         ->args([

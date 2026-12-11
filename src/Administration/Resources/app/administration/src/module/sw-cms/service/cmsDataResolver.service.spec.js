@@ -6,7 +6,7 @@ import './cmsDataResolver.service';
 function createPageMock(debugProperty = 'associations') {
     return {
         name: 'TEST Page',
-        type: 'page',
+        type: Shopware.Constants.CMS.PAGE_TYPES.SHOP,
         id: '02218e0fb5e344bcbc6b89ce47bf7e7f',
         sections: [
             {
@@ -444,6 +444,22 @@ describe('module/sw-cms/service/cmsDataResolver.service.js', () => {
             tablet: true,
             mobile: true,
         });
+    });
+
+    /**
+     * Cleared CMS block margins were refilled with the default 20px after saving.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8029
+     */
+    it('should keep cleared block margins while filling other missing block defaults', async () => {
+        const pageMock = createPageMock();
+        const block = Object.assign(pageMock.sections[0].blocks[0], { type: 'text-on-image', backgroundMedia: null });
+        Object.assign(block, { marginTop: null, marginBottom: '', marginRight: '5px' });
+
+        await service.resolve(pageMock);
+
+        expect(block).toMatchObject({ marginTop: null, marginBottom: '', marginRight: '5px', backgroundColor: '#FFFFFF' });
+        expect(block.backgroundMedia).toEqual(expect.objectContaining({ url: expect.stringContaining('preview_mountain') }));
     });
 
     it('should enrich cmsElements if entities are attached', async () => {

@@ -5,9 +5,12 @@ namespace Shopware\Core\Checkout\Customer\SalesChannel;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerPasswordChangedEvent;
+use Shopware\Core\Checkout\Customer\Extension\ChangePasswordRouteExtension;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerPasswordMatches;
+use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
@@ -26,8 +29,6 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints\EqualTo;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('checkout')]
@@ -48,7 +49,8 @@ class ChangePasswordRoute extends AbstractChangePasswordRoute
         private readonly EntityRepository $customerRepository,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly SystemConfigService $systemConfigService,
-        private readonly DataValidator $validator
+        private readonly DataValidator $validator,
+        private readonly ExtensionDispatcher $extensions
     ) {
     }
 
@@ -64,6 +66,15 @@ class ChangePasswordRoute extends AbstractChangePasswordRoute
         methods: [Request::METHOD_POST]
     )]
     public function change(RequestDataBag $requestDataBag, SalesChannelContext $context, CustomerEntity $customer): ContextTokenResponse
+    {
+        return $this->extensions->publish(
+            name: ChangePasswordRouteExtension::NAME,
+            extension: new ChangePasswordRouteExtension($requestDataBag, $context, $customer),
+            function: $this->_change(...),
+        );
+    }
+
+    private function _change(RequestDataBag $requestDataBag, SalesChannelContext $context, CustomerEntity $customer): ContextTokenResponse
     {
         $this->validatePasswordFields($requestDataBag, $context);
 
@@ -104,46 +115,6 @@ class ChangePasswordRoute extends AbstractChangePasswordRoute
 
         $this->validator->validate($data->all(), $definition);
 
-        $this->tryValidateEqualToConstraint($data->all(), 'newPassword', $definition);
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private function tryValidateEqualToConstraint(array $data, string $field, DataValidationDefinition $validation): void
-    {
-        $validations = $validation->getProperties();
-
-        if (!\array_key_exists($field, $validations)) {
-            return;
-        }
-
-        $fieldValidations = $validations[$field];
-
-        $equalityValidation = null;
-
-        foreach ($fieldValidations as $emailValidation) {
-            if ($emailValidation instanceof EqualTo) {
-                $equalityValidation = $emailValidation;
-
-                break;
-            }
-        }
-
-        if (!$equalityValidation instanceof EqualTo) {
-            return;
-        }
-
-        $compareValue = $data[$equalityValidation->propertyPath ?? ''] ?? null;
-        if ($data[$field] === $compareValue) {
-            return;
-        }
-
-        $message = str_replace('{{ compared_value }}', $compareValue, $equalityValidation->message);
-
-        $violations = new ConstraintViolationList();
-        $violations->add(new ConstraintViolation($message, $equalityValidation->message, [], '', $field, $data[$field]));
-
-        throw new ConstraintViolationException($violations, $data);
+        FieldEqualityValidator::validate($data->all(), 'newPassword', $definition);
     }
 }

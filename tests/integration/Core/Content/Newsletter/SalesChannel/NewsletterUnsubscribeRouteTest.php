@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -54,8 +55,7 @@ class NewsletterUnsubscribeRouteTest extends TestCase
         $listener = $this->createMock(CallableClass::class);
         $listener->expects($this->once())->method('__invoke');
 
-        $dispatcher = static::getContainer()->get('event_dispatcher');
-        $this->addEventListener($dispatcher, NewsletterUnsubscribeEvent::class, $listener);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(NewsletterUnsubscribeEvent::class, $listener);
 
         $this->browser
             ->request(
@@ -72,6 +72,33 @@ class NewsletterUnsubscribeRouteTest extends TestCase
 
         $count = (int) static::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM newsletter_recipient WHERE email = "test@test.de" AND status = "direct"');
         static::assertSame(0, $count);
+    }
+
+    public function testUnsubscribeWithInternationalizedEmailDomain(): void
+    {
+        $email = 'test@exämple.com';
+        $storedEmail = 'test@xn--exmple-cua.com';
+
+        $this->browser->request('POST', '/store-api/newsletter/subscribe', [
+            'email' => $email,
+            'option' => 'direct',
+            'storefrontUrl' => 'http://localhost',
+        ]);
+
+        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
+
+        $connection = static::getContainer()->get(Connection::class);
+        $status = $connection->fetchOne('SELECT status FROM newsletter_recipient WHERE email = :email', ['email' => $storedEmail]);
+        static::assertSame('direct', $status);
+
+        $this->browser->request('POST', '/store-api/newsletter/unsubscribe', [
+            'email' => $email,
+        ]);
+
+        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
+
+        $status = $connection->fetchOne('SELECT status FROM newsletter_recipient WHERE email = :email', ['email' => $storedEmail]);
+        static::assertSame('optOut', $status);
     }
 
     public function testUnsubscribeWithoutEmail(): void

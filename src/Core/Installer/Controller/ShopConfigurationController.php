@@ -81,7 +81,7 @@ class ShopConfigurationController extends InstallerController
             $availableLanguages = $this->getAllAvailableLanguages();
             $selectedLanguages = array_map(static function (string $iso) use ($availableLanguages) {
                 // already a full locale like xx-XX?
-                if (preg_match('/^[a-z]{2}-[A-Z]{2}$/', $iso)) {
+                if (preg_match('/^[a-z]{2}-[A-Z]{2}$/D', $iso)) {
                     return $iso;
                 }
 
@@ -174,7 +174,7 @@ class ShopConfigurationController extends InstallerController
         $localeIsoCode = mb_substr($this->supportedLanguages[$currentLocale]['id'], -2, 2);
 
         // flattening array
-        $countryIsos = array_map(fn ($country) => [
+        $countryIsos = array_map(fn (array $country) => [
             'iso3' => $country['iso3'],
             'default' => $country['iso'] === $localeIsoCode,
             'translated' => $this->translator->trans('shopware.installer.select_country_' . mb_strtolower($country['iso3'])),

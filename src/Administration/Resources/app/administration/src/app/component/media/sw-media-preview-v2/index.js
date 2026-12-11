@@ -1,4 +1,6 @@
 import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
+import { getVideoCaptions, loadCaptionTracks, releaseCaptionTracks } from 'src/app/service/video-caption.service';
+import useNotification from 'src/app/composables/use-notification';
 import template from './sw-media-preview-v2.html.twig';
 import './sw-media-preview-v2.scss';
 
@@ -111,6 +113,7 @@ export default {
             dataUrl: '',
             urlPreviewFailed: false,
             imagePreviewFailed: false,
+            captionTracks: [],
         };
     },
 
@@ -283,6 +286,19 @@ export default {
         videoPreloadValue() {
             return this.hasVideoCover ? 'none' : 'metadata';
         },
+
+        // Captions are only offered where the player has controls to switch them
+        videoCaptions() {
+            if (!this.showControls || this.mediaIsPrivate || !this.trueSource || typeof this.trueSource !== 'object') {
+                return [];
+            }
+
+            return getVideoCaptions(this.trueSource);
+        },
+
+        videoCaptionsKey() {
+            return JSON.stringify(this.videoCaptions);
+        },
     },
 
     watch: {
@@ -297,6 +313,9 @@ export default {
             }
 
             this.reloadMediaElement();
+        },
+        videoCaptionsKey() {
+            this.loadCaptionTracks();
         },
     },
 
@@ -320,6 +339,41 @@ export default {
 
         beforeUnmountedComponent() {
             EventBus.off('sw-media-library-item-updated', this.onMediaLibraryItemUpdated);
+            this.releaseCaptionTracks();
+        },
+
+        releaseCaptionTracks() {
+            releaseCaptionTracks(this.captionTracks);
+            this.captionTracks = [];
+        },
+
+        async loadCaptionTracks() {
+            const captions = this.videoCaptions;
+            const captionsKey = this.videoCaptionsKey;
+            const locale = Shopware.Store.get('session').currentLocale ?? 'en-GB';
+
+            this.releaseCaptionTracks();
+
+            if (captions.length === 0) {
+                return;
+            }
+
+            const { tracks, hasFailures } = await loadCaptionTracks(captions, locale);
+
+            if (hasFailures) {
+                useNotification().createNotificationError({
+                    message: this.$t('global.sw-media-preview-v2.captionsLoadError'),
+                });
+            }
+
+            // The video or its captions changed while the files were loading
+            if (captionsKey !== this.videoCaptionsKey) {
+                releaseCaptionTracks(tracks);
+
+                return;
+            }
+
+            this.captionTracks = tracks;
         },
 
         mountedComponent() {

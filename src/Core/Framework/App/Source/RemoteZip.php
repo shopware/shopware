@@ -64,7 +64,7 @@ readonly class RemoteZip implements Source
     public function reset(array $filesystems): void
     {
         $this->io->remove(
-            array_map(static fn (Filesystem $fs) => $fs->location, $filesystems)
+            array_map(static fn (Filesystem $fs): string => $fs->location, $filesystems)
         );
     }
 
@@ -77,7 +77,7 @@ readonly class RemoteZip implements Source
 
         try {
             $this->downloader->download($remoteZipLocation, $localZipLocation);
-            $this->appExtractor->extract($appName, $localZipLocation, $appPath);
+            $this->appExtractor->extract($localZipLocation, $directory, $appName);
         } catch (HttpException $e) {
             throw AppException::cannotMountAppFilesystem($appName, $e);
         }

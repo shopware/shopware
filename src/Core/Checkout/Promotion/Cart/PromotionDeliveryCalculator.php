@@ -23,6 +23,7 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\PromotionException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
@@ -40,6 +41,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 class PromotionDeliveryCalculator
 {
     use PromotionCartInformationTrait;
+    use PromotionExclusionTrait;
 
     /**
      * @internal
@@ -62,18 +64,19 @@ class PromotionDeliveryCalculator
      */
     public function calculate(LineItemCollection $discountLineItems, Cart $original, Cart $toCalculate, SalesChannelContext $context): void
     {
-        $discountLineItems->sort(static function (LineItem $a, LineItem $b) {
+        $discountLineItems->sort(static function (LineItem $a, LineItem $b): int {
             return $b->getPayloadValue('priority') <=> $a->getPayloadValue('priority');
         });
 
         $notDiscountedDeliveriesValue = $toCalculate->getDeliveries()->getShippingCosts()->getTotalPriceAmount();
 
         // build exclusions list before reducing line items
-        $exclusions = $this->buildExclusions($discountLineItems, $toCalculate, $context);
+        $exclusions = $this->buildExclusions($discountLineItems);
+        $eligibility = [];
 
         // reduce discount lineItems if fixed price discounts are in collection
         $this->restorePriceDefinitions($discountLineItems);
-        $checkedDiscountLineItems = $this->reduceDiscountLineItemsIfFixedPresent($discountLineItems);
+        $checkedDiscountLineItems = $this->reduceDiscountLineItemsIfFixedPresent($discountLineItems, $toCalculate, $context);
 
         foreach ($checkedDiscountLineItems as $discountItem) {
             if ($notDiscountedDeliveriesValue <= 0.0) {
@@ -88,7 +91,10 @@ class PromotionDeliveryCalculator
                 continue;
             }
 
-            if (!$this->isRequirementValid($discountItem, $toCalculate, $context)) {
+            $isEligible = $this->isRequirementValid($discountItem, $toCalculate, $context);
+            $eligibility[$discountItem->getId()] = $isEligible;
+
+            if (!$isEligible) {
                 // hide the notEligibleErrors on automatic discounts
                 if (!$this->isAutomaticDiscount($discountItem)) {
                     $name = $discountItem->getLabel() ?? $discountItem->getId();
@@ -110,9 +116,7 @@ class PromotionDeliveryCalculator
                 continue;
             }
 
-            $promotionId = $discountItem->getPayloadValue('promotionId');
-
-            if (\array_key_exists($promotionId, $exclusions)) {
+            if ($this->isExcluded($discountItem, $discountLineItems, $exclusions, $eligibility, $toCalculate, $context)) {
                 $toCalculate->addErrors(new PromotionNotEligibleError($discountItem->getDescription() ?? $discountItem->getId()));
 
                 continue;
@@ -165,59 +169,17 @@ class PromotionDeliveryCalculator
     }
 
     /**
-     * This function builds a complete list of promotions
-     * that are excluded somehow.
-     * The validation which one to take will be done later.
-     *
-     * @return array<mixed, bool>
-     */
-    private function buildExclusions(LineItemCollection $discountLineItems, Cart $toCalculate, SalesChannelContext $context): array
-    {
-        // array that holds all excluded promotion ids.
-        // if a promotion has exclusions they are added on the stack
-        $exclusions = [];
-
-        foreach ($discountLineItems as $discountItem) {
-            // if we dont have a scope
-            // then skip it, it might not belong to us
-            if (!$discountItem->hasPayloadValue('discountScope')) {
-                continue;
-            }
-
-            // if promotion is on exclusions stack it is ignored
-            if ($discountItem->hasPayloadValue('promotionId')) {
-                $promotionId = $discountItem->getPayloadValue('promotionId');
-
-                // if promotion is on exclusions stack it is ignored
-                // this avoids cycles that both promotions exclude each other
-                if (isset($exclusions[$promotionId])) {
-                    continue;
-                }
-            }
-
-            // add all exclusions to the stack
-            foreach ($discountItem->getPayloadValue('exclusions') as $id) {
-                // check if the promotion is active by its conditions
-                if ($this->isRequirementValid($discountItem, $toCalculate, $context)) {
-                    $exclusions[$id] = true;
-                }
-            }
-        }
-
-        return $exclusions;
-    }
-
-    /**
      * function reduces discountLineItems if a fixed price lineItem is in collection.
      * If fixed price discount lineItems are in collection:
      * a collection with only one lineItem is returned.
      * if there are more than one fixed price lineItems the lowest fixed price discount lineItem is returned
+     * fixed price lineItems that do not apply to the current cart are ignored when picking that lowest one
      * if no fixed price discount lineItems are in collection all discounts are returned
      */
-    private function reduceDiscountLineItemsIfFixedPresent(LineItemCollection $discountLineItems): LineItemCollection
+    private function reduceDiscountLineItemsIfFixedPresent(LineItemCollection $discountLineItems, Cart $toCalculate, SalesChannelContext $context): LineItemCollection
     {
         // filter all discountLineItems by scope delivery and type fixed price
-        $fixedPricesDiscountLineItems = $discountLineItems->filter(static function (LineItem $discountLineItem) {
+        $fixedPricesDiscountLineItems = $discountLineItems->filter(static function (LineItem $discountLineItem): bool {
             if (!$discountLineItem->hasPayloadValue('discountScope') || !$discountLineItem->hasPayloadValue('discountType')) {
                 return false;
             }
@@ -230,6 +192,15 @@ class PromotionDeliveryCalculator
         });
 
         // if there are no fixed price lineItems we may return all discount line items and calculate them
+        if ($fixedPricesDiscountLineItems->count() === 0) {
+            return $discountLineItems;
+        }
+
+        $fixedPricesDiscountLineItems = $fixedPricesDiscountLineItems->filter(
+            fn (LineItem $discountLineItem) => $this->isRequirementValid($discountLineItem, $toCalculate, $context)
+        );
+
+        // none of them applies, so the remaining discounts keep their chance and the calculation loop reports the errors
         if ($fixedPricesDiscountLineItems->count() === 0) {
             return $discountLineItems;
         }
@@ -252,7 +223,6 @@ class PromotionDeliveryCalculator
                 throw PromotionException::invalidPriceDefinition((string) $discountB->getLabel(), $discountB->getReferencedId());
             }
 
-            // @codeCoverageIgnoreStart - This is covered randomly
             if ($priceDefA->getPrice() === $priceDefB->getPrice()) {
                 return 0;
             }
@@ -264,7 +234,6 @@ class PromotionDeliveryCalculator
             }
 
             return 1;
-            // @codeCoverageIgnoreEnd
         });
 
         if ($fixedPricesDiscountLineItems->first() === null) {
@@ -312,7 +281,7 @@ class PromotionDeliveryCalculator
                     throw PromotionException::invalidPriceDefinition((string) $discountLineItem->getLabel(), $discountLineItem->getReferencedId());
                 }
 
-                $discountAdded = $this->calculateAbsolute($deliveries, $originalPriceDefinition, $context);
+                $discountAdded = $this->calculateAbsolute($deliveries, $originalPriceDefinition, $context, $discountLineItem->getId());
 
                 break;
             case PromotionDiscountEntity::TYPE_PERCENTAGE:
@@ -326,7 +295,7 @@ class PromotionDeliveryCalculator
                     $discountMaxValue = $discountLineItem->getPayloadValue('maxValue');
                 }
 
-                $discountAdded = $this->calculatePercentage($deliveries, $originalPriceDefinition, $context, $discountMaxValue);
+                $discountAdded = $this->calculatePercentage($deliveries, $originalPriceDefinition, $context, $discountMaxValue, $discountLineItem->getId());
 
                 break;
             case PromotionDiscountEntity::TYPE_FIXED_UNIT:
@@ -334,7 +303,7 @@ class PromotionDeliveryCalculator
                     throw PromotionException::invalidPriceDefinition((string) $discountLineItem->getLabel(), $discountLineItem->getReferencedId());
                 }
 
-                $discountAdded = $this->calculateFixedDiscount($deliveries, $originalPriceDefinition, $context, $notDiscountedShippingCosts);
+                $discountAdded = $this->calculateFixedDiscount($deliveries, $originalPriceDefinition, $context, $notDiscountedShippingCosts, $discountLineItem->getId());
 
                 break;
         }
@@ -345,7 +314,7 @@ class PromotionDeliveryCalculator
     /**
      * calculate the discount on all deliveries for a discount of type absolute
      */
-    private function calculateAbsolute(DeliveryCollection $deliveries, AbsolutePriceDefinition $definition, SalesChannelContext $context): bool
+    private function calculateAbsolute(DeliveryCollection $deliveries, AbsolutePriceDefinition $definition, SalesChannelContext $context, string $discountId): bool
     {
         $deliveryAdded = false;
         // get discount value
@@ -379,7 +348,7 @@ class PromotionDeliveryCalculator
                 // would reduce shipping costs under 0, only discount delivery shipping costs
                 $calculateDefinition = new QuantityPriceDefinition(-1 * $deliveryShippingPrice, $delivery->getShippingCosts()->getTaxRules());
                 // add a discount delivery item to the collection
-                $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context));
+                $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context), $discountId);
                 $deliveryAdded = true;
                 // reduce the discount value by shippingcosts (we may only reduce them to shippingcosts)
                 $reduceValue -= $deliveryShippingPrice;
@@ -390,7 +359,7 @@ class PromotionDeliveryCalculator
             // we may reduce shipping costs by reduceValue
             $calculateDefinition = new QuantityPriceDefinition(-1 * $reduceValue, $delivery->getShippingCosts()->getTaxRules());
             // add a discount delivery item to the collection
-            $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context));
+            $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context), $discountId);
             $deliveryAdded = true;
             // the amount of reduceValue has been added completely, set it to 0
             $reduceValue = 0;
@@ -402,7 +371,7 @@ class PromotionDeliveryCalculator
     /**
      * calculate the discount on all deliveries for a discount of type percentage
      */
-    private function calculatePercentage(DeliveryCollection $deliveries, PercentagePriceDefinition $definition, SalesChannelContext $context, string $maxValue): bool
+    private function calculatePercentage(DeliveryCollection $deliveries, PercentagePriceDefinition $definition, SalesChannelContext $context, string $maxValue, string $discountId): bool
     {
         $deliveryAdded = false;
         $reduceValue = abs($definition->getPercentage());
@@ -432,7 +401,7 @@ class PromotionDeliveryCalculator
 
             $calculateDefinition = new QuantityPriceDefinition(-1 * $discountPrice, $delivery->getShippingCosts()->getTaxRules());
             // add a discount delivery item to the collection
-            $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context));
+            $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context), $discountId);
             $deliveryAdded = true;
         }
 
@@ -442,7 +411,7 @@ class PromotionDeliveryCalculator
     /**
      * calculate the discount on all deliveries for a discount of type fixed
      */
-    private function calculateFixedDiscount(DeliveryCollection $deliveries, AbsolutePriceDefinition $definition, SalesChannelContext $context, float $notDiscountedShippingCosts): bool
+    private function calculateFixedDiscount(DeliveryCollection $deliveries, AbsolutePriceDefinition $definition, SalesChannelContext $context, float $notDiscountedShippingCosts, string $discountId): bool
     {
         $deliveryAdded = false;
         $fixedPrice = abs($definition->getPrice());
@@ -480,7 +449,7 @@ class PromotionDeliveryCalculator
                 // would reduce shipping costs under 0, only discount delivery shipping costs
                 $calculateDefinition = new QuantityPriceDefinition(-1 * $deliveryShippingPrice, $delivery->getShippingCosts()->getTaxRules());
                 // add a discount delivery item to the collection
-                $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context));
+                $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context), $discountId);
                 $deliveryAdded = true;
                 // reduce the discount value by shippingcosts (we may only reduce them to shippingcosts)
                 $dynamicDiscountPriceValue -= $deliveryShippingPrice;
@@ -491,7 +460,7 @@ class PromotionDeliveryCalculator
             // we may reduce shipping costs by reduceValue
             $calculateDefinition = new QuantityPriceDefinition(-1 * $dynamicDiscountPriceValue, $delivery->getShippingCosts()->getTaxRules());
             // add a discount delivery item to the collection
-            $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context));
+            $this->addDiscountDeliveryItem($deliveries, $delivery, $this->quantityPriceCalculator->calculate($calculateDefinition, $context), $discountId);
             $deliveryAdded = true;
             // the amount of reduceValue has been added completely, set it to 0
             $dynamicDiscountPriceValue = 0;
@@ -503,7 +472,7 @@ class PromotionDeliveryCalculator
     /**
      * add a discount delivery item to DeliveryCollection $deliveries
      */
-    private function addDiscountDeliveryItem(DeliveryCollection $deliveries, Delivery $delivery, CalculatedPrice $price): void
+    private function addDiscountDeliveryItem(DeliveryCollection $deliveries, Delivery $delivery, CalculatedPrice $price, string $discountId): void
     {
         if ($price->getTotalPrice() >= 0) {
             return;
@@ -512,14 +481,18 @@ class PromotionDeliveryCalculator
         $idStruct = $delivery->getExtensionOfType(OrderConverter::ORIGINAL_ADDRESS_ID, IdStruct::class);
         $versionIdStruct = $delivery->getExtensionOfType(OrderConverter::ORIGINAL_ADDRESS_VERSION_ID, IdStruct::class);
 
+        $identifier = $delivery->getIdentifier();
+
         // Own empty positions: never share the base delivery's order_delivery_position rows.
-        $delivery = new Delivery(
+        // @deprecated tag:v6.8.0 - Remove Feature::silent(), every base delivery has an identifier
+        $delivery = Feature::silent('v6.8.0.0', static fn (): Delivery => new Delivery(
             new DeliveryPositionCollection(),
             $delivery->getDeliveryDate(),
             $delivery->getShippingMethod(),
             $delivery->getLocation(),
-            $price
-        );
+            $price,
+            $identifier === null ? null : $identifier . '-' . $discountId
+        ));
 
         if ($idStruct instanceof IdStruct) {
             $delivery->addExtension(OrderConverter::ORIGINAL_ADDRESS_ID, $idStruct);

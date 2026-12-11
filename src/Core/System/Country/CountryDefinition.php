@@ -74,6 +74,12 @@ class CountryDefinition extends EntityDefinition
         ];
 
         return [
+            'position' => 1,
+            'active' => true,
+            'shippingAvailable' => true,
+            'displayStateInRegistration' => false,
+            'forceStateInRegistration' => false,
+            'checkVatIdPattern' => false,
             'vatIdRequired' => false,
             'postalCodeRequired' => false,
             'checkPostalCodePattern' => false,

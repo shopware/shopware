@@ -39,8 +39,8 @@
             {% block sw_review_list_empty_state %}
             <mt-empty-state
                 v-if="!isLoading && !total"
-                icon="regular-file-text"
-                :centered="true"
+                icon="regular-star"
+                centered
                 :headline="$t('sw-review.list.messageEmpty')"
                 :description="$t('sw-review.list.messageEmptySubline')"
             />
@@ -96,7 +96,7 @@
                         v-if="item.customer"
                         :to="{ name: 'sw.customer.detail', params: { id: item.customerId } }"
                     >
-                        {{ item.customer.lastName }}, {{ item.customer.firstName }}
+                        {{ customerName(item.customer) }}
                     </router-link>
                 </template>
                 {% endblock %}

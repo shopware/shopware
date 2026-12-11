@@ -28,7 +28,7 @@ class CacheTagCollectionTest extends TestCase
     {
         $collection = new CacheTagCollection();
 
-        $result = $collection->trace('route', function () use ($collection) {
+        $result = $collection->trace('route', function () use ($collection): string {
             $collection->add('inside-tag');
 
             return 'closure-result';

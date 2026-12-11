@@ -14,9 +14,16 @@ class LegalGuaranteeNoticeRenderer
 {
     private const TEMPLATE = '@Content/legal-guarantee-notice/%s.svg';
 
+    /**
+     * Text alternative of the SVG with the same locale, taken from the European Commission's PDF version of the notice.
+     */
+    private const TEXT_TEMPLATE = '@Content/legal-guarantee-notice/%s.html';
+
     private const DEFAULT_LOCALE = 'en';
 
     private const LINK_BASE_URL = 'https://europa.eu/youreurope/';
+
+    private const GARAN_LABEL_LINK_URL = 'https://europa.eu/youreurope/citizens/consumers/shopping/commercial-guarantee-durability/index_%s.htm';
 
     /**
      * "Your Europe" guarantees page slug per locale, published by the European Commission.
@@ -59,11 +66,21 @@ class LegalGuaranteeNoticeRenderer
         return $this->twig->render(\sprintf(self::TEMPLATE, $this->resolveLocale($languageId)));
     }
 
+    public function renderTextForLanguage(string $languageId): string
+    {
+        return $this->twig->render(\sprintf(self::TEXT_TEMPLATE, $this->resolveLocale($languageId)));
+    }
+
     public function linkForLanguage(string $languageId): string
     {
         $locale = $this->resolveLocale($languageId);
 
         return self::LINK_BASE_URL . rawurlencode(self::LOCALE_LINK_SLUGS[$locale]);
+    }
+
+    public function garanLabelLinkForLanguage(string $languageId): string
+    {
+        return \sprintf(self::GARAN_LABEL_LINK_URL, $this->resolveLocale($languageId));
     }
 
     private function resolveLocale(string $languageId): string

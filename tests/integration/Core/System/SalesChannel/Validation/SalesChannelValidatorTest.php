@@ -44,6 +44,21 @@ class SalesChannelValidatorTest extends TestCase
     private const CURRENCY_UPDATE_VALIDATION_MESSAGE = 'Cannot update default currency id because the given id is not in the currency list of sales channel with id "%s"';
     private const CURRENCY_DELETE_VALIDATION_MESSAGE = 'Cannot delete default currency id from currency list of the sales channel with id "%s".';
 
+    public function testCreateSalesChannelRequiresSystemLanguageName(): void
+    {
+        $data = $this->getSalesChannelData(Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
+        unset($data['name']);
+
+        $this->expectExceptionObject(new WriteConstraintViolationException(
+            new ConstraintViolationList([
+                new ConstraintViolation('This value should not be blank.', 'This value should not be blank.', [], null, '/name', null),
+            ]),
+            '/0/translations/' . Defaults::LANGUAGE_SYSTEM
+        ));
+
+        $this->createSalesChannelAndRethrowConstraintViolation($data);
+    }
+
     /**
      * @param list<array{0: string, 1: string, 2?: list<string>}> $inserts
      * @param list<string> $invalids
@@ -571,14 +586,14 @@ class SalesChannelValidatorTest extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function currencyExcludedSalesChannelTypeProvider(): iterable
+    public static function nonTransactionalSalesChannelTypeProvider(): iterable
     {
         yield 'product comparison' => [Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON];
         yield 'agentic commerce' => [Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE];
     }
 
-    #[DataProvider('currencyExcludedSalesChannelTypeProvider')]
-    public function testExcludedSalesChannelTypeSucceedsWithoutDefaultCurrencyInCurrencyList(string $typeId): void
+    #[DataProvider('nonTransactionalSalesChannelTypeProvider')]
+    public function testNonTransactionalSalesChannelTypeSucceedsWithoutDefaultCurrencyInCurrencyList(string $typeId): void
     {
         $id = Uuid::randomHex();
         $data = $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
@@ -591,6 +606,26 @@ class SalesChannelValidatorTest extends TestCase
             ->fetchOne('SELECT COUNT(*) FROM sales_channel_currency WHERE sales_channel_id = :id', ['id' => Uuid::fromHexToBytes($id)]);
 
         static::assertSame(0, $count);
+    }
+
+    public function testPluginSalesChannelTypeWithoutRegistrationSucceedsWithoutDefaultCurrencyInCurrencyList(): void
+    {
+        $pluginTypeId = Uuid::randomHex();
+        static::getContainer()->get('sales_channel_type.repository')->create([
+            ['id' => $pluginTypeId, 'name' => 'Plugin feed'],
+        ], Context::createDefaultContext());
+
+        $salesChannelId = Uuid::randomHex();
+        $salesChannelWithoutCurrencies = $this->getSalesChannelData($salesChannelId, Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
+        $salesChannelWithoutCurrencies['typeId'] = $pluginTypeId;
+        $salesChannelWithoutCurrencies['currencies'] = [];
+
+        $this->getSalesChannelRepository()->create([$salesChannelWithoutCurrencies], Context::createDefaultContext());
+
+        $currencyAssignmentCount = (int) static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT COUNT(*) FROM sales_channel_currency WHERE sales_channel_id = :id', ['id' => Uuid::fromHexToBytes($salesChannelId)]);
+
+        static::assertSame(0, $currencyAssignmentCount);
     }
 
     /**

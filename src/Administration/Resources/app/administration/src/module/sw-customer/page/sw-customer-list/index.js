@@ -19,7 +19,7 @@ export default {
     data() {
         return {
             customers: null,
-            sortBy: 'createdAt',
+            sortBy: 'autoIncrement',
             naturalSorting: false,
             sortDirection: 'DESC',
             isLoading: false,
@@ -64,6 +64,10 @@ export default {
     },
 
     computed: {
+        hasActiveSearchOrFilter() {
+            return this.activeFilterNumber > 0 || this.isValidTerm(this.term);
+        },
+
         customerRepository() {
             return this.repositoryFactory.create('customer');
         },
@@ -99,6 +103,11 @@ export default {
          * @deprecated tag:v6.8.0 - will be removed without replacement
          */
         filterSelectCriteria() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-customer-list.filterSelectCriteria is deprecated. Will be removed without replacement.',
+            );
+
             const criteria = new Criteria(1, 1);
             criteria.addFilter(
                 Criteria.not('AND', [Criteria.equals('affiliateCode', null), Criteria.equals('campaignCode', null)]),
@@ -206,9 +215,22 @@ export default {
     },
 
     methods: {
-        /**
-         * @deprecated tag:v6.8.0 - will be removed without replacement
-         */
+        avatarName(customer) {
+            return Shopware.Utils.string.avatarName(customer);
+        },
+
+        customerName(customer) {
+            const personName = [
+                customer.lastName,
+                customer.firstName,
+            ]
+                .map((part) => (part ?? '').trim())
+                .filter((part) => part)
+                .join(', ');
+
+            return personName || customer.displayName;
+        },
+
         createdComponent() {
             return Promise.resolve();
         },
@@ -313,7 +335,7 @@ export default {
             const columns = [
                 {
                     property: 'firstName',
-                    dataIndex: 'lastName,firstName',
+                    dataIndex: 'lastName,firstName,company',
                     inlineEdit: 'string',
                     label: 'sw-customer.list.columnName',
                     routerLink: 'sw.customer.detail',
@@ -420,6 +442,11 @@ export default {
          * @deprecated tag:v6.8.0 - will be removed without replacement
          */
         loadFilterValues() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-customer-list.loadFilterValues() is deprecated. Will be removed without replacement.',
+            );
+
             this.filterLoading = true;
 
             return this.customerRepository
@@ -437,10 +464,11 @@ export default {
         },
 
         /**
-         * @deprecated tag:v6.8.0 - Use listing mixin implementation directly
+         * Applies the filter panel's criteria through the listing mixin.
+         * Declared on the page so an override can reach it with `this.$super('updateCriteria')`,
+         * which does not resolve methods that only a mixin provides.
          */
         updateCriteria(criteria) {
-            // Delegate to listing mixin implementation
             return Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
         },
 

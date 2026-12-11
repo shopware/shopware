@@ -1,5 +1,7 @@
 import template from './sw-bulk-edit-order.html.twig';
 import './sw-bulk-edit-order.scss';
+import { deprecatedComputed } from './deprecated-members';
+import { collectStatusTransitionFailures, toFailedStatusItems } from './status-transition-failures';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -19,6 +21,7 @@ export default {
         // @deprecated tag:v6.9.0 - orderDocumentApiService will be removed.
         'orderDocumentApiService',
         'feature',
+        'customFieldDataProviderService',
     ],
 
     mixins: [Mixin.getByName('notification')],
@@ -36,6 +39,7 @@ export default {
             customFieldSets: [],
             itemsPerRequest: 100,
             processStatus: '',
+            statusTransitionFailures: [],
             order: {},
         };
     },
@@ -47,6 +51,8 @@ export default {
     },
 
     computed: {
+        ...deprecatedComputed,
+
         selectedIds() {
             return Shopware.Store.get('swBulkEdit').selectedIds;
         },
@@ -57,18 +63,6 @@ export default {
 
         orderRepository() {
             return this.repositoryFactory.create('order');
-        },
-
-        customFieldSetRepository() {
-            return this.repositoryFactory.create('custom_field_set');
-        },
-
-        customFieldSetCriteria() {
-            const criteria = new Criteria(1, null);
-
-            criteria.addFilter(Criteria.equals('relations.entityName', 'order'));
-
-            return criteria;
         },
 
         hasChanges() {
@@ -515,33 +509,37 @@ export default {
 
         onSave() {
             this.isLoading = true;
+            this.statusTransitionFailures = [];
 
             const { statusData, syncData } = this.onProcessData();
             const bulkEditOrderHandler = this.bulkEditApiFactory.getHandler('order');
 
             const payloadChunks = chunk(this.selectedIds, this.itemsPerRequest);
-            const requests = [];
+            const statusRequest = statusData.length
+                ? collectStatusTransitionFailures(bulkEditOrderHandler, this.selectedIds, statusData)
+                : Promise.resolve([]);
 
-            payloadChunks.forEach((payload) => {
-                if (statusData.length) {
-                    requests.push(bulkEditOrderHandler.bulkEditStatus(payload, statusData));
-                }
+            return statusRequest
+                .then((statusFailures) => {
+                    this.statusTransitionFailures = toFailedStatusItems(statusFailures, (key) => this.$t(key));
 
-                if (syncData.length) {
-                    requests.push(bulkEditOrderHandler.bulkEdit(payload, syncData));
-                }
-            });
+                    const syncRequests = syncData.length
+                        ? payloadChunks.map((payload) => bulkEditOrderHandler.bulkEdit(payload, syncData))
+                        : [];
 
-            return Promise.all(requests)
-                .then(() => {
-                    this.processStatus = 'success';
+                    return Promise.allSettled(syncRequests);
+                })
+                .then((syncResults) => {
+                    const hasStatusFailures = this.statusTransitionFailures.length > 0;
+                    const hasSyncFailures = syncResults.some((result) => result.status === 'rejected');
+
+                    this.processStatus = hasStatusFailures || hasSyncFailures ? 'fail' : 'success';
                 })
                 .catch(() => {
                     this.processStatus = 'fail';
                 })
                 .finally(() => {
-                    this.isLoading = false;
-                    this.getLatestOrderStatus().finally(() => {
+                    return this.getLatestOrderStatus().finally(() => {
                         this.isLoading = false;
                     });
                 });
@@ -551,10 +549,10 @@ export default {
             const promises = [];
 
             if (this.bulkEditData.orderTransactions.isChanged) {
-                promises.push(this.fetchStatusOptions('orderTransactions.order.id'));
+                promises.push(this.fetchStatusOptions('orderTransactions.orderId'));
             }
             if (this.bulkEditData.orderDeliveries?.isChanged) {
-                promises.push(this.fetchStatusOptions('orderDeliveries.order.id'));
+                promises.push(this.fetchStatusOptions('orderDeliveries.orderId'));
             }
             if (this.bulkEditData.orders.isChanged) {
                 promises.push(this.fetchStatusOptions('orders.id'));
@@ -570,7 +568,7 @@ export default {
         },
 
         loadCustomFieldSets() {
-            return this.customFieldSetRepository.search(this.customFieldSetCriteria).then((res) => {
+            return this.customFieldDataProviderService.getCustomFieldSets('order', false, null).then((res) => {
                 this.customFieldSets = res;
             });
         },

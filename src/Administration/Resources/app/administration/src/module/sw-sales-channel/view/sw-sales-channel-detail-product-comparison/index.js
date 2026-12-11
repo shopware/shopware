@@ -3,6 +3,7 @@
  */
 
 import template from './sw-sales-channel-detail-product-comparison.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-sales-channel-detail-product-comparison.scss';
 
 const { Mixin, Defaults } = Shopware;
@@ -19,6 +20,7 @@ export default {
         'productExportService',
         'entityMappingService',
         'acl',
+        'feature',
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
@@ -57,7 +59,23 @@ export default {
     computed: {
         /** @deprecated tag:v6.8.0 - Will be removed */
         isAgenticCommerce() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-product-comparison.isAgenticCommerce is deprecated. Will be removed.',
+            );
+
             return this.salesChannel?.typeId === Defaults.agenticCommerceTypeId;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
+         *
+         * Reads `isAgenticCommerce` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedIsAgenticCommerce() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
         },
 
         editorConfig() {
@@ -117,9 +135,11 @@ export default {
                 .then((data) => {
                     this.isLoadingValidate = false;
 
+                    // @deprecated tag:v6.8.0 - Remove this branch once validation errors always return HTTP 422.
                     if (data.errors) {
                         this.previewContent = data.content;
                         this.previewErrors = data.errors;
+                        this.isValidateSuccessful = false;
                         return;
                     }
 
@@ -127,13 +147,20 @@ export default {
                     this.isValidateSuccessful = true;
                 })
                 .catch((exception) => {
-                    this.createNotificationError({
-                        message: exception.response.data.errors[0].detail,
-                    });
-                    warn(this._name, exception.message, exception.response);
-
                     this.isLoadingValidate = false;
                     this.isValidateSuccessful = false;
+
+                    const response = exception.response;
+                    if (response?.status === 422) {
+                        this.previewContent = response.data.content;
+                        this.previewErrors = response.data.errors;
+                        return;
+                    }
+
+                    this.createNotificationError({
+                        message: response?.data?.errors?.[0]?.detail ?? exception.message,
+                    });
+                    warn(this._name, exception.message, response);
                 });
         },
 

@@ -56,6 +56,7 @@ async function createWrapper(
         missingRequiredFieldsLength: 0,
         systemRequiredFields: {},
         featureActive: false,
+        renderLegacyTabContent: false,
     },
 ) {
     return mount(
@@ -67,7 +68,11 @@ async function createWrapper(
             global: {
                 stubs: {
                     'sw-select-base': true,
-                    'sw-tabs': true,
+                    'sw-tabs': params.renderLegacyTabContent
+                        ? {
+                              template: '<div class="sw-tabs"><slot name="content" active="general"></slot></div>',
+                          }
+                        : true,
                     'sw-tabs-item': true,
                     'mt-tabs': {
                         name: 'mt-tabs',
@@ -173,7 +178,7 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-modal
 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
         await tabs.vm.$emit('new-item-active', 'mappings');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('mappings');
         expect(wrapper.find('sw-import-export-edit-profile-general-stub').exists()).toBe(false);
@@ -206,6 +211,38 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-modal
                 name: 'mappings',
             },
         ]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4742
+     */
+    it.each([
+        ['meteor tabs', { featureActive: true }],
+        ['legacy tabs', { renderLegacyTabContent: true }],
+    ])('should not render the import settings for export profiles using %s', async (_name, params) => {
+        const wrapper = await createWrapper(
+            {
+                ...defaultProps,
+                profile: {
+                    ...mockProfile,
+                    type: 'export',
+                },
+            },
+            params,
+        );
+
+        expect(wrapper.find('sw-import-export-edit-profile-general-stub').exists()).toBe(true);
+        expect(wrapper.find('sw-import-export-edit-profile-import-settings-stub').exists()).toBe(false);
+    });
+
+    it.each([
+        ['meteor tabs', { featureActive: true }],
+        ['legacy tabs', { renderLegacyTabContent: true }],
+    ])('should render the import settings for import profiles using %s', async (_name, params) => {
+        const wrapper = await createWrapper(defaultProps, params);
+
+        expect(wrapper.find('sw-import-export-edit-profile-import-settings-stub').exists()).toBe(true);
     });
 
     it('should save profile successful', async () => {
@@ -307,6 +344,11 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-modal
         expect(wrapper.vm.profile.config.updateEntities).toBeTruthy();
     });
 
+    /**
+     * A database field mapped twice was silently dropped from the export.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15680
+     */
     it('should open violations modal if duplicate is found and clear if modal is closed', async () => {
         const modalSelector = { name: 'sw-modal__wrapped' };
 

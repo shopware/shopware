@@ -56,7 +56,7 @@ class UnusedMediaSubscriberTest extends TestCase
         ];
 
         $themeRepository = StaticEntityRepository::of(ThemeCollection::class, [
-            static function (Criteria $criteria, Context $context) use ($themeId1, $themeId2) {
+            static function (Criteria $criteria, Context $context) use ($themeId1, $themeId2): IdSearchResult {
                 return new IdSearchResult(2, [
                     $themeId1 => ['primaryKey' => $themeId1, 'data' => []],
                     $themeId2 => ['primaryKey' => $themeId2, 'data' => []],
@@ -82,10 +82,25 @@ class UnusedMediaSubscriberTest extends TestCase
         static::assertSame([$mediaId4, $mediaId5], $event->getUnusedIds());
     }
 
+    public function testNothingIsQueriedWhenTheBatchIsEmpty(): void
+    {
+        $themeRepository = StaticEntityRepository::of(ThemeCollection::class, []);
+
+        $themeService = $this->createMock(ThemeService::class);
+        $themeService->expects($this->never())->method('getPlainThemeConfiguration');
+        $themeService->expects($this->never())->method('getThemeConfiguration');
+
+        $event = new UnusedMediaSearchEvent([], Context::createDefaultContext());
+
+        (new UnusedMediaSubscriber($themeRepository, $themeService))->removeUsedMedia($event);
+
+        static::assertSame([], $event->getUnusedIds());
+    }
+
     public function testNoMediaRemovedWhenNoThemesExist(): void
     {
         $themeRepository = StaticEntityRepository::of(ThemeCollection::class, [
-            static function (Criteria $criteria, Context $context) {
+            static function (Criteria $criteria, Context $context): IdSearchResult {
                 return new IdSearchResult(0, [], $criteria, $context);
             },
         ]);
@@ -108,7 +123,7 @@ class UnusedMediaSubscriberTest extends TestCase
         $themeId = Uuid::randomHex();
 
         $themeRepository = StaticEntityRepository::of(ThemeCollection::class, [
-            static function (Criteria $criteria, Context $context) use ($themeId) {
+            static function (Criteria $criteria, Context $context) use ($themeId): IdSearchResult {
                 return new IdSearchResult(1, [
                     $themeId => ['primaryKey' => $themeId, 'data' => []],
                 ], $criteria, $context);

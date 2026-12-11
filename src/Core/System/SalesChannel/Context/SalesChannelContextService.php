@@ -3,6 +3,7 @@
 namespace Shopware\Core\System\SalesChannel\Context;
 
 use Shopware\Core\Checkout\Cart\AbstractCartPersister;
+use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartCalculator;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Framework\Context;
@@ -51,6 +52,11 @@ class SalesChannelContextService implements SalesChannelContextServiceInterface
     final public const IMITATING_USER_ID = 'imitatingUserId';
 
     /**
+     * Holds the shipping and billing address of a visitor without a customer, see `ProspectiveCustomer`
+     */
+    final public const PROSPECTIVE_CUSTOMER = 'prospectiveCustomer';
+
+    /**
      * @internal do not rely on this externally, use the rules from the context instead
      */
     final public const RULE_IDS = 'sw-rule-ids';
@@ -59,6 +65,16 @@ class SalesChannelContextService implements SalesChannelContextServiceInterface
      * @internal do not rely on this externally, use the rules from the context instead
      */
     final public const AREA_RULE_IDS = 'sw-rule-area-ids';
+
+    /**
+     * @internal only used to assemble the context of an existing order from its own billing address.
+     */
+    final public const BILLING_ADDRESS = 'sw-billing-address';
+
+    /**
+     * @internal only used to assemble the context of an existing order from its own shipping address.
+     */
+    final public const SHIPPING_ADDRESS = 'sw-shipping-address';
 
     /**
      * @internal
@@ -142,7 +158,7 @@ class SalesChannelContextService implements SalesChannelContextServiceInterface
                 // @deprecated tag:v6.8.0 - Permission will always be true
                 $cart = $context->withPermissions(
                     [AbstractCartPersister::PERSIST_CART_ERROR_PERMISSION => Feature::isActive('DEFERRED_CART_ERRORS')],
-                    fn (SalesChannelContext $context) => $this->cartCalculator->calculateByToken($token, $context),
+                    fn (SalesChannelContext $context): Cart => $this->cartCalculator->calculateByToken($token, $context),
                 );
 
                 $this->cartService->setCart($cart);

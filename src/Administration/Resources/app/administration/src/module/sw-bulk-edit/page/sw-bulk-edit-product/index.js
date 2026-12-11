@@ -16,7 +16,12 @@ const { convert } = Shopware.Utils.unitConversion;
 export default {
     template,
 
-    inject: ['feature', 'bulkEditApiFactory', 'repositoryFactory'],
+    inject: [
+        'feature',
+        'bulkEditApiFactory',
+        'repositoryFactory',
+        'customFieldDataProviderService',
+    ],
 
     data() {
         return {
@@ -78,7 +83,26 @@ export default {
             return Shopware.Store.get('swBulkEdit').selectedIds;
         },
 
+        /** @private */
+        currentLocale() {
+            return Shopware.Store.get('session').currentLocale;
+        },
+
+        /** @private */
+        taxRateFormatter() {
+            return new Intl.NumberFormat(this.currentLocale, {
+                style: 'percent',
+                maximumFractionDigits: 3,
+            });
+        },
+
+        // @deprecated tag:v6.8.0 - Use customFieldDataProviderService instead.
         customFieldSetRepository() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-bulk-edit-product.customFieldSetRepository is deprecated. Use customFieldDataProviderService instead.',
+            );
+
             return this.repositoryFactory.create('custom_field_set');
         },
 
@@ -98,7 +122,13 @@ export default {
             return Object.values(this.bulkEditProduct).some((field) => field.isChanged) || this.bulkEditSelected.length > 0;
         },
 
+        // @deprecated tag:v6.8.0 - Use customFieldDataProviderService instead.
         customFieldSetCriteria() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-bulk-edit-product.customFieldSetCriteria is deprecated. Use customFieldDataProviderService instead.',
+            );
+
             const criteria = new Criteria(1, null);
 
             criteria.addFilter(Criteria.equals('relations.entityName', 'product'));
@@ -171,9 +201,6 @@ export default {
                 restrictedFields = [
                     'isCloseout',
                     'restockTime',
-                    'maxPurchase',
-                    'purchaseSteps',
-                    'minPurchase',
                     'shippingFree',
                 ];
             }
@@ -242,6 +269,8 @@ export default {
                         entity: 'tax',
                         changeLabel: this.$t('sw-bulk-edit.product.prices.taxRate.changeLabel'),
                         placeholder: this.$t('sw-bulk-edit.product.prices.taxRate.placeholderTax'),
+                        // @deprecated tag:v6.8.0 - Remove the condition; the label always contains the tax rate.
+                        labelCallback: this.feature.isActive('V6_8_0_0') ? this.getTaxLabel : undefined,
                         disabled: this.bulkEditProduct?.taxId?.isInherited,
                     },
                 },
@@ -256,20 +285,6 @@ export default {
                             ? this.$t('sw-bulk-edit.product.prices.price.label')
                             : this.$t('sw-bulk-edit.product.prices.price.changeLabel'),
                         placeholder: this.$t('sw-bulk-edit.product.prices.price.placeholderPrice'),
-                        disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
-                    },
-                },
-                {
-                    name: 'purchasePrices',
-                    config: {
-                        componentName: 'sw-price-field',
-                        price: this.product?.purchasePrices,
-                        taxRate: this.taxRate,
-                        currency: this.currency,
-                        changeLabel: this.isChild
-                            ? this.$t('sw-bulk-edit.product.prices.purchasePrices.label')
-                            : this.$t('sw-bulk-edit.product.prices.purchasePrices.changeLabel'),
-                        placeholder: this.$t('sw-bulk-edit.product.prices.purchasePrices.placeholderPurchasePrices'),
                         disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
                     },
                 },
@@ -302,6 +317,22 @@ export default {
                     },
                 },
             ];
+
+            // @deprecated tag:v6.8.0 - Remove the condition; the purchase price is always the last price field.
+            fields.splice(this.feature.isActive('V6_8_0_0') ? fields.length : 2, 0, {
+                name: 'purchasePrices',
+                config: {
+                    componentName: 'sw-price-field',
+                    price: this.product?.purchasePrices,
+                    taxRate: this.taxRate,
+                    currency: this.currency,
+                    changeLabel: this.isChild
+                        ? this.$t('sw-bulk-edit.product.prices.purchasePrices.label')
+                        : this.$t('sw-bulk-edit.product.prices.purchasePrices.changeLabel'),
+                    placeholder: this.$t('sw-bulk-edit.product.prices.purchasePrices.placeholderPurchasePrices'),
+                    disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
+                },
+            });
 
             if (this.isChild) {
                 const isPriceInherited = {
@@ -574,6 +605,62 @@ export default {
                         dateType: 'datetime-local',
                         changeLabel: this.$t('sw-bulk-edit.product.labelling.releaseDate.changeLabel'),
                         disabled: this.bulkEditProduct?.releaseDate?.isInherited,
+                    },
+                },
+            ];
+        },
+
+        guaranteeFormFields() {
+            return [
+                {
+                    name: 'guaranteeMonths',
+                    type: 'int',
+                    canInherit: this.isChild,
+                    config: {
+                        componentName: 'mt-number-field',
+                        numberType: 'int',
+                        min: 30,
+                        max: 600,
+                        step: 6,
+                        allowEmpty: true,
+                        changeLabel: this.$t('sw-bulk-edit.product.guarantee.guaranteeMonths.changeLabel'),
+                        helpText: this.$t('sw-bulk-edit.product.guarantee.guaranteeMonths.helpText'),
+                        placeholder: this.$t('sw-bulk-edit.product.guarantee.guaranteeMonths.placeholder'),
+                        disabled: this.bulkEditProduct?.guaranteeMonths?.isInherited,
+                    },
+                },
+                {
+                    name: 'guaranteeConfirmed',
+                    type: 'bool',
+                    canInherit: this.isChild,
+                    config: {
+                        type: 'switch',
+                        label: this.$t('sw-bulk-edit.product.guarantee.guaranteeConfirmed.label'),
+                        helpText: this.$t('sw-bulk-edit.product.guarantee.guaranteeConfirmed.helpText'),
+                        changeLabel: this.$t('sw-bulk-edit.product.guarantee.guaranteeConfirmed.changeLabel'),
+                        disabled: this.bulkEditProduct?.guaranteeConfirmed?.isInherited,
+                    },
+                },
+                {
+                    name: 'guaranteeTermsMediaId',
+                    canInherit: this.isChild,
+                    config: {
+                        componentName: 'sw-media-field',
+                        fileAccept: 'application/pdf',
+                        defaultFolder: 'product',
+                        changeLabel: this.$t('sw-bulk-edit.product.guarantee.guaranteeTermsMedia.changeLabel'),
+                        disabled: this.bulkEditProduct?.guaranteeTermsMediaId?.isInherited,
+                    },
+                },
+                {
+                    name: 'guaranteeTermsUrl',
+                    type: 'text',
+                    canInherit: this.isChild,
+                    config: {
+                        componentName: 'mt-text-field',
+                        changeLabel: this.$t('sw-bulk-edit.product.guarantee.guaranteeTermsUrl.changeLabel'),
+                        placeholder: 'https://',
+                        disabled: this.bulkEditProduct?.guaranteeTermsUrl?.isInherited,
                     },
                 },
             ];
@@ -1032,6 +1119,7 @@ export default {
                 this.assignmentFormFields,
                 this.mediaFormFields,
                 this.labellingFormFields,
+                this.guaranteeFormFields,
                 this.seoFormFields,
                 this.measuresPackagingFields,
                 this.sellingPackagingFields,
@@ -1057,7 +1145,7 @@ export default {
         },
 
         loadCustomFieldSets() {
-            return this.customFieldSetRepository.search(this.customFieldSetCriteria).then((res) => {
+            return this.customFieldDataProviderService.getCustomFieldSets('product', false, null).then((res) => {
                 this.customFieldSets = res;
             });
         },
@@ -1067,6 +1155,17 @@ export default {
                 this.taxRate = this.isChild ? this.parentProduct?.tax : taxes[0];
                 Shopware.Store.get('swProductDetail').setTaxes(taxes);
             });
+        },
+
+        getTaxLabel(tax) {
+            if (!tax) {
+                return '';
+            }
+
+            const translationKey = `global.tax-rates.${tax.name}`;
+            const label = this.$te(translationKey) ? this.$t(translationKey) : tax.name;
+
+            return `${label} (${this.taxRateFormatter.format(tax.taxRate / 100)})`;
         },
 
         productTaxRate() {

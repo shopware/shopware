@@ -97,7 +97,7 @@ class DeleteNotUsedMediaCommand extends Command
             public function start(UnusedMediaSearchStartEvent $event): void
             {
                 $this->totalMediaDeletionCandidates = $event->totalMediaDeletionCandidates;
-                $this->io->note(\sprintf('Out of a total of %d media items there are %d candidates for removal', $event->totalMedia, $event->totalMediaDeletionCandidates));
+                $this->io->note(\sprintf('Out of a total of %d media items, %d will be scanned for removal', $event->totalMedia, $event->totalMediaDeletionCandidates));
                 $this->progressBar = $this->io->createProgressBar($event->totalMediaDeletionCandidates);
                 $this->progressBar->setFormat('debug');
                 $this->progressBar->start();
@@ -153,7 +153,7 @@ class DeleteNotUsedMediaCommand extends Command
             $input->getOption('folder-entity'),
         );
 
-        $output->write(implode(',', array_map(static fn ($col) => \sprintf('"%s"', $col), ['Filename', 'Title', 'Uploaded At', 'File Size'])));
+        $output->write(implode(',', array_map(static fn (string $col) => \sprintf('"%s"', $col), ['Filename', 'Title', 'Uploaded At', 'File Size'])));
         foreach ($mediaBatches as $mediaBatch) {
             foreach ($mediaBatch as $media) {
                 $row = [
@@ -265,7 +265,7 @@ class DeleteNotUsedMediaCommand extends Command
 
         // last remaining batch
         if ($batch !== []) {
-            return $callback($i++, $batch);
+            return $callback($i, $batch);
         }
 
         return true;

@@ -13,8 +13,9 @@ use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
 use Shopware\Core\Framework\App\Privileges\Privileges;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Notification\NotificationService;
-use Shopware\Core\Framework\Store\Services\AbstractExtensionDataProvider;
+use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
 use Shopware\Core\Service\AllServiceInstaller;
 use Shopware\Core\Service\Api\PermissionController;
 use Shopware\Core\Service\Api\ServiceController;
@@ -160,6 +161,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('scheduled_task.repository'),
             service('logger'),
             service(LifecycleManager::class),
+            service(FirstRunWizardService::class),
         ])
         ->tag('messenger.message_handler');
 
@@ -181,13 +183,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(TemporaryDirectoryFactory::class),
             service(AppExtractor::class),
             service(Filesystem::class),
+            service('logger'),
         ])
         ->tag('app.source_resolver', ['priority' => 100]);
 
     $services->set(ExtensionCompatibilitiesResolvedSubscriber::class)
         ->args([
             service(Client::class),
-            service(AbstractExtensionDataProvider::class),
+            service(ServiceLifecycle::class),
+            service(LifecycleManager::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -200,6 +204,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(SystemUpdateSubscriber::class)
         ->args([
             service(LifecycleManager::class),
+            service(AllServiceInstaller::class),
             service('logger'),
         ])
         ->tag('kernel.event_subscriber');
@@ -259,11 +264,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             env('ENABLE_SERVICES'),
             param('kernel.environment'),
             service(SystemConfigService::class),
-            service(ServiceStorage::class),
             service(ServiceLifecycle::class),
             service(AllServiceInstaller::class),
             service(PermissionsService::class),
-            service(Client::class),
         ]);
 
     $services->set(ServiceLifecycleSubscriber::class)
@@ -286,7 +289,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(ServiceWriteProtectionSubscriber::class)
         ->args([
-            service(Connection::class),
+            service(WriteOutcome::class),
         ])
         ->tag('kernel.event_subscriber');
 

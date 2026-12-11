@@ -128,9 +128,7 @@ class LineItemTransformer
                     continue;
                 }
 
-                // @codeCoverageIgnoreStart - This is covered randomly
                 $index[$lineItem->getParentId()] = self::createLineItem($parentItem);
-                // @codeCoverageIgnoreEnd
             }
 
             $index[$lineItem->getParentId()]->addChild($currentLineItem);

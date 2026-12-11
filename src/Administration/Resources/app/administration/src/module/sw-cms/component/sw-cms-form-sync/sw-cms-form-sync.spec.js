@@ -94,7 +94,7 @@ describe('src/module/sw-cms/component/sw-cms-form-sync', () => {
         wrapper.vm.createWatcher = jest.fn();
 
         set(wrapper.vm.element.config, 'content.value', 'updated content');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.contentEntity).toBeNull();
         expect(wrapper.vm.createWatcher).toHaveBeenCalledTimes(0);
@@ -108,7 +108,7 @@ describe('src/module/sw-cms/component/sw-cms-form-sync', () => {
         const wrapper = await createWrapper();
 
         set(wrapper.vm.element.config, 'content.value', 'updated content');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(contentEntity.slotConfig[defaultElementId]).toBeDefined();
         expect(contentEntity.slotConfig[defaultElementId].content).toStrictEqual({
@@ -128,7 +128,7 @@ describe('src/module/sw-cms/component/sw-cms-form-sync', () => {
             value: 'new content',
             source: 'static',
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(contentEntity.slotConfig[wrapper.vm.element.id].content).toStrictEqual({
             value: 'new content',
@@ -136,6 +136,11 @@ describe('src/module/sw-cms/component/sw-cms-form-sync', () => {
         });
     });
 
+    /**
+     * Clearing an array CMS field on a category layout was not saved.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18483
+     */
     it('should sync clearing an array field to an empty override', async () => {
         const contentEntity = {
             slotConfig: {
@@ -186,7 +191,7 @@ describe('src/module/sw-cms/component/sw-cms-form-sync', () => {
         const wrapper = await createWrapper();
 
         set(wrapper.vm.element.config, 'content.value', 'new value');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(contentEntity.slotConfig).toBeDefined();
         expect(contentEntity.slotConfig[defaultElementId].content.value).toBe('new value');
@@ -222,6 +227,11 @@ describe('src/module/sw-cms/component/sw-cms-form-sync', () => {
         expect(contentEntity.slotConfig[defaultElementId]).toBeUndefined();
     });
 
+    /**
+     * Field changes for languages without a slot translation were discarded on save.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/19735
+     */
     it('should sync a field change for a language without its own slot translation', async () => {
         const contentEntity = {
             slotConfig: {},
@@ -246,7 +256,7 @@ describe('src/module/sw-cms/component/sw-cms-form-sync', () => {
         });
 
         set(wrapper.vm.element.config, 'content.value', 'child content');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // The base config is the diff reference of the field watcher, so editing must not touch it.
         expect(wrapper.vm.element.translated.config.content.value).toBe('base content');

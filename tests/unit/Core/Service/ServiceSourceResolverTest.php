@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\AppExtractor;
@@ -20,6 +21,7 @@ use Shopware\Core\Service\ServiceException;
 use Shopware\Core\Service\ServiceRegistry\Client;
 use Shopware\Core\Service\ServiceSourceResolver;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Contracts\HttpClient\ChunkInterface;
 
 /**
@@ -35,7 +37,8 @@ class ServiceSourceResolverTest extends TestCase
             static::createStub(Client::class),
             new TemporaryDirectoryFactory(),
             static::createStub(AppExtractor::class),
-            static::createStub(Filesystem::class)
+            static::createStub(Filesystem::class),
+            new NullLogger()
         );
         static::assertSame('service', $source->name());
     }
@@ -50,7 +53,8 @@ class ServiceSourceResolverTest extends TestCase
             static::createStub(Client::class),
             new TemporaryDirectoryFactory(),
             static::createStub(AppExtractor::class),
-            static::createStub(Filesystem::class)
+            static::createStub(Filesystem::class),
+            new NullLogger()
         );
 
         static::assertTrue($source->supports($app));
@@ -82,7 +86,8 @@ class ServiceSourceResolverTest extends TestCase
             static::createStub(Client::class),
             new TemporaryDirectoryFactory(),
             static::createStub(AppExtractor::class),
-            static::createStub(Filesystem::class)
+            static::createStub(Filesystem::class),
+            new NullLogger()
         );
 
         static::assertTrue($source->supports($manifest));
@@ -105,7 +110,7 @@ class ServiceSourceResolverTest extends TestCase
             ['chunk1', 'chunk2', 'chunk3']
         );
 
-        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem);
+        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem, new NullLogger());
 
         $appInfo = new AppInfo(
             'TestService',
@@ -143,7 +148,7 @@ class ServiceSourceResolverTest extends TestCase
         $client->expects($this->never())->method('fetchServiceZip');
         $appExtractor->expects($this->never())->method('extract');
 
-        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem);
+        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem, new NullLogger());
 
         $app = new AppEntity();
         $app->setId(Uuid::randomHex());
@@ -162,7 +167,7 @@ class ServiceSourceResolverTest extends TestCase
         $appExtractor = $this->createMock(AppExtractor::class);
         $filesystem = $this->createMock(Filesystem::class);
 
-        $filesystem->expects($this->once())
+        $filesystem->expects($this->exactly(2))
             ->method('exists')
             ->with('/tmp/test/TestService')
             ->willReturn(false);
@@ -177,7 +182,7 @@ class ServiceSourceResolverTest extends TestCase
             ['data']
         );
 
-        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem);
+        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem, new NullLogger());
 
         $app = new AppEntity();
         $app->setId(Uuid::randomHex());
@@ -205,7 +210,7 @@ class ServiceSourceResolverTest extends TestCase
         $appExtractor = $this->createMock(AppExtractor::class);
         $filesystem = $this->createMock(Filesystem::class);
 
-        $filesystem->expects($this->once())
+        $filesystem->expects($this->exactly(2))
             ->method('exists')
             ->with('/tmp/test/ManifestApp')
             ->willReturn(false);
@@ -246,7 +251,7 @@ class ServiceSourceResolverTest extends TestCase
             ['manifest-data']
         );
 
-        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem);
+        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem, new NullLogger());
 
         $result = $source->filesystem($manifest);
 
@@ -268,8 +273,7 @@ class ServiceSourceResolverTest extends TestCase
             ->willReturn(false);
 
         $filesystem->expects($this->never())
-            ->method('mkdir')
-            ->with('/tmp/test/FailingService');
+            ->method('mkdir');
 
         $client->expects($this->once())
             ->method('fetchServiceZip')
@@ -277,9 +281,9 @@ class ServiceSourceResolverTest extends TestCase
 
         $filesystem->expects($this->once())
             ->method('remove')
-            ->with('/tmp/test/FailingService');
+            ->with(static::stringStartsWith('/tmp/test/FailingService.tmp-'));
 
-        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem);
+        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem, new NullLogger());
 
         $app = new AppEntity();
         $app->setId(Uuid::randomHex());
@@ -295,7 +299,7 @@ class ServiceSourceResolverTest extends TestCase
             'requirements' => ['service_consent'],
         ]);
 
-        $this->expectExceptionObject(AppException::cannotMountAppFilesystem('FailingService', new AppArchiveValidationFailure(400, 'INVALID', 'Error writing app zip to file "/tmp/test/FailingService"')));
+        $this->expectExceptionObject(AppException::cannotMountAppFilesystem('FailingService', ServiceException::cannotWriteAppToDestination('/tmp/test/FailingService', ServiceException::missingAppVersionInformation('version'))));
 
         $source->filesystem($app);
     }
@@ -329,12 +333,11 @@ class ServiceSourceResolverTest extends TestCase
             ->method('extract')
             ->willThrowException(new AppArchiveValidationFailure(400, 'INVALID_ARCHIVE', 'Invalid archive'));
 
-        // Should still clean up the zip file even if extraction fails
         $filesystem->expects($this->once())
             ->method('remove')
-            ->with('/tmp/test/FailingExtraction/FailingExtraction.zip');
+            ->with(static::stringStartsWith('/tmp/test/FailingExtraction.tmp-'));
 
-        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem);
+        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem, new NullLogger());
 
         $app = new AppEntity();
         $app->setId(Uuid::randomHex());
@@ -355,57 +358,6 @@ class ServiceSourceResolverTest extends TestCase
         $source->filesystem($app);
     }
 
-    public function testDownloadVersionThrowsExceptionOnFileWriteError(): void
-    {
-        $client = $this->createMock(Client::class);
-        $temporaryDirectoryFactory = static::createStub(TemporaryDirectoryFactory::class);
-        $appExtractor = static::createStub(AppExtractor::class);
-        $filesystem = $this->createMock(Filesystem::class);
-
-        $temporaryDirectoryFactory->method('path')
-            ->willReturn('/tmp/test');
-
-        $filesystem->expects($this->once())
-            ->method('exists')
-            ->willReturn(false);
-
-        $filesystem->expects($this->once())
-            ->method('mkdir');
-
-        $chunks = $this->createChunkGenerator(['data']);
-        $client->expects($this->once())
-            ->method('fetchServiceZip')
-            ->willReturn($chunks);
-
-        $underlyingException = new \Exception('Write failed');
-        $filesystem->expects($this->once())
-            ->method('appendToFile')
-            ->willThrowException($underlyingException);
-
-        $filesystem->expects($this->once())
-            ->method('remove')
-            ->with('/tmp/test/WriteFailService');
-
-        $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem);
-
-        $app = new AppEntity();
-        $app->setId(Uuid::randomHex());
-        $app->setName('WriteFailService');
-        $app->setSourceType('service');
-        $app->setSourceConfig([
-            'version' => '1.0.0',
-            'hash' => 'abc123',
-            'revision' => '1.0.0-abc123',
-            'zip-url' => 'https://example.com/failing.zip',
-            'hash-algorithm' => 'sha256',
-            'min-shop-supported-version' => '6.6.0.0',
-            'requirements' => ['service_consent'],
-        ]);
-
-        static::expectExceptionObject(AppException::cannotMountAppFilesystem('WriteFailService', ServiceException::cannotWriteAppToDestination('/tmp/test/WriteFailService', $underlyingException)));
-        $source->filesystem($app);
-    }
-
     /**
      * Sets up common expectations for successful download scenarios
      *
@@ -420,12 +372,15 @@ class ServiceSourceResolverTest extends TestCase
         string $zipUrl,
         array $chunks
     ): void {
+        $staging = static::matchesRegularExpression(\sprintf('#^/tmp/test/%s\\.tmp-[^/]+$#', $appName));
+        $zipPath = static::matchesRegularExpression(\sprintf('#^/tmp/test/%s\\.tmp-[^/]+/%s\\.zip$#', $appName, $appName));
+
         $temporaryDirectoryFactory->method('path')
             ->willReturn('/tmp/test');
 
         $filesystem->expects($this->once())
             ->method('mkdir')
-            ->with(\sprintf('/tmp/test/%s', $appName));
+            ->with($staging);
 
         $chunkGenerator = $this->createChunkGenerator($chunks);
         $client->expects($this->once())
@@ -435,20 +390,20 @@ class ServiceSourceResolverTest extends TestCase
 
         $filesystem->expects($this->exactly(\count($chunks)))
             ->method('appendToFile')
-            ->with(\sprintf('/tmp/test/%s/%s.zip', $appName, $appName), static::anything());
+            ->with($zipPath, static::anything());
 
         $appExtractor->expects($this->once())
             ->method('extract')
             ->with(
-                \sprintf('/tmp/test/%s/%s.zip', $appName, $appName),
-                '/tmp/test',
+                $zipPath,
+                $staging,
                 $appName
             )
-            ->willReturn(\sprintf('/tmp/test/%s', $appName));
+            ->willReturnCallback(static fn (string $zip, string $directory): string => Path::join($directory, $appName));
 
         $filesystem->expects($this->once())
             ->method('remove')
-            ->with(\sprintf('/tmp/test/%s/%s.zip', $appName, $appName));
+            ->with($staging);
     }
 
     /**

@@ -4,6 +4,8 @@
 import { mount } from '@vue/test-utils';
 import 'src/module/sw-cms/mixin/sw-cms-element.mixin';
 
+const { CMS } = Shopware.Constants;
+
 const productMock = {
     name: 'Awesome Product',
     description: 'This product is awesome',
@@ -50,7 +52,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/component', () 
             state() {
                 return {
                     currentPage: {
-                        type: 'landingpage',
+                        type: CMS.PAGE_TYPES.LANDING,
                     },
                     currentMappingEntity: null,
                     currentDemoEntity: productMock,
@@ -71,18 +73,23 @@ describe('src/module/sw-cms/elements/product-description-reviews/component', () 
     it('should display skeleton when page type is product page and no product is selected', async () => {
         const wrapper = await createWrapper();
 
-        Shopware.Store.get('cmsPage').currentPage.type = 'product_detail';
+        Shopware.Store.get('cmsPage').currentPage.type = CMS.PAGE_TYPES.PRODUCT_DETAIL;
         await flushPromises();
 
         expect(wrapper.find('.sw-cms-el-product-description-reviews__placeholder').exists()).toBeTruthy();
     });
 
+    /**
+     * Opening a product layout marked it as changed and triggered the unsaved changes modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8552
+     */
     it('should not change the persisted lock state on product detail pages', async () => {
         const element = {
             config: {},
             data: {},
         };
-        Shopware.Store.get('cmsPage').currentPage.type = 'product_detail';
+        Shopware.Store.get('cmsPage').currentPage.type = CMS.PAGE_TYPES.PRODUCT_DETAIL;
 
         await createWrapper({ element });
 
@@ -110,7 +117,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/component', () 
         const wrapper = await createWrapper();
 
         const cmsPageState = Shopware.Store.get('cmsPage');
-        cmsPageState.currentPage.type = 'product_detail';
+        cmsPageState.currentPage.type = CMS.PAGE_TYPES.PRODUCT_DETAIL;
         cmsPageState.currentMappingEntity = 'product';
         cmsPageState.currentDemoEntity = productMock;
 
@@ -125,7 +132,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/component', () 
         await wrapper.setData({
             cmsPageState: {
                 currentPage: {
-                    type: 'landingpage',
+                    type: CMS.PAGE_TYPES.LANDING,
                 },
                 currentMappingEntity: null,
                 currentDemoEntity: productMock,
@@ -133,5 +140,13 @@ describe('src/module/sw-cms/elements/product-description-reviews/component', () 
         });
 
         expect(wrapper.find('.sw-cms-el-product-description-reviews__detail-title').text()).toBe('Product information');
+    });
+
+    it('should show the documents tab', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-cms-el-product-description-reviews__documents-tab').text()).toBe(
+            'sw-cms.elements.productDescriptionReviews.preview.label.documents',
+        );
     });
 });

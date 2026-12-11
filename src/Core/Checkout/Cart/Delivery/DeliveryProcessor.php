@@ -43,7 +43,8 @@ class DeliveryProcessor implements CartProcessorInterface, CartDataCollectorInte
     public function __construct(
         protected DeliveryBuilder $builder,
         protected DeliveryCalculator $deliveryCalculator,
-        protected EntityRepository $shippingMethodRepository
+        protected EntityRepository $shippingMethodRepository,
+        protected DeliveryRuleMatcher $ruleMatcher
     ) {
     }
 
@@ -100,7 +101,7 @@ class DeliveryProcessor implements CartProcessorInterface, CartDataCollectorInte
     {
         Profiler::trace('cart::delivery::process', function () use ($data, $original, $toCalculate, $context, $behavior): void {
             if ($behavior->hasPermission(self::SKIP_DELIVERY_PRICE_RECALCULATION)) {
-                $deliveries = $original->getDeliveries()->filter(static function (Delivery $delivery) {
+                $deliveries = $original->getDeliveries()->filter(static function (Delivery $delivery): bool {
                     return $delivery->getShippingCosts()->getTotalPrice() >= 0;
                 });
 
@@ -137,6 +138,10 @@ class DeliveryProcessor implements CartProcessorInterface, CartDataCollectorInte
 
             if ($manualShippingCosts instanceof CalculatedPrice) {
                 $deliveries->first()?->setShippingCosts($manualShippingCosts);
+            }
+
+            if (Feature::isActive('v6.8.0.0')) {
+                $this->ruleMatcher->match($data, $original, $deliveries, $context);
             }
 
             $this->deliveryCalculator->calculate($data, $toCalculate, $deliveries, $context);

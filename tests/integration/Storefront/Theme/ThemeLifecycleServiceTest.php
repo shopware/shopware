@@ -28,8 +28,11 @@ use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleCollection;
 use Shopware\Core\System\Locale\LocaleEntity;
+use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Theme\Aggregate\ThemeTranslationCollection;
 use Shopware\Storefront\Theme\Aggregate\ThemeTranslationEntity;
+use Shopware\Storefront\Theme\DatabaseSalesChannelThemeLoader;
+use Shopware\Storefront\Theme\Snippet\ThemeSnippetFileWriter;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationCollection;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationFactory;
@@ -180,6 +183,40 @@ class ThemeLifecycleServiceTest extends TestCase
             $this->getTheme($parentBundle)->getId(),
             $this->getTheme($bundle)->getParentThemeId()
         );
+    }
+
+    public function testThemeConfigInheritanceWithoutConfigFieldsKeepsEveryParent(): void
+    {
+        $grandParentBundle = $this->getThemeConfigWithLabels();
+        $this->themeLifecycleService->refreshTheme($grandParentBundle, $this->context);
+
+        $parentBundle = $this->getThemeConfig();
+        $this->themeLifecycleService->refreshTheme($parentBundle, $this->context);
+
+        $configInheritance = [
+            '@Storefront',
+            '@' . $grandParentBundle->getTechnicalName(),
+            '@' . $parentBundle->getTechnicalName(),
+        ];
+        $bundle = $this->getSimpleThemeConfig();
+        $bundle->setConfigInheritance($configInheritance);
+        $bundle->setThemeConfig(['configInheritance' => $configInheritance]);
+        $this->themeLifecycleService->refreshTheme($bundle, $this->context);
+
+        $themeEntity = $this->getTheme($bundle);
+
+        $this->connection->executeStatement(
+            'REPLACE INTO theme_sales_channel (theme_id, sales_channel_id) VALUES (:themeId, :salesChannelId)',
+            [
+                'themeId' => Uuid::fromHexToBytes($themeEntity->getId()),
+                'salesChannelId' => Uuid::fromHexToBytes(TestDefaults::SALES_CHANNEL),
+            ]
+        );
+
+        $themeLoader = static::getContainer()->get(DatabaseSalesChannelThemeLoader::class);
+        $themeLoader->reset();
+
+        static::assertContains($grandParentBundle->getTechnicalName(), $themeLoader->load(TestDefaults::SALES_CHANNEL));
     }
 
     public function testThemeRefreshWithParentTheme(): void
@@ -344,6 +381,8 @@ class ThemeLifecycleServiceTest extends TestCase
 
     public function testItSkipsTranslationsIfLanguageIsNotAvailable(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $bundle = $this->getThemeConfigWithLabels();
         $this->deleteLanguageForLocale('de-DE');
 
@@ -362,6 +401,8 @@ class ThemeLifecycleServiceTest extends TestCase
 
     public function testItUsesEnglishTranslationsAsFallbackIfDefaultLanguageIsNotProvided(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $bundle = $this->getThemeConfigWithLabels();
         $this->changeDefaultLanguageLocale('de-DE-1');
 
@@ -467,6 +508,54 @@ class ThemeLifecycleServiceTest extends TestCase
         static::assertFalse($this->hasTheme($bundle));
         static::assertCount(0, $this->mediaRepository->searchIds(new Criteria($ids), Context::createDefaultContext())->getIds());
         static::assertCount(0, $this->themeRepository->search(new Criteria([$childId, $themeEntity->getId()]), $this->context)->getEntities());
+    }
+
+    public function testItKeepsMediaThatAnotherThemeUsesWhenRemovingATheme(): void
+    {
+        $bundle = $this->getThemeConfig();
+
+        $this->themeLifecycleService->refreshTheme($bundle, $this->context);
+
+        $shopwareLogo = $this->getMedia('shopware_logo');
+        $this->themeRepository->create([[
+            'name' => 'Theme sharing the logo',
+            'author' => 'Shopware',
+            'active' => false,
+            'media' => [['id' => $shopwareLogo->getId()]],
+        ]], $this->context);
+
+        $this->themeLifecycleService->removeTheme($bundle->getTechnicalName(), $this->context);
+
+        static::assertFalse($this->hasTheme($bundle));
+        static::assertSame($shopwareLogo->getId(), $this->getMedia('shopware_logo')->getId());
+    }
+
+    public function testItGeneratesAdministrationSnippetsFromLegacyLabelsAndRemovesThemWithTheTheme(): void
+    {
+        $bundle = $this->getThemeConfigWithLabels();
+        $privateFilesystem = static::getContainer()->get('shopware.filesystem.private');
+        $directory = 'snippets/administration/' . $bundle->getTechnicalName();
+
+        try {
+            $this->themeLifecycleService->refreshTheme($bundle, $this->context);
+
+            static::assertTrue($privateFilesystem->fileExists($directory . '/en-GB.json'));
+            static::assertTrue($privateFilesystem->fileExists($directory . '/de-DE.json'));
+
+            $snippets = \json_decode($privateFilesystem->read($directory . '/en-GB.json'), true, 512, \JSON_THROW_ON_ERROR);
+            static::assertSame(
+                'test label',
+                $snippets['sw-theme'][$bundle->getTechnicalName()]['default']['default']['default']['sw-image']['label'] ?? null,
+            );
+
+            $this->themeLifecycleService->removeTheme($bundle->getTechnicalName(), $this->context);
+
+            static::assertFalse($privateFilesystem->directoryExists($directory));
+        } finally {
+            if ($privateFilesystem->directoryExists($directory)) {
+                $privateFilesystem->deleteDirectory($directory);
+            }
+        }
     }
 
     private function getThemeConfig(): StorefrontPluginConfiguration
@@ -678,6 +767,7 @@ class ThemeLifecycleServiceTest extends TestCase
             $this->connection,
             static::getContainer()->get(StorefrontPluginConfigurationFactory::class),
             $runtimeConfigService,
+            static::getContainer()->get(ThemeSnippetFileWriter::class),
         );
     }
 }

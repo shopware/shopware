@@ -66,11 +66,11 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
             return $deserialized;
         }
 
-        if (!Feature::isActive('v6.8.0.0')) {
+        if (!Feature::isActive('MEDIA_URL_PATH_ENCODING')) {
             $url = UrlEncoder::encodeUrl($url);
         }
 
-        if (!filter_var($url, \FILTER_VALIDATE_URL)) {
+        if ($url === null || !filter_var($url, \FILTER_VALIDATE_URL)) {
             $deserialized['_error'] = new InvalidMediaUrlException($url);
 
             return $deserialized;
@@ -92,7 +92,7 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
 
         $deserialized['id'] ??= Uuid::randomHex();
 
-        $parsed = parse_url((string) $url);
+        $parsed = parse_url($url);
         if (!$parsed) {
             throw ImportExportException::failedParsingMediaUrl($url);
         }
@@ -228,7 +228,8 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
     private function findExistingMediaIdByHash(string $downloadedHash, Context $context): ?string
     {
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('metaData.hash', $downloadedHash));
+        $criteria->addFilter(new EqualsFilter('fileHash', $downloadedHash));
+        $criteria->setLimit(1);
 
         return $this->mediaRepository->searchIds($criteria, $context)->firstId();
     }

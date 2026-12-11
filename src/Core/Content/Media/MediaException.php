@@ -3,8 +3,11 @@
 namespace Shopware\Core\Content\Media;
 
 use Shopware\Core\Content\Media\Exception\IllegalFileNameException;
+use Shopware\Core\Content\Media\Util\PathHelper;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\ShopwareHttpException;
 use Symfony\Component\HttpFoundation\Response;
 
 #[Package('discovery')]
@@ -25,6 +28,7 @@ class MediaException extends HttpException
     public const MEDIA_INVALID_FILE = 'CONTENT__MEDIA_INVALID_FILE';
     public const MEDIA_EMPTY_FILE_NAME = 'CONTENT__MEDIA_EMPTY_FILE_NAME';
     public const MEDIA_EMPTY_PATH = 'CONTENT__MEDIA_EMPTY_PATH';
+    public const MEDIA_ILLEGAL_PATH = 'CONTENT__MEDIA_ILLEGAL_PATH';
     public const MEDIA_INVALID_THUMBNAIL_ID = 'CONTENT__MEDIA_INVALID_THUMBNAIL_ID';
     public const MEDIA_INVALID_THUMBNAIL_DATA = 'CONTENT__MEDIA_INVALID_THUMBNAIL_DATA';
     public const MEDIA_INVALID_DIMENSION = 'CONTENT__MEDIA_INVALID_DIMENSION';
@@ -71,6 +75,8 @@ class MediaException extends HttpException
     public const MEDIA_PRESIGNED_UPLOAD_INVALID_CONFIGURATION = 'CONTENT__MEDIA_PRESIGNED_UPLOAD_INVALID_CONFIGURATION';
     public const MEDIA_PRESIGNED_UPLOAD_FAILED = 'CONTENT__MEDIA_PRESIGNED_UPLOAD_FAILED';
     public const MEDIA_PRESIGNED_UPLOAD_FINALIZE_FAILED = 'CONTENT__MEDIA_PRESIGNED_UPLOAD_FINALIZE_FAILED';
+    public const MEDIA_VIDEO_CAPTION_ALREADY_LINKED = 'CONTENT__MEDIA_VIDEO_CAPTION_ALREADY_LINKED';
+    public const MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE = 'CONTENT__MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE';
 
     /**
      * @internal tag:v6.8.0 - Will be removed once $context is required in event constructors
@@ -110,7 +116,7 @@ class MediaException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::MEDIA_INVALID_URL,
             'Provided URL "{{ url }}" is invalid.',
-            ['url' => $url]
+            ['url' => PathHelper::stripCredentials($url)]
         );
     }
 
@@ -120,7 +126,7 @@ class MediaException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::MEDIA_ILLEGAL_URL,
             'Provided URL "{{ url }}" is not allowed.',
-            ['url' => $url]
+            ['url' => PathHelper::stripCredentials($url)]
         );
     }
 
@@ -139,7 +145,7 @@ class MediaException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ,
             'Cannot open source stream to read from {{ url }}.',
-            ['url' => $url]
+            ['url' => PathHelper::stripCredentials($url)]
         );
     }
 
@@ -230,6 +236,15 @@ class MediaException extends HttpException
             self::MEDIA_EMPTY_PATH,
             self::$couldNotFindMessage,
             ['entity' => 'path', 'field' => 'entity', 'value' => $mediaId]
+        );
+    }
+
+    public static function illegalPath(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MEDIA_ILLEGAL_PATH,
+            'The media path can only be set to an external http(s) URL.'
         );
     }
 
@@ -440,7 +455,7 @@ class MediaException extends HttpException
             Response::HTTP_NOT_FOUND,
             self::MEDIA_FILE_NOT_FOUND,
             'The file "{{ path }}" does not exist',
-            ['path' => $path]
+            ['path' => PathHelper::stripCredentials($path)]
         );
     }
 
@@ -608,5 +623,33 @@ class MediaException extends HttpException
             'Could not verify uploaded file for media with id "{{ mediaId }}".',
             ['mediaId' => $mediaId]
         );
+    }
+
+    public static function videoCaptionAlreadyLinked(string $captionMediaId): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MEDIA_VIDEO_CAPTION_ALREADY_LINKED,
+            'The caption file with id {{ mediaId }} is already linked to a video.',
+            ['mediaId' => $captionMediaId]
+        );
+    }
+
+    public static function duplicateVideoCaptionLanguage(string $language): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE,
+            'A video can only have one caption file per language, "{{ language }}" was given more than once.',
+            ['language' => $language]
+        );
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    public static function missingPrivileges(array $permissions): ShopwareHttpException
+    {
+        return new MissingPrivilegeException($permissions);
     }
 }

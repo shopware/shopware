@@ -11,6 +11,10 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
+use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleCollection;
+use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleEntity;
+use Shopware\Core\System\Tax\TaxCollection;
+use Shopware\Core\System\Tax\TaxEntity;
 use Shopware\Core\Test\Generator;
 
 /**
@@ -101,6 +105,59 @@ class SalesChannelContextTest extends TestCase
         static::assertSame([0, 1, 2], array_keys($salesChannelContext->getRuleIdsByAreas(['a', 'b'])));
     }
 
+    public function testBuildTaxRulesUsesTheRateOfTheFirstTaxRule(): void
+    {
+        $firstRule = new TaxRuleEntity();
+        $firstRule->setId('first-rule');
+        $firstRule->setTaxRate(7.0);
+        $secondRule = new TaxRuleEntity();
+        $secondRule->setId('second-rule');
+        $secondRule->setTaxRate(5.0);
+
+        $context = Generator::generateSalesChannelContext(taxRules: new TaxCollection([
+            $this->tax(19.0, new TaxRuleCollection([$firstRule, $secondRule])),
+        ]));
+
+        $rules = $context->buildTaxRules('tax-id');
+
+        static::assertCount(1, $rules);
+        static::assertSame(7.0, $rules->first()?->getTaxRate());
+        static::assertSame(100.0, $rules->first()->getPercentage());
+    }
+
+    public function testBuildTaxRulesFallsBackToTheRateOfTheTaxWithoutTaxRule(): void
+    {
+        $context = Generator::generateSalesChannelContext(taxRules: new TaxCollection([
+            $this->tax(19.0, new TaxRuleCollection()),
+        ]));
+
+        $rules = $context->buildTaxRules('tax-id');
+
+        static::assertCount(1, $rules);
+        static::assertSame(19.0, $rules->first()?->getTaxRate());
+        static::assertSame(100.0, $rules->first()->getPercentage());
+    }
+
+    public function testBuildTaxRulesThrowsForAnUnknownTax(): void
+    {
+        $context = Generator::generateSalesChannelContext(taxRules: new TaxCollection([
+            $this->tax(19.0, new TaxRuleCollection()),
+        ]));
+
+        $this->expectExceptionObject(SalesChannelException::taxNotFound('unknown-tax-id'));
+
+        $context->buildTaxRules('unknown-tax-id');
+    }
+
+    public function testBuildTaxRulesThrowsForATaxWithoutLoadedTaxRules(): void
+    {
+        $context = Generator::generateSalesChannelContext(taxRules: new TaxCollection([$this->tax(19.0, null)]));
+
+        $this->expectExceptionObject(SalesChannelException::taxNotFound('tax-id'));
+
+        $context->buildTaxRules('tax-id');
+    }
+
     public function testWithPermissions(): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
@@ -135,7 +192,7 @@ class SalesChannelContextTest extends TestCase
             static function (SalesChannelContext $context) use (&$called): void {
                 $called = true;
 
-                static::assertEmpty($context->getPermissions());
+                static::assertCount(0, $context->getPermissions());
             },
         );
 
@@ -180,5 +237,17 @@ class SalesChannelContextTest extends TestCase
 
         $this->expectExceptionObject(SalesChannelException::contextTokenNotAccessible());
         $salesChannelContext->getToken();
+    }
+
+    private function tax(float $rate, ?TaxRuleCollection $rules): TaxEntity
+    {
+        $tax = new TaxEntity();
+        $tax->setId('tax-id');
+        $tax->setTaxRate($rate);
+        if ($rules !== null) {
+            $tax->setRules($rules);
+        }
+
+        return $tax;
     }
 }

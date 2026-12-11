@@ -29,24 +29,24 @@
 |`state_enter.order.state.completed` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_enter.order.state.in_progress` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_enter.order.state.open` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_delivery.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_delivery.state.open` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_delivery.state.returned` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_delivery.state.returned_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_delivery.state.shipped` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_delivery.state.shipped_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.authorized` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.chargeback` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.failed` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.in_progress` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.open` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.paid` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.paid_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.refunded` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.refunded_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.reminded` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_enter.order_transaction.state.unconfirmed` | __EMPTY__ | `order:read` | {"entity":"order"}
+|`state_enter.order_delivery.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_enter.order_delivery.state.open` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_enter.order_delivery.state.returned` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_enter.order_delivery.state.returned_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_enter.order_delivery.state.shipped` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_enter.order_delivery.state.shipped_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_enter.order_transaction.state.authorized` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.chargeback` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.failed` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.in_progress` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.open` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.paid` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.paid_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.refunded` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.refunded_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.reminded` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_enter.order_transaction.state.unconfirmed` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
 |`state_enter.order_transaction_capture.state.completed` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_enter.order_transaction_capture.state.failed` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_enter.order_transaction_capture.state.pending` | __EMPTY__ | `order:read` | {"entity":"order"}
@@ -59,24 +59,24 @@
 |`state_leave.order.state.completed` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_leave.order.state.in_progress` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_leave.order.state.open` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_delivery.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_delivery.state.open` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_delivery.state.returned` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_delivery.state.returned_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_delivery.state.shipped` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_delivery.state.shipped_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.authorized` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.chargeback` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.failed` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.in_progress` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.open` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.paid` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.paid_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.refunded` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.refunded_partially` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.reminded` | __EMPTY__ | `order:read` | {"entity":"order"}
-|`state_leave.order_transaction.state.unconfirmed` | __EMPTY__ | `order:read` | {"entity":"order"}
+|`state_leave.order_delivery.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_leave.order_delivery.state.open` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_leave.order_delivery.state.returned` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_leave.order_delivery.state.returned_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_leave.order_delivery.state.shipped` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_leave.order_delivery.state.shipped_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderDeliveryId":"string"}
+|`state_leave.order_transaction.state.authorized` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.cancelled` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.chargeback` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.failed` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.in_progress` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.open` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.paid` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.paid_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.refunded` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.refunded_partially` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.reminded` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
+|`state_leave.order_transaction.state.unconfirmed` | __EMPTY__ | `order:read` | {"entity":"order","orderTransactionId":"string"}
 |`state_leave.order_transaction_capture.state.completed` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_leave.order_transaction_capture.state.failed` | __EMPTY__ | `order:read` | {"entity":"order"}
 |`state_leave.order_transaction_capture.state.pending` | __EMPTY__ | `order:read` | {"entity":"order"}
@@ -101,12 +101,12 @@
 |`customer.deleted` | Triggers when a customer is deleted | `customer:read` | {"entity":"customer","operation":"deleted","primaryKey":"array string","payload":"array"}
 |`customer_address.written` | Triggers when a customer_address is written | `customer_address:read` | {"entity":"customer_address","operation":"update insert","primaryKey":"array string","payload":"array"}
 |`customer_address.deleted` | Triggers when a customer_address is deleted | `customer_address:read` | {"entity":"customer_address","operation":"deleted","primaryKey":"array string","payload":"array"}
-|`document.written` | Triggers when a document is written | `document:read` | {"entity":"document","operation":"update insert","primaryKey":"array string","payload":"array"}
-|`document.deleted` | Triggers when a document is deleted | `document:read` | {"entity":"document","operation":"deleted","primaryKey":"array string","payload":"array"}
 |`order.written` | Triggers when a order is written | `order:read` | {"entity":"order","operation":"update insert","primaryKey":"array string","payload":"array"}
 |`order.deleted` | Triggers when a order is deleted | `order:read` | {"entity":"order","operation":"deleted","primaryKey":"array string","payload":"array"}
 |`order_address.written` | Triggers when a order_address is written | `order_address:read` | {"entity":"order_address","operation":"update insert","primaryKey":"array string","payload":"array"}
 |`order_address.deleted` | Triggers when a order_address is deleted | `order_address:read` | {"entity":"order_address","operation":"deleted","primaryKey":"array string","payload":"array"}
+|`document.written` | Triggers when a document is written | `document:read` | {"entity":"document","operation":"update insert","primaryKey":"array string","payload":"array"}
+|`document.deleted` | Triggers when a document is deleted | `document:read` | {"entity":"document","operation":"deleted","primaryKey":"array string","payload":"array"}
 |`media.uploaded` | Fires when a media file is uploaded | `media:read` | 
 |`app.activated` | Fires when an app is activated | - | 
 |`app.deactivated` | Fires when an app is deactivated | - | 

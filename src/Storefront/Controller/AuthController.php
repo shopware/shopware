@@ -81,14 +81,17 @@ class AuthController extends StorefrontController
     public function loginPage(Request $request, RequestDataBag $data, SalesChannelContext $context): Response
     {
         // Add '_httpCache' => true, to defaults in Route and remove _noStore
-        if (Feature::isActive('PERFORMANCE_TWEAKS') || Feature::isActive('v6.8.0.0')) {
+        if (Feature::isActive('PERFORMANCE_TWEAKS')) {
             $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
             $request->attributes->remove(PlatformRequest::ATTRIBUTE_NO_STORE);
         }
 
         $customer = $context->getCustomer();
 
-        $redirect = (string) $request->query->get('redirectTo', $customer?->getGuest() ? 'frontend.account.logout.page' : 'frontend.account.home.page');
+        // A failed login forwards to this page with the submitted form data in the request body
+        $redirect = (string) ($request->query->get('redirectTo')
+            ?? $request->request->get('redirectTo')
+            ?? ($customer?->getGuest() ? 'frontend.account.logout.page' : 'frontend.account.home.page'));
 
         if ($customer !== null) {
             $request->request->set('redirectTo', $redirect);
@@ -102,7 +105,7 @@ class AuthController extends StorefrontController
 
         return $this->renderStorefront('@Storefront/storefront/page/account/register/index.html.twig', [
             'redirectTo' => $redirect,
-            'redirectParameters' => $request->query->all()['redirectParameters'] ?? json_encode([]),
+            'redirectParameters' => $request->query->all()['redirectParameters'] ?? $request->request->all()['redirectParameters'] ?? json_encode([]),
             'errorRoute' => $request->attributes->get('_route'),
             'page' => $page,
             'loginError' => $request->attributes->getBoolean('loginError'),
@@ -262,7 +265,7 @@ class AuthController extends StorefrontController
     public function recoverAccountForm(Request $request, SalesChannelContext $context): Response
     {
         // Add '_httpCache' => true, to defaults in Route
-        if (Feature::isActive('PERFORMANCE_TWEAKS') || Feature::isActive('v6.8.0.0')) {
+        if (Feature::isActive('PERFORMANCE_TWEAKS')) {
             $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
             $request->attributes->remove(PlatformRequest::ATTRIBUTE_NO_STORE);
         }
@@ -318,7 +321,7 @@ class AuthController extends StorefrontController
     )]
     public function resetPasswordForm(Request $request, SalesChannelContext $context): Response
     {
-        $hash = $request->query->get('hash');
+        $hash = $request->attributes->get('hash') ?? $request->query->get('hash');
 
         if (!$hash || !\is_string($hash)) {
             $this->addFlash(self::DANGER, $this->trans('account.passwordHashNotFound'));

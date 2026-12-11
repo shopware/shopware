@@ -70,7 +70,7 @@ class Migration1600349343AddDeliveryStateTransitions extends MigrationStep
 
         $reopenStates = array_filter($allStates, static fn (array $state) => $state['action_name'] === 'reopen');
 
-        $missingStates = array_filter($allStates, static function (array $state) use ($reopenStates) {
+        $missingStates = array_filter($allStates, static function (array $state) use ($reopenStates): bool {
             if (\in_array($state['to_state_id'], array_column($reopenStates, 'from_state_id'), true)) {
                 return false;
             }

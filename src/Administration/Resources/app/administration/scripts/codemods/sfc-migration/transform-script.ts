@@ -32,16 +32,20 @@ import { GENERATED_HELPER_NAMES, HELPER_SETUP_LINES, RESERVED_BINDING, type Repo
 import { type Ctx, arrowText, report, snip, unwrapOptions } from './ast';
 import {
     type Collected,
+    type CollectedShortcut,
     type CollectedWatcher,
     type ResolvedComposable,
     classifyOptions,
+    collectShortcuts,
     collectWatchers,
     emitsEventNames,
     renderMember,
+    renderShortcut,
     renderWatcher,
     resolveMixins,
 } from './option-handlers';
 import { rewriteMemberFn, rewriteThis } from './rewrite-this';
+import { PUBLISHED_COMPOSABLES } from './composables';
 
 type ScriptResult = {
     script: string | null;
@@ -135,6 +139,22 @@ function propsArgument(ctx: Ctx, collected: Collected, usesProps: boolean): stri
 }
 
 /**
+ * The import lines of the composables replacing the mixins. The Administration and extensions import them
+ * the same way, from `shopware:composables`. Only an unpublished one, which resolveMixins refuses for an
+ * extension, falls back to its Administration file.
+ */
+function composableImports(composables: ResolvedComposable[]): string[] {
+    const imports = composables.map(({ descriptor }) => descriptor.import);
+    const published = imports.filter(({ name }) => PUBLISHED_COMPOSABLES.has(name)).map(({ name }) => name);
+    const unpublished = imports.filter(({ name }) => !PUBLISHED_COMPOSABLES.has(name));
+
+    return [
+        ...(published.length > 0 ? [`import { ${published.join(', ')} } from 'shopware:composables';`] : []),
+        ...unpublished.map(({ name, source }) => `import ${name} from '${source}';`),
+    ];
+}
+
+/**
  * The render phase: collected descriptors plus the rewritten MagicString become the `<script setup>`
  * body. Every `snip()` below reads text the rewrite pass already touched, so this must run last.
  */
@@ -142,6 +162,7 @@ function renderScript(
     ctx: Ctx,
     collected: Collected,
     watchers: CollectedWatcher[],
+    shortcuts: CollectedShortcut[],
     composables: ResolvedComposable[],
 ): string {
     const usesEmit = ctx.helpers.has('emit');
@@ -171,7 +192,8 @@ function renderScript(
         vueImports.length > 0 ? `import { ${vueImports.join(', ')} } from 'vue';` : null,
         ctx.helpers.has('t') ? "import { useI18n } from 'vue-i18n';" : null,
         routerImports.length > 0 ? `import { ${routerImports.join(', ')} } from 'vue-router';` : null,
-        ...composables.map(({ descriptor }) => `import ${descriptor.import.name} from '${descriptor.import.source}';`),
+        shortcuts.length > 0 ? "import useShortcut from 'src/app/composables/use-shortcut';" : null,
+        ...composableImports(composables),
     ]
         .filter(Boolean)
         .join('\n');
@@ -256,6 +278,7 @@ function renderScript(
         dataBlock || null,
         refBlock || null,
         ...watchers.map((watcher) => renderWatcher(ctx, watcher)),
+        ...shortcuts.map((shortcut) => renderShortcut(ctx, shortcut)),
         ...collected.hooks.map(({ hook, fn }) => `${hook}(${arrowText(ctx, fn)});`),
         collected.createdFn ? `void (${arrowText(ctx, collected.createdFn)})();` : null,
         ...siteTodos.map(todoBlock),
@@ -274,6 +297,7 @@ function transformScript(
         templateImportRange: { start: number; end: number };
         templateIdentifiers: ReadonlySet<string>;
         templateComponentTags: ReadonlySet<string>;
+        extensionTarget?: boolean;
     },
 ): ScriptResult {
     const ctx: Ctx = {
@@ -289,6 +313,7 @@ function transformScript(
         helpers: new Set(),
         inferredEmits: [],
         reports: [],
+        extensionTarget: transformOptions.extensionTarget ?? false,
     };
 
     const reasonsOf = (kind: ReportKind): string[] =>
@@ -322,6 +347,7 @@ function transformScript(
     const collected = classifyOptions(ctx, options);
     const composables = resolveMixins(ctx, collected, options, collectTopLevelBindings(body, exportDefault));
     const watchers = collectWatchers(ctx, collected);
+    const shortcuts = collectShortcuts(ctx, collected);
 
     // --- name safety checks --------------------------------------------------------------------
 
@@ -428,7 +454,7 @@ function transformScript(
     // --- render ------------------------------------------------------------------------------------
 
     return {
-        script: renderScript(ctx, collected, watchers, composables),
+        script: renderScript(ctx, collected, watchers, shortcuts, composables),
         moduleScript,
         reasons: reasonsOf('todo'),
     };

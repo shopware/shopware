@@ -71,7 +71,7 @@ class LintTranslationFilesCommandTest extends TestCase
         $this->finder->method('ignoreUnreadableDirs')->willReturnSelf();
         $this->finder->method('ignoreDotFiles')->willReturnSelf();
         $this->finder->method('ignoreVCS')->willReturnSelf();
-        $this->finder->method('exclude')->willReturnCallback(function ($excludedPaths) {
+        $this->finder->method('exclude')->willReturnCallback(function ($excludedPaths): Finder {
             $this->excludedPaths = array_merge($this->excludedPaths, (array) $excludedPaths);
 
             return $this->finder;
@@ -80,7 +80,7 @@ class LintTranslationFilesCommandTest extends TestCase
         $this->finder->method('sortByName')->willReturnSelf();
 
         // When in() is called, return mock files based on the path
-        $this->finder->method('in')->willReturnCallback(function ($paths) {
+        $this->finder->method('in')->willReturnCallback(function ($paths): Finder {
             $mockFiles = $this->createMockFixtureFiles($paths);
 
             // Update the mock to return mock file results

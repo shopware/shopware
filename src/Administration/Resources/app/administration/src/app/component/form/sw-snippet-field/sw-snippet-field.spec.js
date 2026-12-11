@@ -19,7 +19,7 @@ async function createWrapper(systemLanguageIso = '', translations = [], customOp
                 'sw-base-field': await wrapTestComponent('sw-base-field'),
                 'sw-field-error': await wrapTestComponent('sw-field-error'),
                 'sw-modal': true,
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-snippet-field-edit-modal': true,
                 'sw-help-text': true,
                 'sw-textarea-field': true,
@@ -253,12 +253,12 @@ describe('src/app/component/form/sw-snippet-field', () => {
         expect(wrapper.find('sw-snippet-field-edit-modal-stub').exists()).toBe(false);
 
         wrapper.getComponent('.sw-snippet-field__icon').vm.$emit('click');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('sw-snippet-field-edit-modal-stub').exists()).toBe(true);
 
         wrapper.vm.closeEditModal();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('sw-snippet-field-edit-modal-stub').exists()).toBe(false);
     });

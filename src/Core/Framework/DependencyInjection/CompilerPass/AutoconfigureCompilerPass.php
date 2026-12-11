@@ -17,9 +17,11 @@ use Shopware\Core\Checkout\Promotion\Cart\Discount\Filter\FilterPickerInterface;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\Filter\FilterSorterInterface;
 use Shopware\Core\Content\Cms\DataResolver\Element\CmsElementResolverInterface;
 use Shopware\Core\Content\Flow\Dispatching\Storer\FlowStorer;
+use Shopware\Core\Content\Media\Cms\CmsElementMediaIdsProviderInterface;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter\AbstractListingFilterHandler;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Processor\AbstractListingProcessor;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteInterface;
+use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteLoaderInterface;
 use Shopware\Core\Content\Sitemap\Provider\AbstractUrlProvider;
 use Shopware\Core\Framework\Adapter\Filesystem\Adapter\AdapterFactoryInterface;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\TemplateNamespaceHierarchyBuilderInterface;
@@ -31,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityExtension;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldSerializerInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\Routing\AbstractRouteScope;
@@ -45,6 +48,7 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class AutoconfigureCompilerPass implements CompilerPassInterface
 {
     public function process(ContainerBuilder $container): void
@@ -151,6 +155,10 @@ class AutoconfigureCompilerPass implements CompilerPassInterface
             ->addTag('shopware.cms.data_resolver');
 
         $container
+            ->registerForAutoconfiguration(CmsElementMediaIdsProviderInterface::class)
+            ->addTag('shopware.cms.element_media_ids_provider');
+
+        $container
             ->registerForAutoconfiguration(FieldSerializerInterface::class)
             ->addTag('shopware.field_serializer');
 
@@ -177,6 +185,10 @@ class AutoconfigureCompilerPass implements CompilerPassInterface
         $container
             ->registerForAutoconfiguration(SeoUrlRouteInterface::class)
             ->addTag('shopware.seo_url.route');
+
+        $container
+            ->registerForAutoconfiguration(SeoUrlRouteLoaderInterface::class)
+            ->addTag('shopware.seo_url.route_loader');
 
         $container
             ->registerForAutoconfiguration(TemplateNamespaceHierarchyBuilderInterface::class)

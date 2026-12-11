@@ -13,6 +13,8 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryCollection;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\NotNull;
 
 /**
  * @internal
@@ -31,6 +33,15 @@ class CountryRepositoryTest extends TestCase
     protected function setUp(): void
     {
         $this->repository = static::getContainer()->get('country.repository');
+    }
+
+    public function testRejectsExplicitNullIsEuWhenCreatingCountry(): void
+    {
+        WriteViolations::assertRejected([NotNull::IS_NULL_ERROR], fn () => $this->repository->create([[
+            'id' => Uuid::randomHex(),
+            'name' => 'Test country',
+            'isEu' => null,
+        ]], Context::createDefaultContext()));
     }
 
     public function testSearchRanking(): void

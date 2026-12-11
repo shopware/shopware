@@ -7,7 +7,7 @@ use Danger\Struct\File;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * The Core Framework integration tests run in split testsuite batches, each listing its
+ * The Core Checkout, Content and Framework integration tests run in split testsuite batches, each listing its
  * directories/files in phpunit.xml.dist explicitly. A test in a directory no batch lists is
  * silently never executed — this rule fails when a new test's path is not covered.
  *
@@ -16,7 +16,11 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class MissingIntegrationTestInSplitSuite
 {
-    private const ROOT = 'tests/integration/Core/Framework';
+    private const ROOTS = [
+        'tests/integration/Core/Checkout',
+        'tests/integration/Core/Content',
+        'tests/integration/Core/Framework',
+    ];
 
     public function __construct(private readonly string $phpunitConfigPath = __DIR__ . '/../../../../../../phpunit.xml.dist')
     {
@@ -28,7 +32,7 @@ class MissingIntegrationTestInSplitSuite
 
         $addedTests = $pullRequestFiles
             ->filter(fn (File $file) => \in_array($file->status, [File::STATUS_ADDED, File::STATUS_MODIFIED, File::STATUS_RENAMED], true))
-            ->matches(self::ROOT . '/**Test.php');
+            ->filter(fn (File $file) => self::root($file->name) !== null && str_ends_with($file->name, 'Test.php'));
 
         if (\count($addedTests) === 0) {
             return;
@@ -55,27 +59,24 @@ class MissingIntegrationTestInSplitSuite
         $nodes = $missing = [];
 
         $xpath = new \DOMXPath($dom);
-        foreach ($xpath->query('//testsuite[contains(@name, "core-framework")]/directory | //testsuite[contains(@name, "core")]/file') ?: [] as $dirDomElement) {
+        foreach ($xpath->query('//testsuite[starts-with(@name, "core-")]/directory | //testsuite[starts-with(@name, "core-")]/file') ?: [] as $dirDomElement) {
             $nodes[] = $dirDomElement->nodeValue;
         }
 
         foreach ($addedTests as $file) {
-            $filePath = \dirname($file->name);
+            $root = self::root($file->name);
+            \assert($root !== null);
 
-            if ($filePath === self::ROOT) {
+            if (\dirname($file->name) === $root) {
                 $nodeType = 'file';
                 $filePath = $file->name;
             } else {
                 $nodeType = 'directory';
-                $filePath = str_replace(self::ROOT . '/', '', $filePath);
-                $filePath = explode('/', $filePath);
-                $filePath = self::ROOT . '/' . current($filePath);
+                $filePath = $root . '/' . explode('/', substr($file->name, \strlen($root) + 1))[0];
             }
 
-            $matches = array_filter($nodes, function ($item) use ($filePath) {
-                return str_contains($filePath, (string) $item);
-            });
-            if ($matches === []) {
+            // An exact match: "Document" must not stand in for "DocumentV2".
+            if (!\in_array($filePath, $nodes, true)) {
                 $missing[] = htmlentities('<' . $nodeType . '>' . $filePath . '</' . $nodeType . '>');
             }
         }
@@ -86,5 +87,16 @@ class MissingIntegrationTestInSplitSuite
                 . implode('<br/>', array_unique($missing))
             );
         }
+    }
+
+    private static function root(string $fileName): ?string
+    {
+        foreach (self::ROOTS as $root) {
+            if (str_starts_with($fileName, $root . '/')) {
+                return $root;
+            }
+        }
+
+        return null;
     }
 }

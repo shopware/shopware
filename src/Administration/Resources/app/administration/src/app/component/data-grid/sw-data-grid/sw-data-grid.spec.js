@@ -99,7 +99,8 @@ describe('components/data-grid/sw-data-grid', () => {
             'sw-help-text': true,
             'sw-loader': true,
             'mt-floating-ui': {
-                template: '<div><slot /></div>',
+                props: ['isOpened'],
+                template: '<div><slot v-if="isOpened"></slot></div>',
             },
             'mt-switch': true,
             'sw-provide': true,
@@ -162,7 +163,8 @@ describe('components/data-grid/sw-data-grid', () => {
             'sw-help-text': true,
             'sw-loader': true,
             'mt-floating-ui': {
-                template: '<div><slot /></div>',
+                props: ['isOpened'],
+                template: '<div><slot v-if="isOpened"></slot></div>',
             },
             'mt-switch': true,
         };
@@ -328,7 +330,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -392,7 +394,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -452,7 +454,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -514,7 +516,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -724,7 +726,7 @@ describe('components/data-grid/sw-data-grid', () => {
         const checkbox = rows.at(0).find('.mt-field--checkbox__container input');
 
         await checkbox.setChecked(true);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const firstRow = defaultProps.dataSource[0];
 
@@ -800,7 +802,7 @@ describe('components/data-grid/sw-data-grid', () => {
         );
 
         await selectionAll.setChecked(false);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.selection).toEqual({});
     });
@@ -823,7 +825,7 @@ describe('components/data-grid/sw-data-grid', () => {
             selection: curentGridState,
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.selectionCount).toBe(5);
     });
@@ -847,7 +849,7 @@ describe('components/data-grid/sw-data-grid', () => {
             ],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const newRows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
         expect(newRows).toHaveLength(4);
@@ -856,7 +858,7 @@ describe('components/data-grid/sw-data-grid', () => {
 
         await newCheckbox.setChecked(true);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.setProps({
             dataSource: [{ id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' }],
@@ -905,7 +907,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.reachMaximumSelectionExceed).toBe(false);
 
@@ -917,7 +919,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.reachMaximumSelectionExceed).toBe(true);
 
@@ -927,6 +929,11 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(selectAll.attributes('data-tooltip-message')).toBeDefined();
     });
 
+    /**
+     * Select-all appeared checked once the maximum selection was reached.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/9364
+     */
     it('should disable the select-all header checkbox and keep it unchecked when the maximum selection is reached', async () => {
         const wrapper = await createWrapper({
             maximumSelectItems: 1,
@@ -936,7 +943,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.reachMaximumSelectionExceed).toBe(true);
         expect(wrapper.vm.isSelectAllDisabled).toBe(true);
@@ -959,7 +966,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.isSelectAllDisabled).toBe(false);
     });
@@ -974,7 +981,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const rows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
 
@@ -999,7 +1006,7 @@ describe('components/data-grid/sw-data-grid', () => {
             ],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const newRows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
 
@@ -1253,6 +1260,11 @@ describe('components/data-grid/sw-data-grid', () => {
             expect(result).toBe('Name (DE)');
         });
 
+        /**
+         * Grid column headers showed raw snippet keys when the label existed only in the fallback locale.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/16824
+         */
         it('falls back to the fallback locale when the snippet is missing in the current locale', async () => {
             const wrapper = await createWrapperWithI18n({ locale: 'fr-FR' });
 

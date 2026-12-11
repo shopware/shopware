@@ -69,20 +69,23 @@
             </template>
         </sw-inherit-wrapper>
         {% endblock %}
-        <a
-            v-if="hasSelectedVisibilities && showModeSetting"
-            class="sw-card__quick-link advanced-visibility sw-product-category-form__visibility-link"
-            role="button"
-            tabindex="0"
-            @click="displayAdvancedVisibility"
-            @keydown.enter="displayAdvancedVisibility"
-        >
-            {{ $t('sw-product.visibility.linkAdvancedVisibility') }}
-            <mt-icon
-                name="regular-long-arrow-right"
-                size="var(--scale-size-16)"
-            />
-        </a>
+        {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+        <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+            <a
+                v-if="hasSelectedVisibilities"
+                class="sw-card__quick-link advanced-visibility sw-product-category-form__visibility-link"
+                role="button"
+                tabindex="0"
+                @click="displayAdvancedVisibility"
+                @keydown.enter="displayAdvancedVisibility"
+            >
+                {{ $t('sw-product.visibility.linkAdvancedVisibility') }}
+                <mt-icon
+                    name="regular-long-arrow-right"
+                    size="var(--scale-size-16)"
+                />
+            </a>
+        </template>
     </sw-container>
 
     <sw-modal
@@ -147,58 +150,62 @@
     {% endblock %}
 
     {% block sw_product_category_form_tags_field %}
-    <sw-inherit-wrapper
-        v-if="showModeSetting"
-        v-model:value="product.tags"
-        class="sw-product-category-form__tag-field-wrapper"
-        :inherited-value="parentProduct.tags"
-        :has-parent="!!parentProduct.id"
-        is-association
-        :help-text="$t('sw-product.categoryForm.helpTextTags')"
-        :label="$t('global.sw-tag-field.title')"
-    >
+    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+        <sw-inherit-wrapper
+            v-model:value="product.tags"
+            class="sw-product-category-form__tag-field-wrapper"
+            :inherited-value="parentProduct.tags"
+            :has-parent="!!parentProduct.id"
+            is-association
+            :help-text="$t('sw-product.categoryForm.helpTextTags')"
+            :label="$t('global.sw-tag-field.title')"
+        >
 
-        <template #content="{ currentValue, isInherited, updateCurrentValue }">
-            <sw-entity-tag-select
-                v-if="!loading.product && !loading.parentProduct"
-                :key="isInherited"
-                class="sw-product-category-form__tag-field"
-                :disabled="isInherited || !allowEdit"
-                :placeholder="$t('sw-product.categoryForm.placeholderTags')"
-                :error="productTagsError"
-                :entity-collection="currentValue ? currentValue : {}"
-                @update:entity-collection="updateCurrentValue"
-            />
-        </template>
-    </sw-inherit-wrapper>
+            <template #content="{ currentValue, isInherited, updateCurrentValue }">
+                <sw-entity-tag-select
+                    v-if="!loading.product && !loading.parentProduct"
+                    :key="isInherited"
+                    class="sw-product-category-form__tag-field"
+                    :disabled="isInherited || !allowEdit"
+                    :placeholder="$t('sw-product.categoryForm.placeholderTags')"
+                    :error="productTagsError"
+                    :entity-collection="currentValue ? currentValue : {}"
+                    @update:entity-collection="updateCurrentValue"
+                />
+            </template>
+        </sw-inherit-wrapper>
+    </template>
     {% endblock %}
 
     {% block sw_product_category_form_search_keyword_field %}
-    <sw-inherit-wrapper
-        v-if="showModeSetting"
-        v-model:value="product.customSearchKeywords"
-        :help-text="$t('sw-product.categoryForm.helpTextSearchKeyword')"
-        :inherited-value="parentProduct.customSearchKeywords"
-        :has-parent="!!parentProduct.id"
-        :label="$t('sw-product.categoryForm.labelSearchKeyword')"
-    >
-        <template #content="{ currentValue, isInherited, updateCurrentValue }">
-            <sw-multi-tag-select
-                class="sw-product-category-form__search-keyword-field"
-                :value="currentValue ? currentValue : []"
-                :placeholder="$t('sw-product.categoryForm.placeholderSearchKeywords')"
-                :disabled="isInherited || !allowEdit"
-                @update:value="updateCurrentValue"
-            >
-                <template #message-add-data>
-                    <span>{{ $t('sw-product.categoryForm.textAddSearchKeyword') }}</span>
-                </template>
-                <template #message-enter-valid-data>
-                    <span>{{ $t('sw-product.categoryForm.textEnterValidSearchKeyword') }}</span>
-                </template>
-            </sw-multi-tag-select>
-        </template>
-    </sw-inherit-wrapper>
+    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+        <sw-inherit-wrapper
+            v-model:value="product.customSearchKeywords"
+            :help-text="$t('sw-product.categoryForm.helpTextSearchKeyword')"
+            :inherited-value="parentProduct.customSearchKeywords"
+            :has-parent="!!parentProduct.id"
+            :label="$t('sw-product.categoryForm.labelSearchKeyword')"
+        >
+            <template #content="{ currentValue, isInherited, updateCurrentValue }">
+                <sw-multi-tag-select
+                    class="sw-product-category-form__search-keyword-field"
+                    :value="currentValue ? currentValue : []"
+                    :placeholder="$t('sw-product.categoryForm.placeholderSearchKeywords')"
+                    :disabled="isInherited || !allowEdit"
+                    @update:value="updateCurrentValue"
+                >
+                    <template #message-add-data>
+                        <span>{{ $t('sw-product.categoryForm.textAddSearchKeyword') }}</span>
+                    </template>
+                    <template #message-enter-valid-data>
+                        <span>{{ $t('sw-product.categoryForm.textEnterValidSearchKeyword') }}</span>
+                    </template>
+                </sw-multi-tag-select>
+            </template>
+        </sw-inherit-wrapper>
+    </template>
     {% endblock %}
 </div>
 {% endblock %}

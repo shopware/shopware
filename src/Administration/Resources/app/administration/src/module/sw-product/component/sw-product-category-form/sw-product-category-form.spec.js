@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 import 'src/module/sw-product/page/sw-product-detail/store';
 import { nextTick } from 'vue';
 
@@ -25,22 +26,6 @@ describe('module/sw-product/component/sw-product-category-form', () => {
         store.$reset();
         store.product = productEntity;
         store.parentProduct = parentProduct;
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'visibility_structure',
-                        label: 'sw-product.detailBase.cardTitleVisibilityStructure',
-                        enabled: true,
-                        name: 'general',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
 
         if (!Shopware.Feature.isActive('v6.8.0.0')) {
             store.creationStates = 'is-physical';
@@ -94,9 +79,6 @@ describe('module/sw-product/component/sw-product-category-form', () => {
                         getConfig: () => Promise.resolve(),
                         getValues: () => Promise.resolve(defaultSalesChannelData),
                     },
-                    feature: {
-                        isActive: () => true,
-                    },
                 },
             },
         });
@@ -104,7 +86,7 @@ describe('module/sw-product/component/sw-product-category-form', () => {
 
     let wrapper;
 
-    it('should show Visibility Structure item fields when advanced mode is on', async () => {
+    it('should show Visibility Structure item fields', async () => {
         wrapper = await createWrapper();
         await flushPromises();
 
@@ -118,30 +100,74 @@ describe('module/sw-product/component/sw-product-category-form', () => {
         });
     });
 
-    it('should hide Visibility Structure item fields when advanced mode is off', async () => {
+    /**
+     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
+     */
+    it.deprecated('v6.8.0.0')(
+        'shows Visibility Structure item fields although the stored advanced mode setting is off',
+        async () => {
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            Shopware.Store.get('swProductDetail').advancedModeSetting = {
+                value: { advancedMode: { enabled: false } },
+            };
+            await nextTick();
+
+            [
+                '.sw-product-category-form__tag-field-wrapper',
+                '.sw-product-category-form__search-keyword-field',
+            ].forEach((item) => {
+                expect(wrapper.find(item).exists()).toBe(true);
+            });
+        },
+    );
+
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+     */
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` as deprecated', async () => {
         wrapper = await createWrapper();
         await flushPromises();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
 
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        expect(wrapper.vm.showModeSetting).toBe(true);
+        expect(deprecations).toHaveTriggered(
+            'sw-product-category-form.showModeSetting is deprecated. Will be removed without replacement.',
+        );
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-category-form');
+        });
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+         */
+        it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {
+            Shopware.Component.override('sw-product-category-form', {
+                computed: {
+                    showModeSetting() {
+                        return false;
+                    },
                 },
-            },
-        };
+            });
 
-        const structureFieldsClassName = [
-            '.sw-product-category-form__tag-field-wrapper',
-            '.sw-product-category-form__search-keyword-field',
-        ];
+            wrapper = await createWrapper();
+            await flushPromises();
 
-        await nextTick();
-
-        structureFieldsClassName.forEach((item) => {
-            expect(wrapper.find(item).exists()).toBe(false);
+            [
+                '.sw-product-category-form__tag-field-wrapper',
+                '.sw-product-category-form__search-keyword-field',
+            ].forEach((item) => {
+                expect(wrapper.find(item).exists()).toBe(false);
+            });
         });
     });
 });

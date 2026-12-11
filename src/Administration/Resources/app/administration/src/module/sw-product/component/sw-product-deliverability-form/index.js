@@ -3,6 +3,7 @@
  */
 
 import template from './sw-product-deliverability-form.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 const { Mixin } = Shopware;
 const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
@@ -10,6 +11,8 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
+
+    inject: ['feature'],
 
     mixins: [Mixin.getByName('placeholder')],
 
@@ -34,8 +37,27 @@ export default {
             return Shopware.Store.get('swProductDetail').loading;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         showModeSetting() {
-            return Shopware.Store.get('swProductDetail').showModeSetting;
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-deliverability-form.showModeSetting is deprecated. Will be removed without replacement.',
+            );
+
+            return true;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showModeSetting`
+         *
+         * Reads `showModeSetting` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowModeSetting() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showModeSetting');
         },
 
         ...mapPropertyErrors('product', [

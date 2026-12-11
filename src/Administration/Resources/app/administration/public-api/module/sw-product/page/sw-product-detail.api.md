@@ -46,7 +46,7 @@ data
   updateSeoPromises: any
 
 computed
-  advanceModeEnabled: any
+  advanceModeEnabled: any  [deprecated tag:v6.8.0]
   advancedModeSetting: any  [deprecated tag:v6.8.0]
   cmsPageState: any
   currencyRepository: any
@@ -54,6 +54,8 @@ computed
   currentUser: any
   defaultCurrency: any
   defaultFeatureSetCriteria: any
+  deprecatedAdvanceModeEnabled: any  [deprecated tag:v6.8.0] [private]
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   documentVariantOperations: any  [private]
   featureSetRepository: any
   getDefaultFeatureSet: any
@@ -72,7 +74,7 @@ computed
   localMode: any
   measurementUnitsChanged: any
   mediaRepository: any
-  modeSettings: any
+  modeSettings: any  [deprecated tag:v6.8.0]
   parentProduct: any
   parentProductBackLabel: any
   parentProductRoute: any
@@ -89,7 +91,7 @@ computed
   propertyRepository: any
   salesChannelRepository: any
   showAdvanceModeSetting: any  [deprecated tag:v6.8.0]
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
   syncRepository: any
   taxRepository: any
   tooltipCancel: any

@@ -60,88 +60,94 @@
         gap="0 var(--scale-size-30)"
     >
         {% block sw_product_deliverability_form_delivery_time_field %}
-        <sw-inherit-wrapper
-            v-if="showModeSetting"
-            v-model:value="product.deliveryTimeId"
-            :inherited-value="parentProduct.deliveryTimeId"
-            :has-parent="!!parentProduct.id"
-            :label="$t('sw-product.settingsForm.labelDeliveryTime')"
-        >
-            <template #content="{ currentValue, updateCurrentValue, isInherited }">
+        {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+        <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+            <sw-inherit-wrapper
+                v-model:value="product.deliveryTimeId"
+                :inherited-value="parentProduct.deliveryTimeId"
+                :has-parent="!!parentProduct.id"
+                :label="$t('sw-product.settingsForm.labelDeliveryTime')"
+            >
+                <template #content="{ currentValue, updateCurrentValue, isInherited }">
 
-                <sw-entity-single-select
-                    id="deliveryTimeId"
-                    :key="isInherited"
-                    :value="currentValue"
-                    entity="delivery_time"
-                    :disabled="isInherited || !allowEdit"
-                    class="product-deliverability-form__delivery-time"
-                    :error="productDeliveryTimeIdError"
-                    :placeholder="$t('sw-product.settingsForm.placeholderDeliveryTime')"
-                    show-clearable-button
-                    @update:value="updateCurrentValue"
-                />
-            </template>
-        </sw-inherit-wrapper>
+                    <sw-entity-single-select
+                        id="deliveryTimeId"
+                        :key="isInherited"
+                        :value="currentValue"
+                        entity="delivery_time"
+                        :disabled="isInherited || !allowEdit"
+                        class="product-deliverability-form__delivery-time"
+                        :error="productDeliveryTimeIdError"
+                        :placeholder="$t('sw-product.settingsForm.placeholderDeliveryTime')"
+                        show-clearable-button
+                        @update:value="updateCurrentValue"
+                    />
+                </template>
+            </sw-inherit-wrapper>
+        </template>
         {% endblock %}
 
         {% block sw_product_deliverability_form_restock_field %}
-        <sw-inherit-wrapper
-            v-if="showModeSetting"
-            v-model:value="product.restockTime"
-            class="sw-product-deliverability__restock-field"
-            :has-parent="!!parentProduct.id"
-            :inherited-value="parentProduct.restockTime"
-        >
-            <template #content="props">
+        {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+        <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+            <sw-inherit-wrapper
+                v-model:value="product.restockTime"
+                class="sw-product-deliverability__restock-field"
+                :has-parent="!!parentProduct.id"
+                :inherited-value="parentProduct.restockTime"
+            >
+                <template #content="props">
 
-                <mt-number-field
-                    name="sw-field--product-restock-time"
-                    :is-inheritance-field="props.isInheritField"
-                    :is-inherited="props.isInherited"
-                    number-type="int"
-                    allow-empty
-                    :min="0"
-                    :disabled="props.isInherited || !allowEdit"
-                    :label="$t('sw-product.settingsForm.labelRestockTime')"
-                    :placeholder="$t('sw-product.settingsForm.placeholderRestockTime')"
-                    :model-value="props.currentValue"
-                    :error="productRestockTimeError"
-                    @update:model-value="props.updateCurrentValue"
-                    @inheritance-restore="props.restoreInheritance"
-                    @inheritance-remove="props.removeInheritance"
-                />
+                    <mt-number-field
+                        name="sw-field--product-restock-time"
+                        :is-inheritance-field="props.isInheritField"
+                        :is-inherited="props.isInherited"
+                        number-type="int"
+                        allow-empty
+                        :min="0"
+                        :disabled="props.isInherited || !allowEdit"
+                        :label="$t('sw-product.settingsForm.labelRestockTime')"
+                        :placeholder="$t('sw-product.settingsForm.placeholderRestockTime')"
+                        :model-value="props.currentValue"
+                        :error="productRestockTimeError"
+                        @update:model-value="props.updateCurrentValue"
+                        @inheritance-restore="props.restoreInheritance"
+                        @inheritance-remove="props.removeInheritance"
+                    />
 
-            </template>
-        </sw-inherit-wrapper>
+                </template>
+            </sw-inherit-wrapper>
+        </template>
         {% endblock %}
 
         {% block sw_product_deliverability_form_shipping_free_field %}
-        <sw-inherit-wrapper
-            v-if="showModeSetting"
-            v-model:value="product.shippingFree"
-            class="sw-product-deliverability__shipping-free"
-            :has-parent="!!parentProduct.id"
-            :inherited-value="parentProduct.shippingFree"
-        >
-            <template #content="props">
+        {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+        <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+            <sw-inherit-wrapper
+                v-model:value="product.shippingFree"
+                class="sw-product-deliverability__shipping-free"
+                :has-parent="!!parentProduct.id"
+                :inherited-value="parentProduct.shippingFree"
+            >
+                <template #content="props">
 
-                <mt-switch
-                    :is-inheritance-field="props.isInheritField"
-                    :is-inherited="props.isInherited"
-                    :inherited-value="parentProduct.shippingFree"
-                    :error="productShippingFreeError"
-                    :label="$t('sw-product.settingsForm.labelShippingFree')"
-                    :disabled="!allowEdit"
-                    :model-value="props.currentValue"
-                    bordered
-                    @update:model-value="props.updateCurrentValue"
-                    @inheritance-restore="props.restoreInheritance"
-                    @inheritance-remove="props.removeInheritance"
-                />
+                    <mt-switch
+                        :is-inheritance-field="props.isInheritField"
+                        :is-inherited="props.isInherited"
+                        :inherited-value="parentProduct.shippingFree"
+                        :error="productShippingFreeError"
+                        :label="$t('sw-product.settingsForm.labelShippingFree')"
+                        :disabled="!allowEdit"
+                        :model-value="props.currentValue"
+                        bordered
+                        @update:model-value="props.updateCurrentValue"
+                        @inheritance-restore="props.restoreInheritance"
+                        @inheritance-remove="props.removeInheritance"
+                    />
 
-            </template>
-        </sw-inherit-wrapper>
+                </template>
+            </sw-inherit-wrapper>
+        </template>
         {% endblock %}
     </sw-container>
 
@@ -150,89 +156,95 @@
         gap="0 var(--scale-size-30)"
     >
         {% block sw_product_deliverability_form_min_purchase_field %}
-        <sw-inherit-wrapper
-            v-if="showModeSetting"
-            v-model:value="product.minPurchase"
-            class="sw-product-deliverability__min-purchase"
-            :has-parent="!!parentProduct.id"
-            :inherited-value="parentProduct.minPurchase"
-        >
-            <template #content="props">
+        {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+        <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+            <sw-inherit-wrapper
+                v-model:value="product.minPurchase"
+                class="sw-product-deliverability__min-purchase"
+                :has-parent="!!parentProduct.id"
+                :inherited-value="parentProduct.minPurchase"
+            >
+                <template #content="props">
 
-                <mt-number-field
-                    :is-inheritance-field="props.isInheritField"
-                    :is-inherited="props.isInherited"
-                    number-type="int"
-                    :min="1"
-                    :error="productMinPurchaseError"
-                    :label="$t('sw-product.settingsForm.labelMinPurchase')"
-                    :placeholder="$t('sw-product.settingsForm.placeholderMinPurchase')"
-                    :disabled="props.isInherited || !allowEdit"
-                    :model-value="props.currentValue"
-                    @update:model-value="props.updateCurrentValue"
-                    @inheritance-restore="props.restoreInheritance"
-                    @inheritance-remove="props.removeInheritance"
-                />
+                    <mt-number-field
+                        :is-inheritance-field="props.isInheritField"
+                        :is-inherited="props.isInherited"
+                        number-type="int"
+                        :min="1"
+                        :error="productMinPurchaseError"
+                        :label="$t('sw-product.settingsForm.labelMinPurchase')"
+                        :placeholder="$t('sw-product.settingsForm.placeholderMinPurchase')"
+                        :disabled="props.isInherited || !allowEdit"
+                        :model-value="props.currentValue"
+                        @update:model-value="props.updateCurrentValue"
+                        @inheritance-restore="props.restoreInheritance"
+                        @inheritance-remove="props.removeInheritance"
+                    />
 
-            </template>
-        </sw-inherit-wrapper>
+                </template>
+            </sw-inherit-wrapper>
+        </template>
         {% endblock %}
 
         {% block sw_product_deliverability_form_purchase_steps_field %}
-        <sw-inherit-wrapper
-            v-if="showModeSetting"
-            v-model:value="product.purchaseSteps"
-            class="sw-product-deliverability__purchase-step"
-            :has-parent="!!parentProduct.id"
-            :inherited-value="parentProduct.purchaseSteps"
-        >
-            <template #content="props">
+        {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+        <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+            <sw-inherit-wrapper
+                v-model:value="product.purchaseSteps"
+                class="sw-product-deliverability__purchase-step"
+                :has-parent="!!parentProduct.id"
+                :inherited-value="parentProduct.purchaseSteps"
+            >
+                <template #content="props">
 
-                <mt-number-field
-                    :is-inheritance-field="props.isInheritField"
-                    :is-inherited="props.isInherited"
-                    number-type="int"
-                    :min="1"
-                    :error="productPurchaseStepsError"
-                    :label="$t('sw-product.settingsForm.labelPurchaseSteps')"
-                    :placeholder="$t('sw-product.settingsForm.placeholderPurchaseSteps')"
-                    :disabled="props.isInherited || !allowEdit"
-                    :model-value="props.currentValue"
-                    @update:model-value="props.updateCurrentValue"
-                    @inheritance-restore="props.restoreInheritance"
-                    @inheritance-remove="props.removeInheritance"
-                />
-            </template>
-        </sw-inherit-wrapper>
+                    <mt-number-field
+                        :is-inheritance-field="props.isInheritField"
+                        :is-inherited="props.isInherited"
+                        number-type="int"
+                        :min="1"
+                        :error="productPurchaseStepsError"
+                        :label="$t('sw-product.settingsForm.labelPurchaseSteps')"
+                        :placeholder="$t('sw-product.settingsForm.placeholderPurchaseSteps')"
+                        :disabled="props.isInherited || !allowEdit"
+                        :model-value="props.currentValue"
+                        @update:model-value="props.updateCurrentValue"
+                        @inheritance-restore="props.restoreInheritance"
+                        @inheritance-remove="props.removeInheritance"
+                    />
+                </template>
+            </sw-inherit-wrapper>
+        </template>
         {% endblock %}
 
         {% block sw_product_deliverability_form_max_purchase_field %}
-        <sw-inherit-wrapper
-            v-if="showModeSetting"
-            v-model:value="product.maxPurchase"
-            class="sw-product-deliverability__max-purchase"
-            :has-parent="!!parentProduct.id"
-            :inherited-value="parentProduct.maxPurchase"
-        >
-            <template #content="props">
+        {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+        <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+            <sw-inherit-wrapper
+                v-model:value="product.maxPurchase"
+                class="sw-product-deliverability__max-purchase"
+                :has-parent="!!parentProduct.id"
+                :inherited-value="parentProduct.maxPurchase"
+            >
+                <template #content="props">
 
-                <mt-number-field
-                    :is-inheritance-field="props.isInheritField"
-                    :is-inherited="props.isInherited"
-                    number-type="int"
-                    :allow-empty="true"
-                    :min="0"
-                    :error="productMaxPurchaseError"
-                    :label="$t('sw-product.settingsForm.labelMaxPurchase')"
-                    :placeholder="$t('sw-product.settingsForm.placeholderMaxPurchase')"
-                    :disabled="props.isInherited || !allowEdit"
-                    :model-value="props.currentValue"
-                    @update:model-value="props.updateCurrentValue"
-                    @inheritance-restore="props.restoreInheritance"
-                    @inheritance-remove="props.removeInheritance"
-                />
-            </template>
-        </sw-inherit-wrapper>
+                    <mt-number-field
+                        :is-inheritance-field="props.isInheritField"
+                        :is-inherited="props.isInherited"
+                        number-type="int"
+                        :allow-empty="true"
+                        :min="0"
+                        :error="productMaxPurchaseError"
+                        :label="$t('sw-product.settingsForm.labelMaxPurchase')"
+                        :placeholder="$t('sw-product.settingsForm.placeholderMaxPurchase')"
+                        :disabled="props.isInherited || !allowEdit"
+                        :model-value="props.currentValue"
+                        @update:model-value="props.updateCurrentValue"
+                        @inheritance-restore="props.restoreInheritance"
+                        @inheritance-remove="props.removeInheritance"
+                    />
+                </template>
+            </sw-inherit-wrapper>
+        </template>
         {% endblock %}
     </sw-container>
 </div>

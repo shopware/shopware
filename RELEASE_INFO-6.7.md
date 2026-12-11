@@ -348,6 +348,12 @@ Use it for indexers that depend on a license or a setting that can change withou
 
 ## API
 
+### Store API cookie groups can omit the YouTube and Vimeo entries
+
+`GET /store-api/cookie-groups` no longer returns the `youtube-video` and `vimeo-video` entries for a sales channel where `core.basicInformation.hideYoutubeVideoCookieEntry` or `core.basicInformation.hideVimeoVideoCookieEntry` is enabled.
+If both are enabled and no extension adds entries, the comfort features group is missing entirely.
+Headless frontends that render the cookie consent from this response should not expect these entries.
+
 ### Product export validation status change
 
 With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
@@ -832,6 +838,13 @@ The notice SVGs are now `aria-hidden`, and the notice link is described by the n
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
 
+### YouTube and Vimeo cookie entries can be hidden per sales channel
+
+Two new settings in Basic information > Legal and compliance hide the "YouTube video" and "Vimeo video" entries from the cookie consent of a sales channel: `core.basicInformation.hideYoutubeVideoCookieEntry` and `core.basicInformation.hideVimeoVideoCookieEntry`.
+Both default to `false`, so existing shops keep both entries.
+Enable them when the matching CMS element is not used, so customers are not asked for consent to unused services.
+The CMS elements are not changed and still ask for consent in their own overlay.
+
 ### Manufacturer filter sorting
 
 The Storefront manufacturer filter precomputes lowercase translated names before sorting.
@@ -874,6 +887,13 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+### Main product detail pages can show the URL of the displayed variant
+
+The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of displayed variant") is disabled by default.
+When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
+Query string and hash are kept, and the response itself does not change.
+The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
 
 # 6.7.17.0
 

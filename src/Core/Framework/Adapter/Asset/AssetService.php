@@ -247,7 +247,7 @@ class AssetService
     {
         $localManifest = array_combine(
             array_map(static fn (SplFileInfo $file) => $file->getRelativePathname(), $files),
-            array_map(static fn (SplFileInfo $file) => Hasher::hashFile($file->getPathname()), $files)
+            array_map(static fn (SplFileInfo $file): string => Hasher::hashFile($file->getPathname()), $files)
         );
 
         ksort($localManifest);

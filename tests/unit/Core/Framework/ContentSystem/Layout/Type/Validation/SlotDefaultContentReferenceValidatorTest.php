@@ -19,7 +19,6 @@ use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationB
  */
 #[Package('framework')]
 #[CoversClass(SlotDefaultContentReferenceValidator::class)]
-#[CoversClass(SlotDefaultContentViolation::class)]
 class SlotDefaultContentReferenceValidatorTest extends TestCase
 {
     #[TestDox('accepts default content whose components, properties, options and slots the types declare')]

@@ -6,7 +6,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerEntity;
 use Shopware\Core\Content\Product\ProductCollection;
-use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\Sorting\ProductSortingCollection;
@@ -314,7 +313,7 @@ class ProductListingComponentTest extends TestCase
         ]);
 
         $result = new EntitySearchResult(
-            ProductDefinition::ENTITY_NAME,
+            'sales_channel_product',
             $total,
             $products,
             $aggregations,

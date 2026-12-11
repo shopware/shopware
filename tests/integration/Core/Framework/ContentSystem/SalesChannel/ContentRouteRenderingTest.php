@@ -1832,15 +1832,15 @@ class ContentRouteRenderingTest extends TestCase
 
     /**
      * A category layout whose listing or slider renders a text per product of the category, authored with two tokens
-     * for the current product, a root token and an ordinary placeholder. The product names carry characters HTML
-     * escapes, so the expected texts show the escaping.
+     * for the current product, a root token and an ordinary placeholder. The product names carry an ampersand, which
+     * the sanitizer and its disabled-sanitizer fallback both escape, so the expected texts hold in either mode.
      */
     private function createLayoutWithItemTokenText(string $owner, int $productCount): void
     {
         $products = [];
         for ($index = 0; $index < $productCount; ++$index) {
             $this->ids->create('item-product-' . $index);
-            $products[] = $this->itemProduct($index, productNumber: 'ITEM-' . $index, name: 'Item & "product" ' . $index);
+            $products[] = $this->itemProduct($index, productNumber: 'ITEM-' . $index, name: 'Item & product ' . $index);
         }
         $this->createItemCategory($products);
 
@@ -1958,7 +1958,7 @@ class ContentRouteRenderingTest extends TestCase
 
     private function itemTokenText(int $index): string
     {
-        return '<p>Item &amp; &quot;product&quot; ' . $index . ' – ITEM-' . $index . ' in Content route item category (' . $this->ids->get('category') . ')</p>';
+        return '<p>Item &amp; product ' . $index . ' – ITEM-' . $index . ' in Content route item category (' . $this->ids->get('category') . ')</p>';
     }
 
     private function createCategory(): void

@@ -949,7 +949,7 @@ class ContextDeliveryResolverTest extends TestCase
             $product->setName($name);
             $products->add($product);
         }
-        $listing = new ProductListingResult('product', 2, $products, null, new Criteria(), Context::createDefaultContext());
+        $listing = new ProductListingResult('sales_channel_product', 2, $products, null, new Criteria(), Context::createDefaultContext());
         $listing->getEntities()->sort(static fn (ProductEntity $first, ProductEntity $second): int => strcmp((string) $first->getName(), (string) $second->getName()));
 
         $index = $this->itemResolver()->resolve(

@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomField\CustomFieldTypes;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
@@ -48,6 +49,19 @@ class ProductFeatureTemplateTest extends TestCase
 
         static::assertStringContainsString('Material:', $output);
         static::assertStringContainsString('11.9', $output);
+    }
+
+    public function testDatetimeCustomFieldIsFormattedForTheRequestLocale(): void
+    {
+        $formatter = new \IntlDateFormatter((new Request())->getLocale(), \IntlDateFormatter::SHORT, \IntlDateFormatter::SHORT, date_default_timezone_get());
+        $expected = $formatter->format(new \DateTimeImmutable('2030-12-31T14:00:00+00:00'));
+        static::assertIsString($expected);
+
+        $output = $this->renderFeature(CustomFieldTypes::DATETIME, ['content' => '2030-12-31T14:00:00+00:00']);
+
+        static::assertStringContainsString('Material:', $output);
+        static::assertStringContainsString($expected, $output);
+        static::assertStringNotContainsString('December', $output);
     }
 
     /**

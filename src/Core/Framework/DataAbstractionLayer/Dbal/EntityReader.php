@@ -262,7 +262,7 @@ class EntityReader implements EntityReaderInterface
                 if (!$projection instanceof Projection) {
                     throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
                 }
-                $projection->project($criteria, $definition, $field, $root, $query);
+                $projection->project($criteria, $definition, $field, $root, $query, $context);
 
                 continue;
             }

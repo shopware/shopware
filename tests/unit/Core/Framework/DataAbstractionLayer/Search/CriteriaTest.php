@@ -212,6 +212,7 @@ class CriteriaTest extends TestCase
         static::assertTrue($criteria->hasAssociation('categories'));
         static::assertTrue($criteria->hasAssociation('categories.media'));
         static::assertTrue($criteria->hasAssociation('categories.media.thumbnails'));
+        static::assertTrue($criteria->hasAssociation('categories.extensions.media'));
         static::assertFalse($criteria->hasAssociation('media'));
         static::assertFalse($criteria->hasAssociation('categories.thumbnails'));
         static::assertFalse($criteria->hasAssociation('categories.media.thumbnails.foo'));

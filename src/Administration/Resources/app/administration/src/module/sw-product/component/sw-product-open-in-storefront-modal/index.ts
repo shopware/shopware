@@ -193,16 +193,19 @@ export default Shopware.Component.wrapComponentConfig({
 
     methods: {
         async createdComponent(): Promise<void> {
+            this.isLoading = true;
             await this.loadStorefronts();
 
-            if (this.salesChannels.length === 1) {
-                this.selectedSalesChannelId = this.salesChannels[0].id;
+            if (this.salesChannels.length !== 1) {
+                this.isLoading = false;
+                return;
             }
+
+            // Keeps the loader: the selectedSalesChannelId watcher ends it once the product URLs are loaded.
+            this.selectedSalesChannelId = this.salesChannels[0].id;
         },
 
         async loadStorefronts(): Promise<void> {
-            this.isLoading = true;
-
             const criteria = new Criteria(1, 1);
             criteria.addAssociation('visibilities.salesChannel');
 
@@ -224,8 +227,6 @@ export default Shopware.Component.wrapComponentConfig({
                     message: this.$t('sw-product.openInStorefrontModal.notificationOpenInStorefrontError'),
                 });
                 this.$emit('modal-close');
-            } finally {
-                this.isLoading = false;
             }
         },
 

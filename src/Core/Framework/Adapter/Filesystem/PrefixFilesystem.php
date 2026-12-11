@@ -58,7 +58,7 @@ class PrefixFilesystem implements FilesystemOperator
         $location = $this->preparePath($location);
 
         return $this->filesystem->listContents($location, $deep)->map(
-            function (StorageAttributes $info) {
+            function (StorageAttributes $info): StorageAttributes {
                 return $info->withPath($this->stripPath($info->path()));
             }
         );

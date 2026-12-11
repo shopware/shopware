@@ -82,7 +82,6 @@ use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
 use Shopware\Storefront\Theme\Twig\ThemeNamespaceHierarchyBuilder;
 use Shopware\Storefront\Theme\UnusedThemeDirectoryDeleter;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -125,7 +124,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CopyBatchInputFactory::class),
             service(ThemeFileResolver::class),
             param('kernel.debug'),
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(ThemeFilesystemResolver::class),
             tagged_iterator('shopware.asset'),
             service(CacheInvalidator::class),

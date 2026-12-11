@@ -48,7 +48,7 @@ class StateAwareTraitTest extends TestCase
         static::assertFalse($struct->hasState('foo', 'baz'));
 
         $value = $struct->state(
-            static function (StateStruct $state) {
+            static function (StateStruct $state): bool {
                 return $state->hasState('baz');
             },
             'baz'

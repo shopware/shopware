@@ -127,7 +127,7 @@ class CategoryGenerator implements DemodataGeneratorInterface
 
             if ($chosenTags !== []) {
                 $tagAssignments = array_map(
-                    static fn ($id) => ['id' => $id],
+                    static fn ($id): array => ['id' => $id],
                     $chosenTags
                 );
             }

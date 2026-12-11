@@ -232,13 +232,8 @@ class PromotionDiscountEntity extends Entity
     #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string', description: 'The fallback to empty string will be removed.')]
     public function getSorterKey(): string
     {
-        // @deprecated tag:v6.8.0 - The fallback to empty string will be removed
-        /** @deprecated tag:v6.8.0 - remove this fallback condition */
-        if ($this->sorterKey === null) {
-            return '';
-        }
-
-        return $this->sorterKey;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->sorterKey ?? '';
     }
 
     public function setSorterKey(?string $sorterKey): void
@@ -249,13 +244,8 @@ class PromotionDiscountEntity extends Entity
     #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string', description: 'The fallback to empty string will be removed.')]
     public function getApplierKey(): string
     {
-        // @deprecated tag:v6.8.0 - The fallback to empty string will be removed
-        /** @deprecated tag:v6.8.0 - remove this fallback condition */
-        if ($this->applierKey === null) {
-            return '';
-        }
-
-        return $this->applierKey;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->applierKey ?? '';
     }
 
     public function setApplierKey(?string $applierKey): void
@@ -266,13 +256,8 @@ class PromotionDiscountEntity extends Entity
     #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string', description: 'The fallback to empty string will be removed.')]
     public function getUsageKey(): string
     {
-        // @deprecated tag:v6.8.0 - The fallback to empty string will be removed
-        /** @deprecated tag:v6.8.0 - remove this fallback condition */
-        if ($this->usageKey === null) {
-            return '';
-        }
-
-        return $this->usageKey;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->usageKey ?? '';
     }
 
     public function setUsageKey(?string $usageKey): void

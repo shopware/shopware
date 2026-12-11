@@ -51,7 +51,7 @@ class JsonFieldSerializerTest extends TestCase
 
         $this->definitionRegistry
             ->method('getSerializer')
-            ->willReturnCallback(fn (string $class) => match ($class) {
+            ->willReturnCallback(fn (string $class): DateFieldSerializer|DateTimeFieldSerializer|IntFieldSerializer|JsonFieldSerializer => match ($class) {
                 DateFieldSerializer::class => $dateSerializer,
                 DateTimeFieldSerializer::class => $dateTimeSerializer,
                 IntFieldSerializer::class => $intSerializer,

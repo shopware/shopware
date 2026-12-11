@@ -73,7 +73,7 @@ class Migration1788503141CompanyAccountNameFieldsConfigTest extends TestCase
     private function values(): array
     {
         return array_map(
-            static fn (string $json) => json_decode($json, true, 512, \JSON_THROW_ON_ERROR),
+            static fn (string $json): mixed => json_decode($json, true, 512, \JSON_THROW_ON_ERROR),
             $this->connection->fetchAllKeyValue(
                 'SELECT LOWER(HEX(`id`)), `configuration_value` FROM `system_config` WHERE `configuration_key` = ?',
                 [CompanyAccountNameFields::CONFIG_REQUIRED],

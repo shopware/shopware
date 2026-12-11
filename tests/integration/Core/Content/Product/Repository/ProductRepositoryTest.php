@@ -369,7 +369,7 @@ class ProductRepositoryTest extends TestCase
         static::assertNotNull($product);
         static::assertInstanceOf(ProductSearchKeywordCollection::class, $product->getSearchKeywords());
 
-        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity) => $entity->getKeyword());
+        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity): string => $entity->getKeyword());
 
         static::assertContains('default', $keywords);
         static::assertContains('name', $keywords);
@@ -386,7 +386,7 @@ class ProductRepositoryTest extends TestCase
 
         static::assertInstanceOf(ProductSearchKeywordCollection::class, $product->getSearchKeywords());
 
-        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity) => $entity->getKeyword());
+        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity): string => $entity->getKeyword());
 
         static::assertNotContains('default', $keywords);
         static::assertNotContains('name', $keywords);
@@ -1444,7 +1444,7 @@ class ProductRepositoryTest extends TestCase
         $productMedia = $product->getMedia();
         static::assertNotNull($productMedia);
 
-        $ids = $productMedia->map(static fn (ProductMediaEntity $a) => $a->getId());
+        $ids = $productMedia->map(static fn (ProductMediaEntity $a): string => $a->getId());
 
         $order = [$a, $b, $c];
         static::assertSame($order, array_values($ids));
@@ -1459,7 +1459,7 @@ class ProductRepositoryTest extends TestCase
         $productMedia = $product->getMedia();
         static::assertNotNull($productMedia);
 
-        $ids = $productMedia->map(static fn (ProductMediaEntity $a) => $a->getId());
+        $ids = $productMedia->map(static fn (ProductMediaEntity $a): string => $a->getId());
 
         $order = [$d, $c, $b];
         static::assertSame($order, array_values($ids));

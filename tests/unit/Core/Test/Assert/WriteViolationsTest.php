@@ -28,19 +28,19 @@ class WriteViolationsTest extends TestCase
     {
         $this->expectException(AssertionFailedError::class);
 
-        WriteViolations::assertAccepted(fn () => throw $this->rejection(['A']));
+        WriteViolations::assertAccepted(fn (): never => throw $this->rejection(['A']));
     }
 
     public function testARejectedWriteHasTheCodesOfAllItsViolationsInOrder(): void
     {
-        WriteViolations::assertRejected(['A', 'B', 'C'], fn () => throw $this->rejection(['A', 'B'], ['C']));
+        WriteViolations::assertRejected(['A', 'B', 'C'], fn (): never => throw $this->rejection(['A', 'B'], ['C']));
     }
 
     public function testARejectedWriteWithOtherCodesFailsTheRejectedAssertion(): void
     {
         $this->expectException(AssertionFailedError::class);
 
-        WriteViolations::assertRejected(['A'], fn () => throw $this->rejection(['B']));
+        WriteViolations::assertRejected(['A'], fn (): never => throw $this->rejection(['B']));
     }
 
     public function testAnAcceptedWriteFailsTheRejectedAssertion(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shopware\Tests\Unit\Core\Content\Cookie\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\CookieException;
 use Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent;
@@ -22,6 +23,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\EventDispatcher\CollectingEventDispatcher;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\Framework\Cookie\AppCookieProvider;
 use Shopware\Storefront\Framework\Cookie\CookieProvider as LegacyCookieProvider;
 use Shopware\Storefront\Framework\Cookie\CookieProviderInterface;
@@ -64,7 +66,7 @@ class CookieProviderTest extends TestCase
         $translator = static::createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnCallback(static fn (string $key): string => 'Translated: ' . $key);
         $legacy = new CompatibilityCookieDecorator(new AppCookieProvider(new LegacyCookieProvider(['name' => 'custom-session'])));
-        $provider = new CookieProvider($dispatcher, $translator, static::createStub(ScriptExecutor::class), ['name' => 'custom-session'], $legacy);
+        $provider = new CookieProvider($dispatcher, $translator, static::createStub(ScriptExecutor::class), new StaticSystemConfigService(), ['name' => 'custom-session'], $legacy);
 
         $groups = $provider->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
 
@@ -100,7 +102,7 @@ class CookieProviderTest extends TestCase
         $legacy->expects($this->never())->method('getCookieGroups');
         $translator = static::createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
-        $provider = new CookieProvider(new EventDispatcher(), $translator, static::createStub(ScriptExecutor::class), ['name' => 'modern-session'], $legacy);
+        $provider = new CookieProvider(new EventDispatcher(), $translator, static::createStub(ScriptExecutor::class), new StaticSystemConfigService(), ['name' => 'modern-session'], $legacy);
 
         $groups = $provider->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
 
@@ -128,6 +130,7 @@ class CookieProviderTest extends TestCase
             $eventDispatcher,
             $translator,
             $scriptExecutor,
+            new StaticSystemConfigService(),
             ['name' => 'test-session-name-']
         )
         )->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
@@ -184,11 +187,12 @@ class CookieProviderTest extends TestCase
         });
 
         $translator = static::createStub(TranslatorInterface::class);
-        $translator->method('trans')->willReturnCallback(static fn ($key) => 'Translated: ' . $key);
+        $translator->method('trans')->willReturnCallback(static fn ($key): string => 'Translated: ' . $key);
         $cookieGroups = (new CookieProvider(
             $eventDispatcher,
             $translator,
             static::createStub(ScriptExecutor::class),
+            new StaticSystemConfigService(),
             ['name' => 'test-session-name-']
         )
         )->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
@@ -224,6 +228,7 @@ class CookieProviderTest extends TestCase
             $eventDispatcher,
             $translator,
             static::createStub(ScriptExecutor::class),
+            new StaticSystemConfigService(),
             ['name' => 'test-session-name-']
         )
         )->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
@@ -243,6 +248,7 @@ class CookieProviderTest extends TestCase
             new EventDispatcher(),
             $translator,
             static::createStub(ScriptExecutor::class),
+            new StaticSystemConfigService(),
             [],
             $legacyCookieProvider,
         ))->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
@@ -301,7 +307,7 @@ class CookieProviderTest extends TestCase
         $legacyCookieProvider = new LegacyCookieProviderForTesting(['name' => 'test-session-name-']);
         $legacyCookieProvider->setTestCookieGroups([$invalidGroup]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
         $this->setEnvVars(['TESTS_RUNNING' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->never())->method('deprecation');
@@ -310,6 +316,7 @@ class CookieProviderTest extends TestCase
             new EventDispatcher(),
             $translator,
             static::createStub(ScriptExecutor::class),
+            new StaticSystemConfigService(),
             [],
             $legacyCookieProvider,
         ))->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
@@ -328,11 +335,12 @@ class CookieProviderTest extends TestCase
         /** @phpstan-ignore argument.type (Intentionally test not allowed values on purpose) */
         $legacyCookieProvider->setTestCookieGroups([$invalidGroup]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
         (new CookieProvider(
             new EventDispatcher(),
             $translator,
             static::createStub(ScriptExecutor::class),
+            new StaticSystemConfigService(),
             [],
             $legacyCookieProvider,
         ))->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
@@ -354,7 +362,7 @@ class CookieProviderTest extends TestCase
             ],
         ]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
         $this->setEnvVars(['TESTS_RUNNING' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->never())->method('deprecation');
@@ -363,6 +371,7 @@ class CookieProviderTest extends TestCase
             new EventDispatcher(),
             $translator,
             static::createStub(ScriptExecutor::class),
+            new StaticSystemConfigService(),
             [],
             $legacyCookieProvider,
         ))->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
@@ -386,14 +395,97 @@ class CookieProviderTest extends TestCase
             ],
         ]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
         (new CookieProvider(
             new EventDispatcher(),
             $translator,
             static::createStub(ScriptExecutor::class),
+            new StaticSystemConfigService(),
             [],
             $legacyCookieProvider,
         ))->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('videoEntryProvider')]
+    public function testHiddenVideoEntriesAreRemoved(bool $hideYoutube, bool $hideVimeo, array $expected): void
+    {
+        $translator = static::createStub(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(CookieGroupCollectEvent::class, static function (CookieGroupCollectEvent $event): void {
+            $event->cookieGroupCollection->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES)?->getEntries()?->add(new CookieEntry('other'));
+        });
+        $context = Generator::generateSalesChannelContext();
+        $config = new StaticSystemConfigService([
+            $context->getSalesChannelId() => [
+                'core.basicInformation.hideYoutubeVideoCookieEntry' => $hideYoutube,
+                'core.basicInformation.hideVimeoVideoCookieEntry' => $hideVimeo,
+            ],
+        ]);
+
+        $groups = (new CookieProvider($dispatcher, $translator, static::createStub(ScriptExecutor::class), $config))
+            ->getCookieGroups(new Request(), $context);
+
+        $entries = $groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES)?->getEntries();
+        static::assertNotNull($entries);
+        static::assertSame($expected, array_values(array_map(static fn (CookieEntry $e): string => $e->cookie, $entries->getElements())));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, list<string>}>
+     */
+    public static function videoEntryProvider(): iterable
+    {
+        yield 'none hidden' => [false, false, ['youtube-video', 'vimeo-video', 'other']];
+        yield 'youtube hidden' => [true, false, ['vimeo-video', 'other']];
+        yield 'vimeo hidden' => [false, true, ['youtube-video', 'other']];
+        yield 'both hidden' => [true, true, ['other']];
+    }
+
+    public function testComfortGroupIsDroppedWhenAllEntriesAreHidden(): void
+    {
+        $translator = static::createStub(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+        $context = Generator::generateSalesChannelContext();
+        $config = new StaticSystemConfigService([
+            $context->getSalesChannelId() => [
+                'core.basicInformation.hideYoutubeVideoCookieEntry' => true,
+                'core.basicInformation.hideVimeoVideoCookieEntry' => true,
+            ],
+        ]);
+
+        $groups = (new CookieProvider(new EventDispatcher(), $translator, static::createStub(ScriptExecutor::class), $config))
+            ->getCookieGroups(new Request(), $context);
+
+        static::assertNull($groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES));
+    }
+
+    public function testHiddenVideoEntriesAreRemovedFromLegacyProviderGroups(): void
+    {
+        $translator = static::createStub(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+        $context = Generator::generateSalesChannelContext();
+        $config = new StaticSystemConfigService([
+            $context->getSalesChannelId() => [
+                'core.basicInformation.hideYoutubeVideoCookieEntry' => true,
+            ],
+        ]);
+
+        $groups = (new CookieProvider(
+            new EventDispatcher(),
+            $translator,
+            static::createStub(ScriptExecutor::class),
+            $config,
+            [],
+            new LegacyCookieProvider(),
+        ))->getCookieGroups(new Request(), $context);
+
+        $entries = $groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES)?->getEntries();
+        static::assertNotNull($entries);
+        static::assertSame(['vimeo-video'], array_values(array_map(static fn (CookieEntry $e): string => $e->cookie, $entries->getElements())));
     }
 }
 

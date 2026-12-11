@@ -12,6 +12,8 @@ use Shopware\Core\Framework\ContentSystem\Workspace\ContentWorkspaceCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Webhook\WebhookCollection;
@@ -46,9 +48,9 @@ class UserEntity extends Entity
 
     protected string $email;
 
-    protected bool $active;
+    protected bool $active = true;
 
-    protected bool $admin;
+    protected ?bool $admin = null;
 
     /**
      * @var array<string, mixed>|null
@@ -95,7 +97,7 @@ class UserEntity extends Entity
 
     protected ?ContentWorkspaceCollection $createdContentWorkspaces = null;
 
-    protected string $timeZone;
+    protected string $timeZone = 'UTC';
 
     public function getStateMachineHistoryEntries(): ?StateMachineHistoryCollection
     {
@@ -132,6 +134,7 @@ class UserEntity extends Entity
         return $this->avatarId;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'avatarId', newType: '?string')]
     public function setAvatarId(string $avatarId): void
     {
         $this->avatarId = $avatarId;
@@ -210,6 +213,7 @@ class UserEntity extends Entity
         return $this->locale;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'locale', newType: '?' . LocaleEntity::class)]
     public function setLocale(LocaleEntity $locale): void
     {
         $this->locale = $locale;
@@ -220,6 +224,7 @@ class UserEntity extends Entity
         return $this->avatarMedia;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'avatarMedia', newType: '?' . MediaEntity::class)]
     public function setAvatarMedia(MediaEntity $avatarMedia): void
     {
         $this->avatarMedia = $avatarMedia;
@@ -293,11 +298,14 @@ class UserEntity extends Entity
         $this->storeToken = $storeToken;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?bool')]
     public function isAdmin(): bool
     {
-        return $this->admin;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->admin ?? false;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'admin', newType: '?bool')]
     public function setAdmin(bool $admin): void
     {
         $this->admin = $admin;
@@ -394,6 +402,7 @@ class UserEntity extends Entity
         return $this->lastUpdatedPasswordAt;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'lastUpdatedPasswordAt', newType: '?' . \DateTimeInterface::class)]
     public function setLastUpdatedPasswordAt(\DateTimeInterface $lastUpdatedPasswordAt): void
     {
         $this->lastUpdatedPasswordAt = $lastUpdatedPasswordAt;

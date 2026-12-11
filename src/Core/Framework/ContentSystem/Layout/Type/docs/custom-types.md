@@ -13,7 +13,7 @@ The compiler pass discovers YAML files automatically. No service registration ne
 
 ## Name Resolution
 
-Type names are derived from the file path relative to the types directory. Directory segments and filenames are converted from kebab-case to PascalCase and joined with colons. The source prefix is prepended automatically: `Sw` for core and bundles, the short `Plugin::getName()` value (not the FQCN) for plugins, the app name for apps.
+Type names are derived from the file path relative to the types directory. Directory segments and filenames are converted from kebab-case to PascalCase and joined with colons. The source prefix is prepended automatically: `Sw` for core, the bundle name for bundles, the short `Plugin::getName()` value (not the FQCN) for plugins, the app name for apps.
 
 **Example:** Plugin `AcmeStore` with file `Resources/content-system/types/product/quick-view.yaml` produces type name `AcmeStore:Product:QuickView`.
 
@@ -134,7 +134,7 @@ What a mappable property can be mapped to is determined by the mapping catalogue
 
 ### `inlineMappable`
 
-`inlineMappable: true` allows `{{map:candidate.path}}` tokens in authored text, and inside a [repeated slot](#repeated-slots) `{{map:item@candidate.path}}` tokens for the current item. It requires a top-level property of exactly `string` and cannot be combined with `mappable`. Use it for sanitized rich text, as with `Sw:Content:Text`; a plain-text output component does not support this rendering contract. See [inline mapping](../../../Mapping/README.md#stored-mappings-and-rendering) for eligibility and resource limits, and [rich-text rendering](../../../Mapping/README.md#rich-text-rendering) for escaping and sanitization.
+`inlineMappable: true` allows `{{map:candidate.path}}` tokens in authored text, and inside a [repeated slot](#repeated-slots) `{{map:item@candidate.path}}` tokens for the current item. It requires a top-level property of exactly `string` and cannot be combined with `mappable`. Use it for sanitized rich text, as with `Sw:Content:Text`; a plain-text output component does not support this rendering contract. See [inline mapping](../../../Mapping/README.md#stored-mappings-and-rendering) for eligibility and resource limits, and [rich-text rendering](../../../Mapping/README.md#rich-text-rendering) for how mapped values are sanitized.
 
 **`slots`** (optional): Each slot has a `name`.
 Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`, `repeat` (see [Repeated slots](#repeated-slots)), `defaultContent` (see [Default slot content](#default-slot-content)).

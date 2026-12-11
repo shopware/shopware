@@ -1,0 +1,34 @@
+Public API check failed: 2 unannounced breaks.
+
+Break (2)
+  snippet_missing  snippets:sw-example/snippet:sw-example.list.title  current, major
+    The snippet key sw-example.list.title is gone, so plugin code that translates sw-example.list.title shows the key instead of a text.
+    Fix: pattern "Rename". Keep sw-example.list.title and add "sw-example.list.title": "@deprecated tag:v6.8.0 - Use {@link sw-example.list.columnTitle} instead." to deprecated.json in its snippet folder.
+    Possible rename: sw-example.list.columnTitle.
+    At: src/module/sw-example/snippet/en.json:1
+  snippet_param_added  snippets:sw-example/snippet:sw-example.detail.imitateTitle  current, major
+    The English text of sw-example.detail.imitateTitle now has the placeholder {name}, so plugin code that translates sw-example.detail.imitateTitle passes no value for it and shows the text with a gap.
+    Fix: pattern "Rename". Keep sw-example.detail.imitateTitle as it was, add the new text under a new key, and add "sw-example.detail.imitateTitle": "@deprecated tag:v6.8.0 - Use {@link <new key>} instead." to deprecated.json in its snippet folder.
+    At: src/module/sw-example/snippet/en.json:10
+
+Addition (1)
+  snippet_added  snippets:sw-example/snippet:sw-example.list.columnTitle  current, major
+    A new public snippet key that plugins can rely on from now on.
+    At: src/module/sw-example/snippet/en.json:5
+
+Allowed (1)
+  deprecated_removal  snippets:sw-example/snippet:sw-example.list.legacyHint  current, major
+    The snippet key carries @deprecated tag:v6.7.0, which announced that it goes away.
+    At: src/module/sw-example/snippet/en.json:1
+
+Info (3)
+  deprecation_added  snippets:sw-example/snippet:sw-example.list.columnName  current, major
+    The snippet key now carries @deprecated tag:v6.8.0, so its removal in v6.8.0 is announced.
+    Fix: add an upgrade note for it to UPGRADE-6.8.md.
+    At: src/module/sw-example/snippet/en.json:4
+  snippet_param_missing  snippets:sw-example/snippet:sw-example.detail.imitateTitle  current, major
+    The English text of sw-example.detail.imitateTitle no longer has the placeholders {firstname}, {lastname}, so plugin texts that override sw-example.detail.imitateTitle and use them show nothing for them.
+    At: src/module/sw-example/snippet/en.json:10
+  snippet_plural_forms_changed  snippets:sw-example/snippet:sw-example.list.productsCount  current, major
+    The English text of sw-example.list.productsCount now has 2 plural forms instead of 3, so a count can select another form than before, and plugin texts that override sw-example.list.productsCount no longer have the same forms.
+    At: src/module/sw-example/snippet/en.json:6

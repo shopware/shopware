@@ -10,14 +10,14 @@
     includeProductNameInAriaLabels = false,
 %}
 
-{% set quantitySelectorCVA = cva({
-    base: 'sw-product-quantity-selector',
-}) %}
+{% set attributeDefaults = {
+    class: 'sw-product-quantity-selector',
+} %}
 
 {% set buyable = product is not null and product.available and product.childCount <= 0 and product.calculatedMaxPurchase > 0 %}
 
 {% if product is null %}
-    <div class="{{ quantitySelectorCVA.apply({}, attributes.render('class')) }}" {{ attributes.defaults({}) }}>
+    <div {{ attributes.defaults(attributeDefaults) }}>
         <twig:Sw:Icon name="list-numbered-xs" size="sm" />
         {{ 'component.product.quantitySelect.notAvailable'|trans|sw_sanitize }}
     </div>
@@ -38,12 +38,12 @@
 
     {% set purchaseLimitUrl = product.isCloseout ? path('frontend.product.purchase-limit', { productId: product.id }) : null %}
 
-    {% set attributeDefaults = {
+    {% set attributeDefaults = attributeDefaults|merge({
         'data-component': 'Sw:Product:QuantitySelector',
-        'data-component-options': { purchaseLimitUrl: purchaseLimitUrl }|json_encode,
-    } %}
+        'data-component-options': { purchaseLimitUrl: purchaseLimitUrl, productId: product.id }|json_encode,
+    }) %}
 
-    <fieldset class="{{ quantitySelectorCVA.apply({}, attributes.render('class')) }}" {{ attributes.defaults(attributeDefaults) }}>
+    <fieldset {{ attributes.defaults(attributeDefaults) }}>
         {% block legend %}
             <legend {{ attributes.nested('legend').defaults({ class: 'visually-hidden' }) }}>
                 {{ 'component.product.quantitySelect.legend'|trans|striptags }}

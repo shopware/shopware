@@ -14,8 +14,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Expands authored `{{map:path}}` tokens in eligible text positions of a forest's `inlineMappable` string properties,
- * producing the forest context delivery and the mint read. Valid tokens inside HTML markup, including attributes,
- * stay literal.
+ * producing the forest context delivery and the mint read. Valid tokens inside HTML markup, including attributes and
+ * the content of `script`, `style`, `textarea` and `title` elements, stay literal.
  *
  * WHY THIS IS A STORED-TREE REWRITE rather than a step inside `Rendering/RenderedElementFactory`. The factory mints
  * a property from four tiers in a fixed lowest-first order, and provenance is recorded per tier. An inline token
@@ -217,7 +217,7 @@ final readonly class InlineMappingExpander
 
                         $text = $rootTexts[$propertyKey][$token->offset];
 
-                        return $text === null ? '' : $this->interpolator->escape($text, $budget);
+                        return $text === null ? '' : $this->interpolator->toReplacementHtml($text, $budget);
                     },
                     $budget,
                 );

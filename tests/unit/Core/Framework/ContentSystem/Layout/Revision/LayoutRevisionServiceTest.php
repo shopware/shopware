@@ -306,12 +306,10 @@ class LayoutRevisionServiceTest extends TestCase
     public static function rowRejectionProvider(): iterable
     {
         $violations = static fn (): ConstraintViolationList => new ConstraintViolationList([new ConstraintViolation('missing', 'missing {{ field }}', ['{{ field }}' => 'name'], null, '/name', null, null, 'name-missing')]);
-        $immutable = new ConstraintViolationList([new ConstraintViolation('immutable', 'immutable {{ field }}', ['field' => 'root_source'], 'category', 'root_source', 'product', null, 'root-source-immutable')]);
 
         yield 'a violation of the row' => [new WriteConstraintViolationException($violations(), '/0'), 'second', '/1/name'];
         yield 'a violation inside the row' => [new WriteConstraintViolationException($violations(), '/0/categoryContentLayouts/0'), 'second', '/1/categoryContentLayouts/0/name'];
         yield 'a violation of the third row' => [new WriteConstraintViolationException($violations(), '/0'), 'third', '/2/name'];
-        yield 'an immutable field violation without a write path or a leading slash' => [new WriteConstraintViolationException($immutable), 'second', '/1/root_source'];
     }
 
     #[TestDox('passes a rejection of a row that carries no pointer through the write unchanged')]

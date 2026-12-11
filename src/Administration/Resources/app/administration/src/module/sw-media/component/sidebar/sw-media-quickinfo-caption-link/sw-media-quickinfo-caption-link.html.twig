@@ -1,0 +1,77 @@
+{% block sw_media_quickinfo_caption_link %}
+<sw-media-collapse
+    class="sw-media-quickinfo-caption-link"
+    :expand-on-loading="true"
+    :title="$t('sw-media.captions.linkedTo.sectionTitle')"
+>
+    <template #content>
+        {% block sw_media_quickinfo_caption_link_video %}
+        <div
+            v-if="linked"
+            class="sw-media-quickinfo-caption-link__row"
+        >
+            <router-link
+                class="sw-media-quickinfo-caption-link__video"
+                :to="videoRoute"
+            >
+                <video
+                    class="sw-media-quickinfo-caption-link__thumbnail"
+                    :src="videoPreviewUrl"
+                    preload="metadata"
+                    muted
+                    tabindex="-1"
+                    aria-hidden="true"
+                ></video>
+                <span class="sw-media-quickinfo-caption-link__text">
+                    <span class="sw-media-quickinfo-caption-link__name">{{ videoName }}</span>
+                    <span class="sw-media-quickinfo-caption-link__language">{{ languageName }}</span>
+                </span>
+            </router-link>
+            <button
+                v-if="canEdit"
+                v-tooltip="{ message: $t('sw-media.captions.tooltipUnlink', { name: videoName }), width: 'auto' }"
+                type="button"
+                class="sw-media-quickinfo-caption-link__unlink"
+                :aria-label="$t('sw-media.captions.tooltipUnlink', { name: videoName })"
+                :disabled="isLoading"
+                @click="onUnlink"
+            >
+                <mt-icon
+                    name="regular-times-xs"
+                    size="10px"
+                />
+            </button>
+        </div>
+        {% endblock %}
+
+        {% block sw_media_quickinfo_caption_link_select %}
+        <mt-button
+            v-else-if="editable"
+            v-tooltip="{ message: $t('sw-privileges.tooltip.warning'), disabled: canLink, showOnDisabledElements: true }"
+            class="sw-media-quickinfo-caption-link__select"
+            variant="secondary"
+            size="small"
+            :disabled="isLoading || !canLink"
+            @click="openLinkModal"
+        >
+            <template #iconFront>
+                <mt-icon
+                    name="regular-video"
+                    size="12px"
+                />
+            </template>
+            {{ $t('sw-media.captions.linkedTo.buttonSelectVideo') }}
+        </mt-button>
+        {% endblock %}
+
+        {% block sw_media_quickinfo_caption_link_modal %}
+        <sw-media-modal-caption-link
+            v-if="showLinkModal"
+            :caption-file="item"
+            @modal-close="closeLinkModal"
+            @caption-linked="onLinked"
+        />
+        {% endblock %}
+    </template>
+</sw-media-collapse>
+{% endblock %}

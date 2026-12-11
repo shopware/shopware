@@ -1,7 +1,14 @@
+import ContentElementUtil from 'src/utility/content-element/content-element.util';
+
+/**
+ * Reloads the listing when its filters, sorting, layout or page change.
+ * Filter events are page-wide; sorting, layout switch and pagination affect only the listing that renders them.
+ */
 export default class ProductListing extends ShopwareComponent {
 
     static options = {
         contentUrl: null,
+        elementId: null,
         pageParamName: 'p',
         sortingParamName: 'order',
     };
@@ -10,38 +17,7 @@ export default class ProductListing extends ShopwareComponent {
         this.activeParams = {};
 
         this.domParser = new DOMParser();
-
-        // Create the debounced load function.
-        this.debouncedLoad = this.debounce(async () => {
-            this.el.classList.add('is--loading');
-
-            // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
-            const url = new URL(this.options.contentUrl, window.location.origin);
-            const params = new URLSearchParams(this.activeParams);
-            params.forEach((value, key) => url.searchParams.set(key, value));
-
-            const response = await fetch(url);
-            const html = await response.text();
-            if (params.toString() !== new URLSearchParams(this.activeParams).toString()) {
-                return;
-            }
-
-            const fresh = this.domParser
-                .parseFromString(html, 'text/html')
-                .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
-
-            // Replacing the element re-initializes it; the component system rebinds on the fresh node.
-            if (fresh) {
-                const layoutSwitchFocused = this.el.contains(document.activeElement)
-                    && document.activeElement.matches('.sw-product-layout-switch [data-layout]');
-                this.el.replaceWith(fresh);
-                if (layoutSwitchFocused) {
-                    fresh.querySelector('.sw-product-layout-switch [data-layout].is--active')?.focus();
-                }
-            } else {
-                this.el.classList.remove('is--loading');
-            }
-        }, 200);
+        this.debouncedLoad = this.debounce(this.fetchListing.bind(this), 200);
 
         this.onFilterChange = this.handleFilterChange.bind(this);
         this.onPageChange = this.handlePageChange.bind(this);
@@ -129,19 +105,31 @@ export default class ProductListing extends ShopwareComponent {
         this.loadListing();
     }
 
-    handlePageChange(page) {
+    handlePageChange({ elementId, page }) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
+            return;
+        }
+
         this.activeParams[this.options.pageParamName] = page;
         this.updateHistory();
         this.loadListing();
     }
 
-    handleLayoutChange(name, layout) {
-        this.activeParams[name] = layout;
+    handleLayoutChange({ elementId, paramName, layout }) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
+            return;
+        }
+
+        this.activeParams[paramName] = layout;
         this.updateHistory();
         this.loadListing();
     }
 
-    handleSortingChange(sorting) {
+    handleSortingChange({ elementId, sorting }) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
+            return;
+        }
+
         this.activeParams[this.options.sortingParamName] = sorting;
         this.updateHistory();
         this.loadListing();
@@ -160,8 +148,69 @@ export default class ProductListing extends ShopwareComponent {
         history.pushState(null, '', `${url.pathname}?${query}`);
     }
 
+    /**
+     * Changes in quick succession, such as several filters, collapse into one `fetchListing()`.
+     */
     loadListing() {
         this.debouncedLoad();
+    }
+
+    /**
+     * Requests the listing right away and replaces it.
+     */
+    async fetchListing() {
+        const elementId = this.options.elementId;
+        const requestedState = new URLSearchParams(this.activeParams).toString();
+
+        this.el.classList.add('is--loading');
+
+        try {
+            const data = await Shopware.awaitCancelableInterception('Listing:PreLoad', {
+                elementId,
+                params: { ...this.activeParams },
+            });
+
+            if (!data) {
+                // An older load still in flight returns at its stale-state check and leaves the loading state to this one.
+                this.el.classList.remove('is--loading');
+                return;
+            }
+
+            // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
+            const url = new URL(this.options.contentUrl, window.location.origin);
+            new URLSearchParams(data.params).forEach((value, key) => url.searchParams.set(key, value));
+
+            const response = await fetch(url);
+            const html = await response.text();
+
+            // A newer state was requested meanwhile, and its own load replaces the listing.
+            if (requestedState !== new URLSearchParams(this.activeParams).toString()) {
+                return;
+            }
+
+            const fresh = this.domParser
+                .parseFromString(html, 'text/html')
+                .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
+
+            if (!fresh) {
+                this.el.classList.remove('is--loading');
+                return;
+            }
+
+            // Replacing the element re-initializes it; the component system rebinds on the fresh node.
+            const layoutSwitchFocused = this.el.contains(document.activeElement)
+                && document.activeElement.matches('.sw-product-layout-switch [data-layout]');
+            this.el.replaceWith(fresh);
+            if (layoutSwitchFocused) {
+                fresh.querySelector('.sw-product-layout-switch [data-layout].is--active')?.focus();
+            }
+
+            Shopware.emit('Listing:Loaded', { elementId, el: fresh, params: data.params });
+        } catch (error) {
+            console.error('[Sw:Product:Listing]: Loading the listing failed.', error);
+
+            this.el.classList.remove('is--loading');
+        }
     }
 
     destroy() {

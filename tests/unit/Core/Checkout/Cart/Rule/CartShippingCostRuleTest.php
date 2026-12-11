@@ -29,6 +29,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
 
@@ -185,7 +186,7 @@ class CartShippingCostRuleTest extends TestCase
         static::assertArrayHasKey('cartShippingCost', $constraints);
         static::assertEquals($constraints['cartShippingCost'], [
             new NotBlank(),
-            new Type(type: 'numeric'),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
         ]);
 
         static::assertArrayHasKey('operator', $constraints);
@@ -246,7 +247,8 @@ class CartShippingCostRuleTest extends TestCase
                     $deliveryDate,
                     new ShippingMethodEntity(),
                     new ShippingLocation(new CountryEntity(), null, null),
-                    $calculatedPrice
+                    $calculatedPrice,
+                    Delivery::DEFAULT_IDENTIFIER
                 ),
             ]
         ));

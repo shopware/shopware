@@ -106,6 +106,8 @@ class ThemeServiceInheritanceTest extends TestCase
         $child = $this->createTheme(name: 'InheritanceChild', parentId: $parent);
         $grandchild = $this->createTheme(name: 'InheritanceGrandchild', parentId: $child);
         $unrelated = $this->createTheme(name: 'UnrelatedTheme');
+        $this->compiler->expects($this->never())->method('compileTheme');
+        $this->messageBus->expects($this->never())->method('dispatch');
 
         $baseChannel = $this->createSalesChannel($base);
         $parentChannel = $this->createSalesChannel($parent);
@@ -158,6 +160,7 @@ class ThemeServiceInheritanceTest extends TestCase
         static::assertNotNull($resetRuntime);
         static::assertSame('#0000ff', $resetRuntime->resolvedConfig['fields']['sw-color-brand-primary']['value']);
 
+        $this->messageBus->expects($this->never())->method('dispatch');
         $compiled = [];
         $this->compiler->expects($this->exactly(3))->method('compileTheme')
             ->willReturnCallback(static function (string $salesChannelId, string $themeId, StorefrontPluginConfiguration $config) use (&$compiled): void {
@@ -194,6 +197,7 @@ class ThemeServiceInheritanceTest extends TestCase
         $this->runtimeService->refreshConfigValues($base, $this->context);
         $this->service->resetTheme($base, $this->context);
         $this->compiler->expects($this->never())->method('compileTheme');
+        $this->messageBus->expects($this->never())->method('dispatch');
 
         $this->service->updateTheme($base, ['sw-color-brand-primary' => ['value' => '#00ff00']], null, $this->context);
 

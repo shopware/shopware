@@ -13,12 +13,8 @@
 
 {% set idPrefix = 'cross-selling-' ~ (attributes.all()['data-element-id']|default(random())) %}
 
-{% set crossSellingCVA = cva({
-    base: 'sw-product-cross-selling',
-}) %}
-
 {% set attributeDefaults = {
-    class: crossSellingCVA.apply({}),
+    class: 'sw-product-cross-selling',
 } %}
 
 {% if groups is not empty %}

@@ -94,8 +94,8 @@ final class ContentSystemCompilerPass implements CompilerPassInterface
                 continue;
             }
 
-            $this->loadTypeDirectory($metadata['path'] . '/' . self::STANDARD_TYPE_DIRECTORY, 'bundle:' . $bundleName, self::CORE_PREFIX, $typeDirectories);
-            $this->loadPresetDirectory($metadata['path'] . '/' . self::STANDARD_PRESET_DIRECTORY, 'bundle:' . $bundleName, self::CORE_PREFIX, $presetDirectories);
+            $this->loadTypeDirectory($metadata['path'] . '/' . self::STANDARD_TYPE_DIRECTORY, 'bundle:' . $bundleName, $bundleName, $typeDirectories);
+            $this->loadPresetDirectory($metadata['path'] . '/' . self::STANDARD_PRESET_DIRECTORY, 'bundle:' . $bundleName, $bundleName, $presetDirectories);
         }
     }
 

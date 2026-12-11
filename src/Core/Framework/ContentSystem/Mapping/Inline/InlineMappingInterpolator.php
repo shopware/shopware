@@ -12,9 +12,10 @@ use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolution;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolutionContext;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\HtmlSanitizer;
 
 /**
- * Resolves one `{{map:path}}` token against its catalogued source and renders it as text.
+ * Resolves one `{{map:path}}` token against its catalogued source and renders it for rich text.
  *
  * Every admitted candidate resolves through the provider that offered it, using the same route as whole-field mapping.
  *
@@ -22,10 +23,12 @@ use Shopware\Core\Framework\Log\Package;
  *
  * - **Unavailable path or value** — answers null, so the render caller removes only the token and retains
  *   surrounding authored text.
- * - **Resolved value** — answers escaped text, including an empty string when that is the actual value.
+ * - **Resolved value** — answers sanitized HTML, including an empty string when that is the actual value.
  *
- * Escaping protects properties rendered without a sanitizer. For rich-text properties rendered through
- * `sw_sanitize`, see the Rich-text rendering section of `Mapping/README.md`.
+ * An `inlineMappable` property is rich text, so a value is inserted as HTML: the configured sanitizer keeps allowed
+ * formatting and removes everything else, as `sw_sanitize` does by default. A mapped value therefore adds no
+ * unfiltered markup, also for a client rendering the property without a sanitizer. With the sanitizer disabled, a
+ * value is escaped and stays literal text instead. See the Rich-text rendering section of `Mapping/README.md`.
  *
  * The live catalogue lookup is the render-time access boundary. A withdrawn path returns null even when an older
  * stored layout still contains its token; the write gate and diagnostics separately report authoring faults.
@@ -50,6 +53,7 @@ final class InlineMappingInterpolator
 
     public function __construct(
         private readonly MappingRuntimeResolver $mappingResolver,
+        private readonly HtmlSanitizer $htmlSanitizer,
     ) {
     }
 
@@ -57,7 +61,8 @@ final class InlineMappingInterpolator
      * @param array<string, mixed> $ambient root-ambient values keyed by page-level data requirement key
      * @param array<string, mixed> $loaderValues resolved values for this element
      *
-     * @return string|null the replacement text, or null when the value is unavailable
+     * @return string|null the replacement HTML (escaped text when the sanitizer is disabled), or null when the value
+     *                     is unavailable
      */
     public function interpolate(
         string $path,
@@ -70,17 +75,17 @@ final class InlineMappingInterpolator
     ): ?string {
         $text = $this->resolveText($path, $ambient, $rootSource, $element, $cacheContext, $loaderValues);
 
-        return $text === null ? null : $this->escape($text, $budget);
+        return $text === null ? null : $this->toReplacementHtml($text, $budget);
     }
 
     /**
-     * The value of a token as unescaped text, without consuming any budget. A caller that writes the same value
-     * more than once resolves it here once and passes it through {@see escape()} for every write.
+     * The value of a token as raw text, before sanitizing or escaping, without consuming any budget. A caller that writes the same value
+     * more than once resolves it here once and passes it through {@see toReplacementHtml()} for every write.
      *
      * @param array<string, mixed> $ambient root-ambient values keyed by page-level data requirement key
      * @param array<string, mixed> $loaderValues resolved values for this element
      *
-     * @return string|null the unescaped text, or null when the value is unavailable
+     * @return string|null the raw text, or null when the value is unavailable
      */
     public function resolveText(
         string $path,
@@ -122,23 +127,41 @@ final class InlineMappingInterpolator
             new MappingSourceResolutionContext($element, $ambient, $loaderValues, $cacheContext),
         ));
 
-        return $text === null ? null : $this->escape($text, $budget);
+        return $text === null ? null : $this->toReplacementHtml($text, $budget);
     }
 
     /**
-     * Escapes a resolved text for writing, checking it against the current allowances first.
+     * Turns a resolved text into the replacement HTML for one write, checking it against the current allowances
+     * first: sanitized, or escaped when the sanitizer is disabled.
      *
-     * @throws ContentSystemException when the text or its escaped form exceeds an allowance
+     * @throws ContentSystemException when the text or its HTML form exceeds an allowance
      */
-    public function escape(string $text, InlineMappingExpansionBudget $budget): string
+    public function toReplacementHtml(string $text, InlineMappingExpansionBudget $budget): string
     {
-        // Reject a large source before escaping can allocate up to six times its size. The escaped result
-        // is checked too, so entity expansion cannot bypass either output allowance.
+        // Reject a large source before sanitizing or escaping, because both do work in proportion to its size.
+        // This bounds the source size: a source larger than the remaining allowance is rejected even when sanitizing
+        // would shrink it. The result is checked too: escaping can grow a value up to six times, and sanitizing adds
+        // entities and closing tags.
         $budget->assertFits(\strlen($text));
-        $escaped = htmlspecialchars($text, \ENT_QUOTES, 'UTF-8');
-        $budget->assertFits(\strlen($escaped));
+        $html = $this->toHtml($text);
+        $budget->assertFits(\strlen($html));
 
-        return $escaped;
+        // The caller charges the replacement. Sanitizing can shrink a value, so the source bytes the replacement does
+        // not cover are charged here: a render sanitizes no more than its allowance, however often tokens repeat a
+        // large source.
+        $budget->consume(max(0, \strlen($text) - \strlen($html)));
+
+        return $html;
+    }
+
+    private function toHtml(string $text): string
+    {
+        // A disabled sanitizer returns its input unchanged, and a mapped value must not become unfiltered markup
+        if (!$this->htmlSanitizer->isEnabled()) {
+            return htmlspecialchars($text, \ENT_QUOTES, 'UTF-8');
+        }
+
+        return $this->htmlSanitizer->sanitize($text);
     }
 
     private function stringifyResolution(MappingSourceResolution|MappingRejection $resolved): ?string

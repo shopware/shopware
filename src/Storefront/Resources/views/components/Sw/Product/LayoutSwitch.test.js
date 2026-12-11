@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that both components below extend as a bare global while their own module is evaluated.
 import { Shopware } from 'shopware';
+import { mount, spyOnPushState } from 'shopware-test-utils';
 import LayoutSwitch from './LayoutSwitch';
 import ProductListing from './Listing';
 
@@ -11,9 +12,7 @@ function createLayoutSwitch() {
     const el = document.createElement('div');
     el.innerHTML = '<button data-layout="horizontal"></button><button data-layout="default"></button>';
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new LayoutSwitch(el);
-    component.init();
+    const component = mount(LayoutSwitch, el, { elementId: 'listing' });
 
     return { component, horizontalButton: el.querySelector('[data-layout="horizontal"]') };
 }
@@ -34,11 +33,7 @@ function createProductListing() {
     `;
     document.body.append(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const listing = new ProductListing(el, { contentUrl: '/content/category/test?elementId=listing' });
-    listing.init();
-
-    return listing;
+    return mount(ProductListing, el, { contentUrl: '/content/category/test?elementId=listing', elementId: 'listing' });
 }
 
 function lastPushedParams(pushState) {
@@ -65,14 +60,27 @@ describe('Sw:Product:LayoutSwitch', () => {
         expect(LayoutSwitch.options.paramName).toBe(LISTING_LAYOUT_PARAM);
     });
 
-    it('emits the listingLayout parameter name together with the clicked layout', () => {
+    it('emits the listingLayout parameter name together with the clicked layout and its listing', () => {
         const { component, horizontalButton } = createLayoutSwitch();
 
         horizontalButton.click();
 
-        expect(Shopware.emit).toHaveBeenCalledWith('LayoutSwitch:Change', LISTING_LAYOUT_PARAM, 'horizontal');
+        expect(Shopware.emit).toHaveBeenCalledWith('LayoutSwitch:Change', {
+            elementId: 'listing',
+            paramName: LISTING_LAYOUT_PARAM,
+            layout: 'horizontal',
+        });
         expect(horizontalButton.getAttribute('aria-pressed')).toBe('true');
         expect(component.el.querySelector('[data-layout="default"]').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('stops reacting to clicks when destroyed', () => {
+        const { component, horizontalButton } = createLayoutSwitch();
+
+        component.destroy();
+        horizontalButton.click();
+
+        expect(Shopware.emit).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -80,7 +88,7 @@ describe('Sw:Product:LayoutSwitch', () => {
         ['default', 'repeat(4, minmax(0, 1fr))'],
     ])('replaces the grid when switching to the %s presentation', async (layout, tracks) => {
         window.location.search = '?layout=legacy&order=name-asc&p=2';
-        const pushState = vi.spyOn(window.history, 'pushState');
+        const pushState = spyOnPushState();
         const fetchListing = vi.fn().mockResolvedValue({
             text: async () => `
                 <div data-element-id="listing">
@@ -97,11 +105,12 @@ describe('Sw:Product:LayoutSwitch', () => {
         const listing = createProductListing();
         listing.el.querySelector(`[data-layout="${layout}"]`).focus();
 
-        listing.handleLayoutChange(LayoutSwitch.options.paramName, layout);
+        listing.handleLayoutChange({ elementId: 'listing', paramName: LayoutSwitch.options.paramName, layout });
 
         const expectedParams = { layout: 'legacy', order: 'name-asc', p: '2', listingLayout: layout };
         expect(pushState).toHaveBeenCalledOnce();
         expect(lastPushedParams(pushState)).toEqual(expectedParams);
+        await vi.waitFor(() => expect(fetchListing).toHaveBeenCalledOnce());
         const [url] = fetchListing.mock.calls[0];
         expect(Object.fromEntries(url.searchParams)).toEqual({ elementId: 'listing', ...expectedParams });
 

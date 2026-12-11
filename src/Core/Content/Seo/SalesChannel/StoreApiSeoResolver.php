@@ -92,39 +92,51 @@ class StoreApiSeoResolver implements EventSubscriberInterface
 
     private function find(SeoResolverData $data, Struct $struct): void
     {
+        /** @var \WeakMap<Struct|RenderedElement, true> $visited */
+        $visited = new \WeakMap();
+
         if ($struct instanceof AggregationResultCollection) {
             foreach ($struct as $item) {
-                $this->findStruct($data, $item);
+                $this->findStruct($data, $item, $visited);
             }
         }
 
         if ($struct instanceof EntitySearchResult) {
             foreach ($struct->getEntities() as $entity) {
-                $this->findStruct($data, $entity);
+                $this->findStruct($data, $entity, $visited);
             }
 
             foreach ($struct->getExtensions() as $extension) {
-                $this->findStruct($data, $extension);
+                $this->findStruct($data, $extension, $visited);
             }
         }
 
         /** @deprecated tag:v6.8.0 - Remove the EntitySearchResult exclusion once it no longer extends Collection. */
         if ($struct instanceof Collection && !$struct instanceof EntitySearchResult) {
             foreach ($struct as $item) {
-                $this->findStruct($data, $item);
+                $this->findStruct($data, $item, $visited);
             }
         }
 
-        $this->findStruct($data, $struct);
+        $this->findStruct($data, $struct, $visited);
     }
 
-    private function findStruct(SeoResolverData $data, Struct|RenderedElement $struct): void
+    /**
+     * @param \WeakMap<Struct|RenderedElement, true> $visited
+     */
+    private function findStruct(SeoResolverData $data, Struct|RenderedElement $struct, \WeakMap $visited): void
     {
         if ($struct instanceof RenderedElement) {
-            $this->findRenderedElement($data, $struct);
+            $this->findRenderedElement($data, $struct, $visited);
 
             return;
         }
+
+        if (isset($visited[$struct])) {
+            return;
+        }
+
+        $visited[$struct] = true;
 
         if ($struct instanceof Entity) {
             $definition = $this->definitionInstanceRegistry->getByEntityClass($struct) ?? $this->salesChannelDefinitionInstanceRegistry->getByEntityClass($struct);
@@ -137,15 +149,15 @@ class StoreApiSeoResolver implements EventSubscriberInterface
         foreach ($struct->getVars() as $item) {
             /** @deprecated tag:v6.8.0 - Fold the EntitySearchResult branch into the Struct one once it no longer extends Collection. */
             if ($item instanceof EntitySearchResult) {
-                $this->findStruct($data, $item);
+                $this->findStruct($data, $item, $visited);
             } elseif ($item instanceof Collection || \is_array($item)) {
                 foreach ($item as $collectionItem) {
                     if ($collectionItem instanceof Struct || $collectionItem instanceof RenderedElement) {
-                        $this->findStruct($data, $collectionItem);
+                        $this->findStruct($data, $collectionItem, $visited);
                     }
                 }
             } elseif ($item instanceof Struct || $item instanceof RenderedElement) {
-                $this->findStruct($data, $item);
+                $this->findStruct($data, $item, $visited);
             }
         }
     }
@@ -155,30 +167,39 @@ class StoreApiSeoResolver implements EventSubscriberInterface
      * content response's elements array. This branch hardcodes the element's `properties`/`itemProperties`/`slots`
      * shape; the class docblock on the other side states the same coupling, so a shape change on either side finds
      * this.
+     *
+     * @param \WeakMap<Struct|RenderedElement, true> $visited
      */
-    private function findRenderedElement(SeoResolverData $data, RenderedElement $element): void
+    private function findRenderedElement(SeoResolverData $data, RenderedElement $element, \WeakMap $visited): void
     {
-        $this->findInProperties($data, $element->properties);
+        if (isset($visited[$element])) {
+            return;
+        }
+
+        $visited[$element] = true;
+
+        $this->findInProperties($data, $element->properties, $visited);
 
         foreach ($element->itemProperties as $overlay) {
-            $this->findInProperties($data, $overlay);
+            $this->findInProperties($data, $overlay, $visited);
         }
 
         foreach ($element->slots as $children) {
             foreach ($children as $child) {
-                $this->findRenderedElement($data, $child);
+                $this->findRenderedElement($data, $child, $visited);
             }
         }
     }
 
     /**
      * @param array<string, mixed> $properties
+     * @param \WeakMap<Struct|RenderedElement, true> $visited
      */
-    private function findInProperties(SeoResolverData $data, array $properties): void
+    private function findInProperties(SeoResolverData $data, array $properties, \WeakMap $visited): void
     {
         foreach ($properties as $value) {
             if ($value instanceof Struct) {
-                $this->findStruct($data, $value);
+                $this->findStruct($data, $value, $visited);
 
                 continue;
             }
@@ -189,7 +210,7 @@ class StoreApiSeoResolver implements EventSubscriberInterface
 
             foreach ($value as $item) {
                 if ($item instanceof Struct) {
-                    $this->findStruct($data, $item);
+                    $this->findStruct($data, $item, $visited);
                 }
             }
         }
@@ -200,7 +221,6 @@ class StoreApiSeoResolver implements EventSubscriberInterface
         foreach ($data->getEntities() as $definition) {
             $definition = (string) $definition;
 
-            $ids = $data->getIds($definition);
             $routeNames = $this->getRouteNames($definition, $context);
             if ($routeNames === []) {
                 continue;
@@ -209,7 +229,7 @@ class StoreApiSeoResolver implements EventSubscriberInterface
             $criteria = new Criteria();
             $criteria->addFilter(new EqualsFilter('isCanonical', true));
             $criteria->addFilter(new EqualsAnyFilter('routeName', $routeNames));
-            $criteria->addFilter(new EqualsAnyFilter('foreignKey', $ids));
+            $criteria->addFilter(new EqualsAnyFilter('foreignKey', array_values($data->getIds($definition))));
             $criteria->addFilter(new EqualsFilter('languageId', $context->getLanguageId()));
             $criteria->addSorting(new FieldSorting('salesChannelId'));
 

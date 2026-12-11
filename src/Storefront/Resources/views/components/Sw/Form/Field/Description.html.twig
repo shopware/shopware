@@ -7,12 +7,8 @@
     description = null,
 %}
 
-{% set descriptionCVA = cva({
-    base: 'sw-form-description form-text',
-}) %}
-
 {% set attributeDefaults = {
-    class: descriptionCVA.apply({}),
+    class: 'sw-form-description form-text',
     id: id is not null ? id : false,
 } %}
 

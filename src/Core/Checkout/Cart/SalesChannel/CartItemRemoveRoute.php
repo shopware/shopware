@@ -56,7 +56,7 @@ class CartItemRemoveRoute extends AbstractCartItemRemoveRoute
 
     private function _remove(Request $request, Cart $cart, SalesChannelContext $context): CartResponse
     {
-        return $this->cartLocker->locked($context, function () use ($request, $cart, $context) {
+        return $this->cartLocker->locked($context, function () use ($request, $cart, $context): CartResponse {
             $ids = RequestParamHelper::get($request, 'ids');
             $lineItems = [];
 

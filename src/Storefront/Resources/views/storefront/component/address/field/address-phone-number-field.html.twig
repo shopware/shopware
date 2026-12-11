@@ -13,14 +13,16 @@
         {% set phoneAutocomplete = 'billing tel' %}
     {% endif %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
-        label: 'address.phoneNumberLabel'|trans|sw_sanitize,
-        id: idPrefix ~ prefix ~ 'AddressPhoneNumber',
-        name: prefix ~ '[phoneNumber]',
-        value: data.get('phoneNumber'),
-        autocomplete: phoneAutocomplete,
-        violationPath: violationPath,
-        validationRules: config('core.loginRegistration.phoneNumberFieldRequired') ? 'required',
-        additionalClass: additionalClass ?? 'col-md-6',
-    } %}
+    {% block component_address_field_phone_number_input %}
+        {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
+            label: 'address.phoneNumberLabel'|trans|sw_sanitize,
+            id: idPrefix ~ prefix ~ 'AddressPhoneNumber',
+            name: prefix ~ '[phoneNumber]',
+            value: data.get('phoneNumber'),
+            autocomplete: phoneAutocomplete,
+            violationPath: violationPath,
+            validationRules: config('core.loginRegistration.phoneNumberFieldRequired') ? 'required',
+            additionalClass: additionalClass ?? 'col-md-6',
+        } %}
+    {% endblock %}
 {% endblock %}

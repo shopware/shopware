@@ -2,6 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Import order is load-bearing: this module's side effect installs the `globalThis.ShopwareComponent`
 // that the component below extends as a bare global while its own module is evaluated.
 import { Shopware } from 'shopware';
+import {
+    addInterceptionTask,
+    cancelInterception,
+    deferred,
+    intercept,
+    mount,
+    resetInterceptions,
+} from 'shopware-test-utils';
 import Form from './index';
 
 function htmlResponse(body, { ok = true, status = 200 } = {}) {
@@ -35,15 +43,18 @@ function createForm(innerHtml, options = {}, attributes = {}) {
         ${innerHtml}`;
     document.body.appendChild(el);
 
-    // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new Form(el, { ...Form.options, ...options });
-    component.init();
+    const component = mount(Form, el, { ...Form.options, ...options });
 
     return { component, el };
 }
 
 function submit(el) {
     return el.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+}
+
+/** Lets a submission that started run up to its request, so a test can tell that none was sent. */
+function settle() {
+    return new Promise(resolve => setTimeout(resolve, 0));
 }
 
 /** A `pageshow` carrying `persisted`, which is what a back/forward cache restore looks like. */
@@ -89,7 +100,7 @@ describe('Sw:Form', () => {
 
         Shopware.emit.mockClear();
         Shopware.emitInterception.mockClear();
-        Shopware.emitInterception.mockImplementation((_event, payload) => payload);
+        resetInterceptions();
         Shopware.serializeForm.mockImplementation(form => new FormData(form));
     });
 
@@ -175,17 +186,10 @@ describe('Sw:Form', () => {
     it('waits for every pre-submit task and sends what they wrote in one request', async () => {
         const { el } = createForm(field('title'), { ajax: true });
 
-        let releaseToken;
-        Shopware.emitInterception.mockImplementation((event, payload) => {
-            if (event === 'Form:PreSubmit') {
-                payload.tasks.push(new Promise((resolve) => {
-                    releaseToken = () => {
-                        appendHidden(el, '_grecaptcha_v3', 'token-from-task');
-                        resolve();
-                    };
-                }));
-                payload.tasks.push(Promise.resolve().then(() => appendHidden(el, 'second', 'b')));
-            }
+        const token = deferred();
+        intercept('Form:PreSubmit', (payload) => {
+            payload.tasks.push(token.promise.then(() => appendHidden(el, '_grecaptcha_v3', 'token-from-task')));
+            payload.tasks.push(Promise.resolve().then(() => appendHidden(el, 'second', 'b')));
 
             return payload;
         });
@@ -195,21 +199,43 @@ describe('Sw:Form', () => {
         await Promise.resolve();
         expect(window.fetch).not.toHaveBeenCalled();
 
-        releaseToken();
+        token.resolve();
 
         await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
         expect(window.fetch.mock.calls[0][1].body.get('_grecaptcha_v3')).toBe('token-from-task');
         expect(window.fetch.mock.calls[0][1].body.get('second')).toBe('b');
     });
 
+    it('reports an error instead of sending when an interceptor replaces the tasks instead of pushing onto them', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { el } = createForm(field('title'), { ajax: true });
+        intercept('Form:PreSubmit', (payload) => ({ ...payload, tasks: Promise.resolve() }));
+
+        submit(el);
+
+        await vi.waitFor(() => expect(Shopware.emit).toHaveBeenCalledWith('Form:Error', expect.objectContaining({ form: el })));
+        expect(window.fetch).not.toHaveBeenCalled();
+    });
+
+    it('reports an error instead of leaving the submission to the browser when an interceptor drops the tasks', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { el } = createForm(field('title'));
+        const nativeSubmit = vi.spyOn(el, 'submit').mockImplementation(() => {});
+        intercept('Form:PreSubmit', (payload) => ({ form: payload.form, cancel: false }));
+
+        const notPrevented = submit(el);
+
+        expect(notPrevented).toBe(false);
+        await vi.waitFor(() => expect(Shopware.emit).toHaveBeenCalledWith('Form:Error', expect.objectContaining({ form: el })));
+        expect(nativeSubmit).not.toHaveBeenCalled();
+    });
+
     it('lets an interceptor change the request right before it is sent', async () => {
         const { el } = createForm(field('title'), { ajax: true });
 
-        Shopware.emitInterception.mockImplementation((event, payload) => {
-            if (event === 'Form:BeforeRequest') {
-                payload.action = '/intercepted';
-                payload.formData.append('extra', 'value');
-            }
+        intercept('Form:BeforeRequest', (payload) => {
+            payload.action = '/intercepted';
+            payload.formData.append('extra', 'value');
 
             return payload;
         });
@@ -320,25 +346,26 @@ describe('Sw:Form', () => {
         expect(container.querySelector('.element-loader-backdrop')).not.toBeNull();
     });
 
-    it('submits when a field changes', () => {
+    it('submits when a field changes', async () => {
         const { el } = createForm(field('sort'), { ajax: true, submitOnChange: true });
 
         el.querySelector('input').dispatchEvent(new Event('change', { bubbles: true }));
 
-        expect(window.fetch).toHaveBeenCalled();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalled());
     });
 
-    it('submits on change only for the configured fields', () => {
+    it('submits on change only for the configured fields', async () => {
         const { el } = createForm(`${field('sort')}${field('language')}`, {
             ajax: true,
             submitOnChange: ['[name="language"]'],
         });
 
         el.querySelector('[name="sort"]').dispatchEvent(new Event('change', { bubbles: true }));
+        await settle();
         expect(window.fetch).not.toHaveBeenCalled();
 
         el.querySelector('[name="language"]').dispatchEvent(new Event('change', { bubbles: true }));
-        expect(window.fetch).toHaveBeenCalled();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalled());
     });
 
     it('maps the violations of an error response onto the fields that answer for them', async () => {
@@ -401,29 +428,6 @@ describe('Sw:Form', () => {
         expect(window.fetch).not.toHaveBeenCalled();
     });
 
-    // An interceptor that mutates the payload but forgets `return payload` makes
-    // `emitInterception()` hand back undefined. Before the fallback that threw inside the submit
-    // handler ahead of `preventDefault()`, so the browser navigated away instead of submitting.
-    it('keeps submitting when an interceptor forgets to return the payload', async () => {
-        const { el } = createForm(field('title'), { ajax: true });
-
-        Shopware.emitInterception.mockImplementation((event, payload) => {
-            if (event === 'Form:PreSubmit') {
-                payload.tasks.push(Promise.resolve());
-
-                return undefined;
-            }
-
-            return payload;
-        });
-
-        const notPrevented = submit(el);
-
-        expect(notPrevented).toBe(false);
-        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
-        expect(window.fetch.mock.calls[0][0]).toBe('/some-path');
-    });
-
     // The captcha shape is what `ErrorController::onCaptchaFailure()` answers an XHR with. It
     // carries no `errors` key, so reading the body alone made a rejected captcha look like success.
     it.each([
@@ -447,7 +451,7 @@ describe('Sw:Form', () => {
 
         window.fetch.mockClear();
         submit(el);
-        expect(window.fetch).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
     });
 
     it('collapses changes made during a request into one follow-up with the latest values', async () => {
@@ -459,13 +463,14 @@ describe('Sw:Form', () => {
 
         control.value = 'first';
         control.dispatchEvent(new Event('change', { bubbles: true }));
-        expect(window.fetch).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
         expect(window.fetch.mock.calls[0][1].body.get('sort')).toBe('first');
 
         ['a', 'b', 'latest'].forEach((value) => {
             control.value = value;
             control.dispatchEvent(new Event('change', { bubbles: true }));
         });
+        await settle();
         expect(window.fetch).toHaveBeenCalledOnce();
 
         pending[0](htmlResponse('<html></html>'));
@@ -488,6 +493,7 @@ describe('Sw:Form', () => {
         submit(el);
         submit(el);
 
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
         pending[0](htmlResponse('<html></html>'));
         await new Promise(resolve => setTimeout(resolve, 10));
 
@@ -523,16 +529,29 @@ describe('Sw:Form', () => {
         expect(el.querySelector('button').getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('stops the submission when an interceptor cancels it, and stays ready for the next one', async () => {
+        const { el } = createForm(`${field('title')}<button type="submit">Save</button>`, { ajax: true });
+
+        cancelInterception('Form:PreSubmit');
+
+        const notPrevented = submit(el);
+
+        expect(notPrevented).toBe(false);
+        expect(window.fetch).not.toHaveBeenCalled();
+        expect(el.querySelector('button').hasAttribute('aria-disabled')).toBe(false);
+
+        resetInterceptions();
+        submit(el);
+
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
+    });
+
     it('aborts the submission and cleans up when a pre-submit task rejects', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
 
         const { el } = createForm(`${field('title')}<button type="submit">Save</button>`, { ajax: true });
 
-        Shopware.emitInterception.mockImplementationOnce((_event, payload) => {
-            payload.tasks.push(Promise.reject(new Error('captcha refused')));
-
-            return payload;
-        });
+        addInterceptionTask('Form:PreSubmit', () => Promise.reject(new Error('captcha refused')));
 
         submit(el);
 
@@ -545,13 +564,14 @@ describe('Sw:Form', () => {
         expect(el.querySelector('button').hasAttribute('aria-disabled')).toBe(false);
         expect(el.hasAttribute('aria-busy')).toBe(false);
 
+        resetInterceptions();
         submit(el);
         await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
     });
 
     // `PreSubmit` used to carry `action`/`method`, which a native submission silently ignored
     // because the browser submits from the form's own attributes. Only the request stage has them.
-    it('keeps the request target out of the pre-submit payload', () => {
+    it('keeps the request target out of the pre-submit payload', async () => {
         const { el } = createForm(field('title'), { ajax: true });
         const payloads = {};
 
@@ -563,7 +583,8 @@ describe('Sw:Form', () => {
 
         submit(el);
 
-        expect(payloads['Form:PreSubmit']).toEqual({ form: el, tasks: [] });
+        await vi.waitFor(() => expect(payloads['Form:BeforeRequest']).toBeDefined());
+        expect(payloads['Form:PreSubmit']).toEqual({ form: el, tasks: [], cancel: false });
         expect(payloads['Form:BeforeRequest']).toEqual(expect.objectContaining({
             action: '/some-path',
             method: 'post',
@@ -633,7 +654,7 @@ describe('Sw:Form', () => {
 
         // The native form still submits while the other one waits for its response.
         expect(submit(login.el)).toBe(true);
-        expect(window.fetch).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
 
         pending[0](htmlResponse('<html></html>'));
 
@@ -653,6 +674,8 @@ describe('Sw:Form', () => {
         points.dispatchEvent(new Event('change', { bubbles: true }));
 
         // A change in one form submits only that form, and only once while it is in flight.
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
+        await settle();
         expect(window.fetch).toHaveBeenCalledOnce();
         expect(window.fetch.mock.calls[0][1].body.has('points')).toBe(true);
         expect(plain.el.querySelector('button').hasAttribute('aria-disabled')).toBe(false);

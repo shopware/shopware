@@ -1,8 +1,13 @@
 import PageLoadingIndicatorUtil from 'src/utility/loading-indicator/page-loading-indicator.util';
 
+/**
+ * Switches to the variant matching the selected options, once the server resolved its URL.
+ */
 export default class VariantSelection extends ShopwareComponent {
     static options = {
         focusHandlerKey: 'product-variant-selection',
+        productId: null,
+        url: null,
     };
 
     init() {
@@ -42,7 +47,7 @@ export default class VariantSelection extends ShopwareComponent {
         return values;
     }
 
-    handleChange(event) {
+    async handleChange(event) {
         if (!this.options.url) {
             return;
         }
@@ -54,18 +59,42 @@ export default class VariantSelection extends ShopwareComponent {
             );
         }
 
+        const switched = event.target.name;
+        const options = this.serialize();
         const query = new URLSearchParams({
-            switched: event.target.name,
-            options: JSON.stringify(this.serialize()),
+            switched,
+            options: JSON.stringify(options),
         });
-        const url = `${this.options.url}?${query.toString()}`;
 
         PageLoadingIndicatorUtil.create();
 
-        window
-            .fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-            .then((response) => response.json())
-            .then((response) => this.redirectToVariant(response.url));
+        try {
+            const response = await window.fetch(`${this.options.url}?${query.toString()}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const { url } = await response.json();
+            const productId = this.options.productId;
+
+            const data = await Shopware.awaitCancelableInterception('VariantSelection:PreChange', {
+                productId,
+                switched,
+                options,
+                url,
+            });
+
+            if (!data) {
+                PageLoadingIndicatorUtil.remove();
+                return;
+            }
+
+            Shopware.emit('VariantSelection:Change', { productId, switched, options, url: data.url });
+
+            this.redirectToVariant(data.url);
+        } catch (error) {
+            console.error('[Sw:Product:VariantSelection]: Switching the variant failed.', error);
+
+            PageLoadingIndicatorUtil.remove();
+        }
     }
 
     redirectToVariant(url) {

@@ -101,7 +101,12 @@
             {% endif %}
 
             {% if gridItems %}
-                <div class="sw-grid-container__item{{ gridItemDisplayClasses }}{{ gridItemAlignmentClasses }}">{{ component(element.component, elementProperties) }}</div>
+                {# Skip the wrapper of an element without output, so it neither takes a grid cell nor counts in the :nth-child() placement rules. #}
+                {% set elementHtml %}{{ component(element.component, elementProperties) }}{% endset %}
+                {% set elementHtml = elementHtml|trim %}
+                {% if elementHtml is not empty %}
+                    <div class="sw-grid-container__item{{ gridItemDisplayClasses }}{{ gridItemAlignmentClasses }}">{{ elementHtml }}</div>
+                {% endif %}
             {% else %}
                 {{ component(element.component, elementProperties) }}
             {% endif %}

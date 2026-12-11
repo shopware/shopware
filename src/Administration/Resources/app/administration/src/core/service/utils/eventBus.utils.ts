@@ -17,6 +17,7 @@ interface Events extends Record<string | symbol, unknown> {
     'sw-sales-channel-detail-base-sales-channel-change': undefined;
     'sw-sales-channel-list-add-new-channel': undefined;
     'sw-media-library-item-updated': EntityKey<'media'>;
+    'sw-media-library-item-created': EntityKey<'media'>;
     'sw-admin-menu/toggle-offcanvas': boolean;
     telemetry: TelemetryEvent<TelemetryEventTypes>;
     consent: ConsentEvent<ConsentEventName>;
@@ -25,6 +26,6 @@ interface Events extends Record<string | symbol, unknown> {
 const emitter = mitt<Events>();
 
 /**
- * @private
+ * @public
  */
 export default emitter;

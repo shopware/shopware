@@ -151,7 +151,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
             $exception->getMessage(),
             [],
             null,
-            '/' . ContentLayoutDefinition::ROOT_SOURCE_FIELD,
+            '/rootSource',
             $rootSource,
             null,
             $exception->getErrorCode(),

@@ -28,12 +28,15 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\ChangeSet;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommandQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\PrimaryKeyBag;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PostWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteCommandExceptionEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
@@ -62,9 +65,10 @@ class EntityWriteGatewayTest extends TestCase
     #[DataProvider('immutableFieldChanges')]
     public function testImmutableFieldChangeThrowsViolation(string|int|bool|null $newValue, string|int|bool $oldValue): void
     {
-        $gateway = $this->createGateway();
+        $registry = $this->createImmutableRegistry();
+        $gateway = $this->createGateway(registry: $registry);
         $context = WriteContext::createFromContext(Context::createDefaultContext());
-        $command = $this->createUpdateCommand($newValue, $oldValue);
+        $command = $this->createUpdateCommand($newValue, $oldValue, $registry);
 
         $exception = new WriteException();
 
@@ -78,15 +82,21 @@ class EntityWriteGatewayTest extends TestCase
                     'entity' => 'immutable_test',
                 ],
                 $oldValue,
-                'immutable_field',
-                $newValue
+                '/immutableField',
+                $newValue,
+                null,
+                Immutable::VIOLATION_IMMUTABLE_FIELD_CHANGED
             )
         );
 
-        $exception->add(new WriteConstraintViolationException($violationList));
-        static::expectExceptionObject($exception);
+        $exception->add(new WriteConstraintViolationException($violationList, '/0'));
 
-        $gateway->execute([$command], $context);
+        try {
+            $gateway->execute([$command], $context);
+            static::fail('Expected the change of the immutable field to be rejected.');
+        } catch (WriteException $rejection) {
+            static::assertEquals(iterator_to_array($exception->getErrors(), false), iterator_to_array($rejection->getErrors(), false));
+        }
     }
 
     /**
@@ -132,6 +142,60 @@ class EntityWriteGatewayTest extends TestCase
         yield 'true' => [true];
         yield 'zero' => [0];
         yield 'null' => [null];
+    }
+
+    public function testGetExistenceUsesPrefetchedStateForStorageNamedPrimaryKey(): void
+    {
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'prefetch_test';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new IdField('id', 'id'))->addFlags(new PrimaryKey()),
+                    (new IdField('language_id', 'languageId'))->addFlags(new PrimaryKey()),
+                ]);
+            }
+        };
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('createQueryBuilder');
+
+        $gateway = $this->createGateway($connection);
+        new StaticDefinitionInstanceRegistry(
+            [$definition],
+            static::createStub(ValidatorInterface::class),
+            $gateway
+        );
+
+        $id = Uuid::randomHex();
+        $languageId = Uuid::randomHex();
+        $state = ['exists' => '1', 'id' => Uuid::fromHexToBytes($id), 'language_id' => Uuid::fromHexToBytes($languageId)];
+
+        $primaryKeyBag = new PrimaryKeyBag();
+        $primaryKeyBag->addExistenceState($definition, ['id' => $id, 'languageId' => $languageId], $state);
+        $primaryKeyBag->setPrefetchingCompleted(true);
+
+        $gateway->prefetchExistences(new WriteParameterBag(
+            $definition,
+            WriteContext::createFromContext(Context::createDefaultContext()),
+            '',
+            new WriteCommandQueue(),
+            $primaryKeyBag,
+        ));
+
+        $existence = $gateway->getExistence(
+            $definition,
+            ['id' => Uuid::fromHexToBytes($id), 'language_id' => Uuid::fromHexToBytes($languageId)],
+            [],
+            new WriteCommandQueue(),
+        );
+
+        static::assertTrue($existence->exists());
+        static::assertSame($state, $existence->getState());
     }
 
     public function testRetryClearsExceptionsFromFailedAttempt(): void
@@ -496,7 +560,7 @@ class EntityWriteGatewayTest extends TestCase
         return $connection;
     }
 
-    private function createGateway(?Connection $connection = null): EntityWriteGateway
+    private function createGateway(?Connection $connection = null, ?DefinitionInstanceRegistry $registry = null): EntityWriteGateway
     {
         $connection ??= new FakeConnection([]);
 
@@ -505,12 +569,33 @@ class EntityWriteGatewayTest extends TestCase
             $connection,
             $this->dispatcher,
             static::createStub(ExceptionHandlerRegistry::class),
-            static::createStub(DefinitionInstanceRegistry::class),
+            $registry ?? static::createStub(DefinitionInstanceRegistry::class),
             new RowLoader($connection),
         );
     }
 
-    private function createUpdateCommand(string|int|bool|null $newValue, string|int|bool|null $oldValue): UpdateCommand
+    private function createUpdateCommand(string|int|bool|null $newValue, string|int|bool|null $oldValue, ?StaticDefinitionInstanceRegistry $registry = null): UpdateCommand
+    {
+        $registry ??= $this->createImmutableRegistry();
+
+        $primaryKey = ['id' => Uuid::randomBytes()];
+        $state = ['id' => $primaryKey['id'], 'immutable_field' => $oldValue];
+        $existence = new EntityExistence('immutable_test', $primaryKey, true, false, false, $state);
+
+        $command = new UpdateCommand(
+            $registry->getByEntityName('immutable_test'),
+            ['immutable_field' => $newValue],
+            $primaryKey,
+            $existence,
+            '/0'
+        );
+        $command->setImmutableFieldsChanges(['immutable_field']);
+        $command->setChangeSet(new ChangeSet($state, ['immutable_field' => $newValue], false));
+
+        return $command;
+    }
+
+    private function createImmutableRegistry(): StaticDefinitionInstanceRegistry
     {
         $definition = new class extends EntityDefinition {
             public function getEntityName(): string
@@ -528,26 +613,10 @@ class EntityWriteGatewayTest extends TestCase
             }
         };
 
-        $registry = new StaticDefinitionInstanceRegistry(
+        return new StaticDefinitionInstanceRegistry(
             [$definition],
             static::createStub(ValidatorInterface::class),
             $this->createGateway()
         );
-
-        $primaryKey = ['id' => Uuid::randomBytes()];
-        $state = ['id' => $primaryKey['id'], 'immutable_field' => $oldValue];
-        $existence = new EntityExistence('immutable_test', $primaryKey, true, false, false, $state);
-
-        $command = new UpdateCommand(
-            $registry->getByEntityName('immutable_test'),
-            ['immutable_field' => $newValue],
-            $primaryKey,
-            $existence,
-            '/0'
-        );
-        $command->setImmutableFieldsChanges(['immutable_field']);
-        $command->setChangeSet(new ChangeSet($state, ['immutable_field' => $newValue], false));
-
-        return $command;
     }
 }

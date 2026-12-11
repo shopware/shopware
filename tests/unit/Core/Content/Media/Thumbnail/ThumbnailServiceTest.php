@@ -18,7 +18,7 @@ use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollectio
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeEntity;
-use Shopware\Core\Content\Media\DataAbstractionLayer\MediaIndexingMessage;
+use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
 use Shopware\Core\Content\Media\Event\ThumbnailGeneratedEvent;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaEntity;
@@ -30,7 +30,6 @@ use Shopware\Core\Content\Media\Thumbnail\Processor\ThumbnailProcessorInterface;
 use Shopware\Core\Content\Media\Thumbnail\ThumbnailService;
 use Shopware\Core\Content\Media\Thumbnail\ThumbnailSizeCalculator;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -53,8 +52,6 @@ class ThumbnailServiceTest extends TestCase
     private FilesystemOperator&Stub $filesystemPrivate;
 
     private EventDispatcherInterface&Stub $dispatcher;
-
-    private EntityIndexer&Stub $indexer;
 
     private Connection&Stub $connection;
 
@@ -79,7 +76,6 @@ class ThumbnailServiceTest extends TestCase
         $this->filesystemPublic = static::createStub(FilesystemOperator::class);
         $this->filesystemPrivate = static::createStub(FilesystemOperator::class);
         $this->dispatcher = static::createStub(EventDispatcherInterface::class);
-        $this->indexer = static::createStub(EntityIndexer::class);
         $this->connection = static::createStub(Connection::class);
         $this->thumbnailSizeCalculator = new ThumbnailSizeCalculator();
         $this->logger = new NullLogger();
@@ -107,21 +103,16 @@ class ThumbnailServiceTest extends TestCase
         $mediaThumbnailEntity->setMedia($mediaEntity);
         $mediaCollection = new MediaCollection([$mediaEntity]);
 
-        $indexer = $this->createMock(EntityIndexer::class);
-        $indexer->expects($this->once())
-            ->method('handle')
-            ->with(static::isInstanceOf(MediaIndexingMessage::class));
-
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
             ->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
                 ];
             });
 
-        $result = $this->createThumbnailService($filesystemPublic, $indexer, $connection)->generate($mediaCollection, $this->context);
+        $result = $this->createThumbnailService($filesystemPublic, $connection)->generate($mediaCollection, $this->context);
         static::assertSame(1, $result);
 
         static::assertCount(1, $this->thumbnailRepository->deletes);
@@ -157,21 +148,16 @@ class ThumbnailServiceTest extends TestCase
         $mediaThumbnailEntity->setMedia($mediaEntity);
         $mediaCollection = new MediaCollection([$mediaEntity]);
 
-        $indexer = $this->createMock(EntityIndexer::class);
-        $indexer->expects($this->once())
-            ->method('handle')
-            ->with(static::isInstanceOf(MediaIndexingMessage::class));
-
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
             ->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
                 ];
             });
 
-        $result = $this->createThumbnailService($filesystemPublic, $indexer, $connection)->generate($mediaCollection, $this->context);
+        $result = $this->createThumbnailService($filesystemPublic, $connection)->generate($mediaCollection, $this->context);
         static::assertSame(1, $result);
 
         static::assertCount(1, $this->thumbnailRepository->deletes);
@@ -422,7 +408,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -443,7 +428,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -464,7 +448,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -541,7 +524,7 @@ class ThumbnailServiceTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
                 ];
@@ -553,7 +536,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -563,6 +545,7 @@ class ThumbnailServiceTest extends TestCase
         $result = $service->generate($mediaCollection, $this->context);
 
         static::assertSame(1, $result);
+        static::assertNotContains(MediaIndexerEvent::class, $dispatchedEvents);
         static::assertContains(ThumbnailGeneratedEvent::class, $dispatchedEvents);
     }
 
@@ -599,7 +582,7 @@ class ThumbnailServiceTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/thumbnail/test.png',
                 ];
@@ -614,7 +597,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -669,7 +651,7 @@ class ThumbnailServiceTest extends TestCase
         $call = 0;
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) use (&$call, $paths) {
+            ->willReturnCallback(static function ($sql, $params) use (&$call, $paths): array {
                 $path = $paths[$call] ?? '/thumbnail/extra.png';
                 ++$call;
 
@@ -690,7 +672,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -775,7 +756,6 @@ class ThumbnailServiceTest extends TestCase
 
     private function createThumbnailService(
         ?FilesystemOperator $filesystemPublic = null,
-        ?EntityIndexer $indexer = null,
         ?Connection $connection = null,
         ?ThumbnailProcessorInterface $processor = null,
     ): ThumbnailService {
@@ -785,7 +765,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $indexer ?? $this->indexer,
             $this->thumbnailSizeCalculator,
             $connection ?? $this->connection,
             $processor ?? new GdImageThumbnailProcessor(),

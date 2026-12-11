@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import 'shopware';
+import { Shopware } from 'shopware';
+import { mount } from 'shopware-test-utils';
 import ProductQuantitySelector from './QuantitySelector';
 
 function createSelector({ value = 1, min = 1, max = 10, step = 1, purchaseLimitUrl = null } = {}) {
@@ -23,10 +24,7 @@ function createSelector({ value = 1, min = 1, max = 10, step = 1, purchaseLimitU
 }
 
 function createComponent(element, options = {}) {
-    const component = new ProductQuantitySelector(element, options);
-    component.init();
-
-    return component;
+    return mount(ProductQuantitySelector, element, options);
 }
 
 const flushPromises = () => Promise.resolve().then(() => Promise.resolve());
@@ -34,6 +32,7 @@ const flushPromises = () => Promise.resolve().then(() => Promise.resolve());
 describe('Sw:Product:QuantitySelector', () => {
     afterEach(() => {
         vi.restoreAllMocks();
+        vi.clearAllMocks();
         vi.unstubAllGlobals();
         document.body.innerHTML = '';
     });
@@ -88,6 +87,44 @@ describe('Sw:Product:QuantitySelector', () => {
 
         expect(element.querySelector('.sw-product-quantity-selector__unit').textContent).toBe('boxes');
         expect(element.querySelector('.sw-product-quantity-selector__live').textContent).toBe('Quantity: 2 for Product');
+        component.destroy();
+    });
+
+    it('emits the changed quantity of its product', () => {
+        const { element, input } = createSelector();
+        const component = createComponent(element, { productId: 'product-1' });
+
+        element.querySelector('.sw-product-quantity-selector__button--increase').click();
+        input.value = '5';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(Shopware.emit.mock.calls).toEqual([
+            ['QuantitySelector:Change', { productId: 'product-1', quantity: 2 }],
+            ['QuantitySelector:Change', { productId: 'product-1', quantity: 5 }],
+        ]);
+        component.destroy();
+    });
+
+    it('reports the starting quantity of its product after initialization', () => {
+        // The browser may restore a changed quantity when the page is reloaded.
+        const { element } = createSelector({ value: 3 });
+        const component = createComponent(element, { productId: 'product-1' });
+
+        expect(Shopware.emitQueued.mock.calls).toEqual([
+            ['QuantitySelector:Change', { productId: 'product-1', quantity: 3 }],
+        ]);
+        expect(Shopware.emit).not.toHaveBeenCalled();
+        component.destroy();
+    });
+
+    it('does not emit a change for an empty quantity', () => {
+        const { element, input } = createSelector();
+        const component = createComponent(element, { productId: 'product-1' });
+
+        input.value = '';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(Shopware.emit).not.toHaveBeenCalled();
         component.destroy();
     });
 

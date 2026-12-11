@@ -43,7 +43,7 @@ class ContentSystemCompilerPassTest extends TestCase
         $this->pass = new ContentSystemCompilerPass();
     }
 
-    #[TestDox('scans non-plugin bundles using the standard type directory path')]
+    #[TestDox('scans non-plugin bundles using the standard type directory path and prefixes their types with the bundle name')]
     public function testScansNonPluginBundlesForTypes(): void
     {
         $container = $this->buildContainer('prod');
@@ -58,7 +58,7 @@ class ContentSystemCompilerPassTest extends TestCase
         $bundleDir = $this->findBySource($directories, 'bundle:BundleA');
         static::assertNotNull($bundleDir);
         static::assertSame(self::FIXTURES_DIR . '/bundle-a/Resources/content-system/types', $bundleDir->getArgument(1));
-        static::assertSame('Sw', $bundleDir->getArgument(2));
+        static::assertSame('BundleA', $bundleDir->getArgument(2));
     }
 
     #[TestDox('loads active plugins from their configured type directory')]
@@ -167,7 +167,7 @@ class ContentSystemCompilerPassTest extends TestCase
         $bundle = $this->findBySource($typeDirs, 'bundle:BundleA');
         static::assertNotNull($bundle);
         static::assertSame(self::FIXTURES_DIR . '/bundle-a/Resources/content-system/types', $bundle->getArgument(1));
-        static::assertSame('Sw', $bundle->getArgument(2));
+        static::assertSame('BundleA', $bundle->getArgument(2));
 
         $plugin = $this->findBySource($typeDirs, 'plugin:FixturePluginWithCustomTypeDir');
         static::assertNotNull($plugin);
@@ -215,7 +215,7 @@ class ContentSystemCompilerPassTest extends TestCase
         $bundle = $this->findBySource($presetDirs, 'bundle:BundleA');
         static::assertNotNull($bundle);
         static::assertSame(self::FIXTURES_DIR . '/bundle-a/Resources/content-system/presets', $bundle->getArgument(1));
-        static::assertSame('Sw', $bundle->getArgument(2));
+        static::assertSame('BundleA', $bundle->getArgument(2));
 
         $plugin = $this->findBySource($presetDirs, 'plugin:FixturePluginWithCustomPresetDir');
         static::assertNotNull($plugin);

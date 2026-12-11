@@ -24,10 +24,6 @@
     ? (validationRules is empty ? 'required' : "required,#{validationRules}")
     : validationRules %}
 
-{% set groupCVA = cva({
-    base: 'sw-form-input sw-form-field',
-}) %}
-
 {% set inputCVA = cva({
     base: 'sw-form-input__control sw-form-field__control form-control',
     variants: {
@@ -42,7 +38,7 @@
 }) %}
 
 {% set attributeDefaults = {
-    class: groupCVA.apply({}),
+    class: 'sw-form-input sw-form-field',
     'data-violation-path': violationPath is not null ? violationPath : false,
 } %}
 

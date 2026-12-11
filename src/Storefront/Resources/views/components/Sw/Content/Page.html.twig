@@ -7,9 +7,10 @@
 %}
 
 {% set attributeDefaults = {
-    'data-page-id': page.id
+    class: 'sw-content-page',
+    'data-page-id': page.id,
 } %}
 
-<div class="sw-content-page" {{ attributes.defaults(attributeDefaults) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     <twig:Slot :elements="page.elements" />
 </div>

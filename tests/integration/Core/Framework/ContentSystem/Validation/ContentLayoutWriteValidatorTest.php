@@ -25,6 +25,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 
@@ -158,12 +159,10 @@ class ContentLayoutWriteValidatorTest extends TestCase
     {
         $context = Context::createDefaultContext();
 
-        try {
-            $this->repository()->create([$this->layout('definitely-not-a-root-source', TestElementTypeLoader::RESOLVABLE)], $context);
-            static::fail('Expected the membership check to reject the unregistered root source.');
-        } catch (WriteException $exception) {
-            static::assertSame(ContentSystemException::UNKNOWN_ROOT_SOURCE, iterator_to_array($exception->getErrors(), false)[0]['code']);
-        }
+        WriteViolations::assertRejected(
+            [ContentSystemException::UNKNOWN_ROOT_SOURCE],
+            fn () => $this->repository()->create([$this->layout('definitely-not-a-root-source', TestElementTypeLoader::RESOLVABLE)], $context),
+        );
     }
 
     #[TestDox('rejects a layout with an unregistered component on write')]
@@ -191,12 +190,10 @@ class ContentLayoutWriteValidatorTest extends TestCase
             ['id' => VirtualRootWrapper::VIRTUAL_ROOT_ID, 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []],
         ];
 
-        try {
-            $this->repository()->create([$payload], $context);
-            static::fail('Expected the decode gate to reject the reserved virtual-root id.');
-        } catch (WriteException $exception) {
-            static::assertSame(ContentSystemException::INVALID_ELEMENT_ID, iterator_to_array($exception->getErrors(), false)[0]['code']);
-        }
+        WriteViolations::assertRejected(
+            [ContentSystemException::INVALID_ELEMENT_ID],
+            fn () => $this->repository()->create([$payload], $context),
+        );
 
         static::assertNull($this->repository()->searchIds(new Criteria([$layoutId]), $context)->firstId());
     }
@@ -225,12 +222,10 @@ class ContentLayoutWriteValidatorTest extends TestCase
             ],
         ];
 
-        try {
-            $this->repository()->create([$payload], $context);
-            static::fail('Expected the write to reject the element-local wiring defect.');
-        } catch (WriteException $exception) {
-            static::assertSame($expectedErrorCode, iterator_to_array($exception->getErrors(), false)[0]['code']);
-        }
+        WriteViolations::assertRejected(
+            [$expectedErrorCode],
+            fn () => $this->repository()->create([$payload], $context),
+        );
 
         static::assertNull($this->repository()->searchIds(new Criteria([$layoutId]), $context)->firstId());
     }

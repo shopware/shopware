@@ -33,7 +33,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSp
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
-use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
@@ -1221,7 +1220,7 @@ class ContextDeliveryResolverTest extends TestCase
         $delivery = $index->deliveryFor('text');
         static::assertSame(['text'], $delivery->itemExpandedKeys);
         static::assertSame(
-            [['text' => 'Shoes: A'], ['text' => 'Shoes: &lt;B&gt;']],
+            [['text' => 'Shoes: A'], ['text' => 'Shoes: <b></b>']],
             array_map(static fn (ItemDelivery $itemDelivery): array => $itemDelivery->expandedProperties, $delivery->itemDeliveries),
         );
         static::assertSame([], $index->deliveryFor('child')->context);
@@ -1470,7 +1469,7 @@ class ContextDeliveryResolverTest extends TestCase
             new InlineMappingExpander(
                 $mappingInspector,
                 new InlineMappingTokenParser(),
-                new InlineMappingInterpolator($runtime),
+                MappingTestFactory::interpolator($candidates, $mappingInspector),
                 $runtime,
                 $repeatedSlots,
             ),

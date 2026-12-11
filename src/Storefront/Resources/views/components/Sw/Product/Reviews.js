@@ -1,8 +1,11 @@
+import ContentElementUtil from 'src/utility/content-element/content-element.util';
 import ElementLoadingIndicatorUtil from 'src/utility/loading-indicator/element-loading-indicator.util';
 
 export default class ProductReviews extends ShopwareComponent {
     static options = {
         contentUrl: null,
+        productId: null,
+        elementId: null,
     };
 
     init() {
@@ -11,7 +14,8 @@ export default class ProductReviews extends ShopwareComponent {
         this.debouncedReload = this.debounce(this.reload.bind(this), 200);
 
         // Filters, pagination and the review form are separate components (possibly outside this
-        // element), so they reach us over the event bus.
+        // element), so they reach us over the event bus. Filters and form carry the product,
+        // the pagination carries the element id of the list it belongs to.
         this.onFiltersChange = this.handleFiltersChange.bind(this);
         this.onPageChange = this.handlePageChange.bind(this);
         this.onReviewSubmitted = this.handleReviewSubmitted.bind(this);
@@ -27,18 +31,34 @@ export default class ProductReviews extends ShopwareComponent {
         window.Shopware.off('ReviewForm:Submitted', this.onReviewSubmitted);
     }
 
-    handleFiltersChange(params) {
+    isOwnProduct(productId) {
+        return Boolean(productId) && productId === this.options.productId;
+    }
+
+    handleFiltersChange({ productId, params }) {
+        if (!this.isOwnProduct(productId)) {
+            return;
+        }
+
         // Replace only the review controls and reset to the first page, keeping any unrelated query state.
         this.activeParams = { ...this.withoutReviewParams(), ...params };
         this.debouncedReload();
     }
 
-    handlePageChange(page) {
+    handlePageChange({ elementId, page }) {
+        if (!ContentElementUtil.isOwnControl(elementId, this.options.elementId)) {
+            return;
+        }
+
         this.activeParams.p = page;
         this.debouncedReload();
     }
 
-    handleReviewSubmitted() {
+    handleReviewSubmitted({ productId }) {
+        if (!this.isOwnProduct(productId)) {
+            return;
+        }
+
         // The customer's own review shows even while pending. Clear the review controls so it is not
         // filtered out of view (default order is newest-first, so it lands on the first page), while
         // keeping any unrelated query state.

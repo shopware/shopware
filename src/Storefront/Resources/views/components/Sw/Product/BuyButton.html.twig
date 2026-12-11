@@ -47,7 +47,7 @@
             action: path('frontend.checkout.line-item.add'),
             id: "product-buy-form-#{product.id}",
             'data-component': 'Sw:Product:BuyButton',
-            'data-component-options': jsOptions|json_encode,
+            'data-component-options': jsOptions|merge({ productId: product.id })|json_encode,
         } %}
 
         {% set formData = {

@@ -8,13 +8,18 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * @extends EntityCollection<DocumentEntity>
- *
- * @codeCoverageIgnore
  */
 #[Package('after-sales')]
 #[ClassMoved(version: 'v6.9.0', previousClassName: 'Shopware\Core\Checkout\Document\DocumentCollection')]
 class DocumentCollection extends EntityCollection
 {
+    public function sortByCreationDateDescending(): self
+    {
+        $this->sort(static fn (DocumentEntity $a, DocumentEntity $b): int => $b->getCreatedAt() <=> $a->getCreatedAt());
+
+        return $this;
+    }
+
     public function getApiAlias(): string
     {
         return 'document_collection';

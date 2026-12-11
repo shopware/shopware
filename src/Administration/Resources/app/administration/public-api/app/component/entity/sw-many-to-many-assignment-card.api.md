@@ -102,7 +102,7 @@ blocks
             sw_entity_many_to_many_assignment_card_results_list_result  [scope: index, item] [private]
               sw_entity_many_to_many_assignment_card_results_list_list_item  [scope: index, item] [private]
                 sw_entity_many_to_many_assignment_card_results_list_list_item_label  [scope: index, item] [private]
-          sw_entity_many_to_many_assignment_card_search_field  [scope: collapse, disabled, error, expand, identification, size] [private]
+          sw_entity_many_to_many_assignment_card_search_field  [scope: collapse, disabled, error, expand, identification, searchInputAttrs, size] [private]
     sw_entity_many_to_many_assignment_card_grid  [private]
       sw_entity_many_to_many_assignment_card_grid_column  [scope: column, columnProps] [private]
       sw_entity_many_to_many_assignment_card_grid_column_actions  [scope: item] [private]
@@ -112,6 +112,11 @@ blocks
 
 crossings
   v-if  sw_entity_many_to_many_assignment_card_grid_footer_remote_mode -> sw_entity_many_to_many_assignment_card_grid_footer_local_mode  [private]
+
+position-ids
+  sw-many-to-many-assignment  card  host=mt-card  block=sw_entity_many_to_many_assignment_card  [public]
+  sw-many-to-many-assignment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_entity_many_to_many_assignment_card  [public]
+  sw-many-to-many-assignment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_entity_many_to_many_assignment_card  [public]
 
 refs
   searchInput  -> input  block=sw_entity_many_to_many_assignment_card_search_field  [private]

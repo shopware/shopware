@@ -120,9 +120,67 @@ Both produce `<twig:Namespace:ComponentName />`.
   ```
 
 ### Attributes & CVA
-- Always use `attributes.defaults({})` on the root element — never hardcode HTML attributes
+- Always use `attributes.defaults(attributeDefaults)` on the root element — never hardcode HTML attributes, including `class`
+- Name the defaults variable `attributeDefaults`
 - Use `attributes.nested('child-name')` for child elements
 - CVA must always have a `base` key; `variants` map to CSS modifier classes
+- Use CVA only when a class depends on a prop.
+  Static classes go directly into `attributeDefaults`:
+
+  ```twig
+  {# ✅ correct #}
+  {% set attributeDefaults = {
+      class: 'sw-product-manufacturer',
+  } %}
+
+  {# ❌ wrong: CVA without variants adds nothing #}
+  {% set manufacturerCVA = cva({
+      base: 'sw-product-manufacturer',
+  }) %}
+  ```
+
+### Avoid attribute bleed
+
+`attributes` contains everything the caller passed, such as `class`, `id` and `data-*`.
+Render it on the root element only.
+Exception: caller attributes may be deliberately forwarded to an inner element with `attributes.only(...)` or `attributes.without(...)`.
+This fits wrapper components that render different inner elements, where different attributes make sense.
+Every other element reads `attributes.nested('name')`, which callers target with the `name:` prefix.
+Do not use `attributes.render('class')`: it does not remove the class, so every call returns the caller's class again.
+
+```twig
+{# ❌ wrong: the caller's class and attributes also land on the dialog and the button #}
+<div class="{{ modalCVA.apply({ size }, attributes.render('class')) }}" {{ attributes.defaults(attributeDefaults) }}>
+    <div class="{{ modalDialogCVA.apply({ scrollable }, attributes.render('class')) }}">
+        <twig:Sw:Button {{ ...attributes.defaults(closeButtonAttributes) }} />
+
+{# ✅ correct: root gets the caller's attributes, children only their nested ones #}
+{% set attributeDefaults = {
+    class: modalCVA.apply({ size }),
+} %}
+
+<div {{ attributes.defaults(attributeDefaults) }}>
+    <div {{ attributes.nested('dialog').defaults({ class: modalDialogCVA.apply({ scrollable }) }) }}>
+        <twig:Sw:Button {{ ...attributes.nested('close-button').defaults(closeButtonAttributes) }} />
+```
+
+Callers then target inner elements explicitly:
+
+```twig
+<twig:Sw:Content:Modal class="my-modal" dialog:class="my-dialog" />
+```
+
+Using `attributes` more than once is fine for alternative roots in separate `{% if %}` / `{% else %}` branches, because only one of them renders.
+
+On a child component tag, spread the attributes with `...`.
+Keys matching the child's props become props.
+A `<twig:…>` tag compiles to a component call that needs key/value pairs, not a rendered attribute string.
+Without `...` the template fails with a Twig syntax error.
+
+```twig
+<div {{ attributes.nested('content').defaults({ class: 'sw-filter-item__content' }) }}></div>
+<twig:Sw:Button {{ ...attributes.nested('button').defaults({ variant: 'filter' }) }} />
+```
 
 ### With JS interactivity — add to `attributeDefaults`:
 ```twig
@@ -442,7 +500,7 @@ When converting a `storefront/component/*.html.twig` or JS plugin:
 
 1. Create `views/components/Namespace/ComponentName.html.twig`
 2. Convert Twig `{% block %}` tree into `{% props %}` + focused blocks on logical sections
-3. Add `attributes.defaults({})` on root, replace hardcoded classes with CVA
+3. Add `attributes.defaults(attributeDefaults)` on root, move hardcoded classes into `attributeDefaults` and use CVA for prop-dependent classes
 4. Replace `data-plugin="true"` with `data-component="Namespace:ComponentName"`
 5. Move SCSS from `app/storefront/src/scss/` to component directory; flatten nesting to BEM
 6. Convert JS plugin class (`PluginBaseClass`) to `ShopwareComponent` subclass (`init`/`destroy`)
@@ -452,8 +510,10 @@ When converting a `storefront/component/*.html.twig` or JS plugin:
 
 - [ ] Files in `views/components/Namespace/` with consistent names
 - [ ] `{% props %}` at top; `slots = []` included on slottable components
-- [ ] Root element uses `attributes.defaults({})` — no hardcoded HTML attributes
-- [ ] CVA with `base` used for class variants
+- [ ] Root element uses `attributes.defaults(attributeDefaults)` — no hardcoded HTML attributes
+- [ ] `attributes` rendered on the root only, unless deliberately forwarded with `attributes.only(...)` or `attributes.without(...)`
+- [ ] Child elements use `attributes.nested('name')`, never `attributes.render('class')`
+- [ ] CVA with `base` used only for prop-dependent classes; no CVA without `variants`
 - [ ] Blocks only for meaningful logical sections
 - [ ] Slots use verbose `<twig:Slot name="..."></twig:Slot>` syntax
 - [ ] JS: `destroy()` removes all event listeners; no imports

@@ -902,13 +902,11 @@ class StoredTreeShapeConformanceTest extends TestCase
      */
     private static function nestedPropertyValue(int $arrayLevels): mixed
     {
-        $value = 'leaf';
-
-        for ($level = 0; $level < $arrayLevels; ++$level) {
-            $value = [$value];
+        if ($arrayLevels === 0) {
+            return 'leaf';
         }
 
-        return $value;
+        return [self::nestedPropertyValue($arrayLevels - 1)];
     }
 
     /**

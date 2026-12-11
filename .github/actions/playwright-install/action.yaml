@@ -20,12 +20,9 @@ runs:
       if: runner.environment == 'github-hosted'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      # ImageOS and ImageVersion only exist as environment variables of the hosted runner.
-      run: |
-        set -euo pipefail
-        echo "version=$(jq -er '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
-        echo "image=${ImageOS:?}" >> "$GITHUB_OUTPUT"
-        echo "image-version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-apt-cache.ts
+      run: node "$SCRIPT" key package-lock.json
 
     # Our runner image ships the system packages, so only the hosted runners download them.
     - name: Restore the system packages Playwright downloads
@@ -40,10 +37,9 @@ runs:
     - name: Hand the restored packages to apt
       if: runner.environment == 'github-hosted'
       shell: bash
-      run: |
-        set -euo pipefail
-        mkdir -p ~/.cache/playwright-apt
-        find ~/.cache/playwright-apt -name '*.deb' -exec sudo cp -t /var/cache/apt/archives {} +
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-apt-cache.ts
+      run: node "$SCRIPT" restore ~/.cache/playwright-apt
 
     - name: Install Playwright Browsers
       uses: shopware/github-actions/npm-ci-retry@main
@@ -56,8 +52,6 @@ runs:
     - name: Keep the downloaded packages for the next run
       if: runner.environment == 'github-hosted'
       shell: bash
-      run: |
-        set -euo pipefail
-        rm -f ~/.cache/playwright-apt/*.deb
-        find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/playwright-apt {} +
-        echo "Kept $(find ~/.cache/playwright-apt -name '*.deb' | wc -l) packages for the next run"
+      env:
+        SCRIPT: ${{ github.action_path }}/../../bin/js/playwright-apt-cache.ts
+      run: node "$SCRIPT" store ~/.cache/playwright-apt

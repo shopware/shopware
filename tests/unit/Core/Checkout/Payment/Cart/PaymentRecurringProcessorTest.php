@@ -223,10 +223,8 @@ class PaymentRecurringProcessorTest extends TestCase
         $entity->setId('foo');
         $entity->setPaymentMethodId('bar');
 
-        $repository = new StaticEntityRepository([
+        return new StaticEntityRepository([
             new OrderTransactionCollection($returnEntity ? [$entity] : []),
         ]);
-
-        return $repository;
     }
 }

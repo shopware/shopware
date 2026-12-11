@@ -55,9 +55,7 @@ class TaskRunnerTest extends TestCase
         $task->setId('task-id');
         $task->setScheduledTaskClass(TestTask::class);
 
-        $repository = new StaticEntityRepository([new ScheduledTaskCollection([$task])]);
-
-        return $repository;
+        return new StaticEntityRepository([new ScheduledTaskCollection([$task])]);
     }
 }
 

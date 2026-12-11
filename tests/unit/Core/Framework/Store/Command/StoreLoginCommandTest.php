@@ -138,8 +138,6 @@ class StoreLoginCommandTest extends TestCase
      */
     private function createUserRepository(array $userIds): StaticEntityRepository
     {
-        $repository = StaticEntityRepository::of(UserCollection::class, [$userIds]);
-
-        return $repository;
+        return StaticEntityRepository::of(UserCollection::class, [$userIds]);
     }
 }

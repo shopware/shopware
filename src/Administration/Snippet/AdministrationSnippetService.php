@@ -42,9 +42,8 @@ class AdministrationSnippetService
         }
 
         $snippets = $this->filterByAuthentication($request, $snippets);
-        $snippets = $this->filterFallbackSnippets($snippets, $locale);
 
-        return $snippets;
+        return $this->filterFallbackSnippets($snippets, $locale);
     }
 
     /**

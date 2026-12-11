@@ -179,9 +179,7 @@ class EntityHydrator
      */
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
     {
-        $entity = $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getFields());
-
-        return $entity;
+        return $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getFields());
     }
 
     /**

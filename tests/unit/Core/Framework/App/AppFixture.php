@@ -49,9 +49,7 @@ final class AppFixture
      */
     public static function createAppRepository(AppEntity ...$apps): StaticEntityRepository
     {
-        $repository = new StaticEntityRepository([new AppCollection($apps)]);
-
-        return $repository;
+        return new StaticEntityRepository([new AppCollection($apps)]);
     }
 
     /**
@@ -68,9 +66,7 @@ final class AppFixture
             'translationCode' => $localeEntity,
         ]);
 
-        $repository = new StaticEntityRepository([new LanguageCollection([$languageEntity])]);
-
-        return $repository;
+        return new StaticEntityRepository([new LanguageCollection([$languageEntity])]);
     }
 
     public static function createManifest(string $name = 'testApp'): Manifest

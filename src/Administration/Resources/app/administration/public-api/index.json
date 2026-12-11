@@ -30490,6 +30490,9 @@
         "sw-experience-studio.detail.canvas.resizeEast": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.detail.canvas.resizeSidebar": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.detail.canvas.resizeSouth": [
             "sw-experience-studio"
         ],
@@ -30764,6 +30767,15 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.sidebarTree.addElementNotAllowed": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.sidebarTree.addElementSlotFull": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.sidebarTree.addElementToSlot": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.sidebarTree.childElementCount": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.sidebarTree.configureElement": [
@@ -31204,6 +31216,12 @@
         "sw-experience-studio.elements.grid-container.shadowSpread.title": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.elements.grid-container.slots.content.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.grid-container.slots.content.title": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.elements.media-gallery.autoplayVideos.title": [
             "sw-experience-studio"
         ],
@@ -31468,6 +31486,24 @@
         "sw-experience-studio.elements.product-listing.showSorting.title": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.elements.product-listing.slots.filters-panel.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-listing.slots.filters-panel.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-listing.slots.pagination.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-listing.slots.pagination.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-listing.slots.product-grid.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-listing.slots.product-grid.title": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.elements.product-manufacturer.label": [
             "sw-experience-studio"
         ],
@@ -31532,6 +31568,18 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.product-reviews.reviews.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-reviews.slots.list.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-reviews.slots.list.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-reviews.slots.pagination.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-reviews.slots.pagination.title": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.product-slider.itemSizing.helpText": [
@@ -31645,6 +31693,12 @@
         "sw-experience-studio.elements.tabs-panel.label": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.elements.tabs-panel.slots.tabs.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.tabs-panel.slots.tabs.title": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.elements.tabs-panel.variant.options.pills.label": [
             "sw-experience-studio"
         ],
@@ -31658,6 +31712,12 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.tabs-tab.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.tabs-tab.slots.content.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.tabs-tab.slots.content.title": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.tabs-tab.title.title": [

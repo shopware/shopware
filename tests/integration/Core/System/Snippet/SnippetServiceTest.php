@@ -61,7 +61,7 @@ class SnippetServiceTest extends TestCase
             new MockSnippetFile(
                 $locale,
                 $locale,
-                (string) json_encode([
+                json_encode([
                     'foo' => [
                         'baz' => 'foo_baz_default0',
                         'bas' => 'foo_bas_default1',
@@ -113,7 +113,7 @@ class SnippetServiceTest extends TestCase
             new MockSnippetFile(
                 $locale,
                 $locale,
-                (string) json_encode([
+                json_encode([
                     'foo' => [
                         'bar' => 'foo_baz_default0',
                         'bas' => 'foo_bas_default1',
@@ -287,7 +287,7 @@ class SnippetServiceTest extends TestCase
     public function testStorefrontSnippetFallback(): void
     {
         $service = $this->getSnippetService(
-            new MockSnippetFile('test-fallback-en', 'en', (string) json_encode([
+            new MockSnippetFile('test-fallback-en', 'en', json_encode([
                 'foo' => 'en-foo',
                 'not-exists' => 'en-bar',
                 'storefront' => [
@@ -299,7 +299,7 @@ class SnippetServiceTest extends TestCase
                     ],
                 ],
             ], \JSON_THROW_ON_ERROR)),
-            new MockSnippetFile('test-fallback-en-gb', 'en-GB', (string) json_encode([
+            new MockSnippetFile('test-fallback-en-gb', 'en-GB', json_encode([
                 'storefront' => [
                     'account' => [
                         'overview' => 'Override en-GB',
@@ -1096,7 +1096,7 @@ json
         $privateFilesystem = new Flysystem(new InMemoryFilesystemAdapter());
         $privateFilesystem->write(
             FilesystemStorefrontSnippets::directoryFor('MyIntegration') . '/storefront.en-GB.json',
-            (string) json_encode([
+            json_encode([
                 'filesystemTest' => [
                     'fromDirectory' => 'from_directory',
                     'shared' => 'filesystem_loses',
@@ -1105,7 +1105,7 @@ json
         );
         $privateFilesystem->write(
             FilesystemStorefrontSnippets::DIRECTORY . '/custom.en.json',
-            (string) json_encode(['filesystemTest' => ['fromRoot' => 'from_root']], \JSON_THROW_ON_ERROR),
+            json_encode(['filesystemTest' => ['fromRoot' => 'from_root']], \JSON_THROW_ON_ERROR),
         );
 
         $collection = $this->loadSnippetFilesFromPrivateFilesystem($privateFilesystem);
@@ -1113,7 +1113,7 @@ json
         $collection->add(new MockSnippetFile(
             'en-GB',
             'en-GB',
-            (string) json_encode(['filesystemTest' => ['shared' => 'shipped_wins']], \JSON_THROW_ON_ERROR),
+            json_encode(['filesystemTest' => ['shared' => 'shipped_wins']], \JSON_THROW_ON_ERROR),
         ));
 
         $snippetSetId = $this->getSnippetSetIdForLocale('en-GB');

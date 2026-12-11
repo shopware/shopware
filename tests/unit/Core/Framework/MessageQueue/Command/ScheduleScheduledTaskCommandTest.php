@@ -199,7 +199,7 @@ class ScheduleScheduledTaskCommandTest extends TestCase
 
     private function compressString(string $string): string
     {
-        return (string) str_replace(' ', '', $string);
+        return str_replace(' ', '', $string);
     }
 
     private function getCompressedCommandDisplay(): string

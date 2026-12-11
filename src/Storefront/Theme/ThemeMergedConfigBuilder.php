@@ -181,7 +181,7 @@ class ThemeMergedConfigBuilder
             }
         }
 
-        $configFields = json_decode((string) json_encode($configFields, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+        $configFields = json_decode(json_encode($configFields, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
 
         if ($isLegacy && $translate) {
             if ($labels !== []) {

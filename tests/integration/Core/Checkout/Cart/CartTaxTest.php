@@ -431,7 +431,7 @@ class CartTaxTest extends TestCase
                 [],
                 [],
                 ['CONTENT_TYPE' => 'application/json'],
-                (string) json_encode([
+                json_encode([
                     'email' => $email,
                     'password' => $password,
                 ], \JSON_THROW_ON_ERROR)

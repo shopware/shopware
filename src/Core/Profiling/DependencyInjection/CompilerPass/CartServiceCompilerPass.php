@@ -45,9 +45,7 @@ class CartServiceCompilerPass implements CompilerPassInterface
         $this->extractDecorationInfo($container, $services);
 
         // Sort collectors by priority (higher number = higher priority)
-        uasort($services, static function ($a, $b): int {
-            return $b['priority'] <=> $a['priority'];
-        });
+        uasort($services, static fn ($a, $b): int => $b['priority'] <=> $a['priority']);
 
         return $services;
     }

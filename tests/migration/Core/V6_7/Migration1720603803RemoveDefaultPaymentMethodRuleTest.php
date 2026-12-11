@@ -58,7 +58,7 @@ class Migration1720603803RemoveDefaultPaymentMethodRuleTest extends TestCase
     private function getConditionValues(string $type): array
     {
         return array_map(
-            static function (string $json) { return json_decode($json, true); },
+            static fn (string $json) => json_decode($json, true),
             static::getContainer()->get(Connection::class)->fetchAllKeyValue(
                 'SELECT `id`, `value` FROM `rule_condition` WHERE `type`= :type',
                 ['type' => $type],

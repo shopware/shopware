@@ -237,9 +237,7 @@ class EntitySearchToolTest extends TestCase
         $criteriaBuilder->expects($this->once())
             ->method('fromArray')
             ->with(
-                static::callback(function (array $payload): bool {
-                    return $payload['limit'] === 50;
-                }),
+                static::callback(fn (array $payload): bool => $payload['limit'] === 50),
                 static::anything(),
                 static::anything(),
                 static::anything(),

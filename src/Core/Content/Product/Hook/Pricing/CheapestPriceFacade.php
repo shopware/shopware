@@ -70,10 +70,7 @@ class CheapestPriceFacade extends PriceFacade
             throw ProductException::invalidCheapestPriceFacade($this->item->getUniqueIdentifier());
         }
 
-        if ($price === null) {
-            /** @var CalculatedPrice $price */
-            $price = $this->item->get('calculatedPrice');
-        }
+        $price ??= $this->item->get('calculatedPrice');
 
         if ($price instanceof PriceFacade) {
             $price = $price->getInner();

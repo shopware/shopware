@@ -617,9 +617,7 @@ class TranslationTest extends TestCase
         $baseResource = '/api/' . $entity;
 
         $requestData = $data;
-        if (!isset($requestData['id'])) {
-            $requestData['id'] = Uuid::randomHex();
-        }
+        $requestData['id'] ??= Uuid::randomHex();
 
         $this->getBrowser()->jsonRequest('POST', $baseResource, $requestData);
         $response = $this->getBrowser()->getResponse();

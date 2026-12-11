@@ -65,9 +65,7 @@ class CustomerEmailUnique extends Constraint
                 throw CustomerException::missingOption('salesChannelContext', self::class);
             }
 
-            if (!isset($options['context'])) {
-                $options['context'] = $options['salesChannelContext']->getContext();
-            }
+            $options['context'] ??= $options['salesChannelContext']->getContext();
 
             if (!$options['context'] instanceof Context) {
                 throw CustomerException::missingOption('context', self::class);

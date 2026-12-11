@@ -24,9 +24,7 @@ class SpatialObjectTypeDetector implements TypeDetectorInterface
             return $previouslyDetectedType;
         }
 
-        if ($previouslyDetectedType === null) {
-            $previouslyDetectedType = new SpatialObjectType();
-        }
+        $previouslyDetectedType ??= new SpatialObjectType();
 
         $previouslyDetectedType->addFlags(self::SUPPORTED_FILE_EXTENSIONS[$fileExtension]);
 

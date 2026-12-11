@@ -20,9 +20,7 @@ class VersionFieldSerializer implements FieldSerializerInterface
     public function normalize(Field $field, array $data, WriteParameterBag $parameters): array
     {
         $value = $data[$field->getPropertyName()] ?? null;
-        if ($value === null) {
-            $value = $parameters->getContext()->getContext()->getVersionId();
-        }
+        $value ??= $parameters->getContext()->getContext()->getVersionId();
 
         // write version id of current object to write context
         $parameters->getContext()->set($parameters->getDefinition()->getEntityName(), 'versionId', $value);

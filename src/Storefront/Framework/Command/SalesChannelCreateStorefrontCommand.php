@@ -79,9 +79,7 @@ class SalesChannelCreateStorefrontCommand extends SalesChannelCreateCommand
         $isoCode = $isoCode ?: 'en-GB';
         $snippetSet = $this->getSnippetSetId($isoCode);
 
-        if ($snippetSet === null) {
-            $snippetSet = $this->getSnippetSetId('en-GB');
-        }
+        $snippetSet ??= $this->getSnippetSetId('en-GB');
 
         if ($snippetSet === null) {
             throw new \InvalidArgumentException(\sprintf('Snippet set with isoCode %s cannot be found.', $isoCode));

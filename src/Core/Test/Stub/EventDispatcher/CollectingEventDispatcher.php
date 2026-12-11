@@ -53,13 +53,9 @@ class CollectingEventDispatcher implements EventDispatcherInterface
 
     public function addListener(string $eventName, callable $listener, int $priority = 0): void
     {
-        if (!isset($this->listeners[$eventName])) {
-            $this->listeners[$eventName] = [];
-        }
+        $this->listeners[$eventName] ??= [];
 
-        if (!isset($this->listeners[$eventName][$priority])) {
-            $this->listeners[$eventName][$priority] = [];
-        }
+        $this->listeners[$eventName][$priority] ??= [];
 
         $this->listeners[$eventName][$priority][] = $listener;
     }

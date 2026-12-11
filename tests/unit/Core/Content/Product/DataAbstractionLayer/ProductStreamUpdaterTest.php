@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamMappingIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -58,7 +59,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $repo = new StaticEntityRepository([]);
 
-        $languageRepo = new StaticEntityRepository([]);
+        $languageLoader = new ProductIndexingLanguageLoader(new StaticEntityRepository([]));
 
         $updater = new ProductStreamUpdater(
             $connectionMock,
@@ -66,7 +67,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repo,
             $messageBusMock,
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $languageRepo,
+            $languageLoader,
             false,
         );
 
@@ -102,7 +103,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $repo = new StaticEntityRepository([]);
 
-        $languageRepo = new StaticEntityRepository([]);
+        $languageLoader = new ProductIndexingLanguageLoader(new StaticEntityRepository([]));
 
         $updater = new ProductStreamUpdater(
             $connectionMock,
@@ -110,7 +111,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repo,
             $messageBusMock,
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $languageRepo,
+            $languageLoader,
             true,
         );
 
@@ -147,7 +148,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $repo = new StaticEntityRepository([]);
 
-        $languageRepo = new StaticEntityRepository([]);
+        $languageLoader = new ProductIndexingLanguageLoader(new StaticEntityRepository([]));
 
         $updater = new ProductStreamUpdater(
             $connectionMock,
@@ -155,7 +156,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repo,
             $messageBusMock,
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $languageRepo,
+            $languageLoader,
             true,
         );
 
@@ -204,7 +205,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -263,7 +264,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -327,7 +328,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -388,7 +389,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -456,7 +457,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
             parameterBag: new ParameterBag($elasticsearchEnabled === null ? [] : [
                 'elasticsearch.enabled' => $elasticsearchEnabled,
@@ -491,7 +492,7 @@ class ProductStreamUpdaterTest extends TestCase
             StaticEntityRepository::of(ProductCollection::class, []),
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             indexingEnabled: true,
             parameterBag: new ParameterBag([
                 'elasticsearch.enabled' => true,
@@ -540,7 +541,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -720,7 +721,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createTwoLanguagesRepo(),
+            $this->createTwoLanguagesLoader(),
             true,
         );
 
@@ -933,23 +934,15 @@ class ProductStreamUpdaterTest extends TestCase
         return $page;
     }
 
-    /**
-     * @return StaticEntityRepository<LanguageCollection>
-     */
-    private function createDefaultLanguageRepo(): StaticEntityRepository
+    private function createDefaultLanguageLoader(): ProductIndexingLanguageLoader
     {
         $language = new LanguageEntity();
         $language->setId(Defaults::LANGUAGE_SYSTEM);
 
-        $repo = new StaticEntityRepository([new LanguageCollection([$language])]);
-
-        return $repo;
+        return new ProductIndexingLanguageLoader(new StaticEntityRepository([new LanguageCollection([$language])]));
     }
 
-    /**
-     * @return StaticEntityRepository<LanguageCollection>
-     */
-    private function createTwoLanguagesRepo(): StaticEntityRepository
+    private function createTwoLanguagesLoader(): ProductIndexingLanguageLoader
     {
         $defaultLanguage = new LanguageEntity();
         $defaultLanguage->setId(Defaults::LANGUAGE_SYSTEM);
@@ -960,6 +953,6 @@ class ProductStreamUpdaterTest extends TestCase
         $secondLanguage->setId($secondLanguageId);
         $secondLanguage->setUniqueIdentifier($secondLanguageId);
 
-        return new StaticEntityRepository([new LanguageCollection([$defaultLanguage, $secondLanguage])]);
+        return new ProductIndexingLanguageLoader(new StaticEntityRepository([new LanguageCollection([$defaultLanguage, $secondLanguage])]));
     }
 }

@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductEntity;
@@ -430,7 +431,7 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $searchKeywordUpdater = new SearchKeywordUpdater(
             $this->connection,
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             $this->productRepository,
             $analyzer,
             new MockClock()
@@ -659,7 +660,7 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $searchKeywordUpdater = new SearchKeywordUpdater(
             $this->connection,
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             $this->productRepository,
             $analyzer,
             new MockClock()

@@ -15,6 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { escapeRegExp } = require('../utils/escape-reg-exp');
 
 const SCRIPT = /\.(?:[cm]?js|[cm]?ts)$/;
 const SPEC = /\.spec\.[cm]?[jt]s$/;
@@ -56,7 +57,7 @@ function destructuredMethods(source) {
  * what it imports lazily.
  */
 function callPattern(locals) {
-    const destructured = locals.map((local) => local.replace(/\$/g, '\\$')).join('|');
+    const destructured = locals.map(escapeRegExp).join('|');
     const callee = destructured ? `${FACTORY_CALLEE}|(?<![\\w$.])(?<local>${destructured})` : FACTORY_CALLEE;
 
     return new RegExp(`(?:${callee})${SPACE}\\(${SPACE}${NAMES}${LAZY_IMPORT}`, 'g');

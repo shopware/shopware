@@ -30,8 +30,8 @@ use Shopware\Core\System\TaxProvider\TaxProviderCollection;
  *
  * @phpstan-import-type SourceConfig from AppDefinition
  */
-#[BecomesInternal(version: 'v6.8.0')]
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class AppEntity extends Entity
 {
     use EntityCustomFieldsTrait;

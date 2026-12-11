@@ -531,7 +531,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         const chfCurrency = {
             id: 'chfCurrencyId',
             isoCode: 'CHF',
-            isSystemDefault: false,
+            isSystemDefault: true,
             translated: { name: 'Swiss franc' },
         };
         store.currencies = [currency, chfCurrency];
@@ -541,9 +541,10 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         const wrapper = await createWrapper();
         await flushPromises();
 
-        await wrapper.find('.sw-data-grid__body .sw-data-grid__cell--price-chfCurrencyId-net').trigger('dblclick');
+        const chfCell = wrapper.find('.sw-data-grid__body .sw-data-grid__cell--price-chfCurrencyId-net');
+        await chfCell.trigger('dblclick');
 
-        const inheritanceSwitch = wrapper.findComponent('.sw-product-detail-context-prices__inherited-icon');
+        const inheritanceSwitch = chfCell.findComponent('.sw-product-detail-context-prices__inherited-icon');
         await inheritanceSwitch.vm.$emit('inheritance-restore');
 
         expect(variant.price).toEqual([

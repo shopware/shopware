@@ -153,7 +153,7 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) use ($definition) {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) use ($definition): Event {
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: '123'));
@@ -216,7 +216,7 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null): Event {
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
@@ -279,7 +279,7 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null): Event {
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
@@ -1087,7 +1087,7 @@ class RegisterRouteTest extends TestCase
         $definitionFactory = static::createStub(DataValidationFactoryInterface::class);
         $definitionFactory
             ->method('create')
-            ->willReturnCallback(static fn () => new DataValidationDefinition());
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
 
         $registerRoute = $this->createRegisterRoute(
             dataValidator: $dataValidator,
@@ -1616,7 +1616,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('search')
-            ->willReturnCallback(static function () use (&$calls, $result) {
+            ->willReturnCallback(static function () use (&$calls, $result): EntitySearchResult {
                 static::assertSame(['create', 'update'], $calls);
 
                 return $result;
@@ -1776,7 +1776,7 @@ class RegisterRouteTest extends TestCase
             });
 
         $accountValidationFactory = static::createStub(DataValidationFactoryInterface::class);
-        $accountValidationFactory->method('create')->willReturnCallback(static fn () => new DataValidationDefinition());
+        $accountValidationFactory->method('create')->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
 
         $registerRoute = $this->createRegisterRoute(
             dataValidator: $dataValidator,

@@ -108,7 +108,7 @@ class CalculatedPriceFieldSerializerTest extends TestCase
     #[DataProvider('nonArrayValueProvider')]
     public function testEncodeRejectsNonArrayValue(mixed $value): void
     {
-        WriteViolations::assertRejectedAt(['/calculatedPrice' => Type::INVALID_TYPE_ERROR], fn () => iterator_to_array($this->serializer->encode(
+        WriteViolations::assertRejectedAt(['/calculatedPrice' => Type::INVALID_TYPE_ERROR], fn (): array => iterator_to_array($this->serializer->encode(
             $this->field,
             $this->existence,
             new KeyValuePair('calculatedPrice', $value, false),

@@ -155,7 +155,7 @@ class SeoUrlRepositoryTest extends TestCase
      */
     public function testWritingUrlAllowedSeoPathInfoSucceeds(): void
     {
-        $urls = array_map(static fn (string $seoPathInfo) => [
+        $urls = array_map(static fn (string $seoPathInfo): array => [
             'id' => Uuid::randomHex(),
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
             'foreignKey' => Uuid::randomHex(),

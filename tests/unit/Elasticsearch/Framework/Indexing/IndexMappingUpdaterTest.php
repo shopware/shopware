@@ -222,10 +222,10 @@ class IndexMappingUpdaterTest extends TestCase
         $elasticsearchHelper->method('allowIndexing')->willReturn(true);
         $elasticsearchHelper
             ->method('getIndexName')
-            ->willReturnCallback(static fn (EntityDefinition $definition) => $definition->getEntityName());
+            ->willReturnCallback(static fn (EntityDefinition $definition): string => $definition->getEntityName());
         $elasticsearchHelper
             ->method('logAndThrowException')
-            ->willReturnCallback(static fn (\Throwable $exception) => throw $exception);
+            ->willReturnCallback(static fn (\Throwable $exception): never => throw $exception);
 
         $product = static::createStub(ElasticsearchProductDefinition::class);
         $product->method('getEntityDefinition')->willReturn(new ProductDefinition());

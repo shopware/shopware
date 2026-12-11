@@ -100,7 +100,7 @@ class StringFieldSerializerTest extends TestCase
         $existence = EntityExistence::createEmpty();
         $kv = new KeyValuePair('test', 'c', true);
 
-        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn () => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
+        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn (): array => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
     }
 
     /**
@@ -112,10 +112,10 @@ class StringFieldSerializerTest extends TestCase
         $field = $this->createField($flags);
 
         // Create case
-        WriteViolations::assertRejectedAt(['/name' => $expectedCode], fn () => $this->encodeValue($field, $input));
+        WriteViolations::assertRejectedAt(['/name' => $expectedCode], fn (): array => $this->encodeValue($field, $input));
 
         // Update case
-        WriteViolations::assertRejectedAt(['/name' => $expectedCode], fn () => $this->encodeValue($field, $input, exists: true));
+        WriteViolations::assertRejectedAt(['/name' => $expectedCode], fn (): array => $this->encodeValue($field, $input, exists: true));
     }
 
     /**
@@ -181,10 +181,10 @@ class StringFieldSerializerTest extends TestCase
         $field = $this->createField(maxLength: 5);
 
         // Create case
-        WriteViolations::assertRejectedAt(['/name' => Length::TOO_LONG_ERROR], fn () => $this->encodeValue($field, '123456789'));
+        WriteViolations::assertRejectedAt(['/name' => Length::TOO_LONG_ERROR], fn (): array => $this->encodeValue($field, '123456789'));
 
         // Update case
-        WriteViolations::assertRejectedAt(['/name' => Length::TOO_LONG_ERROR], fn () => $this->encodeValue($field, '123456789', exists: true));
+        WriteViolations::assertRejectedAt(['/name' => Length::TOO_LONG_ERROR], fn (): array => $this->encodeValue($field, '123456789', exists: true));
     }
 
     public function testNonStringValueThrowsConstraintViolation(): void
@@ -192,10 +192,10 @@ class StringFieldSerializerTest extends TestCase
         $field = $this->createField([new Required()]);
 
         // Create case
-        WriteViolations::assertRejectedAt(['/name' => Type::INVALID_TYPE_ERROR], fn () => $this->encodeValue($field, true));
+        WriteViolations::assertRejectedAt(['/name' => Type::INVALID_TYPE_ERROR], fn (): array => $this->encodeValue($field, true));
 
         // Update case
-        WriteViolations::assertRejectedAt(['/name' => Type::INVALID_TYPE_ERROR], fn () => $this->encodeValue($field, true, exists: true));
+        WriteViolations::assertRejectedAt(['/name' => Type::INVALID_TYPE_ERROR], fn (): array => $this->encodeValue($field, true, exists: true));
     }
 
     /**

@@ -43,7 +43,7 @@ class FlowTemplateConfigFieldSerializerTest extends TestCase
 
     public function testSerializeWithInvalidConfigArray(): void
     {
-        WriteViolations::assertRejectedAt(['/someId/eventName' => Type::INVALID_TYPE_ERROR], fn () => $this->encode([
+        WriteViolations::assertRejectedAt(['/someId/eventName' => Type::INVALID_TYPE_ERROR], fn (): ?string => $this->encode([
             'eventName' => 111,
             'description' => 'description test',
             'sequences' => [],

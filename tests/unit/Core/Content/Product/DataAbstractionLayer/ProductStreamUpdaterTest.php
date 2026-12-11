@@ -246,7 +246,7 @@ class ProductStreamUpdaterTest extends TestCase
 
                 return self::page($newMatches);
             },
-            static fn () => [],
+            static fn (): array => [],
         ], $definition);
 
         $manyToManyFieldUpdater = $this->createMock(ManyToManyIdFieldUpdater::class);
@@ -311,7 +311,7 @@ class ProductStreamUpdaterTest extends TestCase
 
                 return self::page($newMatches);
             },
-            static fn () => [],
+            static fn (): array => [],
         ], $definition);
 
         $manyToManyFieldUpdater = $this->createMock(ManyToManyIdFieldUpdater::class);
@@ -372,7 +372,7 @@ class ProductStreamUpdaterTest extends TestCase
 
                 throw DataAbstractionLayerException::unmappedField('non-existing-field', new ProductDefinition());
             },
-            static fn () => [],
+            static fn (): array => [],
         ], $definition);
 
         $manyToManyFieldUpdater = $this->createMock(ManyToManyIdFieldUpdater::class);
@@ -423,7 +423,7 @@ class ProductStreamUpdaterTest extends TestCase
             ->withAnyParameters()
             ->willReturnCallback(static fn (callable $operation) => $operation());
 
-        $firstPage = array_map(static fn () => Uuid::randomHex(), range(1, $pageSize));
+        $firstPage = array_map(static fn (): string => Uuid::randomHex(), range(1, $pageSize));
         $allMatches = [...$firstPage, Uuid::randomHex()];
 
         $definition = new ProductDefinition();

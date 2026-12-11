@@ -114,7 +114,7 @@ class DateFieldSerializerTest extends TestCase
 
     public function testRequiredFieldRejectsNull(): void
     {
-        WriteViolations::assertRejectedAt(['/date' => NotNull::IS_NULL_ERROR], fn () => $this->encode(null));
+        WriteViolations::assertRejectedAt(['/date' => NotNull::IS_NULL_ERROR], fn (): array => $this->encode(null));
     }
 
     /**

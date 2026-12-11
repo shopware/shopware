@@ -52,7 +52,7 @@ class JsonFieldSerializerTest extends TestCase
 
         $this->definitionRegistry
             ->method('getSerializer')
-            ->willReturnCallback(fn (string $class) => match ($class) {
+            ->willReturnCallback(fn (string $class): DateFieldSerializer|DateTimeFieldSerializer|IntFieldSerializer|JsonFieldSerializer => match ($class) {
                 DateFieldSerializer::class => $dateSerializer,
                 DateTimeFieldSerializer::class => $dateTimeSerializer,
                 IntFieldSerializer::class => $intSerializer,
@@ -195,7 +195,7 @@ class JsonFieldSerializerTest extends TestCase
     {
         $field = (new JsonField('data', 'data'))->addFlags(new Required());
 
-        WriteViolations::assertRejectedAt(['/data' => NotNull::IS_NULL_ERROR], fn () => $this->serializer->encode(
+        WriteViolations::assertRejectedAt(['/data' => NotNull::IS_NULL_ERROR], fn (): mixed => $this->serializer->encode(
             $field,
             EntityExistence::createEmpty(),
             new KeyValuePair('data', null, true),

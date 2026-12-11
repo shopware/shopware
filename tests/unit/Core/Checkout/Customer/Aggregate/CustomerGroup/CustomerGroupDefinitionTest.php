@@ -53,7 +53,7 @@ class CustomerGroupDefinitionTest extends TestCase
 
     public function testPriceBasisRejectsAnUnknownBasis(): void
     {
-        WriteViolations::assertRejectedAt(['/priceBasis' => Choice::NO_SUCH_CHOICE_ERROR], fn () => $this->writePriceBasis('exact-net'));
+        WriteViolations::assertRejectedAt(['/priceBasis' => Choice::NO_SUCH_CHOICE_ERROR], fn (): array => $this->writePriceBasis('exact-net'));
     }
 
     public function testTaxDisplayAndPriceBasisAreRequiredWithTheMajor(): void
@@ -73,7 +73,7 @@ class CustomerGroupDefinitionTest extends TestCase
 
     public function testPriceBasisRejectsAnExplicitNullWithTheMajor(): void
     {
-        WriteViolations::assertRejectedAt(['/priceBasis' => NotBlank::IS_BLANK_ERROR], fn () => $this->writePriceBasis(null));
+        WriteViolations::assertRejectedAt(['/priceBasis' => NotBlank::IS_BLANK_ERROR], fn (): array => $this->writePriceBasis(null));
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]

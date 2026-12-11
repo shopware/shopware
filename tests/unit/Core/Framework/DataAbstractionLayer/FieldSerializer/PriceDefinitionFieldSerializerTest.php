@@ -131,7 +131,7 @@ class PriceDefinitionFieldSerializerTest extends TestCase
         $definition = new PercentagePriceDefinition(10, $rule);
         $writeContext = WriteContext::createFromContext(Context::createDefaultContext());
 
-        WriteViolations::assertRejectedAt(['/filter/amount' => NotBlank::IS_BLANK_ERROR], fn () => iterator_to_array($this->fieldSerializer->encode(
+        WriteViolations::assertRejectedAt(['/filter/amount' => NotBlank::IS_BLANK_ERROR], fn (): array => iterator_to_array($this->fieldSerializer->encode(
             new PriceDefinitionField('test', 'test'),
             new EntityExistence('', [], false, false, false, []),
             new KeyValuePair('test', $definition, true),
@@ -146,7 +146,7 @@ class PriceDefinitionFieldSerializerTest extends TestCase
     #[DataProvider('nonArrayValueProvider')]
     public function testEncodeRejectsNonArrayValue(mixed $value): void
     {
-        WriteViolations::assertRejectedAt(['/test' => Type::INVALID_TYPE_ERROR], fn () => iterator_to_array($this->fieldSerializer->encode(
+        WriteViolations::assertRejectedAt(['/test' => Type::INVALID_TYPE_ERROR], fn (): array => iterator_to_array($this->fieldSerializer->encode(
             new PriceDefinitionField('test', 'test'),
             new EntityExistence('', [], false, false, false, []),
             new KeyValuePair('test', $value, false),

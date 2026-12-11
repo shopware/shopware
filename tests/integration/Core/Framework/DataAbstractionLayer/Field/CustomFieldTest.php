@@ -8,6 +8,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEventFactory;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\PriceCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
@@ -1058,7 +1059,7 @@ class CustomFieldTest extends TestCase
         $repo = $this->getTestRepository();
         WriteViolations::assertRejectedAt(
             ['/0/custom/price/foo' => null],
-            static fn () => $repo->create($entities, Context::createDefaultContext())
+            static fn (): EntityWrittenContainerEvent => $repo->create($entities, Context::createDefaultContext())
         );
     }
 

@@ -140,7 +140,7 @@ EOF;
 
         WriteViolations::assertRejectedAt(
             ['/0/price/0/net' => Collection::MISSING_FIELD_ERROR],
-            fn () => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
         );
     }
 
@@ -170,7 +170,7 @@ EOF;
                 '/0/price/0/gross' => Collection::MISSING_FIELD_ERROR,
                 '/0/price/0/net' => Collection::MISSING_FIELD_ERROR,
             ],
-            fn () => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
         );
     }
 
@@ -194,7 +194,7 @@ EOF;
 
         WriteViolations::assertRejectedAt(
             ['/0/price/0/net' => Type::INVALID_TYPE_ERROR],
-            fn () => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
         );
     }
 
@@ -251,7 +251,7 @@ EOF;
                 '/0/data/foo/bar' => [Type::INVALID_TYPE_ERROR, NotBlank::IS_BLANK_ERROR],
                 '/0/data/foo/baz/deep' => Type::INVALID_TYPE_ERROR,
             ],
-            fn () => $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context)
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context)
         );
     }
 
@@ -273,7 +273,7 @@ EOF;
 
         WriteViolations::assertRejectedAt(
             ['/0/data/extended' => 'FRAMEWORK__WRITE_UNEXPECTED_FIELD_ERROR'],
-            fn () => $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context)
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context)
         );
     }
 

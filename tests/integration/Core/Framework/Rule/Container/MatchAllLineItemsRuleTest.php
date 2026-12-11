@@ -9,6 +9,7 @@ use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
@@ -51,7 +52,7 @@ class MatchAllLineItemsRuleTest extends TestCase
     {
         WriteViolations::assertRejectedAt(
             ['/0/value/rules' => Type::INVALID_TYPE_ERROR],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new MatchAllLineItemsRule())->getName(),
                     'ruleId' => Uuid::randomHex(),

@@ -1602,7 +1602,7 @@ class EntityRepositoryTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/value' => NotNull::IS_NULL_ERROR],
-            static fn () => $snippetRepo->create([
+            static fn (): EntityWrittenContainerEvent => $snippetRepo->create([
                 [
                     'id' => Uuid::randomHex(),
                     'translationKey' => 'test',

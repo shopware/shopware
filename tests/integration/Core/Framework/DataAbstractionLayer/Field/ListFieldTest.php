@@ -132,7 +132,7 @@ EOF;
                 '/0/data/1' => Type::INVALID_TYPE_ERROR,
                 '/0/data/3' => Type::INVALID_TYPE_ERROR,
             ],
-            fn () => $this->getWriter()->insert($this->registerDefinition(ListDefinition::class), [$data], $context)
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(ListDefinition::class), [$data], $context)
         );
     }
 

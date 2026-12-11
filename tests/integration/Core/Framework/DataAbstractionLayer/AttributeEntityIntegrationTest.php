@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ReverseInherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\SearchRanking;
@@ -213,7 +214,7 @@ class AttributeEntityIntegrationTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/transString' => NotBlank::IS_BLANK_ERROR],
-            fn () => $this->repository('attribute_entity')->create([
+            fn (): EntityWrittenContainerEvent => $this->repository('attribute_entity')->create([
                 [
                     'id' => $ids->create('first-key'),
                     'string' => 'string',

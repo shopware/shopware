@@ -700,7 +700,7 @@ class EntityWriterTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => Length::TOO_LONG_ERROR],
-            fn () => $this->getWriter()->update(
+            fn (): array => $this->getWriter()->update(
                 static::getContainer()->get(ProductDefinition::class),
                 [
                     ['id' => $this->id, 'name' => $tooLongValue],

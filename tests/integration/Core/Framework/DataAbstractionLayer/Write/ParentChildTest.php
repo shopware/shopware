@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -49,7 +50,7 @@ class ParentChildTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/children' => 'FRAMEWORK__WRITE_MALFORMED_INPUT'],
-            fn () => $this->categoryRepository->upsert([$category], $context)
+            fn (): EntityWrittenContainerEvent => $this->categoryRepository->upsert([$category], $context)
         );
     }
 
@@ -238,7 +239,7 @@ class ParentChildTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/parent' => 'FRAMEWORK__WRITE_MALFORMED_INPUT'],
-            fn () => $this->categoryRepository->upsert([$category], $context)
+            fn (): EntityWrittenContainerEvent => $this->categoryRepository->upsert([$category], $context)
         );
     }
 }

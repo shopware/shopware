@@ -9,6 +9,7 @@ use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Sync\SyncBehavior;
 use Shopware\Core\Framework\Api\Sync\SyncOperation;
+use Shopware\Core\Framework\Api\Sync\SyncResult;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -325,7 +326,7 @@ class SyncServiceTest extends TestCase
                 '/manufacturers/3/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
                 '/manufacturers/4/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
             ],
-            fn () => $this->service->sync([$operation], Context::createDefaultContext(), new SyncBehavior())
+            fn (): SyncResult => $this->service->sync([$operation], Context::createDefaultContext(), new SyncBehavior())
         );
     }
 

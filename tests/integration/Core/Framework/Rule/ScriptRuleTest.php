@@ -21,6 +21,7 @@ use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
@@ -191,7 +192,7 @@ class ScriptRuleTest extends TestCase
                 '/0/value/operator' => Choice::NO_SUCH_CHOICE_ERROR,
                 '/0/value/customerGroupIds' => NotBlank::IS_BLANK_ERROR,
             ],
-            fn () => $this->conditionRepository->create([
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'id' => $id,
                     'type' => (new ScriptRule())->getName(),

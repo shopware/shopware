@@ -13,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\LockValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\Validation\TestDefinition\TestDefinition;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -154,7 +155,7 @@ EOF;
         $data = ['id' => $data['id'], 'description' => 'bar'];
         WriteViolations::assertRejectedAt(
             ['/' => LockValidator::VIOLATION_LOCKED],
-            fn () => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
         );
     }
 
@@ -171,7 +172,7 @@ EOF;
         try {
             WriteViolations::assertRejectedAt(
                 ['/' => LockValidator::VIOLATION_LOCKED],
-                fn () => $this->entityWriter->update($this->testDefinition, [['id' => $data['id'], 'description' => 'bar']], $this->getWriteContext())
+                fn (): array => $this->entityWriter->update($this->testDefinition, [['id' => $data['id'], 'description' => 'bar']], $this->getWriteContext())
             );
         } finally {
             $pdo->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, true);
@@ -189,7 +190,7 @@ EOF;
         $data = ['id' => $data['id']];
         WriteViolations::assertRejectedAt(
             ['/' => LockValidator::VIOLATION_LOCKED],
-            fn () => $this->entityWriter->delete($this->testDefinition, [$data], $this->getWriteContext())
+            fn (): WriteResult => $this->entityWriter->delete($this->testDefinition, [$data], $this->getWriteContext())
         );
     }
 
@@ -204,7 +205,7 @@ EOF;
         $data = ['id' => $data['id'], 'name' => 'ware'];
         WriteViolations::assertRejectedAt(
             ['/' => LockValidator::VIOLATION_LOCKED],
-            fn () => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
         );
     }
 
@@ -222,7 +223,7 @@ EOF;
         $data = ['id' => $data['id'], 'description' => 'bar', 'name' => 'ware'];
         WriteViolations::assertRejectedAt(
             ['/' => LockValidator::VIOLATION_LOCKED],
-            fn () => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
         );
 
         $data = ['id' => $data['id'], 'name' => 'ware'];
@@ -238,7 +239,7 @@ EOF;
         $data = ['id' => $data['id'], 'description' => 'bar', 'name' => 'Ware'];
         WriteViolations::assertRejectedAt(
             ['/' => LockValidator::VIOLATION_LOCKED],
-            fn () => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext($this->getDeDeLanguageId()))
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext($this->getDeDeLanguageId()))
         );
 
         $data = ['id' => $data['id'], 'name' => 'Ware'];

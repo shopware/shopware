@@ -11,6 +11,7 @@ use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Content\Seo\Validation\Constraint\ValidSeoPathInfo;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -195,7 +196,7 @@ class SeoUrlRepositoryTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/seoPathInfo' => ValidSeoPathInfo::INVALID_CHARACTERS],
-            fn () => $this->seoUrlRepository->create([$url], $context)
+            fn (): EntityWrittenContainerEvent => $this->seoUrlRepository->create([$url], $context)
         );
     }
 

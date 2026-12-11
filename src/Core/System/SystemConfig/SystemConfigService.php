@@ -452,9 +452,7 @@ class SystemConfigService implements ResetInterface
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
         );
 
-        $result = $param();
-
-        return $result;
+        return $param();
     }
 
     /**

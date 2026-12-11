@@ -980,9 +980,7 @@ class ProductStreamUpdaterTest extends TestCase
         $language = new LanguageEntity();
         $language->setId(Defaults::LANGUAGE_SYSTEM);
 
-        $repo = new StaticEntityRepository([new LanguageCollection([$language])]);
-
-        return $repo;
+        return new StaticEntityRepository([new LanguageCollection([$language])]);
     }
 
     /**

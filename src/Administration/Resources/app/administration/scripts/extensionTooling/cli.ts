@@ -10,6 +10,7 @@
  * mutating default run.
  */
 
+import path from 'path';
 import { parseArgs } from 'node:util';
 
 interface FlagSpec {
@@ -123,4 +124,57 @@ export function renderHelp(spec: CommandSpec): string {
         '',
         `Example: composer ${spec.command} -- ${usageEntries[0] ?? '--help'}`,
     ].join('\n');
+}
+
+/** Prints a usage error followed by the help text; returns exit code 2. */
+export function usageError(spec: CommandSpec, message: string): number {
+    console.error(`${message}\n\n${renderHelp(spec)}`);
+
+    return 2;
+}
+
+/**
+ * The shared start of every command: parse argv, then print help (exit 0) or a
+ * usage error (exit 2). Returns the parsed arguments, or the exit code when the
+ * command is already done.
+ */
+export function parseCommandLine(argv: string[], spec: CommandSpec): ParsedArgs | number {
+    let parsed: ParsedArgs;
+
+    try {
+        parsed = parseCli(argv, spec);
+    } catch (error) {
+        if (error instanceof CliUsageError) {
+            return usageError(spec, error.message);
+        }
+
+        throw error;
+    }
+
+    if (parsed.help) {
+        console.log(renderHelp(spec));
+
+        return 0;
+    }
+
+    return parsed;
+}
+
+/**
+ * The shop and Administration roots from `--project-root` (or the PROJECT_ROOT
+ * env) and `--administration-root` (or the installed Administration running this
+ * script). A missing shop root is a usage error (exit 2).
+ */
+export function resolveRoots(
+    parsed: ParsedArgs,
+    spec: CommandSpec,
+): { projectRoot: string; administrationRoot: string } | number {
+    const administrationRoot = path.resolve(parsed.values['--administration-root'] ?? path.resolve(__dirname, '../..'));
+    const projectRoot = parsed.values['--project-root'] ?? process.env.PROJECT_ROOT;
+
+    if (!projectRoot) {
+        return usageError(spec, 'PROJECT_ROOT or --project-root is required.');
+    }
+
+    return { projectRoot: path.resolve(projectRoot), administrationRoot };
 }

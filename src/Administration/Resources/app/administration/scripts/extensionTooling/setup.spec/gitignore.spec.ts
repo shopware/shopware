@@ -9,24 +9,15 @@ import fs from 'fs';
 import path from 'path';
 import { setupExtensionTooling } from '../setup';
 import { MANAGED_BLOCK_BEGIN, MANAGED_BLOCK_END, writeManagedBlock } from '../shared';
-import {
-    cleanupTempProject,
-    createSkeletonAdmin,
-    createTempProject,
-    syntheticEntitySchema,
-    writeFile,
-    writePluginsConfig,
-} from '../test-helpers';
+import { cleanupTempProject, writeFile, writePluginsConfig } from '../test-helpers';
+import { createSetupProject } from './fixtures';
 
 describe('scripts/extensionTooling/setup managed .gitignore block', () => {
     let projectRoot: string;
     let administrationRoot: string;
 
     beforeEach(() => {
-        projectRoot = createTempProject('sw-tooling-setup-gitignore-');
-        administrationRoot = createSkeletonAdmin(projectRoot);
-        fs.mkdirSync(path.join(administrationRoot, 'src'), { recursive: true });
-        writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
+        ({ projectRoot, administrationRoot } = createSetupProject('sw-tooling-setup-gitignore-'));
         writePluginsConfig(projectRoot, []);
     });
 

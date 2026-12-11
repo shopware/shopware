@@ -2,93 +2,48 @@
  * @sw-package framework
  */
 
-import path from 'path';
 import { runCheckCli } from '../check';
-import {
-    cleanupTempProject,
-    createSkeletonAdmin,
-    createTempProject,
-    syntheticEntitySchema,
-    writeFile,
-} from '../test-helpers';
+import { cleanupTempProject } from '../test-helpers';
+import { captureConsole, createSetupProject } from '../setup.spec/fixtures';
 
 describe('scripts/extensionTooling/check runCheckCli', () => {
     let projectRoot: string;
     let administrationRoot: string;
 
     beforeEach(() => {
-        projectRoot = createTempProject('sw-tooling-check-');
-        administrationRoot = createSkeletonAdmin(projectRoot);
-        writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
+        ({ projectRoot, administrationRoot } = createSetupProject('sw-tooling-check-'));
     });
 
     afterEach(() => {
         cleanupTempProject(projectRoot);
     });
 
-    it('rejects unknown flags with exit 2', async () => {
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    it.each([
+        ['unknown flags', ['--nope'], 'Unknown option --nope'],
+        ['--update-baseline together with --fix', ['--update-baseline', '--fix'], 'mutually exclusive'],
+        ['a non-numeric --max-workers', ['--max-workers=abc'], '--max-workers must be a positive integer'],
+    ])('rejects %s with exit 2', async (_case, flags, message) => {
+        const { result, printed } = await captureConsole('error', () =>
+            runCheckCli([...flags, `--project-root=${projectRoot}`, `--administration-root=${administrationRoot}`]),
+        );
 
-        const exitCode = await runCheckCli([
-            '--nope',
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-        ]);
-
-        expect(exitCode).toBe(2);
-        expect(errorSpy.mock.calls.join('\n')).toContain('Unknown option --nope');
-        errorSpy.mockRestore();
-    });
-
-    it('rejects --update-baseline together with --fix as a usage error', async () => {
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-        const exitCode = await runCheckCli([
-            '--update-baseline',
-            '--fix',
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-        ]);
-
-        expect(exitCode).toBe(2);
-        expect(errorSpy.mock.calls.join('\n')).toContain('mutually exclusive');
-        errorSpy.mockRestore();
-    });
-
-    it('rejects a non-numeric --max-workers with exit 2', async () => {
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-        const exitCode = await runCheckCli([
-            '--max-workers=abc',
-            `--project-root=${projectRoot}`,
-            `--administration-root=${administrationRoot}`,
-        ]);
-
-        expect(exitCode).toBe(2);
-        expect(errorSpy.mock.calls.join('\n')).toContain('--max-workers must be a positive integer');
-        errorSpy.mockRestore();
+        expect(result).toBe(2);
+        expect(printed).toContain(message);
     });
 
     it('prints help with exit 0 without running any check', async () => {
-        const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        const { result, printed } = await captureConsole('log', () => runCheckCli(['--help']));
 
-        const exitCode = await runCheckCli(['--help']);
-
-        expect(exitCode).toBe(0);
-        expect(logSpy.mock.calls.join('\n')).toContain('composer admin:check-extensions -- [options]');
-        logSpy.mockRestore();
+        expect(result).toBe(0);
+        expect(printed).toContain('composer admin:check-extensions -- [options]');
     });
 
     it('documents the layout flags so a Composer/Flex install can point at its shop root', async () => {
-        const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-
-        await runCheckCli(['--help']);
-        const help = logSpy.mock.calls.join('\n');
+        const { printed } = await captureConsole('log', () => runCheckCli(['--help']));
 
         // These were internal (hidden) plumbing; a standard-install developer
         // needs them discoverable to run the tooling against a vendor/ layout.
-        expect(help).toContain('--project-root');
-        expect(help).toContain('--administration-root');
-        logSpy.mockRestore();
+        expect(printed).toContain('--project-root');
+        expect(printed).toContain('--administration-root');
     });
 });

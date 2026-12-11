@@ -12,22 +12,27 @@
  * - `$event.name` in `@new-item-active` becomes `$event`, because `mt-tabs` emits the item name instead of the item.
  * - `is-vertical` becomes `vertical`, `align-right` is removed, the `#content` slot is kept.
  *
- * The conversion is all or nothing: when one part can't be converted, the rule only writes a TODO above `<sw-tabs>`.
- * A missing `position-identifier`, which `mt-tabs` requires, gets a TODO of its own.
+ * The conversion is all or nothing: when one part can't be converted, the rule only writes a codemod comment above `<sw-tabs>`.
+ * A missing `position-identifier`, which `mt-tabs` requires, gets a codemod comment of its own.
  * `sw-tabs-item` outside of `sw-tabs`, e.g. in Twig block overrides or in the tab slots of `sw-meteor-page` and
  * `sw-meteor-card`, stays untouched.
  */
 
 const espree = require('espree');
-const { reportTodo, lineIndentation } = require('./upgrade-helpers/todo-comment');
-const { walk, elementName, findAttribute, normalizedName } = require('./upgrade-helpers/component-tags');
-const { fail, attempt } = require('./upgrade-helpers/unconvertible');
+const { createTodoReporter, lineIndentation } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta, templateAndScriptVisitors } = require('./upgrade-helpers/codemod-rule');
 const {
-    TWIG_PATTERN,
-    quote,
-    toAttributeExpression,
-    readContentExpression,
-} = require('./utils/template-expressions');
+    walk,
+    elementName,
+    findAttribute,
+    readAttribute,
+    renameAttribute,
+    slotOf,
+    isBlankText,
+    innerRange,
+} = require('./upgrade-helpers/component-tags');
+const { fail, attempt } = require('./upgrade-helpers/unconvertible');
+const { TWIG_PATTERN, quote, toAttributeExpression, readContentExpression } = require('./utils/template-expressions');
 
 const ID = 'mt-tabs';
 const INDENT = '    ';
@@ -42,34 +47,11 @@ const MESSAGES = {
  * @returns {string}
  */
 function manualMessage(reason) {
-    return 'sw-tabs is deprecated. Replace it with mt-tabs and pass the sw-tabs-item children as :items '
-        + '({ name, label, hasError, disabled, badge, onClick }); add small, and @new-item-active now receives the item name. '
-        + `Not converted automatically because of ${reason}.`;
-}
-
-/**
- * @param {object} attribute VAttribute
- * @returns {{ kind: 'static'|'bound', name: string }|{ kind: 'directive', directive: string, argument: string|null }|{ kind: 'dynamic' }}
- */
-function readAttribute(attribute) {
-    if (!attribute.directive) {
-        return { kind: 'static', name: normalizedName(attribute.key.rawName ?? attribute.key.name) };
-    }
-
-    const directive = attribute.key.name.name;
-    const argument = attribute.key.argument;
-
-    if (argument && argument.type !== 'VIdentifier') {
-        return { kind: 'dynamic' };
-    }
-
-    const argumentName = argument ? normalizedName(argument.rawName ?? argument.name) : null;
-
-    if (directive === 'bind') {
-        return argumentName ? { kind: 'bound', name: argumentName } : { kind: 'dynamic' };
-    }
-
-    return { kind: 'directive', directive, argument: argumentName };
+    return (
+        'sw-tabs is deprecated. Replace it with mt-tabs and pass the sw-tabs-item children as :items ' +
+        '({ name, label, hasError, disabled, badge, onClick }); add small, and @new-item-active now receives the item name. ' +
+        `Not converted automatically because of ${reason}.`
+    );
 }
 
 /**
@@ -90,17 +72,9 @@ function expressionCode(sourceCode, attribute, reason) {
  * A static or bound boolean prop as JS source. A static attribute is always `true` for a Boolean prop.
  */
 function booleanCode(sourceCode, attribute, info) {
-    return info.kind === 'static' ? 'true' : expressionCode(sourceCode, attribute, 'a value with mixed quotes on sw-tabs-item');
-}
-
-/**
- * Replaces the key of a static or bound attribute and keeps the rest of its source text.
- */
-function renameAttribute(sourceCode, attribute, newName) {
-    const keyNode = attribute.directive ? attribute.key.argument : attribute.key;
-    const text = sourceCode.getText(attribute);
-
-    return `${text.slice(0, keyNode.range[0] - attribute.range[0])}${newName}${text.slice(keyNode.range[1] - attribute.range[0])}`;
+    return info.kind === 'static'
+        ? 'true'
+        : expressionCode(sourceCode, attribute, 'a value with mixed quotes on sw-tabs-item');
 }
 
 /**
@@ -171,11 +145,12 @@ function newItemActiveHandler(sourceCode, attribute) {
     const references = eventReferences(expression);
 
     references.forEach(({ node, parent }) => {
-        const isNameAccess = parent?.type === 'MemberExpression'
-            && parent.object === node
-            && !parent.computed
-            && parent.property.type === 'Identifier'
-            && parent.property.name === 'name';
+        const isNameAccess =
+            parent?.type === 'MemberExpression' &&
+            parent.object === node &&
+            !parent.computed &&
+            parent.property.type === 'Identifier' &&
+            parent.property.name === 'name';
 
         if (!isNameAccess) {
             fail(reason);
@@ -190,29 +165,6 @@ function newItemActiveHandler(sourceCode, attribute) {
 
             return `${result.slice(0, start - offset)}$event${result.slice(end - offset)}`;
         }, text);
-}
-
-/**
- * The `v-slot` of a `<template>` child, or null.
- */
-function slotOf(element) {
-    if (element.name !== 'template') {
-        return null;
-    }
-
-    const directive = element.startTag.attributes.find((attribute) => attribute.directive && attribute.key.name.name === 'slot');
-
-    if (!directive) {
-        return null;
-    }
-
-    const argument = directive.key.argument;
-
-    if (argument && argument.type !== 'VIdentifier') {
-        return { dynamic: true };
-    }
-
-    return { name: argument ? argument.rawName ?? argument.name : 'default', directive };
 }
 
 /**
@@ -248,9 +200,7 @@ function staticRouteName(route) {
     }
 
     const nameProperty = route.properties.find((property) => {
-        return property.type === 'Property'
-            && !property.computed
-            && (property.key.name ?? property.key.value) === 'name';
+        return property.type === 'Property' && !property.computed && (property.key.name ?? property.key.value) === 'name';
     });
 
     const value = nameProperty?.value;
@@ -281,7 +231,11 @@ function convertItem(sourceCode, item, activeRefs, slotNames) {
             switch (info.directive) {
                 case 'if':
                 case 'show':
-                    condition = expressionCode(sourceCode, attribute, `a v-${info.directive} with mixed quotes on sw-tabs-item`);
+                    condition = expressionCode(
+                        sourceCode,
+                        attribute,
+                        `a v-${info.directive} with mixed quotes on sw-tabs-item`,
+                    );
                     return;
                 case 'else':
                 case 'else-if':
@@ -313,9 +267,10 @@ function convertItem(sourceCode, item, activeRefs, slotNames) {
                 route = attribute.value?.expression ?? fail('an empty route on sw-tabs-item');
                 return;
             case 'title':
-                title = info.kind === 'static'
-                    ? staticString(attribute.value?.value ?? '') ?? fail('a title with quotes on sw-tabs-item')
-                    : expressionCode(sourceCode, attribute, 'a title with mixed quotes on sw-tabs-item');
+                title =
+                    info.kind === 'static'
+                        ? (staticString(attribute.value?.value ?? '') ?? fail('a title with quotes on sw-tabs-item'))
+                        : expressionCode(sourceCode, attribute, 'a title with mixed quotes on sw-tabs-item');
                 return;
             case 'haserror':
                 flags.hasError = booleanCode(sourceCode, attribute, info);
@@ -328,7 +283,10 @@ function convertItem(sourceCode, item, activeRefs, slotNames) {
                 return;
             case 'activetab':
                 // `:active-tab="active"` from the default slot only marks the default item, which mt-tabs does itself
-                if (info.kind !== 'bound' || !activeRefs.includes(sourceCode.getText(attribute.value?.expression ?? attribute).trim())) {
+                if (
+                    info.kind !== 'bound' ||
+                    !activeRefs.includes(sourceCode.getText(attribute.value?.expression ?? attribute).trim())
+                ) {
                     fail('active-tab on sw-tabs-item');
                 }
 
@@ -385,7 +343,9 @@ function convertItem(sourceCode, item, activeRefs, slotNames) {
     }
 
     if (flags.hasWarning) {
-        properties.push(`badge: ${flags.hasWarning === 'true' ? "'warning'" : `${wrap(flags.hasWarning)} ? 'warning' : undefined`}`);
+        properties.push(
+            `badge: ${flags.hasWarning === 'true' ? "'warning'" : `${wrap(flags.hasWarning)} ? 'warning' : undefined`}`,
+        );
     }
 
     if (onClick) {
@@ -484,7 +444,7 @@ function analyze(sourceCode, element) {
             return;
         }
 
-        if (slot.dynamic) {
+        if (slot.name === null) {
             fail('a dynamic slot name on sw-tabs');
         }
 
@@ -509,16 +469,16 @@ function analyze(sourceCode, element) {
 
     const itemNodes = defaultTemplate ? defaultTemplate.children : defaultNodes;
 
-    if (defaultTemplate && defaultNodes.some((node) => node.type !== 'VText' || node.value.trim() !== '')) {
+    if (defaultTemplate && defaultNodes.some((node) => !isBlankText(node))) {
         fail('content next to the #default slot of sw-tabs');
     }
 
     // Twig tags and comments in the tab items would get lost
     const text = sourceCode.text;
-    const innerRange = [element.startTag.range[1], element.endTag?.range[0] ?? element.startTag.range[1]];
+    const [innerStart, innerEnd] = innerRange(element);
     const isInContent = (index) => content.some((template) => template.range[0] <= index && index < template.range[1]);
-    const inner = [...text.slice(...innerRange)]
-        .map((character, offset) => (isInContent(innerRange[0] + offset) ? ' ' : character))
+    const inner = [...text.slice(innerStart, innerEnd)]
+        .map((character, offset) => (isInContent(innerStart + offset) ? ' ' : character))
         .join('');
 
     if (TWIG_PATTERN.test(inner)) {
@@ -527,14 +487,18 @@ function analyze(sourceCode, element) {
 
     const comments = sourceCode.ast.templateBody?.comments ?? [];
 
-    if (comments.some((comment) => comment.range[0] >= innerRange[0] && comment.range[1] <= innerRange[1] && !isInContent(comment.range[0]))) {
+    if (
+        comments.some(
+            (comment) => comment.range[0] >= innerStart && comment.range[1] <= innerEnd && !isInContent(comment.range[0]),
+        )
+    ) {
         fail('an HTML comment in sw-tabs');
     }
 
     const items = [];
 
     itemNodes.forEach((node) => {
-        if (node.type === 'VText' && node.value.trim() === '') {
+        if (isBlankText(node)) {
             return;
         }
 
@@ -608,27 +572,14 @@ function buildMtTabs(sourceCode, element, plan) {
  * @type {import('eslint').Rule.RuleModule}
  */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Migrate sw-tabs with sw-tabs-item children to mt-tabs with an items array',
-        },
-        schema: [],
-    },
+    meta: codemodMeta('Migrate sw-tabs with sw-tabs-item children to mt-tabs with an items array'),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
         const sourceCode = context.sourceCode;
+        const todo = createTodoReporter(context, ID);
 
-        if (!sourceCode.parserServices?.defineTemplateBodyVisitor) {
-            return {};
-        }
-
-        const seen = new Set();
-        const todo = (node, message) => reportTodo(context, { id: ID, message, range: node.range, scope: 'template', seen });
-
-        return sourceCode.parserServices.defineTemplateBodyVisitor({
+        return templateAndScriptVisitors(context, {
             VElement(node) {
                 const name = elementName(node);
 
@@ -637,7 +588,7 @@ module.exports = {
                 }
 
                 if (!findAttribute(node, 'position-identifier')) {
-                    todo(node, MESSAGES.positionIdentifier);
+                    todo(node, MESSAGES.positionIdentifier, 'template');
                 }
 
                 if (name !== 'sw-tabs') {
@@ -647,7 +598,7 @@ module.exports = {
                 const { result: plan, reason } = attempt(() => analyze(sourceCode, node));
 
                 if (reason !== null) {
-                    todo(node, manualMessage(reason));
+                    todo(node, manualMessage(reason), 'template');
 
                     return;
                 }

@@ -1,3 +1,7 @@
+/**
+ * @sw-package framework
+ */
+
 const { RuleTester } = require('eslint');
 const rule = require('./private-feature-declarations');
 
@@ -6,6 +10,90 @@ const ruleTester = new RuleTester({
         parser: require('@typescript-eslint/parser'),
     },
 });
+
+const exportErrors = [
+    { message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' },
+];
+const featureErrors = [
+    { message: 'New features need to be private. Old features should be @deprecated tag:v6.X.0 - Will be private' },
+];
+
+const undeclaredExports = [
+    {
+        name: 'Default exports without private declaration',
+        code: `
+                export default function testFunction() {}            
+            `,
+    },
+    {
+        name: 'Named export with private declaration',
+        code: `
+                export const testFunction = () => {};
+            `,
+    },
+    {
+        name: 'Named exports with private declaration',
+        code: `
+                function testFunction() {}
+                class TestClass {}
+            
+                export { testFunction, TestClass }            
+            `,
+    },
+    {
+        name: 'Named export with public declaration in a non-JSDoc block comment',
+        code: `
+                /* @public */
+                export const testFunction = () => {};
+            `,
+    },
+    {
+        name: 'Named export with public declaration not directly above the export',
+        code: `
+                /**
+                 * @public
+                 */
+                // some comment
+                export const testFunction = () => {};
+            `,
+    },
+    {
+        name: 'Named export with public declaration above an ESLint directive and an ordinary comment',
+        code: `
+                /**
+                 * @public
+                 */
+                // eslint-disable-next-line no-console
+                // some comment
+                export const testFunction = () => {};
+            `,
+    },
+    {
+        name: 'Type export without declaration',
+        code: `
+                export type TestType = string;
+            `,
+    },
+];
+
+const undeclaredRegistrations = [
+    {
+        name: 'Register calls with private declaration',
+        code: `
+                Shopware.Component.register('my-component', {})
+            `,
+    },
+    {
+        name: 'Nested Register calls with private declaration',
+        code: `
+                function registerMyComponent() {
+                    Shopware.Module.register('my-module', {
+                        component: Shopware.Component.register('my-component', {})
+                    });
+                };
+            `,
+    },
+];
 
 ruleTester.run('private-feature-declarations', rule, {
     valid: [
@@ -131,89 +219,10 @@ ruleTester.run('private-feature-declarations', rule, {
                  */
                 Shopware.Component.register('my-component', {})
             `,
-        }
+        },
     ],
     invalid: [
-        {
-            name: 'Default exports without private declaration',
-            code: `
-                export default function testFunction() {}            
-            `,
-            errors: [{ message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' }]
-        },
-        {
-            name: 'Named export with private declaration',
-            code: `
-                export const testFunction = () => {};
-            `,
-            errors: [{ message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' }]
-        },
-        {
-            name: 'Named exports with private declaration',
-            code: `
-                function testFunction() {}
-                class TestClass {}
-            
-                export { testFunction, TestClass }            
-            `,
-            errors: [{ message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' }]
-        },
-        {
-            name: 'Register calls with private declaration',
-            code: `
-                Shopware.Component.register('my-component', {})
-            `,
-            errors: [{ message: 'New features need to be private. Old features should be @deprecated tag:v6.X.0 - Will be private',}]
-        },
-        {
-            name: 'Nested Register calls with private declaration',
-            code: `
-                function registerMyComponent() {
-                    Shopware.Module.register('my-module', {
-                        component: Shopware.Component.register('my-component', {})
-                    });
-                };
-            `,
-            errors: [{ message: 'New features need to be private. Old features should be @deprecated tag:v6.X.0 - Will be private',}]
-        },
-        {
-            name: 'Named export with public declaration in a non-JSDoc block comment',
-            code: `
-                /* @public */
-                export const testFunction = () => {};
-            `,
-            errors: [{ message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' }]
-        },
-        {
-            name: 'Named export with public declaration not directly above the export',
-            code: `
-                /**
-                 * @public
-                 */
-                // some comment
-                export const testFunction = () => {};
-            `,
-            errors: [{ message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' }]
-        },
-        {
-            name: 'Named export with public declaration above an ESLint directive and an ordinary comment',
-            code: `
-                /**
-                 * @public
-                 */
-                // eslint-disable-next-line no-console
-                // some comment
-                export const testFunction = () => {};
-            `,
-            errors: [{ message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' }]
-        },
-        {
-            name: 'Type export without declaration',
-            code: `
-                export type TestType = string;
-            `,
-            errors: [{ message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private' }]
-        }
-    ]
+        ...undeclaredExports.map((testCase) => ({ ...testCase, errors: exportErrors })),
+        ...undeclaredRegistrations.map((testCase) => ({ ...testCase, errors: featureErrors })),
+    ],
 });
-

@@ -12,21 +12,14 @@
 
 import fs from 'fs';
 import path from 'path';
-import { runCommand } from '../probe-command';
+import { runCommand } from '../check-process';
 import { checkExtensions } from '../check';
 import { listSpecFiles, listTypeCheckableFiles } from '../check-parsing';
-import {
-    cleanupTempProject,
-    createSkeletonAdmin,
-    createTempProject,
-    realAdministrationRoot,
-    syntheticEntitySchema,
-    writeFile,
-    writePluginsConfig,
-} from '../test-helpers';
+import { cleanupTempProject, realAdministrationRoot, writeFile, writePluginsConfig } from '../test-helpers';
+import { createSetupProject } from '../setup.spec/fixtures';
 
-jest.mock('../probe-command', () => ({
-    ...jest.requireActual<Record<string, unknown>>('../probe-command'),
+jest.mock('../check-process', () => ({
+    ...jest.requireActual<Record<string, unknown>>('../check-process'),
     runCommand: jest.fn(),
 }));
 
@@ -117,9 +110,7 @@ describe('scripts/extensionTooling/check orchestration', () => {
     }
 
     beforeEach(() => {
-        projectRoot = createTempProject('sw-tooling-orchestration-');
-        administrationRoot = createSkeletonAdmin(projectRoot);
-        writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
+        ({ projectRoot, administrationRoot } = createSetupProject('sw-tooling-orchestration-'));
         linkRealToolchain(administrationRoot);
         running = 0;
         maxRunning = 0;

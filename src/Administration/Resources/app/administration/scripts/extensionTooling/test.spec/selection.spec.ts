@@ -22,7 +22,7 @@ describe('scripts/extensionTooling/test selection', () => {
     });
 
     it('runs the Jest config of every extension that has one and forwards the Jest options', async () => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
 
         const result = await fixture.run({ jestArgs: ['main.spec', '--ci'] });
 
@@ -42,8 +42,8 @@ describe('scripts/extensionTooling/test selection', () => {
     });
 
     it('runs vendor extensions by default', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
-        writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
+        fixture.writeJestConfig(vendorAdmin);
 
         const result = await fixture.run();
 
@@ -55,7 +55,7 @@ describe('scripts/extensionTooling/test selection', () => {
     });
 
     it('runs a vendor extension named by its bundle name', async () => {
-        writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(vendorAdmin);
 
         const result = await fixture.run({ only: 'CustomAdmin' });
 
@@ -65,7 +65,7 @@ describe('scripts/extensionTooling/test selection', () => {
 
     // The vendor fixture ships configs that do not compose the Shopware presets, so setup warns about them.
     it('leaves out the setup warnings that only concern type-checking or linting', async () => {
-        writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(vendorAdmin);
 
         const result = await fixture.run({ only: 'custom-admin' });
 
@@ -76,7 +76,7 @@ describe('scripts/extensionTooling/test selection', () => {
     });
 
     it('reports a setup warning that can affect the specs and still runs the Jest config', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
         writeFile(
             path.join(fixture.administrationRoot, 'extension-tooling/host-modules.json'),
             JSON.stringify({ hostModules: { missing: 'node_modules/missing' } }),
@@ -91,7 +91,7 @@ describe('scripts/extensionTooling/test selection', () => {
     });
 
     it('leaves out the setup warnings of extensions outside the selection', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
 
         const result = await fixture.run({ only: 'ZeroConfig' });
 
@@ -105,7 +105,7 @@ describe('scripts/extensionTooling/test selection', () => {
     ])('runs the Jest config beside an extension-owned %s', async (ownedConfigFile, ownedConfigContent) => {
         const ownedConfigDir = 'custom/plugins/Suite/src/BundleA/Resources/app';
         writeFile(path.join(fixture.projectRoot, ownedConfigDir, ownedConfigFile), ownedConfigContent);
-        writeFile(path.join(fixture.projectRoot, ownedConfigDir, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(ownedConfigDir);
 
         await fixture.run({ only: 'Suite' });
 
@@ -116,7 +116,7 @@ describe('scripts/extensionTooling/test selection', () => {
     it('finds the Jest config beside an extension-owned ESLint config without a tsconfig', () => {
         const ownedConfigDir = 'custom/plugins/Suite/src/BundleA/Resources/app';
         writeFile(path.join(fixture.projectRoot, ownedConfigDir, 'eslint.config.mjs'), 'export default [];');
-        writeFile(path.join(fixture.projectRoot, ownedConfigDir, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(ownedConfigDir);
         const suite = discoverProjects(
             fixture.projectRoot,
             fixture.administrationRoot,
@@ -130,8 +130,8 @@ describe('scripts/extensionTooling/test selection', () => {
     });
 
     it('runs only one Jest config per directory, preferring jest.config.js', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.js'), 'module.exports = {};');
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.ts'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin, 'jest.config.js');
+        fixture.writeJestConfig(zeroConfigAdmin, 'jest.config.ts');
 
         await fixture.run();
 

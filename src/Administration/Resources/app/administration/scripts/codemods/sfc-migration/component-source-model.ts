@@ -3,12 +3,10 @@
  */
 
 /**
- * The single structural read of the JavaScript/TypeScript files the SFC migration codemod works on.
- * Discovery is deliberately conservative: a source file that cannot be read or parsed is retained as
- * a diagnostic, while comments, strings, tests, and fixtures never become registrations.
- *
- * Only what later stages actually consume is retained. ASTs are dropped once a file is analysed, so
- * scanning the whole Administration tree does not keep thousands of them alive.
+ * The one structural read of the files the codemod works on: which files hold components, how each is
+ * registered and which Twig template it imports. A file that cannot be read or parsed becomes a diagnostic;
+ * comments, strings, tests and fixtures never become registrations. ASTs are dropped once a file is read, so
+ * scanning the whole Administration does not keep thousands of them alive.
  */
 
 import * as fs from 'fs';
@@ -17,7 +15,7 @@ import { parse, type ParserPlugin } from '@babel/parser';
 import { traverseFast } from '@babel/types';
 import type * as t from '@babel/types';
 import { globSync } from 'glob';
-import { keyName, unwrapExpression, unwrapOptions } from './ast';
+import { errorText, findDefaultExport, keyName, unwrapExpression, unwrapOptions } from './ast';
 
 type SourceRange = {
     start: number;
@@ -132,31 +130,31 @@ function rangeOf(node: t.Node): SourceRange {
     return { start: node.start as number, end: node.end as number };
 }
 
+function isComponentNamespace(node: t.Node): boolean {
+    if (node.type === 'Identifier') {
+        return node.name === 'Component';
+    }
+
+    return (
+        node.type === 'MemberExpression' &&
+        !node.computed &&
+        node.object.type === 'Identifier' &&
+        node.object.name === 'Shopware' &&
+        node.property.type === 'Identifier' &&
+        node.property.name === 'Component'
+    );
+}
+
+/** `register` / `extend` / `override` for a `Component.x(...)` or `Shopware.Component.x(...)` callee. */
 function registrationKind(callee: t.Node): RegistrationKind | null {
     if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') {
         return null;
     }
 
     const kind = callee.property.name;
+    const isKind = kind === 'register' || kind === 'extend' || kind === 'override';
 
-    if (kind !== 'register' && kind !== 'extend' && kind !== 'override') {
-        return null;
-    }
-
-    const object = callee.object;
-
-    if (object.type === 'Identifier' && object.name === 'Component') {
-        return kind;
-    }
-
-    return object.type === 'MemberExpression' &&
-        !object.computed &&
-        object.object.type === 'Identifier' &&
-        object.object.name === 'Shopware' &&
-        object.property.type === 'Identifier' &&
-        object.property.name === 'Component'
-        ? kind
-        : null;
+    return isKind && isComponentNamespace(callee.object) ? kind : null;
 }
 
 function stringValue(node: t.Node | undefined): string | null {
@@ -214,6 +212,11 @@ function resolveModuleDir(
     return isContained(scanRoot, dir) ? { dir, outsideRoot: false } : { outsideRoot: true };
 }
 
+function templateDiagnostic(file: string, code: string, message: string, range: SourceRange): SourceDiagnostic {
+    return { file, label: `template-binding/${code}`, message, isTemplateBinding: true, range };
+}
+
+/** The default Twig import the `template` option names, or the diagnostic why it cannot be trusted. */
 function findTemplateBinding(
     file: string,
     options: t.ObjectExpression,
@@ -225,15 +228,7 @@ function findTemplateBinding(
         range: SourceRange,
     ): { binding: null; diagnostics: SourceDiagnostic[] } => ({
         binding: null,
-        diagnostics: [
-            {
-                file,
-                label: `template-binding/${code}`,
-                message,
-                isTemplateBinding: true,
-                range,
-            },
-        ],
+        diagnostics: [templateDiagnostic(file, code, message, range)],
     });
 
     const templateOptions = options.properties.filter(
@@ -323,15 +318,7 @@ function findTemplateBinding(
         binding: { twigPath, importRange },
         diagnostics: fs.existsSync(twigPath)
             ? []
-            : [
-                  {
-                      file,
-                      label: 'template-binding/template-file-not-found',
-                      message: `template file not found: ${twigPath}`,
-                      isTemplateBinding: true,
-                      range: importRange,
-                  },
-              ],
+            : [templateDiagnostic(file, 'template-file-not-found', `template file not found: ${twigPath}`, importRange)],
     };
 }
 
@@ -402,6 +389,10 @@ function extractRegistrations(
     return { registrations, diagnostics };
 }
 
+function scanError(file: string, label: string, message: string): SourceDiagnostic {
+    return { file, label, message, isScanError: true };
+}
+
 /** Reads and parses one file, mapping every failure to a diagnostic rather than an exception. */
 function parseSourceFile(
     file: string,
@@ -412,18 +403,9 @@ function parseSourceFile(
     try {
         source = readFile(file);
     } catch (error) {
-        return {
-            source: '',
-            ast: null,
-            diagnostics: [
-                {
-                    file,
-                    label: 'scan/read-failed',
-                    message: `could not read source: ${error instanceof Error ? error.message : String(error)}`,
-                    isScanError: true,
-                },
-            ],
-        };
+        const diagnostic = scanError(file, 'scan/read-failed', `could not read source: ${errorText(error)}`);
+
+        return { source: '', ast: null, diagnostics: [diagnostic] };
     }
 
     if (!mayHoldComponentSource(source)) {
@@ -433,18 +415,51 @@ function parseSourceFile(
     try {
         return { source, ast: parse(source, { sourceType: 'module', plugins: SOURCE_PLUGINS }), diagnostics: [] };
     } catch (error) {
-        return {
-            source,
-            ast: null,
-            diagnostics: [
-                {
-                    file,
-                    label: 'scan/parse-failed',
-                    message: `could not parse source: ${error instanceof Error ? error.message : String(error)}`,
-                    isScanError: true,
-                },
-            ],
-        };
+        const diagnostic = scanError(file, 'scan/parse-failed', `could not parse source: ${errorText(error)}`);
+
+        return { source, ast: null, diagnostics: [diagnostic] };
+    }
+}
+
+function listSourceFiles(scanRoot: string): string[] {
+    return globSync('**/*.{js,ts}', { cwd: scanRoot, absolute: true, nodir: true, ignore: '**/node_modules/**' })
+        .map((file) => path.resolve(file))
+        .filter((file) => !isExcludedSourceFile(file, scanRoot))
+        .sort();
+}
+
+/** Adds one parsed file's component, registrations and diagnostics to the index. */
+function indexSourceFile(
+    index: ComponentSourceIndex,
+    file: string,
+    parsed: { source: string; ast: t.File },
+    extracted: { registrations: RegistrationReference[]; diagnostics: SourceDiagnostic[] },
+): void {
+    const exportDefault = findDefaultExport(parsed.ast);
+    // Files without a default export are registries or barrels, not components.
+    const componentOptions = exportDefault ? unwrapOptions(exportDefault.declaration) : null;
+    const template = componentOptions
+        ? findTemplateBinding(file, componentOptions, parsed.ast)
+        : { binding: null, diagnostics: [] };
+    const diagnostics = [...extracted.diagnostics, ...template.diagnostics];
+
+    index.diagnostics.push(...diagnostics);
+    index.registrationsByFile.set(file, extracted.registrations);
+
+    if (exportDefault) {
+        index.components.set(file, { file, source: parsed.source, template: template.binding, diagnostics });
+    }
+
+    for (const registration of extracted.registrations) {
+        if (registration.inline && registration.kind === 'override') {
+            index.inlineOverrides.push({ file: registration.file, name: registration.name });
+        }
+
+        if (registration.resolvedDir) {
+            const registrations = index.registrationsByDir.get(registration.resolvedDir) ?? [];
+
+            index.registrationsByDir.set(registration.resolvedDir, [...registrations, registration]);
+        }
     }
 }
 
@@ -461,68 +476,19 @@ function collectComponentSourceIndex(scanRoot: string, options: ComponentSourceI
         inlineOverrides: [],
         diagnostics: [],
     };
-    const dirsByName = new Map<string, Set<string>>();
-    const sourceFiles = globSync('**/*.{js,ts}', {
-        cwd: absoluteScanRoot,
-        absolute: true,
-        nodir: true,
-        ignore: '**/node_modules/**',
-    })
-        .map((file) => path.resolve(file))
-        .filter((file) => !isExcludedSourceFile(file, absoluteScanRoot))
-        .sort();
 
-    for (const file of sourceFiles) {
+    for (const file of listSourceFiles(absoluteScanRoot)) {
         const parsed = parseSourceFile(file, readFile);
 
         index.files.set(file, parsed.diagnostics);
         index.diagnostics.push(...parsed.diagnostics);
 
-        if (!parsed.ast) {
+        if (parsed.ast) {
+            const extracted = extractRegistrations(parsed.ast, file, absoluteScanRoot, adminSrc);
+
+            indexSourceFile(index, file, { source: parsed.source, ast: parsed.ast }, extracted);
+        } else {
             index.registrationsByFile.set(file, []);
-            continue;
-        }
-
-        const extracted = extractRegistrations(parsed.ast, file, absoluteScanRoot, adminSrc);
-        const exportDefault = parsed.ast.program.body.find(
-            (statement): statement is t.ExportDefaultDeclaration => statement.type === 'ExportDefaultDeclaration',
-        );
-        // Files without a default export are registries or barrels, not components.
-        const componentOptions = exportDefault ? unwrapOptions(exportDefault.declaration) : null;
-        const template = componentOptions
-            ? findTemplateBinding(file, componentOptions, parsed.ast)
-            : { binding: null, diagnostics: [] };
-        const diagnostics = [...extracted.diagnostics, ...template.diagnostics];
-
-        index.diagnostics.push(...diagnostics);
-        index.registrationsByFile.set(file, extracted.registrations);
-
-        if (exportDefault) {
-            index.components.set(file, {
-                file,
-                source: parsed.source,
-                template: template.binding,
-                diagnostics,
-            });
-        }
-
-        for (const registration of extracted.registrations) {
-            if (registration.inline && registration.kind === 'override') {
-                index.inlineOverrides.push({ file: registration.file, name: registration.name });
-            }
-
-            if (!registration.resolvedDir) {
-                continue;
-            }
-
-            index.registrationsByDir.set(registration.resolvedDir, [
-                ...(index.registrationsByDir.get(registration.resolvedDir) ?? []),
-                registration,
-            ]);
-            dirsByName.set(
-                registration.name,
-                (dirsByName.get(registration.name) ?? new Set()).add(registration.resolvedDir),
-            );
         }
     }
 
@@ -534,6 +500,14 @@ function collectComponentSourceIndex(scanRoot: string, options: ComponentSourceI
                 message: `multiple registrations resolve to '${dir}'`,
                 range: registrations[0].range,
             });
+        }
+    }
+
+    const dirsByName = new Map<string, Set<string>>();
+
+    for (const { name, resolvedDir } of [...index.registrationsByFile.values()].flat()) {
+        if (resolvedDir) {
+            dirsByName.set(name, (dirsByName.get(name) ?? new Set()).add(resolvedDir));
         }
     }
 

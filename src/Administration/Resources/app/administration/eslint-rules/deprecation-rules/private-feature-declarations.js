@@ -6,6 +6,23 @@ const { createJiti } = require('jiti');
 
 const { isEslintDirective } = createJiti(__filename)('./utils/eslint-directive.ts');
 
+const EXPORT_MESSAGE = 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private';
+const FEATURE_MESSAGE = 'New features need to be private. Old features should be @deprecated tag:v6.X.0 - Will be private';
+
+// `Component.register()`, also `Shopware.Component.register()`, but `Shopware.Service().register()`
+const REGISTRIES = ['Component', 'Module', 'Service'];
+const SHOPWARE_REGISTRIES = ['Component', 'Module'];
+
+function findComments(node) {
+    let current = node;
+
+    while (current.comments === undefined && current.parent) {
+        current = current.parent;
+    }
+
+    return current.comments;
+}
+
 /**
  * The comment on the line above `node`. ESLint directives in between are skipped,
  * so disabling another rule for the declaration keeps its declaration comment valid.
@@ -16,100 +33,57 @@ function findLeadingComment(node) {
     let comment;
 
     do {
-        comment = comments.find(c => c.loc.end.line === (line - 1));
+        comment = comments.find((candidate) => candidate.loc.end.line === line - 1);
         line = comment?.loc.start.line;
     } while (comment && isEslintDirective(comment.value));
 
     return comment;
 }
 
-const nodeContainsLeadingBlockComment = (node) => {
-    const leadingComment = findLeadingComment(node);
+/**
+ * Whether the block comment above `node` declares it `@private`, `@deprecated tag:` or, in a JSDoc
+ * comment, `@public`.
+ */
+function isDeclared(node) {
+    const comment = findLeadingComment(node);
 
-    if (!leadingComment) {
+    if (comment?.type !== 'Block') {
         return false;
     }
 
-    if (leadingComment.type !== 'Block') {
+    const text = comment.value;
+
+    return (
+        text.includes('@private') || text.includes('@deprecated tag:') || (text.startsWith('*') && text.includes('@public'))
+    );
+}
+
+function isFeatureRegistration(expression) {
+    const callee = expression?.callee;
+
+    if (callee?.property?.name !== 'register') {
         return false;
     }
 
-    const isJsDoc = leadingComment.value.startsWith('*');
+    const root = callee.object;
 
-    return leadingComment.value.includes('@private') ||
-        leadingComment.value.includes('@deprecated tag:') ||
-        (isJsDoc && leadingComment.value.includes('@public'));
-};
-
-function findComments(node) {
-    while (node.comments === undefined && node.parent) {
-        node = node.parent;
+    if (REGISTRIES.includes(root?.name)) {
+        return true;
     }
 
-    return node.comments;
+    if (root?.object?.name === 'Shopware' && SHOPWARE_REGISTRIES.includes(root.property?.name)) {
+        return true;
+    }
+
+    return root?.callee?.object?.name === 'Shopware' && root.callee.property?.name === 'Service';
 }
 
 /**
- * This rule validates that new features are either private, deprecated to be private in the future
- * or explicitly marked as public API with a JSDoc `@public` tag.
- *
- * Invalid:
- * class Example {}
- * Component.register('foo', {});
- * Shopware.Component.register('bar', {});
- * Module.register('foo', {});
- * Shopware.Module.register('bar', {});
- * export const foo = 'foo';
- * export default foo;
- *
- * Valid:
- * \**
- *  * @private
- *  *\
- * class Example {}
- *
- * \**
- *  * @deprecated tag:v6.X.0 - Will be @private
- *  *\
- * class Example {}
+ * New exports and registrations have to be `@private`, `@deprecated tag:v6.X.0 - Will be private` or
+ * explicitly public API with a JSDoc `@public` tag:
  *
  * \**
  *  * @private
- *  *\
- * Component.register('foo', {});
- *
- * \**
- *  * @deprecated tag:v6.X.0 - Will be @private
- *  *\
- * Shopware.Component.register('bar', {});
- *
- * \**
- *  * @private
- *  *\
- * Module.register('foo', {});
- *
- * \**
- *  * @deprecated tag:v6.X.0 - Will be @private
- *  *\
- * Shopware.Module.register('bar', {});
- *
- * \**
- *  * @private
- *  *\
- * export const foo = 'foo';
- *
- * \**
- *  * @deprecated tag:v6.X.0 - Will be @private
- *  *\
- * export default foo;
- *
- * \**
- *  * @public
- *  *\
- * export const foo = 'foo';
- *
- * \**
- *  * @public
  *  *\
  * Component.register('foo', {});
  */
@@ -125,70 +99,19 @@ module.exports = {
         },
     },
     create(context) {
+        function checkExport(node) {
+            if (!isDeclared(node)) {
+                context.report({ node, message: EXPORT_MESSAGE });
+            }
+        }
+
         return {
-            ExportDefaultDeclaration(node) {
-                if (nodeContainsLeadingBlockComment(node)) {
-                    return;
-                }
-
-                context.report({
-                    node,
-                    message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private',
-                });
-            },
-            ExportNamedDeclaration(node) {
-                if (nodeContainsLeadingBlockComment(node)) {
-                    return;
-                }
-
-                context.report({
-                    node,
-                    message: 'New exports need to be private. Old exports should be @deprecated tag:v6.X.0 - Will be private',
-                });
-            },
+            ExportDefaultDeclaration: checkExport,
+            ExportNamedDeclaration: checkExport,
             ExpressionStatement(node) {
-                const root = node.expression?.callee?.object;
-                const rootObject = root?.name;
-                const property = node.expression?.callee?.property?.name;
-
-                if (!property || property !== 'register') {
-                    return;
+                if (isFeatureRegistration(node.expression) && !isDeclared(node)) {
+                    context.report({ node, message: FEATURE_MESSAGE });
                 }
-
-                let isFeatureRegister = false;
-
-                if (rootObject === 'Component' && property === 'register') {
-                    isFeatureRegister = true;
-                }
-
-                if (!isFeatureRegister && root?.object && root?.property && root?.object?.name === 'Shopware' && root.property.name === 'Component' && property === 'register') {
-                    isFeatureRegister = true;
-                }
-
-                if (!isFeatureRegister && rootObject === 'Module' && property === 'register') {
-                    isFeatureRegister = true;
-                }
-
-                if (!isFeatureRegister && root?.object && root?.property && root?.object?.name === 'Shopware' && root.property.name === 'Module' && property === 'register') {
-                    isFeatureRegister = true;
-                }
-
-                if (!isFeatureRegister && rootObject === 'Service' && property === 'register') {
-                    isFeatureRegister = true;
-                }
-
-                if (!isFeatureRegister && root?.callee?.object && root?.callee?.property && root?.callee?.object.name === 'Shopware' && root.callee.property.name === 'Service' && property === 'register') {
-                    isFeatureRegister = true;
-                }
-
-                if (!isFeatureRegister || nodeContainsLeadingBlockComment(node)) {
-                    return;
-                }
-
-                context.report({
-                    node,
-                    message: 'New features need to be private. Old features should be @deprecated tag:v6.X.0 - Will be private',
-                });
             },
         };
     },

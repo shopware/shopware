@@ -11,8 +11,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { lineIndentation } = require('./todo-comment');
-const { physicalFilename, readScripts, overrideTargets, registersComponent, coreComponentNames, twigTargets } = require('./twig-target');
+const { physicalFilename, lineIndentation } = require('./todo-comment');
+const { readScripts, overrideTargets, registersComponent, coreComponentNames, twigTargets } = require('./twig-target');
 
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
 
@@ -38,7 +38,7 @@ function importingScripts(context) {
  * `export default {…}` that is passed to an override elsewhere. Without an importing script it falls back to
  * `twigTargets()`.
  */
-function templateTargets(context) {
+function targetsFromImportingScripts(context) {
     const scripts = importingScripts(context);
 
     if (scripts.length === 0) {
@@ -78,7 +78,11 @@ function scriptsDeclare(scripts, name) {
  */
 function overrideTemplateText(context, options) {
     const property = options.properties.find(
-        (candidate) => candidate.type === 'Property' && !candidate.computed && candidate.key.type === 'Identifier' && candidate.key.name === 'template',
+        (candidate) =>
+            candidate.type === 'Property' &&
+            !candidate.computed &&
+            candidate.key.type === 'Identifier' &&
+            candidate.key.name === 'template',
     );
 
     if (!property) {
@@ -100,8 +104,11 @@ function overrideTemplateText(context, options) {
     }
 
     const declaration = context.sourceCode.ast.body.find(
-        (statement) => statement.type === 'ImportDeclaration'
-            && statement.specifiers.some((specifier) => specifier.type === 'ImportDefaultSpecifier' && specifier.local.name === value.name),
+        (statement) =>
+            statement.type === 'ImportDeclaration' &&
+            statement.specifiers.some(
+                (specifier) => specifier.type === 'ImportDefaultSpecifier' && specifier.local.name === value.name,
+            ),
     );
     const source = declaration?.source.value;
 
@@ -135,7 +142,9 @@ function appendMember(sourceCode, object, memberLines, { blankLine = false } = {
 
     if (!last) {
         const unit = '    ';
-        const lines = memberLines(unit).map((line, index) => (index === 0 || line === '' ? line : `${objectIndent}${unit}${line}`));
+        const lines = memberLines(unit).map((line, index) =>
+            index === 0 || line === '' ? line : `${objectIndent}${unit}${line}`,
+        );
 
         return (fixer) => fixer.replaceText(object, `{\n${objectIndent}${unit}${lines.join('\n')},\n${objectIndent}}`);
     }
@@ -160,7 +169,7 @@ function appendMember(sourceCode, object, memberLines, { blankLine = false } = {
 
 module.exports = {
     importingScripts,
-    templateTargets,
+    targetsFromImportingScripts,
     scriptsDeclare,
     overrideTemplateText,
     templateReads,

@@ -13,15 +13,17 @@ import swCoreRules from 'eslint-plugin-sw-core-rules';
 import swDeprecationRules from 'eslint-plugin-sw-deprecation-rules';
 import { defaultTwigFiles, resolveVueParser } from './legacy-twig.mjs';
 
-const scriptFiles = [
-    '**/*.js',
-    '**/*.mjs',
-    '**/*.cjs',
-    '**/*.ts',
-    '**/*.mts',
-    '**/*.cts',
-    '**/*.tsx',
+const SCRIPT_EXTENSIONS = [
+    'js',
+    'mjs',
+    'cjs',
+    'ts',
+    'mts',
+    'cts',
+    'tsx',
 ];
+const scriptFiles = SCRIPT_EXTENSIONS.map((extension) => `**/*.${extension}`);
+const specFiles = SCRIPT_EXTENSIONS.map((extension) => `**/*.spec.${extension}`);
 const vueFiles = ['**/*.vue'];
 
 /**
@@ -48,13 +50,7 @@ export function shopwareAdminCodemods({ scriptRules = [], templateRules = [] } =
                 '**/Resources/public/**',
                 '**/dist/**',
                 '**/.shopware/**',
-                '**/*.spec.js',
-                '**/*.spec.mjs',
-                '**/*.spec.cjs',
-                '**/*.spec.ts',
-                '**/*.spec.mts',
-                '**/*.spec.cts',
-                '**/*.spec.tsx',
+                ...specFiles,
             ],
         },
         {

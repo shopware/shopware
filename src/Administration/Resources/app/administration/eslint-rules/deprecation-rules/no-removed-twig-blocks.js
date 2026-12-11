@@ -6,7 +6,8 @@
  * `no-removed-twig-blocks.data.js`.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
+const { createTodoReporter } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta } = require('./upgrade-helpers/codemod-rule');
 const { indexByName, forEachBlockOverride, removalMessage } = require('./upgrade-helpers/twig-block-overrides');
 const { groups, shared } = require('./no-removed-twig-blocks.data');
 
@@ -21,41 +22,32 @@ function why(group) {
 }
 
 const ENTRIES = indexByName(
-    groups.flatMap((group) => Object.entries(group.blocks).map(([name, replacement]) => ({
-        name,
-        component: group.component,
-        components: [group.component, ...group.inherited],
-        shared: Object.hasOwn(shared, name),
-        message: removalMessage({
+    groups.flatMap((group) =>
+        Object.entries(group.blocks).map(([name, replacement]) => ({
             name,
             component: group.component,
+            components: [group.component, ...group.inherited],
             shared: Object.hasOwn(shared, name),
-            why: why(group),
-            replacement,
-        }),
-    }))),
+            message: removalMessage({
+                name,
+                component: group.component,
+                shared: Object.hasOwn(shared, name),
+                why: why(group),
+                replacement,
+            }),
+        })),
+    ),
 );
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
-    meta: {
-        type: 'problem',
-        docs: {
-            description: 'Mark overrides of Twig blocks that Shopware 6.8 removes',
-            category: 'Shopware 6.8 Migration',
-            recommended: false,
-        },
-        fixable: 'code',
-        schema: [],
-    },
+    meta: codemodMeta('Mark overrides of Twig blocks that Shopware 6.8 removes'),
     create(context) {
-        const seen = new Set();
+        const todo = createTodoReporter(context, ID);
 
         return {
             Program() {
-                forEachBlockOverride(context, ENTRIES, (block, entry) => {
-                    reportTodo(context, { id: ID, message: entry.message, range: block.range, scope: 'template', seen });
-                });
+                forEachBlockOverride(context, ENTRIES, (block, entry) => todo(block, entry.message, 'template'));
             },
         };
     },

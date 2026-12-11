@@ -6,15 +6,25 @@
  *
  * - `sw-select-number-field` becomes `mt-select`. Static `<option>` children with numeric values become `:options`,
  *   an `options` prop is kept with `value-property="id"` and `label-property="name"`, and the `value` forms become
- *   `model-value`. Option names as locale objects, `aside`, slots and other options get a TODO.
+ *   `model-value`. Option names as locale objects, `aside`, slots and other options get a codemod comment.
  * - `sw-entity-many-to-many-select` with `local-mode` becomes `sw-entity-multi-select` without it. Without
- *   `local-mode` the old component saved the association itself and the new one does not, so it only gets a TODO.
- * - `sw-help-sidebar` gets a TODO, `Component.override/extend` of it a TODO pointing to `sw-help-center-v2`.
- * - `Component.override/extend` of the other two components get a TODO as well.
+ *   `local-mode` the old component saved the association itself and the new one does not, so it only gets a codemod comment.
+ * - `sw-help-sidebar` gets a codemod comment, `Component.override/extend` of it one pointing to `sw-help-center-v2`.
+ * - `Component.override/extend` of the other two components get a codemod comment as well.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { readComponentCall, elementName, attributeName, attributeKey, normalizedName, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
+const { createTodoReporter } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta, templateAndScriptVisitors } = require('./upgrade-helpers/codemod-rule');
+const {
+    readComponentCall,
+    elementName,
+    attributeName,
+    normalizedName,
+    findAttribute,
+    isBlankText,
+    innerRange,
+    attributeRemovalRange,
+} = require('./upgrade-helpers/component-tags');
 const { fail, attempt } = require('./upgrade-helpers/unconvertible');
 const { TWIG_PATTERN, readContentExpression } = require('./utils/template-expressions');
 
@@ -23,16 +33,20 @@ const ID = 'removed-form-components';
 const MESSAGES = {
     selectNumberField: 'sw-select-number-field is removed. Use mt-select instead.',
     manyToManySelect: 'sw-entity-many-to-many-select is removed. Use sw-entity-multi-select instead.',
-    manyToManySelectManual: 'sw-entity-many-to-many-select is removed. Use sw-entity-multi-select, which does not save '
-        + 'the association itself: handle @update:entity-collection and save the parent entity.',
+    manyToManySelectManual:
+        'sw-entity-many-to-many-select is removed. Use sw-entity-multi-select, which does not save ' +
+        'the association itself: handle @update:entity-collection and save the parent entity.',
     helpSidebar: 'sw-help-sidebar is removed without replacement. The help center content is part of sw-help-center-v2.',
 };
 
 const OVERRIDE_MESSAGES = {
-    'sw-help-sidebar': 'sw-help-sidebar is removed. Move this override to sw-help-center-v2, which has the same Twig block names.',
-    'sw-select-number-field': 'sw-select-number-field is removed. Its replacement mt-select is a Meteor component, '
-        + 'which can not be overridden; move the customization to the templates that render it.',
-    'sw-entity-many-to-many-select': 'sw-entity-many-to-many-select is removed. Move this override to sw-entity-multi-select.',
+    'sw-help-sidebar':
+        'sw-help-sidebar is removed. Move this override to sw-help-center-v2, which has the same Twig block names.',
+    'sw-select-number-field':
+        'sw-select-number-field is removed. Its replacement mt-select is a Meteor component, ' +
+        'which can not be overridden; move the customization to the templates that render it.',
+    'sw-entity-many-to-many-select':
+        'sw-entity-many-to-many-select is removed. Move this override to sw-entity-multi-select.',
 };
 
 /**
@@ -40,8 +54,10 @@ const OVERRIDE_MESSAGES = {
  * @returns {string}
  */
 function selectManualMessage(reason) {
-    return 'sw-select-number-field is removed. Use mt-select with v-model and :options="[{ value: 1, label: \'…\' }]" '
-        + `with numeric values. Not converted automatically because of ${reason}.`;
+    return (
+        'sw-select-number-field is removed. Use mt-select with v-model and :options="[{ value: 1, label: \'…\' }]" ' +
+        `with numeric values. Not converted automatically because of ${reason}.`
+    );
 }
 
 function numericLiteral(text) {
@@ -62,32 +78,40 @@ function directiveOf(attribute) {
 
     return {
         directive: attribute.key.name.name,
-        argument: argument?.type === 'VIdentifier' ? argument.rawName ?? argument.name : argument ? null : '',
+        argument: argument?.type === 'VIdentifier' ? (argument.rawName ?? argument.name) : argument ? null : '',
     };
 }
 
 function hasLocaleObjectNames(expression) {
-    return expression.type === 'ArrayExpression' && expression.elements.some((element) => {
-        return element?.type === 'ObjectExpression' && element.properties.some((property) => {
-            return property.type === 'Property'
-                && (property.key.name ?? property.key.value) === 'name'
-                && property.value.type === 'ObjectExpression';
-        });
-    });
+    return (
+        expression.type === 'ArrayExpression' &&
+        expression.elements.some((element) => {
+            return (
+                element?.type === 'ObjectExpression' &&
+                element.properties.some((property) => {
+                    return (
+                        property.type === 'Property' &&
+                        (property.key.name ?? property.key.value) === 'name' &&
+                        property.value.type === 'ObjectExpression'
+                    );
+                })
+            );
+        })
+    );
 }
 
 /**
  * Reads static `<option value="1">Label</option>` children as `{ value: 1, label: 'Label' }` sources.
  */
 function readOptions(sourceCode, element) {
-    const inner = element.endTag ? sourceCode.text.slice(element.startTag.range[1], element.endTag.range[0]) : '';
+    const inner = sourceCode.text.slice(...innerRange(element));
 
     if (TWIG_PATTERN.test(inner) || /<!--/.test(inner)) {
         fail('Twig or comments in the options');
     }
 
     return element.children.flatMap((child) => {
-        if (child.type === 'VText' && child.value.trim() === '') {
+        if (isBlankText(child)) {
             return [];
         }
 
@@ -98,7 +122,9 @@ function readOptions(sourceCode, element) {
         if (elementName(child) !== 'option') {
             const slot = child.startTag.attributes.find((attribute) => directiveOf(attribute)?.directive === 'slot');
 
-            return fail(slot ? `the #${directiveOf(slot).argument || 'default'} slot` : `a <${child.rawName ?? child.name}> element`);
+            return fail(
+                slot ? `the #${directiveOf(slot).argument || 'default'} slot` : `a <${child.rawName ?? child.name}> element`,
+            );
         }
 
         let value = null;
@@ -232,9 +258,12 @@ function buildStartTag(sourceCode, element, newName, edits, added) {
 
     const attributeText = [...edits]
         .sort((a, b) => b.range[0] - a.range[0])
-        .reduce((text, edit) => {
-            return `${text.slice(0, edit.range[0] - nameEnd)}${edit.text}${text.slice(edit.range[1] - nameEnd)}`;
-        }, sourceCode.text.slice(nameEnd, attributesEnd));
+        .reduce(
+            (text, edit) => {
+                return `${text.slice(0, edit.range[0] - nameEnd)}${edit.text}${text.slice(edit.range[1] - nameEnd)}`;
+            },
+            sourceCode.text.slice(nameEnd, attributesEnd),
+        );
 
     const tail = sourceCode.text.slice(attributesEnd, startTag.range[1]).replace(/\/?>$/, '');
     const closing = `${tail || ' '}/>`;
@@ -246,34 +275,24 @@ function buildStartTag(sourceCode, element, newName, edits, added) {
  * @type {import('eslint').Rule.RuleModule}
  */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Migrate or mark the form components sw-select-number-field, sw-entity-many-to-many-select and sw-help-sidebar, which 6.8 removes',
-        },
-        schema: [],
-    },
+    meta: codemodMeta(
+        'Migrate or mark the form components sw-select-number-field, sw-entity-many-to-many-select and sw-help-sidebar, which 6.8 removes',
+    ),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
         const sourceCode = context.sourceCode;
-        const seen = new Set();
-        const todo = (node, message, scope) => reportTodo(context, { id: ID, message, range: node.range, scope, seen });
+        const todo = createTodoReporter(context, ID);
 
         const scriptVisitors = {
             CallExpression(node) {
                 const call = readComponentCall(node);
 
                 if (call && ['override', 'extend'].includes(call.method) && OVERRIDE_MESSAGES[call.target]) {
-                    todo(node, OVERRIDE_MESSAGES[call.target], 'script');
+                    todo(node, OVERRIDE_MESSAGES[call.target]);
                 }
             },
         };
-
-        if (!sourceCode.parserServices?.defineTemplateBodyVisitor) {
-            return scriptVisitors;
-        }
 
         const handlers = {
             'sw-help-sidebar'(node) {
@@ -297,9 +316,10 @@ module.exports = {
             },
 
             'sw-entity-many-to-many-select'(node) {
-                const localMode = node.startTag.attributes.find((attribute) => attributeKey(attribute) === 'localmode');
+                const localMode = findAttribute(node, 'local-mode');
                 const expression = localMode?.directive ? localMode.value?.expression : null;
-                const isLocal = localMode && (!localMode.directive || (expression?.type === 'Literal' && expression.value === true));
+                const isLocal =
+                    localMode && (!localMode.directive || (expression?.type === 'Literal' && expression.value === true));
 
                 if (!isLocal) {
                     todo(node, MESSAGES.manyToManySelectManual, 'template');
@@ -313,7 +333,10 @@ module.exports = {
                     node: node.startTag,
                     message: MESSAGES.manyToManySelect,
                     fix: (fixer) => [
-                        fixer.replaceTextRange([nameStart, nameStart + (node.rawName ?? node.name).length], 'sw-entity-multi-select'),
+                        fixer.replaceTextRange(
+                            [nameStart, nameStart + (node.rawName ?? node.name).length],
+                            'sw-entity-multi-select',
+                        ),
                         fixer.removeRange(attributeRemovalRange(sourceCode, localMode)),
                         ...(node.endTag ? [fixer.replaceTextRange(node.endTag.range, '</sw-entity-multi-select>')] : []),
                     ],
@@ -321,10 +344,14 @@ module.exports = {
             },
         };
 
-        return sourceCode.parserServices.defineTemplateBodyVisitor({
-            VElement(node) {
-                handlers[elementName(node)]?.(node);
+        return templateAndScriptVisitors(
+            context,
+            {
+                VElement(node) {
+                    handlers[elementName(node)]?.(node);
+                },
             },
-        }, scriptVisitors);
+            scriptVisitors,
+        );
     },
 };

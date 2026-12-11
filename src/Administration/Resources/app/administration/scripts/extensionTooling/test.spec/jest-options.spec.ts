@@ -2,10 +2,8 @@
  * @sw-package framework
  */
 
-import path from 'path';
 import { CliUsageError } from '../cli';
-import { runTestCli } from '../test';
-import { cleanupTempProject, writeFile } from '../test-helpers';
+import { cleanupTempProject } from '../test-helpers';
 import type { TestFixture } from './helpers';
 import { createTestFixture, writeTwoJestConfigs, zeroConfigAdmin } from './helpers';
 
@@ -44,7 +42,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
             configs: 2,
         },
     ])('forwards the Jest options unchanged for $case', async ({ only, jestArgs, configs }) => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
 
         await fixture.run({ only, jestArgs });
 
@@ -59,7 +57,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
         { case: 'a kebab-case filter option', jestArgs: ['--only-changed'] },
         { case: 'a shard', jestArgs: ['--shard=1/3'] },
     ])('adds --passWithNoTests over several Jest configs for $case', async ({ jestArgs }) => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
 
         await fixture.run({ jestArgs });
 
@@ -76,7 +74,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
         { case: 'an option value', jestArgs: ['--maxWorkers', '2'] },
         { case: 'a bare argument read as the value of the option before it', jestArgs: ['--ci', 'main.spec'] },
     ])('forwards the Jest options unchanged over several Jest configs for $case', async ({ jestArgs }) => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
 
         await fixture.run({ jestArgs });
 
@@ -84,7 +82,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
     });
 
     it('runs watch mode for a selection with exactly one Jest config', async () => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
 
         const result = await fixture.run({ only: 'ZeroConfig', jestArgs: ['--watch'] });
 
@@ -103,7 +101,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
         [['--watch-all=true']],
         [['--watch', 'true']],
     ])('refuses %j over more than one Jest config without running Jest', async (watchOptions) => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
 
         await expect(fixture.run({ jestArgs: watchOptions })).rejects.toThrow(CliUsageError);
         expect(fixture.jestRuns).toEqual([]);
@@ -120,7 +118,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
         [['--watch-all', 'false']],
         [['--no-watch-all']],
     ])('runs every Jest config for %j, which starts no watch mode', async (watchOptions) => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
 
         const result = await fixture.run({ jestArgs: watchOptions });
 
@@ -129,8 +127,8 @@ describe('scripts/extensionTooling/test Jest options', () => {
     });
 
     it('names the Jest configs when watch mode targets one extension that has several', async () => {
-        writeFile(path.join(fixture.projectRoot, 'custom/plugins/ZeroConfig/jest.config.js'), 'module.exports = {};');
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig('custom/plugins/ZeroConfig', 'jest.config.js');
+        fixture.writeJestConfig(zeroConfigAdmin);
 
         const watchRun = fixture.run({ only: 'ZeroConfig', jestArgs: ['--watch'] });
 
@@ -146,8 +144,8 @@ describe('scripts/extensionTooling/test Jest options', () => {
         'Renamed',
         'ZeroConfig,Suite',
     ])('reports a fatal selection error instead of a watch usage error for --only=%s', async (only) => {
-        writeFile(path.join(fixture.projectRoot, 'custom/plugins/ZeroConfig/jest.config.js'), 'module.exports = {};');
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig('custom/plugins/ZeroConfig', 'jest.config.js');
+        fixture.writeJestConfig(zeroConfigAdmin);
 
         const result = await fixture.run({ only, jestArgs: ['--watch'] });
 
@@ -159,17 +157,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
     it('exits with a usage error when watch mode has no single Jest config to run', async () => {
         const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-        await expect(
-            runTestCli([
-                '--all',
-                '--project-root',
-                fixture.projectRoot,
-                '--administration-root',
-                fixture.administrationRoot,
-                '--',
-                '--watch',
-            ]),
-        ).resolves.toBe(2);
+        await expect(fixture.runCli(['--all', '--', '--watch'])).resolves.toBe(2);
         expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Name one extension via --only'));
     });
 });

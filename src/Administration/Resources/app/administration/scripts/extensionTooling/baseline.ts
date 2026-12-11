@@ -3,16 +3,22 @@
  *
  * Per-extension findings baseline (PHPStan-style). A committed
  * `.shopware-admin-baseline.json` at the plugin root records the findings that
- * existed when the plugin adopted the tooling, so the check can report them
- * separately and fail only on *new* findings. Matching keys drop line and
+ * existed when the plugin adopted the tooling, so the check reports them
+ * separately and fails only on *new* findings. Matching keys drop line and
  * column (file + code|rule + message) so a recorded finding survives unrelated
  * line drift; duplicates are matched by count. Only writable `custom/plugins`
  * extensions carry a baseline — vendor findings are already non-fatal.
+ *
+ * This module owns the file format, the new-vs-baselined split, and the
+ * `--update-baseline` step that records a check result.
  */
 
 import fs from 'fs';
 import path from 'path';
-import { DEFAULT_TOOLING_COMMANDS, GENERATED_MARKER, toPosix, writeManagedFile } from './shared';
+import { parseEslintFindings, parseTypeScriptFindings } from './check-parsing';
+import { isUnmanagedConfig } from './check-types';
+import type { ExtensionCheckResult } from './check-types';
+import { DEFAULT_TOOLING_COMMANDS, GENERATED_MARKER, relativePosix, toPosix, writeManagedFile } from './shared';
 import type { ToolingCommands, WriteResult } from './shared';
 
 export const BASELINE_FILE_NAME = '.shopware-admin-baseline.json';
@@ -134,16 +140,23 @@ function toBaselineRelative(file: string, basePath: string): string {
     return posix.startsWith(prefix) ? posix.slice(prefix.length) : posix;
 }
 
-function coreDiff<F, E extends { count: number }>(
+/** The identity a finding is matched on: plugin-relative file, code or rule, message. */
+function findingKey(file: string, id: string, message: string): string {
+    return `${file}\u0000${id}\u0000${message}`;
+}
+
+/** Matches findings against baseline entries by key, consuming each entry's count. */
+function splitByBaseline<F extends { file: string; message: string }, E extends BaselineTsEntry | BaselineEslintEntry>(
     findings: F[],
     entries: E[],
-    findingKey: (finding: F) => string,
-    entryKey: (entry: E) => string,
-): Omit<BaselineSplit<F>, 'parseMismatch'> {
+    basePath: string,
+    findingId: (finding: F) => string,
+    entryId: (entry: E) => string,
+): BaselineSplit<F> {
     const remaining = new Map<string, number>();
 
     for (const entry of entries) {
-        const key = entryKey(entry);
+        const key = findingKey(entry.file, entryId(entry), entry.message);
 
         remaining.set(key, (remaining.get(key) ?? 0) + Math.max(0, entry.count));
     }
@@ -152,7 +165,7 @@ function coreDiff<F, E extends { count: number }>(
     const baselinedFindings: F[] = [];
 
     for (const finding of findings) {
-        const key = findingKey(finding);
+        const key = findingKey(toBaselineRelative(finding.file, basePath), findingId(finding), finding.message);
         const left = remaining.get(key) ?? 0;
 
         if (left > 0) {
@@ -163,29 +176,9 @@ function coreDiff<F, E extends { count: number }>(
         }
     }
 
-    let staleCount = 0;
+    const staleCount = [...remaining.values()].reduce((sum, left) => sum + left, 0);
 
-    for (const left of remaining.values()) {
-        staleCount += left;
-    }
-
-    return { newFindings, baselinedFindings, staleCount };
-}
-
-function tsFindingKey(finding: TypeScriptFinding, basePath: string): string {
-    return `${toBaselineRelative(finding.file, basePath)}\u0000${finding.code}\u0000${finding.message}`;
-}
-
-function tsEntryKey(entry: BaselineTsEntry): string {
-    return `${entry.file}\u0000${entry.code}\u0000${entry.message}`;
-}
-
-function eslintFindingKey(finding: EslintFinding, basePath: string): string {
-    return `${toBaselineRelative(finding.file, basePath)}\u0000${finding.rule}\u0000${finding.message}`;
-}
-
-function eslintEntryKey(entry: BaselineEslintEntry): string {
-    return `${entry.file}\u0000${entry.rule}\u0000${entry.message}`;
+    return { newFindings, baselinedFindings, staleCount, parseMismatch: false };
 }
 
 /**
@@ -203,10 +196,13 @@ export function diffTypeScript(
         return { newFindings: [...findings], baselinedFindings: [], staleCount: 0, parseMismatch: true };
     }
 
-    return {
-        ...coreDiff(findings, entries, (finding) => tsFindingKey(finding, basePath), tsEntryKey),
-        parseMismatch: false,
-    };
+    return splitByBaseline(
+        findings,
+        entries,
+        basePath,
+        (finding) => finding.code,
+        (entry) => entry.code,
+    );
 }
 
 /**
@@ -226,56 +222,51 @@ export function diffEslint(
         return { newFindings: errors, baselinedFindings: [], staleCount: 0, parseMismatch: true };
     }
 
-    return {
-        ...coreDiff(errors, entries, (finding) => eslintFindingKey(finding, basePath), eslintEntryKey),
-        parseMismatch: false,
-    };
+    return splitByBaseline(
+        errors,
+        entries,
+        basePath,
+        (finding) => finding.rule,
+        (entry) => entry.rule,
+    );
+}
+
+/** Groups findings by plugin-relative file + id + message with a count, sorted canonically. */
+function aggregate<F extends { file: string; message: string }>(
+    findings: F[],
+    basePath: string,
+    idOf: (finding: F) => string,
+): Array<{ file: string; id: string; message: string; count: number }> {
+    const entries = new Map<string, { file: string; id: string; message: string; count: number }>();
+
+    for (const finding of findings) {
+        const file = toBaselineRelative(finding.file, basePath);
+        const id = idOf(finding);
+        const key = `${file} ${id} ${finding.message}`;
+        const existing = entries.get(key);
+
+        if (existing) {
+            existing.count += 1;
+        } else {
+            entries.set(key, { file, id, message: finding.message, count: 1 });
+        }
+    }
+
+    return [...entries.values()].sort(
+        (left, right) =>
+            left.file.localeCompare(right.file) ||
+            left.id.localeCompare(right.id) ||
+            left.message.localeCompare(right.message),
+    );
 }
 
 function aggregateTs(findings: TypeScriptFinding[], basePath: string): BaselineTsEntry[] {
-    const entries = new Map<string, BaselineTsEntry>();
-
-    for (const finding of findings) {
-        const file = toBaselineRelative(finding.file, basePath);
-        const key = `${file} ${finding.code} ${finding.message}`;
-        const existing = entries.get(key);
-
-        if (existing) {
-            existing.count += 1;
-        } else {
-            entries.set(key, { file, code: finding.code, message: finding.message, count: 1 });
-        }
-    }
-
-    return [...entries.values()].sort(
-        (left, right) =>
-            left.file.localeCompare(right.file) ||
-            left.code.localeCompare(right.code) ||
-            left.message.localeCompare(right.message),
-    );
-}
-
-function aggregateEslint(findings: EslintFinding[], basePath: string): BaselineEslintEntry[] {
-    const entries = new Map<string, BaselineEslintEntry>();
-
-    for (const finding of findings) {
-        const file = toBaselineRelative(finding.file, basePath);
-        const key = `${file} ${finding.rule} ${finding.message}`;
-        const existing = entries.get(key);
-
-        if (existing) {
-            existing.count += 1;
-        } else {
-            entries.set(key, { file, rule: finding.rule, message: finding.message, count: 1 });
-        }
-    }
-
-    return [...entries.values()].sort(
-        (left, right) =>
-            left.file.localeCompare(right.file) ||
-            left.rule.localeCompare(right.rule) ||
-            left.message.localeCompare(right.message),
-    );
+    return aggregate(findings, basePath, (finding) => finding.code).map(({ file, id, message, count }) => ({
+        file,
+        code: id,
+        message,
+        count,
+    }));
 }
 
 /**
@@ -292,10 +283,11 @@ export function buildBaseline(
         version: 1,
         typescript: aggregateTs(findings.typescript, basePath),
         typescriptSpecs: aggregateTs(findings.typescriptSpecs, basePath),
-        eslint: aggregateEslint(
+        eslint: aggregate(
             findings.eslint.filter((finding) => finding.severity === 'error'),
             basePath,
-        ),
+            (finding) => finding.rule,
+        ).map(({ file, id, message, count }) => ({ file, rule: id, message, count })),
     };
 }
 
@@ -331,4 +323,118 @@ export function writeBaselineFile(
     }
 
     return writeManagedFile(file, serializeBaseline(baseline, commands), dryRun);
+}
+
+/**
+ * `--update-baseline` for one extension: records its current findings. Refuses
+ * when a stream did not complete or a parser disagreed with its counter (a
+ * partial baseline would hide real debt). Type-surface diagnostics outside the
+ * extension root are warned about, never recorded.
+ */
+export function recordProjectBaseline(
+    result: ExtensionCheckResult,
+    projectRoot: string,
+    commands: ToolingCommands = DEFAULT_TOOLING_COMMANDS,
+): { baselineUpdates: string[]; fatalDiagnostics: string[]; warnings: string[] } {
+    const { project, typescript, typescriptSpecs, eslint } = result;
+    const outcome = { baselineUpdates: [] as string[], fatalDiagnostics: [] as string[], warnings: [] as string[] };
+
+    // Recording nothing silently let --update-baseline read as success while
+    // the very next plain run failed again on the same findings.
+    if (!canHoldBaseline(project)) {
+        outcome.warnings.push(
+            project.vendor
+                ? `${project.name} is vendor-installed — no baseline was recorded; its findings are ` +
+                      'already non-fatal unless --strict-vendor.'
+                : `${project.name}: baselines are only supported under custom/plugins/ — ` +
+                      `${project.basePath} cannot record one, so its findings keep failing the check.`,
+        );
+
+        return outcome;
+    }
+
+    const incomplete = incompleteStreams(result);
+    const parserMismatch = [typescript, typescriptSpecs, eslint].some((run) => run.parseMismatch === true);
+
+    if (incomplete.length > 0 || parserMismatch) {
+        outcome.fatalDiagnostics.push(
+            `${project.name}: baseline not updated — ` +
+                (parserMismatch
+                    ? 'native and structured finding counts disagree.'
+                    : `${incomplete.join(', ')} did not complete.`),
+        );
+
+        return outcome;
+    }
+
+    const inRoot = (finding: TypeScriptFinding): boolean => toPosix(finding.file).startsWith(`${project.basePath}/`);
+    const findings = {
+        typescript: (typescript.typeScriptFindings ?? parseTypeScriptFindings(typescript.output)).filter(inRoot),
+        typescriptSpecs: (typescriptSpecs.typeScriptFindings ?? parseTypeScriptFindings(typescriptSpecs.output)).filter(
+            inRoot,
+        ),
+        eslint: eslint.eslintFindings ?? parseEslintFindings(eslint.output),
+    };
+    const surfaceCount = (typescript.surfaceDiagnostics ?? 0) + (typescriptSpecs.surfaceDiagnostics ?? 0);
+
+    if (surfaceCount > 0) {
+        outcome.warnings.push(
+            `${project.name}: ${surfaceCount} type-surface diagnostic(s) were not baselined — ` +
+                'they originate outside the extension and must be fixed, not recorded (they keep failing the check).',
+        );
+    }
+
+    const recorded =
+        findings.typescript.length +
+        findings.typescriptSpecs.length +
+        findings.eslint.filter((finding) => finding.severity === 'error').length;
+    const pruned = (typescript.staleBaseline ?? 0) + (typescriptSpecs.staleBaseline ?? 0) + (eslint.staleBaseline ?? 0);
+
+    // Nothing to record and nothing to prune — do not litter a clean plugin with an empty file.
+    if (recorded === 0 && readBaseline(projectRoot, project) === null) {
+        return outcome;
+    }
+
+    const write = writeBaselineFile(projectRoot, project, buildBaseline(findings, project.basePath), false, commands);
+
+    if (write?.state === 'conflict') {
+        outcome.fatalDiagnostics.push(
+            `${relativePosix(projectRoot, write.file)} is user-owned and not managed by this tool — ` +
+                'remove it (or restore the marker) and re-run --update-baseline.',
+        );
+    } else if (write) {
+        outcome.baselineUpdates.push(
+            `${relativePosix(projectRoot, write.file)} — ${recorded} recorded` + (pruned > 0 ? `, ${pruned} pruned` : ''),
+        );
+    }
+
+    return outcome;
+}
+
+/** The streams that did not run completely; a skipped TypeScript config affects both programs. */
+function incompleteStreams(result: ExtensionCheckResult): string[] {
+    const names = new Set<string>();
+
+    if (result.project.targets.some((target) => isUnmanagedConfig(target.tsconfig))) {
+        names.add('TypeScript');
+        names.add('TS (specs)');
+    }
+
+    if (result.project.targets.some((target) => isUnmanagedConfig(target.eslintConfig))) {
+        names.add('ESLint');
+    }
+
+    const streams = [
+        ['TypeScript', result.typescript],
+        ['TS (specs)', result.typescriptSpecs],
+        ['ESLint', result.eslint],
+    ] as const;
+
+    for (const [name, run] of streams) {
+        if (['unmanaged', 'blocked', 'tooling-error'].includes(run.status)) {
+            names.add(name);
+        }
+    }
+
+    return [...names];
 }

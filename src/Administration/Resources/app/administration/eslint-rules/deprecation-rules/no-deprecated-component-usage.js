@@ -1,35 +1,54 @@
-const fs = require('fs');
-const path = require('path');
-
-const { handleMtButton } = require('./no-deprecated-component-usage-checks/mt-button.check');
-const { handleMtIcon } = require('./no-deprecated-component-usage-checks/mt-icon.check')
-const { handleMtCard } = require("./no-deprecated-component-usage-checks/mt-card.check");
-const { handleMtTextField } = require("./no-deprecated-component-usage-checks/mt-text-field.check");
-const { handleMtSwitch } = require("./no-deprecated-component-usage-checks/mt-switch.check");
-const { handleMtNumberField } = require("./no-deprecated-component-usage-checks/mt-number-field.check");
-const { handleMtCheckbox } = require("./no-deprecated-component-usage-checks/mt-checkbox.check");
-const { handleMtTabs } = require("./no-deprecated-component-usage-checks/mt-tabs.check");
-const { handleMtSelect } = require("./no-deprecated-component-usage-checks/mt-select.check");
-const { handleMtTextarea } = require("./no-deprecated-component-usage-checks/mt-textarea.check");
-const { handleMtBanner } = require("./no-deprecated-component-usage-checks/mt-banner.check");
-const { handleMtDatepicker } = require("./no-deprecated-component-usage-checks/mt-datepicker.check");
-const { handleMtColorpicker } = require("./no-deprecated-component-usage-checks/mt-colorpicker.check");
-const { handleMtEmailField } = require("./no-deprecated-component-usage-checks/mt-email-field.check");
-const { handleMtPasswordField } = require("./no-deprecated-component-usage-checks/mt-password-field.check");
-const { handleMtUrlField } = require("./no-deprecated-component-usage-checks/mt-url-field.check");
-const { handleMtProgressBar } = require("./no-deprecated-component-usage-checks/mt-progress-bar.check");
-const { handleMtFloatingUi } = require("./no-deprecated-component-usage-checks/mt-floating-ui.check");
-const { handleSwEntityListing } = require("./no-deprecated-component-usage-checks/sw-entity-listing.check");
-
-/* eslint-disable max-len */
-
 /**
  * @sw-package framework
  *
- * This rule checks if converted components still use the old logic, props, etc.
+ * Checks if converted components still use the old logic, props, etc. and fixes it where possible.
+ * Each component has its own check in `no-deprecated-component-usage-checks/`.
+ * Pass the option 'disableFix' to only report.
  *
  * @type {import('eslint').Rule.RuleModule}
  */
+
+const { handleMtBanner } = require('./no-deprecated-component-usage-checks/mt-banner.check');
+const { handleMtButton } = require('./no-deprecated-component-usage-checks/mt-button.check');
+const { handleMtCard } = require('./no-deprecated-component-usage-checks/mt-card.check');
+const { handleMtCheckbox } = require('./no-deprecated-component-usage-checks/mt-checkbox.check');
+const { handleMtColorpicker } = require('./no-deprecated-component-usage-checks/mt-colorpicker.check');
+const { handleMtDatepicker } = require('./no-deprecated-component-usage-checks/mt-datepicker.check');
+const { handleMtFloatingUi } = require('./no-deprecated-component-usage-checks/mt-floating-ui.check');
+const { handleMtIcon } = require('./no-deprecated-component-usage-checks/mt-icon.check');
+const { handleMtNumberField } = require('./no-deprecated-component-usage-checks/mt-number-field.check');
+const { handleMtPasswordField } = require('./no-deprecated-component-usage-checks/mt-password-field.check');
+const { handleMtProgressBar } = require('./no-deprecated-component-usage-checks/mt-progress-bar.check');
+const { handleMtSelect } = require('./no-deprecated-component-usage-checks/mt-select.check');
+const { handleMtSwitch } = require('./no-deprecated-component-usage-checks/mt-switch.check');
+const { handleMtTabs } = require('./no-deprecated-component-usage-checks/mt-tabs.check');
+const { handleMtTextField } = require('./no-deprecated-component-usage-checks/mt-text-field.check');
+const { handleMtTextarea } = require('./no-deprecated-component-usage-checks/mt-textarea.check');
+const { handleMtUrlField } = require('./no-deprecated-component-usage-checks/mt-url-field.check');
+const { handleSwEntityListing } = require('./no-deprecated-component-usage-checks/sw-entity-listing.check');
+
+const CHECKS_BY_COMPONENT = new Map([
+    ['mt-button', handleMtButton],
+    ['mt-icon', handleMtIcon],
+    ['mt-card', handleMtCard],
+    ['mt-text-field', handleMtTextField],
+    ['mt-switch', handleMtSwitch],
+    ['mt-number-field', handleMtNumberField],
+    ['mt-checkbox', handleMtCheckbox],
+    ['mt-tabs', handleMtTabs],
+    ['mt-select', handleMtSelect],
+    ['mt-textarea', handleMtTextarea],
+    ['mt-banner', handleMtBanner],
+    ['mt-datepicker', handleMtDatepicker],
+    ['mt-colorpicker', handleMtColorpicker],
+    ['mt-email-field', handleMtTextField],
+    ['mt-password-field', handleMtPasswordField],
+    ['mt-url-field', handleMtUrlField],
+    ['mt-progress-bar', handleMtProgressBar],
+    ['mt-floating-ui', handleMtFloatingUi],
+    ['sw-entity-listing', handleSwEntityListing],
+]);
+
 module.exports = {
     meta: {
         type: 'problem',
@@ -40,56 +59,19 @@ module.exports = {
         },
         schema: [
             {
-                enum: ['disableFix', 'enableFix'],
-            }
-        ]
+                enum: [
+                    'disableFix',
+                    'enableFix',
+                ],
+            },
+        ],
     },
     /** @param {RuleContext} context */
     create(context) {
-        return context.sourceCode.parserServices.defineTemplateBodyVisitor(
-            // Event handlers for <template> tags
-            {
-                VElement(node) {
-                    // Handle mt-button component
-                    handleMtButton(context, node);
-                    // Handle mt-icon component
-                    handleMtIcon(context, node);
-                    // Handle mt-card component
-                    handleMtCard(context, node);
-                    // Handle mt-text-field component
-                    handleMtTextField(context, node);
-                    // Handle mt-switch-field component
-                    handleMtSwitch(context, node);
-                    // Handle mt-number-field component
-                    handleMtNumberField(context, node);
-                    // Handle mt-checkbox
-                    handleMtCheckbox(context, node);
-                    // Handle mt-tabs
-                    handleMtTabs(context, node);
-                    // Handle mt-select
-                    handleMtSelect(context, node);
-                    // Handle mt-textarea
-                    handleMtTextarea(context, node);
-                    // Handle mt-banner
-                    handleMtBanner(context, node);
-                    // Handle mt-datepicker
-                    handleMtDatepicker(context, node);
-                    // Handle mt-colorpicker
-                    handleMtColorpicker(context, node);
-                    // Handle mt-email-field component
-                    handleMtEmailField(context, node);
-                    // Handle mt-password-field
-                    handleMtPasswordField(context, node);
-                    // Handle mt-url-field
-                    handleMtUrlField(context, node);
-                    // Handle mt-progress-bar
-                    handleMtProgressBar(context, node);
-                    // Handle mt-floating-ui
-                    handleMtFloatingUi(context, node);
-                    // Handle sw-entity-listing
-                    handleSwEntityListing(context, node);
-                },
-            }
-        )
-    }
+        return context.sourceCode.parserServices.defineTemplateBodyVisitor({
+            VElement(node) {
+                CHECKS_BY_COMPONENT.get(node.name)?.(context, node);
+            },
+        });
+    },
 };

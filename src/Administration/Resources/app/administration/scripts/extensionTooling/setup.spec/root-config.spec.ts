@@ -11,15 +11,8 @@ import fs from 'fs';
 import path from 'path';
 import { setupExtensionTooling } from '../setup';
 import { SHIM_DIR_NAME } from '../shared';
-import {
-    cleanupTempProject,
-    createSkeletonAdmin,
-    createTempProject,
-    syntheticEntitySchema,
-    warningText,
-    writeFile,
-    writePluginsConfig,
-} from '../test-helpers';
+import { cleanupTempProject, warningText, writeFile, writePluginsConfig } from '../test-helpers';
+import { createSetupProject } from './fixtures';
 
 function countBridges(root: string): number {
     let count = 0;
@@ -49,10 +42,7 @@ describe('scripts/extensionTooling/setup root-config bridge mode', () => {
     let administrationRoot: string;
 
     beforeEach(() => {
-        projectRoot = createTempProject('sw-tooling-rootcfg-');
-        administrationRoot = createSkeletonAdmin(projectRoot);
-        fs.mkdirSync(path.join(administrationRoot, 'src'), { recursive: true });
-        writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
+        ({ projectRoot, administrationRoot } = createSetupProject('sw-tooling-rootcfg-'));
     });
 
     afterEach(() => {

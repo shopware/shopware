@@ -5,7 +5,13 @@
  * scripts, and element names and attributes in templates.
  */
 
-const COMPONENT_METHODS = ['override', 'extend', 'register', 'build', 'wrapComponentConfig'];
+const COMPONENT_METHODS = [
+    'override',
+    'extend',
+    'register',
+    'build',
+    'wrapComponentConfig',
+];
 
 /**
  * Whether `node` is `Component` or `Shopware.Component`.
@@ -74,12 +80,19 @@ function readComponentCall(node) {
 }
 
 /**
+ * A name in kebab case: `SwTabs` → `sw-tabs`, `isEditing` → `is-editing`.
+ */
+function kebabCase(name) {
+    return String(name)
+        .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+        .toLowerCase();
+}
+
+/**
  * The name of a template element as written, lowercased (`<sw-tabs>`, `<SwTabs>` → `sw-tabs`).
  */
 function elementName(element) {
-    return String(element.rawName ?? element.name)
-        .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-        .toLowerCase();
+    return kebabCase(element.rawName ?? element.name);
 }
 
 /**
@@ -120,6 +133,83 @@ function findAttribute(element, name) {
     const key = normalizedName(name);
 
     return element.startTag.attributes.find((attribute) => attributeKey(attribute) === key);
+}
+
+/**
+ * What an attribute is, for the codemods that rewrite a whole element:
+ * - `{ kind: 'static' | 'bound', name }` for `name="…"` and `:name="…"`, with the normalized name,
+ * - `{ kind: 'directive', directive, argument }` for other directives like `v-if` or `@click`, with the normalized
+ *   argument or null,
+ * - `{ kind: 'dynamic', directive }` for `v-bind="…"` and directives with a dynamic argument like `:[name]`.
+ */
+function readAttribute(attribute) {
+    if (!attribute.directive) {
+        return { kind: 'static', name: normalizedName(attribute.key.rawName ?? attribute.key.name) };
+    }
+
+    const directive = attribute.key.name.name;
+    const argument = attribute.key.argument;
+
+    if (argument && argument.type !== 'VIdentifier') {
+        return { kind: 'dynamic', directive };
+    }
+
+    const argumentName = argument ? normalizedName(argument.rawName ?? argument.name) : null;
+
+    if (directive === 'bind') {
+        return argumentName ? { kind: 'bound', name: argumentName } : { kind: 'dynamic', directive };
+    }
+
+    return { kind: 'directive', directive, argument: argumentName };
+}
+
+/**
+ * The source text of a static or bound attribute with a new name: `:title="x"` → `:headline="x"`.
+ */
+function renameAttribute(sourceCode, attribute, newName) {
+    const keyNode = attribute.directive ? attribute.key.argument : attribute.key;
+    const text = sourceCode.getText(attribute);
+    const start = keyNode.range[0] - attribute.range[0];
+    const end = keyNode.range[1] - attribute.range[0];
+
+    return `${text.slice(0, start)}${newName}${text.slice(end)}`;
+}
+
+/**
+ * The `v-slot` of a `<template>` element as `{ name, argument, directive }`: `name` is `default` for a plain `v-slot`
+ * and null for a dynamic slot name like `#[name]`. Null for other nodes.
+ */
+function slotOf(element) {
+    if (element.type !== 'VElement' || element.name !== 'template') {
+        return null;
+    }
+
+    const directive = element.startTag.attributes.find(
+        (attribute) => attribute.directive && attribute.key.name.name === 'slot',
+    );
+
+    if (!directive) {
+        return null;
+    }
+
+    const argument = directive.key.argument;
+
+    if (!argument) {
+        return { name: 'default', argument: null, directive };
+    }
+
+    return { name: argument.type === 'VIdentifier' ? (argument.rawName ?? argument.name) : null, argument, directive };
+}
+
+function isBlankText(node) {
+    return node.type === 'VText' && node.value.trim() === '';
+}
+
+/**
+ * The range between the start and the end tag of an element, empty for an element without end tag.
+ */
+function innerRange(element) {
+    return [element.startTag.range[1], element.endTag?.range[0] ?? element.startTag.range[1]];
 }
 
 /**
@@ -173,10 +263,16 @@ module.exports = {
     walk,
     stringValue,
     readComponentCall,
+    kebabCase,
     elementName,
     attributeName,
     normalizedName,
     attributeKey,
     findAttribute,
+    readAttribute,
+    renameAttribute,
+    slotOf,
+    isBlankText,
+    innerRange,
     attributeRemovalRange,
 };

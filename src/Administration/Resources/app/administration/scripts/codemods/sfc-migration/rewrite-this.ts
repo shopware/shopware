@@ -3,15 +3,13 @@
  */
 
 /**
- * The scope-aware `this.*` rewrite pass. Traverses collected member functions with @babel/traverse
- * and overwrites every component-bound `this` reference in the MagicString: data/computed →
- * `x.value`, props → `props.x`, methods/injects → `x`, instance properties via the INSTANCE_PROPS
- * table. References the tables cannot map become TODO entries — never a wrong rewrite.
+ * Step 3 of the script transform: rewrite every component-bound `this.*` in place. data/computed become
+ * `x.value`, props `props.x`, methods and injects `x`, instance properties follow INSTANCE_PROPS (tables.ts).
+ * What cannot be mapped becomes a TODO, never a wrong rewrite.
  *
- * Every rewrite emits a bare root identifier, so it is only correct while no local binding of that
- * name is in scope at the emit site: `onChange(perPage) { this.perPage = perPage; }` must not become
- * `perPage.value = perPage`. Babel's scope chain answers that, walked only up to the scope
- * surrounding the pass root — above it live the component's own members, which are not shadowing.
+ * Every rewrite emits a bare identifier, which is only correct while no local binding of that name is in scope:
+ * `onChange(perPage) { this.perPage = perPage; }` must not become `perPage.value = perPage`.
+ * Babel's scope chain answers that, walked up to the scope around the pass root (the component's own level).
  */
 
 import type { NodePath } from '@babel/core';
@@ -42,11 +40,9 @@ const REBINDS_THIS = new Set<string>([
     'ClassExpression',
 ]);
 
-/** The boundaries of one rewrite pass, so the visitor is a pure function of the visited path. */
 /**
- * Second arguments of `$t` that mean the same to legacy `$t` and to Composition `t()`: an object of
- * named values, a list, or a plural count. A count is only recognized where it provably is a number —
- * anything whose type could be a string has to be treated as a locale.
+ * Second arguments of `$t` that mean the same to legacy `$t` and Composition `t()`: named values, a list, or a
+ * count that is provably a number (anything that could be a string is read as a locale).
  */
 function isPortableI18nArgument(node: t.Node): boolean {
     switch (node.type) {
@@ -67,14 +63,8 @@ function isPortableI18nArgument(node: t.Node): boolean {
 }
 
 /**
- * The legacy vue-i18n call shapes Composition `t()` reads differently, described for a TODO comment.
- *
- * `INSTANCE_PROPS` maps `$t` and `$tc` onto `t` unconditionally, which is only right where the
- * arguments mean the same in both APIs: `$t(key)`, `$t(key, values)`, `$t(key, list)`, `$t(key,
- * plural)` and `$tc(key, choice)` all do. A locale as `$t`'s second argument does not — Composition
- * `t()` takes a default message there and would render the locale itself — and neither does `$tc`'s
- * third `values` argument, where Composition `t()` expects TranslateOptions and drops the
- * interpolation. Both need the locale or the values moved, which is a call rewrite, not a rename.
+ * The legacy vue-i18n calls Composition `t()` reads differently: `$t(key, locale)` (t() takes a default message
+ * there) and `$tc(key, choice, values)` (t() expects options there). Both need a call rewrite, not a rename.
  */
 function legacyI18nShape(call: t.CallExpression, name: string): { reason: string; explanation: string } | null {
     if (name === '$t' && call.arguments.length >= 2 && !isPortableI18nArgument(call.arguments[1])) {
@@ -95,6 +85,7 @@ function legacyI18nShape(call: t.CallExpression, name: string): { reason: string
     return null;
 }
 
+/** The boundaries of one rewrite pass, so the visitor is a pure function of the visited path. */
 type Pass = {
     ctx: Ctx;
     /** `this` semantics at the pass root — ancestors below `stopAt` can only revoke it. */
@@ -141,22 +132,26 @@ function rewriteRefsAccess(pass: Pass, node: t.MemberExpression, path: NodePath,
 
     const refName = memberName(node);
 
-    if (refName && IDENTIFIER.test(refName) && !ctx.bindings.has(refName) && !isShadowed(pass, path, refName)) {
+    if (!refName) {
+        report(ctx, 'todo', 'dynamic this.$refs access', node);
+        return node.computed;
+    }
+
+    const shadowed = isShadowed(pass, path, refName);
+
+    if (IDENTIFIER.test(refName) && !ctx.bindings.has(refName) && !shadowed) {
         ctx.templateRefs.add(refName);
         overwrite(ctx, node, `${refName}.value`);
         return false;
     }
 
-    // The shadowed case must not register the ref either — transform-script would emit a
-    // `const x = ref(null)` that nothing ever assigns.
+    // Not registered: a `const x = ref(null)` nothing assigns would only hide the problem.
     report(
         ctx,
         'todo',
-        refName
-            ? isShadowed(pass, path, refName)
-                ? `template ref '${refName}' is shadowed by a local binding`
-                : `template ref '${refName}' collides with an existing binding`
-            : 'dynamic this.$refs access',
+        shadowed
+            ? `template ref '${refName}' is shadowed by a local binding`
+            : `template ref '${refName}' collides with an existing binding`,
         node,
     );
 
@@ -226,6 +221,17 @@ function rewriteThisMember(pass: Pass, node: t.MemberExpression, path: NodePath,
     return false;
 }
 
+/** `this.$emit('event', ...)`: the emits declaration is inferred from literal event names. */
+function inferEmit(ctx: Ctx, call: t.CallExpression): void {
+    const event = call.arguments[0];
+
+    if (event?.type !== 'StringLiteral') {
+        report(ctx, 'todo', 'dynamic $emit event name', call);
+    } else if (!ctx.inferredEmits.includes(event.value)) {
+        ctx.inferredEmits.push(event.value);
+    }
+}
+
 /**
  * Handles one path and reports whether its subtree still needs visiting. A consumed reference
  * returns false: its receiver (`this`, or `this.$refs`) belongs to the member handled here and must
@@ -242,22 +248,13 @@ function visit(pass: Pass, path: NodePath): boolean {
 
     const isComponent = thisIsComponent(pass, path);
 
-    // `this.$emit('event', ...)`: infer the emits declaration from literal event names.
-    if (node.type === 'CallExpression' && isComponent && isThisMember(node.callee) && memberName(node.callee) === '$emit') {
-        const event = node.arguments[0];
-
-        if (event && event.type === 'StringLiteral') {
-            if (!ctx.inferredEmits.includes(event.value)) {
-                ctx.inferredEmits.push(event.value);
-            }
-        } else {
-            report(ctx, 'todo', 'dynamic $emit event name', node);
-        }
-    }
-
     if (node.type === 'CallExpression' && isComponent && isThisMember(node.callee)) {
         const calleeName = memberName(node.callee);
         const legacyShape = calleeName === null ? null : legacyI18nShape(node, calleeName);
+
+        if (calleeName === '$emit') {
+            inferEmit(ctx, node);
+        }
 
         if (legacyShape !== null) {
             reportFix(ctx, legacyShape.reason, legacyShape.explanation, node);

@@ -11,7 +11,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { parse } from '@babel/parser';
+import { parseModule } from './ast';
 import { convertComponent, type ConvertResult } from './convert-component';
 
 const FIXTURES = path.join(__dirname, '__fixtures__');
@@ -61,7 +61,7 @@ function fixtureNames(): string[] {
 
 /** The Twig import range a production run takes from the source model, read off the spec's own parse. */
 function templateImportRange(jsSource: string): { start: number; end: number } {
-    const templateImport = parse(jsSource, { sourceType: 'module', plugins: ['typescript'] }).program.body.find(
+    const templateImport = parseModule(jsSource).program.body.find(
         (statement) => statement.type === 'ImportDeclaration' && statement.source.value.endsWith('.html.twig'),
     );
 

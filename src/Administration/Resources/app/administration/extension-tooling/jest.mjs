@@ -16,22 +16,15 @@ const administrationRoot = path.dirname(path.dirname(fileURLToPath(import.meta.u
 const require = createRequire(import.meta.url);
 
 /**
- * Resolves a path inside the installed Administration, so harness paths stay
- * absolute and work from any extension `rootDir`.
- *
- * @example
- * fromAdministration('test', '_setup'); // → <administration>/test/_setup
+ * A path inside the installed Administration. Harness paths stay absolute, so they work from any extension `rootDir`.
  *
  * @param {...string} segments
  */
 const fromAdministration = (...segments) => path.join(administrationRoot, ...segments);
 
 /**
- * Resolves a package from the Administration's `node_modules`, which the
- * harness depends on even when the extension does not install it.
- *
- * @example
- * fromNodeModules('@vue', 'test-utils'); // → <administration>/node_modules/@vue/test-utils
+ * A path in the Administration's `node_modules`, which the harness depends on even when the extension does not
+ * install it.
  *
  * @param {...string} segments
  */
@@ -110,13 +103,7 @@ const ACCEPTED_OPTIONS = new Set([
     ...REPLACEABLE_OPTIONS,
 ]);
 
-/**
- * Fails early with the command that generates a missing file, instead of
- * letting the first spec die on an unresolved import.
- *
- * @example
- * assertGeneratedFilesExist(); // throws, listing each missing file with the command that generates it
- */
+/** Fails early with the command that generates a missing file, instead of letting the first spec die on an import. */
 function assertGeneratedFilesExist() {
     const missing = GENERATED_FILES.filter((file) => !existsSync(file.path));
 
@@ -133,10 +120,6 @@ function assertGeneratedFilesExist() {
 /**
  * Rejects every option outside the allowlist, so an extension cannot swap out
  * a part of the harness, such as the test environment, without noticing.
- *
- * @example
- * assertAcceptedOptions({ rootDir: '/extension', testTimeout: 20000 }); // passes
- * assertAcceptedOptions({ rootDir: '/extension', testEnvironment: 'node' }); // throws, naming "testEnvironment"
  *
  * @param {Record<string, unknown>} options
  */

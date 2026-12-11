@@ -3,15 +3,10 @@
  */
 
 /**
- * The codemod's conversion tables — its primary extension surface.
- *
- * OPTION_TIERS decides an unhandled option's tier, INSTANCE_PROPS drives `this.$xyz` rewrites,
- * LIFECYCLE_HOOKS maps hook names. Anything no table claims becomes a `// TODO(sfc-migration)`
- * comment (partial migration) or a blocker (component skipped) — never a silent guess. Supporting
- * a new feature usually means adding one entry here plus a handler in option-handlers.ts.
- *
- * Mixins have their own table, composables/, because a mixin is matched by its registered name
- * rather than by an option key.
+ * The codemod's conversion tables. OPTION_TIERS decides what happens to an option no handler claims,
+ * INSTANCE_PROPS drives the `this.$xyz` rewrites, LIFECYCLE_HOOKS maps hook names. Whatever no table claims
+ * becomes a TODO(sfc-migration) comment or a blocker, never a silent guess.
+ * Mixins have their own table in composables/, because they are matched by registered name.
  */
 
 type MemberKind = 'prop' | 'data' | 'computed' | 'method' | 'inject';
@@ -49,9 +44,8 @@ function sourceKeyed<T>(entries: Record<string, T>): Record<string, T> {
     return Object.assign(Object.create(null) as Record<string, T>, entries);
 }
 
-// Tier for options no handler claims: 'skip' makes the whole component non-migratable, 'todo' keeps
-// the option as a comment. Anything absent from this table and unclaimed is an unknown option — also
-// a TODO, but under a different reason (see classifyOptions).
+// 'skip' refuses the whole component, 'todo' keeps the option as a comment. An option neither here nor in
+// OPTION_HANDLERS is reported as unknown.
 const OPTION_TIERS: Record<string, ReportKind> = sourceKeyed<ReportKind>({
     render: 'skip',
     renderError: 'skip',

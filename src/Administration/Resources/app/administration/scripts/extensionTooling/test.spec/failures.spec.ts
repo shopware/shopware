@@ -5,7 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { renderTestReport } from '../test';
-import { cleanupTempProject, writeFile } from '../test-helpers';
+import { cleanupTempProject } from '../test-helpers';
 import type { TestFixture } from './helpers';
 import { componentImportsFile, createTestFixture, vendorAdmin, writeTwoJestConfigs, zeroConfigAdmin } from './helpers';
 
@@ -34,7 +34,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails when a Jest run fails', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
         fixture.jestExitCode = 1;
 
         const result = await fixture.run();
@@ -52,7 +52,7 @@ describe('scripts/extensionTooling/test failures', () => {
         ['in --all', undefined],
         ['when named via --only', 'custom-admin'],
     ])('reports a failing vendor Jest run without failing the run %s', async (_, only) => {
-        writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(vendorAdmin);
         fixture.jestExitCode = 1;
 
         const result = await fixture.run({ only });
@@ -73,7 +73,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails when only a non-fatal vendor Jest run failed and no spec ran', async () => {
-        writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(vendorAdmin);
         fixture.jestExitCode = 1;
         fixture.jestTestCount = 0;
 
@@ -86,7 +86,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails on a failing vendor Jest run with strictVendor', async () => {
-        writeFile(path.join(fixture.projectRoot, vendorAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(vendorAdmin);
         fixture.jestExitCode = 1;
 
         const result = await fixture.run({ strictVendor: true });
@@ -99,7 +99,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails the run when one of several Jest configs fails and still runs the others', async () => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
         fixture.jestExitCodeByConfig = { 'custom/plugins/Suite/jest.config.js': 1 };
 
         const result = await fixture.run();
@@ -119,7 +119,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails when no spec ran in any Jest config, although each Jest run passed', async () => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
         fixture.jestTestCount = 0;
 
         const result = await fixture.run({ jestArgs: ['main.spec'] });
@@ -132,7 +132,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('reports only the failed Jest run when a suite fails to load and counts no test', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
         fixture.jestExitCode = 1;
         fixture.jestTestCount = 0;
 
@@ -144,7 +144,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('passes when another Jest config ran a spec and marks the empty one', async () => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
         fixture.jestTestCountByConfig = { 'custom/plugins/Suite/jest.config.js': 0 };
 
         const result = await fixture.run({ jestArgs: ['main.spec'] });
@@ -161,7 +161,7 @@ describe('scripts/extensionTooling/test failures', () => {
         { case: 'the caller passes --pass-with-no-tests', jestTestCount: 0, jestArgs: ['--pass-with-no-tests'] },
         { case: 'Jest wrote no results', jestTestCount: undefined, jestArgs: ['--ci'] },
     ])('passes without a counted spec when $case', async ({ jestTestCount, jestArgs }) => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
         fixture.jestTestCount = jestTestCount;
 
         const result = await fixture.run({ jestArgs });
@@ -171,7 +171,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails without a counted spec when the caller turns --passWithNoTests off', async () => {
-        writeTwoJestConfigs(fixture.projectRoot);
+        writeTwoJestConfigs(fixture);
         fixture.jestTestCount = 0;
 
         const result = await fixture.run({ jestArgs: ['--passWithNoTests=false'] });
@@ -181,7 +181,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails without running Jest when a named extension has no Jest config', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
 
         const result = await fixture.run({ only: 'ZeroConfig,Suite' });
 
@@ -201,7 +201,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('generates the component import map only when it is missing', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
 
         await fixture.run();
         expect(fixture.generatorRuns).toBe(0);
@@ -212,7 +212,7 @@ describe('scripts/extensionTooling/test failures', () => {
     });
 
     it('fails without running Jest when generating the component import map fails', async () => {
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        fixture.writeJestConfig(zeroConfigAdmin);
         fs.rmSync(path.join(fixture.administrationRoot, componentImportsFile));
         fixture.generatorExitCode = 1;
 

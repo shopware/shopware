@@ -7,6 +7,8 @@
  * Not a spec file: no `.spec.ts` suffix, so Jest does not execute it.
  */
 
+import { templateOverride } from './fixtures';
+
 export interface UpgradeCase {
     /** Registry id of the codemod. */
     id: string;
@@ -264,13 +266,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
         id: 'order-promotion-toggle',
         behaviour: 'marks the old switch binding in a template override of sw-order-promotion-field',
         files: {
-            'src/extension/sw-order-promotion-field/index.js': [
-                "import template from './sw-order-promotion-field.html.twig';",
-                '',
-                "Shopware.Component.override('sw-order-promotion-field', {",
-                '    template,',
-                '});',
-            ],
+            'src/extension/sw-order-promotion-field/index.js': templateOverride('sw-order-promotion-field'),
             'src/extension/sw-order-promotion-field/sw-order-promotion-field.html.twig': [
                 '{% block sw_order_promotion_field_switch %}',
                 '<mt-switch',
@@ -448,13 +444,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
         id: 'agentic-commerce-ui',
         behaviour: 'marks isAgenticCommerce in a template override of sw-sales-channel-detail-base',
         files: {
-            'src/extension/sw-sales-channel-detail-base/index.js': [
-                "import template from './sw-sales-channel-detail-base.html.twig';",
-                '',
-                "Shopware.Component.override('sw-sales-channel-detail-base', {",
-                '    template,',
-                '});',
-            ],
+            'src/extension/sw-sales-channel-detail-base/index.js': templateOverride('sw-sales-channel-detail-base'),
             'src/extension/sw-sales-channel-detail-base/sw-sales-channel-detail-base.html.twig': [
                 '{% block sw_sales_channel_detail_agentic_commerce_tracking %}',
                 '{% parent %}',
@@ -514,13 +504,9 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
         id: 'settings-product-promotion-members',
         behaviour: 'marks the removed ruleFilter in a template override of its component',
         files: {
-            'src/extension/sw-promotion-v2-cart-condition-form/index.js': [
-                "import template from './sw-promotion-v2-cart-condition-form.html.twig';",
-                '',
-                "Shopware.Component.override('sw-promotion-v2-cart-condition-form', {",
-                '    template,',
-                '});',
-            ],
+            'src/extension/sw-promotion-v2-cart-condition-form/index.js': templateOverride(
+                'sw-promotion-v2-cart-condition-form',
+            ),
             'src/extension/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.html.twig': [
                 '{% block sw_promotion_v2_cart_condition_form_rules_field %}',
                 '<sw-select-rule-create',

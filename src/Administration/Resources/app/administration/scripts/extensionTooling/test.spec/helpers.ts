@@ -8,7 +8,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { testExtensions } from '../test';
+import { runTestCli, testExtensions } from '../test';
 import type { TestExtensionsOptions, TestExtensionsResult } from '../test';
 import { writeFile } from '../test-helpers';
 import { createSetupProject, writeDefaultFixtures } from '../setup.spec/fixtures';
@@ -37,6 +37,13 @@ export interface TestFixture {
     generatorRuns: number;
     generatorExitCode: number;
     run(options?: Partial<TestExtensionsOptions>): Promise<TestExtensionsResult>;
+    /** Runs the CLI against the project; `args` are the tooling options and, after a `--`, the Jest options. */
+    runCli(args: string[]): Promise<number>;
+    /**
+     * Writes a Jest config without the harness into `directory` (relative to the project root):
+     * CommonJS for a `.js` file, an ES module otherwise.
+     */
+    writeJestConfig(directory: string, fileName?: string, content?: string): void;
 }
 
 /**
@@ -87,6 +94,25 @@ export function createTestFixture(): TestFixture {
                 },
                 ...options,
             }),
+        runCli: (args) => {
+            const separator = args.indexOf('--');
+            const toolingArgs = separator === -1 ? args : args.slice(0, separator);
+            const jestArgs = separator === -1 ? [] : args.slice(separator);
+
+            return runTestCli([
+                ...toolingArgs,
+                '--project-root',
+                projectRoot,
+                '--administration-root',
+                administrationRoot,
+                ...jestArgs,
+            ]);
+        },
+        writeJestConfig: (
+            directory,
+            fileName = 'jest.config.mjs',
+            content = fileName.endsWith('.js') ? 'module.exports = {};' : 'export default {};',
+        ) => writeFile(path.join(projectRoot, directory, fileName), content),
     };
 
     return fixture;
@@ -130,7 +156,7 @@ export function stubConfigPaths(projectRoot: string, stubJestRuns: string[][]): 
 }
 
 /** Gives ZeroConfig's Administration folder and the Suite plugin root a Jest config each. */
-export function writeTwoJestConfigs(projectRoot: string): void {
-    writeFile(path.join(projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
-    writeFile(path.join(projectRoot, 'custom/plugins/Suite/jest.config.js'), 'module.exports = {};');
+export function writeTwoJestConfigs(fixture: TestFixture): void {
+    fixture.writeJestConfig(zeroConfigAdmin);
+    fixture.writeJestConfig('custom/plugins/Suite', 'jest.config.js');
 }

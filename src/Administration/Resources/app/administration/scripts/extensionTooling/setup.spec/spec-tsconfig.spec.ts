@@ -10,23 +10,15 @@ import fs from 'fs';
 import path from 'path';
 import { setupExtensionTooling } from '../setup';
 import { specTsconfigPath } from '../check-run';
-import {
-    cleanupTempProject,
-    createSkeletonAdmin,
-    createTempProject,
-    syntheticEntitySchema,
-    writeFile,
-    writePluginsConfig,
-} from '../test-helpers';
+import { cleanupTempProject, writeFile, writePluginsConfig } from '../test-helpers';
+import { createSetupProject } from './fixtures';
 
 describe('scripts/extensionTooling/setup spec tsconfig', () => {
     let projectRoot: string;
     let administrationRoot: string;
 
     beforeEach(() => {
-        projectRoot = createTempProject('sw-tooling-setup-specs-');
-        administrationRoot = createSkeletonAdmin(projectRoot);
-        writeFile(path.join(administrationRoot, 'src', 'entity-schema-definition.d.ts'), syntheticEntitySchema);
+        ({ projectRoot, administrationRoot } = createSetupProject('sw-tooling-setup-specs-'));
         writeFile(path.join(projectRoot, 'custom/plugins/Specced/composer.json'), '{}\n');
         writeFile(path.join(projectRoot, 'custom/plugins/Specced/src/Resources/app/administration/src/main.ts'), [
             'export {};',

@@ -19,14 +19,24 @@
  * The data is in `no-order-list-delivery-helpers.data.js`.
  */
 
-const { reportTodo, isTwigFile } = require('./upgrade-helpers/todo-comment');
+const { createTodoReporter, isTwigFile } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta, templateAndScriptVisitors } = require('./upgrade-helpers/codemod-rule');
 const { findOverrides, fileTargets } = require('./upgrade-helpers/override-target');
 const { walk, stringValue } = require('./upgrade-helpers/component-tags');
-const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
-const { declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences } = require('./upgrade-helpers/member-usage');
-const { importingScripts, templateTargets, scriptsDeclare } = require('./upgrade-helpers/override-templates');
+const {
+    declaredMembers,
+    thisMemberName,
+    destructuredThisMembers,
+    templateMemberReferences,
+} = require('./upgrade-helpers/member-usage');
+const { importingScripts, targetsFromImportingScripts, scriptsDeclare } = require('./upgrade-helpers/override-templates');
 const { twigInterpolations, locOf } = require('./upgrade-helpers/twig-interpolations');
-const { component: COMPONENT, accessors: ACCESSORS, removed: REMOVED, associations: ASSOCIATIONS } = require('./no-order-list-delivery-helpers.data');
+const {
+    component: COMPONENT,
+    accessors: ACCESSORS,
+    removed: REMOVED,
+    associations: ASSOCIATIONS,
+} = require('./no-order-list-delivery-helpers.data');
 
 const ID = 'order-list-helpers';
 const ASSOCIATION_CALL = /(?:add|get)Association\(\s*(['"`])(\w+)/g;
@@ -44,8 +54,10 @@ const accessorMessage = (name, missing = false) => {
         return `${name}() of ${COMPONENT} is removed in 6.8. Use order.${ACCESSORS[name]} instead.`;
     }
 
-    return `${name}() of ${COMPONENT} is removed in 6.8. The orderCriteria in this override does not load order.${rootAssociation(name)}: `
-        + `add the ${ACCESSORS[name].replaceAll('?.', '.')} association there, then use order.${ACCESSORS[name]} instead.`;
+    return (
+        `${name}() of ${COMPONENT} is removed in 6.8. The orderCriteria in this override does not load order.${rootAssociation(name)}: ` +
+        `add the ${ACCESSORS[name].replaceAll('?.', '.')} association there, then use order.${ACCESSORS[name]} instead.`
+    );
 };
 
 const superMessage = (name) => {
@@ -55,8 +67,10 @@ const superMessage = (name) => {
 };
 
 const associationMessage = (association) => {
-    return `${COMPONENT} no longer loads order.${association} in 6.8. Use ${ASSOCIATIONS[association]}, `
-        + `or add the ${association} association to orderCriteria in this override.`;
+    return (
+        `${COMPONENT} no longer loads order.${association} in 6.8. Use ${ASSOCIATIONS[association]}, ` +
+        `or add the ${association} association to orderCriteria in this override.`
+    );
 };
 
 /** An identifier or a chain like `item.order` or `this.order`, which the replacement can repeat as is. */
@@ -65,11 +79,13 @@ function isPlainReference(node) {
         return node.name !== 'undefined';
     }
 
-    return node.type === 'MemberExpression'
-        && !node.computed
-        && !node.optional
-        && node.property.type === 'Identifier'
-        && (node.object.type === 'ThisExpression' || isPlainReference(node.object));
+    return (
+        node.type === 'MemberExpression' &&
+        !node.computed &&
+        !node.optional &&
+        node.property.type === 'Identifier' &&
+        (node.object.type === 'ThisExpression' || isPlainReference(node.object))
+    );
 }
 
 /** Whether the value of `node` is written to, where an optional chain is not allowed. */
@@ -77,24 +93,30 @@ function isWriteTarget(node, container) {
     let current = node;
 
     while (
-        current.parent
-        && ((current.parent.type === 'MemberExpression' && current.parent.object === current)
-            || current.parent.type === 'ChainExpression'
-            || current.parent.type === 'TSNonNullExpression')
+        current.parent &&
+        ((current.parent.type === 'MemberExpression' && current.parent.object === current) ||
+            current.parent.type === 'ChainExpression' ||
+            current.parent.type === 'TSNonNullExpression')
     ) {
         current = current.parent;
     }
 
     const parent = current.parent;
 
-    if (container?.parent?.type === 'VAttribute' && container.parent.directive && container.parent.key.name?.name === 'model') {
+    if (
+        container?.parent?.type === 'VAttribute' &&
+        container.parent.directive &&
+        container.parent.key.name?.name === 'model'
+    ) {
         return true;
     }
 
-    return (parent?.type === 'AssignmentExpression' && parent.left === current)
-        || parent?.type === 'UpdateExpression'
-        || (parent?.type === 'UnaryExpression' && parent.operator === 'delete')
-        || (['ForInStatement', 'ForOfStatement'].includes(parent?.type) && parent.left === current);
+    return (
+        (parent?.type === 'AssignmentExpression' && parent.left === current) ||
+        parent?.type === 'UpdateExpression' ||
+        (parent?.type === 'UnaryExpression' && parent.operator === 'delete') ||
+        (['ForInStatement', 'ForOfStatement'].includes(parent?.type) && parent.left === current)
+    );
 }
 
 function enclosingFunction(node) {
@@ -124,28 +146,12 @@ function associationName(node) {
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
-    meta: {
-        type: 'problem',
-        fixable: 'code',
-        docs: {
-            description: 'Replace the delivery and transaction helpers that 6.8 removes from sw-order-list',
-        },
-        schema: [],
-    },
+    meta: codemodMeta('Replace the delivery and transaction helpers that 6.8 removes from sw-order-list'),
 
     /** @param {import('eslint').Rule.RuleContext} context */
     create(context) {
         const sourceCode = context.sourceCode;
-        const seen = new Set();
-        const todo = (node, message, scope) => {
-            reportTodo(context, {
-                id: ID,
-                message,
-                range: (scope === 'template' ? templateAnchor(node) : node).range,
-                scope,
-                seen,
-            });
-        };
+        const todo = createTodoReporter(context, ID);
 
         const overrides = () => findOverrides(context).filter(({ target, options }) => target === COMPONENT && options);
         const declaredCache = new Map();
@@ -162,8 +168,10 @@ module.exports = {
         };
         // Whether the override loads its own orderCriteria instead of extending the criteria of the list
         const replacesCriteria = (override) => {
-            return declaredIn(override).has('orderCriteria')
-                && !SUPER_CRITERIA.test(sourceCode.text.slice(override.options.range[0], override.options.range[1]));
+            return (
+                declaredIn(override).has('orderCriteria') &&
+                !SUPER_CRITERIA.test(sourceCode.text.slice(override.options.range[0], override.options.range[1]))
+            );
         };
 
         function rewriteCall(call, name, scope, container, missing) {
@@ -177,7 +185,12 @@ module.exports = {
                 return;
             }
 
-            if (call.arguments.length !== 1 || !isPlainReference(argument) || call.optional || (optional && isWriteTarget(call, container))) {
+            if (
+                call.arguments.length !== 1 ||
+                !isPlainReference(argument) ||
+                call.optional ||
+                (optional && isWriteTarget(call, container))
+            ) {
                 todo(call, accessorMessage(name), scope);
 
                 return;
@@ -209,7 +222,8 @@ module.exports = {
 
             return scriptAssociations.has(association);
         };
-        const scriptMissing = (name, override) => replacesCriteria(override) && !scriptAddsAssociation(rootAssociation(name));
+        const scriptMissing = (name, override) =>
+            replacesCriteria(override) && !scriptAddsAssociation(rootAssociation(name));
 
         const scriptVisitors = {
             CallExpression(node) {
@@ -254,7 +268,11 @@ module.exports = {
                     const override = overrideAt(node);
 
                     if (override && !declaredIn(override).has(name)) {
-                        todo(node, ACCESSORS[name] ? accessorMessage(name, scriptMissing(name, override)) : REMOVED[name], 'script');
+                        todo(
+                            node,
+                            ACCESSORS[name] ? accessorMessage(name, scriptMissing(name, override)) : REMOVED[name],
+                            'script',
+                        );
                     }
 
                     return;
@@ -280,17 +298,15 @@ module.exports = {
                     const override = ACCESSORS[member.name] || REMOVED[member.name] ? overrideAt(node) : null;
 
                     if (override && !declaredIn(override).has(member.name)) {
-                        const message = ACCESSORS[member.name] ? accessorMessage(member.name, scriptMissing(member.name, override)) : REMOVED[member.name];
+                        const message = ACCESSORS[member.name]
+                            ? accessorMessage(member.name, scriptMissing(member.name, override))
+                            : REMOVED[member.name];
 
                         todo(member.node, message, 'script');
                     }
                 }
             },
         };
-
-        if (!sourceCode.parserServices?.defineTemplateBodyVisitor) {
-            return scriptVisitors;
-        }
 
         const twig = isTwigFile(context);
         let templateContext = null;
@@ -305,10 +321,12 @@ module.exports = {
                 const added = addedAssociations(scripts.map(({ source }) => source));
 
                 templateContext = {
-                    overrides: templateTargets(context).includes(COMPONENT),
+                    overrides: targetsFromImportingScripts(context).includes(COMPONENT),
                     declares: (name) => scriptsDeclare(scripts, name),
                     adds: (association) => added.has(association),
-                    replacesCriteria: scriptsDeclare(scripts, 'orderCriteria') && !scripts.some(({ source }) => SUPER_CRITERIA.test(source)),
+                    replacesCriteria:
+                        scriptsDeclare(scripts, 'orderCriteria') &&
+                        !scripts.some(({ source }) => SUPER_CRITERIA.test(source)),
                 };
             } else {
                 const declared = new Set(overrides().flatMap((override) => [...declaredIn(override)]));
@@ -338,7 +356,11 @@ module.exports = {
                 if (ACCESSORS[name] && parent.type === 'CallExpression' && parent.callee === identifier) {
                     rewriteCall(parent, name, 'template', container, templateMissing(name));
                 } else {
-                    todo(identifier, ACCESSORS[name] ? accessorMessage(name, templateMissing(name)) : REMOVED[name], 'template');
+                    todo(
+                        identifier,
+                        ACCESSORS[name] ? accessorMessage(name, templateMissing(name)) : REMOVED[name],
+                        'template',
+                    );
                 }
             }
         }
@@ -376,6 +398,6 @@ module.exports = {
             };
         }
 
-        return sourceCode.parserServices.defineTemplateBodyVisitor(templateVisitors, scriptVisitors);
+        return templateAndScriptVisitors(context, templateVisitors, scriptVisitors);
     },
 };

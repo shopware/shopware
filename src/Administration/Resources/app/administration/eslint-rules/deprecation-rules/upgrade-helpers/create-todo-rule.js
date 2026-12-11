@@ -1,8 +1,8 @@
 /**
  * @sw-package framework
  *
- * Builds an upgrade codemod that only writes TODO comments, from a data table with `id` (registry id, part of the
- * TODO tag), `description` and any of these matchers, each entry with a `message`:
+ * Builds an upgrade codemod that only writes codemod comments, from a data table with `id` (registry id, part of the
+ * comment tag), `description` and any of these matchers, each entry with a `message`:
  *
  * - `components: { name: message }`: template tags and `Component.override/extend/build` calls with that name or base.
  * - `members: [{ component, name, unique?, kinds? }]`: declared option keys and `this.<name>` in overrides and
@@ -24,16 +24,16 @@
  *   `api.ownsMember(node, name)` / `api.isOwnDeclaration(node)` for the own members above.
  */
 
-const { reportTodo, isTwigFile } = require('./todo-comment');
+const { createTodoReporter, isTwigFile } = require('./todo-comment');
+const { codemodMeta } = require('./codemod-rule');
 const { readComponentCall, elementName, stringValue, walk } = require('./component-tags');
-const { findOverrides, findOwnComponents, targetAt } = require('./override-target');
+const { CORE_COMPONENT_NAME, findOverrides, findOwnComponents, targetAt } = require('./override-target');
 const { declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences } = require('./member-usage');
 const { shopwareAliases, memberPath, serviceCall } = require('./global-calls');
 const { targetsOfTemplate } = require('./twig-target');
 const { twigInterpolations } = require('./twig-interpolations');
 
 const asList = (value) => (Array.isArray(value) ? value : [value]);
-const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 // The kinds that declare `this.<name>` of a component the extension registers itself. `inject` reads what a core
 // component provides, `watch`, `emits` and `provide` declare no member of the component.
 const OWN_KINDS = [
@@ -59,24 +59,6 @@ function ownMembersOf(options, kinds) {
 
 function matches(pattern, value) {
     return pattern instanceof RegExp ? pattern.test(value) : pattern === value;
-}
-
-/**
- * Where a template TODO goes: above the element for an expression in an attribute (a comment may not sit inside
- * a start tag), above the expression for interpolations in text.
- */
-function templateAnchor(node) {
-    for (let current = node; current; current = current.parent) {
-        if (current.type === 'VStartTag') {
-            return current.parent;
-        }
-
-        if (current.type === 'VExpressionContainer' && current.parent?.type === 'VElement') {
-            return current;
-        }
-    }
-
-    return node;
 }
 
 function mergeVisitors(...visitorSets) {
@@ -107,6 +89,11 @@ function createTodoRule(spec) {
     const imports = spec.imports ?? [];
     const events = spec.events ?? [];
     const literalEntry = (text) => literals.find((candidate) => matches(candidate.value, text));
+    const eventEntry = (name, component) =>
+        events.find(
+            (candidate) =>
+                candidate.name === name && (!candidate.component || asList(candidate.component).includes(component)),
+        );
 
     /**
      * A unique name matches anywhere, except in an override of another core component that declares it itself:
@@ -133,22 +120,9 @@ function createTodoRule(spec) {
     }
 
     return {
-        meta: {
-            type: 'problem',
-            fixable: 'code',
-            docs: { description: spec.description ?? `Marks spots of the ${spec.id} upgrade with a TODO comment.` },
-            schema: [],
-        },
+        meta: codemodMeta(spec.description ?? `Marks spots of the ${spec.id} upgrade with a TODO comment.`),
         create(context) {
-            const seen = new Set();
-            const todo = (node, message, scope = 'script') =>
-                reportTodo(context, {
-                    id: spec.id,
-                    message,
-                    range: (scope === 'template' ? templateAnchor(node) : node).range,
-                    scope,
-                    seen,
-                });
+            const todo = createTodoReporter(context, spec.id);
             let aliases = new Map();
             let definitions = null;
             const ownDefinitions = () => {
@@ -170,9 +144,23 @@ function createTodoRule(spec) {
                     todo(node, entry.message);
                 }
             };
+            // `this.<name>` and `const { <name> } = this` inside the override around `node`, if any
+            const thisMemberTodo = (node, name) => {
+                const target = targetAt(context, node);
+
+                memberTodo(node, name, memberEntry(target ? [target] : [], name));
+            };
+            const templateMemberTodos = (references) => {
+                for (const identifier of references) {
+                    const entry = memberEntry(targetsOfTemplate(context), identifier.name);
+
+                    if (entry) {
+                        todo(identifier, entry.message, 'template');
+                    }
+                }
+            };
             const api = {
                 todo,
-                aliases: () => aliases,
                 memberPath: (node) => memberPath(node, aliases),
                 serviceCall: (node) => serviceCall(node, aliases),
                 targetAt: (node) => targetAt(context, node),
@@ -181,7 +169,10 @@ function createTodoRule(spec) {
             };
             const literalVisitors = (scope) => ({
                 Literal(node) {
-                    const entry = typeof node.value === 'string' && node.parent?.type !== 'ImportDeclaration' && literalEntry(node.value);
+                    const entry =
+                        typeof node.value === 'string' &&
+                        node.parent?.type !== 'ImportDeclaration' &&
+                        literalEntry(node.value);
 
                     if (entry) {
                         todo(node, entry.message, scope);
@@ -210,7 +201,11 @@ function createTodoRule(spec) {
                         }
 
                         for (const member of declaredMembers(override.options)) {
-                            memberTodo(member.node, member.name, memberEntry([override.target], member.name, member.kind, true));
+                            memberTodo(
+                                member.node,
+                                member.name,
+                                memberEntry([override.target], member.name, member.kind, true),
+                            );
                         }
                     }
                 },
@@ -227,19 +222,23 @@ function createTodoRule(spec) {
 
                     if (calls.length > 0) {
                         const found = serviceCall(node, aliases);
-                        const entry = found && calls.find((candidate) => candidate.service === found.service && candidate.method === found.method);
+                        const entry =
+                            found &&
+                            calls.find(
+                                (candidate) => candidate.service === found.service && candidate.method === found.method,
+                            );
 
                         if (entry) {
                             todo(node, entry.message);
                         }
                     }
 
-                    if (events.length > 0 && node.callee.type === 'MemberExpression' && thisMemberName(node.callee) === '$emit') {
-                        const eventName = stringValue(node.arguments[0]);
-                        const target = targetAt(context, node);
-                        const entry = events.find(
-                            (candidate) => candidate.name === eventName && (!candidate.component || asList(candidate.component).includes(target)),
-                        );
+                    if (
+                        events.length > 0 &&
+                        node.callee.type === 'MemberExpression' &&
+                        thisMemberName(node.callee) === '$emit'
+                    ) {
+                        const entry = eventEntry(stringValue(node.arguments[0]), targetAt(context, node));
 
                         if (entry) {
                             todo(node, entry.message);
@@ -250,14 +249,16 @@ function createTodoRule(spec) {
                     const name = thisMemberName(node);
 
                     if (name && members.length > 0) {
-                        const target = targetAt(context, node);
-
-                        memberTodo(node, name, memberEntry(target ? [target] : [], name));
+                        thisMemberTodo(node, name);
                     }
 
                     if (globals.length > 0 && !(node.parent.type === 'MemberExpression' && node.parent.object === node)) {
                         const resolved = memberPath(node, aliases);
-                        const entry = resolved && globals.find((candidate) => resolved === candidate.path || resolved.startsWith(`${candidate.path}.`));
+                        const entry =
+                            resolved &&
+                            globals.find(
+                                (candidate) => resolved === candidate.path || resolved.startsWith(`${candidate.path}.`),
+                            );
 
                         if (entry) {
                             todo(node, entry.message);
@@ -270,9 +271,7 @@ function createTodoRule(spec) {
                     }
 
                     for (const member of destructuredThisMembers(node)) {
-                        const target = targetAt(context, node);
-
-                        memberTodo(member.node, member.name, memberEntry(target ? [target] : [], member.name));
+                        thisMemberTodo(member.node, member.name);
                     }
                 },
                 ...literalVisitors('script'),
@@ -290,13 +289,6 @@ function createTodoRule(spec) {
             if (!parserServices?.defineTemplateBodyVisitor) {
                 return mergeVisitors(scriptVisitors, spec.visitors?.(context, api));
             }
-
-            let templateTargets = null;
-            const targetsOfFile = () => {
-                templateTargets ??= targetsOfTemplate(context);
-
-                return templateTargets;
-            };
 
             const templateLiterals = literalVisitors('template');
             const templateVisitors = {
@@ -321,13 +313,17 @@ function createTodoRule(spec) {
                     }
 
                     for (const attribute of node.startTag.attributes) {
-                        if (!attribute.directive || attribute.key.name?.name !== 'on' || attribute.key.argument?.type !== 'VIdentifier') {
+                        if (
+                            !attribute.directive ||
+                            attribute.key.name?.name !== 'on' ||
+                            attribute.key.argument?.type !== 'VIdentifier'
+                        ) {
                             continue;
                         }
 
-                        const eventName = attribute.key.argument.rawName ?? attribute.key.argument.name;
-                        const entry = events.find(
-                            (candidate) => candidate.name === eventName && (!candidate.component || asList(candidate.component).includes(elementName(node))),
+                        const entry = eventEntry(
+                            attribute.key.argument.rawName ?? attribute.key.argument.name,
+                            elementName(node),
                         );
 
                         if (entry) {
@@ -336,16 +332,8 @@ function createTodoRule(spec) {
                     }
                 },
                 VExpressionContainer(node) {
-                    if (members.length === 0) {
-                        return;
-                    }
-
-                    for (const identifier of templateMemberReferences(node)) {
-                        const entry = memberEntry(targetsOfFile(), identifier.name);
-
-                        if (entry) {
-                            todo(identifier, entry.message, 'template');
-                        }
+                    if (members.length > 0) {
+                        templateMemberTodos(templateMemberReferences(node));
                     }
                 },
                 // In `.html.twig` files the parser keeps `{{ … }}` as text, so interpolations are read separately.
@@ -355,14 +343,7 @@ function createTodoRule(spec) {
                     }
 
                     for (const { expression, references } of twigInterpolations(context.sourceCode, node)) {
-                        for (const identifier of references) {
-                            const entry = memberEntry(targetsOfFile(), identifier.name);
-
-                            if (entry) {
-                                todo(identifier, entry.message, 'template');
-                            }
-                        }
-
+                        templateMemberTodos(references);
                         walk(expression, (child) => templateLiterals[child.type]?.(child));
                     }
                 },
@@ -378,5 +359,4 @@ function createTodoRule(spec) {
 
 module.exports = {
     createTodoRule,
-    templateAnchor,
 };

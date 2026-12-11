@@ -3,27 +3,7 @@
  */
 
 import { parseSelection, resolveCliSelection } from './select';
-import type { ExtensionToolingProject } from './shared';
-
-function project(name: string, overrides: Partial<ExtensionToolingProject> = {}): ExtensionToolingProject {
-    return {
-        name,
-        technicalNames: [name],
-        basePath: `custom/plugins/${name}`,
-        vendor: false,
-        targets: [
-            {
-                technicalNames: [name],
-                sourcePath: `custom/plugins/${name}/src`,
-                adminFolder: `custom/plugins/${name}`,
-                bridgePresent: false,
-                tsconfig: null,
-                eslintConfig: null,
-            },
-        ],
-        ...overrides,
-    };
-}
+import { project } from './report.spec/helpers';
 
 describe('scripts/extensionTooling/select parseSelection', () => {
     const projects = [

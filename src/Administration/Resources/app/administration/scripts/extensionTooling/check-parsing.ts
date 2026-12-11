@@ -1,10 +1,9 @@
 /**
  * @sw-package framework
  *
- * Pure analysis for the check runner: which source files a tool would act on,
- * and how a completed run's raw output structures into findings. No child
- * processes and no baseline logic — those live in the pipeline and tool-runner
- * modules.
+ * Pure helpers of the check: which source files a tool would act on, and how
+ * a finished run's raw output turns into project-relative text and structured
+ * findings. No child processes and no baseline logic.
  */
 
 import fs from 'fs';
@@ -96,10 +95,6 @@ export function listTypeCheckableFiles(projectRoot: string, sourcePaths: string[
     );
 }
 
-export function countTypeCheckableFiles(projectRoot: string, sourcePaths: string[]): number {
-    return listTypeCheckableFiles(projectRoot, sourcePaths).length;
-}
-
 /**
  * The spec files the dedicated spec program would type-check
  * (`.spec.ts`/`.spec.tsx`; `.spec.js` is parsed but not type-checked, like any
@@ -109,8 +104,28 @@ export function listSpecFiles(projectRoot: string, sourcePaths: string[]): strin
     return collectSourceFiles(projectRoot, sourcePaths, (fileName) => /\.spec\.(ts|tsx)$/.test(fileName));
 }
 
-export function countSpecFiles(projectRoot: string, sourcePaths: string[]): number {
-    return listSpecFiles(projectRoot, sourcePaths).length;
+/**
+ * Strips the project root from a tool's output so every stream reports
+ * project-relative paths — ESLint prints absolute ones, and vue-tsc does too
+ * once its `--project` argument is canonicalized away from the cwd. Both the
+ * given root and its canonical form are removed (macOS resolves /tmp to
+ * /private/tmp), longest first, and only where a path begins: a plain substring
+ * strip of `/tmp/shop/` from `/private/tmp/shop/custom/a.ts` left
+ * `/privatecustom/a.ts`.
+ */
+export function relativizeToolOutput(output: string, projectRoot: string): string {
+    const roots = [...new Set([projectRoot, canonicalizePath(projectRoot)])].sort(
+        (left, right) => right.length - left.length,
+    );
+    let relativized = output;
+
+    for (const root of roots) {
+        const prefix = `${root}${path.sep}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+        relativized = relativized.replace(new RegExp(`(^|[^\\w.\\-/\\\\])${prefix}`, 'gm'), '$1');
+    }
+
+    return relativized;
 }
 
 export function countTypeScriptFindings(output: string): number {

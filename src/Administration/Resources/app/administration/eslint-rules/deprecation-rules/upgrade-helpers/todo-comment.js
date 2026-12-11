@@ -20,10 +20,15 @@ function todoTag(id, version = '6.8') {
     return `${TODO_PREFIX}(${version}, ${id})`;
 }
 
-function isTwigFile(context) {
-    const filename = context.physicalFilename ?? context.filename ?? '';
+/**
+ * The path of the linted file on disk; the processor of `.html.twig` files lints a virtual file with another name.
+ */
+function physicalFilename(context) {
+    return context.physicalFilename ?? context.filename ?? '';
+}
 
-    return /\.twig$/.test(filename);
+function isTwigFile(context) {
+    return /\.twig$/.test(physicalFilename(context));
 }
 
 function lineStartIndex(text, index) {
@@ -118,9 +123,9 @@ function splitsScriptToken(sourceCode, lineStart) {
 }
 
 /**
- * Reports a finding and fixes it by writing a TODO comment above it.
- * `id` is the registry id of the codemod and part of the TODO tag, `scope` is `'script'` or `'template'`.
- * `seen` collects the findings of the file, so a line gets each TODO text once.
+ * Reports a finding and fixes it by writing a codemod comment above it.
+ * `id` is the registry id of the codemod and part of the comment tag, `scope` is `'script'` or `'template'`.
+ * `seen` collects the findings of the file, so a line gets each comment text once.
  */
 function reportTodo(context, { id, message, range, scope, version = '6.8', seen }) {
     const sourceCode = context.sourceCode;
@@ -162,11 +167,46 @@ function reportTodo(context, { id, message, range, scope, version = '6.8', seen 
     });
 }
 
+/**
+ * Where a template codemod comment goes: above the element for an expression in an attribute (a comment may not sit inside
+ * a start tag), above the expression for interpolations in text.
+ */
+function templateAnchor(node) {
+    for (let current = node; current; current = current.parent) {
+        if (current.type === 'VStartTag') {
+            return current.parent;
+        }
+
+        if (current.type === 'VExpressionContainer' && current.parent?.type === 'VElement') {
+            return current;
+        }
+    }
+
+    return node;
+}
+
+/**
+ * The reporter function `(node, message, scope)` of codemod `id`: reports `node` with a codemod comment above it,
+ * once per line and text. `scope` is `'script'` (the default) or `'template'`.
+ */
+function createTodoReporter(context, id) {
+    const seen = new Set();
+
+    return (node, message, scope = 'script') => {
+        const range = (scope === 'template' ? templateAnchor(node) : node).range;
+
+        reportTodo(context, { id, message, range, scope, seen });
+    };
+}
+
 module.exports = {
     TODO_PREFIX,
     todoTag,
+    physicalFilename,
     isTwigFile,
     wrapComment,
     lineIndentation,
     reportTodo,
+    templateAnchor,
+    createTodoReporter,
 };

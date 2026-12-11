@@ -1,4 +1,15 @@
+/**
+ * @sw-package framework
+ *
+ * Checks `mt-tabs` for the old `sw-tabs` usage: the `sw-tabs-item` children of the default slot become the
+ * "items" prop, "isVertical" is renamed and "alignRight" is removed.
+ */
+
 const { quote, readContentExpression } = require('../utils/template-expressions');
+const { createReporter, findAttribute, findBoundAttribute, findSlotElement, spellings } = require('./helper');
+
+const SLOT_MESSAGE = 'The default slot usage in mt-tabs was removed and replaced with the property "items".';
+const SLOT_TODO = '<!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->';
 
 /**
  * @param {Array<{ label: string, name: string }>} items JS source of each value
@@ -14,615 +25,95 @@ function serializeItems(items) {
     return `[\n${entries.join(',\n')}\n]`;
 }
 
-/** @param {RuleContext} context
- *  @param {VElement} node
+/**
+ * Reads the "items" entry of a `sw-tabs-item`: its label from the text content and its name from the "name"
+ * attribute, falling back to the "route".
  */
-const handleMtTabs = (context, node) => {
-    const mtComponentName = 'mt-tabs';
+function readTabItem(context, tabItem) {
+    const sourceCode = context.getSourceCode();
+    const nameAttribute = findAttribute(tabItem, 'name');
+    const name = nameAttribute ? nameAttribute.value.value : null;
+    const text = tabItem.children
+        .find((child) => child.type === 'VText')
+        ?.value?.replace(/\n/g, '')
+        .trim();
 
-    // Refactor the old usage of mt-tabs to mt-tabs after the migration to the new component
-    if (node.name !== mtComponentName) {
-        return;
+    // The route is read even when there is a name, so a bound route without an expression still throws
+    const routeAttribute = findAttribute(tabItem, 'route');
+    const boundRouteAttribute = findBoundAttribute(tabItem, 'route');
+    let route = 'TODO: change this property';
+    if (boundRouteAttribute) {
+        route = sourceCode.text.slice(...boundRouteAttribute.value.expression.range);
+    } else if (routeAttribute) {
+        route = routeAttribute.value.value;
     }
 
-    // Check if component has attribute ":items"
-    const itemsAttribute = node.startTag.attributes.find((attr) => {
-        return attr.key?.argument?.name === 'items';
-    });
+    return {
+        name: quote(name ?? route),
+        // Keep $t(...) and $tc(...) labels as expressions, so the label is still translated
+        label: readContentExpression(sourceCode, tabItem)?.code ?? quote(text ?? ''),
+    };
+}
 
-    // Check if component has attribute "is-vertical"
-    const isVerticalAttribute = node.startTag.attributes.find((attr) => {
-        return attr.key?.name === 'is-vertical' ||
-            attr.key?.name === 'isVertical' ||
-            attr.key?.name === 'isvertical';
-    });
+/**
+ * Adds the "items" prop built from the `sw-tabs-item` children of `slotElement` to the `mt-tabs` start tag.
+ */
+function addItemsProp(context, fixer, node, slotElement) {
+    const tabItems = slotElement.children.filter((child) => child.type === 'VElement' && child.name === 'sw-tabs-item');
+    const items = serializeItems(tabItems.map((tabItem) => readTabItem(context, tabItem)));
+    const afterTagName = node.startTag?.range[0] + '<mt-tabs'.length;
 
-    const isVerticalAttributeExpression = node.startTag.attributes.find((attr) => {
-        return attr.key?.name?.name === 'bind' &&
-            (
-                attr.key?.argument?.name === 'is-vertical' ||
-                attr.key?.argument?.name === 'isVertical' ||
-                attr.key?.argument?.name === 'isvertical'
-            );
-    });
+    return fixer.insertTextAfterRange([afterTagName, afterTagName], ` :items="${items}"`);
+}
 
-    // Check if component has attribute "align-right"
-    const alignRightAttribute = node.startTag.attributes.find((attr) => {
-        return attr.key?.name === 'align-right' ||
-            attr.key?.name === 'alignRight' ||
-            attr.key?.name === 'alignright';
-    })
+/**
+ * @param {RuleContext} context
+ * @param {VElement} node
+ */
+function handleMtTabs(context, node) {
+    const report = createReporter(context, 'mt-tabs');
+    const hasItems = node.startTag.attributes.some((attr) => attr.key?.argument?.name === 'items');
 
-    const alignRightAttributeExpression = node.startTag.attributes.find((attr) => {
-        return attr.key?.name?.name === 'bind' &&
-            (
-                attr.key?.argument?.name === 'align-right' ||
-                attr.key?.argument?.name === 'alignRight' ||
-                attr.key?.argument?.name === 'alignright'
-            );
-    });
+    const defaultSlot = findSlotElement(node, 'default');
+    if (defaultSlot && !hasItems) {
+        report(node, SLOT_MESSAGE, (fixer) => [
+            addItemsProp(context, fixer, node, defaultSlot),
+            fixer.insertTextBeforeRange(defaultSlot.startTag.range, `${SLOT_TODO}\n`),
+        ]);
+    }
 
-    // Check if component uses slot "default" with shorthand syntax, e.g. <template #default="{ active }">
-    const shorthandSyntaxSlot = node.children.find((child) => {
-        return child.type === 'VElement' &&
-            child.startTag &&
-            child.startTag.attributes.find((attr) => {
-                return attr.key?.name?.name === 'slot' && attr.key?.argument?.name === 'default';
-            });
-    });
+    const childWithoutSlot = node.children.find((child) => child.type === 'VElement' && child.name !== 'template');
+    if (childWithoutSlot && !hasItems) {
+        report(node, SLOT_MESSAGE, (fixer) => [
+            addItemsProp(context, fixer, node, node),
+            fixer.insertTextBeforeRange(node.children[0].range, SLOT_TODO),
+        ]);
+    }
 
-    // Check if component has children without a slot declaration
-    const childrenWithoutSlot = node.children.find((child) => {
-        return child.type === 'VElement' &&
-            child.name !== 'template';
-    });
-
-    if (shorthandSyntaxSlot && !itemsAttribute) {
-        context.report({
-            node,
-            message: `[${mtComponentName}] The default slot usage in mt-tabs was removed and replaced with the property "items".`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                /**
-                 * Get all previous slot children components with "sw-tabs-item" and keep following values in an array:
-                 * - Text content inside the component
-                 * - "name" attribute
-                 */
-                const slotChildren = shorthandSyntaxSlot.children.filter((child) => {
-                    return child.type === 'VElement' && child.name === 'sw-tabs-item';
-                });
-
-                const slotChildrenValues = slotChildren.map((child) => {
-                    const startTag = child.startTag;
-                    const attributes = startTag.attributes;
-
-                    const nameAttribute = attributes.find((attr) => attr.key?.name === 'name');
-                    const nameAttributeValue = nameAttribute ? nameAttribute.value.value : null;
-                    const rawTextContent = child.children.find((child) => child.type === 'VText')?.value;
-                    // Remove line breaks and spaces from text content
-                    const textContent = rawTextContent?.replace(/\n/g, '').trim();
-
-                    // Check if attributes contain route or routeExpression
-                    const routeAttribute = attributes.find((attr) => {
-                        return attr?.key?.name === 'route'
-                    });
-                    const routeAttributeExpression = attributes.find((attr) => {
-                        return attr.key?.name?.name === 'bind' && attr.key?.argument?.name === 'route';
-                    })
-
-                    let routeAttributeFallbackValue = 'TODO: change this property';
-
-                    if (routeAttributeExpression) {
-                        routeAttributeFallbackValue = context.getSourceCode().text.slice(
-                            routeAttributeExpression.value.expression.range[0],
-                            routeAttributeExpression.value.expression.range[1]
-                        );
-                    } else if (routeAttribute) {
-                        routeAttributeFallbackValue = routeAttribute.value.value;
-                    }
-
-                    // Keep $t(...) and $tc(...) labels as expressions, so the label is still translated
-                    const label = readContentExpression(context.getSourceCode(), child)?.code ?? quote(textContent ?? '');
-
-                    return {
-                        name: quote(nameAttributeValue ?? routeAttributeFallbackValue),
-                        label,
-                    };
-                });
-
-                const itemPropValue = serializeItems(slotChildrenValues);
-
-                // Add items array to mt-tabs component as a property
-                const rangeAfterStartTag = node.startTag?.range[0] + '<mt-tabs'.length;
-                yield fixer.insertTextAfterRange([rangeAfterStartTag, rangeAfterStartTag], ` :items="${itemPropValue}"`);
-
-                // Add a comment before the default slot to inform that this is not used anymore
-                yield fixer.insertTextBeforeRange(shorthandSyntaxSlot.startTag.range, `<!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->\n`);
-            }
+    // All reports of mt-tabs are on the element itself, so their order decides which fix wins
+    const isVertical = findAttribute(node, ...spellings('isVertical'));
+    if (isVertical) {
+        report(node, 'The property "isVertical" was renamed to "vertical".', (fixer) => {
+            return fixer.replaceText(isVertical.key, 'vertical');
         });
     }
 
-    if (childrenWithoutSlot && !itemsAttribute) {
-        context.report({
-            node,
-            message: `[${mtComponentName}] The default slot usage in mt-tabs was removed and replaced with the property "items".`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                /**
-                 * Get all previous slot children components with "sw-tabs-item" and keep following values in an array:
-                 * - Text content inside the component
-                 * - "name" attribute
-                 */
-                const slotChildren = node.children.filter((child) => {
-                    return child.type === 'VElement' && child.name === 'sw-tabs-item';
-                });
-
-                const slotChildrenValues = slotChildren.map((child) => {
-                    const startTag = child.startTag;
-                    const attributes = startTag.attributes;
-
-                    const nameAttribute = attributes.find((attr) => attr.key.name === 'name');
-                    const nameAttributeValue = nameAttribute ? nameAttribute.value.value : null;
-                    const rawTextContent = child.children.find((child) => child.type === 'VText')?.value;
-                    // Remove line breaks and spaces from text content
-                    const textContent = rawTextContent?.replace(/\n/g, '').trim();
-
-                    // Check if attributes contain route or routeExpression
-                    const routeAttribute = attributes.find((attr) => {
-                        return attr?.key?.name === 'route'
-                    });
-                    const routeAttributeExpression = attributes.find((attr) => {
-                        return attr?.key?.name?.name === 'bind' && attr?.key?.argument?.name === 'route';
-                    })
-
-                    let routeAttributeFallbackValue = 'TODO: change this property';
-
-                    if (routeAttributeExpression) {
-                        routeAttributeFallbackValue = context.getSourceCode().text.slice(
-                            routeAttributeExpression.value.expression.range[0],
-                            routeAttributeExpression.value.expression.range[1]
-                        );
-                    } else if (routeAttribute) {
-                        routeAttributeFallbackValue = routeAttribute.value.value;
-                    }
-
-                    // Keep $t(...) and $tc(...) labels as expressions, so the label is still translated
-                    const label = readContentExpression(context.getSourceCode(), child)?.code ?? quote(textContent ?? '');
-
-                    return {
-                        name: quote(nameAttributeValue ?? routeAttributeFallbackValue),
-                        label,
-                    };
-                });
-
-                const itemPropValue = serializeItems(slotChildrenValues);
-                const indentation = ' '.repeat(node.startTag.loc.start.column);
-
-                // Add items array to mt-tabs component as a property
-                const rangeAfterStartTag = node.startTag?.range[0] + '<mt-tabs'.length;
-                yield fixer.insertTextAfterRange([rangeAfterStartTag, rangeAfterStartTag], ` :items="${itemPropValue}"`);
-
-                // Add a comment before the first child to inform that this is not used anymore
-                yield fixer.insertTextBeforeRange(node.children[0].range, `<!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->`);
-            }
+    const boundIsVertical = findBoundAttribute(node, ...spellings('isVertical'));
+    if (boundIsVertical) {
+        report(node, 'The property "isVertical" was renamed to "vertical".', (fixer) => {
+            return fixer.replaceText(boundIsVertical.key.argument, 'vertical');
         });
     }
 
-    if (isVerticalAttribute) {
-        context.report({
-            node,
-            message: `[${mtComponentName}] The property "isVertical" was renamed to "vertical".`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                yield fixer.replaceText(isVerticalAttribute.key, 'vertical');
-            }
-        });
+    const alignRight = findAttribute(node, ...spellings('alignRight'));
+    if (alignRight) {
+        report(node, 'The property "alignRight" was removed.', (fixer) => fixer.remove(alignRight));
     }
 
-    if (isVerticalAttributeExpression) {
-        context.report({
-            node,
-            message: `[${mtComponentName}] The property "isVertical" was renamed to "vertical".`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                yield fixer.replaceText(isVerticalAttributeExpression.key.argument, 'vertical');
-            }
-        });
-    }
-
-    if (alignRightAttribute) {
-        context.report({
-            node,
-            message: `[${mtComponentName}] The property "alignRight" was removed.`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                yield fixer.remove(alignRightAttribute);
-            }
-        });
-    }
-
-    if (alignRightAttributeExpression) {
-        context.report({
-            node,
-            message: `[${mtComponentName}] The property "alignRight" was removed.`,
-            *fix(fixer) {
-                if (context.options.includes('disableFix')) return;
-
-                yield fixer.remove(alignRightAttributeExpression);
-            }
-        });
+    const boundAlignRight = findBoundAttribute(node, ...spellings('alignRight'));
+    if (boundAlignRight) {
+        report(node, 'The property "alignRight" was removed.', (fixer) => fixer.remove(boundAlignRight));
     }
 }
 
-const mtTabsValidTests = [
-    {
-        name: '"sw-tabs" usage is allowed',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <sw-tabs />
-            </template>`
-    },
-    {
-        name: '"mt-tabs" keeps the "content" slot, which the mt-tabs wrapper renders',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs :items="items">
-                    <template #content="{ active }">
-                        The current active item is {{ active }}
-                    </template>
-                </mt-tabs>
-            </template>`,
-    },
-]
-
-const mtTabsInvalidTests = [
-    {
-        name: '"mt-tabs" wrong "default" slot usage will be replaced with "items" property',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs>
-                    <template #default="{ active }">
-                        <sw-tabs-item name="tab1">Tab 1</sw-tabs-item>
-                        <sw-tabs-item name="tab2">Tab 2</sw-tabs-item>
-                    </template>
-                </mt-tabs>
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs :items="[
-    {
-        'label': 'Tab 1',
-        'name': 'tab1'
-    },
-    {
-        'label': 'Tab 2',
-        'name': 'tab2'
-    }
-]">
-                    <!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->
-<template #default="{ active }">
-                        <sw-tabs-item name="tab1">Tab 1</sw-tabs-item>
-                        <sw-tabs-item name="tab2">Tab 2</sw-tabs-item>
-                    </template>
-                </mt-tabs>
-            </template>`,
-        errors: [{ message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".'}]
-    },
-    {
-        name: '"mt-tabs" wrong "default" slot usage will be replaced with "items" property [disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-tabs>
-                    <template #default="{ active }">
-                        <sw-tabs-item name="tab1">Tab 1</sw-tabs-item>
-                        <sw-tabs-item name="tab2">Tab 2</sw-tabs-item>
-                    </template>
-                </mt-tabs>
-            </template>`,
-        errors: [{ message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".'}]
-    },
-    {
-        name: '"mt-tabs" wrong "default" slot usage will be replaced with "items" property [with $tc snippet]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs>
-                    <template #default="{ active }">
-                        <sw-tabs-item name="tab1">{{ $tc('sw-cms.elements.general.config.tab.one') }}</sw-tabs-item>
-                        <sw-tabs-item name="tab2">{{ $tc('sw-cms.elements.general.config.tab.two') }}</sw-tabs-item>
-                    </template>
-                </mt-tabs>
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs :items="[
-    {
-        'label': $tc('sw-cms.elements.general.config.tab.one'),
-        'name': 'tab1'
-    },
-    {
-        'label': $tc('sw-cms.elements.general.config.tab.two'),
-        'name': 'tab2'
-    }
-]">
-                    <!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->
-<template #default="{ active }">
-                        <sw-tabs-item name="tab1">{{ $tc('sw-cms.elements.general.config.tab.one') }}</sw-tabs-item>
-                        <sw-tabs-item name="tab2">{{ $tc('sw-cms.elements.general.config.tab.two') }}</sw-tabs-item>
-                    </template>
-                </mt-tabs>
-            </template>`,
-        errors: [{ message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".'}]
-    },
-    {
-        name: '"mt-tabs" wrong "default" slot usage will be replaced with "items" property [with $tc snippet, disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-tabs>
-                    <template #default="{ active }">
-                        <sw-tabs-item name="tab1">{{ $tc('sw-cms.elements.general.config.tab.one') }}</sw-tabs-item>
-                        <sw-tabs-item name="tab2">{{ $tc('sw-cms.elements.general.config.tab.two') }}</sw-tabs-item>
-                    </template>
-                </mt-tabs>
-            </template>`,
-        errors: [{ message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".'}]
-    },
-    {
-        name: '"mt-tabs" wrong "default" slot usage will be replaced with "items" property [without direct slot declaration]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs>
-                    <sw-tabs-item name="tab1">Tab 1</sw-tabs-item>
-                    <sw-tabs-item name="tab2">Tab 2</sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs :items="[
-    {
-        'label': 'Tab 1',
-        'name': 'tab1'
-    },
-    {
-        'label': 'Tab 2',
-        'name': 'tab2'
-    }
-]"><!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->
-                    <sw-tabs-item name="tab1">Tab 1</sw-tabs-item>
-                    <sw-tabs-item name="tab2">Tab 2</sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        errors: [{ message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".'}]
-    },
-    {
-        name: '"mt-tabs" property "isVertical" was renamed to "vertical"',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs is-vertical />
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs vertical />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "isVertical" was renamed to "vertical".'}]
-    },
-    {
-        name: '"mt-tabs" property "isVertical" was renamed to "vertical" [disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-tabs is-vertical />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "isVertical" was renamed to "vertical".'}]
-    },
-    {
-        name: '"mt-tabs" property "isVertical" was renamed to "vertical" [expression]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs :is-vertical="true" />
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs :vertical="true" />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "isVertical" was renamed to "vertical".'}]
-    },
-    {
-        name: '"mt-tabs" property "isVertical" was renamed to "vertical" [expression, disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-tabs :is-vertical="true" />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "isVertical" was renamed to "vertical".'}]
-    },
-    {
-        name: '"mt-tabs" property "alignRight" was removed',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs align-right />
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs  />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "alignRight" was removed.'}]
-    },
-    {
-        name: '"mt-tabs" property "alignRight" was removed [disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-tabs align-right />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "alignRight" was removed.'}]
-    },
-    {
-        name: '"mt-tabs" property "alignRight" was removed [expression]',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs :align-right="true" />
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs  />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "alignRight" was removed.'}]
-    },
-    {
-        name: '"mt-tabs" property "alignRight" was removed [expression, disableFix]',
-        filename: 'test.html.twig',
-        options: ['disableFix'],
-        code: `
-            <template>
-                <mt-tabs :align-right="true" />
-            </template>`,
-        errors: [{ message: '[mt-tabs] The property "alignRight" was removed.'}]
-    },
-    {
-        name: '"mt-tabs" handle complex scenario',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs
-                    v-if="productId"
-                    class="sw-product-detail-page__tabs"
-                    position-identifier="sw-product-detail"
-                >
-                    <sw-tabs-item
-                        class="sw-product-detail__tab-general"
-                        route="sw.product.detail.base"
-                        :has-error="swProductDetailBaseError"
-                        :title="$tc('sw-product.detail.tabGeneral')"
-                    >
-                        {{ $tc('sw-product.detail.tabGeneral') }}
-                    </sw-tabs-item>
-
-                    <sw-tabs-item
-                        class="sw-product-detail__tab-specifications"
-                        :route="{ name: 'sw.product.detail.specifications', params: { id: $route.params.id } }"
-                        :title="$tc('sw-product.detail.tabSpecifications')"
-                    >
-                        {{ $tc('sw-product.detail.tabSpecifications') }}
-                    </sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs :items="[
-    {
-        'label': $tc('sw-product.detail.tabGeneral'),
-        'name': 'sw.product.detail.base'
-    },
-    {
-        'label': $tc('sw-product.detail.tabSpecifications'),
-        'name': '{ name: \\'sw.product.detail.specifications\\', params: { id: $route.params.id } }'
-    }
-]"
-                    v-if="productId"
-                    class="sw-product-detail-page__tabs"
-                    position-identifier="sw-product-detail"
-                ><!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->
-                    <sw-tabs-item
-                        class="sw-product-detail__tab-general"
-                        route="sw.product.detail.base"
-                        :has-error="swProductDetailBaseError"
-                        :title="$tc('sw-product.detail.tabGeneral')"
-                    >
-                        {{ $tc('sw-product.detail.tabGeneral') }}
-                    </sw-tabs-item>
-
-                    <sw-tabs-item
-                        class="sw-product-detail__tab-specifications"
-                        :route="{ name: 'sw.product.detail.specifications', params: { id: $route.params.id } }"
-                        :title="$tc('sw-product.detail.tabSpecifications')"
-                    >
-                        {{ $tc('sw-product.detail.tabSpecifications') }}
-                    </sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        errors: [
-            { message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".' },
-        ]
-    },
-    {
-        name: '"mt-tabs" keeps double-quoted snippet labels as expressions in .vue files',
-        filename: 'test.vue',
-        code: `
-            <template>
-                <mt-tabs>
-                    <sw-tabs-item name="tab1">{{ $t("sw-cms.tab.one") }}</sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs :items="[
-    {
-        'label': $t('sw-cms.tab.one'),
-        'name': 'tab1'
-    }
-]"><!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->
-                    <sw-tabs-item name="tab1">{{ $t("sw-cms.tab.one") }}</sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        errors: [
-            { message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".' },
-        ]
-    },
-    {
-        name: '"mt-tabs" escapes double quotes of text labels, so the items attribute stays valid',
-        filename: 'test.html.twig',
-        code: `
-            <template>
-                <mt-tabs>
-                    <sw-tabs-item name="tab1">Tab "A"</sw-tabs-item>
-                    <sw-tabs-item name="tab2">Tab &quot;B&quot;</sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        output: `
-            <template>
-                <mt-tabs :items="[
-    {
-        'label': 'Tab \\x22A\\x22',
-        'name': 'tab1'
-    },
-    {
-        'label': 'Tab \\x22B\\x22',
-        'name': 'tab2'
-    }
-]"><!-- TODO Codemod: This slot is not used anymore. Please use the "items" property instead. -->
-                    <sw-tabs-item name="tab1">Tab "A"</sw-tabs-item>
-                    <sw-tabs-item name="tab2">Tab &quot;B&quot;</sw-tabs-item>
-                </mt-tabs>
-            </template>`,
-        errors: [
-            { message: '[mt-tabs] The default slot usage in mt-tabs was removed and replaced with the property "items".' },
-        ]
-    },
-];
-
-module.exports = {
-    handleMtTabs,
-    mtTabsValidTests,
-    mtTabsInvalidTests,
-};
+module.exports = { handleMtTabs };

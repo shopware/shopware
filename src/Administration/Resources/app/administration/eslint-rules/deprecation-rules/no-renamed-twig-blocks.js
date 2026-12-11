@@ -7,8 +7,15 @@
  * `no-renamed-twig-blocks.data.js`.
  */
 
-const { reportTodo } = require('./upgrade-helpers/todo-comment');
-const { indexByName, forEachBlockOverride, namedEndBlockRange, removalMessage } = require('./upgrade-helpers/twig-block-overrides');
+const { createTodoReporter } = require('./upgrade-helpers/todo-comment');
+const { codemodMeta } = require('./upgrade-helpers/codemod-rule');
+const { locOf } = require('./upgrade-helpers/twig-interpolations');
+const {
+    indexByName,
+    forEachBlockOverride,
+    namedEndBlockRange,
+    removalMessage,
+} = require('./upgrade-helpers/twig-block-overrides');
 const renames = require('./no-renamed-twig-blocks.data');
 const { groups: removals } = require('./no-removed-twig-blocks.data');
 
@@ -23,12 +30,12 @@ const ENTRIES = indexByName(
         message: rename.to
             ? `Block ${rename.from}${rename.shared ? ` of ${rename.component}` : ''} is renamed to ${rename.to}.`
             : removalMessage({
-                name: rename.from,
-                component: rename.component,
-                shared: rename.shared === true,
-                replacement: rename.use ? { use: rename.use, in: rename.in } : { tab: rename.tab, hint: rename.hint },
-                flag: rename.flag,
-            }),
+                  name: rename.from,
+                  component: rename.component,
+                  shared: rename.shared === true,
+                  replacement: rename.use ? { use: rename.use, in: rename.in } : { tab: rename.tab, hint: rename.hint },
+                  flag: rename.flag,
+              }),
     })),
 );
 
@@ -37,54 +44,44 @@ const REMOVED_NAMES = new Set(removals.flatMap((group) => Object.keys(group.bloc
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
-    meta: {
-        type: 'problem',
-        docs: {
-            description: 'Rename overrides of Twig blocks that Shopware 6.8 renames',
-            category: 'Shopware 6.8 Migration',
-            recommended: false,
-        },
-        fixable: 'code',
-        schema: [],
-    },
+    meta: codemodMeta('Rename overrides of Twig blocks that Shopware 6.8 renames'),
     create(context) {
-        const seen = new Set();
+        const todo = createTodoReporter(context, ID);
 
         return {
             Program() {
-                forEachBlockOverride(context, ENTRIES, (block, entry, file) => {
-                    if (!entry.to) {
-                        reportTodo(context, { id: ID, message: entry.message, range: block.range, scope: 'template', seen });
+                forEachBlockOverride(
+                    context,
+                    ENTRIES,
+                    (block, entry, file) => {
+                        if (!entry.to) {
+                            todo(block, entry.message, 'template');
 
-                        return;
-                    }
+                            return;
+                        }
 
-                    if (file.names.has(entry.to)) {
-                        reportTodo(context, {
-                            id: ID,
-                            message: `${entry.message.slice(0, -1)}, which this template overrides already. Merge both overrides.`,
-                            range: block.range,
-                            scope: 'template',
-                            seen,
+                        if (file.names.has(entry.to)) {
+                            const message = `${entry.message.slice(0, -1)}, which this template overrides already. Merge both overrides.`;
+
+                            todo(block, message, 'template');
+
+                            return;
+                        }
+
+                        const endName = namedEndBlockRange(file.text, block.range[1], file.comments);
+                        const repeatsName = endName && file.text.slice(...endName) === entry.from;
+
+                        context.report({
+                            loc: locOf(context.sourceCode, block),
+                            message: entry.message,
+                            fix: (fixer) => [
+                                fixer.replaceTextRange(block.nameRange, entry.to),
+                                ...(repeatsName ? [fixer.replaceTextRange(endName, entry.to)] : []),
+                            ],
                         });
-
-                        return;
-                    }
-
-                    const endName = namedEndBlockRange(file.text, block.range[1], file.comments);
-
-                    context.report({
-                        loc: {
-                            start: context.sourceCode.getLocFromIndex(block.range[0]),
-                            end: context.sourceCode.getLocFromIndex(block.range[1]),
-                        },
-                        message: entry.message,
-                        fix: (fixer) => [
-                            fixer.replaceTextRange(block.nameRange, entry.to),
-                            ...(endName && file.text.slice(...endName) === entry.from ? [fixer.replaceTextRange(endName, entry.to)] : []),
-                        ],
-                    });
-                }, { reportSharedName: (name) => !REMOVED_NAMES.has(name) });
+                    },
+                    { reportSharedName: (name) => !REMOVED_NAMES.has(name) },
+                );
             },
         };
     },

@@ -10,7 +10,7 @@ import path from 'path';
 import { upgradeExtensions } from '../upgrade';
 import { CodemodSelectionError } from '../upgrade-codemods';
 import { cleanupTempProject, writeFile, writePluginsConfig } from '../test-helpers';
-import { PLUGIN, SOURCE, commitAll, createUpgradeProject, readSource } from './fixtures';
+import { PLUGIN, SOURCE, bundle, codemodReport, commitAll, createUpgradeProject, readSource } from './fixtures';
 
 jest.setTimeout(120_000);
 
@@ -31,14 +31,14 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
 
         const result = await upgradeExtensions({ projectRoot, administrationRoot });
         const [extension] = result.extensions;
-        const report = (id: string) => extension.codemods.find((candidate) => candidate.codemod.id === id);
+        const report = (id: string) => codemodReport(extension, id);
 
         expect(result.target).toBe('6.8');
         expect(result.exitCode).toBe(0);
         expect(report('mt-components')).toMatchObject({ changes: 1, files: 1 });
         expect(report('tc-translation')).toMatchObject({ changes: 1, files: 1 });
         expect(report('vite-8-glob')).toMatchObject({ changes: 1, files: 1 });
-        expect(report('vite-8-glob')?.manual).toEqual([
+        expect(report('vite-8-glob').manual).toEqual([
             expect.objectContaining({ file: 'src/Resources/app/administration/src/main.js', line: 2 }),
         ]);
         expect(report('sfc-migration')).toMatchObject({ enabled: false, changes: 1 });
@@ -79,7 +79,7 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
             "import.meta.glob(['./page/**/*.js', '!./page/**/*.spec.js'], { eager: true })",
         );
         expect(readSource(projectRoot, 'main.js')).toContain("import.meta.glob('./**/@(index|main).js')");
-        expect(result.extensions[0].codemods.find((report) => report.codemod.id === 'vite-8-glob')?.manual).toHaveLength(1);
+        expect(codemodReport(result.extensions[0], 'vite-8-glob').manual).toHaveLength(1);
         expect(fs.existsSync(path.join(projectRoot, SOURCE, 'component/acme-card/acme-card.vue'))).toBe(false);
     });
 
@@ -117,16 +117,8 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
             '{}',
         ]);
         writePluginsConfig(projectRoot, [
-            {
-                technicalName: 'AcmeUpgrade',
-                basePath: `${PLUGIN}/src`,
-                administrationPath: 'Resources/app/administration/src',
-            },
-            {
-                technicalName: 'AcmeSnippets',
-                basePath: `${PLUGIN}/src/Snippets`,
-                administrationPath: 'Resources/app/administration/src',
-            },
+            bundle('AcmeUpgrade', `${PLUGIN}/src`),
+            bundle('AcmeSnippets', `${PLUGIN}/src/Snippets`),
         ]);
 
         const result = await upgradeExtensions({ projectRoot, administrationRoot });
@@ -134,9 +126,7 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
 
         expect(result.exitCode).toBe(0);
         expect(extension.errors).toEqual([]);
-        expect(extension.codemods.find((report) => report.codemod.id === 'tc-translation')).toMatchObject({
-            changes: 1,
-        });
+        expect(codemodReport(extension, 'tc-translation')).toMatchObject({ changes: 1 });
     });
 
     it('leaves a codemod out for the extension that provides what it marks', async () => {
@@ -161,16 +151,8 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
             override,
         );
         writePluginsConfig(projectRoot, [
-            {
-                technicalName: 'AcmeUpgrade',
-                basePath: `${PLUGIN}/src`,
-                administrationPath: 'Resources/app/administration/src',
-            },
-            {
-                technicalName: 'SwagAgenticCommerce',
-                basePath: `${agenticPlugin}/src`,
-                administrationPath: 'Resources/app/administration/src',
-            },
+            bundle('AcmeUpgrade', `${PLUGIN}/src`),
+            bundle('SwagAgenticCommerce', `${agenticPlugin}/src`),
         ]);
 
         const result = await upgradeExtensions({ projectRoot, administrationRoot });

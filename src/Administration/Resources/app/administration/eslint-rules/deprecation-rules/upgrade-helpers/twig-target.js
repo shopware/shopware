@@ -15,19 +15,15 @@
 
 const fs = require('fs');
 const path = require('path');
-const { isTwigFile } = require('./todo-comment');
-const { fileTargets } = require('./override-target');
+const { physicalFilename, isTwigFile } = require('./todo-comment');
+const { CORE_COMPONENT_NAME, fileTargets } = require('./override-target');
 
-const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const CALL = /Component\s*\.\s*(override|extend)\(\s*(['"`])([\w-]+)\2\s*(?:,\s*(['"`])([\w-]+)\4)?/g;
 const REGISTER = /Component\s*\.\s*register\(\s*(['"`])([\w-]+)\1/g;
 const REGISTER_CALL = /Component\s*\.\s*register\(/;
 const SCRIPT = /\.(?:[cm]?js|[cm]?ts)$/;
 const SPEC = /\.spec\.[cm]?[jt]s$/;
-
-function physicalFilename(context) {
-    return context.physicalFilename ?? context.filename ?? '';
-}
+const targetsCache = new WeakMap();
 
 /**
  * The scripts in a folder as `{ file, source }`, specs excluded, sorted by name.
@@ -115,14 +111,19 @@ function twigTargets(context) {
 
 /**
  * The core components whose template the linted file overrides: for `.html.twig` files from the scripts next to it,
- * for `.vue` files from their own script.
+ * for `.vue` files from their own script. Read once per parsed file, because it reads the folder.
  */
 function targetsOfTemplate(context) {
-    return isTwigFile(context) ? twigTargets(context) : fileTargets(context);
+    const ast = context.sourceCode.ast;
+
+    if (!targetsCache.has(ast)) {
+        targetsCache.set(ast, isTwigFile(context) ? twigTargets(context) : fileTargets(context));
+    }
+
+    return targetsCache.get(ast);
 }
 
 module.exports = {
-    physicalFilename,
     readScripts,
     overrideTargets,
     registersComponent,

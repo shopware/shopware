@@ -505,7 +505,7 @@ class ProductListingLoaderTest extends TestCase
 
             return $this->createIdSearchResult($criteria, array_fill_keys($availableIds, []));
         };
-        $search = fn (Criteria $criteria): EntitySearchResult => $this->createProductSearchResult($criteria, array_values(array_filter($criteria->getIds(), 'is_string')));
+        $search = fn (Criteria $criteria): EntitySearchResult => $this->createProductSearchResult($criteria, array_values(array_filter($criteria->getIds(), is_string(...))));
 
         $criteria ??= new Criteria();
         foreach ($postFilters as $postFilter) {

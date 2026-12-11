@@ -153,7 +153,7 @@ SQL;
             }
 
             $newsletterIds = array_keys(json_decode((string) $customer['newsletter_sales_channel_ids'], true, 512, \JSON_THROW_ON_ERROR));
-            $newsletterIds = array_map('\strval', $newsletterIds);
+            $newsletterIds = array_map(\strval(...), $newsletterIds);
 
             $parameters[] = [
                 'newsletter_ids' => $newsletterIds,

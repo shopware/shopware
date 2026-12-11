@@ -93,9 +93,7 @@ class PresignedUploadPreparePayloadTest extends TestCase
             fileName: 'test',
             extension: 'jpg',
             mimeType: 'image/jpeg',
-            mediaFolderId: null,
             private: false,
-            mediaId: null,
         );
 
         $violations = $this->validator->validate($payload);

@@ -310,7 +310,7 @@ class DoubleOptInServiceTest extends TestCase
         $customer = $this->createCustomerEntity('testhash', false, $languageId);
         $customer->setDoubleOptInEmailSentDate(new \DateTimeImmutable('-2 days'));
         // Pass domainId: null so the domainId path is not taken
-        $context = Generator::generateSalesChannelContext(domainId: null, salesChannel: $salesChannel);
+        $context = Generator::generateSalesChannelContext(salesChannel: $salesChannel);
 
         $dispatched = null;
         $this->eventDispatcher->addListener(
@@ -340,7 +340,7 @@ class DoubleOptInServiceTest extends TestCase
         // Customer language and context domainId both do not match any domain in the collection
         $customer = $this->createCustomerEntity('testhash', false, Uuid::randomHex());
         $customer->setDoubleOptInEmailSentDate(new \DateTimeImmutable('-2 days'));
-        $context = Generator::generateSalesChannelContext(domainId: null, salesChannel: $salesChannel);
+        $context = Generator::generateSalesChannelContext(salesChannel: $salesChannel);
 
         $repoDomain = new SalesChannelDomainEntity();
         $repoDomain->setId(Uuid::randomHex());

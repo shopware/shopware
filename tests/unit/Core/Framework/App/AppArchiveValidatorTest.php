@@ -59,6 +59,22 @@ class AppArchiveValidatorTest extends TestCase
         $validator->validate($archive, 'TestApp');
     }
 
+    public function testExceptionIsThrownWhenAnEntryOfTheArchiveCannotBeRead(): void
+    {
+        $archive = new class extends \ZipArchive {
+            public function statIndex(int $index, int $flags = 0): array|false
+            {
+                return false;
+            }
+        };
+        $archive->open(__DIR__ . '/_fixtures/FileTraversal.zip', \ZipArchive::RDONLY);
+        static::assertGreaterThan(0, $archive->numFiles);
+
+        $this->expectExceptionObject(AppArchiveValidationFailure::appEmpty());
+
+        (new AppArchiveValidator())->validate($archive);
+    }
+
     public function testExceptionIsThrownOnDirectoryTraversal(): void
     {
         $archive = $this->openArchive('FileTraversal.zip');

@@ -412,6 +412,14 @@ Fix CMS text elements that still contain double-encoded entities, because they a
 
 After a customer logs out, the storefront session now holds the context token that `\Shopware\Core\Checkout\Customer\SalesChannel\LogoutRoute` created and returned in its response body, instead of a separately generated one. Both are fresh anonymous tokens, so no action is required unless an extension relied on the session token differing from the one the logout response returned.
 
+## Input field names in `config.xml` are unique across tabs
+
+`config.xsd` rejects a `config.xml` whose `<input-field>` names repeated across cards inside `<tab>` elements, or between a card inside a tab and one outside.
+Before, only cards directly under `<config>` were checked.
+Installing, updating or uninstalling a plugin or app with such a duplicate fails with an XML parsing error, and so does loading its configuration page in the Administration.
+
+Give each input field a unique name across all cards and tabs of your `config.xml`.
+
 # API
 
 ## Product export validation returns HTTP 422 for invalid exports

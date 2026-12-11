@@ -62,6 +62,11 @@ export const EXPECTED_PACKAGE_JSON_FILES: readonly PackageInfo[] = [
         name: 'Administration Twig Vue Plugin',
     },
     {
+        path: './src/Core/DevOps/Spec/package.json',
+        name: 'Spec Tooling',
+        hasCustomAuditScript: true,
+    },
+    {
         path: './src/Storefront/Resources/app/administration/package.json',
         name: 'Storefront Administration',
     },

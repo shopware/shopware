@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Api;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
@@ -188,6 +189,9 @@ class LayoutMutationControllerTest extends TestCase
     }
 
     #[TestDox('inserts a core preset subtree at the root in a single mutation with server-minted ids')]
+    #[Group('spec:ES-PRESETS-003')]
+    #[Group('spec:ES-PRESETS-005')]
+    #[Group('spec:ES-PRESETS-016')]
     public function testInsertPreset(): void
     {
         $body = $this->mutate('insert-preset', [
@@ -204,6 +208,16 @@ class LayoutMutationControllerTest extends TestCase
         static::assertSame('Sw:Media:Image', $container['slots']['content'][0]['component']);
         static::assertSame('Sw:Content:Text', $container['slots']['content'][1]['component']);
 
+        // the inserted elements are ordinary elements with their own ids and no reference back to the preset,
+        // so later changes to the preset cannot reach this layout
+        $inserted = [$container, ...$container['slots']['content']];
+        static::assertCount(4, array_unique(array_column([$body['layout'][0], ...$inserted], 'id')));
+        // the preset is identified by its id and by its slug, which its snippet keys and illustration also use;
+        // neither may appear anywhere in the inserted elements, under any key or at any depth
+        $insertedJson = json_encode($container, \JSON_THROW_ON_ERROR);
+        static::assertStringNotContainsString('MediaAndText', $insertedJson);
+        static::assertStringNotContainsString('media-and-text', $insertedJson);
+
         // the inserted elements are fill-applied their type default binding, exactly like a manual insert, so the
         // image carries the core media wiring even though the preset spec authors no data requirements
         $image = $container['slots']['content'][0];
@@ -216,6 +230,7 @@ class LayoutMutationControllerTest extends TestCase
     }
 
     #[TestDox('rejects an unknown preset id with a 404')]
+    #[Group('spec:ES-PRESETS-015')]
     public function testInsertPresetRejectsUnknownPreset(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-preset', [
@@ -291,6 +306,7 @@ class LayoutMutationControllerTest extends TestCase
     }
 
     #[TestDox('inserts a core preset subtree into a container slot')]
+    #[Group('spec:ES-PRESETS-004')]
     public function testInsertPresetIntoContainerSlot(): void
     {
         $body = $this->mutate('insert-preset', [

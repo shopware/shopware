@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Preset\Loader;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -21,6 +22,7 @@ use Shopware\Core\Framework\Log\Package;
 class ContentSystemLayoutPresetAppLoaderTest extends TestCase
 {
     #[TestDox('returns the app presets when they reference core presets, installed app presets and their own presets')]
+    #[Group('spec:ES-PRESETS-011')]
     public function testReturnsPresetsWithResolvableReferences(): void
     {
         $presets = [
@@ -38,6 +40,7 @@ class ContentSystemLayoutPresetAppLoaderTest extends TestCase
     }
 
     #[TestDox('rejects an unknown reference, such as a typo in a core preset id')]
+    #[Group('spec:ES-PRESETS-012')]
     public function testRejectsUnknownReference(): void
     {
         $loader = $this->loader(
@@ -55,6 +58,7 @@ class ContentSystemLayoutPresetAppLoaderTest extends TestCase
     }
 
     #[TestDox('rejects two app presets that reference each other')]
+    #[Group('spec:ES-PRESETS-013')]
     public function testRejectsCircularReference(): void
     {
         $loader = $this->loader([

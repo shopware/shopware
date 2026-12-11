@@ -63,6 +63,7 @@ Prefer the existing Shopware extension point over a new abstraction.
 
 - Use the exact current Unix timestamp for new migration class names, file names, and `getCreationTimestamp()` values. Do not use placeholder or rounded timestamps.
 - Do not add tests for empty/no-op `updateDestructive()` implementations; cover meaningful migration behavior in `update()` or destructive migrations that actually change state.
+- Use the existing migration helpers listed in `coding-guidelines/core/database-migations.md` (`TableHelper`, `addColumn()`, `executeDdlStatement()`, the `drop*IfExists()` methods, `addAdditionalPrivileges()`, `createMail()`) instead of hand-written existence checks.
 
 ## Detailed Guidelines
 

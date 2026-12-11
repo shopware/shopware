@@ -622,6 +622,14 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### Nexus entry points on the product, order, newsletter recipient and promotion lists
+
+When the Nexus service is active, the lists of products, orders, newsletter recipients and promotions show entry points that open a Nexus wizard in a modal.
+They show only for roles that may use the Nexus app, through *All apps* or the app itself, and have the privilege of the list, for example `product.editor`.
+The Nexus app renders each wizard under its own location, for example `nexus-wizard-low-stock-alert`, or `nexus-wizard-marketing-sync-promotion` when the entry point is on several lists.
+The product list publishes the ids of the selected products as the data set `sw-nexus-selection__ids`.
+The newsletter recipient list gains the block `sw_newsletter_recipient_list_smart_bar_actions`.
+A plugin that fills the `smart-bar-actions` slot of `sw-newsletter-recipient-list` through another block must move its content into this block.
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

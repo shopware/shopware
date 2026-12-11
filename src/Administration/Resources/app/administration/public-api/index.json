@@ -8738,6 +8738,8 @@
                 "sw_newsletter_recipient_list_sidebar_filter_status_opt_in",
                 "sw_newsletter_recipient_list_sidebar_filter_status_opt_out",
                 "sw_newsletter_recipient_list_sidebar_refresh",
+                "sw_newsletter_recipient_list_smart_bar_actions",
+                "sw_newsletter_recipient_list_smart_bar_actions_nexus_marketing_sync",
                 "sw_newsletter_recipient_list_smart_bar_header",
                 "sw_newsletter_recipient_list_smart_bar_header_amount",
                 "sw_newsletter_recipient_list_smart_bar_header_title",
@@ -8759,6 +8761,22 @@
                 "sw_newsletter_recipientlist_list_grid_updated_at",
                 "sw_newsletter_recipientlist_list_smart_bar_header_title_text"
             ]
+        },
+        "sw-nexus-entry-point": {
+            "file": "module/sw-nexus/component/sw-nexus-entry-point",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_nexus_entry_point",
+                "sw_nexus_entry_point_button",
+                "sw_nexus_entry_point_context_menu_item"
+            ]
+        },
+        "sw-nexus-selection": {
+            "file": "module/sw-nexus/component/sw-nexus-selection",
+            "visibility": "private",
+            "extends": null,
+            "blocks": []
         },
         "sw-not-found": {
             "file": "app/component/structure/sw-not-found",
@@ -9756,6 +9774,7 @@
                 "sw_order_list_sidebar_refresh",
                 "sw_order_list_smart_bar_actions",
                 "sw_order_list_smart_bar_actions_add",
+                "sw_order_list_smart_bar_actions_nexus_order_sync",
                 "sw_order_list_smart_bar_actions_slot",
                 "sw_order_list_smart_bar_header",
                 "sw_order_list_smart_bar_header_amount",
@@ -10804,6 +10823,9 @@
                 "sw_product_list_smart_bar_actions_add_download",
                 "sw_product_list_smart_bar_actions_add_download_button",
                 "sw_product_list_smart_bar_actions_add_download_context_menu_item_downloadable_product",
+                "sw_product_list_smart_bar_actions_add_download_nexus_low_stock_alert",
+                "sw_product_list_smart_bar_actions_add_download_nexus_pim_sync",
+                "sw_product_list_smart_bar_actions_nexus_selection",
                 "sw_product_list_smart_bar_header",
                 "sw_product_list_smart_bar_header_amount",
                 "sw_product_list_smart_bar_header_title",
@@ -11845,6 +11867,7 @@
                 "sw_promotion_v2_list_sidebar_refresh",
                 "sw_promotion_v2_list_smart_bar_actions",
                 "sw_promotion_v2_list_smart_bar_actions_add",
+                "sw_promotion_v2_list_smart_bar_actions_nexus_marketing_sync",
                 "sw_promotion_v2_list_smart_bar_header",
                 "sw_promotion_v2_list_smart_bar_header_amount",
                 "sw_promotion_v2_list_smart_bar_header_title",
@@ -18244,6 +18267,12 @@
                 "src/module/sw-newsletter-recipient/snippet/en.json"
             ]
         },
+        "sw-nexus": {
+            "file": "module/sw-nexus/snippet",
+            "sources": [
+                "src/module/sw-nexus/snippet/en.json"
+            ]
+        },
         "sw-oauth-authorize": {
             "file": "module/sw-oauth-authorize/snippet",
             "sources": [
@@ -21899,6 +21928,9 @@
         ],
         "sw-newsletter-recipient-detail__newsletterRecipient": [
             "sw-newsletter-recipient-detail"
+        ],
+        "sw-nexus-selection__ids": [
+            "sw-nexus-selection"
         ],
         "sw-order-detail-base__order": [
             "sw-order-detail"
@@ -33993,6 +34025,24 @@
         ],
         "sw-newsletter-recipient.list.zipCode": [
             "sw-newsletter-recipient"
+        ],
+        "sw-nexus.entryPoint.lowStockAlert.label": [
+            "sw-nexus"
+        ],
+        "sw-nexus.entryPoint.marketingSync.label": [
+            "sw-nexus"
+        ],
+        "sw-nexus.entryPoint.orderSync.description": [
+            "sw-nexus"
+        ],
+        "sw-nexus.entryPoint.orderSync.label": [
+            "sw-nexus"
+        ],
+        "sw-nexus.entryPoint.pimSync.description": [
+            "sw-nexus"
+        ],
+        "sw-nexus.entryPoint.pimSync.label": [
+            "sw-nexus"
         ],
         "sw-not-found.description": [
             "app"

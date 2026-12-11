@@ -1,0 +1,31 @@
+{% block sw_nexus_entry_point %}
+<template v-if="isVisible">
+    {% block sw_nexus_entry_point_context_menu_item %}
+    <sw-context-menu-item
+        v-if="variant === 'context-menu-item'"
+        v-tooltip="tooltip"
+        class="sw-nexus-entry-point"
+        :class="`sw-nexus-entry-point--${entryPoint}`"
+        :data-analytics-id="analyticsId"
+        @click="openWizard"
+    >
+        {{ $t(config.label) }}
+    </sw-context-menu-item>
+    {% endblock %}
+
+    {% block sw_nexus_entry_point_button %}
+    <mt-button
+        v-else
+        v-tooltip="tooltip"
+        class="sw-nexus-entry-point"
+        :class="`sw-nexus-entry-point--${entryPoint}`"
+        :data-analytics-id="analyticsId"
+        variant="secondary"
+        size="default"
+        @click="openWizard"
+    >
+        {{ $t(config.label) }}
+    </mt-button>
+    {% endblock %}
+</template>
+{% endblock %}

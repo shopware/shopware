@@ -1,3 +1,10 @@
+// The legacy skin gives every `.badge` a horizontal margin. Spacing is up to where the badge is used.
+.badge.sw-badge {
+    --bs-badge-padding-x: var(--spacer-sm);
+
+    margin: 0;
+}
+
 .badge.sw-badge.is--dot {
     --sw-badge-dot-size: 0.625rem;
     --bs-badge-padding-x: 0;

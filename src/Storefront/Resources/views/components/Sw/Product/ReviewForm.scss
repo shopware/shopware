@@ -2,28 +2,24 @@
     display: block;
 }
 
-.sw-product-review-form__login-description {
-    margin-bottom: var(--spacer-md);
+.sw-product-review-form__trigger {
+    display: block;
+    width: 100%;
 }
 
-.sw-product-review-form__teaser-text {
-    margin-bottom: var(--spacer-md);
+.sw-product-review-form__success {
+    margin: var(--spacer-md) 0 0;
 }
 
-.sw-product-review-form__footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--spacer-sm);
-    margin-top: var(--spacer-md);
+// Moved above the review list by the component, when one is placed.
+.sw-product-review-form__success.is--above-reviews {
+    margin: 0 0 var(--spacer-md);
 }
 
 .sw-product-review-form__required {
-    margin: 0;
+    margin: var(--spacer-md) 0 0;
 }
 
-.sw-product-review-form__actions {
-    display: flex;
-    gap: var(--spacer-sm);
+.sw-product-review-form__modal .sw-modal__footer {
+    background-color: var(--bs-gray-100);
 }

@@ -5,10 +5,20 @@
 {% props
     review,
     maxPoints = 5,
+    isOwn = false,
 %}
 
+{% set reviewCVA = cva({
+    base: 'sw-product-reviews__item',
+    variants: {
+        isOwn: {
+            true: 'is--own',
+        },
+    },
+}) %}
+
 {% set attributeDefaults = {
-    class: 'sw-product-reviews__item',
+    class: reviewCVA.apply({ isOwn }),
 } %}
 
 <article {{ attributes.defaults(attributeDefaults) }}>
@@ -22,6 +32,27 @@
                     altText="{{ 'detail.reviewRatingAltText'|trans({ '%points%': review.points, '%maxPoints%': maxPoints }) }}"
                 />
             </div>
+
+            {% if isOwn %}
+                <twig:Sw:Badge
+                    class="sw-product-reviews__item-badge"
+                    variant="info"
+                    :subtle="true"
+                    :pill="true"
+                    text="{{ 'detail.reviewOwnBadge'|trans }}"
+                />
+
+                {# A saved review is held for moderation; only its author gets to see it in the meantime. #}
+                {% if not review.status %}
+                    <twig:Sw:Badge
+                        class="sw-product-reviews__item-badge"
+                        variant="warning"
+                        :subtle="true"
+                        :pill="true"
+                        text="{{ 'detail.reviewPendingBadge'|trans }}"
+                    />
+                {% endif %}
+            {% endif %}
 
             <time class="sw-product-reviews__item-date small" datetime="{{ review.createdAt|date('c') }}">
                 {{ review.createdAt|format_date('long') }}

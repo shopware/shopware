@@ -20,8 +20,9 @@
         <div class="sw-product-reviews__summary-rating">
             {% if totalReviewCount > 0 %}
                 {# Redundant for screen readers — the alt text is already inside Sw:Rating:Stars. #}
-                <p class="sw-product-reviews__summary-rating-value" aria-hidden="true">
-                    {{ avgRating }}
+                {# The custom property feeds the CSS count-up animation, which needs the rating as an integer. #}
+                <p class="sw-product-reviews__summary-rating-value" aria-hidden="true" style="--sw-review-rating-target: {{ (avgRating * 100)|round }};">
+                    <span class="sw-product-reviews__summary-rating-text">{{ avgRating }}</span>
                 </p>
             {% endif %}
 

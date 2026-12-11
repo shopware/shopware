@@ -116,7 +116,7 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
             ]));
         }
 
-        return array_values(array_unique(array_filter($productIds, '\is_string')));
+        return array_values(array_unique(array_filter($productIds, \is_string(...))));
     }
 
     public function getName(): string
@@ -296,7 +296,7 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
         }
 
         return array_values(array_filter(
-            array_map('trim', explode("\n", $concat)),
+            array_map(trim(...), explode("\n", $concat)),
             static fn (string $name): bool => $name !== ''
         ));
     }
@@ -586,7 +586,7 @@ SQL,
      */
     private function getFamilyIds(EntityWrittenContainerEvent $event, array $productIds): array
     {
-        $productIds = array_values(array_unique(array_filter($productIds, '\is_string')));
+        $productIds = array_values(array_unique(array_filter($productIds, \is_string(...))));
         if ($productIds === []) {
             return [];
         }
@@ -596,7 +596,7 @@ SQL,
             ['ids' => Uuid::fromHexToBytesList($productIds), 'versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY]
         );
-        $variantIds = array_values(array_filter($variantIds, '\is_string'));
+        $variantIds = array_values(array_filter($variantIds, \is_string(...)));
 
         $familyIds = array_values(array_unique([...$productIds, ...$variantIds]));
         if (\count($familyIds) >= ProductIndexer::UPDATE_IDS_CHUNK_SIZE) {
@@ -613,7 +613,7 @@ SQL,
      */
     private function getWrittenVariantIds(EntityWrittenContainerEvent $event, array $parentIds): array
     {
-        $writtenIds = array_values(array_diff(array_filter($event->getPrimaryKeys(ProductDefinition::ENTITY_NAME), '\is_string'), $parentIds));
+        $writtenIds = array_values(array_diff(array_filter($event->getPrimaryKeys(ProductDefinition::ENTITY_NAME), \is_string(...)), $parentIds));
         if ($writtenIds === []) {
             return [];
         }
@@ -628,7 +628,7 @@ SQL,
             ['ids' => ArrayParameterType::BINARY, 'parentIds' => ArrayParameterType::BINARY]
         );
 
-        return array_values(array_filter($variantIds, '\is_string'));
+        return array_values(array_filter($variantIds, \is_string(...)));
     }
 
     /**

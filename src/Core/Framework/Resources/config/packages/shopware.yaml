@@ -5,6 +5,7 @@ parameters:
     APP_URL: "%env(string:APP_URL)%"
     env(REDIS_PREFIX): ''
     env(SHOPWARE_DISABLE_UPDATE_CHECK): ''
+    env(SHOPWARE_DAL_INDEXING_BATCH_SIZE): '500'
 
 shopware:
     http_cache:
@@ -504,7 +505,7 @@ shopware:
 
     dal:
         batch_size: 125
-        indexing_batch_size: 500
+        indexing_batch_size: '%env(int:SHOPWARE_DAL_INDEXING_BATCH_SIZE)%'
         max_rule_prices: 100
         versioning:
             expire_days: 30

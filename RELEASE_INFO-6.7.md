@@ -238,13 +238,16 @@ The PHP class is deprecated and will be removed in 6.8.
 
 Product and category indexing after DAL writes, including product indexing after category moves, now uses up to 500 IDs per message instead of 50 by default.
 Full DAL reindexing uses the same default for indexers without an explicit iteration limit.
-Configure a positive `shopware.dal.indexing_batch_size` in `config/packages/shopware.yaml`, for example to restore the previous limit:
+Set `SHOPWARE_DAL_INDEXING_BATCH_SIZE` to a positive integer, for example to restore the previous limit:
 
-```yaml
-shopware:
-    dal:
-        indexing_batch_size: 50
+```dotenv
+SHOPWARE_DAL_INDEXING_BATCH_SIZE=50
 ```
+
+The environment variable defaults to 500 and supplies the default for `shopware.dal.indexing_batch_size`.
+During MySQL and MariaDB connection setup, the session's `eq_range_index_dive_limit` is raised to at least the environment variable's value plus one, capped at 4294967295.
+An existing value of zero (unlimited) or a higher threshold is preserved.
+Use the environment variable to keep batching and session tuning aligned; overriding `shopware.dal.indexing_batch_size` directly does not change the connection setting.
 
 The setting applies to synchronous and queued DAL indexing.
 Larger messages can require more memory and make individual synchronous writes take longer.

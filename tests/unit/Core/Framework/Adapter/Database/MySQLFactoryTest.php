@@ -9,12 +9,16 @@ use Doctrine\DBAL\Driver\Middleware;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
 use Pdo\Mysql;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Database\MySQLFactory;
 use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * @internal
@@ -24,6 +28,46 @@ use Shopware\Core\Test\Annotation\DisabledFeatures;
 class MySQLFactoryTest extends TestCase
 {
     use EnvTestBehaviour;
+
+    #[DataProvider('configuredIndexingBatchSizes')]
+    public function testIndexingBatchSizeEnvironmentVariableSuppliesTheDalDefault(?string $value, int $expected): void
+    {
+        $this->setEnvVars(['SHOPWARE_DAL_INDEXING_BATCH_SIZE' => $value]);
+        $yaml = Yaml::parseFile(__DIR__ . '/../../../../../../src/Core/Framework/Resources/config/packages/shopware.yaml', Yaml::PARSE_CONSTANT);
+        $container = new ContainerBuilder();
+        $container->getParameterBag()->add($yaml['parameters']);
+
+        static::assertSame($expected, $container->resolveEnvPlaceholders($yaml['shopware']['dal']['indexing_batch_size'], true));
+    }
+
+    /**
+     * @return iterable<string, array{?string, int}>
+     */
+    public static function configuredIndexingBatchSizes(): iterable
+    {
+        yield 'default' => [null, 500];
+        yield 'override' => ['700', 700];
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidIndexingBatchSizes(): iterable
+    {
+        yield 'zero is not a batch size' => ['0'];
+        yield 'negative batch size' => ['-1'];
+        yield 'non-integer batch size' => ['1.5'];
+        yield 'non-numeric batch size' => ['invalid'];
+    }
+
+    #[DataProvider('invalidIndexingBatchSizes')]
+    public function testInvalidIndexingBatchSizeIsRejectedBeforeConnecting(string $batchSize): void
+    {
+        $this->setEnvVars(['SHOPWARE_DAL_INDEXING_BATCH_SIZE' => $batchSize]);
+        $this->expectExceptionObject(FrameworkException::invalidArgumentException('SHOPWARE_DAL_INDEXING_BATCH_SIZE must be a positive integer.'));
+
+        MySQLFactory::create();
+    }
 
     public function testMultiStatementsAreDisabledForApplicationConnections(): void
     {

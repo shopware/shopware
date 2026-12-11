@@ -9,8 +9,10 @@ use Doctrine\DBAL\Driver\Middleware;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Pdo\Mysql;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Config\Util\XmlUtils;
 
@@ -101,10 +103,17 @@ class MySQLFactory
             \PDO::ATTR_TIMEOUT => 5,
         ] + ($dsnParameters['driverOptions'] ?? []);
 
-        $parameters['driverOptions'][Mysql::ATTR_INIT_COMMAND] = 'SET
+        $indexingBatchSize = filter_var(EnvironmentHelper::getVariable('SHOPWARE_DAL_INDEXING_BATCH_SIZE', ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($indexingBatchSize === false) {
+            throw FrameworkException::invalidArgumentException('SHOPWARE_DAL_INDEXING_BATCH_SIZE must be a positive integer.');
+        }
+
+        $parameters['driverOptions'][Mysql::ATTR_INIT_COMMAND] = \sprintf('SET
             @@session.time_zone = \'+00:00\',
             @@session.group_concat_max_len = CAST(IF(@@group_concat_max_len > 320000, @@group_concat_max_len, 320000) AS UNSIGNED),
-            @@session.sql_mode = (SELECT REPLACE(@@sql_mode, \'ONLY_FULL_GROUP_BY\', \'\'))';
+            @@session.sql_mode = (SELECT REPLACE(@@sql_mode, \'ONLY_FULL_GROUP_BY\', \'\')),
+            @@session.eq_range_index_dive_limit = CAST(IF(@@session.eq_range_index_dive_limit = 0, 0,
+                GREATEST(@@session.eq_range_index_dive_limit, LEAST(4294967295, %d + 1))) AS UNSIGNED)', $indexingBatchSize);
 
         if ($sslCa = EnvironmentHelper::getVariable('DATABASE_SSL_CA')) {
             $parameters['driverOptions'][Mysql::ATTR_SSL_CA] = $sslCa;

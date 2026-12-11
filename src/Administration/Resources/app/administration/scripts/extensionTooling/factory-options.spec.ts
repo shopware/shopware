@@ -104,6 +104,13 @@ describe('extension-tooling eslint factory host options', () => {
                 'sw-deprecation-rules/no-sw-loader-usage',
             ),
         ).toBe('error');
+        expect(
+            ruleSeverity(
+                blocks,
+                'shopware/admin-extension/template-deprecations',
+                'sw-deprecation-rules/no-sw-radio-field-usage',
+            ),
+        ).toBe('error');
         expect(ruleSeverity(blocks, 'shopware/admin-extension/i18n-deprecations', 'sw-core-rules/no-tc-translation')).toBe(
             'error',
         );

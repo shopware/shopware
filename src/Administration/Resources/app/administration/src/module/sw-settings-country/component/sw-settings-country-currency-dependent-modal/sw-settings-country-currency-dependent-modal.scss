@@ -35,16 +35,6 @@
             border-bottom: 1px solid var(--color-border-secondary-default);
         }
 
-        .sw-data-grid__row .sw-data-grid__cell {
-            .sw-field--radio .group-bordered {
-                margin-bottom: 0;
-            }
-        }
-
-        &.sw-data-grid .sw-data-grid__cell-content .sw-field--radio {
-            margin: 0 auto;
-        }
-
         &.sw-data-grid .sw-data-grid__cell--sortable:hover {
             background-color: transparent;
         }

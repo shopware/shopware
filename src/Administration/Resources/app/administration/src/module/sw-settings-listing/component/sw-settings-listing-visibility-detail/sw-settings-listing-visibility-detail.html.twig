@@ -30,13 +30,19 @@
             flex="0.3fr"
             align="left"
         >
-            <sw-radio-field
-                :disabled="disabled"
-                :value="item.visibility"
-                :name="'visibility' + item.id"
-                :options="[{ value: 30 }]"
-                @update:value="changeVisibilityValue($event, item)"
-            />
+            <label
+                class="sw-settings-listing-visibility-detail__visibility"
+                :for="`sw-settings-listing-visibility-detail__visibility-${item.id}-30`"
+                @change="changeVisibilityValue(30, item)"
+            >
+                <mt-radio-group-indicator
+                    :id="`sw-settings-listing-visibility-detail__visibility-${item.id}-30`"
+                    :name="'visibility' + item.id"
+                    :value="30"
+                    :checked="item.visibility === 30"
+                    :disabled="disabled"
+                />
+            </label>
         </sw-grid-column>
         {% endblock %}
 
@@ -46,13 +52,19 @@
             flex="0.7fr"
             align="left"
         >
-            <sw-radio-field
-                :disabled="disabled"
-                :value="item.visibility"
-                :name="'visibility' + item.id"
-                :options="[{ value: 20 }]"
-                @update:value="changeVisibilityValue($event, item)"
-            />
+            <label
+                class="sw-settings-listing-visibility-detail__visibility"
+                :for="`sw-settings-listing-visibility-detail__visibility-${item.id}-20`"
+                @change="changeVisibilityValue(20, item)"
+            >
+                <mt-radio-group-indicator
+                    :id="`sw-settings-listing-visibility-detail__visibility-${item.id}-20`"
+                    :name="'visibility' + item.id"
+                    :value="20"
+                    :checked="item.visibility === 20"
+                    :disabled="disabled"
+                />
+            </label>
         </sw-grid-column>
         {% endblock %}
 
@@ -62,14 +74,19 @@
             flex="1fr"
             align="left"
         >
-            <sw-radio-field
-                type="radio"
-                :disabled="disabled"
-                :value="item.visibility"
-                :name="'visibility' + item.id"
-                :options="[{ value: 10 }]"
-                @update:value="changeVisibilityValue($event, item)"
-            />
+            <label
+                class="sw-settings-listing-visibility-detail__visibility"
+                :for="`sw-settings-listing-visibility-detail__visibility-${item.id}-10`"
+                @change="changeVisibilityValue(10, item)"
+            >
+                <mt-radio-group-indicator
+                    :id="`sw-settings-listing-visibility-detail__visibility-${item.id}-10`"
+                    :name="'visibility' + item.id"
+                    :value="10"
+                    :checked="item.visibility === 10"
+                    :disabled="disabled"
+                />
+            </label>
         </sw-grid-column>
         {% endblock %}
     </template>

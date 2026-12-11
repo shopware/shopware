@@ -87,7 +87,6 @@ async function createWrapper() {
                         props: ['disabled'],
                         template: '<div class="sw-customer-address-form-options"></div>',
                     },
-                    'sw-radio-field': true,
                     'sw-address': true,
                 },
 

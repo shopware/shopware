@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Util\Json;
@@ -63,8 +64,8 @@ class StoreApiEntitySchemaFieldsTest extends TestCase
         }
 
         foreach ($properties as $property => $propertySchema) {
-            // A deprecated field stays documented until the major that removes it from the definition
-            $isRemovedDeprecation = \is_array($propertySchema) && ($propertySchema['deprecated'] ?? false) === true;
+            // @deprecated tag:v6.8.0 - Remove together with the deprecated "states" property of Product.json
+            $isRemovedDeprecation = Feature::isActive('v6.8.0.0') && \is_array($propertySchema) && ($propertySchema['deprecated'] ?? false) === true;
 
             if (!isset($knownFields[$property]) && !\in_array($property, self::STRUCT_PROPERTIES, true) && !$isRemovedDeprecation) {
                 $neverReturned[] = $property;

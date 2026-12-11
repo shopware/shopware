@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\ScheduledTask;
 
 use Doctrine\DBAL\Connection;
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -12,6 +14,7 @@ use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenera
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenerationHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
+use Shopware\Core\Content\ProductExport\Service\ProductExportPartialFileHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRendererInterface;
 use Shopware\Core\Content\ProductExport\Struct\ProductExportResult;
 use Shopware\Core\Defaults;
@@ -50,8 +53,11 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
     private SalesChannelContext $salesChannelContext;
 
+    private Filesystem $fileSystem;
+
     protected function setUp(): void
     {
+        $this->fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
         $this->context = Context::createDefaultContext();
         $this->productExport = $this->createProductExport();
         $this->salesChannelContext = $this->createSalesChannelContext($this->context, $this->productExport->getSalesChannelId());
@@ -112,11 +118,6 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
             ->expects($this->exactly(2))
             ->method('getFilePath')
             ->willReturnOnConsecutiveCalls('/tmp/export.partial', '/tmp/export.csv');
-        $fileHandler
-            ->expects($this->once())
-            ->method('finalizePartialProductExport')
-            ->with('/tmp/export.partial', '/tmp/export.csv', 'header', 'footer')
-            ->willReturn(true);
 
         $renderer = $this->createMock(ProductExportRendererInterface::class);
         $renderer->expects($this->once())->method('renderHeader')->willReturn('header');
@@ -160,6 +161,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         )->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId()));
 
         static::assertCount(0, $messageBus->getMessages());
+        static::assertSame('headerfooter', $this->fileSystem->read('/tmp/export.csv'));
     }
 
     public function testFollowUpChunkDoesNotOverwriteSchedulingAndDispatchesNextBatchWithKeysetCursor(): void
@@ -192,10 +194,6 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
             ->method('getFilePath')
             ->with($this->productExport, true)
             ->willReturn('/tmp/export.partial');
-        $fileHandler
-            ->expects($this->once())
-            ->method('writeProductExportContent')
-            ->with('chunk', '/tmp/export.partial', true);
 
         $messageBus = new CollectingMessageBus();
 
@@ -218,6 +216,9 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertSame(250, $next->getOffset());
         static::assertSame($this->productExport->getId(), $next->getProductExportId());
         static::assertSame($this->productExport->getSalesChannelId(), $next->getSalesChannelId());
+
+        (new ProductExportPartialFileHandler($this->fileSystem))->finalize('/tmp/export.partial', '/tmp/export.csv', '<h>', '</h>');
+        static::assertSame('<h>chunk</h>', $this->fileSystem->read('/tmp/export.csv'));
     }
 
     private function createHandler(
@@ -245,6 +246,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
             $salesChannelContextFactory,
             $this->productExportRepository,
             $fileHandler,
+            new ProductExportPartialFileHandler($this->fileSystem),
             $messageBus,
             $renderer,
             $translator,

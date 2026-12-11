@@ -425,6 +425,13 @@ Type-hint it instead of the deprecated `ProductStreamBuilderInterface`, which is
 Call `enrichCriteria()` instead of `buildFilters()`.
 The `frosh/shopware-rector` rules migrate both automatically.
 
+### Scheduled product exports write each batch to its own file
+
+The scheduled generation of a product export writes every batch to its own file and combines these files with streams in the final step.
+The memory that a batch or the final step needs no longer grows with the size of the feed.
+The batch generation no longer calls `ProductExportFileHandlerInterface::writeProductExportContent()` with `$append = true` or `ProductExportFileHandlerInterface::finalizePartialProductExport()`.
+If you decorate these methods to change how the partial file is stored, your decoration no longer applies to scheduled exports.
+
 ### Blocked shipping method errors reference their deliveries
 
 `ShippingMethodBlockedError` now lists the identifiers of the cart deliveries blocked for its shipping method.

@@ -111,7 +111,7 @@ final class InMemoryUtilFilesystem extends Filesystem
         $this->files[$path] = ($this->files[$path] ?? '') . $content;
     }
 
-    public function copy(string $originFile, string $targetFile, bool $overwriteNewerFiles = false): void
+    public function copy(string $originFile, string $targetFile, bool $overwriteNewerFiles = false): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }
@@ -120,12 +120,12 @@ final class InMemoryUtilFilesystem extends Filesystem
      * @param \Traversable<mixed>|null $iterator
      * @param array<string, bool> $options
      */
-    public function mirror(string $originDir, string $targetDir, ?\Traversable $iterator = null, array $options = []): void
+    public function mirror(string $originDir, string $targetDir, ?\Traversable $iterator = null, array $options = []): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }
 
-    public function rename(string $origin, string $target, bool $overwrite = false): void
+    public function rename(string $origin, string $target, bool $overwrite = false): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }
@@ -138,7 +138,7 @@ final class InMemoryUtilFilesystem extends Filesystem
     /**
      * @param string|iterable<string> $files
      */
-    public function chmod(string|iterable $files, int $mode, int $umask = 0o000, bool $recursive = false): void
+    public function chmod(string|iterable $files, int $mode, int $umask = 0o000, bool $recursive = false): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }
@@ -146,7 +146,7 @@ final class InMemoryUtilFilesystem extends Filesystem
     /**
      * @param string|iterable<string> $files
      */
-    public function chown(string|iterable $files, string|int $user, bool $recursive = false): void
+    public function chown(string|iterable $files, string|int $user, bool $recursive = false): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }
@@ -154,12 +154,12 @@ final class InMemoryUtilFilesystem extends Filesystem
     /**
      * @param string|iterable<string> $files
      */
-    public function chgrp(string|iterable $files, string|int $group, bool $recursive = false): void
+    public function chgrp(string|iterable $files, string|int $group, bool $recursive = false): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }
 
-    public function symlink(string $originDir, string $targetDir, bool $copyOnWindows = false): void
+    public function symlink(string $originDir, string $targetDir, bool $copyOnWindows = false): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }
@@ -167,7 +167,7 @@ final class InMemoryUtilFilesystem extends Filesystem
     /**
      * @param string|iterable<string> $targetFiles
      */
-    public function hardlink(string $originFile, string|iterable $targetFiles): void
+    public function hardlink(string $originFile, string|iterable $targetFiles): never
     {
         throw new \LogicException(\sprintf('%s() is not supported by %s', __FUNCTION__, self::class));
     }

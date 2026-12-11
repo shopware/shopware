@@ -4695,6 +4695,18 @@
                 "sw_product_list_grid_columns_name_preview"
             ]
         },
+        "sw-dashboard-agentic-commerce-card": {
+            "file": "module/sw-dashboard/component/sw-dashboard-agentic-commerce-card",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_agentic_commerce_card",
+                "sw_dashboard_agentic_commerce_card_actions",
+                "sw_dashboard_agentic_commerce_card_content",
+                "sw_dashboard_agentic_commerce_card_icon",
+                "sw_dashboard_agentic_commerce_card_text"
+            ]
+        },
         "sw-dashboard-index": {
             "file": "module/sw-dashboard/page/sw-dashboard-index",
             "visibility": "private",
@@ -19344,6 +19356,15 @@
         "sw-customer__before": [
             "sw-customer-card"
         ],
+        "sw-dashboard-agentic-commerce-card": [
+            "sw-dashboard-agentic-commerce-card"
+        ],
+        "sw-dashboard-agentic-commerce-card__after": [
+            "sw-dashboard-agentic-commerce-card"
+        ],
+        "sw-dashboard-agentic-commerce-card__before": [
+            "sw-dashboard-agentic-commerce-card"
+        ],
         "sw-dashboard__after-content": [
             "sw-dashboard-index"
         ],
@@ -29851,6 +29872,24 @@
         ],
         "sw-customer.notification.requiredFields": [
             "sw-customer"
+        ],
+        "sw-dashboard.agenticCommerceCard.dismiss": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.headline": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.install": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.storeLoginRequired.login": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.storeLoginRequired.message": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.text": [
+            "sw-dashboard"
         ],
         "sw-dashboard.feedbackCard.feedback": [
             "sw-dashboard"

@@ -118,7 +118,7 @@ class DeleteThumbnailsCommand extends Command
      */
     private function deleteThumbnails(array $thumbnailIds): void
     {
-        $ids = array_map(static fn (string $id) => ['id' => $id], $thumbnailIds);
+        $ids = array_map(static fn (string $id): array => ['id' => $id], $thumbnailIds);
 
         $this->thumbnailRepository->delete($ids, Context::createCLIContext());
     }

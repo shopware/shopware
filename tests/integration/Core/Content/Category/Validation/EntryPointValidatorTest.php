@@ -7,6 +7,7 @@ use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
@@ -52,7 +53,7 @@ class EntryPointValidatorTest extends TestCase
             ],
         ], $context);
 
-        WriteViolations::assertRejectedAt(['/0/type' => 'CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT'], fn () => $this->categoryRepository->update([
+        WriteViolations::assertRejectedAt(['/0/type' => 'CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT'], fn (): EntityWrittenContainerEvent => $this->categoryRepository->update([
             [
                 'id' => $categoryId,
                 'type' => CategoryDefinition::TYPE_LINK,
@@ -65,7 +66,7 @@ class EntryPointValidatorTest extends TestCase
         $context = Context::createDefaultContext();
         $categoryId = $this->getValidCategoryId();
 
-        WriteViolations::assertRejectedAt(['/0/serviceCategory/type' => 'CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT'], fn () => $this->salesChannelRepository->update([
+        WriteViolations::assertRejectedAt(['/0/serviceCategory/type' => 'CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT'], fn (): EntityWrittenContainerEvent => $this->salesChannelRepository->update([
             [
                 'id' => TestDefaults::SALES_CHANNEL,
                 'serviceCategory' => [

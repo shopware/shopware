@@ -55,7 +55,7 @@ class TimeZoneFieldSerializerTest extends TestCase
     #[DataProvider('invalidTimeZones')]
     public function testEncodeRejectsInvalidTimeZone(string $timeZone): void
     {
-        WriteViolations::assertRejectedAt(['/timeZone' => Timezone::TIMEZONE_IDENTIFIER_ERROR], fn () => iterator_to_array($this->serializer->encode(
+        WriteViolations::assertRejectedAt(['/timeZone' => Timezone::TIMEZONE_IDENTIFIER_ERROR], fn (): array => iterator_to_array($this->serializer->encode(
             new TimeZoneField('time_zone', 'timeZone'),
             EntityExistence::createEmpty(),
             new KeyValuePair('timeZone', $timeZone, false),

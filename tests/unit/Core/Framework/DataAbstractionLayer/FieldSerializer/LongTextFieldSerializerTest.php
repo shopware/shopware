@@ -138,7 +138,7 @@ class LongTextFieldSerializerTest extends TestCase
     #[DataProvider('rejectedValueProvider')]
     public function testEncodeRejectsTheValue(bool|string|null $input, string $expectedCode, array $flags): void
     {
-        WriteViolations::assertRejectedAt(['/longText' => $expectedCode], fn () => $this->encode($input, $flags));
+        WriteViolations::assertRejectedAt(['/longText' => $expectedCode], fn (): array => $this->encode($input, $flags));
     }
 
     /**

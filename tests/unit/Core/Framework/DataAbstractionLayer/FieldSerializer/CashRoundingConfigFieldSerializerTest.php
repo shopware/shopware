@@ -92,7 +92,7 @@ class CashRoundingConfigFieldSerializerTest extends TestCase
     #[DataProvider('nonArrayValueProvider')]
     public function testEncodeRejectsNonArrayValue(mixed $value): void
     {
-        WriteViolations::assertRejectedAt(['/0/someField' => Type::INVALID_TYPE_ERROR], fn () => iterator_to_array($this->serializer->encode(
+        WriteViolations::assertRejectedAt(['/0/someField' => Type::INVALID_TYPE_ERROR], fn (): array => iterator_to_array($this->serializer->encode(
             $this->field,
             $this->existence,
             new KeyValuePair('someField', $value, false),

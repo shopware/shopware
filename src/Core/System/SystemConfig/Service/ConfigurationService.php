@@ -150,7 +150,7 @@ class ConfigurationService
         $config = $this->getSystemConfigDefinition($domain, $context);
 
         // collect all cards from the tabs into the config array to keep the legacy structure
-        $config = array_values(array_reduce($config, fn (array $carry, SystemConfigTab $tab) => [
+        $config = array_values(array_reduce($config, fn (array $carry, SystemConfigTab $tab): array => [
             ...$carry,
             ...array_map(static function (SystemConfigCard $card): array {
                 $card = (array) $card;

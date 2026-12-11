@@ -89,7 +89,7 @@ class FloatFieldSerializerTest extends TestCase
         $existence = EntityExistence::createEmpty();
         $kv = new KeyValuePair('test', 1.7, true);
 
-        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn () => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
+        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn (): array => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
     }
 
     #[DataProvider('provideValuesInRange')]
@@ -123,7 +123,7 @@ class FloatFieldSerializerTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/test' => $expectedCode],
-            fn () => iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), new KeyValuePair('test', $value, true), $this->createWriteParameterBag()))
+            fn (): array => iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), new KeyValuePair('test', $value, true), $this->createWriteParameterBag()))
         );
     }
 

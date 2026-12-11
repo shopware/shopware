@@ -6,6 +6,7 @@ use OpenApi\Annotations\Property;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
@@ -50,9 +51,17 @@ class StoreApiSchemaFieldsTest extends TestCase
             );
             $properties = $generated[$schemaName]->properties;
             $documented = $this->getDocumentedProperties($servedSchemas[$schemaName]);
+            $entityClass = $definition->getEntityClass();
+            $hasGeneratedHydrator = $definition->getHydratorClass() !== EntityHydrator::class;
 
             foreach (\is_array($properties) ? $properties : [] as $property) {
                 static::assertInstanceOf(Property::class, $property);
+
+                // entities with a generated hydrator drop fields without a property on the entity class (such as reference version ids);
+                // the generic EntityHydrator creates dynamic properties via Entity::__set() which JsonSerializableTrait still outputs
+                if ($hasGeneratedHydrator && $definition->getFields()->has($property->property) && !property_exists($entityClass, $property->property)) {
+                    continue;
+                }
 
                 if (!\array_key_exists($property->property, $documented)) {
                     $undocumented[] = $schemaName . '.' . $property->property;

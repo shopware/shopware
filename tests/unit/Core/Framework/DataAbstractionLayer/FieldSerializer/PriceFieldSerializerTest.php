@@ -329,7 +329,7 @@ class PriceFieldSerializerTest extends TestCase
 
     public function testSerializeWithWrongPayloadThrows(): void
     {
-        WriteViolations::assertRejectedAt(['/test/' . Defaults::CURRENCY . '/net' => Collection::MISSING_FIELD_ERROR], fn () => $this->encode([
+        WriteViolations::assertRejectedAt(['/test/' . Defaults::CURRENCY . '/net' => Collection::MISSING_FIELD_ERROR], fn (): ?string => $this->encode([
             Defaults::CURRENCY => [
                 'gross' => '5',
                 'currencyId' => Defaults::CURRENCY,
@@ -340,7 +340,7 @@ class PriceFieldSerializerTest extends TestCase
 
     public function testSerializeWithWrongTypeThrows(): void
     {
-        WriteViolations::assertRejectedAt(['/test/' . Defaults::CURRENCY => null], fn () => $this->encode([
+        WriteViolations::assertRejectedAt(['/test/' . Defaults::CURRENCY => null], fn (): ?string => $this->encode([
             Defaults::CURRENCY => 'foo',
         ]));
     }
@@ -381,7 +381,7 @@ class PriceFieldSerializerTest extends TestCase
     #[DataProvider('nonArrayValueProvider')]
     public function testSerializeNonArrayValueThrows(mixed $value): void
     {
-        WriteViolations::assertRejectedAt(['/someId' => Type::INVALID_TYPE_ERROR], fn () => $this->encode($value));
+        WriteViolations::assertRejectedAt(['/someId' => Type::INVALID_TYPE_ERROR], fn (): ?string => $this->encode($value));
     }
 
     /**
@@ -398,7 +398,7 @@ class PriceFieldSerializerTest extends TestCase
 
     public function testSerializeEmptyArrayStillRequiresDefaultCurrency(): void
     {
-        WriteViolations::assertRejectedAt(['/test' => null], fn () => $this->encode([]));
+        WriteViolations::assertRejectedAt(['/test' => null], fn (): ?string => $this->encode([]));
     }
 
     /**
@@ -412,7 +412,7 @@ class PriceFieldSerializerTest extends TestCase
 
     public function testSerializeNullOnRequiredFieldStillReportsBlank(): void
     {
-        WriteViolations::assertRejectedAt(['/someId' => NotBlank::IS_BLANK_ERROR], fn () => $this->encode(null, (new PriceField('test', 'test'))->addFlags(new Required())));
+        WriteViolations::assertRejectedAt(['/someId' => NotBlank::IS_BLANK_ERROR], fn (): ?string => $this->encode(null, (new PriceField('test', 'test'))->addFlags(new Required())));
     }
 
     public function testDecodeIsBackwardCompatible(): void

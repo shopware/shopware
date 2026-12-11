@@ -105,7 +105,7 @@ class SitemapExporterTest extends TestCase
     public function testDoesNotRefreshSalesChannelWithRules(): void
     {
         $salesChannel = $this->createSalesChannel('salesChannelWithRules');
-        $rules = array_map(static fn () => Uuid::randomHex(), range(0, 2));
+        $rules = array_map(static fn (): string => Uuid::randomHex(), range(0, 2));
 
         $domain = $this->createSalesChannelDomain('testDomain', 'https://test.com', $salesChannel->getLanguageId());
         $salesChannel->setDomains(new SalesChannelDomainCollection([$domain]));

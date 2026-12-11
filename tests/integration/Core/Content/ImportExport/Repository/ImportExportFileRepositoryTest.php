@@ -9,6 +9,7 @@ use Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFi
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -86,7 +87,7 @@ class ImportExportFileRepositoryTest extends TestCase
             $entry = array_shift($data);
             unset($entry[$property]);
 
-            WriteViolations::assertRejectedAt(['/0/' . $property => NotBlank::IS_BLANK_ERROR], fn () => $this->repository->create([$entry], $this->context));
+            WriteViolations::assertRejectedAt(['/0/' . $property => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create([$entry], $this->context));
         }
     }
 
@@ -125,7 +126,7 @@ class ImportExportFileRepositoryTest extends TestCase
             $data[] = $entry;
         }
 
-        WriteViolations::assertRejectedAt(['/2/originalName' => NotBlank::IS_BLANK_ERROR, '/3/path' => NotBlank::IS_BLANK_ERROR], fn () => $this->repository->create(array_values($data), $this->context));
+        WriteViolations::assertRejectedAt(['/2/originalName' => NotBlank::IS_BLANK_ERROR, '/3/path' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create(array_values($data), $this->context));
     }
 
     public function testImportExportFileReadSuccess(): void

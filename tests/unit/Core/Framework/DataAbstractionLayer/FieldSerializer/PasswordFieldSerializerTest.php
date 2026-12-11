@@ -103,7 +103,7 @@ class PasswordFieldSerializerTest extends TestCase
         $kv = new KeyValuePair($field->getPropertyName(), null, true);
         $params = new WriteParameterBag(new ProductDefinition(), WriteContext::createFromContext(Context::createDefaultContext()), '', new WriteCommandQueue());
 
-        WriteViolations::assertRejectedAt(['/password' => NotBlank::IS_BLANK_ERROR], fn () => iterator_to_array($this->createSerializerWithRealValidator()->encode(
+        WriteViolations::assertRejectedAt(['/password' => NotBlank::IS_BLANK_ERROR], fn (): array => iterator_to_array($this->createSerializerWithRealValidator()->encode(
             $field,
             new EntityExistence(null, [], $exists, false, false, []),
             $kv,

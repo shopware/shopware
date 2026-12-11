@@ -45,6 +45,7 @@ use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -120,8 +121,8 @@ class RuleValidatorTest extends TestCase
     #[DataProvider('provideFloatRuleConditions')]
     public function testAcceptsNumbersInFloatRuleConditions(string $type, string $field, array $additionalValues = []): void
     {
-        WriteViolations::assertAccepted(fn () => $this->createRuleWithFloatCondition($type, $field, value: 12, additionalValues: $additionalValues));
-        WriteViolations::assertAccepted(fn () => $this->createRuleWithFloatCondition($type, $field, value: 12.5, additionalValues: $additionalValues));
+        WriteViolations::assertAccepted(fn (): string => $this->createRuleWithFloatCondition($type, $field, value: 12, additionalValues: $additionalValues));
+        WriteViolations::assertAccepted(fn (): string => $this->createRuleWithFloatCondition($type, $field, value: 12.5, additionalValues: $additionalValues));
     }
 
     /**
@@ -134,7 +135,7 @@ class RuleValidatorTest extends TestCase
     {
         Feature::skipTestIfActive('v6.8.0.0', $this);
 
-        WriteViolations::assertAccepted(fn () => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues));
+        WriteViolations::assertAccepted(fn (): string => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues));
     }
 
     /**
@@ -182,7 +183,7 @@ class RuleValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             [AtLeastOneOf::AT_LEAST_ONE_OF_ERROR],
-            fn () => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues),
+            fn (): string => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues),
         );
     }
 
@@ -209,7 +210,7 @@ class RuleValidatorTest extends TestCase
             ],
         ];
 
-        WriteViolations::assertRejectedAt(['/0/conditions/1/type' => NotBlank::IS_BLANK_ERROR], fn () => $this->ruleRepository->create($ruleData, $this->context));
+        WriteViolations::assertRejectedAt(['/0/conditions/1/type' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->ruleRepository->create($ruleData, $this->context));
     }
 
     public function testWithChildren(): void
@@ -238,7 +239,7 @@ class RuleValidatorTest extends TestCase
             ],
         ];
 
-        WriteViolations::assertRejectedAt(['/0/conditions/0/children/0/type' => NotBlank::IS_BLANK_ERROR], fn () => $this->ruleRepository->create($ruleData, $this->context));
+        WriteViolations::assertRejectedAt(['/0/conditions/0/children/0/type' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->ruleRepository->create($ruleData, $this->context));
     }
 
     public function testItThrowsIfTypeIsInvalid(): void
@@ -259,7 +260,7 @@ class RuleValidatorTest extends TestCase
             ],
         ];
 
-        WriteViolations::assertRejectedAt(['/0/conditions/0/type' => 'CONTENT__INVALID_RULE_TYPE_EXCEPTION'], fn () => $this->ruleRepository->create($ruleData, $this->context));
+        WriteViolations::assertRejectedAt(['/0/conditions/0/type' => 'CONTENT__INVALID_RULE_TYPE_EXCEPTION'], fn (): EntityWrittenContainerEvent => $this->ruleRepository->create($ruleData, $this->context));
     }
 
     public function testItThrowsIfValueIsMissing(): void
@@ -279,7 +280,7 @@ class RuleValidatorTest extends TestCase
         WriteViolations::assertRejectedAt([
             '/0/conditions/0/value/count' => NotBlank::IS_BLANK_ERROR,
             '/0/conditions/0/value/operator' => NotBlank::IS_BLANK_ERROR,
-        ], fn () => $this->ruleRepository->create($ruleData, $this->context));
+        ], fn (): EntityWrittenContainerEvent => $this->ruleRepository->create($ruleData, $this->context));
     }
 
     public function testItThrowsIfValueContainsInvalidField(): void
@@ -301,7 +302,7 @@ class RuleValidatorTest extends TestCase
             ],
         ];
 
-        WriteViolations::assertRejectedAt(['/0/conditions/0/value/thisFieldIsNotValid' => null], fn () => $this->ruleRepository->create($ruleData, $this->context));
+        WriteViolations::assertRejectedAt(['/0/conditions/0/value/thisFieldIsNotValid' => null], fn (): EntityWrittenContainerEvent => $this->ruleRepository->create($ruleData, $this->context));
     }
 
     public function testItCanUpdateValueOnly(): void
@@ -366,7 +367,7 @@ class RuleValidatorTest extends TestCase
             ],
         ], $this->context);
 
-        WriteViolations::assertRejectedAt(['/0/value/count' => null, '/0/value/operator' => null], fn () => $this->ruleConditionRepository->update([
+        WriteViolations::assertRejectedAt(['/0/value/count' => null, '/0/value/operator' => null], fn (): EntityWrittenContainerEvent => $this->ruleConditionRepository->update([
             [
                 'id' => $customerOrderCountId,
                 'type' => 'orContainer',

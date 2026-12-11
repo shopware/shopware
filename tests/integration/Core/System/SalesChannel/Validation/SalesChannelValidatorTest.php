@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
@@ -45,7 +46,7 @@ class SalesChannelValidatorTest extends TestCase
 
         WriteViolations::assertRejectedAt(
             ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
-            fn () => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext())
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext())
         );
     }
 
@@ -304,7 +305,7 @@ class SalesChannelValidatorTest extends TestCase
     {
         WriteViolations::assertRejected(
             ['SYSTEM__CANNOT_DELETE_DEFAULT_LANGUAGE_ID'],
-            fn () => $this->getSalesChannelLanguageRepository()->delete([[
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelLanguageRepository()->delete([[
                 'salesChannelId' => TestDefaults::SALES_CHANNEL,
                 'languageId' => Defaults::LANGUAGE_SYSTEM,
             ]], Context::createDefaultContext()),
@@ -349,7 +350,7 @@ class SalesChannelValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             ['SYSTEM__NO_GIVEN_DEFAULT_CURRENCY_ID'],
-            fn () => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
         );
     }
 
@@ -362,7 +363,7 @@ class SalesChannelValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             ['SYSTEM__CANNOT_UPDATE_DEFAULT_CURRENCY_ID'],
-            fn () => $this->getSalesChannelRepository()->update([[
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->update([[
                 'id' => $id,
                 'currencyId' => Uuid::randomHex(),
             ]], Context::createDefaultContext()),
@@ -373,7 +374,7 @@ class SalesChannelValidatorTest extends TestCase
     {
         WriteViolations::assertRejected(
             ['SYSTEM__CANNOT_DELETE_DEFAULT_CURRENCY_ID'],
-            fn () => $this->getSalesChannelCurrencyRepository()->delete([[
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelCurrencyRepository()->delete([[
                 'salesChannelId' => TestDefaults::SALES_CHANNEL,
                 'currencyId' => Defaults::CURRENCY,
             ]], Context::createDefaultContext()),
@@ -437,7 +438,7 @@ class SalesChannelValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             ['SYSTEM__NO_GIVEN_DEFAULT_LANGUAGE_ID'],
-            fn () => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
         );
     }
 
@@ -463,7 +464,7 @@ class SalesChannelValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             ['SYSTEM__NO_GIVEN_DEFAULT_LANGUAGE_ID'],
-            fn () => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
         );
     }
 

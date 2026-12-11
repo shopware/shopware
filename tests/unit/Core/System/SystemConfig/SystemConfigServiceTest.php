@@ -78,7 +78,7 @@ class SystemConfigServiceTest extends TestCase
         $eventDispatcher
             ->expects($expects)
             ->method('dispatch')
-            ->willReturnCallback(static function (Event|Hookable $event) use ($expects, $beforeEventAssert, $eventAssert) {
+            ->willReturnCallback(static function (Event|Hookable $event) use ($expects, $beforeEventAssert, $eventAssert): Event|Hookable {
                 match ($expects->numberOfInvocations()) {
                     1 => $beforeEventAssert($event),
                     7 => $eventAssert($event),
@@ -194,7 +194,7 @@ class SystemConfigServiceTest extends TestCase
         $dispatchedHook = null;
         $this->eventDispatcher
             ->method('dispatch')
-            ->willReturnCallback(static function (Event|Hookable $event) use (&$dispatchedHook) {
+            ->willReturnCallback(static function (Event|Hookable $event) use (&$dispatchedHook): Event|Hookable {
                 if ($event instanceof SystemConfigChangedHook) {
                     $dispatchedHook = $event;
                 }
@@ -215,7 +215,7 @@ class SystemConfigServiceTest extends TestCase
         $dispatchedHook = null;
         $this->eventDispatcher
             ->method('dispatch')
-            ->willReturnCallback(static function (Event|Hookable $event) use (&$dispatchedHook) {
+            ->willReturnCallback(static function (Event|Hookable $event) use (&$dispatchedHook): Event|Hookable {
                 if ($event instanceof SystemConfigChangedHook) {
                     $dispatchedHook = $event;
                 }

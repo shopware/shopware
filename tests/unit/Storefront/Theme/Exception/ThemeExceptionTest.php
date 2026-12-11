@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Shopware\Storefront\Theme\Exception\InvalidThemeConfigException;
 use Shopware\Storefront\Theme\Exception\ThemeException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -104,5 +105,36 @@ class ThemeExceptionTest extends TestCase
         static::assertSame(ThemeException::ERROR_LOADING_FROM_PLUGIN_REGISTRY, $exception->getErrorCode());
         static::assertSame('Error loading theme with technical name "test-technical-name" from plugin registry', $exception->getMessage());
         static::assertSame(['technicalName' => $technicalName], $exception->getParameters());
+    }
+
+    public function testThemeIndexNotFound(): void
+    {
+        $exception = ThemeException::themeIndexNotFound();
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame(ThemeException::THEME_INDEX_NOT_FOUND, $exception->getErrorCode());
+        static::assertSame('Cannot find theme configuration. Did you run bin/console theme:dump', $exception->getMessage());
+    }
+
+    public function testInvalidThemeConfig(): void
+    {
+        $exception = ThemeException::invalidThemeConfig('fieldName');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ThemeException::INVALID_THEME_CONFIG, $exception->getErrorCode());
+        static::assertSame('Unable to find setter for config field "fieldName"', $exception->getMessage());
+        static::assertSame(['fieldName' => 'fieldName'], $exception->getParameters());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testInvalidThemeConfigDeprecated(): void
+    {
+        $exception = ThemeException::invalidThemeConfig('fieldName');
+
+        static::assertInstanceOf(InvalidThemeConfigException::class, $exception);
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame('THEME__INVALID_THEME_CONFIG', $exception->getErrorCode());
+        static::assertSame('Unable to find setter for config field "fieldName"', $exception->getMessage());
+        static::assertSame(['fieldName' => 'fieldName'], $exception->getParameters());
     }
 }

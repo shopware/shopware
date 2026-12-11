@@ -125,6 +125,12 @@ An extension that copies them into its own `Required` field needs the flag there
 
 The shipped customer and order mail templates, the mail recipient names, the Storefront account pages, the document buyer name and the Administration lists use the display name now. Two migrations rewrite the shipped mail templates a shop has not edited. A template of your own that greets by name needs the same change.
 
+### First-class callables instead of string callables
+
+Function names passed as strings, for example `'strtolower'`, are now passed as first-class callables, for example `strtolower(...)`.
+The behavior, public method signatures and return values stay the same, so no changes are needed in extensions.
+The `FunctionFirstClassCallableRector` rule is registered in `rector.php` to keep new code consistent.
+
 ### Doctrine DBAL 4.6
 
 Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.

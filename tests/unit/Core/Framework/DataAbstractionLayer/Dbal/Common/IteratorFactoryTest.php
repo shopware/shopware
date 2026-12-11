@@ -100,7 +100,7 @@ class IteratorFactoryTest extends TestCase
         $iterator = $factory->createIterator($definition, versionId: Defaults::LIVE_VERSION);
 
         static::assertSame(500, $iterator->getQuery()->getMaxResults());
-        static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $iterator->getQuery()->getParameters()['versionId']);
+        static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $iterator->getQuery()->getParameter('versionId'));
     }
 
     #[DisabledFeatures(['PERFORMANCE_TWEAKS'])]

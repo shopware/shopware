@@ -84,7 +84,7 @@ class ConfigurationTest extends TestCase
         $coreIgnoredTables = $coreConfig['dal']['validation']['ignored_tables'];
 
         $config = (new Processor())->processConfiguration(new Configuration(), [
-            ['dal' => $coreConfig['dal']],
+            ['dal' => ['validation' => $coreConfig['dal']['validation']]],
             ['dal' => ['validation' => ['ignored_tables' => ['custom_log']]]],
         ]);
 

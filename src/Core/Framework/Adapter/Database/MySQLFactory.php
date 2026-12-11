@@ -108,6 +108,9 @@ class MySQLFactory
             throw FrameworkException::invalidArgumentException('SHOPWARE_DAL_INDEXING_BATCH_SIZE must be a positive integer.');
         }
 
+        // Index dives require a threshold above the number of equality ranges, hence batch size + 1.
+        // Preserve zero (unlimited) and higher thresholds; cap at the unsigned 32-bit maximum.
+        // The unsigned cast is required by MySQL when assigning the expression to this session variable.
         $parameters['driverOptions'][Mysql::ATTR_INIT_COMMAND] = \sprintf('SET
             @@session.time_zone = \'+00:00\',
             @@session.group_concat_max_len = CAST(IF(@@group_concat_max_len > 320000, @@group_concat_max_len, 320000) AS UNSIGNED),

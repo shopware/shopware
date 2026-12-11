@@ -1,0 +1,63 @@
+# Layout create
+
+The create action creates what the Layout overview of the Experience Studio creates: a product template, a category template, or a page with its landing page.
+`Api/ContentLayoutCreateController` binds `ContentLayoutCreateRequest` and delegates to `Layout/Overview/LayoutCreator`.
+
+## Request and response
+
+`POST /api/_action/content-system/layout/create` takes `{name, kind, url?, salesChannelIds?}` and answers `{id, landingPageId}`.
+
+```json
+{
+    "name": "Winter sale",
+    "kind": "landing_page",
+    "url": "winter-sale",
+    "salesChannelIds": ["0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"]
+}
+```
+
+```json
+{
+    "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
+    "landingPageId": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+}
+```
+
+See the [wire schema](../../../Api/ApiDefinition/Generator/Schema/AdminApi/paths/content-system-layout-create.json) for each field.
+
+## Fields
+
+- `name` has at least one character that is not a space, and at most 255 characters without the spaces around it.
+  It is stored as sent.
+- `kind` is the root source of the new layout: `product`, `category` or `landing_page`.
+- `url` and `salesChannelIds` belong to the kind `landing_page` only.
+  There `url` is required and not blank, and `salesChannelIds` is required with at least one id.
+  A request of another kind that carries one of them is rejected.
+- `landingPageId` is the id of the landing page of a page, and `null` for a template.
+
+## What is created
+
+The layout is created through `LayoutRevisionService::write()` with the version `1.0.0`, so it has a live revision.
+The write gate admits no empty tree: the layout starts with one empty `Sw:Grid:Container` root.
+
+A page also gets a `landing_page` that is inactive and has the `name` and the `url` in the system language, which every other language inherits, and the sales channels of the request.
+One `landing_page_content_layout` row assigns the layout to this landing page for all sales channels.
+The layout, the landing page and the assignment commit in one transaction, so a failure of one leaves none of them.
+
+## Privileges
+
+The route requires `content_layout:create`.
+The kind `landing_page` additionally requires `landing_page:create`, `landing_page_sales_channel:create` and `landing_page_content_layout:create`.
+`LayoutCreator::createPage()` checks these three before it writes, so a caller without them can still create a template.
+
+## Errors
+
+| Condition | Response |
+| --- | --- |
+| A field fails its validation: a blank or too long `name`, an unknown `kind`, a page without `url` or `salesChannelIds`, a template with one of them | HTTP 400 |
+| The body carries a field the route does not declare | HTTP 400, `CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD` |
+| A sales channel of a page does not exist | HTTP 400, `FRAMEWORK__INVALID_FOREIGN_KEY_REFERENCE` |
+| Missing privilege | HTTP 403, `FRAMEWORK__MISSING_PRIVILEGE_ERROR` |
+
+The table `content_layout` has a unique index on `name` and `version`, and every layout of this action has the version `1.0.0`.
+A second layout with the name of an existing one of that version therefore fails with HTTP 500.

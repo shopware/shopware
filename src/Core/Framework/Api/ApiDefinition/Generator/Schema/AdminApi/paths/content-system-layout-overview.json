@@ -1,0 +1,152 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/overview": {
+            "get": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "List every stored layout for the Layout overview",
+                "operationId": "contentSystemLayoutOverview",
+                "description": "Lists every stored `content_layout` with what the Layout overview of the Experience Studio shows of it: kind, status, last edit, usage, assigned entities and defaults. The list is not paged and is ordered by name. Every value is computed for the request; nothing is cached. Requires the `content_layout:read` privilege.",
+                "responses": {
+                    "200": {
+                        "description": "One item per stored layout.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "items"
+                                    ],
+                                    "properties": {
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "kind",
+                                                    "status",
+                                                    "lastEditedAt",
+                                                    "createdAt",
+                                                    "usage",
+                                                    "assignedCount",
+                                                    "unused",
+                                                    "default",
+                                                    "defaultSalesChannels"
+                                                ],
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string",
+                                                        "pattern": "^[0-9a-f]{32}$",
+                                                        "description": "Id of the `content_layout`.",
+                                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "description": "Name of the layout.",
+                                                        "example": "Product Detail"
+                                                    },
+                                                    "kind": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "enum": [
+                                                            "product",
+                                                            "category",
+                                                            "landing_page",
+                                                            null
+                                                        ],
+                                                        "description": "What the layout is for: its root source when that is `product` (a product template), `category` (a category template) or `landing_page` (a page), `null` for every other root source.",
+                                                        "example": "product"
+                                                    },
+                                                    "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "published",
+                                                            "unpublished_changes"
+                                                        ],
+                                                        "description": "`unpublished_changes` when at least one draft of the layout has a head revision other than the revision it was opened from, `published` otherwise. A draft without an edit does not count.",
+                                                        "example": "published"
+                                                    },
+                                                    "lastEditedAt": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "description": "When the newest revision of the layout was stored, in a draft or live. Publishing a draft stores no revision and does not move it. A layout without a revision dates from the last write of its row.",
+                                                        "example": "2026-12-10T09:30:00+00:00"
+                                                    },
+                                                    "createdAt": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "description": "When the layout was created.",
+                                                        "example": "2026-06-22T10:00:00+00:00"
+                                                    },
+                                                    "usage": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ],
+                                                        "minimum": 0,
+                                                        "description": "For the kinds `product` and `category`: the number of products or categories that resolve to this layout in at least one sales channel, by an assignment or by falling back to a default. Inactive products and categories count. A variant resolves through its own assignment, then its parent's, and counts with its parent product. An entity that resolves to different layouts in different sales channels counts once for each, so the usages of all layouts can add up to more than the number of entities. `null` for every other kind.",
+                                                        "example": 187
+                                                    },
+                                                    "assignedCount": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "description": "The number of distinct products, categories or landing pages assigned to this layout in any sales channel or for all of them. A variant with an assignment of its own counts as one.",
+                                                        "example": 7
+                                                    },
+                                                    "unused": {
+                                                        "type": "boolean",
+                                                        "description": "For the kinds `product` and `category`: `usage` is `0`. For the kind `landing_page`: no active landing page is assigned to the layout. Always `false` for a layout without a kind.",
+                                                        "example": false
+                                                    },
+                                                    "default": {
+                                                        "type": "boolean",
+                                                        "description": "Whether the layout is the default of its kind for all sales channels. Only the kinds `product` and `category` have a default.",
+                                                        "example": true
+                                                    },
+                                                    "defaultSalesChannels": {
+                                                        "type": "array",
+                                                        "description": "The sales channels whose own config value makes this layout their default, by name. Empty when `default` is `true`.",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string",
+                                                                    "pattern": "^[0-9a-f]{32}$",
+                                                                    "description": "Id of the sales channel.",
+                                                                    "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string",
+                                                                    "description": "Name of the sales channel in the language of the request, falling back along its language chain.",
+                                                                    "example": "Madame Pinsel B2B"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking it is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read."
+                    }
+                }
+            }
+        }
+    }
+}

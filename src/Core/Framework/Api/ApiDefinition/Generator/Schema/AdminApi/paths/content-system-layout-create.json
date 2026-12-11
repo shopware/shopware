@@ -1,0 +1,110 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/create": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Create a template or a page for the Layout overview",
+                "operationId": "contentSystemLayoutCreate",
+                "description": "Creates a `content_layout` with one empty `Sw:Grid:Container` root as its live revision. For the kind `landing_page` it also creates an inactive `landing_page` with the name, the URL and the sales channels of the request, and assigns the new layout to it for all sales channels. All of it commits in one transaction, so a rejected request creates nothing. Requires the `content_layout:create` privilege; the kind `landing_page` additionally requires `landing_page:create`, `landing_page_sales_channel:create` and `landing_page_content_layout:create`.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "kind"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "description": "Name of the layout, and of the landing page of a page. It has at least one character that is not a space, and at most 255 characters without the spaces around it. It is stored as sent.",
+                                        "example": "Winter sale"
+                                    },
+                                    "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                            "product",
+                                            "category",
+                                            "landing_page"
+                                        ],
+                                        "description": "The root source of the layout: `product` (a product template), `category` (a category template) or `landing_page` (a page).",
+                                        "example": "landing_page"
+                                    },
+                                    "url": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255,
+                                        "description": "URL of the landing page in the system language, which every other language inherits. Required and not blank for the kind `landing_page`, rejected for every other kind.",
+                                        "example": "winter-sale"
+                                    },
+                                    "salesChannelIds": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "minItems": 1,
+                                        "uniqueItems": true,
+                                        "description": "The sales channels of the landing page. Required with at least one id for the kind `landing_page`, rejected for every other kind.",
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The layout was created, and for a page its landing page.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "id",
+                                        "landingPageId"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "description": "Id of the new `content_layout`.",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                                        },
+                                        "landingPageId": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "description": "Id of the new `landing_page` of a page, `null` for a template.",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is rejected and nothing is created: a field fails its validation, the body carries a field the route does not declare (`CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD`), or a sales channel does not exist (`FRAMEWORK__INVALID_FOREIGN_KEY_REFERENCE`)."
+                    },
+                    "403": {
+                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing created. The route requires `content_layout:create`; the kind `landing_page` additionally requires `landing_page:create`, `landing_page_sales_channel:create` and `landing_page_content_layout:create`."
+                    }
+                }
+            }
+        }
+    }
+}

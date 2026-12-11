@@ -26,6 +26,10 @@ ContentLayoutEntity can contain multiple root elements. Each root is an independ
 - **[Element/](Element/README.md)** - Stored element model, the rendered-forest edit idiom, context and data requirement definitions
 - **Entity/** - DAL definitions (`ContentLayoutDefinition`); repository `content_layout.repository`; ids generated with `Uuid::randomHex()`; the layout column serializes through the `Field/` serializers
 - **[Field/](Field/README.md)** - Custom DAL field types and serializers (infrastructure)
+- **Overview/** - The read behind the Layout overview of the Experience Studio: `LayoutOverviewLoader` answers every layout with its status, last edit, usage and defaults, and `LayoutUsageCalculator` counts the entities that resolve to a layout.
+  Route and fields: [Api/docs/layout-overview.md](../Api/docs/layout-overview.md).
+  `LayoutCreator` creates a template, or a page with its inactive landing page and the assignment between them in one transaction.
+  Route and fields: [Api/docs/layout-create.md](../Api/docs/layout-create.md).
 - **Revision/** - Layout drafts and the revision graph behind them: `LayoutRevisionService` creates, edits, publishes and discards drafts and adopts column writes made outside publishing; `LayoutRevisionStore` owns the SQL.
   A `content_layout_revision` row holds `content_layout_id`, the tree, `parent_id`, `created_by_id` and `created_at`, the first draft publication in `published_at` and `published_by_id`, the latest time it went live in `last_live_at` and `live_sequence`, the [live epoch](../docs/principles/revision-graph.md#publishing-never-replaces-a-live-state-the-draft-has-not-seen) at that time in `live_epoch`, and the live pointer `live_content_layout_id`, set on at most one revision per layout.
   A `content_layout_draft` row holds `content_layout_id`, `name`, `created_by_id`, the pointers `base_revision_id`, `head_revision_id` and `live_at_open_revision_id`, `live_epoch_at_open`, `created_at` and `updated_at`.

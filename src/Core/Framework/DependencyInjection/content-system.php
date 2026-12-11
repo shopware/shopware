@@ -15,8 +15,10 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RenderingSpecificationResolver
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Api\ContentDiagnoseController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentInlineMappingParseController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutCreateController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutDraftController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutMutationController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutOverviewController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutWriteController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPageBuilder;
@@ -74,6 +76,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutCreator;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutOverviewLoader;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutUsageCalculator;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\ContentSystemLayoutProvisioner;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\LayoutPresetPayloadCompiler;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\ContentSystemLayoutPresetAppLoader;
@@ -1055,5 +1060,35 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(LayoutRevisionService::class),
             service(StoredTreeCodec::class),
+        ]);
+
+    // Layout overview of the Experience Studio (Admin API)
+    $services->set(LayoutUsageCalculator::class);
+
+    $services->set(LayoutOverviewLoader::class)
+        ->args([
+            service(Connection::class),
+            service(LayoutUsageCalculator::class),
+        ]);
+
+    $services->set(ContentLayoutOverviewController::class)
+        ->public()
+        ->args([
+            service(LayoutOverviewLoader::class),
+        ]);
+
+    // Create action of the Layout overview (Admin API)
+    $services->set(LayoutCreator::class)
+        ->args([
+            service(Connection::class),
+            service(LayoutRevisionService::class),
+            service('landing_page.repository'),
+            service('landing_page_content_layout.repository'),
+        ]);
+
+    $services->set(ContentLayoutCreateController::class)
+        ->public()
+        ->args([
+            service(LayoutCreator::class),
         ]);
 };

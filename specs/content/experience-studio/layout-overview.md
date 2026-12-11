@@ -1,7 +1,7 @@
 ---
 id: ES-OVERVIEW
 title: Layout overview
-status: exploring
+status: agreed
 links:
   - https://github.com/shopware/shopware/issues/23856
   - https://github.com/shopware/ux-prototypes/blob/main/products/shopware-administration/discovery/experience-studio/specs/overview.md

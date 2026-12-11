@@ -529,6 +529,22 @@ Previously, these routes could return unrelated records or fail because the unde
 
 # Core
 
+## Cheapest-price blob storage
+
+Serialized cheapest prices started migrating from `product.cheapest_price` to `product.cheapest_price_blob` during normal product indexing.
+Each indexing write stores the blob and clears the legacy value atomically.
+Reads prefer a non-null legacy value, which can be newer than the blob after an older application instance wrote it, and otherwise use the blob.
+This fallback remains available throughout 6.8, including for inherited product prices.
+There is no full-table cheapest-price backfill during the 6.8 upgrade.
+
+Update extensions that read these SQL columns directly to handle both storage states; prefer the product APIs instead.
+Writes should use the product APIs and indexing instead of modifying the serialized payload.
+The JSON data in `cheapest_price_accessor` is unchanged.
+
+Upgrade all remaining 6.7 instances and workers to a release with the blob read fallback before starting 6.8 indexing writes, or stop those instances.
+Older releases that only read `cheapest_price` cannot read products whose legacy values have been cleared.
+Clearing legacy payloads allows InnoDB to reuse storage after purge, but does not automatically shrink its tablespace files.
+The remaining legacy values are copied without recalculating prices during the 6.9 upgrade, before removal of the legacy column.
 ## Removed the denormalized media thumbnail column
 
 The destructive migration removed `media.thumbnails_ro`.
@@ -1177,6 +1193,12 @@ The method `\Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument::getPrice()
 ## Removed `TaskScheduler::getNextExecutionTime()`
 
 The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler::getNextExecutionTime()` method was not used anymore and was removed.
+
+## OpenAPI builders are internal
+
+The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` are internal, and `DeactivateValidationAnalysis` was removed without replacement.
+Do not call, extend or decorate the builders.
+Contribute API schema through the bundle schema JSON files under `Resources/Schema/`, which did not change.
 
 ## SnippetValidator becomes internal
 

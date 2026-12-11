@@ -105,11 +105,16 @@ jobs:
       - markdown-only-changes
     if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
     runs-on: ${{ github.repository == 'shopware/shopware-private' && format('runs-on={0}/runner=sw-amd64/cpu=4', github.run_id) || 'ubuntu-24.04' }}
-    name: "Jest Admin (unit)"
+    name: "Jest Admin (unit, ${{ matrix.shard }}/4)"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       NODE_VERSION: '26'
       JEST_MAX_WORKERS: 100%
       NODE_OPTIONS: "--max_old_space_size=8192"
+      JEST_CACHE_DIR: ${{ github.workspace }}/var/cache/jest
 
     steps:
       - name: Setup Shopware
@@ -134,8 +139,26 @@ jobs:
       - name: Generate unit test setup artifacts
         run: npm --prefix src/Administration/Resources/app/administration run unit-setup
 
+      # Jest keys its transform cache by file content and configuration, so an older cache stays valid for unchanged files
+      - name: Restore Jest transform cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: var/cache/jest
+          key: "jest-admin-cache-${{ matrix.shard }}-${{ github.run_id }}"
+          restore-keys: |
+            jest-admin-cache-${{ matrix.shard }}-
+
       - name: Run Jest Admin unit
-        run: npm --prefix src/Administration/Resources/app/administration run unit -- --silent
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm --prefix src/Administration/Resources/app/administration run unit -- --silent --shard="${SHARD}/4"
+
+      - name: Save Jest transform cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: var/cache/jest
+          key: "jest-admin-cache-${{ matrix.shard }}-${{ github.run_id }}"
 
       - name: Upload coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

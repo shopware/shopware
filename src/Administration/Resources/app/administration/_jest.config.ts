@@ -79,7 +79,7 @@ const config: Config = shopwareAdminJest({
     cache: true,
     // Use native ESM where possible for faster execution
     extensionsToTreatAsEsm: ['.ts'],
-    // Shard support for parallel CI execution (use with --shard flag)
+    // CI runs the suite in shards, see the `admin` job in `.github/workflows/admin.yml`.
     // Example: npm run unit -- --shard=1/4
 
     coverageDirectory: join(process.env.PROJECT_ROOT, '/build/artifacts/jest'),
@@ -111,11 +111,17 @@ const config: Config = shopwareAdminJest({
         '!scripts/extensionTooling/test-helpers.ts',
     ],
 
-    coverageReporters: [
-        isCi ? 'text-summary' : 'text',
-        'cobertura',
-        'html-spa',
-    ],
+    // CI only uploads the Cobertura report, the HTML report is for local runs.
+    coverageReporters: isCi
+        ? [
+              'text-summary',
+              'cobertura',
+          ]
+        : [
+              'text',
+              'cobertura',
+              'html-spa',
+          ],
 
     // Platform-only mappings, matched before the harness mappings of the factory.
     moduleNameMapper: {

@@ -69,7 +69,7 @@ class ProductExportResult
     }
 
     /**
-     * True when the last batch returned a full buffer, i.e. another batch should follow.
+     * True when another batch should follow.
      */
     public function hasNextBatch(): bool
     {

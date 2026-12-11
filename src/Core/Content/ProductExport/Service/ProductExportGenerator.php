@@ -155,17 +155,21 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
             new ProductExportProductCriteriaEvent($criteria, $productExport, $exportBehavior, $context)
         );
 
-        // Pagination is delegated to SalesChannelRepositoryIterator: when the criteria has no sorting
-        // it seeks by an autoIncrement keyset (constant cost, no COUNT); when a subscriber added its
-        // own sorting via ProductExportProductCriteriaEvent it falls back to resumable offset
-        // pagination. Either way $offset is the opaque resume position carried across batches.
         $offset = $exportBehavior->offset();
-        $iterator = new SalesChannelRepositoryIterator(
-            $this->productRepository,
-            $context,
-            $criteria,
-            $offset > 0 ? $offset : null
-        );
+        $iterator = $criteria->getSorting() === []
+            ? new ProductExportWindowIterator(
+                $this->productRepository,
+                $context,
+                $criteria,
+                $offset,
+                (int) $this->connection->fetchOne('SELECT MAX(`auto_increment`) FROM `product`')
+            )
+            : new SalesChannelRepositoryIterator(
+                $this->productRepository,
+                $context,
+                $criteria,
+                $offset > 0 ? $offset : null
+            );
 
         $result = $iterator->fetch();
 
@@ -206,7 +210,7 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         $fetched = 0;
 
         while ($result !== null) {
-            $fetched = $result->getEntities()->count();
+            $fetched += $result->getEntities()->count();
 
             foreach ($result->getEntities() as $product) {
                 if ($productExport->isIncludeVariants() && !$product->getParentId() && $product->getChildCount() > 0) {
@@ -235,8 +239,12 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
             }
 
             // In batch mode the partial-generation handler dispatches the next message.
-            if ($exportBehavior->batchMode()) {
+            if ($exportBehavior->batchMode() && $fetched >= $this->readBufferSize) {
                 break;
+            }
+
+            if ($exportBehavior->batchMode()) {
+                $criteria->setLimit($this->readBufferSize - $fetched);
             }
 
             $result = $iterator->fetch();
@@ -276,7 +284,7 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
             $encodingEvent->getEncodedContent(),
             $errors,
             offset: $iterator->getOffset(),
-            hasNextBatch: $exportBehavior->batchMode() && $fetched === $this->readBufferSize
+            hasNextBatch: $exportBehavior->batchMode() && $result !== null
         );
     }
 

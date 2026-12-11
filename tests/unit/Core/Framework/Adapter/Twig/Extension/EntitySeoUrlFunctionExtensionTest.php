@@ -12,7 +12,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
-use Twig\TwigFunction;
 
 /**
  * @internal
@@ -39,7 +38,6 @@ class EntitySeoUrlFunctionExtensionTest extends TestCase
         $functions = $this->extension->getFunctions();
 
         static::assertCount(1, $functions);
-        static::assertInstanceOf(TwigFunction::class, $functions[0]);
         static::assertSame('entitySeoUrl', $functions[0]->getName());
         static::assertTrue($functions[0]->needsContext());
     }

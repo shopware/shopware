@@ -232,7 +232,7 @@ class FlowGenerator implements DemodataGeneratorInterface
             'actionName' => null,
         ]);
 
-        $this->ids['rule'] = array_filter($ruleIds, static fn ($ruleId): bool => $ruleId !== $randomRuleId);
+        $this->ids['rule'] = array_filter($ruleIds, static fn (string $ruleId): bool => $ruleId !== $randomRuleId);
 
         return $sequence;
     }

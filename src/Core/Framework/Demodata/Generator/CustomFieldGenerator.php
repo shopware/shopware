@@ -183,7 +183,7 @@ class CustomFieldGenerator implements DemodataGeneratorInterface
     private function generateCustomFieldSet(array $options, DemodataContext $context): void
     {
         $relationNames = array_keys($options['relations']);
-        $relations = array_map(static fn ($rel): array => ['id' => Uuid::randomHex(), 'entityName' => $rel], $relationNames);
+        $relations = array_map(static fn (int|string $rel): array => ['id' => Uuid::randomHex(), 'entityName' => $rel], $relationNames);
 
         $attributeCount = random_int(1, 5);
         $attributes = [];

@@ -440,7 +440,7 @@ class EntityDefinitionQueryHelper
         } elseif ($definition->isVersionAware()) {
             $versionIdField = array_filter(
                 $definition->getPrimaryKeys()->getElements(),
-                static fn ($f): bool => $f instanceof VersionField || $f instanceof ReferenceVersionField
+                static fn (Field $f): bool => $f instanceof VersionField || $f instanceof ReferenceVersionField
             );
 
             if (!$versionIdField) {

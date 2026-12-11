@@ -11,6 +11,7 @@ use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\ProductStoreApiUrlRoute;
 use Shopware\Core\Content\Sitemap\Provider\ProductUrlProvider;
+use Shopware\Core\Content\Sitemap\Struct\Url;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
@@ -138,7 +139,7 @@ class ProductUrlProviderTest extends TestCase
         $this->productRepository->create($products, $this->salesChannelContext->getContext());
 
         $urlResult = $this->getProductUrlProvider()->getUrls($this->salesChannelContext, 3);
-        $locations = array_map(static fn ($url): string => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(), $urlResult->getUrls());
+        $locations = array_map(static fn (Url $url): string => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(), $urlResult->getUrls());
 
         foreach ($products as $product) {
             $urlGenerate = $this->getComparisonUrl($product['id']);
@@ -417,7 +418,7 @@ class ProductUrlProviderTest extends TestCase
     private function getLocations(int $limit): array
     {
         return array_map(
-            static fn ($url): string => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(),
+            static fn (Url $url): string => self::EXTERNAL_STOREFRONT_URL . '/' . $url->getLoc(),
             $this->getProductUrlProvider()->getUrls($this->salesChannelContext, $limit)->getUrls()
         );
     }

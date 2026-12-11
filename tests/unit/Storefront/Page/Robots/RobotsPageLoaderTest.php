@@ -543,7 +543,7 @@ class RobotsPageLoaderTest extends TestCase
         static::assertCount(5, $directives); // We expect 5 directives: 1 Crawl-delay + 4 path directives
 
         // Check that Crawl-delay (non-path directive) is present
-        $crawlDelayDirectives = array_filter($directives, static fn ($d): bool => $d->type === RobotsDirectiveType::CRAWL_DELAY);
+        $crawlDelayDirectives = array_filter($directives, static fn (RobotsDirective $d): bool => $d->type === RobotsDirectiveType::CRAWL_DELAY);
         static::assertCount(1, $crawlDelayDirectives);
 
         // Check that both domain's path directives are present with correct paths
@@ -822,7 +822,7 @@ class RobotsPageLoaderTest extends TestCase
     {
         $allDirectiveTypes = [];
         foreach ($blocks as $block) {
-            $types = array_map(static fn ($d) => $d->type, $block->directives);
+            $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $block->directives);
             $allDirectiveTypes = array_merge($allDirectiveTypes, $types);
         }
 
@@ -841,7 +841,7 @@ class RobotsPageLoaderTest extends TestCase
     private function assertDirectivePaths(array $directives, RobotsDirectiveType $type, array $expectedPaths): void
     {
         $filteredDirectives = array_filter($directives, static fn (RobotsDirective $d): bool => $d->type === $type);
-        $actualPaths = array_map(static fn ($d) => $d->value, array_values($filteredDirectives));
+        $actualPaths = array_map(static fn (RobotsDirective $d): string => $d->value, array_values($filteredDirectives));
         sort($actualPaths);
         sort($expectedPaths);
 

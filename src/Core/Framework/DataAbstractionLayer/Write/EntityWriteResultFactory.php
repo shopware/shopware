@@ -210,7 +210,7 @@ class EntityWriteResultFactory
 
         $primaryKeys = $this->getPrimaryKeysOfFkField($definition, $ids, $fkField);
 
-        $mapped = array_map(static fn ($id): array => ['id' => $id], $primaryKeys);
+        $mapped = array_map(static fn (string $id): array => ['id' => $id], $primaryKeys);
 
         // recursion call for nested sub entities (order_delivery_position > order_delivery > order)
         $nested = $this->resolveParents($parent, $mapped);
@@ -273,7 +273,7 @@ class EntityWriteResultFactory
             $entity = $fkField->getReferenceDefinition()->getEntityName();
             $mapping[$entity] = array_merge($mapping[$entity] ?? [], $primaryKeys);
 
-            $mapped = array_map(static fn ($id): array => ['id' => $id], $primaryKeys);
+            $mapped = array_map(static fn (string $id): array => ['id' => $id], $primaryKeys);
 
             // after resolving the mapping entities - we resolve the parent for related entity (maybe inherited for products, or sub domain entities)
             $nested = $this->resolveParents($fkField->getReferenceDefinition(), $mapped);

@@ -5,7 +5,9 @@ namespace Shopware\Tests\Integration\Core\Content\Media\Subscriber;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
+use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderEntity;
 use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -70,7 +72,7 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
             $publicMediaInPrivateFolder,
         ]);
         $result = $this->mediaRepository->search($criteria, $this->salesChannelContext);
-        $mediaIds = array_map(static fn ($media) => $media->getId(), $result->getEntities()->getElements());
+        $mediaIds = array_map(static fn (MediaEntity $media): string => $media->getId(), $result->getEntities()->getElements());
         static::assertNotContains($privateMediaId, $mediaIds, 'Private media should not be found');
         static::assertContains($publicMediaInPrivateFolder, $mediaIds, 'Public media in private folder should be found');
         static::assertContains($publicMediaId, $mediaIds, 'Public media should be found');
@@ -92,7 +94,7 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
         ]);
         $criteria->addFilter(new EqualsFilter('private', true));
         $result = $this->mediaRepository->search($criteria, $this->salesChannelContext);
-        $mediaIds = array_map(static fn ($media) => $media->getId(), $result->getEntities()->getElements());
+        $mediaIds = array_map(static fn (MediaEntity $media): string => $media->getId(), $result->getEntities()->getElements());
         static::assertNotContains($privateMediaId, $mediaIds, 'Private media should not be found');
         static::assertNotContains($publicMediaId, $mediaIds, 'Public media should not be found when filtering for private');
         static::assertCount(0, $mediaIds, 'No media should be returned when searching for private media');
@@ -116,7 +118,7 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
             $privateProductDownloadMediaId,
         ]);
         $result = $this->mediaRepository->search($criteria, $this->salesChannelContext);
-        $mediaIds = array_map(static fn ($media) => $media->getId(), $result->getEntities()->getElements());
+        $mediaIds = array_map(static fn (MediaEntity $media): string => $media->getId(), $result->getEntities()->getElements());
 
         static::assertNotContains($privateMediaId, $mediaIds, 'Private media outside the product download folder should not be found');
         static::assertContains($privateProductDownloadMediaId, $mediaIds, 'Private product download media should be found');
@@ -132,7 +134,7 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
             $publicFolderId,
         ]);
         $result = $this->mediaFolderRepository->search($criteria, $this->salesChannelContext);
-        $folderIds = array_map(static fn ($folder) => $folder->getId(), $result->getEntities()->getElements());
+        $folderIds = array_map(static fn (MediaFolderEntity $folder): string => $folder->getId(), $result->getEntities()->getElements());
         static::assertNotContains($privateFolderId, $folderIds, 'Private folder should not be found');
         static::assertContains($publicFolderId, $folderIds, 'Public folder should be found');
     }
@@ -148,7 +150,7 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
         ]);
         $criteria->addFilter(new EqualsFilter('configuration.private', true));
         $result = $this->mediaFolderRepository->search($criteria, $this->salesChannelContext);
-        $folderIds = array_map(static fn ($folder) => $folder->getId(), $result->getEntities()->getElements());
+        $folderIds = array_map(static fn (MediaFolderEntity $folder): string => $folder->getId(), $result->getEntities()->getElements());
         static::assertNotContains($privateFolderId, $folderIds, 'Private folder should not be found');
         static::assertNotContains($publicFolderId, $folderIds, 'Public folder should not be found when filtering for private');
         static::assertCount(0, $folderIds, 'No folder should be returned when searching for private folders');

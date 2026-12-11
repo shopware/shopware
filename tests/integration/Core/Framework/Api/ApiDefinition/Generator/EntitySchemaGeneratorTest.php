@@ -72,7 +72,7 @@ final class EntitySchemaGeneratorTest extends TestCase
                     static fn (array $property) => $property['description'] ?? null,
                     $definition['properties']
                 ),
-                static fn ($description): bool => $description !== null
+                static fn (?string $description): bool => $description !== null
             );
 
             static::assertEquals(

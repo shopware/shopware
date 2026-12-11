@@ -21,6 +21,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
@@ -169,7 +170,7 @@ class CreateMigrationCommand extends Command
     {
         $plugins = array_values(array_filter(
             $this->kernel->getBundles(),
-            static fn ($bundle): bool => $bundle instanceof Plugin && str_starts_with($bundle->getName(), $pluginName)
+            static fn (BundleInterface $bundle): bool => $bundle instanceof Plugin && str_starts_with($bundle->getName(), $pluginName)
         ));
 
         $exactMatches = array_values(array_filter(

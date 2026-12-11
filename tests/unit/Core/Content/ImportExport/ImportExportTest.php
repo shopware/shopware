@@ -35,6 +35,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -409,12 +410,12 @@ class ImportExportTest extends TestCase
                     static::assertNotCount(0, $sortings, 'Expected export to add at least one sorting');
                     static::assertCount(
                         0,
-                        \array_filter($sortings, static fn ($s): bool => $s->getField() === 'createdAt'),
+                        \array_filter($sortings, static fn (FieldSorting $s): bool => $s->getField() === 'createdAt'),
                         'Export must not sort by createdAt for entities without that field'
                     );
                     static::assertCount(
                         1,
-                        \array_filter($sortings, static fn ($s): bool => $s->getField() === 'id'),
+                        \array_filter($sortings, static fn (FieldSorting $s): bool => $s->getField() === 'id'),
                         'Expected export to sort by primary key field id'
                     );
 

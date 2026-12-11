@@ -163,7 +163,7 @@ class DeleteNotUsedMediaCommand extends Command
                     MemorySizeCalculator::formatToBytes($media->getFileSize() ?? 0),
                 ];
 
-                $output->write(\sprintf("\n%s", implode(',', array_map(static fn ($col): string => \sprintf('"%s"', (string) $col), $row))));
+                $output->write(\sprintf("\n%s", implode(',', array_map(static fn (?string $col): string => \sprintf('"%s"', (string) $col), $row))));
             }
         }
 

@@ -13,6 +13,7 @@ use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -51,7 +52,7 @@ class SalesChannelProductDefinitionTest extends TestCase
 
         $this->createDefinition()->processCriteria($criteria, static::createStub(SalesChannelContext::class));
 
-        $availableFilters = array_filter($criteria->getFilters(), static fn ($f): bool => $f instanceof ProductAvailableFilter);
+        $availableFilters = array_filter($criteria->getFilters(), static fn (Filter $f): bool => $f instanceof ProductAvailableFilter);
         static::assertCount(1, $availableFilters);
 
         foreach (['prices', 'unit', 'deliveryTime', 'cover', 'tax'] as $association) {
@@ -66,7 +67,7 @@ class SalesChannelProductDefinitionTest extends TestCase
 
         $this->createDefinition()->processCriteria($criteria, static::createStub(SalesChannelContext::class));
 
-        $availableFilters = array_filter($criteria->getFilters(), static fn ($f): bool => $f instanceof ProductAvailableFilter);
+        $availableFilters = array_filter($criteria->getFilters(), static fn (Filter $f): bool => $f instanceof ProductAvailableFilter);
         static::assertCount(1, $availableFilters);
     }
 

@@ -28,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -181,7 +182,7 @@ class ProductStreamProcessorTest extends TestCase
 
         $closeoutFilters = array_filter(
             $criteria->getFilters(),
-            static fn ($filter): bool => $filter instanceof ProductCloseoutFilter
+            static fn (Filter $filter): bool => $filter instanceof ProductCloseoutFilter
         );
         static::assertCount(
             1,
@@ -213,7 +214,7 @@ class ProductStreamProcessorTest extends TestCase
 
         $closeoutFilters = array_filter(
             $criteria->getFilters(),
-            static fn ($filter): bool => $filter instanceof ProductCloseoutFilter
+            static fn (Filter $filter): bool => $filter instanceof ProductCloseoutFilter
         );
         static::assertCount(0, $closeoutFilters);
     }

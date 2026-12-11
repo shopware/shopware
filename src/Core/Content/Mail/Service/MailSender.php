@@ -14,6 +14,7 @@ use Shopware\Core\Maintenance\Staging\Event\SetupStagingEvent;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 
 #[Package('after-sales')]
@@ -56,7 +57,7 @@ class MailSender extends AbstractMailSender
         $disabled = ($this->configService->getBool(SetupStagingEvent::CONFIG_FLAG) && $this->disableDeliveryInStagingMode) || $this->configService->get(self::DISABLE_MAIL_DELIVERY);
 
         if ($disabled) {
-            $receiver = array_map(static fn ($address) => $address->getAddress(), $email->getTo());
+            $receiver = array_map(static fn (Address $address): string => $address->getAddress(), $email->getTo());
             $logData = ['subject' => $email->getSubject(), 'receiver' => implode(', ', $receiver)];
             if (!MailLogData::isSensitiveMessage($email)) {
                 $logData['content'] = $email->getTextBody();

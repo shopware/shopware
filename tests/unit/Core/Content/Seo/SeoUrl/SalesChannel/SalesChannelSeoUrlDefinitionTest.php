@@ -9,6 +9,7 @@ use Shopware\Core\Content\Seo\SeoUrl\SalesChannel\SalesChannelSeoUrlDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\QueryStringParser;
 use Shopware\Core\Framework\Log\Package;
@@ -100,14 +101,14 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
         // Verify no default filter was added for the base field
         $defaultFilters = array_filter(
             $filters,
-            static fn ($f): bool => $f instanceof EqualsFilter && $f->getField() === $field
+            static fn (Filter $f): bool => $f instanceof EqualsFilter && $f->getField() === $field
         );
         static::assertCount(0, $defaultFilters, "Default $field filter should not be added when API filter exists");
 
         // Verify user's prefixed filter is preserved with correct value
         $prefixedFilters = array_filter(
             $filters,
-            static fn ($f): bool => $f instanceof EqualsFilter && $f->getField() === $prefixedField
+            static fn (Filter $f): bool => $f instanceof EqualsFilter && $f->getField() === $prefixedField
         );
         static::assertCount(1, $prefixedFilters, 'User API filter should be preserved');
 
@@ -137,7 +138,7 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
         // hasFilter() only checks top-level filters, so default is still added
         $topLevelFilters = array_filter(
             $criteria->getFilters(),
-            static fn ($filter): bool => $filter instanceof EqualsFilter && $filter->getField() === 'isCanonical'
+            static fn (Filter $filter): bool => $filter instanceof EqualsFilter && $filter->getField() === 'isCanonical'
         );
 
         static::assertCount(1, $topLevelFilters, 'Default filter added when only nested filters exist');

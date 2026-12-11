@@ -206,7 +206,7 @@ class SendMailActionTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $exptectedReplyTo
+     * @param array<string, string|array<string, string>> $exptectedReplyTo
      */
     #[DataProvider('replyToProvider')]
     public function testActionExecuted(?string $replyTo, array $exptectedReplyTo = []): void
@@ -343,8 +343,7 @@ class SendMailActionTest extends TestCase
         yield 'no reply to' => [null];
         yield 'custom reply to' => ['foo@example.com', ['senderMail' => 'foo@example.com']];
         yield 'contact form reply to' => ['contactFormMail', [
-            'senderMail' => 'customer@example.com',
-            'senderName' => '{% if contactFormData.firstName is defined %}{{ contactFormData.firstName }}{% endif %} {% if contactFormData.lastName is defined %}{{ contactFormData.lastName }}{% endif %}',
+            'replyTo' => ['customer@example.com' => 'Max Mustermann'],
         ]];
     }
 

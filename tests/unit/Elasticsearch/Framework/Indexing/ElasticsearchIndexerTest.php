@@ -339,7 +339,11 @@ class ElasticsearchIndexerTest extends TestCase
                 ['errors' => false, 'items' => []],
             );
 
-        $indexer = $this->getIndexer(indexCreator: $indexCreator, client: $client);
+        $helper = $this->createMock(ElasticsearchHelper::class);
+        $helper->method('allowIndexing')->willReturn(true);
+        $helper->expects($this->never())->method('logAndThrowException');
+
+        $indexer = $this->getIndexer(helper: $helper, indexCreator: $indexCreator, client: $client);
 
         $indexer->updateIds($productDefinition->getEntityDefinition(), [$id]);
     }

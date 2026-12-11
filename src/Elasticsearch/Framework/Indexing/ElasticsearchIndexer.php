@@ -105,15 +105,15 @@ class ElasticsearchIndexer
         }
 
         $message = $this->generateMessage($definition, $ids);
-        $index = $message->getData()->getIndex();
+        $alias = $message->getData()->getIndex();
         $documents = $this->createDocuments($message);
 
-        $result = $this->bulk($index, $documents, requireAlias: true);
+        $result = $this->bulk($alias, $documents, requireAlias: true);
 
         if ($this->isAliasMissing($result)) {
             $this->init();
 
-            $result = $this->bulk($index, $documents, requireAlias: true);
+            $result = $this->bulk($alias, $documents, requireAlias: true);
         }
 
         $this->handleBulkResult($message, $result);

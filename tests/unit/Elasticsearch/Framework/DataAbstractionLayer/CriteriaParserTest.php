@@ -11,8 +11,12 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturerTranslation\ProductManufacturerTranslationDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductProperty\ProductPropertyDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionDefinition;
+use Shopware\Core\Content\Property\PropertyGroupDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
@@ -23,7 +27,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MaxAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -1346,12 +1354,261 @@ EOT,
                 UnitDefinition::class,
                 ProductTranslationDefinition::class,
                 UnitTranslationDefinition::class,
+                ProductVisibilityDefinition::class,
+                ProductPropertyDefinition::class,
+                PropertyGroupOptionDefinition::class,
+                PropertyGroupDefinition::class,
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
 
         return $instanceRegistry->getByEntityName($entityName);
+    }
+
+    /**
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('bucketSubAggregationNestingProvider')]
+    public function testBucketAggregationAndItsSubAggregationRunAtTheNestingLevelOfTheirOwnFields(Aggregation $aggregation, array $expected): void
+    {
+        $esAggregation = (new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        ))->parseAggregation($aggregation, $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertNotNull($esAggregation);
+        static::assertSame(
+            json_encode($expected, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
+            json_encode($esAggregation->toArray(), \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation, array<string, mixed>}>
+     */
+    public static function bucketSubAggregationNestingProvider(): iterable
+    {
+        yield 'root terms steps into the nested documents of its sub-aggregation' => [
+            new TermsAggregation('t', 'manufacturerId', null, null, new MaxAggregation('m', 'visibilities.visibility')),
+            [
+                'terms' => ['field' => 'manufacturerId', 'size' => 10000],
+                'aggregations' => [
+                    'm' => [
+                        'nested' => ['path' => 'visibilities'],
+                        'aggregations' => [
+                            'm' => ['max' => ['field' => 'visibilities.visibility']],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'nested terms steps back to the root for a root sub-aggregation' => [
+            new TermsAggregation('t', 'properties.id', null, null, new MaxAggregation('m', 'stock')),
+            [
+                'nested' => ['path' => 'properties'],
+                'aggregations' => [
+                    't' => [
+                        'terms' => ['field' => 'properties.id', 'size' => 10000],
+                        'aggregations' => [
+                            'm' => [
+                                'reverse_nested' => new \stdClass(),
+                                'aggregations' => [
+                                    'm' => ['max' => ['field' => 'stock']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'nested terms steps through the root into another nested path' => [
+            new TermsAggregation('t', 'properties.id', null, null, new MaxAggregation('m', 'visibilities.visibility')),
+            [
+                'nested' => ['path' => 'properties'],
+                'aggregations' => [
+                    't' => [
+                        'terms' => ['field' => 'properties.id', 'size' => 10000],
+                        'aggregations' => [
+                            'm' => [
+                                'reverse_nested' => new \stdClass(),
+                                'aggregations' => [
+                                    'm' => [
+                                        'nested' => ['path' => 'visibilities'],
+                                        'aggregations' => [
+                                            'm' => ['max' => ['field' => 'visibilities.visibility']],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'nested terms steps one level deeper without leaving its nested documents' => [
+            new TermsAggregation('t', 'properties.id', null, null, new TermsAggregation('g', 'properties.group.id')),
+            [
+                'nested' => ['path' => 'properties'],
+                'aggregations' => [
+                    't' => [
+                        'terms' => ['field' => 'properties.id', 'size' => 10000],
+                        'aggregations' => [
+                            'g' => [
+                                'nested' => ['path' => 'properties.group'],
+                                'aggregations' => [
+                                    'g' => ['terms' => ['field' => 'properties.group.id', 'size' => 10000]],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'deeper nested terms steps back to its parent nested level only' => [
+            new TermsAggregation('t', 'properties.group.id', null, null, new TermsAggregation('o', 'properties.id')),
+            [
+                'nested' => ['path' => 'properties.group'],
+                'aggregations' => [
+                    't' => [
+                        'terms' => ['field' => 'properties.group.id', 'size' => 10000],
+                        'aggregations' => [
+                            'o' => [
+                                'reverse_nested' => ['path' => 'properties'],
+                                'aggregations' => [
+                                    'o' => ['terms' => ['field' => 'properties.id', 'size' => 10000]],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'sub-aggregation of a sub-aggregation changes level relative to its own parent' => [
+            new TermsAggregation('t', 'manufacturerId', null, null, new TermsAggregation('p', 'properties.id', null, null, new MaxAggregation('m', 'stock'))),
+            [
+                'terms' => ['field' => 'manufacturerId', 'size' => 10000],
+                'aggregations' => [
+                    'p' => [
+                        'nested' => ['path' => 'properties'],
+                        'aggregations' => [
+                            'p' => [
+                                'terms' => ['field' => 'properties.id', 'size' => 10000],
+                                'aggregations' => [
+                                    'm' => [
+                                        'reverse_nested' => new \stdClass(),
+                                        'aggregations' => [
+                                            'm' => ['max' => ['field' => 'stock']],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'sorted nested terms keeps its composite on its own level' => [
+            new TermsAggregation('t', 'properties.id', null, new FieldSorting('properties.groupId'), new MaxAggregation('m', 'stock')),
+            [
+                'nested' => ['path' => 'properties'],
+                'aggregations' => [
+                    't' => [
+                        'composite' => [
+                            'sources' => [
+                                ['t.sorting' => ['terms' => ['field' => 'properties.groupId', 'order' => 'ASC']]],
+                                ['t.key' => ['terms' => ['field' => 'properties.id']]],
+                            ],
+                            'size' => 10000,
+                        ],
+                        'aggregations' => [
+                            'm' => [
+                                'reverse_nested' => new \stdClass(),
+                                'aggregations' => [
+                                    'm' => ['max' => ['field' => 'stock']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'root date histogram steps into the nested documents of its sub-aggregation' => [
+            new DateHistogramAggregation('d', 'releaseDate', DateHistogramAggregation::PER_MONTH, null, new MaxAggregation('m', 'visibilities.visibility')),
+            [
+                'composite' => [
+                    'sources' => [
+                        ['d.key' => ['date_histogram' => ['field' => 'releaseDate', 'calendar_interval' => 'month', 'format' => 'yyyy-MM-dd HH:mm:ss']]],
+                    ],
+                ],
+                'aggregations' => [
+                    'm' => [
+                        'nested' => ['path' => 'visibilities'],
+                        'aggregations' => [
+                            'm' => ['max' => ['field' => 'visibilities.visibility']],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'filter sub-aggregation of a nested bucket starts from the root' => [
+            new TermsAggregation('t', 'properties.id', null, null, new FilterAggregation('f', new MaxAggregation('m', 'stock'), [new EqualsFilter('active', true)])),
+            [
+                'nested' => ['path' => 'properties'],
+                'aggregations' => [
+                    't' => [
+                        'terms' => ['field' => 'properties.id', 'size' => 10000],
+                        'aggregations' => [
+                            'f' => [
+                                'reverse_nested' => new \stdClass(),
+                                'aggregations' => [
+                                    'f' => [
+                                        'filter' => ['term' => ['active' => true]],
+                                        'aggregations' => [
+                                            'm' => ['max' => ['field' => 'stock']],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'nested terms with a sub-aggregation on the same nested path stays unwrapped' => [
+            new TermsAggregation('t', 'properties.id', null, null, new TermsAggregation('g', 'properties.groupId')),
+            [
+                'nested' => ['path' => 'properties'],
+                'aggregations' => [
+                    't' => [
+                        'terms' => ['field' => 'properties.id', 'size' => 10000],
+                        'aggregations' => [
+                            'g' => ['terms' => ['field' => 'properties.groupId', 'size' => 10000]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'root terms with a root sub-aggregation stays unwrapped' => [
+            new TermsAggregation('t', 'manufacturerId', null, null, new MaxAggregation('m', 'stock')),
+            [
+                'terms' => ['field' => 'manufacturerId', 'size' => 10000],
+                'aggregations' => [
+                    'm' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
     }
 
     public function testPriceSortingFallsBackForUnmappedCurrency(): void

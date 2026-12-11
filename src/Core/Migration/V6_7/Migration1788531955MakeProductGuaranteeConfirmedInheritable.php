@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Migration\V6_7;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Shopware\Core\Framework\Log\Package;
@@ -27,23 +28,47 @@ class Migration1788531955MakeProductGuaranteeConfirmedInheritable extends Migrat
             return;
         }
 
-        if (TableHelper::getColumnOfTable($connection, 'product', 'guarantee_confirmed')->isNotNull) {
+        $column = TableHelper::getColumnOfTable($connection, 'product', 'guarantee_confirmed');
+
+        if ($column->isNotNull) {
             $this->executeDdlStatement(
                 $connection,
                 'ALTER TABLE `product` MODIFY COLUMN `guarantee_confirmed` TINYINT(1) NULL DEFAULT NULL'
             );
+        } elseif ($column->defaultValue !== null) {
+            // MODIFY COLUMN copies the table on MySQL when a JSON_VALID check sits on a text column, as in a schema that came from MariaDB.
+            $this->executeDdlStatement(
+                $connection,
+                'ALTER TABLE `product` ALTER COLUMN `guarantee_confirmed` SET DEFAULT NULL'
+            );
         }
 
+        $lastId = '';
+
         do {
-            $affectedRows = (int) $connection->executeStatement(
+            $ids = $connection->fetchFirstColumn(
+                'SELECT `id` FROM `product`
+                 WHERE `id` > :lastId AND `parent_id` IS NOT NULL AND `guarantee_confirmed` = 0
+                 ORDER BY `id`
+                 LIMIT :limit',
+                ['lastId' => $lastId, 'limit' => self::UPDATE_LIMIT],
+                ['lastId' => ParameterType::BINARY, 'limit' => ParameterType::INTEGER]
+            );
+
+            if ($ids === []) {
+                break;
+            }
+
+            $connection->executeStatement(
                 'UPDATE `product`
                  SET `guarantee_confirmed` = NULL
-                 WHERE `parent_id` IS NOT NULL AND `guarantee_confirmed` = 0
-                 LIMIT :limit',
-                ['limit' => self::UPDATE_LIMIT],
-                ['limit' => ParameterType::INTEGER]
+                 WHERE `id` IN (:ids) AND `parent_id` IS NOT NULL AND `guarantee_confirmed` = 0',
+                ['ids' => $ids],
+                ['ids' => ArrayParameterType::BINARY]
             );
-        } while ($affectedRows === self::UPDATE_LIMIT);
+
+            $lastId = end($ids);
+        } while (\count($ids) === self::UPDATE_LIMIT);
 
         $this->registerIndexer($connection, 'product.indexer');
     }

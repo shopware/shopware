@@ -136,7 +136,7 @@ class StructNormalizerTest extends TestCase
 
     public function testDenormalizeShouldThrowWithNonProvidedConstructorParameters(): void
     {
-        $this->expectExceptionObject(new InvalidArgumentException('Required constructor parameter missing: "$name".'));
+        $this->expectExceptionObject(new InvalidArgumentException('Required constructor parameter missing: "$name". Please check if the property is protected and not private.'));
 
         $this->normalizer->denormalize(['_class' => ConstructorStruct::class]);
     }

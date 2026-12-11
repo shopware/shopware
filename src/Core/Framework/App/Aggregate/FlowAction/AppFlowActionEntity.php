@@ -109,7 +109,7 @@ class AppFlowActionEntity extends Entity
     #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getLabel(): string
     {
-        // @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable.
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
         return $this->label ?? '';
     }
 

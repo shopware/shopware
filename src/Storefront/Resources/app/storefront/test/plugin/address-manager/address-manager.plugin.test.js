@@ -205,7 +205,7 @@ function create(initialTab = 'shipping') {
                         <div class="modal-content js-pseudo-modal-template-root-element">
                             <div class="modal-header only-close">
                                 <h5 class="modal-title js-pseudo-modal-template-title-element"></h5>
-                                <button type="button" class="modal-close close" data-dismiss="modal" aria-label="Close">x</button>
+                                <button type="button" class="modal-close btn-close" data-bs-dismiss="modal" aria-label="Close">x</button>
                             </div>
                             <div class="modal-body js-pseudo-modal-template-content-element">
                             </div>

@@ -3,7 +3,7 @@
  */
 import { mount } from '@vue/test-utils';
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], options = [{}]) {
     return mount(
         await wrapTestComponent('sw-settings-country-currency-hamburger-menu', {
             sync: true,
@@ -11,7 +11,7 @@ async function createWrapper(privileges = []) {
         {
             props: {
                 isLoading: false,
-                options: [{}],
+                options,
             },
             global: {
                 renderStubDefaultSlot: true,
@@ -88,5 +88,25 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-hamb
         const hamburgerItem = wrapper.findAll('.sw-settings-country-currency-hamburger-menu__item');
         expect(hamburgerItem).toHaveLength(wrapper.props().options.length);
         expect(hamburgerItem.at(0).find('.checkbox').attributes().disabled).toBe('true');
+    });
+
+    /**
+     * The checkbox label was empty when a currency had no name in the Admin language.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1519
+     */
+    it('should label the checkbox with the translated currency name', async () => {
+        const wrapper = await createWrapper(
+            ['country.editor'],
+            [
+                { id: 'currencyId', name: null, translated: { name: 'Euro' } },
+            ],
+        );
+        await flushPromises();
+
+        await wrapper.find('.sw-settings-country-currency-hamburger-menu__button').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.checkbox').attributes('label')).toBe('Euro');
     });
 });

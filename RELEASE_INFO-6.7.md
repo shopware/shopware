@@ -348,6 +348,11 @@ Use it for indexers that depend on a license or a setting that can change withou
 
 ## API
 
+### Product export validation status change
+
+With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
+Read the rendered export from `content` and the validation messages from `errors[].message`.
+
 ### Sales channel short name validation
 
 Sales channel writes now return a field-level validation error when `shortName` exceeds 45 characters, before the write reaches the database.
@@ -433,6 +438,24 @@ The route requires the privileges `media:read` and `media:create`.
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
 ## App System
+
+### Send mails from custom flow events triggered through the API
+
+Custom flow events declared as `MailAware` in `flow.xml` can now use the native "Send mail" action when they are triggered through `POST /api/_action/trigger-event/{eventName}`.
+Pass the recipients as `mailStruct` together with the `salesChannelId`:
+
+```json
+{
+    "mailStruct": {
+        "recipients": { "customer@example.com": "Jane Doe" }
+    },
+    "salesChannelId": "<sales channel ID>"
+}
+```
+
+The mail goes to these recipients when the "Send mail" action uses the recipient "Default".
+The Administration now offers this recipient for app events that are mail aware but not aware of a customer, order, user or customer group.
+The "Send mail" action does not use `bcc` and `cc` of `mailStruct`.
 
 ### Deprecated the old shop ID format
 

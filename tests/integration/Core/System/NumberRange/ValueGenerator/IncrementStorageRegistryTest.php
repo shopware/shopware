@@ -48,7 +48,7 @@ class IncrementStorageRegistryTest extends TestCase
 
         $registry = new IncrementStorageRegistry(
             new ServiceLocator([
-                'SQL' => static fn (): ?object => $sqlStorage,
+                'SQL' => static fn (): IncrementSqlStorage => $sqlStorage,
                 'Array' => static fn (): IncrementArrayStorage => $arrayStorage,
             ]),
             'SQL'
@@ -77,7 +77,7 @@ class IncrementStorageRegistryTest extends TestCase
 
         $registry = new IncrementStorageRegistry(
             new ServiceLocator([
-                'SQL' => static fn (): ?object => $sqlStorage,
+                'SQL' => static fn (): IncrementSqlStorage => $sqlStorage,
                 'Array' => static fn (): IncrementArrayStorage => $arrayStorage,
             ]),
             'SQL'

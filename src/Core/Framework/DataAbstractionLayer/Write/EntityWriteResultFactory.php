@@ -90,10 +90,13 @@ class EntityWriteResultFactory
                 continue;
             }
 
-            $ids = array_map(static fn (EntityWriteResult $result): array|string => $result->getPrimaryKey(), $result);
-
-            if ($ids === []) {
+            if ($result === []) {
                 continue;
+            }
+
+            $ids = [];
+            foreach ($result as $writeResult) {
+                $ids[] = $writeResult->getPrimaryKey();
             }
 
             $fkFields = $definition->getFields()->filterInstance(FkField::class);

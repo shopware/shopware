@@ -75,6 +75,9 @@ properties:
 
 slots:
   - name: tabs
+    title: "Tabs"
+    titleSnippet: "sw-experience-studio.elements.tabs-panel.slots.tabs.title"
     allowList:
       - "Sw:Tabs:Tab"
     description: "The tabs of this panel. Each tab renders one navigation item and its matching tab pane."
+    descriptionSnippet: "sw-experience-studio.elements.tabs-panel.slots.tabs.description"

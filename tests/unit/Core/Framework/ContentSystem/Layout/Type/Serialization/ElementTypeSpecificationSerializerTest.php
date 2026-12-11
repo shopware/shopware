@@ -116,6 +116,65 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertSame('plugin.image.help', $size['adminUI']['helpTextSnippet']);
     }
 
+    public function testSlotTitleAndSnippetsSurviveAppPersistenceAndIntrospection(): void
+    {
+        $raw = [
+            'meta' => $this->buildMinimalMeta(),
+            'slots' => [
+                [
+                    'name' => 'media',
+                    'title' => 'Media',
+                    'titleSnippet' => 'plugin.card.slots.media.title',
+                    'descriptionSnippet' => 'plugin.card.slots.media.description',
+                ],
+                ['name' => 'footer'],
+            ],
+        ];
+        $dto = $this->serializer->denormalize($raw);
+        $persisted = json_encode($this->serializer->normalize($dto), \JSON_THROW_ON_ERROR);
+        $restored = $this->serializer->denormalize(json_decode($persisted, true, 512, \JSON_THROW_ON_ERROR));
+        [$media, $footer] = $restored->toContentSystemElementTypeSpecification('Plugin:Card', 'plugin:Plugin')->toSchema()['slots'];
+
+        static::assertArrayHasKey('title', $media);
+        static::assertArrayHasKey('titleSnippet', $media);
+        static::assertArrayHasKey('descriptionSnippet', $media);
+        static::assertSame('Media', $media['title']);
+        static::assertSame('plugin.card.slots.media.title', $media['titleSnippet']);
+        static::assertSame('plugin.card.slots.media.description', $media['descriptionSnippet']);
+        static::assertArrayNotHasKey('title', $footer);
+        static::assertArrayNotHasKey('titleSnippet', $footer);
+        static::assertArrayNotHasKey('descriptionSnippet', $footer);
+    }
+
+    public function testPreviewPropertySurvivesAppPersistenceAndIntrospection(): void
+    {
+        $raw = [
+            'meta' => [...$this->buildMinimalMeta(), 'previewProperty' => 'title'],
+            'properties' => [
+                'title' => ['type' => 'string', 'translatable' => true, 'title' => 'Title', 'description' => 'Title.'],
+            ],
+        ];
+        $dto = $this->serializer->denormalize($raw);
+        $normalized = $this->serializer->normalize($dto);
+        $persisted = json_encode($normalized, \JSON_THROW_ON_ERROR);
+        $restored = $this->serializer->denormalize(json_decode($persisted, true, 512, \JSON_THROW_ON_ERROR));
+        $schema = $restored->toContentSystemElementTypeSpecification('Plugin:Tab', 'plugin:Plugin')->toSchema();
+
+        static::assertSame('title', $normalized['meta']['previewProperty']);
+        static::assertSame('title', $restored->previewProperty);
+        static::assertArrayHasKey('previewProperty', $schema);
+        static::assertSame('title', $schema['previewProperty']);
+    }
+
+    public function testLeavesAbsentPreviewPropertyUnset(): void
+    {
+        $dto = $this->serializer->denormalize(['meta' => $this->buildMinimalMeta()]);
+
+        static::assertNull($dto->previewProperty);
+        static::assertArrayNotHasKey('previewProperty', $this->serializer->normalize($dto)['meta']);
+        static::assertArrayNotHasKey('previewProperty', $dto->toContentSystemElementTypeSpecification('App:Text', 'app:Demo')->toSchema());
+    }
+
     #[DataProvider('illustrationProvider')]
     public function testRoundTripsTheIndependentIllustrationThroughAppJson(?string $illustration): void
     {
@@ -278,7 +337,15 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         $data = [
             'meta' => $this->buildMinimalMeta(),
             'slots' => [
-                ['name' => 'media', 'maxElements' => 1, 'allowList' => ['Sw:Media:Image'], 'description' => 'Media slot.'],
+                [
+                    'name' => 'media',
+                    'maxElements' => 1,
+                    'allowList' => ['Sw:Media:Image'],
+                    'description' => 'Media slot.',
+                    'title' => 'Media',
+                    'titleSnippet' => 'plugin.card.slots.media.title',
+                    'descriptionSnippet' => 'plugin.card.slots.media.description',
+                ],
             ],
         ];
 
@@ -288,6 +355,19 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertSame('media', $dto->slots[0]->name);
         static::assertSame(1, $dto->slots[0]->maxElements);
         static::assertSame(['Sw:Media:Image'], $dto->slots[0]->allowList);
+        static::assertSame('Media', $dto->slots[0]->title);
+        static::assertSame('plugin.card.slots.media.title', $dto->slots[0]->titleSnippet);
+        static::assertSame('plugin.card.slots.media.description', $dto->slots[0]->descriptionSnippet);
+    }
+
+    #[TestDox('leaves absent slot title and snippets unset')]
+    public function testLeavesAbsentSlotTitleAndSnippetsUnset(): void
+    {
+        $dto = $this->serializer->denormalize(['meta' => $this->buildMinimalMeta(), 'slots' => [['name' => 'media']]]);
+
+        static::assertNull($dto->slots[0]->title);
+        static::assertNull($dto->slots[0]->titleSnippet);
+        static::assertNull($dto->slots[0]->descriptionSnippet);
     }
 
     /**
@@ -497,13 +577,24 @@ class ElementTypeSpecificationSerializerTest extends TestCase
     #[TestDox('normalizes slot fields when populated')]
     public function testNormalizesSlotFieldsWhenPopulated(): void
     {
-        $dto = $this->buildMinimalDto(slots: [new SlotSpecificationDto('media', 1, [], 'Media slot.')]);
+        $dto = $this->buildMinimalDto(slots: [new SlotSpecificationDto(
+            'media',
+            1,
+            [],
+            'Media slot.',
+            title: 'Media',
+            titleSnippet: 'plugin.card.slots.media.title',
+            descriptionSnippet: 'plugin.card.slots.media.description',
+        )]);
 
         $normalized = $this->serializer->normalize($dto);
 
         static::assertSame('media', $normalized['slots'][0]['name']);
         static::assertSame(1, $normalized['slots'][0]['maxElements']);
         static::assertSame('Media slot.', $normalized['slots'][0]['description']);
+        static::assertSame('Media', $normalized['slots'][0]['title']);
+        static::assertSame('plugin.card.slots.media.title', $normalized['slots'][0]['titleSnippet']);
+        static::assertSame('plugin.card.slots.media.description', $normalized['slots'][0]['descriptionSnippet']);
     }
 
     /**
@@ -602,7 +693,7 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertArrayNotHasKey('description', $normalized['properties']['text']);
     }
 
-    #[TestDox('omits empty description from normalized slot output')]
+    #[TestDox('omits empty description, title and snippets from normalized slot output')]
     public function testOmitsEmptyDescriptionFromNormalizedSlot(): void
     {
         $dto = $this->buildMinimalDto(slots: [new SlotSpecificationDto('media', 1, [], '')]);
@@ -610,6 +701,9 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         $normalized = $this->serializer->normalize($dto);
 
         static::assertArrayNotHasKey('description', $normalized['slots'][0]);
+        static::assertArrayNotHasKey('title', $normalized['slots'][0]);
+        static::assertArrayNotHasKey('titleSnippet', $normalized['slots'][0]);
+        static::assertArrayNotHasKey('descriptionSnippet', $normalized['slots'][0]);
     }
 
     /**

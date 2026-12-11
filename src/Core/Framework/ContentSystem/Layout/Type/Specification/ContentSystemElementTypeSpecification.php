@@ -22,7 +22,7 @@ use Shopware\Core\Framework\Log\Package;
  * @phpstan-import-type PropertySchema from PropertySpecification
  * @phpstan-import-type SlotSchema from SlotSpecification
  *
- * @phpstan-type ElementTypeSchema = array{name: string, label: string, description: string, source: string, icon: string|null, illustration: string|null, category: string|null, priority: int, labelSnippet?: string, descriptionSnippet?: string, copilot: CopilotSchema, properties: array<string, PropertySchema>, slots: list<SlotSchema>}
+ * @phpstan-type ElementTypeSchema = array{name: string, label: string, description: string, source: string, icon: string|null, illustration: string|null, category: string|null, priority: int, labelSnippet?: string, descriptionSnippet?: string, previewProperty?: string, copilot: CopilotSchema, properties: array<string, PropertySchema>, slots: list<SlotSchema>}
  */
 #[Package('framework')]
 final readonly class ContentSystemElementTypeSpecification
@@ -30,6 +30,7 @@ final readonly class ContentSystemElementTypeSpecification
     /**
      * @param array<string, PropertySpecification> $properties
      * @param list<SlotSpecification> $slots
+     * @param string|null $previewProperty Name of the top-level string property whose value identifies an element instance in editor UIs
      */
     public function __construct(
         private string $name,
@@ -45,6 +46,7 @@ final readonly class ContentSystemElementTypeSpecification
         private ?string $illustration = null,
         private ?string $labelSnippet = null,
         private ?string $descriptionSnippet = null,
+        private ?string $previewProperty = null,
     ) {
     }
 
@@ -90,6 +92,7 @@ final readonly class ContentSystemElementTypeSpecification
             'illustration' => $this->illustration,
             'category' => $this->category,
             'priority' => $this->priority,
+            ...($this->previewProperty !== null ? ['previewProperty' => $this->previewProperty] : []),
             'copilot' => $this->copilot->toSchema(),
             'properties' => array_map(
                 static fn (PropertySpecification $prop) => $prop->toSchema(),

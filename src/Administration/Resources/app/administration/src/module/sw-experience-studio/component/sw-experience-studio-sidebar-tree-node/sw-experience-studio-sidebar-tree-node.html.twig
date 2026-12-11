@@ -1,52 +1,144 @@
 {% block sw_experience_studio_sidebar_tree_node %}
-<div class="sw-experience-studio-sidebar-tree-node">
+<div
+    class="sw-experience-studio-sidebar-tree-node"
+    :class="{
+        'is--tree-drag-active': isTreeDragActive,
+        'is--drop-without-effect': isOverDropTargetWithoutEffect,
+        'is--dragged': isDragged,
+        'is--root': isRoot,
+        'is--pending-delete': isPendingDelete,
+        'is--pending-move': isPendingMove
+    }"
+    :inert="isPendingDelete || undefined"
+    :aria-busy="isPendingDelete || undefined"
+>
     {% block sw_experience_studio_sidebar_tree_node_element %}
     <div
         v-draggable="dragConfig()"
         v-droppable="dropConfigForElement()"
         class="sw-experience-studio-sidebar-tree-node__element"
-        :class="{
-            'is--active': isSelected,
-            'is--expandable': hasSlots
-        }"
+        :class="{ 'is--active': isSelected }"
         role="button"
         tabindex="0"
+        @mousedown="rememberGrabPoint"
+        @touchstart.passive="rememberGrabPoint"
         @click="onSelectElement"
-        @keydown.enter="onSelectElement"
+        @keydown.enter.self="onSelectElement"
+        @keydown.space.self.prevent="onSelectElement"
     >
         {% block sw_experience_studio_sidebar_tree_node_toggle %}
         <button
             v-if="hasSlots"
             class="sw-experience-studio-sidebar-tree-node__toggle"
             type="button"
+            :aria-expanded="isExpanded ? 'true' : 'false'"
             :aria-label="isExpanded ? $t('global.default.close') : $t('global.default.open')"
             @mousedown="preventDrag"
             @touchstart="preventDrag"
             @click.stop="onToggleExpand"
         >
             <mt-icon
-                :name="isExpanded ? 'regular-chevron-down-xxs' : 'regular-chevron-right-xxs'"
-                size="12px"
+                :name="isExpanded ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'"
+                size="8px"
             />
         </button>
         {% endblock %}
 
         {% block sw_experience_studio_sidebar_tree_node_label %}
-        <div
-            class="sw-experience-studio-sidebar-tree-node__label"
-            :title="typeLabel"
-        >
-            <mt-icon
-                class="sw-experience-studio-sidebar-tree-node__type-icon"
-                :name="typeIcon"
-                size="12px"
-            />
-
-            <span class="sw-experience-studio-sidebar-tree-node__name">
-                {{ label }}
+        <div class="sw-experience-studio-sidebar-tree-node__label">
+            <mt-tooltip
+                v-if="typeIconTooltipContent"
+                :content="typeIconTooltipContent"
+            >
+                <template #default="tooltip">
+                    <span
+                        v-bind="tooltipTriggerAttributes(tooltip)"
+                        class="sw-experience-studio-sidebar-tree-node__type-icon-box"
+                        :role="label === typeLabel ? undefined : 'img'"
+                        :aria-label="label === typeLabel ? undefined : typeLabel"
+                    >
+                        <mt-icon
+                            class="sw-experience-studio-sidebar-tree-node__type-icon"
+                            :name="typeIcon"
+                            size="14px"
+                        />
+                    </span>
+                </template>
+            </mt-tooltip>
+            <span
+                v-else
+                class="sw-experience-studio-sidebar-tree-node__type-icon-box"
+            >
+                <mt-icon
+                    class="sw-experience-studio-sidebar-tree-node__type-icon"
+                    :name="typeIcon"
+                    size="14px"
+                />
             </span>
+
+            <mt-tooltip
+                v-if="nameTooltipContent"
+                :content="nameTooltipContent"
+            >
+                <template #default="tooltip">
+                    <span
+                        v-bind="tooltipTriggerAttributes(tooltip)"
+                        class="sw-experience-studio-sidebar-tree-node__name"
+                        @pointerenter="onNamePointerEnter"
+                    >
+                        <template
+                            v-for="(segment, segmentIndex) in labelSegments"
+                            :key="segmentIndex"
+                        >
+                            <span
+                                v-if="segment.kind === 'mapping'"
+                                class="sw-experience-studio-sidebar-tree-node__mapping"
+                            >{{ segment.text }}</span>
+                            <template v-else>{{ segment.text }}</template>
+                        </template>
+                    </span>
+                </template>
+            </mt-tooltip>
+            <span
+                v-else
+                class="sw-experience-studio-sidebar-tree-node__name"
+                @pointerenter="onNamePointerEnter"
+            >
+                <template
+                    v-for="(segment, segmentIndex) in labelSegments"
+                    :key="segmentIndex"
+                >
+                    <span
+                        v-if="segment.kind === 'mapping'"
+                        class="sw-experience-studio-sidebar-tree-node__mapping"
+                    >{{ segment.text }}</span>
+                    <template v-else>{{ segment.text }}</template>
+                </template>
+            </span>
+
+            <mt-tooltip
+                v-if="collapsedChildCount"
+                :content="$t('sw-experience-studio.detail.sidebarTree.childElementCount', { count: collapsedChildCount }, collapsedChildCount)"
+            >
+                <template #default="tooltip">
+                    <span
+                        v-bind="tooltipTriggerAttributes(tooltip)"
+                        class="sw-experience-studio-sidebar-tree-node__child-count"
+                        :class="{ 'is--in-add-column': !elementRowAddSlot }"
+                        :aria-label="$t('sw-experience-studio.detail.sidebarTree.childElementCount', { count: collapsedChildCount }, collapsedChildCount)"
+                    >
+                        {{ collapsedChildCount }}
+                    </span>
+                </template>
+            </mt-tooltip>
         </div>
         {% endblock %}
+
+        <mt-icon
+            class="sw-experience-studio-sidebar-tree-node__drop-blocked-icon"
+            name="regular-ban"
+            size="16px"
+        />
 
         {% block sw_experience_studio_sidebar_tree_node_actions %}
         <div class="sw-experience-studio-sidebar-tree-node__actions">
@@ -65,7 +157,7 @@
             >
                 <mt-icon
                     name="regular-duplicate"
-                    size="16px"
+                    size="14px"
                 />
             </button>
 
@@ -84,11 +176,52 @@
             >
                 <mt-icon
                     name="regular-trash"
-                    size="16px"
+                    size="14px"
                 />
             </button>
-
         </div>
+        {% endblock %}
+
+        {% block sw_experience_studio_sidebar_tree_node_element_add %}
+        <template v-if="elementRowAddSlot">
+            <mt-tooltip
+                v-if="elementAddTooltipContent"
+                :content="elementAddTooltipContent"
+            >
+                <template #default="tooltip">
+                    <button
+                        v-bind="tooltipTriggerAttributes(tooltip)"
+                        class="sw-experience-studio-sidebar-tree-node__add"
+                        type="button"
+                        :aria-disabled="elementRowAddSlot.addBlockedReason !== null || undefined"
+                        :aria-label="addButtonLabel(label)"
+                        @mousedown="preventDrag"
+                        @touchstart="preventDrag"
+                        @click.stop="onAddElement(elementRowAddSlot, $event)"
+                    >
+                        <mt-icon
+                            name="regular-plus-xs"
+                            size="10px"
+                        />
+                    </button>
+                </template>
+            </mt-tooltip>
+            <button
+                v-else
+                class="sw-experience-studio-sidebar-tree-node__add"
+                type="button"
+                :aria-disabled="elementRowAddSlot.addBlockedReason !== null || undefined"
+                :aria-label="addButtonLabel(label)"
+                @mousedown="preventDrag"
+                @touchstart="preventDrag"
+                @click.stop="onAddElement(elementRowAddSlot, $event)"
+            >
+                <mt-icon
+                    name="regular-plus-xs"
+                    size="10px"
+                />
+            </button>
+        </template>
         {% endblock %}
     </div>
     {% endblock %}
@@ -97,6 +230,11 @@
     <div
         v-if="isExpanded && hasSlots"
         class="sw-experience-studio-sidebar-tree-node__children"
+        :class="{
+            'is--single-slot': singleSlot !== null,
+            'is--selection-parent': isParentOfSelectedElement
+        }"
+        :style="isDragged ? { visibility: 'hidden' } : undefined"
     >
         <template
             v-for="slot in slotEntries"
@@ -106,67 +244,142 @@
                 class="sw-experience-studio-sidebar-tree-node__slot"
             >
                 {% block sw_experience_studio_sidebar_tree_node_slot_header %}
-                <div class="sw-experience-studio-sidebar-tree-node__slot-header">
-                    <div class="sw-experience-studio-sidebar-tree-node__slot-label">
-                        <mt-icon
-                            class="sw-experience-studio-sidebar-tree-node__type-icon"
-                            name="regular-products-s"
-                            size="12px"
-                        />
-
-                        <span class="sw-experience-studio-sidebar-tree-node__slot-name">
-                            {{ slot.name }}
-                        </span>
-                    </div>
-
-                    <button
-                        v-tooltip="{
-                            message: $t('sw-experience-studio.detail.sidebarTree.addElement'),
-                            disabled: allowEdit
-                        }"
-                        class="sw-experience-studio-sidebar-tree-node__action"
-                        type="button"
-                        :disabled="!allowEdit || undefined"
-                        :aria-label="$t('sw-experience-studio.detail.sidebarTree.addElement')"
-                        @click.stop="onAddElement(slot.name, $event)"
+                <div
+                    v-if="!singleSlot"
+                    v-droppable="dropConfigForSlot(slot.name)"
+                    class="sw-experience-studio-sidebar-tree-node__slot-header"
+                    :class="{ 'is--filled': slot.elements.length > 0 }"
+                >
+                    <mt-tooltip
+                        v-if="slotTitleTooltipContent(slot)"
+                        :content="slotTitleTooltipContent(slot)"
                     >
-                        <mt-icon
-                            name="regular-plus-xs"
-                            size="12px"
-                        />
-                    </button>
+                        <template #default="tooltip">
+                            <span
+                                v-bind="tooltipTriggerAttributes(tooltip)"
+                                class="sw-experience-studio-sidebar-tree-node__slot-title"
+                                :class="{ 'is--filled': slot.elements.length > 0 }"
+                                @pointerenter="onSlotTitlePointerEnter(slot.name, $event)"
+                            >
+                                {{ slot.title }}
+                            </span>
+                        </template>
+                    </mt-tooltip>
+                    <span
+                        v-else
+                        class="sw-experience-studio-sidebar-tree-node__slot-title"
+                        :class="{ 'is--filled': slot.elements.length > 0 }"
+                        @pointerenter="onSlotTitlePointerEnter(slot.name, $event)"
+                    >
+                        {{ slot.title }}
+                    </span>
+
+                    <mt-icon
+                        class="sw-experience-studio-sidebar-tree-node__drop-blocked-icon"
+                        name="regular-ban"
+                        size="16px"
+                    />
+
+                    <mt-tooltip :content="slotAddTooltipContent(slot)">
+                        <template #default="tooltip">
+                            <button
+                                v-bind="tooltipTriggerAttributes(tooltip)"
+                                class="sw-experience-studio-sidebar-tree-node__add"
+                                type="button"
+                                :aria-disabled="slot.addBlockedReason !== null || undefined"
+                                :aria-label="addButtonLabel(slot.title)"
+                                @click.stop="onAddElement(slot, $event)"
+                            >
+                                <mt-icon
+                                    name="regular-plus-xs"
+                                    size="10px"
+                                />
+                            </button>
+                        </template>
+                    </mt-tooltip>
                 </div>
                 {% endblock %}
 
                 {% block sw_experience_studio_sidebar_tree_node_slot_elements %}
                 <div class="sw-experience-studio-sidebar-tree-node__slot-elements">
-                    <sw-experience-studio-sidebar-tree-node
+                    <template
                         v-for="(childElement, childIndex) in slot.elements"
                         :key="childElement.id"
-                        :element="childElement"
-                        :language-id="languageId"
-                        :selected-element-id="selectedElementId"
-                        :depth="depth + 1"
-                        :allow-drag-and-drop="allowDragAndDrop"
-                        :validate-move-target="validateMoveTarget"
-                        :parent-element-id="contentElement.id"
-                        :parent-slot-name="slot.name"
-                        :index-in-parent="childIndex"
-                        @select-element="$emit('select-element', $event)"
-                        @add-element="$emit('add-element', $event)"
-                        @duplicate-element="$emit('duplicate-element', $event)"
-                        @delete-element="$emit('delete-element', $event)"
-                        @move-element="$emit('move-element', $event)"
-                    />
+                    >
+                        <div
+                            v-for="pendingIndex in pendingMoveCount(slot.name, childIndex, slot.elements.length)"
+                            :key="`pending-move-${pendingIndex}`"
+                            class="sw-experience-studio-sidebar-tree-node__pending-row"
+                        >
+                            <mt-skeleton-bar class="sw-experience-studio-sidebar-tree-node__pending-bar" />
+                        </div>
+                        <sw-experience-studio-sidebar-tree-node
+                            :element="childElement"
+                            :language-id="languageId"
+                            :selected-element-id="selectedElementId"
+                            :depth="depth + 1"
+                            :allow-drag-and-drop="allowDragAndDrop"
+                            :validate-move-target="validateMoveTarget"
+                            :is-move-without-effect="isMoveWithoutEffect"
+                            :get-slot-add-blocker="getSlotAddBlocker"
+                            :parent-element-id="contentElement.id"
+                            :parent-slot-name="slot.name"
+                            :index-in-parent="childIndex"
+                            :mapping-candidates="mappingCandidates"
+                            :pending-element-operations="pendingElementOperations"
+                            @select-element="$emit('select-element', $event)"
+                            @add-element="$emit('add-element', $event)"
+                            @duplicate-element="$emit('duplicate-element', $event)"
+                            @delete-element="$emit('delete-element', $event)"
+                            @move-element="$emit('move-element', $event)"
+                        />
+                    </template>
+                    <div
+                        v-for="pendingIndex in pendingMoveCount(slot.name, null, slot.elements.length)"
+                        :key="`pending-move-${pendingIndex}`"
+                        class="sw-experience-studio-sidebar-tree-node__pending-row"
+                    >
+                        <mt-skeleton-bar class="sw-experience-studio-sidebar-tree-node__pending-bar" />
+                    </div>
                 </div>
                 <div
+                    v-if="singleSlot"
                     v-droppable="dropConfigForSlot(slot.name)"
                     class="sw-experience-studio-sidebar-tree-node__slot-drop-target"
-                ></div>
+                    :style="{ zIndex: depth + 1 }"
+                >
+                    <mt-icon
+                        class="sw-experience-studio-sidebar-tree-node__drop-blocked-icon"
+                        name="regular-ban"
+                        size="16px"
+                    />
+                </div>
                 {% endblock %}
             </div>
         </template>
     </div>
+    {% endblock %}
+
+    {% block sw_experience_studio_sidebar_tree_node_pending %}
+    <div
+        v-if="isPendingDelete"
+        class="sw-experience-studio-sidebar-tree-node__pending-cover"
+    >
+        <mt-skeleton-bar class="sw-experience-studio-sidebar-tree-node__pending-bar" />
+    </div>
+    <template
+        v-for="pendingIndex in pendingDuplicateCount"
+        :key="pendingIndex"
+    >
+        <div
+            v-if="isRoot"
+            class="sw-experience-studio-sidebar-tree-node__pending-divider"
+            role="separator"
+        ></div>
+        <div class="sw-experience-studio-sidebar-tree-node__pending-row">
+            <mt-skeleton-bar class="sw-experience-studio-sidebar-tree-node__pending-bar" />
+        </div>
+    </template>
     {% endblock %}
 </div>
 {% endblock %}

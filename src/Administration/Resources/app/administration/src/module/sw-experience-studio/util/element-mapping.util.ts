@@ -87,6 +87,39 @@ export function getMappingCandidateTranslation(
 }
 
 /**
+ * The readable label of a mapping path, as the inline mapping chip of the text editor shows it: the catalogue
+ * entry's configured translation, else its label snippet, else the path. A technical label is more use to the
+ * author than a blank one.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function getInlineMappingLabel(
+    candidates: ContentSystemMappingCandidate[],
+    path: string,
+    exists: (key: string) => boolean,
+    translate: (key: string) => string,
+): string {
+    const candidate = candidates.find((entry) => entry.path === path);
+
+    if (!candidate) {
+        return path;
+    }
+
+    const configured = getMappingCandidateTranslation(
+        candidate.labelTranslations,
+        Shopware.Store.get('session').currentLocale ?? '',
+        Shopware.Context.app.fallbackLocale ?? '',
+    );
+
+    if (configured !== '') {
+        return configured;
+    }
+
+    return exists(candidate.label) ? translate(candidate.label) : path;
+}
+
+/**
  * Formats a valid serialized source like
  * Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference::displayName().
  *

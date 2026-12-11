@@ -9,6 +9,7 @@
     isolation: isolate;
 
     &__sidebar {
+        position: relative;
         z-index: 10;
         display: flex;
         flex: 0 0 320px;
@@ -359,7 +360,8 @@
         max-width: min(800px, 100%);
     }
 
-    &__panel--settings.is--resizing {
+    &__panel--settings.is--resizing,
+    &__sidebar.is--resizing {
         user-select: none;
     }
 
@@ -397,20 +399,31 @@
         height: 100%;
     }
 
-    &__settings-resizer {
+    &__settings-resizer,
+    &__sidebar-resizer {
         position: absolute;
         z-index: 2;
-        top: 48px;
         bottom: 0;
-        left: -4px;
         width: 8px;
         cursor: col-resize;
 
+        // No focus ring on purpose: the handles are pointer controls, their arrow keys are a convenience.
         &:hover,
         &:focus-visible {
             background: var(--color-shopware-brand-50);
             outline: 0;
         }
+    }
+
+    &__settings-resizer {
+        top: 48px;
+        left: -4px;
+    }
+
+    // A sibling of the sidebar, which clips its overflow; centred on the sidebar edge by its inline position.
+    &__sidebar-resizer {
+        z-index: 11;
+        top: 0;
     }
 
     &__zoom-controls {
@@ -442,10 +455,6 @@
     }
 
     @media screen and (max-width: 900px) {
-        &__sidebar {
-            flex-basis: 280px;
-        }
-
         &__stage {
             padding: var(--scale-size-12) var(--scale-size-20);
         }

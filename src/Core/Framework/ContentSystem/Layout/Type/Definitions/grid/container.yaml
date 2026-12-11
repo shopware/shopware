@@ -739,4 +739,7 @@ properties:
 
 slots:
   - name: content
+    title: "Content"
+    titleSnippet: "sw-experience-studio.elements.grid-container.slots.content.title"
     description: "Child elements rendered inside the grid container."
+    descriptionSnippet: "sw-experience-studio.elements.grid-container.slots.content.description"

@@ -6,6 +6,7 @@ meta:
   illustration: "content-text"
   category: "content"
   priority: 100
+  previewProperty: text
   copilot:
     summary: "Text content element."
     hints:

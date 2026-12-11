@@ -10,6 +10,8 @@
 >
     <aside
         class="sw-experience-studio-canvas__sidebar"
+        :class="{ 'is--resizing': isResizingSidebar }"
+        :style="{ flexBasis: sidebarWidth + 'px' }"
         :aria-label="activePanel === 'structure' ? layoutName : $t('sw-experience-studio.workspace.layouts.title')"
     >
         <div class="sw-experience-studio-canvas__panel-content">
@@ -29,6 +31,20 @@
             </div>
         </div>
     </aside>
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+    <div
+        class="sw-experience-studio-canvas__sidebar-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        :aria-label="$t('sw-experience-studio.detail.canvas.resizeSidebar')"
+        :aria-valuenow="sidebarWidth"
+        :aria-valuemin="minSidebarWidth"
+        :aria-valuemax="maxSidebarWidth"
+        tabindex="0"
+        :style="{ left: sidebarWidth - 4 + 'px' }"
+        @pointerdown="$emit('sidebar-resize-start', $event)"
+        @keydown="$emit('sidebar-resize-keydown', $event)"
+    ></div>
 
     <div
         ref="workspace"

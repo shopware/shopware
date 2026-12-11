@@ -81,7 +81,10 @@ export interface ContentSystemElementTypeSlot {
     name: string;
     maxElements: number | null;
     allowList: string[];
+    title?: string;
+    titleSnippet?: string;
     description: string;
+    descriptionSnippet?: string;
 }
 
 /**
@@ -114,6 +117,8 @@ export interface ContentSystemElementTypeSpecification {
     illustration: string | null;
     category: string | null;
     priority: number;
+    /** A declared top-level `string` property whose value identifies an element instance in editor UIs. */
+    previewProperty?: string;
     copilot: {
         summary: string;
         hints: string[];

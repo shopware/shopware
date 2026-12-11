@@ -1,10 +1,15 @@
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router';
 import type { LayoutTreeItem } from '../../component/sw-experience-studio-layout-tree';
+import type { SlotAddBlocker } from '../../component/sw-experience-studio-sidebar-tree-node';
+import type { PendingElementOperation } from '../../util/pending-element-operation.util';
 import type { ContentWorkspace, WorkspaceConfiguration } from '../../types/workspace.types';
 import type { ExperienceStudioWorkspaceStore } from '../../store/experience-studio-workspace.store';
 import { createWorkspaceConfiguration, copyWorkspaceConfiguration } from '../../util/workspace-configuration.util';
 import type Repository from 'src/core/data/repository.data';
-import type { ContentSystemElementTypeSpecification } from 'src/core/service/api/content-system-element-type.api.service';
+import type {
+    ContentSystemElementTypeSlot,
+    ContentSystemElementTypeSpecification,
+} from 'src/core/service/api/content-system-element-type.api.service';
 import type {
     ContentLayoutDiagnosePayload,
     ContentLayoutDiagnoseResponse,
@@ -42,6 +47,11 @@ import {
     updateElementPropertiesInLayout,
     updateElementStyleInLayout,
 } from 'src/module/sw-experience-studio/util/content-element.util';
+import {
+    MIN_SIDEBAR_WIDTH,
+    DEFAULT_SIDEBAR_WIDTH,
+    MAX_SIDEBAR_WIDTH,
+} from 'src/module/sw-experience-studio/component/sw-experience-studio-canvas/canvas.config';
 import 'src/module/sw-experience-studio/store/experience-studio-editor.store';
 import 'src/module/sw-experience-studio/store/experience-studio-element-type.store';
 import 'src/module/sw-experience-studio/store/experience-studio-layout-preset.store';
@@ -185,12 +195,37 @@ type ContentSystemEntityTypeService = {
     getEntityTypes: () => Promise<string[]>;
 };
 
+function hasReachedMaxElements(
+    slot: ContentSystemElementTypeSlot,
+    elementCount: number,
+): slot is ContentSystemElementTypeSlot & { maxElements: number } {
+    return slot.maxElements !== null && elementCount >= slot.maxElements;
+}
+
 const DEFAULT_ELEMENT_SETTINGS_WIDTH = 320;
 const MIN_ELEMENT_SETTINGS_WIDTH = 320;
 const MAX_ELEMENT_SETTINGS_WIDTH = 800;
 const RICH_TEXT_ELEMENT_SETTINGS_WIDTH = 640;
-const ELEMENT_SETTINGS_RESIZE_STEP = 20;
+const PANEL_RESIZE_STEP = 20;
+/** Workspace width the settings panel leaves to a sidebar of default width. */
+const DEFAULT_SIDEBAR_RESERVE = 280;
 const MIN_PREVIEW_WIDTH = 320;
+
+type ResizablePanel = 'elementSettings' | 'sidebar';
+
+/**
+ * Prevents the default of an arrow key on a resize separator and returns the width change it requests,
+ * or `null` for any other key. `growKey` is the arrow that points away from the panel.
+ */
+function getArrowKeyWidthDelta(event: KeyboardEvent, growKey: 'ArrowLeft' | 'ArrowRight'): number | null {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+        return null;
+    }
+
+    event.preventDefault();
+
+    return event.key === growKey ? PANEL_RESIZE_STEP : -PANEL_RESIZE_STEP;
+}
 
 type ExperienceStudioDetailState = {
     isWorkspacePickerOpen: boolean;
@@ -234,6 +269,8 @@ type ExperienceStudioDetailState = {
     pickerLeft: number;
     mutationQueue: Promise<void>;
     pendingMutationCount: number;
+    /** Duplicates, deletes and moves waiting for their server round trip, shown as placeholders in the structure tree. */
+    pendingElementOperations: PendingElementOperation[];
     diagnostics: ContentSystemViolation[];
     showDiagnostics: boolean;
     diagnoseRequestSequence: number;
@@ -249,6 +286,8 @@ type ExperienceStudioDetailState = {
     assignmentLayoutId: string | null;
     elementSettingsWidth: number;
     isResizingElementSettings: boolean;
+    sidebarWidth: number;
+    isResizingSidebar: boolean;
     resizeStartX: number;
     resizeStartWidth: number;
     resizeMoveHandler: ((event: PointerEvent) => void) | null;
@@ -313,6 +352,7 @@ export default Shopware.Component.wrapComponentConfig({
             pickerLeft: 0,
             mutationQueue: Promise.resolve(),
             pendingMutationCount: 0,
+            pendingElementOperations: [],
             diagnostics: [],
             showDiagnostics: false,
             diagnoseRequestSequence: 0,
@@ -328,6 +368,8 @@ export default Shopware.Component.wrapComponentConfig({
             assignmentLayoutId: null,
             elementSettingsWidth: DEFAULT_ELEMENT_SETTINGS_WIDTH,
             isResizingElementSettings: false,
+            sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
+            isResizingSidebar: false,
             resizeStartX: 0,
             resizeStartWidth: DEFAULT_ELEMENT_SETTINGS_WIDTH,
             resizeMoveHandler: null,
@@ -754,7 +796,7 @@ export default Shopware.Component.wrapComponentConfig({
             document.removeEventListener('keydown', this.historyKeydownHandler);
         }
 
-        this.stopElementSettingsResize();
+        this.stopPanelResize();
 
         this.editorStore.reset();
     },
@@ -1610,9 +1652,11 @@ export default Shopware.Component.wrapComponentConfig({
             const workspaceWidth = workspace?.getBoundingClientRect().width ?? Number.POSITIVE_INFINITY;
 
             // Reserve the sidebar, separator and preview columns of the workspace grid.
+            const sidebarReserve = DEFAULT_SIDEBAR_RESERVE + this.sidebarWidth - DEFAULT_SIDEBAR_WIDTH;
+
             return Math.max(
                 MIN_ELEMENT_SETTINGS_WIDTH,
-                Math.min(MAX_ELEMENT_SETTINGS_WIDTH, workspaceWidth - 280 - 8 - MIN_PREVIEW_WIDTH),
+                Math.min(MAX_ELEMENT_SETTINGS_WIDTH, workspaceWidth - sidebarReserve - 8 - MIN_PREVIEW_WIDTH),
             );
         },
 
@@ -1624,13 +1668,25 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         onElementSettingsResizeKeydown(event: KeyboardEvent): void {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-                return;
-            }
+            const delta = getArrowKeyWidthDelta(event, 'ArrowLeft');
 
-            event.preventDefault();
-            const delta = event.key === 'ArrowLeft' ? ELEMENT_SETTINGS_RESIZE_STEP : -ELEMENT_SETTINGS_RESIZE_STEP;
-            this.setElementSettingsWidth(this.elementSettingsWidth + delta);
+            if (delta !== null) {
+                this.setElementSettingsWidth(this.elementSettingsWidth + delta);
+            }
+        },
+
+        setSidebarWidth(width: number): void {
+            this.sidebarWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width));
+            // The sidebar width bounds the settings panel width.
+            this.setElementSettingsWidth(this.elementSettingsWidth);
+        },
+
+        onSidebarResizeKeydown(event: KeyboardEvent): void {
+            const delta = getArrowKeyWidthDelta(event, 'ArrowRight');
+
+            if (delta !== null) {
+                this.setSidebarWidth(this.sidebarWidth + delta);
+            }
         },
 
         onViewportChange(viewport: Viewport): void {
@@ -1678,6 +1734,15 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         onElementSettingsResizeStart(event: PointerEvent): void {
+            this.startPanelResize(event, 'elementSettings');
+        },
+
+        onSidebarResizeStart(event: PointerEvent): void {
+            this.startPanelResize(event, 'sidebar');
+        },
+
+        startPanelResize(event: PointerEvent, panel: ResizablePanel): void {
+            this.stopPanelResize();
             event.preventDefault();
             const resizeHandle = event.currentTarget as HTMLElement | null;
 
@@ -1688,13 +1753,18 @@ export default Shopware.Component.wrapComponentConfig({
             this.resizeHandle = resizeHandle;
             this.resizePointerId = event.pointerId;
             this.resizeStartX = event.clientX;
-            this.resizeStartWidth = this.elementSettingsWidth;
-            this.isResizingElementSettings = true;
+            this.resizeStartWidth = panel === 'sidebar' ? this.sidebarWidth : this.elementSettingsWidth;
+            this.isResizingElementSettings = panel === 'elementSettings';
+            this.isResizingSidebar = panel === 'sidebar';
             this.resizeMoveHandler = (moveEvent: PointerEvent): void => {
-                this.onElementSettingsResizeMove(moveEvent);
+                if (panel === 'sidebar') {
+                    this.onSidebarResizeMove(moveEvent);
+                } else {
+                    this.onElementSettingsResizeMove(moveEvent);
+                }
             };
             this.resizeEndHandler = (): void => {
-                this.stopElementSettingsResize();
+                this.stopPanelResize();
             };
             document.addEventListener('pointermove', this.resizeMoveHandler);
             document.addEventListener('pointerup', this.resizeEndHandler, { once: true });
@@ -1712,7 +1782,15 @@ export default Shopware.Component.wrapComponentConfig({
             this.setElementSettingsWidth(width);
         },
 
-        stopElementSettingsResize(): void {
+        onSidebarResizeMove(event: PointerEvent): void {
+            if (!this.isResizingSidebar) {
+                return;
+            }
+
+            this.setSidebarWidth(this.resizeStartWidth + (event.clientX - this.resizeStartX));
+        },
+
+        stopPanelResize(): void {
             if (this.resizeMoveHandler) {
                 document.removeEventListener('pointermove', this.resizeMoveHandler);
             }
@@ -1736,6 +1814,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.resizeHandle = null;
             this.resizePointerId = null;
             this.isResizingElementSettings = false;
+            this.isResizingSidebar = false;
         },
 
         async loadDefaultPreviewEntity(): Promise<void> {
@@ -2190,12 +2269,14 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            await this.executeStructuralDraftMutation(
-                'duplicate',
-                {
-                    elementId,
-                },
-                (response) => response.affectedElementIds[0] ?? this.selectedElementId,
+            await this.whileElementOperationPending({ elementId, operation: 'duplicate' }, () =>
+                this.executeStructuralDraftMutation(
+                    'duplicate',
+                    {
+                        elementId,
+                    },
+                    (response) => response.affectedElementIds[0] ?? this.selectedElementId,
+                ),
             );
         },
 
@@ -2204,21 +2285,27 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            await this.executeStructuralDraftMutation(
-                'remove',
-                {
-                    elementId,
-                },
-                (response) => {
-                    if (!this.selectedElementId) {
-                        return null;
-                    }
-
-                    const selectedLocation = findElementLocation(response.layout, this.selectedElementId);
-
-                    return selectedLocation ? this.selectedElementId : null;
-                },
+            await this.whileElementOperationPending({ elementId, operation: 'delete' }, () =>
+                this.executeStructuralDraftMutation(
+                    'remove',
+                    {
+                        elementId,
+                    },
+                    // `clearInvalidFrameSelections` already dropped a selection the delete removed.
+                    () => this.selectedElementId,
+                ),
             );
+        },
+
+        /** Lists the operation as pending until `run` settles, whether it applied or failed. */
+        async whileElementOperationPending(pending: PendingElementOperation, run: () => Promise<void>): Promise<void> {
+            this.pendingElementOperations.push(pending);
+
+            try {
+                await run();
+            } finally {
+                this.pendingElementOperations.splice(this.pendingElementOperations.indexOf(pending), 1);
+            }
         },
 
         async onMoveElement(payload: MoveElementPayload): Promise<void> {
@@ -2229,15 +2316,27 @@ export default Shopware.Component.wrapComponentConfig({
             const layoutElements = this.layout.layout;
             const normalizedMoveIndex = this.normalizeMoveIndex(layoutElements, payload);
 
-            await this.executeStructuralDraftMutation(
-                'move',
+            await this.whileElementOperationPending(
                 {
                     elementId: payload.elementId,
-                    newParentId: payload.newParentElementId,
-                    newSlot: payload.newSlotName,
-                    index: normalizedMoveIndex,
+                    operation: 'move',
+                    target: {
+                        parentElementId: payload.newParentElementId,
+                        slotName: payload.newSlotName,
+                        index: payload.newIndex,
+                    },
                 },
-                () => payload.elementId,
+                () =>
+                    this.executeStructuralDraftMutation(
+                        'move',
+                        {
+                            elementId: payload.elementId,
+                            newParentId: payload.newParentElementId,
+                            newSlot: payload.newSlotName,
+                            index: normalizedMoveIndex,
+                        },
+                        () => payload.elementId,
+                    ),
             );
         },
 
@@ -2263,6 +2362,28 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             return payload.newIndex;
+        },
+
+        /** Whether the move would put the element back where it already is. */
+        isMoveWithoutEffect(payload: MoveElementPayload): boolean {
+            const layoutElements = this.layout?.layout ?? [];
+            const sourceLocation = findElementLocation(layoutElements, payload.elementId);
+            const targetElements = this.resolveMoveTargetElements(
+                layoutElements,
+                payload.newParentElementId,
+                payload.newSlotName,
+            );
+
+            if (!sourceLocation || sourceLocation.elements !== targetElements) {
+                return false;
+            }
+
+            if (payload.newIndex === null) {
+                return sourceLocation.index === targetElements.length - 1;
+            }
+
+            // Inserting before the element itself or before its next sibling keeps its position.
+            return payload.newIndex === sourceLocation.index || payload.newIndex === sourceLocation.index + 1;
         },
 
         resolveMoveTargetElements(
@@ -2663,14 +2784,12 @@ export default Shopware.Component.wrapComponentConfig({
 
         // Slot eligibility without the root source filter: a preset is judged on its own root sources, not its root type's.
         getStructurallyAvailableTypesForPayload(payload: AddElementPayload | null): ContentSystemElementTypeSpecification[] {
-            const allTypes = this.elementTypeStore.allTypes;
-
             if (!payload) {
                 return [];
             }
 
             if (payload.parentElementId === null) {
-                return allTypes;
+                return this.elementTypeStore.allTypes;
             }
 
             if (!payload.slotName || !this.layout) {
@@ -2684,16 +2803,22 @@ export default Shopware.Component.wrapComponentConfig({
                 return [];
             }
 
+            return this.getStructurallyAvailableTypesForSlot(parentElement, payload.slotName);
+        },
+
+        getStructurallyAvailableTypesForSlot(
+            parentElement: ContentElementNode,
+            slotName: string,
+        ): ContentSystemElementTypeSpecification[] {
+            const allTypes = this.elementTypeStore.allTypes;
             const parentType = this.elementTypeStore.getByName(parentElement.component);
-            const slotDefinition = parentType?.slots.find((slot) => slot.name === payload.slotName);
+            const slotDefinition = parentType?.slots.find((slot) => slot.name === slotName);
 
             if (!slotDefinition) {
                 return allTypes;
             }
 
-            const existingElements = parentElement.slots?.[payload.slotName] ?? [];
-
-            if (slotDefinition.maxElements !== null && existingElements.length >= slotDefinition.maxElements) {
+            if (hasReachedMaxElements(slotDefinition, parentElement.slots?.[slotName]?.length ?? 0)) {
                 return [];
             }
 
@@ -2704,6 +2829,28 @@ export default Shopware.Component.wrapComponentConfig({
             return slotDefinition.allowList
                 .map((typeName) => this.elementTypeStore.getByName(typeName))
                 .filter((type): type is ContentSystemElementTypeSpecification => type !== null);
+        },
+
+        /** Lets the sidebar tree explain a disabled add button with the rules the element picker applies. */
+        getSlotAddBlocker(parentElement: ContentElementNode, slotName: string): SlotAddBlocker | null {
+            // Without loaded types every slot would look as if no type fits.
+            if (this.elementTypeStore.allTypes.length === 0) {
+                return null;
+            }
+
+            const slotDefinition = this.elementTypeStore
+                .getByName(parentElement.component)
+                ?.slots.find((slot) => slot.name === slotName);
+
+            if (slotDefinition && hasReachedMaxElements(slotDefinition, parentElement.slots?.[slotName]?.length ?? 0)) {
+                return { reason: 'slot-full', maxElements: slotDefinition.maxElements };
+            }
+
+            if (this.getStructurallyAvailableTypesForSlot(parentElement, slotName).length === 0) {
+                return { reason: 'no-type-available' };
+            }
+
+            return null;
         },
 
         canInsertIntoSlot(
@@ -2724,7 +2871,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return ignoreElementId === null || element.id !== ignoreElementId;
             });
 
-            if (slotDefinition.maxElements !== null && existingElements.length >= slotDefinition.maxElements) {
+            if (hasReachedMaxElements(slotDefinition, existingElements.length)) {
                 return false;
             }
 

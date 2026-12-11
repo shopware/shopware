@@ -1,5 +1,8 @@
 {% block sw_experience_studio_sidebar_tree %}
-<div class="sw-experience-studio-sidebar-tree">
+<div
+    class="sw-experience-studio-sidebar-tree"
+    :class="{ 'is--drop-without-effect': isOverDropTargetWithoutEffect }"
+>
     {% block sw_experience_studio_sidebar_tree_header %}
     <div class="sw-experience-studio-sidebar-tree__header">
         <button
@@ -39,29 +42,77 @@
     {% endblock %}
 
     {% block sw_experience_studio_sidebar_tree_content %}
-    <div
-        v-droppable="rootDropConfig()"
-        class="sw-experience-studio-sidebar-tree__content"
-    >
+    <div class="sw-experience-studio-sidebar-tree__content">
         <template v-if="hasElements">
             {% block sw_experience_studio_sidebar_tree_nodes %}
-            <sw-experience-studio-sidebar-tree-node
+            <template
                 v-for="(element, elementIndex) in layoutElements"
                 :key="element.id"
-                :element="element"
-                :language-id="languageId"
-                :selected-element-id="selectedElementId"
-                :allow-drag-and-drop="allowEdit"
-                :validate-move-target="validateMoveTarget"
-                :parent-element-id="null"
-                :parent-slot-name="null"
-                :index-in-parent="elementIndex"
-                @select-element="onSelectElement"
-                @add-element="onAddElement"
-                @duplicate-element="onDuplicateElement"
-                @delete-element="onDeleteElement"
-                @move-element="onMoveElement"
-            />
+            >
+                <div
+                    v-if="hasDividerBefore(elementIndex)"
+                    class="sw-experience-studio-sidebar-tree__root-divider"
+                    role="separator"
+                ></div>
+
+                <template
+                    v-for="pendingIndex in pendingMoveCount(elementIndex)"
+                    :key="`pending-move-${pendingIndex}`"
+                >
+                    <div class="sw-experience-studio-sidebar-tree__pending-row">
+                        <mt-skeleton-bar class="sw-experience-studio-sidebar-tree__pending-bar" />
+                    </div>
+                    <div
+                        class="sw-experience-studio-sidebar-tree__root-divider"
+                        role="separator"
+                    ></div>
+                </template>
+
+                <sw-experience-studio-sidebar-tree-node
+                    :element="element"
+                    :language-id="languageId"
+                    :selected-element-id="selectedElementId"
+                    :allow-drag-and-drop="allowEdit"
+                    :validate-move-target="validateMoveTarget"
+                    :is-move-without-effect="isMoveWithoutEffect"
+                    :get-slot-add-blocker="getSlotAddBlocker"
+                    :parent-element-id="null"
+                    :parent-slot-name="null"
+                    :index-in-parent="elementIndex"
+                    :mapping-candidates="mappingCandidates"
+                    :pending-element-operations="pendingElementOperations"
+                    @select-element="onSelectElement"
+                    @add-element="onAddElement"
+                    @duplicate-element="onDuplicateElement"
+                    @delete-element="onDeleteElement"
+                    @move-element="onMoveElement"
+                />
+            </template>
+            <template
+                v-for="pendingIndex in pendingMoveCount(null)"
+                :key="`pending-move-${pendingIndex}`"
+            >
+                <div
+                    class="sw-experience-studio-sidebar-tree__root-divider"
+                    role="separator"
+                ></div>
+                <div class="sw-experience-studio-sidebar-tree__pending-row">
+                    <mt-skeleton-bar class="sw-experience-studio-sidebar-tree__pending-bar" />
+                </div>
+            </template>
+            {% endblock %}
+
+            {% block sw_experience_studio_sidebar_tree_root_drop_zone %}
+            <div
+                v-droppable="rootDropConfig()"
+                class="sw-experience-studio-sidebar-tree__root-drop-zone"
+            >
+                <mt-icon
+                    class="sw-experience-studio-sidebar-tree__drop-blocked-icon"
+                    name="regular-ban"
+                    size="16px"
+                />
+            </div>
             {% endblock %}
         </template>
 

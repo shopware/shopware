@@ -385,6 +385,24 @@ class YamlTypeLoaderTest extends TestCase
         }
     }
 
+    #[TestDox('aborts the load when meta.previewProperty names no declared property')]
+    public function testRejectsPreviewPropertyNamingNoDeclaredProperty(): void
+    {
+        $yaml = "meta:\n  label: \"Tab\"\n  description: \"A tab.\"\n  previewProperty: headline";
+        file_put_contents($this->tempDir . '/tab.yaml', $yaml);
+
+        $loader = $this->createLoader([
+            new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw'),
+        ]);
+
+        $this->expectExceptionObject(ContentSystemException::elementTypeLoadFailed(
+            $this->tempDir,
+            'types[Sw:Tab].previewProperty: previewProperty "headline" names no declared property',
+        ));
+
+        $loader->load();
+    }
+
     #[TestDox('batch validation reports violations from multiple invalid files')]
     public function testBatchValidationReportsMultipleFiles(): void
     {

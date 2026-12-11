@@ -1,79 +1,104 @@
 .sw-experience-studio-sidebar-tree-node {
-    --tree-indent: 12px;
+    // The dragged element keeps its place: one dashed placeholder covers its row and its hidden children.
+    &.is--dragged {
+        position: relative;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border: 1px dashed var(--color-border-secondary-default);
+            border-radius: var(--border-radius-xs);
+            background: var(--color-background-secondary-default);
+            pointer-events: none;
+        }
+    }
+
+    // The placeholder above replaces the drag directive's dashed row, whose border would make the row taller.
+    &__element.is--dragging {
+        border: 0;
+    }
 
     &__element {
-        display: grid;
-        grid-template-columns: 1fr auto;
+        display: flex;
         align-items: center;
-        gap: 6px;
+        gap: var(--scale-size-8);
+        height: var(--scale-size-32);
         margin: 0;
-        padding: 4px 6px 4px 0;
+        padding: 0 var(--scale-size-4);
+        border-radius: var(--border-radius-xs);
         color: var(--color-text-primary-default);
         cursor: pointer;
 
-        &.is--expandable {
-            grid-template-columns: 16px 1fr auto;
+        &:hover {
+            background: var(--color-interaction-secondary-hover);
         }
 
-        &.is--dragging {
-            opacity: 0.45;
-        }
-
-        &:hover .sw-experience-studio-sidebar-tree-node__label {
-            color: var(--color-text-brand-default);
-        }
-
-        &.is--valid-drop {
-            background: var(--color-background-brand-hover);
-            box-shadow: inset 0 2px 0 var(--color-border-brand-default);
-        }
-
-        &.is--invalid-drop {
-            background: var(--color-background-critical-subtle);
-            box-shadow: inset 0 2px 0 var(--color-border-critical-default);
-        }
-
-        &.is--dragging,
-        &.is--drag-element {
-            background: var(--color-background-primary-default);
-            padding: 4px;
-
-            .sw-experience-studio-sidebar-tree-node__actions {
-                display: none;
-            }
+        &:focus-visible {
+            outline: 2px solid var(--color-border-brand-default);
+            outline-offset: 2px;
         }
 
         &.is--active {
+            background: var(--color-background-brand-default);
+
             .sw-experience-studio-sidebar-tree-node__name {
                 color: var(--color-text-brand-default);
-                font-weight: var(--font-weight-semi-bold);
+                font-weight: var(--font-weight-semibold);
             }
 
             .sw-experience-studio-sidebar-tree-node__type-icon {
                 color: var(--color-icon-brand-default);
             }
         }
+
+        // Positions the insert line; `onDragStart` restores `position: absolute` on the drag preview inline.
+        position: relative;
+
+        // Dropping on an element row inserts before that element. A pseudo-element, because a shadow or border
+        // of the row would follow its rounded corners.
+        &.is--valid-drop::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            left: 0;
+            height: 2px;
+            background: var(--color-border-brand-default);
+            pointer-events: none;
+        }
     }
 
-    &__label,
-    &__slot-label {
+    &__label {
         display: flex;
+        flex: 1;
         align-items: center;
-        gap: 6px;
+        gap: var(--scale-size-8);
         min-width: 0;
     }
 
+    // Type icons come in any shape; the fixed box keeps every name at the same offset.
+    &__type-icon-box {
+        display: flex;
+        flex: 0 0 var(--scale-size-16);
+        align-items: center;
+        justify-content: center;
+        height: var(--scale-size-16);
+    }
+
     &__type-icon {
-        flex-shrink: 0;
         color: var(--color-icon-secondary-default);
     }
 
     &__toggle {
         display: flex;
+        flex: 0 0 var(--scale-size-16);
         align-items: center;
         justify-content: center;
+        height: var(--scale-size-24);
         padding: 0;
         border: 0;
+        border-radius: var(--border-radius-xs);
         background: transparent;
         color: var(--color-icon-secondary-default);
         cursor: pointer;
@@ -82,30 +107,120 @@
     &__name {
         min-width: 0;
         font-size: var(--font-size-xs);
-        line-height: 20px;
+        line-height: var(--font-line-height-xs);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
+    &.is--root > &__element &__name {
+        font-weight: var(--font-weight-semibold);
+    }
+
+    // An inline mapping token, named by its readable label.
+    &__mapping {
+        text-decoration: underline dotted var(--color-border-brand-default);
+        text-underline-offset: 3px;
+    }
+
+    &__child-count {
+        flex-shrink: 0;
+        margin-left: auto;
+        font-size: var(--font-size-2xs);
+        line-height: var(--font-line-height-2xs);
+        color: var(--color-text-secondary-default);
+        white-space: nowrap;
+
+        // Without an add button the count ends the row, so it takes the add button's column to align with the
+        // plus icons of the sibling rows.
+        &.is--in-add-column {
+            min-width: var(--scale-size-24);
+            text-align: center;
+        }
+    }
+
+    // Duplicate and delete. Hidden visually and from the pointer, but kept in the focus order: Tab moves into a
+    // hidden button, which then reveals the actions through `:has(:focus-visible)`.
     &__actions {
         display: flex;
+        position: absolute;
         align-items: center;
-        opacity: 0;
-        transition: opacity 0.15s ease;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        pointer-events: none;
     }
 
     &__element:hover &__actions,
+    &__element:focus-visible &__actions,
     &__element.is--active &__actions {
-        opacity: 1;
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+        pointer-events: auto;
+    }
+
+    // Keyboard focus inside the row, but not a mouse click on its toggle. A separate rule, so a browser without
+    // `:has()` drops only this selector.
+    &__element:has(:focus-visible) &__actions {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+        pointer-events: auto;
+    }
+
+    // Revealed actions follow the count as closely as their icons follow each other: the count leaves the add
+    // button's column, and the actions take back the row gap beyond one icon inset.
+    &__element:hover &__child-count.is--in-add-column,
+    &__element:focus-visible &__child-count.is--in-add-column,
+    &__element.is--active &__child-count.is--in-add-column {
+        min-width: 0;
+    }
+
+    &__element:has(:focus-visible) &__child-count.is--in-add-column {
+        min-width: 0;
+    }
+
+    // 14px is the action icon size.
+    &__label:has(.sw-experience-studio-sidebar-tree-node__child-count) ~ &__actions {
+        margin-left: calc((var(--scale-size-24) - 14px) / 2 - var(--scale-size-8));
+    }
+
+    // Revealed actions sit flush, so the add button after them takes back the row gap to keep the spacing even.
+    &__element:hover &__actions + &__add,
+    &__element:focus-visible &__actions + &__add,
+    &__element.is--active &__actions + &__add {
+        margin-left: calc(var(--scale-size-8) * -1);
+    }
+
+    &__element:has(:focus-visible) &__actions + &__add {
+        margin-left: calc(var(--scale-size-8) * -1);
+    }
+
+    &__toggle,
+    &__action,
+    &__add {
+        &:focus-visible {
+            outline: 2px solid var(--color-border-brand-default);
+            outline-offset: 2px;
+        }
     }
 
     &__action {
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 2px;
+        width: var(--scale-size-24);
+        height: var(--scale-size-24);
+        padding: 0;
         border: 0;
+        border-radius: var(--border-radius-xs);
         background: transparent;
         color: var(--color-icon-secondary-default);
         cursor: pointer;
@@ -120,57 +235,252 @@
         }
     }
 
-    &__children {
-        padding: 4px 0;
-        padding-left: var(--tree-indent);
+    &__add {
+        display: flex;
+        flex: 0 0 var(--scale-size-24);
+        align-items: center;
+        justify-content: center;
+        width: var(--scale-size-24);
+        height: var(--scale-size-24);
+        margin-left: auto;
+        padding: 0;
+        border: 0;
+        border-radius: var(--border-radius-xs);
+        background: transparent;
+        color: var(--color-icon-secondary-default);
+        cursor: pointer;
+
+        &:hover:not([aria-disabled="true"]) {
+            background: var(--color-interaction-secondary-hover);
+            color: var(--color-icon-brand-default);
+        }
+
+        &[aria-disabled="true"] {
+            color: var(--color-icon-secondary-disabled);
+            cursor: not-allowed;
+        }
     }
 
-    &__slot {
-        margin-top: 6px;
-        padding-bottom: 4px;
+    // One guide line per element, spanning all its slot rows and their elements.
+    &__children {
+        margin-left: var(--scale-size-12);
+        padding-left: var(--scale-size-8);
+        border-left: 1px solid var(--color-border-secondary-default);
+
+        &.is--selection-parent {
+            border-left-color: var(--color-border-brand-default);
+        }
     }
 
     &__slot-header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin: 0 0 4px;
-        padding: 6px 8px;
-        background: var(--color-background-tertiary-default);
+        gap: var(--scale-size-8);
+        height: var(--scale-size-28);
+        padding: 0 var(--scale-size-4);
+        border-radius: var(--border-radius-xs);
     }
 
-    &__slot-label {
-        flex: 1;
+    &__slot-title {
         min-width: 0;
-    }
-
-    &__slot-name {
-        font-size: var(--font-size-xxs);
-        font-weight: var(--font-weight-semi-bold);
+        overflow: hidden;
+        font-size: var(--font-size-2xs);
+        font-weight: var(--font-weight-regular);
+        line-height: var(--font-line-height-2xs);
         color: var(--color-text-secondary-default);
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+
+        &.is--filled {
+            font-weight: var(--font-weight-semibold);
+        }
     }
 
     &__slot-elements {
-        padding: 2px 0 4px var(--tree-indent);
-        border-left: 1px solid var(--color-border-primary-default);
+        position: relative;
+        padding-left: var(--scale-size-12);
     }
 
+    &__children.is--single-slot > &__slot > &__slot-elements {
+        padding-left: 0;
+    }
+
+    // Appends to a single slot. It takes no space, so starting a drag moves nothing: its hit strip and its
+    // states are drawn on the bottom edge of the children, over the rows around it. The template stacks it by
+    // depth, so where containers end at the same height the innermost wins and each outer one stays reachable
+    // left of the inner one's indent.
     &__slot-drop-target {
-        height: 10px;
-        margin-left: var(--tree-indent);
-        border-radius: 2px;
+        position: relative;
+        height: 0;
 
-        &.is--valid-drop {
-            background: var(--color-background-brand-hover);
-            box-shadow: inset 0 2px 0 var(--color-border-brand-default);
+        &::after {
+            content: "";
+            position: absolute;
+            top: calc(var(--scale-size-4) * -1);
+            right: 0;
+            left: 0;
+            height: var(--scale-size-8);
+            border-radius: var(--border-radius-xs);
+            pointer-events: none;
         }
+    }
 
-        &.is--invalid-drop {
-            background: var(--color-background-critical-subtle);
-            box-shadow: inset 0 2px 0 var(--color-border-critical-default);
-        }
+    &.is--tree-drag-active &__slot-drop-target::after {
+        pointer-events: auto;
+    }
+
+    // Dropping on a slot row appends to that slot. Only an empty slot shows as a box that the drop fills.
+    &__slot-header.is--valid-drop:not(.is--filled) {
+        background: var(--color-background-brand-default);
+        box-shadow: inset 0 0 0 1px var(--color-border-brand-default);
+    }
+
+    // A filled slot shows where the drop lands: the insert line, or the slim zone's forbidden strip, after its
+    // last element.
+    &__slot-header.is--filled.is--valid-drop + &__slot-elements::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: -1px;
+        left: var(--scale-size-12);
+        height: 2px;
+        background: var(--color-border-brand-default);
+        pointer-events: none;
+    }
+
+    &:not(.is--drop-without-effect) &__slot-header.is--filled.is--invalid-drop + &__slot-elements::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: calc(var(--scale-size-4) * -1);
+        left: var(--scale-size-12);
+        height: var(--scale-size-8);
+        border-radius: var(--border-radius-xs);
+        background: var(--color-background-critical-default);
+        box-shadow: inset 0 0 0 1px var(--color-border-critical-default);
+        pointer-events: none;
+    }
+
+    // The same line as "insert before" on a row.
+    &__slot-drop-target.is--valid-drop::before {
+        content: "";
+        position: absolute;
+        top: -1px;
+        right: 0;
+        left: 0;
+        height: 2px;
+        background: var(--color-border-brand-default);
+        pointer-events: none;
+    }
+
+    &__slot-header.is--valid-drop &__slot-title {
+        color: var(--color-text-brand-default);
+    }
+
+    // A target that would leave the dragged element where it is rejects the drop, but is not forbidden.
+    &:not(.is--drop-without-effect) &__element.is--invalid-drop,
+    &:not(.is--drop-without-effect) &__slot-header.is--invalid-drop:not(.is--filled),
+    &:not(.is--drop-without-effect) &__slot-drop-target.is--invalid-drop::after {
+        background: var(--color-background-critical-default);
+        box-shadow: inset 0 0 0 1px var(--color-border-critical-default);
+    }
+
+    &__drop-blocked-icon {
+        flex-shrink: 0;
+        color: var(--color-icon-critical-default);
+    }
+
+    // Scoped to the tree node, so it outranks the display rule of mt-icon.
+    & &__drop-blocked-icon {
+        display: none;
+    }
+
+    &:not(.is--drop-without-effect) .is--invalid-drop > &__drop-blocked-icon {
+        display: flex;
+        margin-left: auto;
+    }
+
+    &:not(.is--drop-without-effect) .is--invalid-drop > &__drop-blocked-icon + &__add {
+        margin-left: 0;
+    }
+
+    &__slot-drop-target > &__drop-blocked-icon {
+        position: absolute;
+        top: calc(var(--scale-size-8) * -1);
+        right: var(--scale-size-4);
+        z-index: 1;
+        pointer-events: none;
+    }
+
+    // A requested delete covers the element and its children until the page applies it.
+    &.is--pending-delete {
+        position: relative;
+    }
+
+    &__pending-cover {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+    }
+
+    &.is--pending-move {
+        display: none;
+    }
+
+    // Stands in for an element that is about to arrive: the copy of a duplicate, or a moved element at its target.
+    &__pending-row {
+        height: var(--scale-size-32);
+    }
+
+    // Matches the divider the tree draws between root elements, which the copy of a root element gets too.
+    &__pending-divider {
+        height: 1px;
+        margin: var(--scale-size-8) var(--scale-size-4);
+        background: var(--color-border-secondary-default);
+    }
+
+    // Scoped to the tree node, so it outranks the size of mt-skeleton-bar.
+    & &__pending-bar {
+        height: 100%;
+        margin: 0;
+    }
+
+    // Rendered inside the tooltip, which mt-tooltip teleports to the document body.
+    &__tooltip-title {
+        font-weight: var(--font-weight-semibold);
+    }
+
+    // The drag directive clones the row into the document body as drag preview, shown as a compact chip.
+    &__element.is--drag-element {
+        box-sizing: border-box;
+        width: calc(var(--scale-size-128) + var(--scale-size-12));
+        height: var(--scale-size-32);
+        padding: 0 var(--scale-size-8);
+        border: 1px solid var(--color-border-primary-default);
+        border-radius: var(--border-radius-xs);
+        background: var(--color-background-primary-default);
+    }
+
+    &__element.is--drag-element,
+    &__element.is--drag-element.is--valid-drag,
+    &__element.is--drag-element.is--invalid-drag {
+        box-shadow: 0 4px 12px var(--color-elevation-shadow-default);
+    }
+
+    &__element.is--drag-element &__toggle,
+    &__element.is--drag-element &__child-count,
+    &__element.is--drag-element &__actions,
+    &__element.is--drag-element &__add,
+    &__element.is--drag-element &__drop-blocked-icon {
+        display: none;
+    }
+
+    &__element.is--drag-element &__name {
+        color: var(--color-text-primary-default);
+        font-weight: var(--font-weight-regular);
+    }
+
+    &__element.is--drag-element &__type-icon {
+        color: var(--color-icon-secondary-default);
     }
 }

@@ -1,6 +1,10 @@
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import type { ContentLayoutEntity } from '../../util/content-layout-repository.util';
 import { anchorLanguageId } from '../../util/element-settings.util';
+import { countPendingMovesInto, type PendingElementOperation } from '../../util/pending-element-operation.util';
+import { sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
+import type { ContentSystemMappingCandidate } from 'src/core/service/api/content-system-mapping-candidate.api.service';
+import type { SlotAddBlockerResolver } from '../sw-experience-studio-sidebar-tree-node';
 
 import template from './sw-experience-studio-sidebar-tree.html.twig';
 import './sw-experience-studio-sidebar-tree.scss';
@@ -57,6 +61,26 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: null,
         },
+        /** Page rule for a move that leaves the element where it is; such a target is neither offered nor forbidden. */
+        isMoveWithoutEffect: {
+            type: Function as PropType<(payload: MoveElementPayload) => boolean>,
+            required: false,
+        },
+        getSlotAddBlocker: {
+            type: Function as PropType<SlotAddBlockerResolver>,
+            required: false,
+        },
+        /** Catalogue that names the inline mapping tokens in element labels. */
+        mappingCandidates: {
+            type: Array as PropType<ContentSystemMappingCandidate[]>,
+            required: false,
+            default: () => [],
+        },
+        pendingElementOperations: {
+            type: Array as PropType<PendingElementOperation[]>,
+            required: false,
+            default: () => [],
+        },
     },
 
     emits: [
@@ -84,9 +108,33 @@ export default Shopware.Component.wrapComponentConfig({
         allowEdit(): boolean {
             return this.acl.can('experience_studio.editor');
         },
+
+        isOverDropTargetWithoutEffect(): boolean {
+            return sidebarTreeDragState.isOverTargetWithoutEffect;
+        },
     },
 
     methods: {
+        /** A divider separates a root element from one above it; an element hidden by its pending move counts as gone. */
+        hasDividerBefore(index: number): boolean {
+            const isMovedAway = (element: ContentElementNode) =>
+                this.pendingElementOperations.some(
+                    (pending) => pending.operation === 'move' && pending.elementId === element.id,
+                );
+
+            return (
+                !isMovedAway(this.layoutElements[index]) &&
+                this.layoutElements.slice(0, index).some((element) => !isMovedAway(element))
+            );
+        },
+
+        /** Placeholder rows to show before the root element at `index`, or at the end of the tree for `null`. */
+        pendingMoveCount(index: number | null): number {
+            const list = { parentElementId: null, slotName: null, siblingCount: this.layoutElements.length };
+
+            return countPendingMovesInto(this.pendingElementOperations, list, index);
+        },
+
         onSelectElement(elementId: string): void {
             this.$emit('select-element', elementId);
         },
@@ -123,18 +171,21 @@ export default Shopware.Component.wrapComponentConfig({
                 return false;
             }
 
-            if (typeof this.validateMoveTarget === 'function') {
-                return this.validateMoveTarget({
-                    elementId: dragData.elementId,
-                    newParentElementId: dropData.newParentElementId,
-                    newSlotName: dropData.newSlotName,
-                    newIndex: dropData.newIndex,
-                });
+            const payload = {
+                elementId: dragData.elementId,
+                newParentElementId: dropData.newParentElementId,
+                newSlotName: dropData.newSlotName,
+                newIndex: dropData.newIndex,
+            };
+
+            if (this.isMoveWithoutEffect?.(payload) === true) {
+                return false;
             }
 
-            return true;
+            return typeof this.validateMoveTarget === 'function' ? this.validateMoveTarget(payload) : true;
         },
 
+        /** Without its own `onDrop`: the dragged tree node already emits the move with this drop data. */
         rootDropConfig() {
             return {
                 dragGroup: (this.$options.constants as { DRAG_GROUP: string }).DRAG_GROUP,
@@ -145,22 +196,7 @@ export default Shopware.Component.wrapComponentConfig({
                 },
                 // eslint-disable-next-line @typescript-eslint/unbound-method
                 validateDrop: this.validateMoveDrop,
-                // eslint-disable-next-line @typescript-eslint/unbound-method
-                onDrop: this.onRootDrop,
             };
-        },
-
-        onRootDrop(dragData: { elementId: string } | null, dropData: Omit<MoveElementPayload, 'elementId'> | null): void {
-            if (!dragData || !dropData) {
-                return;
-            }
-
-            this.$emit('move-element', {
-                elementId: dragData.elementId,
-                newParentElementId: dropData.newParentElementId,
-                newSlotName: dropData.newSlotName,
-                newIndex: dropData.newIndex,
-            });
         },
     },
 });

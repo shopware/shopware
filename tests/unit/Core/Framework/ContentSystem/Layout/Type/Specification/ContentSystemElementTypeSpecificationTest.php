@@ -98,6 +98,31 @@ class ContentSystemElementTypeSpecificationTest extends TestCase
         static::assertSame('content-text', $specification->toSchema()['illustration']);
     }
 
+    public function testToSchemaIncludesPreviewPropertyWhenDeclared(): void
+    {
+        $specification = new ContentSystemElementTypeSpecification(
+            name: 'Sw:Tabs:Tab',
+            label: 'Tab',
+            description: 'A tab.',
+            icon: null,
+            category: null,
+            copilot: new CopilotSpecification('Tab.', []),
+            properties: [],
+            slots: [],
+            previewProperty: 'title',
+        );
+
+        $schema = $specification->toSchema();
+
+        static::assertArrayHasKey('previewProperty', $schema);
+        static::assertSame('title', $schema['previewProperty']);
+    }
+
+    public function testToSchemaOmitsPreviewPropertyWhenNotDeclared(): void
+    {
+        static::assertArrayNotHasKey('previewProperty', $this->createSpecification(null, null)->toSchema());
+    }
+
     private function createSpecification(?string $icon, ?string $category): ContentSystemElementTypeSpecification
     {
         return new ContentSystemElementTypeSpecification(

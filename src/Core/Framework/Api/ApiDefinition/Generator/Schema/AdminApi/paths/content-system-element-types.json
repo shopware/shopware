@@ -119,6 +119,10 @@
                                                         "default": 0,
                                                         "description": "Element picker priority within its category. Higher values appear first; defaults to 0 when omitted from the type declaration."
                                                     },
+                                                    "previewProperty": {
+                                                        "type": "string",
+                                                        "description": "Optional name of a top-level property of the lone type string whose value identifies an element instance in editor UIs. Present only when the type declares it."
+                                                    },
                                                     "copilot": {
                                                         "type": "object",
                                                         "required": ["summary", "hints"],
@@ -158,6 +162,18 @@
                                                                     "items": {
                                                                         "type": "string"
                                                                     }
+                                                                },
+                                                                "title": {
+                                                                    "type": "string",
+                                                                    "description": "Optional English slot title for the Administration."
+                                                                },
+                                                                "titleSnippet": {
+                                                                    "type": "string",
+                                                                    "description": "Optional Administration snippet key for the slot title."
+                                                                },
+                                                                "descriptionSnippet": {
+                                                                    "type": "string",
+                                                                    "description": "Optional Administration snippet key for a user-facing slot description."
                                                                 },
                                                                 "description": {
                                                                     "type": "string"

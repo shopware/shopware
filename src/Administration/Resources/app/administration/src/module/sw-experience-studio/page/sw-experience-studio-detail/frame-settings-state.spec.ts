@@ -126,7 +126,7 @@ describe('Experience Studio settings follow the active frame', () => {
                 destination,
                 'first-preview',
             ]) {
-                await wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowLeft' });
+                await wrapper.get('.sw-experience-studio-canvas__settings-resizer').trigger('keydown', { key: 'ArrowLeft' });
                 await wrapper.get(`[data-frame-id="${frameId}"] .sw-experience-studio-canvas__move-handle`).trigger('click');
                 await flushPromises();
 
@@ -149,7 +149,7 @@ describe('Experience Studio settings follow the active frame', () => {
         async (panel) => {
             wrapper = await createWrapper();
             await openSettings('first-preview', panel);
-            await wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowLeft' });
+            await wrapper.get('.sw-experience-studio-canvas__settings-resizer').trigger('keydown', { key: 'ArrowLeft' });
             const initialWidth = (wrapper.get('.sw-experience-studio-canvas__panel--settings').element as HTMLElement).style
                 .width;
 

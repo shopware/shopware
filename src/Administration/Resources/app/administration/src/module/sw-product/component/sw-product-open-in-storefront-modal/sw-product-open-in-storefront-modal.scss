@@ -1,5 +1,6 @@
 .sw-product-open-in-storefront-modal {
     position: relative;
+    min-height: var(--scale-size-48);
 
     &__footer {
         display: flex;
@@ -11,6 +12,11 @@
         font-size: var(--font-size-xs);
         line-height: var(--font-line-height-xs);
         color: var(--color-text-primary-default);
+    }
+
+    &__result-loader {
+        position: relative;
+        min-height: var(--scale-size-64);
     }
 
     &__result {

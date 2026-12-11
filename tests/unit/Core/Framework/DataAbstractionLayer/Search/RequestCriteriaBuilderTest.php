@@ -564,6 +564,20 @@ class RequestCriteriaBuilderTest extends TestCase
             DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'),
         ];
 
+        yield 'boolean sorting' => [
+            [
+                'sort' => true,
+            ],
+            DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'),
+        ];
+
+        yield 'numeric sorting' => [
+            [
+                'sort' => 5,
+            ],
+            DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'),
+        ];
+
         yield 'empty array sorting' => [
             [
                 'sort' => [[]],
@@ -1082,6 +1096,18 @@ class RequestCriteriaBuilderTest extends TestCase
             '/page',
         ];
 
+        yield 'page overflows the offset' => [
+            ['page' => \PHP_INT_MAX, 'limit' => 10],
+            new InvalidPageQueryException(\PHP_INT_MAX),
+            '/page',
+        ];
+
+        yield 'numeric string page overflows the offset' => [
+            ['page' => '1e30', 'limit' => 10],
+            new InvalidPageQueryException(\PHP_INT_MAX),
+            '/page',
+        ];
+
         yield 'page is string' => [
             ['page' => 'foo', 'limit' => 10],
             new InvalidPageQueryException('foo'),
@@ -1239,6 +1265,32 @@ class RequestCriteriaBuilderTest extends TestCase
 
             throw $e;
         }
+    }
+
+    public function testGroupingIsNotArray(): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::expectedArrayWithType('grouping', 'string'));
+
+        $this->requestCriteriaBuilder->fromArray(['grouping' => 'name'], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidGroupingFieldProvider(): iterable
+    {
+        yield 'null' => [null];
+        yield 'integer' => [1];
+        yield 'array' => [['name']];
+        yield 'empty string' => [''];
+    }
+
+    #[DataProvider('invalidGroupingFieldProvider')]
+    public function testGroupingFieldIsNotAFieldName(mixed $field): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::invalidGroupingQuery('The "grouping" parameter needs to be a list of field names', '/grouping/1'));
+
+        $this->requestCriteriaBuilder->fromArray(['grouping' => ['name', $field]], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
     }
 
     public function testFilterElementIsNotArray(): void

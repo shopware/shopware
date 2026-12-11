@@ -75,6 +75,7 @@ class DataAbstractionLayerException extends HttpException
      */
     public const PLUGIN_NOT_FOUND = 'FRAMEWORK__PLUGIN_NOT_FOUND';
     public const INVALID_FILTER_QUERY = 'FRAMEWORK__INVALID_FILTER_QUERY';
+    public const INVALID_GROUPING_QUERY = 'FRAMEWORK__INVALID_GROUPING_QUERY';
     public const INVALID_RANGE_FILTER_PARAMS = 'FRAMEWORK__INVALID_RANGE_FILTER_PARAMS';
     public const INVALID_SORT_QUERY = 'FRAMEWORK__INVALID_SORT_QUERY';
     /**
@@ -347,6 +348,16 @@ class DataAbstractionLayerException extends HttpException
         return new InvalidFilterQueryException(
             Response::HTTP_BAD_REQUEST,
             self::INVALID_FILTER_QUERY,
+            $message,
+            ['path' => $path]
+        );
+    }
+
+    public static function invalidGroupingQuery(string $message, string $path = ''): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_GROUPING_QUERY,
             $message,
             ['path' => $path]
         );

@@ -29,13 +29,21 @@ interface TemplateCodemodCase {
 const CASES: TemplateCodemodCase[] = [
     {
         id: 'mt-components-6.8',
-        behaviour:
-            'replaces sw-loader, sw-skeleton-bar and sw-progress-bar and adds the max-value of 100 that sw-progress-bar had',
+        behaviour: 'replaces sw-skeleton-bar and sw-progress-bar and adds the max-value of 100 that sw-progress-bar had',
         writes: {
             'component/acme-sync-status/acme-sync-status.html.twig': [
-                '<mt-loader v-if="isLoading" size="40px" />',
                 '<mt-skeleton-bar v-if="!syncStatus" class="acme-sync-status__skeleton" />',
                 '<mt-progress-bar :model-value="uploadProgress" :max-value="100" />',
+            ],
+        },
+        manual: [],
+    },
+    {
+        id: 'mt-loader',
+        behaviour: 'replaces sw-loader and turns off the backdrop that mt-loader shows by default',
+        writes: {
+            'component/acme-sync-status/acme-sync-status.html.twig': [
+                '<mt-loader v-if="isLoading" size="40px" :backdrop="false" />',
             ],
         },
         manual: [],
@@ -172,7 +180,8 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
                 CODEMOD_IDS.map((id) => [id, { changes: report(dryRun, id).changes, files: report(dryRun, id).files }]),
             ),
         ).toEqual({
-            'mt-components-6.8': { changes: 5, files: 2 },
+            'mt-components-6.8': { changes: 3, files: 1 },
+            'mt-loader': { changes: 2, files: 2 },
             'mt-tabs': { changes: 3, files: 2 },
             'sw-text-editor': { changes: 1, files: 1 },
             'removed-form-components': { changes: 6, files: 5 },
@@ -219,7 +228,7 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
             lines(
                 '\uFEFF{% block acme_sync_badge %}',
                 '<!-- TODO Codemod: Converted from sw-loader - please check if everything works correctly -->',
-                '<mt-loader v-if="isLoading" size="20px" />',
+                '<mt-loader v-if="isLoading" size="20px" :backdrop="false" />',
                 '{% endblock %}',
             ),
         );

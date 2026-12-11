@@ -143,6 +143,51 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
         ]);
     });
 
+    /**
+     * A shipment whose own state changed before its creation date, as imported orders can have,
+     * got a creation row that put it back to its first state.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18265
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should list a shipment that changed before its creation date from the start',
+        async () => {
+            const importedShipment = {
+                ...delivery('imported-shipment', 2, 4.99, 'in_progress'),
+                createdAt: '2022-10-12T13:00:00.000+00:00',
+            };
+
+            const rows = await renderRows(
+                {
+                    ...order,
+                    deliveries: getCollection('order_delivery', [
+                        firstShipment,
+                        importedShipment,
+                    ]),
+                },
+                [
+                    history[0],
+                    deliveryTransition(importedShipment.id, 'open', 'in_progress', '2022-10-12T12:00:00.000+00:00'),
+                ],
+            );
+
+            expect(rows.map((row) => row.delivery)).toEqual([
+                [
+                    'open',
+                    'open',
+                ],
+                [
+                    'shipped',
+                    'open',
+                ],
+                [
+                    'shipped',
+                    'in_progress',
+                ],
+            ]);
+        },
+    );
+
     /** @characterization */
     it.activeFeatureFlags(['v6.8.0.0'])('should start a shipment without history from its current state', async () => {
         const rows = await renderRows(order, [history[0]]);

@@ -1065,6 +1065,7 @@ Each of its rows shows the state of every shipment that existed by then; a shipm
 Overrides of the Twig blocks inside `sw_order_detail_details_shipping` of `sw-order-detail-details` run once per shipment and must use the loop variable `shipment` instead of the `delivery` computed, which still points at the primary delivery.
 App component sections at the `sw-order-details-state-delivery` positions are rendered in every shipment card as well.
 Overrides of the `sw_order_state_history_modal_content_columns_delivery_state` block of `sw-order-state-history-modal` replace that list of shipment states; each row carries it in `shipmentStates`, which holds `undefined` for a shipment that did not exist yet.
+A row's `delivery` holds the state of the first shipment.
 
 ## Fixed `ListField` overwrites during entity clone
 

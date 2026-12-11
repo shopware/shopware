@@ -228,14 +228,13 @@ export default Component.wrapComponentConfig({
                 ...this.getShipmentCreations(allEntries),
                 ...allEntries,
             ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-            const shipmentStates = this.getStartShipmentStates(timeline);
+            const shipmentStates = followsShipmentsOnly ? this.getStartShipmentStates(timeline) : [];
 
             const states = {
                 order: initialStates.get('order') ?? this.order.stateMachineState,
                 order_transaction:
                     initialStates.get('order_transaction') ?? this.order.transactions?.last()?.stateMachineState,
-                order_delivery:
-                    shipmentStates[0] ?? initialStates.get('order_delivery') ?? this.shipments[0]?.stateMachineState,
+                order_delivery: initialStates.get('order_delivery') ?? this.shipments[0]?.stateMachineState,
                 shipmentStates,
             };
 
@@ -312,7 +311,7 @@ export default Component.wrapComponentConfig({
             return {
                 order: states.order,
                 transaction: states.order_transaction,
-                delivery: states.order_delivery,
+                delivery: states.shipmentStates[0] ?? states.order_delivery,
                 shipmentStates: states.shipmentStates,
                 createdAt: 'orderDateTime' in entry ? entry.orderDateTime : entry.createdAt,
                 user: !hideUser && 'user' in entry ? entry.user : undefined,
@@ -368,27 +367,31 @@ export default Component.wrapComponentConfig({
 
             // Not the order's createdAt: the order detail's draft version resets it
             const firstStateChange = Date.parse(allEntries[0]?.createdAt);
-            const initialStates = this.getStartShipmentStates(allEntries);
 
-            return this.shipments
-                .map((shipment, index) => {
-                    return {
+            return this.shipments.flatMap((shipment) => {
+                const createdAt = Date.parse(shipment.createdAt);
+                const firstOwnChange = allEntries.find((entry) => entry.referencedId === (shipment.id as string));
+                const createdAfterFirstStateChange = createdAt > firstStateChange;
+                const changedBeforeCreation = !!firstOwnChange && Date.parse(firstOwnChange.createdAt) < createdAt;
+
+                if (!createdAfterFirstStateChange || changedBeforeCreation) {
+                    return [];
+                }
+
+                return [
+                    {
                         entityName: 'order_delivery',
                         referencedId: shipment.id as string,
                         createdAt: shipment.createdAt,
-                        toStateMachineState: initialStates[index],
-                    } as Entity<'state_machine_history'>;
-                })
-                .filter((creation) => Date.parse(creation.createdAt) > firstStateChange);
+                        toStateMachineState: firstOwnChange?.fromStateMachineState ?? shipment.stateMachineState,
+                    } as Entity<'state_machine_history'>,
+                ];
+            });
         },
 
         getStartShipmentStates(
             entries: Entity<'state_machine_history'>[],
         ): Array<Entity<'state_machine_state'> | undefined> {
-            if (!Shopware.Feature.isActive('v6.8.0.0')) {
-                return [];
-            }
-
             return this.shipments.map((shipment) => {
                 const firstEntry = entries.find((entry) => entry.referencedId === (shipment.id as string));
 

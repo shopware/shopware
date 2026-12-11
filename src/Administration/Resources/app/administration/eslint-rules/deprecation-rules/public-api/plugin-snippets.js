@@ -1,8 +1,9 @@
 /**
  * @sw-package framework
  *
- * The snippet keys an extension defines itself, in the `.json` files of its `snippet` or `snippets` folders below the
- * folder with its `main.js` or `main.ts`, the outermost one when a folder below has a `main` file of its own. Extensions often add keys to a namespace of the core, such as
+ * The snippet keys an extension defines itself, in the files `SnippetFinder.php` loads for it: `administration.json` and
+ * `<locale>.json` anywhere below the folder with its `main.js` or `main.ts`, the outermost one when a folder below has a
+ * `main` file of its own. Extensions often add keys to a namespace of the core, such as
  * `sw-customer.acme.title`, so such a key is no use of the core. The files are only read, never written.
  */
 
@@ -11,7 +12,8 @@ const path = require('path');
 const { cachedJsonReader } = require('./json-file');
 
 const ENTRY = /^main\.[jt]s$/;
-const SNIPPET_FOLDER = /^snippets?$/;
+// `SnippetPatterns::ADMIN_SNIPPET_FILE_PATTERN`
+const SNIPPET_FILE = /^(?:administration|[a-z]{2}(?:[_-][A-Z][a-z]{3})?(?:[_-](?:[A-Z]{2}|\d{3}))?)\.json$/;
 
 const rootByFolder = new Map();
 const filesByRoot = new Map();
@@ -52,7 +54,7 @@ function filesBelow(directory) {
             return entry.name === 'node_modules' ? [] : filesBelow(file);
         }
 
-        return SNIPPET_FOLDER.test(path.basename(directory)) && entry.name.endsWith('.json') ? [file] : [];
+        return SNIPPET_FILE.test(entry.name) ? [file] : [];
     });
 }
 

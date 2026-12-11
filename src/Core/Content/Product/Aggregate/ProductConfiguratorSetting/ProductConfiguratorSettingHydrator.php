@@ -23,6 +23,9 @@ class ProductConfiguratorSettingHydrator extends EntityHydrator
         if (isset($row[$root . '.productId'])) {
             $entity->productId = Uuid::fromBytesToHex($row[$root . '.productId']);
         }
+        if (isset($row[$root . '.productVersionId'])) {
+            $entity->productVersionId = Uuid::fromBytesToHex($row[$root . '.productVersionId']);
+        }
         if (isset($row[$root . '.mediaId'])) {
             $entity->mediaId = Uuid::fromBytesToHex($row[$root . '.mediaId']);
         }
@@ -35,9 +38,6 @@ class ProductConfiguratorSettingHydrator extends EntityHydrator
         if (isset($row[$root . '.position'])) {
             $entity->position = (int) $row[$root . '.position'];
         }
-        if (\array_key_exists($root . '.customFields', $row)) {
-            $entity->customFields = $definition->decode('customFields', self::value($row, $root, 'customFields'));
-        }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
         }
@@ -48,9 +48,7 @@ class ProductConfiguratorSettingHydrator extends EntityHydrator
         $entity->media = $this->manyToOne($row, $root, $definition->getField('media'), $context);
         $entity->option = $this->manyToOne($row, $root, $definition->getField('option'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
 
         return $entity;
     }

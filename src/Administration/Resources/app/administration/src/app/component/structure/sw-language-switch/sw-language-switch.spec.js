@@ -138,4 +138,47 @@ describe('src/app/component/structure/sw-language-switch', () => {
         const saveButton = wrapper.find('#sw-language-switch-save-changes-button');
         expect(saveButton.attributes('disabled')).toBeDefined();
     });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/213
+     */
+    it('should ask about unsaved changes when the language is changed via the language info', async () => {
+        Shopware.Store.get('context').api.languageId = '123';
+        const abortChangeMock = jest.fn(() => true);
+
+        wrapper.unmount();
+        wrapper = mount(await wrapTestComponent('sw-language-switch', { sync: true }), {
+            props: { abortChangeFunction: abortChangeMock },
+            global: {
+                stubs: {
+                    'sw-entity-single-select': true,
+                    'sw-modal': {
+                        template: `
+                        <div class="sw-modal-stub">
+                            <slot></slot>
+                            <div class="modal-footer">
+                                <slot name="modal-footer"></slot>
+                            </div>
+                        </div>
+                    `,
+                    },
+                },
+            },
+        });
+
+        Shopware.Utils.EventBus.emit('on-change-language-clicked', '456');
+        await flushPromises();
+
+        expect(abortChangeMock).toHaveBeenCalledWith({
+            newLanguageId: '456',
+            oldLanguageId: '123',
+        });
+        expect(wrapper.find('.sw-modal-stub').exists()).toBe(true);
+        expect(Shopware.Store.get('context').api.languageId).toBe('123');
+
+        await wrapper.get('#sw-language-switch-revert-changes-button').trigger('click');
+
+        expect(Shopware.Store.get('context').api.languageId).toBe('456');
+    });
 });

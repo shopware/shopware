@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Framework\Cookie\CookieProviderInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -42,6 +43,7 @@ class CookieProvider
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly TranslatorInterface $translator,
         private readonly ScriptExecutor $scriptExecutor,
+        private readonly SystemConfigService $systemConfigService,
         array $sessionOptions = [],
         /**
          * @phpstan-ignore phpat.restrictNamespacesInCore (The optional legacy provider preserves Storefront extension compatibility without requiring Storefront)
@@ -65,6 +67,9 @@ class CookieProvider
             $cookieGroups->add($this->getCookieGroupComfortFeatures());
             $cookieGroups->add($this->getCookieGroupMarketing());
         }
+
+        // @deprecated tag:v6.9.0 - Move this into getCookieGroupComfortFeatures() once the legacy provider conversion is removed.
+        $this->removeHiddenVideoEntries($cookieGroups, $salesChannelContext->getSalesChannelId());
 
         $this->eventDispatcher->dispatch(new CookieGroupCollectEvent($cookieGroups, $request, $salesChannelContext));
 
@@ -169,6 +174,22 @@ class CookieProvider
         return $entryVimeoVideo;
     }
 
+    private function removeHiddenVideoEntries(CookieGroupCollection $cookieGroups, string $salesChannelId): void
+    {
+        $entries = $cookieGroups->get(self::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES)?->getEntries();
+        if ($entries === null) {
+            return;
+        }
+
+        if ($this->systemConfigService->getBool('core.basicInformation.hideYoutubeVideoCookieEntry', $salesChannelId)) {
+            $entries->remove('youtube-video');
+        }
+
+        if ($this->systemConfigService->getBool('core.basicInformation.hideVimeoVideoCookieEntry', $salesChannelId)) {
+            $entries->remove('vimeo-video');
+        }
+    }
+
     private function getCookieGroupMarketing(): CookieGroup
     {
         $cookieGroupMarketing = new CookieGroup(self::SNIPPET_NAME_COOKIE_GROUP_MARKETING);
@@ -222,7 +243,7 @@ class CookieProvider
         foreach ($legacyCookieGroups as $legacyCookieGroup) {
             $snippetName = $legacyCookieGroup['snippet_name'] ?? null;
             if (!\is_string($snippetName)) {
-                Feature::silent('v6.9.0.0', static fn () => throw CookieException::invalidLegacyCookieGroupProvided($legacyCookieGroup));
+                Feature::silent('v6.9.0.0', static fn (): never => throw CookieException::invalidLegacyCookieGroupProvided($legacyCookieGroup));
             }
 
             $cookieGroup = $cookieGroupCollection->get($snippetName);
@@ -264,7 +285,7 @@ class CookieProvider
                 foreach ($legacyCookieGroup['entries'] as $entry) {
                     $cookie = $entry['cookie'] ?? null;
                     if (!\is_string($cookie)) {
-                        Feature::silent('v6.9.0.0', static fn () => throw CookieException::invalidLegacyCookieEntryProvided($entry));
+                        Feature::silent('v6.9.0.0', static fn (): never => throw CookieException::invalidLegacyCookieEntryProvided($entry));
                     }
                     $cookieEntry = new CookieEntry($cookie);
 

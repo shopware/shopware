@@ -37,7 +37,7 @@ class MeasurementUnitProvider extends AbstractMeasurementUnitProvider implements
             return $unit->shortName;
         });
 
-        $foundUnit = $units->firstWhere(static function (MeasurementDisplayUnitEntity $unitEntity) use ($unit) {
+        $foundUnit = $units->firstWhere(static function (MeasurementDisplayUnitEntity $unitEntity) use ($unit): bool {
             return $unitEntity->shortName === $unit;
         });
 

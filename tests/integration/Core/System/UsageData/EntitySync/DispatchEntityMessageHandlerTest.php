@@ -70,7 +70,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $ids = new IdsCollection();
 
         $client = $this->getMockHttpClient();
-        $client->setResponseFactory(static function ($method, $url, $options) use ($ids) {
+        $client->setResponseFactory(static function ($method, $url, $options) use ($ids): MockResponse {
             if (\str_ends_with($url, '/killswitch')) {
                 $body = json_encode(['killswitch' => false]);
                 static::assertIsString($body);
@@ -168,7 +168,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $ids = new IdsCollection();
 
         $client = $this->getMockHttpClient();
-        $client->setResponseFactory(static function ($method, $url, $options) use ($ids) {
+        $client->setResponseFactory(static function ($method, $url, $options) use ($ids): MockResponse {
             if (\str_ends_with($url, '/killswitch')) {
                 $body = json_encode(['killswitch' => false]);
                 static::assertIsString($body);
@@ -250,7 +250,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $ids = new IdsCollection();
 
         $client = $this->getMockHttpClient();
-        $client->setResponseFactory(static function ($method, $url, $options) {
+        $client->setResponseFactory(static function ($method, $url, $options): MockResponse {
             $shopId = static::getContainer()->get(ShopIdProvider::class)->getShopId();
             $body = gzdecode($options['body']);
             static::assertIsString($body);
@@ -384,7 +384,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $secondEntity = $this->insertEntityDeletionEntry($this->idsCollection->get('product-entity-deletion-2'));
 
         $client = $this->getMockHttpClient();
-        $client->setResponseFactory(static function ($method, $url, $options) use ($firstEntity, $secondEntity) {
+        $client->setResponseFactory(static function ($method, $url, $options) use ($firstEntity, $secondEntity): MockResponse {
             $shopId = static::getContainer()->get(ShopIdProvider::class)->getShopId();
             $body = gzdecode($options['body']);
             static::assertIsString($body);

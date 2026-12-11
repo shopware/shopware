@@ -152,6 +152,13 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
         expect(consoleError).toHaveBeenCalledWith('Failed to load Agentic Commerce dashboard card state.');
     });
 
+    it('shows the card when the user has never saved a dismissal', async () => {
+        userConfigSearch.mockResolvedValueOnce({ data: {} });
+        const card = await createWrapper();
+
+        expect(card.find('.sw-dashboard-agentic-commerce-card').exists()).toBe(true);
+    });
+
     it('keeps the card hidden if the user configuration response is empty', async () => {
         const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         userConfigSearch.mockResolvedValueOnce(null);
@@ -326,6 +333,44 @@ describe('module/sw-dashboard/component/sw-dashboard-agentic-commerce-card', () 
         expect(shopwareExtensionService.activateExtension).toHaveBeenCalledWith(EXTENSION_NAME, 'plugin');
         expect(extensionStoreActionService.downloadExtension).not.toHaveBeenCalled();
         expect(shopwareExtensionService.installAndActivateExtension).not.toHaveBeenCalled();
+        expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('only reloads when the extension was activated elsewhere since the card loaded', async () => {
+        const card = await createWrapper();
+        extensionStoreActionService.getMyExtensions.mockResolvedValueOnce([
+            { name: EXTENSION_NAME, installedAt: '2026-10-01T00:00:00.000Z', active: true },
+        ]);
+
+        await clickInstall(card);
+        await flushPromises();
+
+        expect(shopwareExtensionService.activateExtension).not.toHaveBeenCalled();
+        expect(shopwareExtensionService.installAndActivateExtension).not.toHaveBeenCalled();
+        expect(cacheApiService.clear).toHaveBeenCalledTimes(1);
+        expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('downloads a Store extension that is licensed but not yet downloaded before installing it', async () => {
+        const card = await createWrapper({ extensions: [{ name: EXTENSION_NAME, source: 'store' }] });
+
+        await clickInstall(card);
+        await flushPromises();
+
+        expect(extensionStoreActionService.downloadExtension).toHaveBeenCalledWith(EXTENSION_NAME);
+        expect(shopwareExtensionService.installAndActivateExtension).toHaveBeenCalledWith(EXTENSION_NAME, 'plugin');
+        expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('installs a locally available extension without a Store login or download', async () => {
+        const card = await createWrapper({ extensions: [{ name: EXTENSION_NAME, source: 'local' }] });
+
+        await clickInstall(card);
+        await flushPromises();
+
+        expect(shopwareExtensionService.checkLogin).not.toHaveBeenCalled();
+        expect(extensionStoreActionService.downloadExtension).not.toHaveBeenCalled();
+        expect(shopwareExtensionService.installAndActivateExtension).toHaveBeenCalledWith(EXTENSION_NAME, 'plugin');
         expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 

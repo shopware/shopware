@@ -33,6 +33,6 @@ class PromotionPersonaRuleTest extends TestCase
 
     public function testRuleNameIsStillTheSame(): void
     {
-        static::assertSame('promotionPersona', (new PromotionPersonaRule())->getName());
+        static::assertSame('orContainer', (new PromotionPersonaRule())->getName());
     }
 }

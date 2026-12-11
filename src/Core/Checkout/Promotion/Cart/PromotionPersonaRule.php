@@ -3,22 +3,13 @@
 namespace Shopware\Core\Checkout\Promotion\Cart;
 
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Rule\Container\Container;
-use Shopware\Core\Framework\Rule\RuleScope;
+use Shopware\Core\Framework\Rule\Container\OrRule;
 
 #[Package('checkout')]
-class PromotionPersonaRule extends Container
+class PromotionPersonaRule extends OrRule
 {
-    final public const RULE_NAME = 'promotionPersona';
-
-    public function match(RuleScope $scope): bool
+    public function getApiAlias(): string
     {
-        foreach ($this->rules as $rule) {
-            if ($rule->match($scope)) {
-                return true;
-            }
-        }
-
-        return false;
+        return 'rule_promotionPersona';
     }
 }

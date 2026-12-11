@@ -316,6 +316,14 @@ The Google body templates now export the price of the first quantity tier in `<g
 A migration updates stored Google templates that are unmodified shipped versions.
 If you customised your Google body template, replace `product.calculatedPrices.last` with `product.calculatedPrices.first`.
 
+### Feed URLs of cron-generated product exports no longer run the export
+
+When a product export has "Generate by cronjob" enabled and its feed file does not exist yet, the feed URL no longer generates the export inside the request.
+It responds with `404` and the error code `CONTENT__PRODUCT_EXPORT_NOT_GENERATED` until the scheduled task has generated the file.
+Make sure that the scheduled tasks and the message queue run, or run `bin/console product-export:generate` once after you create such an export.
+Exports with the interval "Live" are still generated on every request.
+On large catalogs, the export could not finish within a request, and every attempt put load on the database.
+
 ### `AbstractProductStreamBuilder` can be autowired
 
 `Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder` is now a service alias for `ProductStreamBuilder`.

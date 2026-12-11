@@ -79,8 +79,7 @@ class ExportController
 
         $filePath = $this->productExportFileHandler->getFilePath($productExport);
 
-        // if file not present or interval = live
-        if (!$this->fileSystem->fileExists($filePath) || $productExport->getInterval() === 0) {
+        if ($productExport->getInterval() === 0 || (!$productExport->isGenerateByCronjob() && !$this->fileSystem->fileExists($filePath))) {
             $this->productExportService->export($context, new ExportBehavior(), $productExport->getId());
         }
 

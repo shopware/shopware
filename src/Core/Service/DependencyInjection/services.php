@@ -256,7 +256,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(RequirementsValidator::class)
         ->args([
-            tagged_iterator('shopware.service.requirement', 'name'),
+            // Each requirement gets its key from the `name` attribute of its tag, or from its static `getName()` if the tag has none.
+            // @deprecated tag:v6.8.0 - remove the `getName` argument, Symfony 8 deprecates this fallback
+            tagged_iterator('shopware.service.requirement', 'name', 'getName'),
         ]);
 
     $services->set(LifecycleManager::class)

@@ -63,7 +63,7 @@ class EntitySearchResultTest extends TestCase
 
         $count = 0;
 
-        $newInstance = $entitySearchResult->filter(static function () use (&$count) {
+        $newInstance = $entitySearchResult->filter(static function () use (&$count): bool {
             return $count++ > 5;
         });
 

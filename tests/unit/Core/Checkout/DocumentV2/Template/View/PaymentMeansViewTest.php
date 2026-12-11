@@ -33,7 +33,7 @@ class PaymentMeansViewTest extends TestCase
     {
         $order = $this->createOrderWithTransaction($technicalName, 'Friendly Label');
 
-        $view = PaymentMeansView::fromOrder($order, 'DE89370400440532013000', 'COBADEFFXXX');
+        $view = PaymentMeansView::fromOrder($order, "DE89 3704\u{00A0}0044\t0532\u{202F}0130 00", 'COBADEFFXXX');
 
         static::assertNotNull($view);
         static::assertSame($expected, $view->typeCode);

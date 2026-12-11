@@ -51,7 +51,7 @@ final readonly class PaymentMeansView
             self::INVOICE_TECHNICAL_NAME, self::PREPAYMENT_TECHNICAL_NAME => new self(
                 typeCode: PaymentMeansCode::CREDIT_TRANSFER,
                 information: $paymentMethod->getName() ?? '',
-                payeeIban: $bankIban,
+                payeeIban: $bankIban !== null ? preg_replace('/\s+/u', '', $bankIban) : null,
                 payeeBic: $bankBic,
             ),
             default => null,

@@ -313,6 +313,19 @@ class ToolSearchTest extends TestCase
         static::assertSame('sales_channel', $delete[0]->entity);
     }
 
+    public function testRecognisesTheLongestEntityOfMoreThanThreeWords(): void
+    {
+        $search = new ToolSearch();
+
+        $delete = $search->search(self::catalogue(), 'delete order line item downloads', 10, self::entities());
+        $count = $search->search(self::catalogue(), 'count order line item downloads', 10, self::entities());
+
+        static::assertSame('shopware-entity-delete', $delete[0]->tool->name);
+        static::assertSame('order_line_item_download', $delete[0]->entity);
+        static::assertSame('shopware-entity-aggregate', $count[0]->tool->name);
+        static::assertSame('order_line_item_download', $count[0]->entity);
+    }
+
     public function testEntityAloneDoesNotRankTheEntityTools(): void
     {
         $search = new ToolSearch();
@@ -443,7 +456,7 @@ class ToolSearchTest extends TestCase
     private static function entities(?\Closure $isAllowed = null): ToolSearchEntities
     {
         return new ToolSearchEntities(
-            static fn (string $entity): bool => \in_array($entity, ['customer', 'order', 'product', 'sales_channel', 'shipping_method', 'tax'], true),
+            static fn (string $entity): bool => \in_array($entity, ['customer', 'order', 'order_line_item', 'order_line_item_download', 'product', 'sales_channel', 'shipping_method', 'tax'], true),
             [
                 'shopware-entity-aggregate' => ['read'],
                 'shopware-entity-delete' => ['delete'],

@@ -349,7 +349,8 @@ class ToolSearch
 
     /**
      * The longest runs of query words that name an entity, such as "tax rules" for `tax_rule`. Only the last word of
-     * an entity name is singular: "sales channels" names `sales_channel`, not `sale_channel`.
+     * an entity name is singular: "sales channels" names `sales_channel`, not `sale_channel`. A run has no fixed
+     * length: "order line item downloads" names `order_line_item_download`, not `order_line_item`.
      *
      * @param list<string> $words singular
      * @param list<string> $writtenWords the same words as written in the query
@@ -362,7 +363,7 @@ class ToolSearch
         $count = \count($words);
 
         for ($start = 0; $start < $count; ++$start) {
-            for ($length = min(3, $count - $start); $length > 0; --$length) {
+            for ($length = $count - $start; $length > 0; --$length) {
                 $name = $this->entityName(
                     $known,
                     [...\array_slice($writtenWords, $start, $length - 1), $words[$start + $length - 1]],

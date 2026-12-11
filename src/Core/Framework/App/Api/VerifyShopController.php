@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shopware\Core\Framework\App\Api;
 
 use Shopware\Core\Framework\App\Api\DTO\VerifyShop;
+use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
@@ -50,6 +51,6 @@ class VerifyShopController
             return new JsonResponse([], Response::HTTP_NO_CONTENT);
         }
 
-        return new JsonResponse([], Response::HTTP_CONFLICT);
+        throw AppException::appUrlVerificationTokenUnknown();
     }
 }

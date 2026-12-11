@@ -16,6 +16,8 @@ module.exports = {
         'no-manual-deprecation-notices': require('./no-manual-deprecation-notices'),
         'require-deprecation-guard': require('./require-deprecation-guard'),
         'valid-api-markers': require('./valid-api-markers'),
+        // The check of `admin:check-extensions --target`, switched on by the extension preset.
+        'no-removed-public-api': require('./no-removed-public-api'),
         // The 6.8 codemods of `administration:upgrade-extensions`. The runner keys its config by rule name,
         // so a rule that serves a second codemod with other options is registered under a second name.
         'no-deprecated-components-6-8': require('./no-deprecated-components'),

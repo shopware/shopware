@@ -69,6 +69,88 @@ describe('twig-target', () => {
         expect(templateOwner(contextFor('acme-list/acme-list.html.twig'))).toEqual({ targets: ['sw-order-list'], ownComponent: false });
     });
 
+    /**
+     * The template of a component the extension registers itself was given to an override in the same folder, so its
+     * blocks were looked up in that core component.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('gives a template to the call that receives it, not to an override next to it', () => {
+        write(
+            'acme-list/index.js',
+            [
+                "import template from './acme-list.html.twig';",
+                "Shopware.Component.override('sw-modal', { computed: { size() { return 'large'; } } });",
+                "Shopware.Component.register('acme-list', {",
+                '    template,',
+                '});',
+            ].join('\n'),
+        );
+        write(
+            'acme-detail/index.js',
+            [
+                "import seoTemplate from './sw-product-seo-form.html.twig';",
+                "import './acme-panel';",
+                "Shopware.Component.override('sw-product-seo-form', { template: seoTemplate });",
+                "Shopware.Component.override('sw-product-detail', {});",
+            ].join('\n'),
+        );
+        write('acme-detail/acme-panel.js', "import template from './acme-panel.html.twig';\nShopware.Component.register('acme-panel', { template });");
+
+        expect(templateOwner(contextFor('acme-list/acme-list.html.twig'))).toEqual({ targets: [], ownComponent: true });
+        expect(templateOwner(contextFor('acme-detail/acme-panel.html.twig'))).toEqual({ targets: [], ownComponent: true });
+        expect(templateOwner(contextFor('acme-detail/sw-product-seo-form.html.twig'))).toEqual({
+            targets: ['sw-product-seo-form'],
+            ownComponent: false,
+        });
+    });
+
+    describe('with a lazy registration in a folder above', () => {
+        beforeEach(() => {
+            write('src/main.ts', "import './module/acme';");
+            write(
+                'src/module/acme/index.ts',
+                [
+                    "Component.extend('acme-entity-listing', 'sw-entity-listing', () => import('./component/acme-entity-listing'));",
+                    "Component.override('sw-order-detail', () => import('./page/order'));",
+                    "Component.register('sw-acme-card', () => import('./component/sw-acme-card'));",
+                    "componentOverride('sw-product-list', () => import('./page/sw-product-list'));",
+                ].join('\n'),
+            );
+        });
+
+        /** @characterization */
+        it('follows an extend to a folder named after the new component', () => {
+            write('src/module/acme/component/acme-entity-listing/index.ts', "import template from './acme-entity-listing.html.twig';\nexport default { template };");
+
+            expect(templateOwner(contextFor('src/module/acme/component/acme-entity-listing/acme-entity-listing.html.twig'))).toEqual({
+                targets: ['sw-entity-listing'],
+                ownComponent: false,
+            });
+        });
+
+        /** @characterization */
+        it('follows an override two folders up', () => {
+            write('src/module/acme/page/order/index.ts', "import template from './sw-order-detail.html.twig';\nexport default { template };");
+
+            expect(twigTargets(contextFor('src/module/acme/page/order/sw-order-detail.html.twig'))).toEqual(['sw-order-detail']);
+        });
+
+        /** @characterization */
+        it('takes a register in a folder named like a core component as a component of the extension', () => {
+            write('src/module/acme/component/sw-acme-card/index.ts', "import template from './sw-acme-card.html.twig';\nexport default { template };");
+
+            expect(templateOwner(contextFor('src/module/acme/component/sw-acme-card/sw-acme-card.html.twig')).ownComponent).toBe(true);
+        });
+
+        /** @characterization */
+        it('keeps the file and folder name for a registration through a function of the extension', () => {
+            write('src/module/acme/page/sw-product-list/index.ts', "import template from './sw-product-list.html.twig';\nexport default { template };");
+
+            expect(twigTargets(contextFor('src/module/acme/page/sw-product-list/sw-product-list.html.twig'))).toEqual(['sw-product-list']);
+        });
+    });
+
     it('falls back to core component file and folder names', () => {
         expect(twigTargets(contextFor('sw-product-detail/sw-product-detail-base.html.twig'))).toEqual([
             'sw-product-detail-base',

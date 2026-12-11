@@ -35,12 +35,19 @@ function joinCommandOutput(stdout: string | undefined, stderr: string | undefine
     return `${stdout ?? ''}${stderr ? `\n${stderr}` : ''}`.trim();
 }
 
-export async function runCommand(command: string, args: string[], cwd: string): Promise<CommandResult> {
+/** Runs the command; `env` adds to the environment of this process. */
+export async function runCommand(
+    command: string,
+    args: string[],
+    cwd: string,
+    env: Record<string, string> = {},
+): Promise<CommandResult> {
     const startedAt = Date.now();
 
     try {
         const { stdout, stderr } = await execFileAsync(command, args, {
             cwd,
+            env: { ...process.env, ...env },
             timeout: PROCESS_TIMEOUT_MS,
             maxBuffer: MAX_BUFFER,
         });

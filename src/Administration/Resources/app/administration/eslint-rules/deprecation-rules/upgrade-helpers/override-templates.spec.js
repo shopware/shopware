@@ -44,6 +44,25 @@ describe('override-templates', () => {
         expect(templateTargets(contextFor('extension/sw-order-list/sw-order-list.html.twig'))).toEqual(['sw-order-list']);
     });
 
+    /**
+     * A script that overrides a core component and registers its own component with the template gave the template
+     * to the override.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('takes the target from the call that receives the template', () => {
+        write(
+            'acme-list/index.js',
+            [
+                "import template from './acme-list.html.twig';",
+                "Shopware.Component.override('sw-modal', {});",
+                "Shopware.Component.register('acme-list', { template });",
+            ].join('\n'),
+        );
+
+        expect(templateTargets(contextFor('acme-list/acme-list.html.twig'))).toEqual([]);
+    });
+
     it('falls back to twigTargets() without importing script', () => {
         expect(importingScripts(contextFor('missing/sw-order-list.html.twig'))).toEqual([]);
         expect(templateTargets(contextFor('missing/sw-order-list.html.twig'))).toEqual(['sw-order-list']);

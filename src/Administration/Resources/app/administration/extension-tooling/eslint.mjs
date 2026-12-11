@@ -41,6 +41,29 @@ const typedRules = Object.assign({}, ...tseslint.configs.recommendedTypeChecked.
 const vueParser = resolveVueParser();
 
 /**
+ * The check against the next major. Without a target it is off, so a plain
+ * `check` and the editor stay as they are.
+ */
+function publicApiConfig(
+    files,
+    { apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined, publicApiTargetSeverity },
+) {
+    const targetSeverity = publicApiTargetSeverity ?? (apiTarget ? 'warn' : 'off');
+
+    return {
+        name: 'shopware/admin-extension/public-api',
+        files,
+        plugins: {
+            'sw-deprecation-rules': swDeprecationRules,
+        },
+        rules: {
+            'sw-deprecation-rules/no-removed-public-api':
+                targetSeverity === 'off' ? 'off' : [targetSeverity, { target: apiTarget }],
+        },
+    };
+}
+
+/**
  * Creates the shared flat config for Administration extensions.
  *
  * - `tsconfigRootDir` (required): the directory ESLint resolves tsconfigs
@@ -58,6 +81,13 @@ const vueParser = resolveVueParser();
  *   consume internal APIs may lower this in their own config.
  * - `vite8DeprecationSeverity`: severity of the rules for code that breaks
  *   with Vite 8, the build tool of Shopware 6.8 (defaults to `warn`).
+ * - `apiTarget`: the next major of the installed Administration, e.g. `'6.8'`.
+ *   Warns about uses of the Administration that it removes or changes, from
+ *   the data `admin:setup-extension-tooling` writes. Defaults to the
+ *   `SHOPWARE_ADMIN_API_TARGET` environment variable, which
+ *   `admin:check-extensions --target` sets.
+ * - `publicApiTargetSeverity`: severity of that check (defaults to `warn`
+ *   with an `apiTarget`, otherwise `off`).
  * - `ignores`: additional global ignore patterns.
  *
  * Host options — the Administration's own config composes this factory too
@@ -84,6 +114,8 @@ export function shopwareAdminExtension(options = {}) {
         legacyTwig = true,
         internalApiSeverity = 'error',
         vite8DeprecationSeverity = 'warn',
+        apiTarget,
+        publicApiTargetSeverity,
         ignores = [],
         deprecatedApiSeverity = internalApiSeverity,
         templateDeprecationSeverity = internalApiSeverity,
@@ -259,6 +291,10 @@ export function shopwareAdminExtension(options = {}) {
                 'sw-deprecation-rules/no-sw-empty-state-usage': templateDeprecationSeverity,
             },
         },
+        publicApiConfig(scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]), {
+            apiTarget,
+            publicApiTargetSeverity,
+        }),
         // typescript-eslint types `.vue` SFCs only partially — without the Vue
         // language service the program falls back to `any` for some Vue surfaces
         // (component instances, `defineExpose`/`useTemplateRef`, async components),

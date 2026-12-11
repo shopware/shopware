@@ -66,6 +66,58 @@ export function createSkeletonAdmin(projectRoot: string): string {
     return administrationRoot;
 }
 
+/** Lets a skeleton Administration run the real ESLint and vue-tsc. */
+export function linkRealToolchain(administrationRoot: string): void {
+    fs.rmSync(path.join(administrationRoot, 'node_modules'), { recursive: true, force: true });
+    fs.symlinkSync(path.join(realAdministrationRoot, 'node_modules'), path.join(administrationRoot, 'node_modules'), 'dir');
+}
+
+/**
+ * Replaces the skeleton's stub extension-tooling assets with the real preset,
+ * bridge factory, and type surface — required when a scaffolded (auto-bridged)
+ * config must actually resolve as composing under the live probe.
+ */
+export function copyRealTooling(administrationRoot: string): void {
+    const toolingDir = path.join(administrationRoot, 'extension-tooling');
+
+    for (const toolingFile of fs.readdirSync(path.join(realAdministrationRoot, 'extension-tooling'))) {
+        fs.copyFileSync(
+            path.join(realAdministrationRoot, 'extension-tooling', toolingFile),
+            path.join(toolingDir, toolingFile),
+        );
+    }
+}
+
+/** A component of a fake Administration: its name, its Twig template and the folder it lives in. */
+export interface FakeAdminComponent {
+    name: string;
+    template: string;
+    folder?: string;
+}
+
+/**
+ * Registers the components in the source of a fake Administration, so setup
+ * builds public API data from them.
+ */
+export function writeAdminComponents(administrationRoot: string, components: FakeAdminComponent[]): void {
+    const moduleRoot = path.join(administrationRoot, 'src', 'module', 'sw-example');
+
+    writeFile(
+        path.join(moduleRoot, 'index.js'),
+        components.map(
+            ({ name, folder = name }) => `Shopware.Component.register('${name}', () => import('./component/${folder}'));`,
+        ),
+    );
+
+    for (const { name, template, folder = name } of components) {
+        writeFile(path.join(moduleRoot, 'component', folder, 'index.js'), [
+            `import template from './${name}.html.twig';`,
+            'export default { template };',
+        ]);
+        writeFile(path.join(moduleRoot, 'component', folder, `${name}.html.twig`), template);
+    }
+}
+
 /**
  * Stands in for the generated entity schema. Only one property matters to the
  * generator: it must not carry the generated marker, so it counts as the real

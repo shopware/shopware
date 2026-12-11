@@ -21,10 +21,10 @@
  * public discovery API is re-exported here so `./setup` stays the single
  * import for consumers.
  *
- * Pipeline: discover extensions (var/plugins.json) → automatic per-extension
- * bridges + scaffolded configs → re-discover → root tsconfig/eslint
- * projections covering whatever no extension config governs → IDE bootstraps →
- * manifest.
+ * Pipeline: public API data of the Administration (setup-public-api) →
+ * discover extensions (var/plugins.json) → automatic per-extension bridges +
+ * scaffolded configs → re-discover → root tsconfig/eslint projections covering
+ * whatever no extension config governs → IDE bootstraps → manifest.
  *
  * Marker-owned files (root configs, IDE bootstraps, bridges) a human wrote are
  * never overwritten; collisions are reported with integration instructions
@@ -51,6 +51,7 @@ import type { GeneratorContext } from './setup-context';
 import { discoverProjects } from './setup-discovery';
 import { createIdeBootstraps, createRootEslintConfig, createRootTsconfig, ensureEntitySchema } from './setup-configs';
 import { createBridges } from './setup-bridge';
+import { writePublicApiData } from './setup-public-api';
 import { ensureGitignoreBlock } from './setup-gitignore';
 
 // Barrel: discovery moved to setup-discovery but stays importable from ./setup.
@@ -121,6 +122,7 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
 
     const hostModules = loadHostModules(context);
     const entitySchemaAvailable = ensureEntitySchema(context);
+    const publicApi = writePublicApiData(context);
     const previousManifest = readPreviousManifest(projectRoot);
 
     let discovered = discoverProjects(projectRoot, administrationRoot, bundleDumpPath);
@@ -185,6 +187,7 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
         ),
         gitignore,
         projects: discovered,
+        publicApi,
     };
 
     const manifestPath = path.join(projectRoot, STATE_DIR, 'manifest.json');

@@ -713,6 +713,23 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Check an extension against the next major with `--target`
+
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+`administration:test-extensions -- --target=6.8` runs the specs of an extension with the 6.8 feature flags switched on.
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --target=6.8
+bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+`--target` accepts only the next major of the installed Administration.
+`administration:setup-extension-tooling` now writes `var/admin-extension-tooling/public-api.json`, which the check reads, so a setup run takes a few seconds longer.
+The check only knows what the installed Administration announces, so a newer 6.7 minor finds more.
+The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
+
 ### Position identifiers and data sets are part of the public API snapshot
 
 `public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.

@@ -18,6 +18,7 @@ import { collectSkippedTargets } from './check-types';
 import type { SkippedTarget } from './check-types';
 import { DEFAULT_TOOLING_COMMANDS, deriveExtensionState } from './shared';
 import type { OwnedConfig, ToolingCommands } from './shared';
+import type { EslintFinding } from './baseline';
 
 interface RenderOptions {
     verbose?: boolean;
@@ -160,17 +161,22 @@ function indent(text: string, prefix: string): string {
         .join('\n');
 }
 
+/** `revealsOutput` shows the tool output of a passing run, as --verbose does for every row. */
 interface ToolRow {
     label: string;
     tool: 'TypeScript' | 'ESLint';
     run: ToolRunResult;
     resolution: OwnedConfig | null;
+    revealsOutput?: boolean;
 }
 
 const SPEC_RUN_STATUSES = ['passed', 'failed', 'tooling-error'];
 
-/** The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. */
-function toolRows(result: ExtensionCheckResult): ToolRow[] {
+/**
+ * The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. With
+ * `--target`, a passing ESLint run shows the warnings of the target check, which nothing else prints.
+ */
+function toolRows(result: ExtensionCheckResult, apiTarget: string | undefined): ToolRow[] {
     const rows: ToolRow[] = [
         { label: 'TypeScript', tool: 'TypeScript', run: result.typescript, resolution: result.tsResolution },
     ];
@@ -187,7 +193,13 @@ function toolRows(result: ExtensionCheckResult): ToolRow[] {
         });
     }
 
-    rows.push({ label: 'ESLint', tool: 'ESLint', run: result.eslint, resolution: result.eslintResolution });
+    rows.push({
+        label: 'ESLint',
+        tool: 'ESLint',
+        run: result.eslint,
+        resolution: result.eslintResolution,
+        revealsOutput: apiTarget !== undefined && targetFindings(result).length > 0,
+    });
 
     return rows;
 }
@@ -205,6 +217,11 @@ function renderCoverageLines(result: ExtensionCheckResult): string[] {
     }
 
     return lines;
+}
+
+/** A failed run always shows the tool output; a passing one when asked for, as with --verbose. */
+function showsOutput(run: ToolRunResult, wanted: boolean): boolean {
+    return run.status === 'failed' || run.status === 'tooling-error' || (wanted && run.status !== 'no-files');
 }
 
 /**
@@ -240,9 +257,7 @@ function renderToolRow(
 
     lines.push(...baselineNotes(run), ...findingBlocks(run, verbose));
 
-    const showOutput = run.status === 'failed' || run.status === 'tooling-error' || (verbose && run.status !== 'no-files');
-
-    if (showOutput && run.output.trim() !== '') {
+    if (showsOutput(run, verbose || row.revealsOutput === true) && run.output.trim() !== '') {
         // Naming what the dump contains keeps it from being read as the fix
         // list: with a baseline in play most of these lines are suppressed.
         if ((run.baselinedFindings ?? 0) > 0) {
@@ -277,8 +292,42 @@ function renderReproductionCommands(result: ExtensionCheckResult): string[] {
         .map((command) => colors.dim(`      $ ${command}`));
 }
 
-function renderExtension(result: ExtensionCheckResult, options: RenderOptions): string[] {
+const PUBLIC_API_RULE = 'sw-deprecation-rules/no-removed-public-api';
+
+/** The findings of the public API rule, which only `--target` switches on. */
+function targetFindings(result: ExtensionCheckResult): EslintFinding[] {
+    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === PUBLIC_API_RULE);
+}
+
+/** What `--target` found for the extension, after its findings: the count, or `ok`. Nothing without `--target`. */
+function renderTargetVerdict(
+    result: ExtensionCheckResult,
+    apiTarget: string | undefined,
+    commands: ToolingCommands,
+): string[] {
+    if (apiTarget === undefined) {
+        return [];
+    }
+
+    if (!['passed', 'failed'].includes(result.eslint.status)) {
+        return [colors.yellow(`    ${apiTarget}: not checked, ESLint did not run`)];
+    }
+
+    const findings = targetFindings(result);
+
+    if (findings.length === 0) {
+        return [`    ${colors.green(`${apiTarget}: ok`)}`];
+    }
+
+    return [
+        colors.yellow(`    ${apiTarget}: ${findings.length} use(s) removed or changed.`) +
+            colors.dim(` Automatic fixes: ${commands.upgrade}`),
+    ];
+}
+
+function renderExtension(result: ExtensionCheckResult, options: RenderOptions, apiTarget?: string): string[] {
     const verbose = options.verbose === true;
+    const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
     const location = result.project.vendor ? 'vendor' : result.project.basePath;
     const moduleCount = result.project.technicalNames.length;
     const moduleNote = moduleCount > 1 ? colors.dim(` (${moduleCount} modules)`) : '';
@@ -291,7 +340,7 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions): 
     const skipped = result.skippedTargets ?? collectSkippedTargets(result.project);
     let anyUnmanaged = false;
 
-    for (const row of toolRows(result)) {
+    for (const row of toolRows(result, apiTarget)) {
         const rendered = renderToolRow(result, row, skipped, verbose);
 
         lines.push(...rendered.lines);
@@ -299,8 +348,10 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions): 
     }
 
     if (anyUnmanaged) {
-        lines.push(...renderUnmanagedNote(result, options.commands ?? DEFAULT_TOOLING_COMMANDS));
+        lines.push(...renderUnmanagedNote(result, commands));
     }
+
+    lines.push(...renderTargetVerdict(result, apiTarget, commands));
 
     if (options.showCommands === true) {
         lines.push(...renderReproductionCommands(result));
@@ -452,7 +503,7 @@ export function renderCheckReport(result: CheckExtensionsResult, options: Render
     }
 
     for (const extension of result.results) {
-        lines.push(...renderExtension(extension, options));
+        lines.push(...renderExtension(extension, options, result.apiTarget));
     }
 
     for (const warning of result.warnings) {

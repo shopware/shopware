@@ -7,14 +7,18 @@
  * The target comes from, in this order:
  * 1. `Component.override('<name>', {...})` or `Component.extend('<new>', '<name>', {...})` in the same file,
  *    also via `Shopware.Component`;
- * 2. the folder name, when it is a core component name (`extension/sw-order-list/index.js` with
- *    `export default {...}`), which covers `Component.override('sw-order-list', () => import('./…'))`.
- * Without either, the target is unknown and rules only check names that are unique in the core.
+ * 2. for `export default {...}`, the call in a script above that registers the file lazily, as in
+ *    `Component.override('sw-order-list', () => import('./…'))`, see `registering-calls.js`. A lazy
+ *    `Component.register` makes the file a component of the extension;
+ * 3. the folder name, when it is a core component name (`extension/sw-order-list/index.js`), which covers a
+ *    registration through a function of the extension such as `componentOverride(...)`.
+ * Without any of them, the target is unknown and rules only check names that are unique in the core.
  * `findOwnComponents` lists the components the file registers itself, whose members belong to the extension.
  */
 
 const path = require('path');
 const { walk, readComponentCall } = require('./component-tags');
+const { lazyOwner } = require('./registering-calls');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const cache = new WeakMap();
@@ -51,10 +55,17 @@ function exportDefaultOptions(ast) {
 }
 
 /**
- * The folder name of the linted file when it is a core component name.
+ * The component that the `export default` of the linted file overrides or extends: the one of the call that
+ * registers the file, otherwise the folder name when it is a core component name.
  */
-function folderTarget(context) {
+function exportTarget(context) {
     const filename = context.physicalFilename ?? context.filename ?? '';
+    const owner = lazyOwner(filename);
+
+    if (owner) {
+        return owner.targets[0] ?? null;
+    }
+
     const folder = path.basename(path.dirname(filename));
 
     return CORE_COMPONENT_NAME.test(folder) ? folder : null;
@@ -80,16 +91,16 @@ function findOverrides(context) {
         const call = readComponentCall(node);
 
         if (call && call.target && (call.method === 'override' || call.method === 'extend')) {
-            overrides.push({ target: call.target, options: unwrapOptions(call.options), node, fromFolder: false });
+            overrides.push({ target: call.target, options: unwrapOptions(call.options), node });
         }
     });
 
     if (overrides.length === 0) {
-        const target = folderTarget(context);
-        const options = target ? exportDefaultOptions(ast) : null;
+        const options = exportDefaultOptions(ast);
+        const target = options ? exportTarget(context) : null;
 
-        if (options) {
-            overrides.push({ target, options, node: options, fromFolder: true });
+        if (target) {
+            overrides.push({ target, options, node: options });
         }
     }
 

@@ -10,7 +10,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { firstDrift, relativePosix, relativizeToolOutput, SHIM_DIR_NAME, toPosix } from './shared';
+import { API_TARGET_ENV, firstDrift, relativePosix, relativizeToolOutput, SHIM_DIR_NAME, toPosix } from './shared';
 import type { AdministrationTarget, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
 import { DEFAULT_TOOLING_COMMANDS } from './shared';
 import { PROCESS_TIMEOUT_MS, runCommand } from './probe-command';
@@ -227,6 +227,11 @@ async function runTypeScriptStream(context: {
     return { result, commands: program.commands };
 }
 
+/** With `--target`, the variable that switches the public API rule of the preset on. */
+function eslintEnvironmentFor(target: string | undefined): Record<string, string> {
+    return target === undefined ? {} : { [API_TARGET_ENV]: target };
+}
+
 /**
  * Runs ESLint for an extension across its config groups and interprets the
  * outcome through the baseline. Vendor extensions are not ours to rewrite, so
@@ -292,6 +297,7 @@ async function runEslintStream(context: {
         );
     }
 
+    const eslintEnvironment = eslintEnvironmentFor(options.target);
     const eslintGroups = groupTargetsByConfig(
         projectRoot,
         eslintTargets,
@@ -303,7 +309,7 @@ async function runEslintStream(context: {
             const sourcePaths = [...new Set(group.targets.map((target) => target.sourcePath))];
             const eslintArguments = buildEslintArguments(eslintPath, eslintBaseArguments, sourcePaths, applyFix);
             const command = formatCommand(projectRoot, eslintArguments);
-            const run = await limit(() => runCommand(process.execPath, eslintArguments, projectRoot));
+            const run = await limit(() => runCommand(process.execPath, eslintArguments, projectRoot, eslintEnvironment));
             const output = relativizeToolOutput(run.output, projectRoot);
             const nativeFindings = countEslintFindings(output);
             const parsedFindings = parseEslintFindings(output);

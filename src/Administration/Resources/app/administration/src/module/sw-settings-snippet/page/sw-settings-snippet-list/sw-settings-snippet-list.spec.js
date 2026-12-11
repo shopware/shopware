@@ -281,6 +281,10 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
         );
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23931
+     */
     it('should pass the search and sorting to the snippet detail from the key link', async () => {
         const wrapper = await createWrapper(['snippet.viewer'], {
             term: 'account',
@@ -300,6 +304,10 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
         );
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23931
+     */
     it('should pass the search and sorting to the snippet creation', async () => {
         const wrapper = await createWrapper(['snippet.viewer', 'snippet.editor', 'snippet.creator'], {
             term: 'account',
@@ -319,6 +327,11 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
         );
     });
 
+    /**
+     * The search was ignored while a sidebar filter was active.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24050#pullrequestreview-6280856939
+     */
     it('should search within an active stored filter', async () => {
         jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({
             data: {
@@ -340,5 +353,26 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
             expect.objectContaining({ edited: true, term: 'account' }),
             expect.any(Object),
         );
+    });
+
+    /** @characterization */
+    it('should not add a search to an active stored filter without a term', async () => {
+        jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({
+            data: {
+                'grid.filter.setting-snippet-list': {
+                    editedSnippets: true,
+                    addedSnippets: false,
+                    emptySnippets: false,
+                },
+            },
+        });
+        const getCustomList = jest.fn(() => Promise.resolve(getSnippets()));
+        await createWrapper([], {}, getCustomList);
+
+        await flushPromises();
+
+        const [, , filter] = getCustomList.mock.calls.at(-1);
+        expect(filter).toEqual(expect.objectContaining({ edited: true }));
+        expect(filter).not.toHaveProperty('term');
     });
 });

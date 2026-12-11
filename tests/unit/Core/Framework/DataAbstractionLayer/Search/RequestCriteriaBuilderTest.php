@@ -988,6 +988,55 @@ class RequestCriteriaBuilderTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('maxLimitTotalCountModeProvider')]
+    public function testMaxLimitTotalCountMode(array $payload, int $expectedMode): void
+    {
+        $criteria = $this->createMaxLimitBuilder()->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertSame($expectedMode, $criteria->getTotalCountMode());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int}>
+     */
+    public static function maxLimitTotalCountModeProvider(): iterable
+    {
+        yield 'max limit applied without a requested mode' => [[], Criteria::TOTAL_COUNT_MODE_EXACT];
+        yield 'max limit applied with the requested mode none' => [['total-count-mode' => 'none'], Criteria::TOTAL_COUNT_MODE_NONE];
+        yield 'max limit applied with the requested mode next-pages' => [['total-count-mode' => 'next-pages'], Criteria::TOTAL_COUNT_MODE_NEXT_PAGES];
+        yield 'requested limit without a requested mode' => [['limit' => 10], Criteria::TOTAL_COUNT_MODE_NONE];
+        yield 'requested limit and page without a requested mode' => [['limit' => 10, 'page' => 2], Criteria::TOTAL_COUNT_MODE_NONE];
+    }
+
+    public function testMaxLimitKeepsTheTotalCountModeOfTheGivenCriteria(): void
+    {
+        $criteria = (new Criteria())->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NEXT_PAGES);
+
+        $criteria = $this->createMaxLimitBuilder()->fromArray([], $criteria, $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertSame(Criteria::TOTAL_COUNT_MODE_NEXT_PAGES, $criteria->getTotalCountMode());
+    }
+
+    public function testWithoutMaxLimitTheTotalCountModeStaysNone(): void
+    {
+        $criteria = $this->requestCriteriaBuilder->fromArray([], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertNull($criteria->getLimit());
+        static::assertSame(Criteria::TOTAL_COUNT_MODE_NONE, $criteria->getTotalCountMode());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testMaxLimitKeepsTheTotalCountModeNoneBeforeTheMajor(): void
+    {
+        $criteria = $this->createMaxLimitBuilder()->fromArray([], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertSame(100, $criteria->getLimit());
+        static::assertSame(Criteria::TOTAL_COUNT_MODE_NONE, $criteria->getTotalCountMode());
+    }
+
+    /**
      * @param array<string, mixed> $pagingPayload
      */
     #[DataProvider('providerPaging')]
@@ -1682,6 +1731,19 @@ class RequestCriteriaBuilderTest extends TestCase
     private function createStoreApiContext(): Context
     {
         return new Context(new SalesChannelApiSource(Uuid::randomHex()));
+    }
+
+    private function createMaxLimitBuilder(): RequestCriteriaBuilder
+    {
+        $aggregationParser = new AggregationParser();
+
+        return new RequestCriteriaBuilder(
+            $aggregationParser,
+            new ApiCriteriaValidator($this->staticDefinitionRegistry),
+            new CriteriaArrayConverter($aggregationParser),
+            new CompressedCriteriaDecoder(),
+            maxLimit: 100,
+        );
     }
 }
 

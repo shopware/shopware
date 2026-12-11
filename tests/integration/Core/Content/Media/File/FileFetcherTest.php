@@ -1,8 +1,7 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Unit\Core\Content\Media\File;
+namespace Shopware\Tests\Integration\Core\Content\Media\File;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\File\FileFetcher;
@@ -23,7 +22,6 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * @internal
  */
 #[Package('discovery')]
-#[CoversClass(FileFetcher::class)]
 class FileFetcherTest extends TestCase
 {
     private const IMAGE_URL_WITHOUT_EXTENSION = __DIR__ . '/_fixtures/image1x1';

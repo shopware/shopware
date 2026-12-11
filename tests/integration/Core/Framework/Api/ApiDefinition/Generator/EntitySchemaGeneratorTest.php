@@ -28,7 +28,7 @@ final class EntitySchemaGeneratorTest extends TestCase
 
         $definitions = (new EntitySchemaGenerator())->getSchema($definitionRegistry->getDefinitions());
 
-        static::assertNotEmpty($definitions);
+        static::assertNotCount(0, $definitions);
 
         foreach ($definitions as $definition) {
             static::assertArrayHasKey('write-protected', $definition);
@@ -69,7 +69,7 @@ final class EntitySchemaGeneratorTest extends TestCase
 
             $descriptions = array_filter(
                 array_map(
-                    static fn ($property) => $property['description'] ?? null,
+                    static fn (array $property) => $property['description'] ?? null,
                     $definition['properties']
                 ),
                 static fn ($description) => $description !== null

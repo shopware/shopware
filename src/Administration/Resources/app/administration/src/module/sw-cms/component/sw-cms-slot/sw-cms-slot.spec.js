@@ -6,9 +6,11 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const mockHandleUpdateContent = jest.fn();
 
-async function createWrapper(props = {}) {
+async function createWrapper(props = {}, stubs = {}) {
     return mount(
         await wrapTestComponent('sw-cms-slot', {
             sync: true,
@@ -43,6 +45,7 @@ async function createWrapper(props = {}) {
                     },
                     'sw-sidebar-collapse': true,
                     'sw-skeleton-bar': true,
+                    ...stubs,
                 },
                 provide: {
                     cmsService: Shopware.Service('cmsService'),
@@ -66,7 +69,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
                 component: 'foo-bar',
                 configComponent: 'foo-bar',
                 flag: true,
-                allowedPageTypes: ['product_list'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LISTING],
                 ...parameters,
             };
         };
@@ -74,27 +77,27 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         cmsService.registerCmsElement(buildConfig('product_list_slot'));
         cmsService.registerCmsElement(
             buildConfig('product_detail_slot', {
-                allowedPageTypes: ['product_detail'],
+                allowedPageTypes: [CMS.PAGE_TYPES.PRODUCT_DETAIL],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('product_detail_slot2', {
-                allowedPageTypes: ['product_detail'],
+                allowedPageTypes: [CMS.PAGE_TYPES.PRODUCT_DETAIL],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('product_detail_slot3', {
-                allowedPageTypes: ['product_detail'],
+                allowedPageTypes: [CMS.PAGE_TYPES.PRODUCT_DETAIL],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('landing_slot', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('example_cms_element_type', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 disabledConfigInfoTextKey: 'lorem',
                 defaultConfig: {
                     text: 'lorem',
@@ -103,7 +106,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         );
         cmsService.registerCmsElement(
             buildConfig('with_locked', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 defaultConfig: {
                     text: 'lorem',
                 },
@@ -112,13 +115,13 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         );
         cmsService.registerCmsElement(
             buildConfig('without_default_config', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 locked: false,
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('with_config_and_unlocked', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 defaultConfig: {
                     text: 'lorem',
                 },
@@ -132,7 +135,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
 
         const store = Shopware.Store.get('cmsPage');
         store.resetCmsPageState();
-        store.currentPageType = 'product_list';
+        store.currentPageType = CMS.PAGE_TYPES.LISTING;
 
         const cmsElementFavorites = Shopware.Service('cmsElementFavorites');
         cmsElementFavorites.getFavoriteElementNames().forEach((favorite) => {
@@ -175,7 +178,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
     it.each(['buy-box', 'product-description-reviews'])(
         'should lock %s on product detail pages without changing the slot',
         async (type) => {
-            Shopware.Store.get('cmsPage').currentPage = { type: 'product_detail' };
+            Shopware.Store.get('cmsPage').currentPage = { type: CMS.PAGE_TYPES.PRODUCT_DETAIL };
 
             const wrapper = await createWrapper({
                 element: {
@@ -227,7 +230,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
 
     it('should collect grouped CMS elements, depending on favorites', async () => {
         const store = Shopware.Store.get('cmsPage');
-        store.currentPageType = 'product_detail';
+        store.currentPageType = CMS.PAGE_TYPES.PRODUCT_DETAIL;
 
         const wrapper = await createWrapper();
         wrapper.vm.cmsElementFavorites.update(true, 'product_detail_slot');
@@ -253,6 +256,90 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         );
         expect(actualNonFavorites.items).toHaveLength(1);
         expect(actualNonFavorites.items[0].name).toBe('product_detail_slot3');
+    });
+
+    /**
+     * The element selection sorted by technical name, so the shown labels were out of order.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16655
+     */
+    it('should list the selectable elements sorted by their label', async () => {
+        const cmsService = Shopware.Service('cmsService');
+        ['shop_slot_a:Zebra', 'shop_slot_b:Apple', 'shop_slot_c:Mango'].forEach((entry) => {
+            const [name, label] = entry.split(':');
+            cmsService.registerCmsElement({
+                name,
+                label,
+                component: 'foo-bar',
+                configComponent: 'foo-bar',
+                previewComponent: 'foo-bar',
+                allowedPageTypes: [CMS.PAGE_TYPES.SHOP],
+            });
+        });
+        Shopware.Store.get('cmsPage').currentPageType = CMS.PAGE_TYPES.SHOP;
+
+        const wrapper = await createWrapper(
+            {
+                element: {
+                    type: 'with_config_and_unlocked',
+                    locked: false,
+                },
+                active: true,
+            },
+            {
+                'sw-sidebar-collapse': {
+                    template: '<div><slot name="content"></slot></div>',
+                },
+            },
+        );
+
+        await wrapper.find('.sw-cms-slot__element-action').trigger('click');
+
+        const labels = wrapper.findAll('.element-selection__label').map((label) => label.text());
+        expect(labels).toEqual([
+            'Apple',
+            'Mango',
+            'Zebra',
+        ]);
+    });
+
+    it('should list selectable elements with the same label sorted by their technical name', async () => {
+        const cmsService = Shopware.Service('cmsService');
+        ['b', 'a'].forEach((suffix) => {
+            cmsService.registerCmsElement({
+                name: `shop_slot_same_${suffix}`,
+                label: 'Same label',
+                component: 'foo-bar',
+                configComponent: 'foo-bar',
+                previewComponent: `preview-same-${suffix}`,
+                allowedPageTypes: [CMS.PAGE_TYPES.SHOP],
+            });
+        });
+        Shopware.Store.get('cmsPage').currentPageType = CMS.PAGE_TYPES.SHOP;
+
+        const wrapper = await createWrapper(
+            {
+                element: {
+                    type: 'with_config_and_unlocked',
+                    locked: false,
+                },
+                active: true,
+            },
+            {
+                'sw-sidebar-collapse': {
+                    template: '<div><slot name="content"></slot></div>',
+                },
+                'preview-same-a': { template: '<div class="preview-same">a</div>' },
+                'preview-same-b': { template: '<div class="preview-same">b</div>' },
+            },
+        );
+
+        await wrapper.find('.sw-cms-slot__element-action').trigger('click');
+
+        expect(wrapper.findAll('.preview-same').map((preview) => preview.text())).toEqual([
+            'a',
+            'b',
+        ]);
     });
 
     it('should have modalVariant "large" if the element type is not "html"', async () => {
@@ -378,16 +465,23 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
     });
 
     it('should show an error state after 10s when element is not existing', async () => {
-        const wrapper = await createWrapper({
-            element: {
-                type: 'not-existing',
+        const wrapper = await createWrapper(
+            {
+                element: {
+                    type: 'not-existing',
+                },
             },
-        });
+            {
+                'sw-skeleton-bar': await wrapTestComponent('sw-skeleton-bar', { sync: true }),
+                'sw-skeleton-bar-deprecated': true,
+                'mt-skeleton-bar': true,
+            },
+        );
 
         // Element not found should not be visible
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(false);
         // Loading skeleton should be visible
-        expect(wrapper.find('sw-skeleton-bar-stub').exists()).toBe(true);
+        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(true);
 
         // Advance time by 10s
         jest.advanceTimersByTime(10000);
@@ -396,7 +490,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         // Element not found should be visible after 10 seconds
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(true);
         // Loading skeleton should not be visible after 10 seconds
-        expect(wrapper.find('sw-skeleton-bar-stub').exists()).toBe(false);
+        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(false);
     });
 
     const toggleElementSelectionModalDataProvider = [
@@ -474,6 +568,11 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         },
     );
 
+    /**
+     * Keyboard activation of CMS slot actions triggered the wrong handler and threw errors.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20858
+     */
     it.each([
         [
             'settings',
@@ -551,6 +650,11 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         expect(mockHandleUpdateContent).not.toHaveBeenCalled();
     });
 
+    /**
+     * Closing the CMS text settings in code mode skipped HTML validation for invalid code.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15290
+     */
     it('should not close the settings modal if handleUpdateContent returns false', async () => {
         const mockPreventClose = jest.fn(() => Promise.resolve(false));
         const wrapper = mount(await wrapTestComponent('sw-cms-slot', { sync: true }), {
@@ -589,6 +693,11 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         expect(wrapper.vm.showElementSettings).toBe(true);
     });
 
+    /**
+     * Reopening the CMS element config modal broke the text editor with errors.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15289
+     */
     it('should keep the settings modal mounted after first close and allow reopening', async () => {
         const wrapper = await createWrapper();
 

@@ -51,7 +51,8 @@
                         "message": "Role \"{name}\" deleted."
                     },
                     "deleteError": {
-                        "message": "The role \"{name}\" could not be deleted."
+                        "message": "The role \"{name}\" could not be deleted.",
+                        "FRAMEWORK__WEBHOOK_ACL_ROLE_USED_BY_WEBHOOK": "The webhook {webhookNames} uses it. | The webhooks {webhookNames} use it."
                     }
                 }
             },
@@ -151,6 +152,9 @@
                 "errorUsernameUsed": "This username is already in use.",
                 "labelUsername": "User name",
                 "labelPassword": "Password",
+                "credentialsOwnershipHelpText": "Only this user or an administrator can change the email address and password.",
+                "adminActiveHelpText": "Only administrators can activate or deactivate administrator accounts.",
+                "adminUsernameHelpText": "Only administrators can change an administrator's username.",
                 "labelProfilePicture": "Profile picture",
                 "labelUserInterface": "User interface",
                 "labelLanguage": "Language",
@@ -171,6 +175,8 @@
                 "contextMenuEdit": "Edit integration",
                 "textChangePassword": "Pressing the \"change\" button will immediately save the new password!",
                 "addAccessKey": "Create access key",
+                "accessKeyOwnershipHelpText": "Only this user or an administrator can create personal access keys.",
+                "accessKeySaveUserHelpText": "Save the user before creating personal access keys.",
                 "noAccessKeysTitle": "No access keys yet",
                 "noAccessKeysSubline": "Create access keys here",
                 "labelAccessKey": "Access key",

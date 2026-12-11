@@ -47,7 +47,7 @@ class UpdateSubscriberTest extends TestCase
         $themeLifecycleService->expects($this->once())->method('refreshThemes');
         $themeService->expects($this->atLeast(2))
             ->method('compileThemeById')
-            ->willReturnCallback(function ($themeId, $c) use (&$themes, $context) {
+            ->willReturnCallback(function ($themeId, $c) use (&$themes, $context): array {
                 $this->assertEquals($context, $c);
                 $compiledThemes = [];
                 if (isset($themes['otherTheme']) && $themes['otherTheme']['id'] === $themeId) {
@@ -71,7 +71,7 @@ class UpdateSubscriberTest extends TestCase
             });
 
         $updateSubscriber->updateFinished($event);
-        static::assertEmpty($themes, print_r($themes, true));
+        static::assertCount(0, $themes, print_r($themes, true));
     }
 
     public function testThemesAreNotCompiledWithStateSkipAssetBuilding(): void

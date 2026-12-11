@@ -69,6 +69,17 @@
                     :src="previewUrl"
                     :type="mimeType"
                 >
+                {% block sw_media_preview_v2_video_captions %}
+                <track
+                    v-for="track in captionTracks"
+                    :key="track.mediaId"
+                    kind="captions"
+                    :src="track.src"
+                    :srclang="track.language"
+                    :label="track.label"
+                    :default="track.default"
+                >
+                {% endblock %}
                 {{ $t('global.sw-media-preview-v2.fallbackVideoTagSupport') }}
             </video>
             <button

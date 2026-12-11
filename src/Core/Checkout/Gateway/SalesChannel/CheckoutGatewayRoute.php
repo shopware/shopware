@@ -41,7 +41,12 @@ class CheckoutGatewayRoute extends AbstractCheckoutGatewayRoute
         throw new DecorationPatternException(self::class);
     }
 
-    #[Route(path: '/store-api/checkout/gateway', name: 'store-api.checkout.gateway', methods: ['GET', 'POST'])]
+    #[Route(
+        path: '/store-api/checkout/gateway',
+        name: 'store-api.checkout.gateway',
+        defaults: [PlatformRequest::ATTRIBUTE_ALLOW_ORDER_RESTORATION => true],
+        methods: ['GET', 'POST']
+    )]
     public function load(Request $request, Cart $cart, SalesChannelContext $context): CheckoutGatewayRouteResponse
     {
         return $this->extensions->publish(
@@ -87,18 +92,24 @@ class CheckoutGatewayRoute extends AbstractCheckoutGatewayRoute
             );
         }
 
+        $blockedShippingMethods = [];
+        $blockedDeliveries = [];
+
         foreach ($cart->getDeliveries() as $delivery) {
             $shippingMethod = $delivery->getShippingMethod();
 
-            if (!\in_array($shippingMethod->getId(), $response->getAvailableShippingMethods()->getIds(), true)) {
-                $response->getCartErrors()->add(
-                    new ShippingMethodBlockedError(
-                        id: $shippingMethod->getId(),
-                        name: (string) $shippingMethod->getTranslation('name'),
-                        reason: 'not allowed',
-                    )
-                );
+            if (\in_array($shippingMethod->getId(), $response->getAvailableShippingMethods()->getIds(), true)) {
+                continue;
             }
+
+            $blockedShippingMethods[$shippingMethod->getId()] = $shippingMethod;
+            $blockedDeliveries[$shippingMethod->getId()][] = $delivery;
+        }
+
+        foreach ($blockedShippingMethods as $shippingMethodId => $shippingMethod) {
+            $response->getCartErrors()->add(
+                ShippingMethodBlockedError::forDeliveries($shippingMethod, 'not allowed', $blockedDeliveries[$shippingMethodId])
+            );
         }
     }
 }

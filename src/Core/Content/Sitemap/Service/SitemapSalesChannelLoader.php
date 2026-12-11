@@ -35,7 +35,7 @@ class SitemapSalesChannelLoader
     }
 
     /**
-     * Sitemaps are generated for storefront sales channels and for headless (API type) sales channels
+     * Sitemaps are generated for active storefront sales channels and for active headless (API type) sales channels
      * with a domain flagged as external storefront.
      */
     public function loadSalesChannels(Context $context, ?string $salesChannelId = null): SalesChannelCollection
@@ -52,6 +52,8 @@ class SitemapSalesChannelLoader
                 new EqualsFilter('domains.isExternalStorefront', true),
             ]),
         ]));
+
+        $criteria->addFilter(new EqualsFilter('active', true));
 
         $this->eventDispatcher->dispatch(new SitemapSalesChannelCriteriaEvent($criteria, $context));
 
@@ -71,9 +73,9 @@ class SitemapSalesChannelLoader
         }
 
         if ($salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_API) {
-            $domains = $domains->filter(static fn (SalesChannelDomainEntity $domain) => $domain->getIsExternalStorefront());
+            $domains = $domains->filter(static fn (SalesChannelDomainEntity $domain): bool => $domain->getIsExternalStorefront());
         }
 
-        return array_values(array_unique($domains->map(static fn (SalesChannelDomainEntity $domain) => $domain->getLanguageId())));
+        return array_values(array_unique($domains->map(static fn (SalesChannelDomainEntity $domain): string => $domain->getLanguageId())));
     }
 }

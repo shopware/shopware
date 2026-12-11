@@ -107,7 +107,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
         if ($event->getFromPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED) {
             $this->stockStorage->alter(
                 array_map(
-                    fn (array $item) => $this->changeset($item['id'], $item['product_id'], 0, (int) $item['quantity']),
+                    fn (array $item): StockAlteration => $this->changeset($item['id'], $item['product_id'], 0, (int) $item['quantity']),
                     $this->fetchOrderLineItemsForOrder($event->getEntityId())
                 ),
                 $event->getContext()
@@ -119,7 +119,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
         if ($event->getToPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED) {
             $this->stockStorage->alter(
                 array_map(
-                    fn (array $item) => $this->changeset($item['id'], $item['product_id'], (int) $item['quantity'], 0),
+                    fn (array $item): StockAlteration => $this->changeset($item['id'], $item['product_id'], (int) $item['quantity'], 0),
                     $this->fetchOrderLineItemsForOrder($event->getEntityId())
                 ),
                 $event->getContext()
@@ -193,6 +193,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
             WHERE order_line_item.id IN (:ids)
                 AND order_line_item.version_id = :version
                 AND type = :type
+                AND referenced_id IS NOT NULL
                 AND state_machine_state.technical_name != :cancelled_state
         SQL;
 
@@ -218,6 +219,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
             SELECT id, referenced_id as product_id, quantity
             FROM order_line_item
             WHERE type = :type
+                AND referenced_id IS NOT NULL
                 AND order_id = :id
                 AND version_id = :version
         SQL;

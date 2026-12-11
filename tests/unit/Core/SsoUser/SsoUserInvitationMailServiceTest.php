@@ -5,9 +5,7 @@ namespace Shopware\Tests\Unit\Core\SsoUser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Mail\Service\AbstractMailService;
-use Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeCollection;
 use Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeDefinition;
-use Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeEntity;
 use Shopware\Core\Content\MailTemplate\MailTemplateCollection;
 use Shopware\Core\Content\MailTemplate\MailTemplateDefinition;
 use Shopware\Core\Content\MailTemplate\MailTemplateEntity;
@@ -38,7 +36,7 @@ class SsoUserInvitationMailServiceTest extends TestCase
         $abstractMailService = $this->createMock(AbstractMailService::class);
         $abstractMailService->expects($this->once())
             ->method('send')
-            ->with(static::callback(static function (array $data) {
+            ->with(static::callback(static function (array $data): bool {
                 self::assertNull($data['senderEmail']);
                 self::assertSame('ShopName', $data['senderName']);
 
@@ -56,11 +54,8 @@ class SsoUserInvitationMailServiceTest extends TestCase
             new MailTemplateCollection([$mailTemplateEntity]),
         ], new MailTemplateDefinition());
 
-        $mailTemplateTypeEntity = new MailTemplateTypeEntity();
-        $mailTemplateTypeEntity->setUniqueIdentifier(Uuid::randomHex());
-        $mailTemplateTypeEntity->setId(Uuid::randomHex());
         $mailTemplateTypeRepository = new StaticEntityRepository([
-            new MailTemplateTypeCollection([$mailTemplateTypeEntity]),
+            [Uuid::randomHex()],
         ], new MailTemplateTypeDefinition());
 
         $userEntity = new UserEntity();

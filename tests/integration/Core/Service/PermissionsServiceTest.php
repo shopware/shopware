@@ -55,7 +55,7 @@ class PermissionsServiceTest extends TestCase
         $this->permissionsService->grant($revision, $this->context);
 
         $storedRevision = $this->systemConfigService->getString('core.services.permissionsConsent');
-        static::assertNotEmpty($storedRevision);
+        static::assertNotSame('', $storedRevision);
 
         // Verify the stored data contains the expected revision
         $decodedData = json_decode($storedRevision, true);
@@ -66,11 +66,11 @@ class PermissionsServiceTest extends TestCase
         static::assertSame($revision, $storedDate->format('Y-m-d'));
 
         $calledListeners = $this->eventDispatcher->getCalledListeners();
-        $permissionsGrantedEvents = array_filter($calledListeners, function ($listener) {
+        $permissionsGrantedEvents = array_filter($calledListeners, function (array $listener): bool {
             return $listener['event'] === PermissionsGrantedEvent::class;
         });
 
-        static::assertNotEmpty($permissionsGrantedEvents, 'PermissionsGrantedEvent should have been dispatched');
+        static::assertNotCount(0, $permissionsGrantedEvents, 'PermissionsGrantedEvent should have been dispatched');
 
         if ($profilerNeedsToBeDisabledAgain) {
             self::getContainer()->get('profiler')->disable();
@@ -89,7 +89,7 @@ class PermissionsServiceTest extends TestCase
 
         // Verify permissions were granted
         $storedRevision = $this->systemConfigService->getString('core.services.permissionsConsent');
-        static::assertNotEmpty($storedRevision);
+        static::assertNotSame('', $storedRevision);
 
         $this->permissionsService->revoke($this->context);
 
@@ -97,11 +97,11 @@ class PermissionsServiceTest extends TestCase
         static::assertSame('', $storedRevision);
 
         $calledListeners = $this->eventDispatcher->getCalledListeners();
-        $permissionsRevokedEvents = array_filter($calledListeners, static function ($listener) {
+        $permissionsRevokedEvents = array_filter($calledListeners, static function (array $listener): bool {
             return $listener['event'] === PermissionsRevokedEvent::class;
         });
 
-        static::assertNotEmpty($permissionsRevokedEvents, 'PermissionsRevokedEvent should have been dispatched');
+        static::assertNotCount(0, $permissionsRevokedEvents, 'PermissionsRevokedEvent should have been dispatched');
 
         if ($profilerNeedsToBeDisabledAgain) {
             self::getContainer()->get('profiler')->disable();

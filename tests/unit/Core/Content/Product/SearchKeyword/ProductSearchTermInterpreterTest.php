@@ -37,7 +37,7 @@ class ProductSearchTermInterpreterTest extends TestCase
 
         $pattern = $interpreter->interpret($term, Context::createDefaultContext());
 
-        static::assertEmpty($pattern->getTerms());
+        static::assertCount(0, $pattern->getTerms());
     }
 
     public function testReturnsEmptyPatternIfTokensToShort(): void
@@ -55,7 +55,7 @@ class ProductSearchTermInterpreterTest extends TestCase
 
         $pattern = $interpreter->interpret($term, Context::createDefaultContext());
 
-        static::assertEmpty($pattern->getTerms());
+        static::assertCount(0, $pattern->getTerms());
     }
 
     public function testTokenEncodingsStayIntact(): void
@@ -64,7 +64,7 @@ class ProductSearchTermInterpreterTest extends TestCase
         $keywordLoader = static::createMock(KeywordLoader::class);
 
         $keywordLoader->expects($this->once())->method('fetch')
-            ->with(static::callback(static function ($tokenSlops) use ($term) {
+            ->with(static::callback(static function ($tokenSlops) use ($term): bool {
                 $tokens = [
                     ...$tokenSlops[$term]['reversed'],
                     ...$tokenSlops[$term]['normal'],
@@ -100,7 +100,7 @@ class ProductSearchTermInterpreterTest extends TestCase
         $term = 'Aerodynamic Aluminum Chambermaid Placemats';
         $keywordLoader = static::createMock(KeywordLoader::class);
         $keywordLoader->expects($this->once())->method('fetch')
-            ->willReturnCallback(static function ($tokenSlops) {
+            ->willReturnCallback(static function ($tokenSlops): array {
                 return [
                     ['aerodynamic', '1', '0', '0', '0'],
                     ['alumimagic', '0', '1', '0', '0'],

@@ -12,6 +12,8 @@ use Shopware\Core\Checkout\Document\Service\DocumentFileRendererRegistry;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\DocumentV2\Provider\AbstractDocumentDataProvider;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument;
+use Shopware\Core\Checkout\DocumentV2\Template\Calculation\DeliveryNoteLineItems;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Defaults;
@@ -62,7 +64,7 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
 
         $template = '@Framework/documents/delivery_note.html.twig';
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;
@@ -105,6 +107,8 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
                     if (!$forceDocumentCreation && $order->getDocuments()?->first()) {
                         continue;
                     }
+
+                    $requestedOrderDelivery = $this->getRequestedOrderDelivery($order, $operation);
 
                     $config = clone $this->documentConfigLoader->load(self::TYPE, $order->getSalesChannelId(), $context);
 
@@ -155,7 +159,16 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
                         $config->jsonSerialize(),
                     );
 
-                    $doc->setParameters(['orderDelivery' => $deliveries]);
+                    $parameters = ['orderDelivery' => $deliveries];
+
+                    if ($requestedOrderDelivery !== null) {
+                        $parameters = [
+                            'orderDelivery' => $requestedOrderDelivery,
+                            'deliveryLineItemQuantities' => DeliveryNoteLineItems::quantities($order, $requestedOrderDelivery),
+                        ];
+                    }
+
+                    $doc->setParameters($parameters);
                     $doc->setTemplate($template);
                     $doc->setOrder($order);
                     $doc->setContext($context);
@@ -175,6 +188,22 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
     public function getDecorated(): AbstractDocumentRenderer
     {
         throw new DecorationPatternException(self::class);
+    }
+
+    private function getRequestedOrderDelivery(OrderEntity $order, DocumentGenerateOperation $operation): ?OrderDeliveryEntity
+    {
+        $orderDeliveryId = $operation->getConfig()['custom']['orderDeliveryId'] ?? null;
+
+        if ($orderDeliveryId === null) {
+            return null;
+        }
+
+        if (!\is_string($orderDeliveryId)) {
+            throw DocumentException::invalidRequestParameter('custom.orderDeliveryId');
+        }
+
+        return $order->getDeliveries()?->get($orderDeliveryId)
+            ?? throw DocumentException::orderDeliveryNotFound($orderDeliveryId, $order->getId());
     }
 
     private function getNumber(Context $context, OrderEntity $order, DocumentGenerateOperation $operation): string

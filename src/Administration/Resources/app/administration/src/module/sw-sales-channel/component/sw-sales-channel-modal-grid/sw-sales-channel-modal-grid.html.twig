@@ -48,11 +48,14 @@
                     @keydown.enter="onOpenDetail(item.id)"
                 >
                     <span>{{ item.translated.name }}</span>
-                    <mt-promo-badge
-                        v-if="isAgenticCommerceSalesChannelType(item.id)"
-                        variant="new"
-                        size="s"
-                    />
+                    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
+                    <template v-if="!feature.isActive('v6.8.0.0')">
+                        <mt-promo-badge
+                            v-if="deprecatedIsAgenticCommerceSalesChannelType(item.id)"
+                            variant="new"
+                            size="s"
+                        />
+                    </template>
                 </h3>
                 <div
                     class="sw-sales-channel-modal-grid__item-description"

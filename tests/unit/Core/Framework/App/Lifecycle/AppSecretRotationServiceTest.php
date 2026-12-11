@@ -10,12 +10,13 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\Lifecycle\AppSecretRotationService;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
 use Shopware\Core\Framework\App\Message\RotateAppSecretMessage;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -55,7 +56,12 @@ class AppSecretRotationServiceTest extends TestCase
 
     private ManifestFactory&MockObject $manifestFactory;
 
-    private DeletedAppsGateway&Stub $deletedAppsGateway;
+    private AppSecretStore&Stub $appSecretStore;
+
+    /**
+     * @var list<string>
+     */
+    private array $unconfirmedSecrets = [];
 
     private MockClock $clock;
 
@@ -67,7 +73,8 @@ class AppSecretRotationServiceTest extends TestCase
         $this->messageBus = static::createStub(MessageBusInterface::class);
         $this->logger = static::createStub(LoggerInterface::class);
         $this->manifestFactory = $this->createMock(ManifestFactory::class);
-        $this->deletedAppsGateway = static::createStub(DeletedAppsGateway::class);
+        $this->appSecretStore = static::createStub(AppSecretStore::class);
+        $this->appSecretStore->method('find')->willReturnCallback($this->storedSecrets(...));
         // A fixed clock so the soft-delete timestamp written for a retired integration is deterministic.
         $this->clock = new MockClock('2025-06-13 12:00:00');
         $this->service = $this->createService();
@@ -81,7 +88,7 @@ class AppSecretRotationServiceTest extends TestCase
         $app->setName('TestApp');
         // A pending unconfirmed secret does not block scheduling: the handler's rotateNow reconciles it
         // instead of rotating over it, so the rotation is queued like for any other app.
-        $app->setUnconfirmedAppSecrets(['left-over-pending']);
+        $this->unconfirmedSecrets = ['left-over-pending'];
 
         $this->appRepository->expects($this->never())
             ->method('search');
@@ -102,7 +109,7 @@ class AppSecretRotationServiceTest extends TestCase
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(function (RotateAppSecretMessage $message) use ($appId) {
+            ->with(static::callback(function (RotateAppSecretMessage $message) use ($appId): bool {
                 return $message->getAppId() === $appId
                     && $message->getTrigger() === AppSecretRotationService::TRIGGER_API;
             }))
@@ -138,7 +145,7 @@ class AppSecretRotationServiceTest extends TestCase
 
         $app = $this->createAppOnIntegration($appId, $oldIntegrationId);
         $app->setAppSecret('committed-secret');
-        $this->setupAppLookup($appId, $app);
+        $this->setupAppLookup($app);
 
         $manifest = static::createStub(Manifest::class);
         $this->manifestFactory->expects($this->once())
@@ -192,7 +199,7 @@ class AppSecretRotationServiceTest extends TestCase
         $context = Context::createDefaultContext();
         $app = $this->createAppOnIntegration($appId, Uuid::randomHex());
         $app->setAppSecret('committed-secret');
-        $this->setupAppLookup($appId, $app);
+        $this->setupAppLookup($app);
 
         $manifest = static::createStub(Manifest::class);
         $this->manifestFactory->expects($this->once())
@@ -235,8 +242,8 @@ class AppSecretRotationServiceTest extends TestCase
 
         $app = $this->createAppOnIntegration($appId, Uuid::randomHex());
         // a previous rotation left an unresolved pending secret
-        $app->setUnconfirmedAppSecrets(['left-over-pending']);
-        $this->setupAppLookup($appId, $app);
+        $this->unconfirmedSecrets = ['left-over-pending'];
+        $this->setupAppLookup($app);
 
         $this->setupResolvableManifest();
 
@@ -264,7 +271,7 @@ class AppSecretRotationServiceTest extends TestCase
 
         $app = $this->createAppOnIntegration($appId, Uuid::randomHex());
         $app->setAppSecret('committed-secret');
-        $this->setupAppLookup($appId, $app);
+        $this->setupAppLookup($app);
 
         $this->setupResolvableManifest();
 
@@ -292,17 +299,17 @@ class AppSecretRotationServiceTest extends TestCase
         $context = Context::createDefaultContext();
 
         $app = $this->createAppOnIntegration($appId, Uuid::randomHex());
-        $app->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
         $app->setAppSecret('committed-secret');
-        $this->setupAppLookup($appId, $app);
+        $this->setupAppLookup($app);
 
         $this->setupResolvableManifest();
 
         // The registration stores the minted secret before it sends the confirm, so a grown unconfirmed list is
         // what marks the confirm as having gone out.
         $this->registrationService->method('reRegisterWithAppHeldSecret')
-            ->willReturnCallback(function () use ($app): void {
-                $app->setUnconfirmedAppSecrets(['minted-before-the-confirm', 'pending-secret']);
+            ->willReturnCallback(function (): void {
+                $this->unconfirmedSecrets = ['minted-before-the-confirm', 'pending-secret'];
 
                 throw new \RuntimeException('confirm timed out');
             });
@@ -328,8 +335,8 @@ class AppSecretRotationServiceTest extends TestCase
         $secretAppStillTrusts = 'the-secret-the-app-still-trusts';
 
         $app = $this->createAppOnIntegration($appId, Uuid::randomHex());
-        $app->setUnconfirmedAppSecrets(['minted-by-the-prior-recovery', $secretAppStillTrusts]);
-        $this->setupAppLookup($appId, $app);
+        $this->unconfirmedSecrets = ['minted-by-the-prior-recovery', $secretAppStillTrusts];
+        $this->setupAppLookup($app);
 
         $this->setupResolvableManifest();
 
@@ -356,9 +363,9 @@ class AppSecretRotationServiceTest extends TestCase
         $unconfirmed = ['pending-secret'];
 
         $app = $this->createAppOnIntegration($appId, $oldIntegrationId);
-        $app->setUnconfirmedAppSecrets($unconfirmed);
+        $this->unconfirmedSecrets = $unconfirmed;
         $app->setAppSecret('committed-secret');
-        $this->setupAppLookup($appId, $app);
+        $this->setupAppLookup($app);
 
         $this->setupResolvableManifest();
 
@@ -406,7 +413,7 @@ class AppSecretRotationServiceTest extends TestCase
             $logger ?? $this->logger,
             $this->manifestFactory,
             $this->clock,
-            $this->deletedAppsGateway,
+            $this->appSecretStore,
         );
     }
 
@@ -430,9 +437,9 @@ class AppSecretRotationServiceTest extends TestCase
     }
 
     /**
-     * Wires the app repository so that loading $appId yields $app (or, with null, resolves to "not found").
+     * Wires the app repository so that loading the app yields $app (or, with null, resolves to "not found").
      */
-    private function setupAppLookup(string $appId, ?AppEntity $app): void
+    private function setupAppLookup(?AppEntity $app): void
     {
         $searchResult = static::createStub(EntitySearchResult::class);
         $searchResult->method('getEntities')->willReturn(new AppCollection($app ? [$app] : []));
@@ -449,5 +456,15 @@ class AppSecretRotationServiceTest extends TestCase
         $manifest = static::createStub(Manifest::class);
 
         $this->manifestFactory->expects($this->once())->method('createFromApp')->willReturn($manifest);
+    }
+
+    /**
+     * @return list<AppSecret>
+     */
+    private function storedSecrets(string $type, string $appName): array
+    {
+        $secrets = $type === AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED ? $this->unconfirmedSecrets : [];
+
+        return array_map(static fn (string $secret): AppSecret => new AppSecret($appName, $secret), $secrets);
     }
 }

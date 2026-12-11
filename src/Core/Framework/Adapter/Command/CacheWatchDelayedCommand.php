@@ -119,11 +119,7 @@ class CacheWatchDelayedCommand extends Command implements SignalableCommandInter
     }
 
     /**
-     * The watch loop only returns once a signal flips $shouldStop, so it cannot be reached in-process.
-     *
-     * @codeCoverageIgnore
-     *
-     * @see \Shopware\Tests\Integration\Core\Framework\Adapter\Command\CacheWatchDelayedCommandTest
+     * The watch loop only returns once a signal flips $shouldStop.
      *
      * @param callable(): array<string> $poll
      */
@@ -151,7 +147,7 @@ class CacheWatchDelayedCommand extends Command implements SignalableCommandInter
     private function render(Table $table, array $rows): void
     {
         $table->setHeaders(['Tags at: ' . date('Y-m-d H:i:s')]);
-        $table->setRows(array_map(static fn ($tag) => [$tag], $rows));
+        $table->setRows(array_map(static fn (string $tag): array => [$tag], $rows));
         $table->render();
     }
 }

@@ -447,7 +447,7 @@ class ProductStreamUpdaterTest extends TestCase
         static::assertCount(3, $activeProducts);
         static::assertCount(
             3,
-            $activeProducts->filter(static function (ProductEntity $product) use ($activeStreamId) {
+            $activeProducts->filter(static function (ProductEntity $product) use ($activeStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $activeStreamId)
@@ -460,7 +460,7 @@ class ProductStreamUpdaterTest extends TestCase
         // Check and ensure the opposite product_stream (inactive) weren't added
         static::assertCount(
             0,
-            $activeProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId) {
+            $activeProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $inActiveStreamId)
@@ -482,7 +482,7 @@ class ProductStreamUpdaterTest extends TestCase
         static::assertCount(1, $inActiveProducts);
         static::assertCount(
             1,
-            $inActiveProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId) {
+            $inActiveProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $inActiveStreamId)
@@ -495,7 +495,7 @@ class ProductStreamUpdaterTest extends TestCase
         // Check and ensure the opposite product_stream (active) weren't added
         static::assertCount(
             0,
-            $inActiveProducts->filter(static function (ProductEntity $product) use ($activeStreamId) {
+            $inActiveProducts->filter(static function (ProductEntity $product) use ($activeStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $activeStreamId)
@@ -528,6 +528,42 @@ class ProductStreamUpdaterTest extends TestCase
         $this->productStreamUpdater->updateProducts([$productId], Context::createDefaultContext());
 
         $this->assertProductIsInStream($productId, $streamId);
+    }
+
+    public function testUpdateProductsRemovesMappingOfStreamThatIsNoLongerEvaluated(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+
+        // a stream that was valid when the mapping was written, but has been invalidated since
+        $streamId = Uuid::randomBytes();
+        $connection->insert('product_stream', [
+            'id' => $streamId,
+            'invalid' => 1,
+            'api_filter' => json_encode([[
+                'type' => 'equals',
+                'field' => 'product.active',
+                'value' => '1',
+            ]], \JSON_THROW_ON_ERROR),
+            'created_at' => '2000-01-01 00:00:00.000',
+        ]);
+
+        $connection->insert('product_stream_mapping', [
+            'product_id' => Uuid::fromHexToBytes($productId),
+            'product_version_id' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+            'product_stream_id' => $streamId,
+        ]);
+
+        $this->productStreamUpdater->updateProducts([$productId], Context::createDefaultContext());
+
+        $remaining = $connection->fetchOne(
+            'SELECT COUNT(*) FROM product_stream_mapping WHERE product_id = :productId AND product_stream_id = :streamId',
+            ['productId' => Uuid::fromHexToBytes($productId), 'streamId' => $streamId]
+        );
+
+        static::assertSame(0, (int) $remaining);
     }
 
     public function testHandleSkipsProductsDeletedAfterTheStreamSearch(): void
@@ -586,12 +622,33 @@ class ProductStreamUpdaterTest extends TestCase
         $productRepository = StaticEntityRepository::of(ProductCollection::class, [], new ProductDefinition());
 
         // one search runs per stream and language context, so the stale match has to stay available
-        $search = static function () use ($matches, &$search, $productRepository): array {
-            $productRepository->searches[] = $search;
+        $search = new class($matches, $productRepository) {
+            /**
+             * @param list<string> $matches
+             * @param StaticEntityRepository<ProductCollection> $repository
+             */
+            public function __construct(
+                private readonly array $matches,
+                private readonly StaticEntityRepository $repository,
+            ) {
+            }
 
-            return $matches;
+            /**
+             * @return array<string, array{primaryKey: string, data: array{autoIncrement: float}}>
+             */
+            public function __invoke(): array
+            {
+                $this->repository->addSearch($this);
+
+                $result = [];
+                foreach ($this->matches as $index => $id) {
+                    $result[$id] = ['primaryKey' => $id, 'data' => ['autoIncrement' => (float) ($index + 1)]];
+                }
+
+                return $result;
+            }
         };
-        $productRepository->searches[] = $search;
+        $productRepository->addSearch($search);
 
         $language = new LanguageEntity();
         $language->setId(Defaults::LANGUAGE_SYSTEM);

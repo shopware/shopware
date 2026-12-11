@@ -19,6 +19,9 @@ use Shopware\Core\Framework\Rule\RuleConfig;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
 use Shopware\Tests\Unit\Core\Checkout\Customer\Rule\TestRuleScope;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -44,7 +47,10 @@ class LineItemDimensionVolumeRuleTest extends TestCase
     {
         $ruleConstraints = $this->rule->getConstraints();
 
-        static::assertArrayHasKey('amount', $ruleConstraints, 'Rule Constraint amount is not defined');
+        static::assertEquals([
+            new NotBlank(),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
+        ], $ruleConstraints['amount']);
         static::assertArrayHasKey('operator', $ruleConstraints, 'Rule Constraint operator is not defined');
     }
 
@@ -96,7 +102,7 @@ class LineItemDimensionVolumeRuleTest extends TestCase
         yield 'match / operator greater than equals / higher volume' => [Rule::OPERATOR_GTE, 100, 200, true];
         // OPERATOR_LT
         yield 'match / operator lower than / lower volume' => [Rule::OPERATOR_LT, 100, 50, true];
-        yield 'no match / operator lower  than / same volume' => [Rule::OPERATOR_LT, 100, 100, false];
+        yield 'no match / operator lower than / same volume' => [Rule::OPERATOR_LT, 100, 100, false];
         yield 'no match / operator lower than / higher volume' => [Rule::OPERATOR_LT, 100, 200, false];
         // OPERATOR_LTE
         yield 'match / operator lower than equals / lower volume' => [Rule::OPERATOR_LTE, 100, 50, true];
@@ -315,7 +321,7 @@ class LineItemDimensionVolumeRuleTest extends TestCase
             'lineItemVolume2' => 120,
             'expected' => true,
         ];
-        yield 'no match / operator lower  than / same volume' => [
+        yield 'no match / operator lower than / same volume' => [
             'operator' => Rule::OPERATOR_LT,
             'volume' => 100,
             'lineItemVolume1' => 100,

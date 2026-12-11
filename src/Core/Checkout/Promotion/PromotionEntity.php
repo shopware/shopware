@@ -15,6 +15,8 @@ use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\Framework\Rule\Container\OrRule;
@@ -30,7 +32,7 @@ class PromotionEntity extends Entity
 
     protected ?string $name = null;
 
-    protected bool $active;
+    protected bool $active = false;
 
     protected ?\DateTimeInterface $validFrom = null;
 
@@ -40,9 +42,9 @@ class PromotionEntity extends Entity
 
     protected ?int $maxRedemptionsPerCustomer = null;
 
-    protected int $priority;
+    protected int $priority = 1;
 
-    protected bool $exclusive;
+    protected bool $exclusive = false;
 
     protected bool $useCodes = false;
 
@@ -56,7 +58,7 @@ class PromotionEntity extends Entity
 
     protected bool $preventCombination = false;
 
-    protected bool $useIndividualCodes;
+    protected bool $useIndividualCodes = false;
 
     protected ?string $individualCodePattern = null;
 
@@ -82,17 +84,19 @@ class PromotionEntity extends Entity
 
     protected ?PromotionTranslationCollection $translations = null;
 
-    protected int $orderCount;
+    protected int $orderCount = 0;
 
     /**
+     * @deprecated tag:v6.8.0 - Will be removed
+     *
      * @var array<string, int>|null
      */
     protected ?array $ordersPerCustomerCount = null;
 
     /**
-     * @var string[]
+     * @var list<string>|null
      */
-    protected array $exclusionIds = [];
+    protected ?array $exclusionIds = [];
 
     public function getName(): ?string
     {
@@ -372,18 +376,32 @@ class PromotionEntity extends Entity
     }
 
     /**
+     * @deprecated tag:v6.8.0 - Will be removed, count the orders of the customer that carry the promotion instead
+     *
      * @return array<string, int>|null
      */
     public function getOrdersPerCustomerCount(): ?array
     {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
+        );
+
         return $this->ordersPerCustomerCount;
     }
 
     /**
+     * @deprecated tag:v6.8.0 - Will be removed
+     *
      * @param array<string, int> $ordersPerCustomerCount
      */
     public function setOrdersPerCustomerCount(array $ordersPerCustomerCount): void
     {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
+        );
+
         $this->ordersPerCustomerCount = $ordersPerCustomerCount;
     }
 
@@ -453,16 +471,17 @@ class PromotionEntity extends Entity
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
     public function getExclusionIds(): array
     {
-        return $this->exclusionIds;
+        return $this->exclusionIds ?? [];
     }
 
     /**
-     * @param array<string> $exclusionIds
+     * @param list<string> $exclusionIds
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'exclusionIds', newType: '?array')]
     public function setExclusionIds(array $exclusionIds): void
     {
         $this->exclusionIds = $exclusionIds;
@@ -586,14 +605,22 @@ class PromotionEntity extends Entity
             || $this->getOrderCount() < $this->getMaxRedemptionsGlobal();
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, count the orders of the customer that carry the promotion instead
+     */
     public function isOrderCountPerCustomerCountValid(string $customerId): bool
     {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
+        );
+
         $customerId = mb_strtolower($customerId);
 
         return $this->getMaxRedemptionsPerCustomer() === null
             || $this->getMaxRedemptionsPerCustomer() <= 0
-            || $this->getOrdersPerCustomerCount() === null
-            || !\array_key_exists($customerId, $this->getOrdersPerCustomerCount())
-            || $this->getOrdersPerCustomerCount()[$customerId] < $this->getMaxRedemptionsPerCustomer();
+            || $this->ordersPerCustomerCount === null
+            || !\array_key_exists($customerId, $this->ordersPerCustomerCount)
+            || $this->ordersPerCustomerCount[$customerId] < $this->getMaxRedemptionsPerCustomer();
     }
 }

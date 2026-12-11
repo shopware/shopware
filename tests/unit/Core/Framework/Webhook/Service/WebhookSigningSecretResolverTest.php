@@ -6,7 +6,8 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
@@ -50,26 +51,37 @@ class WebhookSigningSecretResolverTest extends TestCase
         );
     }
 
-    public function testNonAppWebhookKeepsItsCarriedSecretWithoutAnyLookup(): void
+    public function testNonAppWebhookIsSignedWithItsOwnSecret(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchOne');
-        $resolver = new WebhookSigningSecretResolver($connection, new DeletedAppsGateway($connection));
+        $resolver = $this->resolver(appSecret: false, deletedSecret: false, webhookSecret: 'webhook-secret');
 
         static::assertSame(
-            'carried-secret',
-            $resolver->resolve($this->message(appId: null, carried: 'carried-secret', appName: null))
+            'webhook-secret',
+            $resolver->resolve($this->message(appId: null, carried: null, appName: null))
         );
     }
 
-    private function resolver(string|false $appSecret, string|false $deletedSecret): WebhookSigningSecretResolver
+    public function testNonAppWebhookWithoutASecretIsNotSigned(): void
+    {
+        $resolver = $this->resolver(appSecret: false, deletedSecret: false, webhookSecret: null);
+
+        static::assertNull($resolver->resolve($this->message(appId: null, carried: null, appName: null)));
+    }
+
+    private function resolver(string|false $appSecret, string|false $deletedSecret, ?string $webhookSecret = null): WebhookSigningSecretResolver
     {
         $connection = static::createStub(Connection::class);
         $connection->method('fetchOne')->willReturnCallback(
-            static fn (string $sql): string|false => str_contains($sql, 'deleted_apps') ? $deletedSecret : $appSecret
+            static fn (string $sql): string|false|null => match (true) {
+                str_contains($sql, '`webhook`') => $webhookSecret,
+                default => $appSecret,
+            }
         );
 
-        return new WebhookSigningSecretResolver($connection, new DeletedAppsGateway($connection));
+        $appSecretStore = static::createStub(AppSecretStore::class);
+        $appSecretStore->method('find')->willReturn($deletedSecret === false ? [] : [new AppSecret('TestApp', $deletedSecret)]);
+
+        return new WebhookSigningSecretResolver($connection, $appSecretStore);
     }
 
     private function message(?string $appId, ?string $carried, ?string $appName): WebhookEventMessage

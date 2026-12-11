@@ -4,30 +4,32 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const expectedVisiblePageTypes = {
     page: {
-        name: 'page',
+        name: CMS.PAGE_TYPES.SHOP,
         icon: 'regular-lightbulb',
         title: 'sw-cms.detail.label.pageType.page',
         class: ['sw-cms-create-wizard__page-type-page'],
         hideInList: false,
     },
     landingpage: {
-        name: 'landingpage',
+        name: CMS.PAGE_TYPES.LANDING,
         icon: 'regular-dashboard',
         title: 'sw-cms.detail.label.pageType.landingpage',
         class: ['sw-cms-create-wizard__page-type-landingpage'],
         hideInList: false,
     },
     product_list: {
-        name: 'product_list',
+        name: CMS.PAGE_TYPES.LISTING,
         icon: 'regular-shopping-basket',
         title: 'sw-cms.detail.label.pageType.productList',
         class: ['sw-cms-create-wizard__page-type-product-list'],
         hideInList: false,
     },
     product_detail: {
-        name: 'product_detail',
+        name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         icon: 'regular-tag',
         title: 'sw-cms.detail.label.pageType.productDetail',
         class: ['sw-cms-create-wizard__page-type-product-detail'],
@@ -71,7 +73,7 @@ async function createWrapper(visiblePageTypes = Object.values(expectedVisiblePag
             },
             props: {
                 page: {
-                    type: 'landingpage',
+                    type: CMS.PAGE_TYPES.LANDING,
                     sections: [
                         {
                             id: 'section-1',
@@ -144,7 +146,7 @@ describe('module/sw-cms/component/sw-cms-create-wizard', () => {
     });
 
     const pageTypeDataProvider = [
-        ['page', false],
+        [CMS.PAGE_TYPES.SHOP, false],
         ['custom-entity-detail', true],
     ];
     it.each(pageTypeDataProvider)(
@@ -177,7 +179,7 @@ describe('module/sw-cms/component/sw-cms-create-wizard', () => {
         const wrapper = await createWrapper();
         await wrapper.setProps({
             page: {
-                type: 'landingpage',
+                type: CMS.PAGE_TYPES.LANDING,
                 sections: [],
             },
         });
@@ -189,7 +191,7 @@ describe('module/sw-cms/component/sw-cms-create-wizard', () => {
         const wrapper = await createWrapper();
         await wrapper.setProps({
             page: {
-                type: 'landingpage',
+                type: CMS.PAGE_TYPES.LANDING,
                 name: 'nice name',
                 sections: [],
             },

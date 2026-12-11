@@ -23,11 +23,13 @@ async function createWrapper(propsOverride = {}, repositoryFactoryOverride = {})
         save: jest.fn(() => Promise.resolve()),
         syncDeleted: jest.fn(() => Promise.resolve()),
         search: jest.fn(() => Promise.resolve([])),
+        searchIds: jest.fn(() => Promise.resolve({ total: 0, data: [] })),
         get: jest.fn(() => Promise.resolve({})),
     };
 
     repositoryFactoryCreateMock = {
         search: () => Promise.resolve([]),
+        searchIds: () => Promise.resolve({ total: 0, data: [] }),
         save: jest.fn(() => Promise.resolve([])).mockName('repositoryFactory save'),
         get: () => Promise.resolve({}),
         syncDeleted: () => Promise.resolve({}),
@@ -189,6 +191,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
 
         product.getEntityName = () => 'T-Shirt';
 
+        Shopware.Store.unregister('swProductDetail');
         Shopware.Store.register({
             id: 'swProductDetail',
             state() {
@@ -317,6 +320,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(deleteVariantsButton.exists()).toBeFalsy();
     });
 
+    /**
+     * Double clicking another variant row silently discarded the unsaved inline edit.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/5258
+     */
     it('should keep the current inline edit row when another variant is double clicked before saving', async () => {
         global.activeAclRoles = ['product.editor'];
 
@@ -522,37 +530,57 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(criteria.queries[2].score).toBe(5000);
     });
 
-    it('buildSearchQuery ignores empty terms from leading or repeated whitespace', async () => {
-        const criteria = new Criteria();
-        const wrapper = await createWrapper();
+    /**
+     * Whitespace in the search term produced empty contains filters and a 400 error.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16838
+     */
+    describe('whitespace in the search term', () => {
+        /**
+         * Leading or repeated whitespace produced empty contains filters and a 400 error.
+         * @regression
+         */
+        it('buildSearchQuery ignores empty terms from leading or repeated whitespace', async () => {
+            const criteria = new Criteria();
+            const wrapper = await createWrapper();
 
-        // Regression test for issue #16838: a leading space produced an empty
-        // term, which built a `contains` filter with an empty value and made the
-        // API reject the whole query with FRAMEWORK__INVALID_FILTER_QUERY.
-        wrapper.vm.term = ' red';
-        wrapper.vm.buildSearchQuery(criteria);
+            // Regression test for issue #16838: a leading space produced an empty
+            // term, which built a `contains` filter with an empty value and made the
+            // API reject the whole query with FRAMEWORK__INVALID_FILTER_QUERY.
+            wrapper.vm.term = ' red';
+            wrapper.vm.buildSearchQuery(criteria);
 
-        // Only the non-empty term "red" yields option queries (+1 productNumber query).
-        expect(criteria.queries).toHaveLength(3);
-        criteria.queries.forEach((query) => {
-            expect(query.query.value).not.toBe('');
+            // Only the non-empty term "red" yields option queries (+1 productNumber query).
+            expect(criteria.queries).toHaveLength(3);
+            criteria.queries.forEach((query) => {
+                expect(query.query.value).not.toBe('');
+            });
+            expect(criteria.queries[0].query.value).toBe('red');
+            expect(criteria.queries[1].query.value).toBe('red');
+            // The productNumber query uses the trimmed term, not the raw " red".
+            expect(criteria.queries[2].query.value).toBe('red');
         });
-        expect(criteria.queries[0].query.value).toBe('red');
-        expect(criteria.queries[1].query.value).toBe('red');
-        // The productNumber query uses the trimmed term, not the raw " red".
-        expect(criteria.queries[2].query.value).toBe('red');
+
+        /**
+         * A whitespace-only search term produced an empty contains filter and a 400 error.
+         * @regression
+         */
+        it('buildSearchQuery returns an unmodified criteria for a whitespace-only term', async () => {
+            const criteria = new Criteria();
+            const wrapper = await createWrapper();
+
+            wrapper.vm.term = '   ';
+            wrapper.vm.buildSearchQuery(criteria);
+
+            expect(criteria.queries).toHaveLength(0);
+        });
     });
 
-    it('buildSearchQuery returns an unmodified criteria for a whitespace-only term', async () => {
-        const criteria = new Criteria();
-        const wrapper = await createWrapper();
-
-        wrapper.vm.term = '   ';
-        wrapper.vm.buildSearchQuery(criteria);
-
-        expect(criteria.queries).toHaveLength(0);
-    });
-
+    /**
+     * Deleting variants left a stale variant listing config, hiding products in listings.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4543
+     */
     it('should update variant listing config of product when deleting variant', async () => {
         global.activeAclRoles = ['product.deleter'];
 
@@ -585,6 +613,74 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         await flushPromises();
 
         expect(wrapper.vm.productRepository.save).toHaveBeenCalledTimes(1);
+    });
+
+    describe('storefront presentation when deleting variants', () => {
+        async function createProductWrapper(variantListingConfig) {
+            global.activeAclRoles = ['product.deleter'];
+            const wrapper = await createWrapper({
+                productEntity: { id: '72bfaf5d90214ce592715a9649d8760a', variantListingConfig },
+            });
+            await flushPromises();
+
+            return wrapper;
+        }
+
+        async function confirmDeletion(wrapper) {
+            await wrapper
+                .find('.sw-product-variants-overview__delete-modal')
+                .findAll('button')
+                .find((button) => button.text().trim() === 'global.default.delete')
+                .trigger('click');
+            await flushPromises();
+
+            expect(repositoryFactoryCreateMock.save).toHaveBeenCalledTimes(1);
+
+            return repositoryFactoryCreateMock.save.mock.calls[0][0].variantListingConfig;
+        }
+
+        async function deleteVariant(variantListingConfig, rowIndex) {
+            const wrapper = await createProductWrapper(variantListingConfig);
+            await wrapper.findAll('.sw-context-menu-item--danger')[rowIndex].trigger('click');
+
+            return confirmDeletion(wrapper);
+        }
+
+        it.each([
+            ['keep showing a variant', false, false],
+            ['keep showing a variant when no choice was saved', null, false],
+            ['keep showing the main product', true, true],
+        ])('should %s when the chosen main variant is deleted', async (_, displayParent, expectedDisplayParent) => {
+            const savedConfig = await deleteVariant({ displayParent, mainVariantId: 1, configuratorGroupConfig: [] }, 0);
+
+            expect(savedConfig).toEqual({
+                displayParent: expectedDisplayParent,
+                mainVariantId: null,
+                configuratorGroupConfig: [],
+            });
+        });
+
+        it('should keep the chosen main variant when another variant is deleted', async () => {
+            const savedConfig = await deleteVariant(
+                { displayParent: false, mainVariantId: 1, configuratorGroupConfig: [] },
+                1,
+            );
+
+            expect(savedConfig).toEqual({ displayParent: false, mainVariantId: 1, configuratorGroupConfig: [] });
+        });
+
+        it('should reset the storefront presentation when all variants are deleted', async () => {
+            const wrapper = await createProductWrapper({
+                displayParent: false,
+                mainVariantId: 1,
+                configuratorGroupConfig: [],
+            });
+
+            await wrapper.find('.sw-data-grid__select-all input[type="checkbox"]').setChecked();
+            await wrapper.find('.sw-product-variants-overview__bulk-delete-action').trigger('click');
+
+            expect(await confirmDeletion(wrapper)).toBeNull();
+        });
     });
 
     it('should contain a currencyColumns computed property', async () => {
@@ -629,6 +725,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         );
     });
 
+    /**
+     * Removing variant media inheritance created product media without its media.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8790
+     */
     it('should correctly create a new product_media entity when media inheritance is removed', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -685,6 +786,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
             {
                 create: jest.fn(() => ({
                     search: () => Promise.resolve([]),
+                    searchIds: () => Promise.resolve({ total: 0, data: [] }),
                     save: jest.fn(() => Promise.resolve()),
                     get: () => Promise.resolve({}),
                     syncDeleted: syncDeletedMock,

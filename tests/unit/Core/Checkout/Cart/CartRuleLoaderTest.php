@@ -85,6 +85,7 @@ class CartRuleLoaderTest extends TestCase
             ->willReturn(new RuleCollection());
 
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->method('hasListeners')->willReturn(true);
         $dispatcher
             ->expects($this->exactly(2))
             ->method('dispatch')
@@ -157,7 +158,7 @@ class CartRuleLoaderTest extends TestCase
         $processor
             ->expects($this->exactly(3))
             ->method('process')
-            ->with(static::isInstanceOf(Cart::class), static::callback(static function (SalesChannelContext $context) use ($ruleIds, $areaRuleIds) {
+            ->with(static::isInstanceOf(Cart::class), static::callback(static function (SalesChannelContext $context) use ($ruleIds, $areaRuleIds): bool {
                 static::assertSame($ruleIds, $context->getRuleIds());
                 static::assertSame($areaRuleIds, $context->getAreaRuleIds());
 
@@ -166,6 +167,7 @@ class CartRuleLoaderTest extends TestCase
         ;
 
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->method('hasListeners')->willReturn(true);
         $dispatcher
             ->expects($this->exactly(2))
             ->method('dispatch')
@@ -238,6 +240,7 @@ class CartRuleLoaderTest extends TestCase
                     '%id%' => 'shipping-method-id',
                     '%name%' => 'Standard',
                     '%reason%' => $reason,
+                    '%deliveryIdentifiers%' => [],
                 ], $parameters);
 
                 return 'Die Versandart "Standard" ist für Ihren aktuellen Warenkorb gesperrt.';

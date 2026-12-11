@@ -48,6 +48,12 @@
                     {{ address.company }} <br>
                     {{ salutationFilter(address) }}<br>
                     {{ address.street }} <br>
+                    <template v-if="address.additionalAddressLine1">
+                        {{ address.additionalAddressLine1 }}<br>
+                    </template>
+                    <template v-if="address.additionalAddressLine2">
+                        {{ address.additionalAddressLine2 }}<br>
+                    </template>
                     {{ address.zipcode }} {{ address.city }}<br>
                     {{ placeholder(address.country, 'name') }}<br>
                 </mt-button>
@@ -57,7 +63,10 @@
         </div>
     </template>
 
-    <template v-else>
+    <sw-silence-deprecations
+        v-else
+        flag="V6_9_0_0"
+    >
         <sw-tabs
             class="sw-order-address-modal"
             position-identifier="sw-order-address-modal"
@@ -117,6 +126,12 @@
                         {{ address.company }} <br>
                         {{ salutationFilter(address) }}<br>
                         {{ address.street }} <br>
+                        <template v-if="address.additionalAddressLine1">
+                            {{ address.additionalAddressLine1 }}<br>
+                        </template>
+                        <template v-if="address.additionalAddressLine2">
+                            {{ address.additionalAddressLine2 }}<br>
+                        </template>
                         {{ address.zipcode }} {{ address.city }}<br>
                         {{ placeholder(address.country, 'name') }}<br>
                     </mt-button>
@@ -125,7 +140,7 @@
                 {% endblock %}
             </template>
         </sw-tabs>
-    </template>
+    </sw-silence-deprecations>
     {% endblock %}
 
     {% block sw_order_address_modal_actions %}

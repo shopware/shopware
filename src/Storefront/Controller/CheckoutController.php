@@ -189,7 +189,7 @@ class CheckoutController extends StorefrontController
             return $this->redirectToRoute(
                 'frontend.account.edit-order.page',
                 [
-                    'orderId' => $request->query->get('orderId'),
+                    'orderId' => $request->attributes->get('orderId') ?? $request->query->get('orderId'),
                     'error-code' => 'CHECKOUT__UNKNOWN_ERROR',
                 ]
             );
@@ -224,7 +224,7 @@ class CheckoutController extends StorefrontController
         try {
             $this->addAffiliateTracking($data, $request->getSession());
 
-            $orderId = Profiler::trace('checkout-order', fn () => $this->orderService->createOrder($data, $context));
+            $orderId = Profiler::trace('checkout-order', fn (): string => $this->orderService->createOrder($data, $context));
         } catch (ConstraintViolationException $formViolations) {
             return $this->forwardToRoute('frontend.checkout.confirm.page', ['formViolations' => $formViolations]);
         } catch (InvalidCartException|Error|EmptyCartException) {

@@ -87,7 +87,6 @@ describe('src/module/sw-extension/component/sw-extension-file-upload', () => {
         const uploadButton = wrapper.get('.sw-extension-file-upload__button');
         await uploadButton.trigger('click');
 
-        await wrapper.vm.$nextTick();
         await flushPromises();
 
         const warningModal = wrapper.get('.sw-extension-file-upload-confirm-modal');
@@ -215,7 +214,7 @@ describe('src/module/sw-extension/component/sw-extension-file-upload', () => {
         await fileInput.trigger('change');
 
         // check if error notification gets thrown
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const growlNotifications = Shopware.Store.get('notification').growlNotifications;
 
         expect(Object.keys(growlNotifications)).toHaveLength(1);
@@ -227,5 +226,16 @@ describe('src/module/sw-extension/component/sw-extension-file-upload', () => {
             expect(growlNotifications[key]).toHaveProperty('variant');
             expect(growlNotifications[key].variant).toBe('error');
         });
+    });
+
+    /**
+     * A hard-coded id made every second upload on one page invalid HTML.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/761
+     */
+    it('does not set a fixed id on the file input', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('input[type="file"]').attributes('id')).toBeUndefined();
     });
 });

@@ -9,29 +9,39 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartRuleLoader;
 use Shopware\Core\Checkout\Cart\Error\ErrorCollection;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
+use Shopware\Core\Checkout\Cart\Order\OrderRestorer;
+use Shopware\Core\Checkout\Cart\Order\RestoredOrder;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Rule\PaymentMethodRule;
 use Shopware\Core\Checkout\Cart\RuleLoaderResult;
-use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Gateway\SalesChannel\AbstractCheckoutGatewayRoute;
 use Shopware\Core\Checkout\Gateway\SalesChannel\CheckoutGatewayRouteResponse;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Event\OrderPaymentMethodChangedCriteriaEvent;
 use Shopware\Core\Checkout\Order\Extension\SetPaymentOrderRouteExtension;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderPromotionPaymentChecker;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRoute;
 use Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRouteResponse;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
+use Shopware\Core\Checkout\Promotion\PromotionCollection;
+use Shopware\Core\Checkout\Promotion\PromotionDefinition;
+use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Content\Rule\RuleCollection;
+use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -40,7 +50,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Rule\Container\AndRule;
+use Shopware\Core\Framework\Rule\Container\OrRule;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\Test\Generator;
@@ -66,11 +79,12 @@ class SetPaymentOrderRouteTest extends TestCase
             static::createStub(EntityRepository::class),
             static::createStub(OrderConverter::class),
             static::createStub(CartRuleLoader::class),
-            static::createStub(CartService::class),
+            static::createStub(OrderRestorer::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             static::createStub(AbstractCheckoutGatewayRoute::class),
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         $paymentOrderRoute->setPayment($request, static::createStub(SalesChannelContext::class));
@@ -85,11 +99,12 @@ class SetPaymentOrderRouteTest extends TestCase
             static::createStub(EntityRepository::class),
             static::createStub(OrderConverter::class),
             static::createStub(CartRuleLoader::class),
-            static::createStub(CartService::class),
+            static::createStub(OrderRestorer::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             static::createStub(AbstractCheckoutGatewayRoute::class),
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         $customer = new CustomerEntity();
@@ -118,16 +133,22 @@ class SetPaymentOrderRouteTest extends TestCase
             ->expects($this->once())
             ->method('load');
 
+        $orderRestorer = static::createStub(OrderRestorer::class);
+        $orderRestorer
+            ->method('restore')
+            ->willReturn(new RestoredOrder($order, Generator::generateSalesChannelContext(), new Cart('restored-token')));
+
         $paymentOrderRoute = new SetPaymentOrderRoute(
             static::createStub(OrderService::class),
             $staticRepository,
             static::createStub(OrderConverter::class),
             static::createStub(CartRuleLoader::class),
-            static::createStub(CartService::class),
+            $orderRestorer,
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             $gatewayRoute,
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         $customer = new CustomerEntity();
@@ -171,16 +192,22 @@ class SetPaymentOrderRouteTest extends TestCase
             ->method('load')
             ->willReturn($response);
 
+        $orderRestorer = static::createStub(OrderRestorer::class);
+        $orderRestorer
+            ->method('restore')
+            ->willReturn(new RestoredOrder($order, Generator::generateSalesChannelContext(), new Cart('restored-token')));
+
         $paymentOrderRoute = new SetPaymentOrderRoute(
             static::createStub(OrderService::class),
             $staticRepository,
             static::createStub(OrderConverter::class),
             static::createStub(CartRuleLoader::class),
-            static::createStub(CartService::class),
+            $orderRestorer,
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             $gatewayRoute,
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         $customer = new CustomerEntity();
@@ -227,16 +254,22 @@ class SetPaymentOrderRouteTest extends TestCase
             ->expects($this->never())
             ->method('isPaymentChangeableByTransactionState');
 
+        $orderRestorer = static::createStub(OrderRestorer::class);
+        $orderRestorer
+            ->method('restore')
+            ->willReturn(new RestoredOrder($order, Generator::generateSalesChannelContext(), new Cart('restored-token')));
+
         $paymentOrderRoute = new SetPaymentOrderRoute(
             $orderService,
             $staticRepository,
             static::createStub(OrderConverter::class),
             static::createStub(CartRuleLoader::class),
-            static::createStub(CartService::class),
+            $orderRestorer,
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             $gatewayRoute,
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         $customer = new CustomerEntity();
@@ -251,6 +284,56 @@ class SetPaymentOrderRouteTest extends TestCase
         $request = self::getRequest(['paymentMethodId' => $paymentMethod->getId(), 'orderId' => Uuid::randomHex()]);
 
         $paymentOrderRoute->setPayment($request, $salesChannelContext);
+    }
+
+    public function testPaymentMethodChangeIsRejectedWhenAPromotionDependsOnThePaymentMethod(): void
+    {
+        $this->expectExceptionObject(OrderException::paymentMethodLockedByPromotion());
+
+        $requestedPaymentMethod = new PaymentMethodEntity();
+        $requestedPaymentMethod->setId(Uuid::randomHex());
+        $requestedPaymentMethod->setAfterOrderEnabled(true);
+
+        $order = self::createOrderWithPaymentBoundPromotion(Uuid::randomHex());
+
+        $orderService = $this->createMock(OrderService::class);
+        $orderService
+            ->method('isPaymentChangeableByTransactionState')
+            ->willReturn(true);
+        $orderService
+            ->expects($this->never())
+            ->method('orderTransactionStateTransition');
+
+        $route = $this->createRouteForPromotionCheck($order, $orderService, $requestedPaymentMethod);
+
+        $route->setPayment(
+            self::getRequest(['paymentMethodId' => $requestedPaymentMethod->getId(), 'orderId' => $order->getId()]),
+            Generator::generateSalesChannelContext(customer: (new CustomerEntity())->assign(['id' => Uuid::randomHex()]))
+        );
+    }
+
+    public function testRetryWithTheCurrentPaymentMethodIgnoresPaymentBoundPromotions(): void
+    {
+        $currentPaymentMethod = new PaymentMethodEntity();
+        $currentPaymentMethod->setId(Uuid::randomHex());
+        $currentPaymentMethod->setAfterOrderEnabled(true);
+
+        $order = self::createOrderWithPaymentBoundPromotion($currentPaymentMethod->getId());
+
+        $orderService = $this->createMock(OrderService::class);
+        $orderService
+            ->method('isPaymentChangeableByTransactionState')
+            ->willReturn(true);
+        $orderService
+            ->expects($this->once())
+            ->method('orderTransactionStateTransition');
+
+        $route = $this->createRouteForPromotionCheck($order, $orderService, $currentPaymentMethod);
+
+        $route->setPayment(
+            self::getRequest(['paymentMethodId' => $currentPaymentMethod->getId(), 'orderId' => $order->getId()]),
+            Generator::generateSalesChannelContext(customer: (new CustomerEntity())->assign(['id' => Uuid::randomHex()]))
+        );
     }
 
     public function testReopenAndCancelTransactions(): void
@@ -305,22 +388,23 @@ class SetPaymentOrderRouteTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $context = Generator::generateSalesChannelContext(customer: $customer);
 
-        $orderConverter = $this->createMock(OrderConverter::class);
-        $orderConverter
+        $orderRestorer = $this->createMock(OrderRestorer::class);
+        $orderRestorer
             ->expects($this->once())
-            ->method('assembleSalesChannelContext')
-            ->willReturn($context);
+            ->method('restore')
+            ->willReturn(new RestoredOrder($order, $context, new Cart('restored-token')));
 
         $paymentOrderRoute = new SetPaymentOrderRoute(
             $orderService,
             $staticRepository,
-            $orderConverter,
+            static::createStub(OrderConverter::class),
             static::createStub(CartRuleLoader::class),
-            static::createStub(CartService::class),
+            $orderRestorer,
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             $gatewayRoute,
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         $request = self::getRequest(['paymentMethodId' => $paymentMethod->getId(), 'orderId' => Uuid::randomHex()]);
@@ -418,35 +502,34 @@ class SetPaymentOrderRouteTest extends TestCase
         $customer = new CustomerEntity();
         $customer->setId(Uuid::randomHex());
         $context = Generator::generateSalesChannelContext(customer: $customer);
+        $restored = new RestoredOrder($order, Generator::generateSalesChannelContext(customer: $customer), new Cart('restored-token'));
 
         $gatewayRoute
             ->expects($this->once())
             ->method('load')
             ->with(
                 static::callback(static fn (Request $request): bool => $request->attributes->getAlnum('orderId') === $order->getId()),
-                static::callback(static fn (Cart $cart): bool => $cart->getToken() === $context->getToken()),
-                $context
+                static::identicalTo($restored->cart),
+                static::identicalTo($restored->context),
             )
             ->willReturn($response);
+
+        $orderRestorer = $this->createMock(OrderRestorer::class);
+        $orderRestorer
+            ->expects($this->once())
+            ->method('restore')
+            ->with(
+                static::identicalTo($order),
+                static::identicalTo($context->getContext()),
+                [SalesChannelContextService::PAYMENT_METHOD_ID => $paymentMethod->getId()],
+            )
+            ->willReturn($restored);
 
         $orderConverter = $this->createMock(OrderConverter::class);
         $orderConverter
             ->expects($this->once())
-            ->method('assembleSalesChannelContext')
-            ->willReturn($context);
-        $orderConverter
-            ->expects($this->exactly(2))
             ->method('convertToCart')
-            ->willReturnOnConsecutiveCalls(
-                new Cart('converted-order-token'),
-                new Cart('converted-order-token')
-            );
-
-        $cartService = $this->createMock(CartService::class);
-        $cartService
-            ->expects($this->once())
-            ->method('setCart')
-            ->with(static::callback(static fn (Cart $cart): bool => $cart->getToken() === $context->getToken()));
+            ->willReturn(new Cart('converted-order-token'));
 
         $cartRuleLoader = static::createStub(CartRuleLoader::class);
         $cartRuleLoader
@@ -458,16 +541,54 @@ class SetPaymentOrderRouteTest extends TestCase
             $orderRepository,
             $orderConverter,
             $cartRuleLoader,
-            $cartService,
+            $orderRestorer,
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             $gatewayRoute,
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         $request = self::getRequest(['paymentMethodId' => $paymentMethod->getId(), 'orderId' => Uuid::randomHex()]);
 
         $paymentOrderRoute->setPayment($request, $context);
+    }
+
+    public function testLoadsTheOrderWithTheAssociationsTheRestorationRequires(): void
+    {
+        $orderRestorer = $this->createMock(OrderRestorer::class);
+        $orderRestorer
+            ->expects($this->once())
+            ->method('addRequiredAssociations')
+            ->willReturnCallback(static fn (Criteria $criteria): Criteria => $criteria->addAssociation('restorationMarker'));
+
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher
+            ->expects($this->once())
+            ->method('dispatch')
+            ->with(static::callback(static fn (OrderPaymentMethodChangedCriteriaEvent $event): bool => $event->getCriteria()->hasAssociation('restorationMarker')))
+            ->willReturnArgument(0);
+
+        $paymentOrderRoute = new SetPaymentOrderRoute(
+            static::createStub(OrderService::class),
+            new StaticEntityRepository([new OrderCollection()], new OrderDefinition()),
+            static::createStub(OrderConverter::class),
+            static::createStub(CartRuleLoader::class),
+            $orderRestorer,
+            $eventDispatcher,
+            static::createStub(InitialStateIdLoader::class),
+            static::createStub(AbstractCheckoutGatewayRoute::class),
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
+        );
+
+        $orderId = Uuid::randomHex();
+        $this->expectExceptionObject(OrderException::orderNotFound($orderId));
+
+        $paymentOrderRoute->setPayment(
+            self::getRequest(['paymentMethodId' => Uuid::randomHex(), 'orderId' => $orderId]),
+            Generator::generateSalesChannelContext()
+        );
     }
 
     public function testPublishesExtension(): void
@@ -489,11 +610,12 @@ class SetPaymentOrderRouteTest extends TestCase
             static::createStub(EntityRepository::class),
             static::createStub(OrderConverter::class),
             static::createStub(CartRuleLoader::class),
-            static::createStub(CartService::class),
+            static::createStub(OrderRestorer::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(InitialStateIdLoader::class),
             static::createStub(AbstractCheckoutGatewayRoute::class),
             new ExtensionDispatcher($dispatcher),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([], new PromotionDefinition())),
         );
 
         static::assertSame($response, $route->setPayment($request, $context));
@@ -513,6 +635,71 @@ class SetPaymentOrderRouteTest extends TestCase
         yield 'request with valid payment method id and malformed order id' => [
             self::getRequest(['paymentMethodId' => Uuid::randomHex(), 'orderId' => 'some order id']),
         ];
+    }
+
+    private function createRouteForPromotionCheck(OrderEntity $order, OrderService $orderService, PaymentMethodEntity $requestedPaymentMethod): SetPaymentOrderRoute
+    {
+        $promotion = new PromotionEntity();
+        $promotion->setId(Uuid::randomHex());
+        $paymentRule = new RuleEntity();
+        $paymentRule->setId(Uuid::randomHex());
+        $paymentRule->setPayload(new AndRule([new OrRule([new AndRule([new PaymentMethodRule()])])]));
+        $promotion->setCartRules(new RuleCollection([$paymentRule]));
+
+        $gatewayRoute = static::createStub(AbstractCheckoutGatewayRoute::class);
+        $gatewayRoute
+            ->method('load')
+            ->willReturn(new CheckoutGatewayRouteResponse(
+                new PaymentMethodCollection([$requestedPaymentMethod]),
+                new ShippingMethodCollection(),
+                new ErrorCollection()
+            ));
+
+        $orderRestorer = static::createStub(OrderRestorer::class);
+        $orderRestorer
+            ->method('restore')
+            ->willReturn(new RestoredOrder($order, Generator::generateSalesChannelContext(), new Cart('restored-token')));
+
+        $initialStateIdLoader = static::createStub(InitialStateIdLoader::class);
+        $initialStateIdLoader
+            ->method('get')
+            ->willReturn(Uuid::randomHex());
+
+        return new SetPaymentOrderRoute(
+            $orderService,
+            new StaticEntityRepository([new OrderCollection([$order])], new OrderDefinition()),
+            static::createStub(OrderConverter::class),
+            static::createStub(CartRuleLoader::class),
+            $orderRestorer,
+            static::createStub(EventDispatcherInterface::class),
+            $initialStateIdLoader,
+            $gatewayRoute,
+            new ExtensionDispatcher(new EventDispatcher()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([new PromotionCollection([$promotion])], new PromotionDefinition())),
+        );
+    }
+
+    private static function createOrderWithPaymentBoundPromotion(string $currentPaymentMethodId): OrderEntity
+    {
+        $promotionLineItem = new OrderLineItemEntity();
+        $promotionLineItem->setId(Uuid::randomHex());
+        $promotionLineItem->setPayload(['promotionId' => Uuid::randomHex()]);
+
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId(Uuid::randomHex());
+        $transaction->setPaymentMethodId($currentPaymentMethodId);
+        $transaction->setStateId(Uuid::randomHex());
+        $transaction->setAmount(new CalculatedPrice(100, 100, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setLineItems(new OrderLineItemCollection([$promotionLineItem]));
+        $order->setPrimaryOrderTransactionId($transaction->getId());
+        $order->setPrimaryOrderTransaction($transaction);
+        $order->setTransactions(new OrderTransactionCollection([$transaction]));
+        $order->setPrice(new CartPrice(100, 100, 100, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_FREE));
+
+        return $order;
     }
 
     /**

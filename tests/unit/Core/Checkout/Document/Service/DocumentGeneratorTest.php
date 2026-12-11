@@ -40,6 +40,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -619,6 +620,79 @@ class DocumentGeneratorTest extends TestCase
         $generator->upload($documentId, $context, $request);
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testUploadRemovesTempFile(bool $saveFails): void
+    {
+        $documentId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        $document = new DocumentEntity();
+        $document->setId($documentId);
+        $document->setOrderId(Uuid::randomHex());
+        $document->setOrderVersionId(Uuid::randomHex());
+        $document->setStatic(true);
+        $document->setConfig([]);
+        $document->setTypeName('invoice');
+        $document->setDeepLinkCode('deepLinkCode');
+
+        $documentRepository = new StaticEntityRepository([
+            new EntitySearchResult('document', 1, new DocumentCollection([$document]), null, new Criteria([$documentId]), $context),
+        ]);
+
+        $tempFile = '/tmp/uploaded-document';
+        $tempFileRemoved = false;
+        $filesystem = $this->createMock(Filesystem::class);
+        $filesystem->method('tempnam')->willReturn($tempFile);
+        $filesystem->expects($this->once())
+            ->method('remove')
+            ->with($tempFile)
+            ->willReturnCallback(static function () use (&$tempFileRemoved): void {
+                $tempFileRemoved = true;
+            });
+
+        $mediaService = static::createStub(MediaService::class);
+        $mediaService->method('fetchFile')->willReturnCallback(
+            static fn (Request $request, ?string $path): MediaFile => new MediaFile((string) $path, 'application/pdf', 'pdf', 5)
+        );
+        $savedFile = null;
+        $tempFileExistedOnSave = false;
+        $mediaService->method('saveMediaFile')->willReturnCallback(static function (MediaFile $mediaFile) use ($saveFails, &$savedFile, &$tempFileExistedOnSave, &$tempFileRemoved): string {
+            $savedFile = $mediaFile->getFileName();
+            $tempFileExistedOnSave = !$tempFileRemoved;
+
+            if ($saveFails) {
+                throw new \LogicException('save failed');
+            }
+
+            return Uuid::randomHex();
+        });
+
+        $generator = new DocumentGenerator(
+            new DocumentRendererRegistry([]),
+            static::createStub(DocumentFileRendererRegistry::class),
+            $mediaService,
+            $documentRepository,
+            static::createStub(Connection::class),
+            new NativeClock(),
+            $this->createDocumentFileResolver(),
+            static::createStub(EventDispatcherInterface::class),
+            $filesystem,
+        );
+
+        $exception = null;
+
+        try {
+            $generator->upload($documentId, $context, new Request(['fileName' => 'invoice'], [], [], [], [], [], 'hello'));
+        } catch (\LogicException $exception) {
+        }
+
+        static::assertSame($saveFails ? 'save failed' : null, $exception?->getMessage());
+        static::assertSame($tempFile, $savedFile);
+        static::assertTrue($tempFileExistedOnSave);
+        static::assertTrue($tempFileRemoved);
+    }
+
     /**
      * @return iterable<array{0: string, 1: RenderedDocument, 2: \Closure}>
      */
@@ -734,7 +808,7 @@ class DocumentGeneratorTest extends TestCase
                 static::assertNotNull($struct->getId());
                 static::assertNotNull($struct->getMediaId());
                 static::assertSame($struct->getMediaId(), $mediaId);
-                static::assertEmpty($struct->getA11yMediaId());
+                static::assertSame('', $struct->getA11yMediaId());
             },
         ];
 

@@ -144,7 +144,28 @@ class LineItemTransformerTest extends TestCase
 
         $level4Item = $level3Item->getChildren()->first();
         static::assertNotNull($level4Item);
-        static::assertEmpty($level4Item->getChildren());
+        static::assertCount(0, $level4Item->getChildren());
+    }
+
+    public function testTransformFlatToNestedNestsAChildThatComesBeforeItsParent(): void
+    {
+        $parentId = Uuid::randomHex();
+        $childId = Uuid::randomHex();
+
+        $orderLineItemCollection = new OrderLineItemCollection(
+            [
+                $this->buildOrderLineItemEntity($childId, LineItem::CUSTOM_LINE_ITEM_TYPE, $parentId),
+                $this->buildOrderLineItemEntity($parentId, LineItem::PRODUCT_LINE_ITEM_TYPE, null, 2),
+            ]
+        );
+
+        $nestedCollection = LineItemTransformer::transformFlatToNested($orderLineItemCollection);
+
+        static::assertSame([$parentId], $nestedCollection->getKeys());
+        $parent = $nestedCollection->get($parentId);
+        static::assertInstanceOf(LineItem::class, $parent);
+        static::assertSame(2, $parent->getQuantity());
+        static::assertSame([$childId], $parent->getChildren()->getKeys());
     }
 
     public function testTransformFlatToNestedDoesNotAddNoneExistingParentIds(): void
@@ -178,7 +199,7 @@ class LineItemTransformerTest extends TestCase
 
         $level3Item = $level2Item->getChildren()->first();
         static::assertNotNull($level3Item);
-        static::assertEmpty($level3Item->getChildren());
+        static::assertCount(0, $level3Item->getChildren());
 
         $allLineItems = $nestedCollection->getFlat();
         static::assertCount(3, $allLineItems);
@@ -192,7 +213,7 @@ class LineItemTransformerTest extends TestCase
         $orderLineItemCollection = new OrderLineItemCollection();
 
         $nestedCollection = LineItemTransformer::transformFlatToNested($orderLineItemCollection);
-        static::assertEmpty($nestedCollection);
+        static::assertCount(0, $nestedCollection);
     }
 
     public function testTransformFlatToNestedAddsNestedAndFlatButNotNoneExistingParentSimultaneously(): void
@@ -226,11 +247,11 @@ class LineItemTransformerTest extends TestCase
 
         $level3Item = $level2Item->getChildren()->first();
         static::assertNotNull($level3Item);
-        static::assertEmpty($level3Item->getChildren());
+        static::assertCount(0, $level3Item->getChildren());
 
         $productItem = $nestedCollection->get($product);
         static::assertNotNull($productItem);
-        static::assertEmpty($productItem->getChildren());
+        static::assertCount(0, $productItem->getChildren());
 
         $allLineItems = $nestedCollection->getFlat();
         static::assertCount(4, $allLineItems);

@@ -120,7 +120,7 @@ describe('src/app/component/media/sw-media-compact-upload-v2', () => {
             ],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.mediaPreview).toEqual([
             {
@@ -137,7 +137,7 @@ describe('src/app/component/media/sw-media-compact-upload-v2', () => {
             sourceMultiselect: null,
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.mediaPreview).toBeNull();
     });
@@ -244,5 +244,14 @@ describe('src/app/component/media/sw-media-compact-upload-v2', () => {
         });
 
         expect(wrapper.find('.sw-context-menu-item__buttonRemove').attributes('disabled')).toBeTruthy();
+    });
+
+    /**
+     * A hard-coded id made every second upload on one page invalid HTML.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/761
+     */
+    it('does not set a fixed id on the file input', async () => {
+        expect(wrapper.find('input[type="file"]').attributes('id')).toBeUndefined();
     });
 });

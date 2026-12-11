@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 
@@ -25,9 +26,16 @@ class OrderTransactionEntity extends Entity
 
     protected string $orderVersionId;
 
+    protected ?string $identifier = null;
+
     protected string $paymentMethodId;
 
     protected CalculatedPrice $amount;
+
+    /**
+     * @var array<string, scalar|array<array-key, mixed>|null>
+     */
+    protected array $payload = [];
 
     protected ?PaymentMethodEntity $paymentMethod = null;
 
@@ -42,9 +50,9 @@ class OrderTransactionEntity extends Entity
     protected ?OrderEntity $primaryOrder = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
-    protected array $validationData = [];
+    protected ?array $validationData = [];
 
     public function getOrderId(): string
     {
@@ -136,17 +144,28 @@ class OrderTransactionEntity extends Entity
         $this->orderVersionId = $orderVersionId;
     }
 
+    public function getIdentifier(): ?string
+    {
+        return $this->identifier;
+    }
+
+    public function setIdentifier(?string $identifier): void
+    {
+        $this->identifier = $identifier;
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function getValidationData(): array
     {
-        return $this->validationData;
+        return $this->validationData ?? [];
     }
 
     /**
      * @param array<string, mixed> $validationData
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'validationData', newType: '?array')]
     public function setValidationData(array $validationData): void
     {
         $this->validationData = $validationData;
@@ -160,5 +179,21 @@ class OrderTransactionEntity extends Entity
     public function setPrimaryOrder(?OrderEntity $primaryOrder): void
     {
         $this->primaryOrder = $primaryOrder;
+    }
+
+    /**
+     * @return array<string, scalar|array<array-key, mixed>|null>
+     */
+    public function getPayload(): array
+    {
+        return $this->payload;
+    }
+
+    /**
+     * @param array<string, scalar|array<array-key, mixed>|null> $payload
+     */
+    public function setPayload(array $payload): void
+    {
+        $this->payload = $payload;
     }
 }

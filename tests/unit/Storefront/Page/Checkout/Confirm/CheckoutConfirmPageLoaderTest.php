@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Error\ErrorCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
+use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Validation\AddressValidationFactory;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerZipCode;
@@ -25,7 +26,9 @@ use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidationFactoryInterface;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\EventDispatcher\CollectingEventDispatcher;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\Checkout\Cart\SalesChannel\StorefrontCartFacade;
 use Shopware\Storefront\Checkout\Cart\SalesChannel\StorefrontCartGatewayResult;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPage;
@@ -36,6 +39,8 @@ use Shopware\Storefront\Page\MetaInformation;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -283,9 +288,11 @@ class CheckoutConfirmPageLoaderTest extends TestCase
         $checkoutConfirmPageLoader->load(new Request(), $this->getContextWithDummyCustomer());
 
         $events = $eventDispatcher->getEvents();
-        static::assertCount(3, $events);
+        static::assertCount(5, $events);
 
         static::assertInstanceOf(BuildValidationEvent::class, $events['framework.validation.address.create']);
+        static::assertInstanceOf(BuildValidationEvent::class, $events['framework.validation.address.create.billing']);
+        static::assertInstanceOf(BuildValidationEvent::class, $events['framework.validation.address.create.shipping']);
         static::assertInstanceOf(BuildValidationEvent::class, $events['framework.validation.address.update']);
         static::assertInstanceOf(CheckoutConfirmPageLoadedEvent::class, $events[0]);
     }
@@ -350,12 +357,133 @@ class CheckoutConfirmPageLoaderTest extends TestCase
         $checkoutConfirmPageLoader->load(new Request(), $context);
     }
 
+    public function testCompanyAddressNamesAreOptionalWhenTheShopOptsIn(): void
+    {
+        $definitions = [
+            new DataValidationDefinition('address.create'),
+            new DataValidationDefinition('address.update'),
+        ];
+
+        foreach ($definitions as $definition) {
+            $definition->add('firstName', new NotBlank(), new Length(max: 255));
+            $definition->add('lastName', new NotBlank(), new Length(max: 255));
+        }
+
+        $addressValidation = static::createStub(AddressValidationFactory::class);
+        $addressValidation->method('create')->willReturnOnConsecutiveCalls(...$definitions);
+
+        $loader = $this->createLoader(
+            addressValidationFactory: $addressValidation,
+            systemConfigService: new StaticSystemConfigService([
+                CompanyAccountNameFields::CONFIG_REQUIRED => false,
+            ]),
+        );
+
+        $loader->load(new Request(), $this->getContextWithDummyCompanyCustomer());
+
+        foreach ($definitions as $definition) {
+            foreach (['firstName', 'lastName'] as $property) {
+                $constraints = $definition->getProperty($property);
+
+                static::assertCount(1, $constraints, 'the blank check has to be gone');
+                static::assertInstanceOf(Length::class, $constraints[0], 'the length limit has to survive');
+            }
+        }
+    }
+
+    public function testCompanyAddressNamesStayRequiredByDefault(): void
+    {
+        $definitions = [
+            new DataValidationDefinition('address.create'),
+            new DataValidationDefinition('address.update'),
+        ];
+
+        foreach ($definitions as $definition) {
+            $definition->add('firstName', new NotBlank(), new Length(max: 255));
+            $definition->add('lastName', new NotBlank(), new Length(max: 255));
+        }
+
+        $addressValidation = static::createStub(AddressValidationFactory::class);
+        $addressValidation->method('create')->willReturnOnConsecutiveCalls(...$definitions);
+
+        $loader = $this->createLoader(
+            addressValidationFactory: $addressValidation,
+            systemConfigService: new StaticSystemConfigService([]),
+        );
+
+        $loader->load(new Request(), $this->getContextWithDummyCompanyCustomer());
+
+        foreach ($definitions as $definition) {
+            static::assertCount(2, $definition->getProperty('firstName'));
+        }
+    }
+
+    public function testAddressValidationIsDispatchedPerAddressType(): void
+    {
+        $context = $this->getContextWithDummyCustomer();
+        $customer = $context->getCustomer();
+        static::assertNotNull($customer);
+
+        $billingAddress = $customer->getActiveBillingAddress();
+        static::assertNotNull($billingAddress);
+
+        $shippingAddress = (new CustomerAddressEntity())->assign(['id' => Uuid::randomHex(), 'countryId' => Uuid::randomHex()]);
+        $customer->assign(['activeShippingAddress' => $shippingAddress]);
+
+        $events = $this->loadCollectingAddressValidationEvents($context);
+
+        static::assertCount(2, $events['framework.validation.address.create']);
+        foreach ($events['framework.validation.address.create'] as $event) {
+            static::assertSame([], $event->getData()->all());
+        }
+
+        static::assertCount(1, $events['framework.validation.address.create.billing']);
+        $billing = $events['framework.validation.address.create.billing'][0];
+        static::assertSame($billingAddress->getId(), $billing->getData()->get('id'));
+        static::assertSame($events['framework.validation.address.create'][0]->getDefinition(), $billing->getDefinition());
+
+        static::assertCount(1, $events['framework.validation.address.create.shipping']);
+        $shipping = $events['framework.validation.address.create.shipping'][0];
+        static::assertSame($shippingAddress->getId(), $shipping->getData()->get('id'));
+        static::assertSame($events['framework.validation.address.create'][1]->getDefinition(), $shipping->getDefinition());
+    }
+
+    public function testSameBillingAndShippingAddressIsValidatedForBothTypes(): void
+    {
+        $context = $this->getContextWithDummyCustomer();
+        $billingAddress = $context->getCustomer()?->getActiveBillingAddress();
+        static::assertNotNull($billingAddress);
+
+        $events = $this->loadCollectingAddressValidationEvents($context);
+
+        static::assertCount(2, $events['framework.validation.address.create']);
+        $definition = $events['framework.validation.address.create'][0]->getDefinition();
+
+        foreach (['billing', 'shipping'] as $addressType) {
+            static::assertCount(1, $events['framework.validation.address.create.' . $addressType]);
+            $event = $events['framework.validation.address.create.' . $addressType][0];
+            static::assertSame($billingAddress->getId(), $event->getData()->get('id'));
+            static::assertSame($definition, $event->getDefinition());
+        }
+    }
+
+    private function getContextWithDummyCompanyCustomer(): SalesChannelContext
+    {
+        $context = $this->getContextWithDummyCustomer();
+        $customer = $context->getCustomer();
+        static::assertNotNull($customer);
+        $customer->setAccountType(CustomerEntity::ACCOUNT_TYPE_BUSINESS);
+
+        return $context;
+    }
+
     private function createLoader(
         ?EventDispatcherInterface $eventDispatcher = null,
         ?StorefrontCartFacade $cartService = null,
         ?GenericPageLoader $pageLoader = null,
         ?DataValidationFactoryInterface $addressValidationFactory = null,
         ?DataValidator $validator = null,
+        ?SystemConfigService $systemConfigService = null,
     ): CheckoutConfirmPageLoader {
         return new CheckoutConfirmPageLoader(
             $eventDispatcher ?? static::createStub(EventDispatcherInterface::class),
@@ -364,7 +492,36 @@ class CheckoutConfirmPageLoaderTest extends TestCase
             $addressValidationFactory ?? static::createStub(DataValidationFactoryInterface::class),
             $validator ?? static::createStub(DataValidator::class),
             static::createStub(AbstractTranslator::class),
+            new CompanyAccountNameFields($systemConfigService ?? static::createStub(SystemConfigService::class)),
         );
+    }
+
+    /**
+     * @return array<string, list<BuildValidationEvent>>
+     */
+    private function loadCollectingAddressValidationEvents(SalesChannelContext $context): array
+    {
+        $addressValidation = static::createStub(DataValidationFactoryInterface::class);
+        $addressValidation
+            ->method('create')
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition('address.create'));
+
+        $events = [
+            'framework.validation.address.create' => [],
+            'framework.validation.address.create.billing' => [],
+            'framework.validation.address.create.shipping' => [],
+        ];
+
+        $eventDispatcher = new EventDispatcher();
+        foreach (array_keys($events) as $eventName) {
+            $eventDispatcher->addListener($eventName, static function (BuildValidationEvent $event) use (&$events, $eventName): void {
+                $events[$eventName][] = $event;
+            });
+        }
+
+        $this->createLoader(eventDispatcher: $eventDispatcher, addressValidationFactory: $addressValidation)->load(new Request(), $context);
+
+        return $events;
     }
 
     private function createCartService(): StorefrontCartFacade

@@ -422,6 +422,44 @@ describe('src/app/service/rule-condition.service.js', () => {
         expect(ruleConditionService.getOperatorSet('datetime')).toEqual(expected);
     });
 
+    it('should take the type, value and app script of a condition that moves in the tree', () => {
+        const ruleConditionService = new RuleConditionService();
+        const appScriptCondition = { id: 'app-script-condition-id' };
+
+        expect(
+            ruleConditionService.getMovableConditionData({
+                id: 'condition-id',
+                parentId: 'parent-id',
+                position: 3,
+                type: 'scriptRule',
+                value: { operator: '=' },
+                scriptId: 'script-id',
+                appScriptCondition,
+            }),
+        ).toEqual({
+            type: 'scriptRule',
+            value: { operator: '=' },
+            scriptId: 'script-id',
+            appScriptCondition,
+        });
+    });
+
+    it('should name the delivery container in restriction messages', () => {
+        const ruleConditionService = new RuleConditionService();
+
+        expect(ruleConditionService.getByType('deliveryContainer').label).toBe(
+            'global.sw-condition.condition.deliveryCondition.delivery',
+        );
+    });
+
+    it('should render a delivery container with the delivery container component', () => {
+        const ruleConditionService = new RuleConditionService();
+
+        expect(ruleConditionService.getComponentByCondition({ type: 'deliveryContainer' })).toBe(
+            'sw-condition-delivery-container',
+        );
+    });
+
     it('should get the restrictedConditions', () => {
         const ruleConditionService = new RuleConditionService();
 
@@ -553,6 +591,11 @@ describe('src/app/service/rule-condition.service.js', () => {
         });
     });
 
+    /**
+     * Switch custom fields rendered as a broken checkbox instead of a yes/no select in rule conditions.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/11696
+     */
     it.each([
         { name: 'checkbox', config: { type: 'switch', doNotOverride: 'test' } },
         { name: 'switch', config: { type: 'switch', doNotOverride: 'test' } },
@@ -586,6 +629,11 @@ describe('src/app/service/rule-condition.service.js', () => {
         });
     });
 
+    /**
+     * Text editor custom fields rendered a broken form in the line item custom field condition.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/11784
+     */
     it('should transform custom field condition config for textEditor', async () => {
         const ruleConditionService = new RuleConditionService();
 
@@ -766,6 +814,11 @@ describe('src/app/service/rule-condition.service.js', () => {
         });
     });
 
+    /**
+     * Checkbox custom fields rendered as a broken checkbox instead of a yes/no select.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/11696
+     */
     it('should use en-GB as fallback locale for custom field condition config', async () => {
         const ruleConditionService = new RuleConditionService();
 
@@ -803,6 +856,11 @@ describe('src/app/service/rule-condition.service.js', () => {
         });
     });
 
+    /**
+     * Disabled custom fields made the rule builder value field permanently disabled.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/17416
+     */
     it('should strip the disabled flag from custom field condition config', () => {
         const ruleConditionService = new RuleConditionService();
 

@@ -135,7 +135,7 @@ class ProductUrlProvider extends AbstractUrlProvider
         $query->andWhere('`product`.version_id = :versionId');
 
         if ($showAfterCloseout) {
-            $query->andWhere('(`product`.available = 1 OR `product`.is_closeout)');
+            $query->andWhere('(`product`.available = 1 OR COALESCE(`product`.is_closeout, parent.is_closeout, 0) = 1)');
         } else {
             $query->andWhere('`product`.available = 1');
         }
@@ -183,7 +183,7 @@ class ProductUrlProvider extends AbstractUrlProvider
             return [];
         }
 
-        $excludedUrls = array_filter($excludedUrls, static function (array $excludedUrl) use ($salesChannelId) {
+        $excludedUrls = array_filter($excludedUrls, static function (array $excludedUrl) use ($salesChannelId): bool {
             if ($excludedUrl['resource'] !== ProductEntity::class) {
                 return false;
             }

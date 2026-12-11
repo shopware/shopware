@@ -70,6 +70,18 @@ export default {
     },
 
     computed: {
+        buyerName() {
+            const customer = this.order.orderCustomer;
+            const personName = `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim();
+            const company = (customer.company ?? '').trim();
+
+            if (company === '' || personName === company) {
+                return personName;
+            }
+
+            return personName === '' ? company : `${personName} - ${company}`;
+        },
+
         isLoading: () => Store.get('swOrderDetail').isLoading,
 
         savedSuccessful: () => Store.get('swOrderDetail').savedSuccessful,
@@ -140,6 +152,14 @@ export default {
 
         transaction() {
             if (!Shopware.Feature.isActive('v6.8.0.0')) {
+                const primaryTransaction = this.order.primaryOrderTransactionId
+                    ? this.order.transactions.find((transaction) => transaction.id === this.order.primaryOrderTransactionId)
+                    : null;
+
+                if (primaryTransaction) {
+                    return primaryTransaction;
+                }
+
                 for (let i = 0; i < this.order.transactions.length; i += 1) {
                     if (!['cancelled', 'failed'].includes(this.order.transactions[i].stateMachineState.technicalName)) {
                         return this.order.transactions[i];
@@ -168,6 +188,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-order-general-info.dateFilter is deprecated and will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
 
@@ -273,6 +298,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed without replacement, `sw-order-state-select-v2` derives the state color from `stateName`
          */
         backgroundStyle(stateType) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-order-general-info.backgroundStyle() is deprecated and will be removed without replacement. `sw-order-state-select-v2` derives the state color from `stateName`.',
+            );
+
             let technicalName;
 
             switch (stateType) {

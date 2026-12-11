@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Api\EventListener;
 
+use League\OAuth2\Server\Exception\OAuthServerException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -121,9 +122,31 @@ class ErrorResponseFactoryTest extends TestCase
         ], $responseBody);
     }
 
+    public function testOAuthExceptionCarriesTheOAuthErrorMembers(): void
+    {
+        $response = (new ErrorResponseFactory())->getResponseFromException(OAuthServerException::invalidGrant('The code was redeemed.'));
+        $responseBody = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame(400, $response->getStatusCode());
+        static::assertSame([
+            'errors' => [
+                [
+                    'code' => '10',
+                    'status' => '400',
+                    'title' => 'The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client.',
+                    'detail' => 'The code was redeemed.',
+                ],
+            ],
+            'error' => 'invalid_grant',
+            'error_description' => 'The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client.',
+            'hint' => 'The code was redeemed.',
+        ], $responseBody);
+    }
+
     public function testConvertExceptionToErrorCoversUnitEnum(): void
     {
-        $exception = new EnumMetaShopwareHttpException(['paramOne' => 1, 'paramTwo' => 2]);
+        // nested, as the exception message only takes scalar parameters
+        $exception = new SimpleShopwareHttpException(['paramOne' => 1, 'paramTwo' => 2, 'nested' => ['enumValue' => TestEnum::FOO]]);
 
         $errorResponseFactory = new ErrorResponseFactory();
         // A non-backed enum has no JSON representation, so serializing the response only works
@@ -131,7 +154,7 @@ class ErrorResponseFactoryTest extends TestCase
         $response = $errorResponseFactory->getResponseFromException($exception, true);
         $responseBody = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
-        static::assertSame(TestEnum::class, $responseBody['errors'][0]['meta']['enumValue']);
+        static::assertSame(TestEnum::class, $responseBody['errors'][0]['meta']['parameters']['nested']['enumValue']);
     }
 
     public function testItOverridesWithStatusCodeFromHttpException(): void
@@ -313,15 +336,50 @@ class ErrorResponseFactoryTest extends TestCase
         static::assertStringEndsWith($suffix, $json['errors'][0]['detail']);
     }
 
+    #[DataProvider('traceArgumentProvider')]
+    public function testTraceArgumentsAreConvertedToValidJsonStrings(string $argument, string $expected): void
+    {
+        // The trace only carries arguments when PHP is told to record them.
+        $ignoreArgs = \ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $exception = self::createExceptionWith($argument);
+        } finally {
+            \ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+        }
+
+        $response = (new ErrorResponseFactory())->getResponseFromException($exception, true);
+        $json = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame([$expected], $json['errors'][0]['meta']['trace'][0]['args']);
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function traceArgumentProvider(): \Generator
+    {
+        yield 'a binary id is replaced by its hex form' => [
+            "\x01\x9a\x4e\x2b\x1c\x97\x13\x88\x66\xa4\x42\xb0\x59\x87\x65\x10",
+            'ATTENTION: Converted binary string by the "' . ErrorResponseFactory::class . '": 019a4e2b1c97138866a442b059876510',
+        ];
+
+        yield 'an ISO-8859-1 string is converted to UTF-8' => ["caf\xe9", 'café'];
+
+        yield 'a printable string with 16 characters is kept' => ['0123456789abcdef', '0123456789abcdef'];
+
+        yield 'a UTF-8 string is kept' => ['café', 'café'];
+    }
+
     public function testResourceValueShouldNotThrow(): void
     {
         $fileResource = false;
         try {
-            $closedFileResource = \tmpfile();
+            $closedFileResource = fopen('php://memory', 'r+');
             static::assertTrue(\is_resource($closedFileResource));
             fclose($closedFileResource);
 
-            $fileResource = \tmpfile();
+            $fileResource = fopen('php://memory', 'r+');
             static::assertTrue(\is_resource($fileResource));
 
             $exception = new SimpleShopwareHttpException([
@@ -340,6 +398,11 @@ class ErrorResponseFactoryTest extends TestCase
                 fclose($fileResource);
             }
         }
+    }
+
+    private static function createExceptionWith(string $argument): \RuntimeException
+    {
+        return new \RuntimeException(\sprintf('Failed with an argument of %d bytes.', \strlen($argument)));
     }
 }
 
@@ -367,25 +430,6 @@ class SimpleShopwareHttpException extends ShopwareHttpException
     public function getStatusCode(): int
     {
         return Response::HTTP_I_AM_A_TEAPOT;
-    }
-}
-
-/**
- * Exposes a \UnitEnum in the error meta data, so that the enum conversion of the
- * ErrorResponseFactory can be observed through the public error API.
- *
- * @internal
- */
-class EnumMetaShopwareHttpException extends SimpleShopwareHttpException
-{
-    public function getErrors(bool $withTrace = false): \Generator
-    {
-        foreach (parent::getErrors($withTrace) as $error) {
-            $error['meta']['enumValue'] = TestEnum::FOO;
-
-            /** @phpstan-ignore generator.valueType (Adding the undocumented meta value for testing purpose) */
-            yield $error;
-        }
     }
 }
 

@@ -28,9 +28,65 @@ The PHPUnit version provided by the Shopware platform was upgraded to 13. If you
 
 Alternatively, decouple your test runner from the platform by explicitly requiring the PHPUnit version you expect in your plugin and using that separate installation in your test pipeline. Managing PHPUnit separately can be preferable when testing across multiple Shopware and PHP versions: choose a PHPUnit version compatible with your supported PHP versions and any Shopware test helpers your tests use, rather than adopting PHPUnit 13 for every test run.
 
+## Administration build updated to Vite 8
+
+The Administration and the Administration code of plugins and apps were built with Vite 6 before and are built with Vite 8 now. Vite 8 uses Rolldown and Oxc instead of Rollup and esbuild. Building the Administration requires Node.js `^20.19.0 || >=22.12.0`.
+
+In Shopware 6.7, you can already build with Vite 8 by activating the `ADMIN_VITE_8` feature flag, for example with `ADMIN_VITE_8=1 composer watch:admin`.
+
+Check the Administration code of your plugin or app for these changes:
+
+* `import.meta.glob` with extglob patterns like `!(*.spec)` matches no files in production builds, and depending on the pattern also in the watcher. Replace them with negated patterns:
+
+  ```js
+  // Before
+  import.meta.glob('./**/!(*.spec).{j,t}s', { eager: true });
+  // After
+  import.meta.glob(['./**/*.{j,t}s', '!./**/*.spec.{j,t}s'], { eager: true });
+  ```
+
+  If your Jest setup transforms `import.meta.glob` with `babel-plugin-shopware-vite-meta-glob`, update it to 0.0.6 or newer first. Older versions ignore negated patterns in arrays and exclude nothing. A `^0.0.x` range does not pick up 0.0.6 automatically.
+
+  `bin/console administration:upgrade-extensions -- --only=YourPlugin --target=6.8 --write` rewrites them for you.
+
+  With the `ADMIN_VITE_8` flag in 6.7, Shopware still rewrites negated extglobs in plugins and apps and logs a warning for each one. 6.8 no longer rewrites them.
+
+* A default import of a CommonJS module resolves to `module.exports` if the importing file is an `.mjs`/`.mts` file, the nearest `package.json` sets `"type": "module"`, or the module does not set `__esModule`. Otherwise it resolves to `module.exports.default`. Check default imports of CommonJS dependencies.
+
+If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the [Vite 7](https://v7.vite.dev/guide/migration) and [Vite 8](https://vite.dev/guide/migration) migration guides.
+
 # Changed Functionality
 
+## UUID cursors for entity indexing
+
+Indexing iterators switched from row offsets to hex UUID cursors for entities whose only primary key is `id` and which have no auto-increment field.
+The cursor returned by `IterableQuery::getOffset()` and carried by `EntityIndexingMessage`, `IterateEntityIndexerMessage` and `IndexerOffset` can contain a string as well as an integer.
+Update custom `EntityIndexer::iterate()` implementations and cursor consumers to accept `array{offset: int|string|null}|null` and pass the cursor through unchanged instead of casting or incrementing it.
+Update all indexing workers before starting new indexing runs.
+
 <details>
+
+## Reorder form line item blocks removed
+
+`frontend.checkout.cart.reorder` resolves the reordered products from the order itself, so the reorder form no longer posts any `lineItems`. These two blocks in `storefront/page/account/order-history/order-item.html.twig` were emptied in 6.7 and are now removed:
+
+- `page_account_order_item_context_menu_reorder_form_line_items_input`
+- `page_account_order_item_context_menu_reorder_form_line_item_input`
+
+In 6.7 the reorder still added the non-product line items an override posted.
+To change what a reorder adds, listen to the `checkout.cart.collect-reorder-line-items` extension, which hands you the `OrderEntity` and the built `list<LineItem>`:
+
+```php
+public static function getSubscribedEvents(): array
+{
+    return [CheckoutCartCollectReorderLineItemsExtension::onPost() => 'addMyLineItems'];
+}
+
+public function addMyLineItems(CheckoutCartCollectReorderLineItemsExtension $extension): void
+{
+    $extension->result = [...($extension->result ?? []), $myLineItem];
+}
+```
 
 ## Document generation v2 is the default
 
@@ -82,6 +138,8 @@ Nothing is removed from the `Shopware.Component` global — generated component 
 
 Write native setup SFCs instead. The build-time transform emits these calls for you: a base component (`sw-thing.vue`) keeps its `<script setup>` body and gains a generated `attachOverrides(...)` footer, and an override (`sw-thing.override.vue`) registers its callback through `overrideComponentSetup()`. Extension points are declared with `swDefinePublic({ ... })` in the base and consumed with `swDefineOverride({ ... })` in the override.
 
+`Shopware.Component.override()` and `Shopware.Component.extend()` are not affected.
+
 See `src/Administration/Resources/app/administration/technical-docs/03-extensibility/07-native-setup-authoring.md` for the authoring rules.
 
 ## Locale-aware sorting for product property group options
@@ -119,6 +177,11 @@ shopware:
     admin_worker:
         transports: ["webhook", "async", "low_priority"]
 ```
+
+## `--no-validate` removed from `app:install` and `app:refresh`
+
+The option had no effect since 6.7.
+Passing it now fails with an unknown-option error.
 
 ## Minimum value constraints added to quantity fields in ProductPriceDefinition
 
@@ -184,6 +247,29 @@ Otherwise, the payment method will be disabled.
 For user interfaces that display only one delivery & transaction, there is now a new reference in the order for a `primaryOrderDelivery` or `primaryOrderTransaction`.
 If an extension modifies or adds new deliveries or transactions, this should be taken into account.
 To partly comply with old behaviour, primary deliveries are ordered first and primary transactions are ordered last wherever appropriate.
+
+### Administration order list and detail page
+
+The order list `sw-order-list` no longer loads the `addresses`, `deliveries` and `transactions` associations, nor `primaryOrderTransaction.paymentMethod`, `primaryOrderDelivery.shippingMethod` and `primaryOrderDelivery.shippingOrderAddress.country`.
+The order detail page `sw-order-detail` no longer loads `transactions.paymentMethod`.
+Read the primary delivery and transaction instead, or add the associations you need to the criteria in your override.
+
+The delivery and transaction helpers of `sw-order-list` were removed.
+Use the order properties instead, which the list already loads in 6.7:
+
+| Removed method | Replacement |
+|---|---|
+| `transaction(order)` | `order.primaryOrderTransaction` |
+| `getDelivery(order)` | `order.primaryOrderDelivery` |
+| `getDeliveryAddress(order)` | `order.primaryOrderDelivery?.shippingOrderAddress` |
+| `getDeliveryState(order)` | `order.primaryOrderDelivery?.stateMachineState` |
+| `getTransactionState(order)` | `order.primaryOrderTransaction?.stateMachineState` |
+| `getBillingAddress(order)` | `order.billingAddress` |
+| `deliveryTooltip(deliveries)` | No replacement, format `order.primaryOrderDelivery?.shippingOrderAddress` yourself |
+
+An override that builds its own `orderCriteria` without `this.$super('orderCriteria')` has to add these associations itself.
+
+The data property `filterLoading` and the computed property `filterSelectCriteria` of `sw-order-list` were removed without replacement.
 
 ## Flow Builder executions run after the main business process
 
@@ -260,6 +346,19 @@ The Agentic Commerce sales channel features — including product export provide
 
 > Install the **Agentic Commerce extension (SwagAgenticCommerce)** from the Shopware Store **before** updating to 6.8 to retain this functionality and preserve any already configured Agentic Commerce sales channels.
 
+### Administration
+
+The Agentic Commerce parts of the sales channel module were removed from the Administration; SwagAgenticCommerce provides them instead:
+
+- the component `sw-agentic-commerce-tracking-config`
+- `sw-sales-channel-detail`: the provide `swSalesChannelDetailGetAgenticCommerceExportConfig`, the data `agenticCommerceExportConfig`, the computed properties `isAgenticCommerce`, `hasSwagAgenticCommercePlugin`, `showAgenticCommerceDeprecationBanner` and `defaultAgenticCommerceExportConfig`, the methods `onClickInstallAgenticCommercePlugin()`, `validateAgenticCommerceExportConfig()`, `loadAgenticCommerceExportConfig()` and `saveAgenticCommerceExportConfig()`, and the deprecation banner in block `sw_sales_channel_detail_agentic_commerce_deprecation_banner`
+- `sw-sales-channel-detail-base`: the inject `swSalesChannelDetailGetAgenticCommerceExportConfig`, the computed properties `isAgenticCommerce` and `resolvedAgenticCommerceExportConfig`, and the methods `getAgenticCommerceExportElementBind()`, `getAgenticCommerceExportCardTitle()`, `getAgenticCommerceExportCardPositionIdentifier()` and `onAgenticCommerceExportFieldUpdate()`
+- `sw-sales-channel-modal-grid`: the methods `isAgenticCommerceSalesChannelType()` and `showAgenticCommerceType()`
+- `sw-sales-channel-create-base`: the method `prefillAgenticCommerceDefaults()`
+- `sw-sales-channel-detail-product-comparison`: the computed property `isAgenticCommerce`
+- the view `sw-sales-channel-detail-agentic-commerce-integration` with its route `sw.sales.channel.detail.agenticCommerceIntegration`
+- `Shopware.Defaults.agenticCommerceTypeId`
+
 ## Document rendering no longer falls back to the Storefront browser timezone
 
 When no Sales Channel business timezone is configured, document rendering no longer uses the Storefront browser timezone in Shopware 6.8. Documents now render with Twig's configured default timezone (`UTC` unless changed via `twig.date.timezone`) regardless of how they are generated. Set the Sales Channel business timezone if documents should use a merchant-controlled timezone.
@@ -286,6 +385,13 @@ The variable `displayCustomerVatIdForDelivery` in `src/Core/Framework/Resources/
 
 The `sw_garan_label_mail` Twig filter and `Shopware\Core\Content\Product\Garan\GaranLabelTwigFilter::resolveMailLabel()` were removed. Mail templates read the GARAN label from the `garanLabels` template variable instead: replace `productId|sw_garan_label_mail(context)` with `garanLabels[productId] ?? null`. Order confirmation mail templates that were never edited had already been migrated.
 
+## GARAN label only from the line item payload
+
+Cart line items show only the GARAN label stored in their `payload.garanLabel`, as order line items do since 6.7.17.0.
+The Storefront no longer looks up the product of line items without that key, they show no GARAN label.
+The `sw_garan_label_nested` Twig filter and `Shopware\Core\Content\Product\Garan\GaranLabelTwigFilter::renderNestedLabel()` were removed.
+Render the label from `lineItem.payload.garanLabel` instead, as `storefront/component/line-item/element/garan-label.html.twig` does.
+
 ## Shipping price matrix ranges use currency conversion
 
 Price-based shipping method price matrix ranges are now compared in the default currency. When a cart is calculated in a currency with a factor, Shopware converts the cart price back to the default currency before matching the configured `quantityStart` and `quantityEnd` range.
@@ -294,13 +400,57 @@ Enable the `SHIPPING_PRICE_RANGE_CURRENCY_CONVERSION` feature flag in 6.7 to pre
 
 </details>
 
+## `HtmlSanitizer` no longer repairs double-encoded entities
+
+Since 6.7.6.0, `\Shopware\Core\Framework\Util\HtmlSanitizer::sanitize()` repaired double-encoded entities, for example `&amp;ouml;` to `ö`.
+This repair is removed. Double-encoded input is kept as text and shown as `&ouml;`.
+It affects fields with `AllowHtml` on write, and CMS text elements, the `sw_sanitize` Twig filter and product description teasers on render.
+Make sure the sender of your data, for example an import or an API integration, sends single-encoded HTML.
+Fix CMS text elements that still contain double-encoded entities, because they are sanitized again on every render.
+
 ## Storefront session continues on the token returned by the logout route
 
 After a customer logs out, the storefront session now holds the context token that `\Shopware\Core\Checkout\Customer\SalesChannel\LogoutRoute` created and returned in its response body, instead of a separately generated one. Both are fresh anonymous tokens, so no action is required unless an extension relied on the session token differing from the one the logout response returned.
 
 # API
 
+## Product export validation returns HTTP 422 for invalid exports
+
+`POST /api/_action/product-export/validate` changed from HTTP 200 to HTTP 422 when the export renders but fails validation.
+Handle HTTP 422 in your client's error path and read `content` and `errors[].message` from the response body.
+Template rendering failures return the standard HTTP 400 error response.
+Successful validation returns HTTP 204.
+
+## Business account registration requires a company
+
+`POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
+Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
+
 <details>
+
+## Plain JSON is the default Admin API response format
+
+Admin API entity responses switched to plain JSON when the `Accept` header is missing or contains only `*/*`.
+Integrations that parse JSON:API responses must explicitly send `Accept: application/vnd.api+json`.
+This header also works on earlier Shopware 6 versions.
+Plain JSON detail responses contain the entity in `data`, with fields directly on the entity instead of under `attributes`.
+Listing responses contain `data`, `total`, and `aggregations`.
+
+## Non-visible API associations are rejected
+
+Admin API and Store API requests, as well as app scripts using `services.repository` or `services.store`, now reject associations in the `associations` parameter that are not visible in the caller's API scope with HTTP 400 and `FRAMEWORK__ACCESSOR_NOT_ALLOWED`.
+Selections in the `fields` parameter that traverse a non-visible association are also rejected.
+In 6.7, these requested associations and their nested criteria, and these field selections, were ignored with a deprecation notice in debug mode.
+Remove associations that are not exposed in the relevant API scope and field selections that traverse them from your criteria before upgrading.
+App permissions do not change association visibility through `services.store`.
+
+## Product reviews require a rating
+
+`POST /store-api/product/{productId}/review` rejects a request without `points`, or with `"points": null`, with `400` and a `VIOLATION::IS_BLANK_ERROR` on `/points`. Before, such a review was saved without a rating. Headless frontends that let customers skip the rating have to send `points` between 1 and 5.
+
+The `product_review` entity marks `externalUser` and `points` as required and only accepts `points` from 1 to 5, so creating a review through the Admin API, the Sync API or a repository without them, or with `points` outside that range, fails. Integrations and imports that create reviews have to send both fields.
+
+The columns `product_review.external_user` and `product_review.points` become `NOT NULL` in the destructive migration step, so code of the previous version keeps working until then. That step fills `external_user` for existing reviews without an author, with the first name of the review's customer or an empty string for reviews without a customer, and sets `points` to `0` for existing reviews without a rating. `0` points now stands for a review without a rating: the rating average ignores these reviews, and integrations, apps and headless frontends that read `points` have to treat `0` the way they treated `null` before.
 
 ## Type-based number range preview Admin API removed
 
@@ -309,6 +459,10 @@ It resolved number ranges only by technical type and could only preview global n
 When previewing or editing an existing persisted number range, call `/api/_action/number-range/{numberRangeId}/preview-pattern` with the concrete `number_range.id` instead.
 
 The allocation route `/api/_action/number-range/reserve/{type}` is unchanged and should still be used when reserving the next number for a business context.
+
+In the Administration, `numberRangeService.previewPattern(typeName, pattern, start)` is removed together with the route.
+Use `numberRangeService.previewPatternByNumberRangeId(numberRangeId, pattern, start)` with the id of a saved number range;
+it returns the same `{ number }` response.
 
 ## Mail payload custom data must use `extensions`
 
@@ -364,6 +518,7 @@ leftover implementation of the removed method is harmless.
 ## Removed `/api/_action/mail-template/validate` route
 
 The `/api/_action/mail-template/validate` route has been removed without replacement, as it was not used and did not provide any significant value.
+To check that a mail template renders, call `/api/_action/mail-template/preview`, for example through `mailService.previewMailTemplate()`.
 
 ## Reference-based Admin API detail routes use one-to-one associations
 
@@ -374,8 +529,94 @@ Previously, these routes could return unrelated records or fail because the unde
 
 # Core
 
+## Removed the denormalized media thumbnail column
+
+The destructive migration removed `media.thumbnails_ro`.
+Use the DAL thumbnails association or query `media_thumbnail` by `media_id`.
+Remove calls and decorators targeting the deprecated `MediaIndexer` and remove `media.indexer` from indexing jobs.
+Replace subscriptions to `MediaIndexerEvent` with `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` as appropriate.
+Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL media writes invalidate affected caches automatically.
+
+## Recovery entity accessors
+
+`UserEntity::getRecoveryUser()`, `UserEntity::setRecoveryUser()`, `CustomerEntity::getRecoveryCustomer()`, and `CustomerEntity::setRecoveryCustomer()` were removed.
+Remove criteria using the `user.recoveryUser` or `customer.recoveryCustomer` associations, which were removed in a security update.
+
 <details>
 
+## Shipping rules are evaluated per cart delivery
+
+The rule based rows of the shipping price matrix and the availability rule of a shipping method are evaluated for each cart delivery with its own shipping address and shipping method, instead of once for the whole cart with the address and shipping method of the sales channel context.
+A cart with a single delivery gets the same result as before.
+
+Custom rules that read the shipping location or the shipping method from the sales channel context were evaluated against the context for every delivery.
+Read them from the delivery when the rule is matched in a `Shopware\Core\Checkout\Cart\Rule\DeliveryRuleScope`:
+
+```php
+// Before
+$location = $scope->getSalesChannelContext()->getShippingLocation();
+
+// After
+$location = $scope instanceof DeliveryRuleScope
+    ? $scope->getDelivery()->getLocation()
+    : $scope->getSalesChannelContext()->getShippingLocation();
+```
+
+A rule without the branch keeps working and decides by the sales channel context for every delivery.
+
+## Existing order deliveries keep their state
+
+`Shopware\Core\Checkout\Cart\Order\Transformer\DeliveryTransformer` no longer returned a `stateId` for a cart delivery with the `OrderConverter::ORIGINAL_ID` extension, the same as `TransactionTransformer` for transactions.
+Upserting the converted order kept the state of every existing delivery, so a recalculation no longer reset shipped deliveries.
+Code that wrote such a delivery as a new `order_delivery` row had to set `stateId` itself or remove the extension, because the state is required.
+
+## Multiple SQL statements restricted to migrations and installation
+
+Application database connections no longer accepted multiple SQL statements in a single call.
+The restriction was controlled by `DISABLE_SQL_MULTI_STATEMENTS`, which was enabled by the 6.8 major flag unless explicitly disabled.
+Replace batches such as `executeStatement('UPDATE ...; DELETE ...')` with separate calls and keep any required transaction around them.
+Separating read and write statements also improved compatibility with SQL proxies that could not route mixed read/write batches in a single query.
+
+Migration execution, discovery, and bookkeeping used a dedicated connection to the primary database.
+Use the connection passed to `MigrationStep::update()` and `MigrationStep::updateDestructive()` for migration queries; these methods and installer schema imports continued to support multiple statements.
+
+## Services are reset between requests
+
+Services tagged with `kernel.reset` are reset between two requests handled by the same kernel instance, as in a plain Symfony application.
+This was opt-in with the `LONGRUNNING_ENVIRONMENT` feature flag in 6.7; the flag is removed.
+Extensions that relied on state surviving across requests in long running runtimes (for example FrankenPHP worker mode, RoadRunner, or Swoole) must move that state to an explicit cache or store.
+
+Symfony's own `http_cache` service is no longer available, even if `framework.http_cache.enabled` is set in the project configuration.
+HTTP caching is handled by Shopware's own cache layer.
+Remove references to the `http_cache` service from your project.
+
+## Customer group price fields are required
+
+`customer_group.display_gross` and `customer_group.price_basis` are required fields now. Both carry entity defaults (`displayGross: true`, `priceBasis: "gross"`), so create payloads that omit them keep working, and an explicit `null` is rejected. A create that omits `priceBasis` gets `gross` regardless of `displayGross`, it is no longer derived from the display mode: send `'net'` explicitly for net-display groups whose net prices should stay fixed. Accordingly, `CustomerGroupEntity::$priceBasis`, `getPriceBasis()` and `setPriceBasis()` are narrowed to non-nullable `string`.
+
+## Rule container `__wakeup()` hooks are no longer called
+
+`Shopware\Core\Framework\Rule\Container\Container::__unserialize()` no longer calls subclass `__wakeup()` hooks.
+Move custom rule container initialization from `__wakeup()` into `__unserialize(array $data): void` and call `parent::__unserialize($data)` before running it.
+Remove the old `__wakeup()` implementation to avoid duplicate initialization when supporting earlier Shopware versions that provide the compatibility call.
+
+## Rule conditions with a float constraint require numbers
+
+Acceptance of numeric strings in fields validated by `RuleConstraints::float()` was removed.
+When creating or updating affected rule conditions, pass an integer or float in PHP and a JSON number in API requests.
+
+## Invalid price definition exceptions
+
+`PriceDefinitionFieldSerializer` now throws `DataAbstractionLayerException` for invalid price-definition types instead of the removed `InvalidPriceFieldTypeException`. Update exception catches and use `DataAbstractionLayerException::invalidPriceFieldType()` to construct this error. Its error code, status, and message remain unchanged.
+
+## Import CSV reader exception for invalid resources
+
+`CsvReader::read()` throws `ImportExportException` with the error code `CONTENT__IMPORT_EXPORT__INVALID_RESOURCE` instead of `\InvalidArgumentException` when the given argument is not a resource.
+Update exception catches accordingly.
+
+## `ReverseProxyCompilerPass` removed
+
+`Shopware\Core\Framework\Adapter\Cache\ReverseProxy\ReverseProxyCompilerPass` was removed without replacement. Remove any manual registration of the compiler pass, and do not rely on reverse proxy services being absent from the container when the reverse proxy is disabled.
 ## Removal of legacy `ConfigurationService` getters
 
 The `getConfiguration()` and `getResolvedConfiguration()` methods of `Shopware\Core\System\SystemConfig\Service\ConfigurationService` have been removed.
@@ -499,32 +740,38 @@ public function updateThumbnails(MediaEntity $media, Context $context, bool $str
 
 ## `EntitySearchResult`, `ProductListingResult` and `ProductReviewResult` no longer expose a collection API
 
-`EntitySearchResult` no longer extends `EntityCollection`, and `ProductListingResult` / `ProductReviewResult` no longer extend `EntitySearchResult`. The three classes remained supported result wrappers and `Struct` instances, so extensions, states, and JSON serialization kept working.
+`EntitySearchResult` no longer extends `EntityCollection`. It remained a supported result wrapper and a `Struct`, so extensions, states, and JSON serialization kept working. `ProductListingResult` and `ProductReviewResult` still extend `EntitySearchResult`, so they lost the collection API together with it.
 
 Previously, a result had two mutable entity lists: the collection inherited from `EntityCollection` and its typed `entities` collection. Collection helpers could operate on a different list from `getEntities()`, so the two lists could drift apart and callers could observe different entities depending on the method they used. The result wrapper is now separate from its one authoritative `entities` collection.
 
 Changes affecting all three classes:
 
-- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
+- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, `sortBy`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
 - The results are no longer iterable or countable: use `foreach ($result->getEntities() as $entity)` instead of `foreach ($result as $entity)`, and `$result->getEntities()->count()` (or `getTotal()` for the overall match count) instead of `count($result)` or `$result->count()`.
 - Twig: iterate `searchResult.entities` instead of `searchResult`, and read `searchResult.entities` instead of `searchResult.elements`.
-- Parameter and return types declared as `EntityCollection` (when expecting a search result) or `EntitySearchResult` (when expecting a `ProductListingResult` / `ProductReviewResult`) no longer match — narrow them to the actual types.
+- A parameter or return type declared as `EntityCollection` no longer matches a result — narrow it to `EntitySearchResult`. A type declared as `EntitySearchResult` still matches a `ProductListingResult` or a `ProductReviewResult`.
 
 `EntitySearchResult`:
 
 - The wrapper is immutable: `$entity`, `$total`, `$entities`, `$page`, `$limit`, `$criteria`, `$context`, and `$aggregations` are `readonly`; the setters `setPage()`, `setLimit()`, `setEntity()`, and `setCustomFields()` were removed.
 - The entity name remains available through `$entity` and `getEntity()`. `setEntity()` was removed; construct the result with the correct entity name instead.
-- The protected `createNew()` method was removed together with `filter()` and `slice()`, which were its only internal callers. Subclass overrides of it are no longer called.
+- The protected `createNew()` method was removed together with the collection methods that called it. Subclass overrides of it are no longer called.
 
 `ProductListingResult`:
 
-- Convert from a base search result with `ProductListingResult::fromSearchResult(...)`.
-- The listing state (`$sorting`, `$currentFilters`, `$availableSortings`, `$streamId`, `$page`, `$limit`) stays mutable: listing processors (`AbstractListingProcessor`) modify the result after construction by design, so `addCurrentFilter()`, `setSorting()`, `setAvailableSortings()`, `setStreamId()`, `setPage()`, and `setLimit()` remain available — the latter two were only removed from `EntitySearchResult`.
+- `fromSearchResult()` was removed. Build the result with `ProductListingResult::createFrom($searchResult)` and the setters.
+- The listing state (`$sorting`, `$currentFilters`, `$availableSortings`, `$streamId`) stayed mutable: listing processors (`AbstractListingProcessor`) modify the result after construction by design, so `addCurrentFilter()`, `setSorting()`, `setAvailableSortings()`, and `setStreamId()` remained available.
+- `setPage()` and `setLimit()` were removed with the parent. A result reports the page and limit of the criteria that was searched, so page the criteria in `AbstractListingProcessor::prepare()` instead:
+
+```php
+$criteria->setOffset(($page - 1) * $limit);
+$criteria->setLimit($limit);
+```
 
 `ProductReviewResult`:
 
 - Convert from a base search result with `ProductReviewResult::fromSearchResult(...)`.
-- The class is fully immutable: `$matrix`, `$productId`, `$customerReview`, `$totalReviewsInCurrentLanguage`, and `$parentId` are `readonly`; the setters (`setMatrix()`, `setProductId()`, `setCustomerReview()`, `setTotalReviewsInCurrentLanguage()`, `setParentId()`) were removed. Pass the values to `fromSearchResult()` instead.
+- The setters (`setMatrix()`, `setProductId()`, `setCustomerReview()`, `setTotalReviewsInCurrentLanguage()`, `setParentId()`) were removed. Pass the values to `fromSearchResult()` instead.
 
 ## Scheduled task execution moved to `ScheduledTaskExecutor`
 
@@ -641,6 +888,24 @@ Since tokens are no longer deleted after use, a new scheduled task runs daily to
 Automatic promotions without a code are no longer removable as it adds more confusion as to how one gets it back than it helps.
 The blocked-promotion handling in `\Shopware\Core\Checkout\Promotion\Cart\Extension\CartExtension` has been removed.
 
+### Admin API and Administration
+
+The route `POST /api/_action/order/{orderId}/toggleAutomaticPromotions` was removed.
+Use `POST /api/_action/order/{orderId}/applyAutomaticPromotions`, available since 6.7.1.0; it takes no body and responds with `{ errors }` instead of a cart.
+The JS method `orderService.toggleAutomaticPromotions(orderId, versionId, skipAutomaticPromotions)` was removed in favor of `orderService.applyAutomaticPromotions(orderId, versionId)`.
+
+On the order detail page, `sw-order-promotion-field` no longer has a switch to disable automatic promotions.
+Its block `sw_order_promotion_field_switch` renders a button that calls `applyAutomaticPromotions()`.
+These members of `sw-order-promotion-field` were removed without replacement:
+
+- computed `automaticPromotions`, `hasAutomaticPromotions`, `changesetGenerator` and `hasOrderUnsavedChanges`
+- the watchers `disabledAutoPromotions` and `automaticPromotions`; nothing reads the data `disabledAutoPromotions` anymore
+- methods `createdComponent()`, `handleUnsavedOrderChangesResponse()` and `getLineItemByPromotionCode()`
+- methods `deleteAutomaticPromotions()` and `toggleAutomaticPromotions(state)`; use `applyAutomaticPromotions()`
+- method `emitLoadingChange(state)`; use `Shopware.Store.get('swOrderDetail').setLoading(['recalculation', state])`
+
+`toggleAutomaticPromotions()` of `sw-order-create-details` belongs to creating an order and stays.
+
 ## Removal of `PromotionCartInformationTrait` helper methods
 
 The helper methods `\Shopware\Core\Checkout\Promotion\Cart\PromotionCartInformationTrait::{addPromotionNotFoundError,addPromotionNotEligibleError}` and `addPromotionNotEligibleError()` are removed, replace any calls in classes that use this trait with `$cart->addErrors()`:
@@ -653,6 +918,22 @@ $this->addPromotionNotEligibleError($name, $cart);
 // After
 $cart->addErrors(new \Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotFoundError($code));
 $cart->addErrors(new \Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError($name));
+```
+
+## Removal of `PromotionItemBuilder::buildPlaceholderItem()`
+
+`\Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder::buildPlaceholderItem()` was removed.
+Create the promotion placeholder line item through the `LineItemFactoryRegistry` with the `promotion` type, or call `PromotionLineItemFactory::create()` directly:
+
+```php
+// Before
+$lineItem = $promotionItemBuilder->buildPlaceholderItem($code);
+
+// After
+$lineItem = $lineItemFactoryRegistry->create([
+    'type' => LineItem::PROMOTION_LINE_ITEM_TYPE,
+    'referencedId' => $code,
+], $salesChannelContext);
 ```
 
 ## Removal of `$options` parameter in custom validator's constraints
@@ -755,6 +1036,16 @@ Get the first order delivery with `order.primaryOrderDelivery` so you should rep
 ### Use `primaryOrderTransaction`
 
 Get the latest order transaction with `order.primaryOrderTransaction` so you should replace methods like `order.transactions.last()` or `order.transactions[length - 1]`.
+
+### The order detail renders every shipment
+
+The Administration's order detail no longer treats every delivery besides the primary one as a shipping discount.
+A delivery with negative shipping costs is a discount, every other delivery is a shipment, which matches how `Shopware\Core\Checkout\Cart\Order\RecalculationService` already tells the two apart.
+The general tab shows one shipping cost row per shipment and the details tab one delivery card per shipment, sorted by delivery `position` like the storefront, mails and documents.
+The order overview, the order list, the state history and the bulk edit keep showing and changing the primary delivery.
+
+Overrides of the Twig blocks inside `sw_order_detail_details_shipping` of `sw-order-detail-details` run once per shipment and must use the loop variable `shipment` instead of the `delivery` computed, which still points at the primary delivery.
+App component sections at the `sw-order-details-state-delivery` positions are rendered in every shipment card as well.
 
 ## Fixed `ListField` overwrites during entity clone
 
@@ -892,6 +1183,13 @@ The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## Persistent search configuration cache removed
+
+`CachedSearchConfigLoader` was deprecated and is removed in 6.8.
+Its service registration was removed; move existing service references and decorators to `SearchConfigLoader`.
+Inject `Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader` instead; its service memoizes configuration per language fallback chain and resets between requests and worker messages.
+Custom cache invalidation for the removed persistent search configuration cache is no longer necessary.
+
 ## Removal of default value for `serializer` parameter in `#[Serialized]`field attribute
 
 The default value for the `serializer` parameter in the `#[Serialized]` field attribute was removed.
@@ -994,6 +1292,9 @@ foreach ($entities as $entity) {
 
 The translation of the import/export profile label has been removed.
 Profiles are now identified and displayed only by their technical name.
+
+Direct construction of `ImportExportProfileTranslationDefinition`, `ImportExportProfileTranslationEntity` and `ImportExportProfileTranslationCollection`, including empty collections, already throws when the `v6.8.0.0` feature flag is active. Remove these constructions and use the profile's technical name instead of translated labels.
+
 - The `$label` property and the following methods in `Shopware\Core\Content\ImportExport\ImportExportProfileEntity` have been removed:
   - `getLabel()`
   - `setLabel()`
@@ -1034,6 +1335,11 @@ The following concrete OAuth classes are internal. Do not type-hint, instantiate
 The following unused exceptions were removed:
 * `\Shopware\Core\Content\ImportExport\Exception\LogNotWritableException`
 * `\Shopware\Core\Content\ImportExport\Exception\MappingException`
+
+## Removed `RuleException::unsupportedCommandType()`
+
+The factory method `\Shopware\Core\Content\Rule\RuleException::unsupportedCommandType()` was removed without replacement.
+The data abstraction layer reports unsupported write commands with `\Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException::unsupportedCommandType()`.
 
 ## SystemConfigService: `$silent` parameter changed default value from `false` to `true`
 
@@ -1107,6 +1413,26 @@ Refection has significantly improved in particular since PHP 8.1, therefore the 
 ```diff
 - $fileName = ReflectionHelper->getFileName(MyClass::class);
 + $fileName = \ReflectionClass(MyClass::class)->getFileName();
+```
+
+## Removal of `\Shopware\Core\Framework\Test\Api\Serializer\AssertValuesTrait`
+
+The test helper trait `AssertValuesTrait` is removed. Use the static assertion class `\Shopware\Core\Test\Assert\ArrayValues` instead, which compares the same way:
+
+```diff
+- use Shopware\Core\Framework\Test\Api\Serializer\AssertValuesTrait;
++ use Shopware\Core\Test\Assert\ArrayValues;
+
+  class MyTest extends TestCase
+  {
+-     use AssertValuesTrait;
+
+      public function testSomething(): void
+      {
+-         $this->assertValues($expected, $actual);
++         ArrayValues::assertValues($expected, $actual);
+      }
+  }
 ```
 
 ## Removal of ErrorRoutes
@@ -1288,6 +1614,42 @@ If you have a decorator that extends `AbstractTranslationLoader`, remove your `p
  ```
 
 The new method receives the exact locale being loaded, so the check can be scoped to that locale rather than treating any installed locale as a reason to skip all local snippet files.
+
+## MCP tools returning the legacy `{"success": …}` string deprecated
+
+Returning the `{"success": …}` JSON string from an MCP tool was deprecated, whether it was built with `McpToolResponse::success()`, `::error()` and the other string helpers or by hand.
+The string can't carry a summary or error details, and a PHP tool that returns it fails.
+The string helpers `success()`, `error()`, `requirePrivilege()`, `missingPrivilegesError()`, `invalidCriteriaError()`, `decodeJsonOrError()` and `executeWithDryRun()` of `McpToolResponse` are removed.
+Return a `Shopware\Core\Framework\Mcp\Result\McpToolResult` instead, built with the helper of the same name plus `Result`.
+Two helpers drop their `Error` suffix: `invalidCriteriaError()` becomes `invalidCriteriaResult()` and `missingPrivilegesError()` becomes `missingPrivilegesResult()`.
+
+```php
+// Before
+public function __invoke(string $id): string
+{
+    return $this->success(['id' => $id]);
+}
+
+// After
+public function __invoke(string $id): McpToolResult
+{
+    return $this->successResult(['id' => $id]);
+}
+```
+
+A PHP tool that returns any other string, such as plain text, fails as well.
+Return `McpToolResult::text('…')` for a result that is only text for the model; every client gets the text as is.
+App tools are not affected: their responses keep the `{"success": …}` envelope or plain text.
+
+**Troubleshooting:** a plugin tool that fails with `MCP tool "…" returned a string` or `returned the legacy {"success": …} JSON string` still returns a string.
+Change the return type of `__invoke()` to `McpToolResult` and return `McpToolResult::text()` or the `…Result()` helper instead.
+
+The counterparts are `successResult()`, `errorResult()`, `requirePrivilegeResult()`, `missingPrivilegesResult()`, `invalidCriteriaResult()`, `decodeJsonOrErrorResult()` and `executeWithDryRunResult()`.
+App tools are not affected and keep their response format.
+
+The PHPStan rule `McpToolLegacyStringResultRule` (identifier `shopware.mcpToolLegacyStringResult`) moves from `core-rules.neon` to `rules.neon`.
+It reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing.
+
 ## `MediaUploadService::validateExternalUrl()` deprecated
 
 Use the new `assertValidExternalUrl()` instance method instead:
@@ -1347,6 +1709,18 @@ If your extension extends or decorates `\Shopware\Core\System\NumberRange\ValueG
 
 The method must raise the stored increment state to at least the given value without lowering an existing higher state.
 
+## Removed `DocumentException::documentNumberAlreadyExistsException()`
+
+`Shopware\Core\Checkout\Document\DocumentException::documentNumberAlreadyExistsException()` was removed. Use `documentNumberAlreadyExistsExceptionForType()`, which also names the document type:
+
+```php
+// Before
+throw DocumentException::documentNumberAlreadyExistsException($number);
+
+// After
+throw DocumentException::documentNumberAlreadyExistsExceptionForType($number, $documentType);
+```
+
 ## Removal of `SalesChannelContextRestorer::restoreByOrder()`
 
 `\Shopware\Core\System\SalesChannel\Context\SalesChannelContextRestorer::restoreByOrder()` and `\Shopware\Core\System\SalesChannel\Event\SalesChannelContextRestorerOrderCriteriaEvent` were removed. Load the order with the `orderCustomer`, `transactions.stateMachineState` and `primaryOrderDelivery` associations and pass it to `\Shopware\Core\Checkout\Cart\Order\OrderConverter::assembleSalesChannelContext()`. Add associations you used to add through `SalesChannelContextRestorerOrderCriteriaEvent` to that criteria directly.
@@ -1360,11 +1734,201 @@ $this->cartRuleLoader->loadByCart($salesChannelContext, $cart, new CartBehavior(
 ```
 
 
+## `HreflangLoaderParameter` no longer derives the homepage from the route name
+
+`HreflangLoaderParameter::isHomepage()` only reads the `$homepage` constructor argument and no longer compares the route name with `frontend.home.page`. If you construct `HreflangLoaderParameter` for the homepage, pass `true` as `$homepage`, otherwise no homepage hreflang links are generated:
+
+```php
+new HreflangLoaderParameter('frontend.home.page', $routeParameters, $salesChannelContext, true);
+```
+
+## Removal of the per-customer redemption counter of promotions
+
+The per-customer redemption counter of promotions was removed:
+
+* DAL: the promotion field `ordersPerCustomerCount` and the database column `promotion.orders_per_customer_count` were removed.
+* Admin API: promotions no longer contain `ordersPerCustomerCount`.
+* `\Shopware\Core\Checkout\Promotion\PromotionEntity`: `getOrdersPerCustomerCount()`, `setOrdersPerCustomerCount()` and `isOrderCountPerCustomerCountValid()` were removed.
+
+Count the customer's orders that contain a line item of the promotion instead:
+
+```php
+// Before
+$redemptions = $promotion->getOrdersPerCustomerCount()[$customerId] ?? 0;
+
+// After
+$criteria = (new Criteria())
+    ->addFilter(new EqualsFilter('orderCustomer.customerId', $customerId))
+    ->addFilter(new EqualsFilter('lineItems.promotionId', $promotion->getId()));
+
+$redemptions = $this->orderRepository->searchIds($criteria, $context)->getTotal();
+```
+
+## `NotFilter` constructor accepts a single filter
+
+The `$operator` parameter of `\Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter::__construct()` is widened from `string` to `string|Filter`, so `new NotFilter($filter)` negates a single filter like `NotFilter::negate($filter)`. Existing calls keep working unchanged.
+
+## Removed `PluginZipImportCommand::$cacheClearer`
+
+The unused property was removed.
+
+## Cart deliveries and transactions require an identifier
+
+The `identifier` constructor argument of `Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery` and `Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction` became required, and `getIdentifier()` returns a `string`.
+Pass an identifier that is unique within the cart and stays the same for the same delivery or transaction in the next calculation:
+
+```php
+new Delivery($positions, $deliveryDate, $shippingMethod, $location, $shippingCosts, $warehouseId);
+new Transaction($amount, $paymentMethodId, $giftCardId);
+```
+
+Subclasses that override `getIdentifier()` declare the `string` return type.
+
+Converting a cart to an order throws `OrderException::duplicateDeliveryIdentifier()` or `OrderException::duplicateTransactionIdentifier()` when two of its deliveries or two of its transactions share an identifier.
+A cloned delivery or transaction keeps the identifier of the original, so build the new part with its own identifier instead.
+Orders already saved with such duplicates can still be recalculated, converting them to a cart names every repeated delivery or transaction by its id.
+
+## `ImitateCustomerTokenGenerator::HMAC_HASH_ALGORITHM` removed
+
+The constant was unused.
+Use `'sha256'` directly if you computed the imitation token hash yourself.
+
+## `RecurringDataStruct::getSubscriptionId()` and `getNextSchedule()` removed
+
+`RecurringDataStruct::getSubscriptionId()` and `RecurringDataStruct::getNextSchedule()` were removed.
+Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscriptions by these IDs when you need their schedule.
+
 # Administration
+
+## Rebuild Admin OpenSearch indexes for insertion-order sorting
+
+The product, customer and order Admin OpenSearch indexes gained the numeric `autoIncrement` field.
+If `ENABLE_OPENSEARCH_FOR_ADMIN_API` is enabled, rebuild the Admin OpenSearch indexes with `bin/console es:admin:index` after upgrading to 6.8 or enabling `v6.8.0.0`.
+Custom decorators that replace index mappings or documents must include this field to support insertion-order sorting.
+
+## Administration path fixed to `/admin`
+
+The `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and the `shopware_administration.path_name` container parameter were removed.
+Remove both settings from your deployment configuration and update bookmarks, reverse proxy rules, and integrations that use a custom path to use `/admin`.
+Extensions that need the Administration URL can generate it using the `administration.index` route.
+
+## Product prices card extension points
+
+The product prices card renders the new `sw-product-price-card-form` instead of `sw-product-price-form`.
+Display prices and purchase prices are separate sections with their own inheritance, and the advanced pricing link is a button in the card header.
+
+Move your extensions as follows:
+
+| Component | Removed | Use instead |
+| --- | --- | --- |
+| `sw-product-price-form` | The whole component | `sw-product-price-card-form` |
+| `sw-product-price-form` | Block `sw_product_price_form` | Block `sw_product_price_card_form` |
+| `sw-product-price-form` | Block `sw_product_price_form_tax_field` | Block `sw_product_price_card_form_tax_field` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_fields` and `sw_product_price_form_price_field` | Blocks `sw_product_price_card_form_tax_field`, `sw_product_price_card_form_display_prices` and `sw_product_price_card_form_purchase_prices` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_link` and `sw_product_price_form_maintain_currencies_link` | Block `sw_product_price_card_form_currency_link` |
+| `sw-product-price-form` | Block `sw_product_price_form_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` of `sw-product-detail-base` |
+| `sw-product-price-form` | Block `sw_product_price_form_maintain_currencies_modal` | Block `sw_product_price_card_form_maintain_currencies_modal` |
+| `sw-product-price-form` | Computed `prices` and `parentPrices` | `product.price`, `product.purchasePrices`, `parentProduct.price` and `parentProduct.purchasePrices`, or `displayPrices` for the effective display prices |
+| `sw-product-price-form` | Method `removePriceInheritation()` | `copyDefaultPrice(prices)` or `copyDefaultPurchasePrice(prices)` |
+| `sw-product-price-form` | Method `inheritationCheckFunction()` | `isPriceInherited(prices)` |
+| `sw-product-price-form` | CSS classes `sw-product-price-form__*` | CSS classes `sw-product-price-card-form__*` |
+| `sw-product-detail-base` | Block `sw_product_detail_base_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` |
+| `sw-list-price-field` | Props `purchasePrices` and `hidePurchasePrices`, blocks `sw_product_price_form_purchase_price_field` and `sw_product_price_form_purchase_price_field_content` | A separate `sw-purchase-price-field` |
+| `sw-product-detail` | Method `getDefaultPurchasePrices()` | Nothing, products without purchase prices keep `purchasePrices` as `null`; set a default yourself if you need one |
+| `sw-product-detail` | Method `syncVariantPriceInheritance()` | Nothing, display and purchase prices of a variant inherit independently; move load-time customizations to `loadProduct()` |
+
+The price sections of `sw-product-price-card-form` bind a single price array to their inheritance wrapper.
+In a slot override, `currentValue` is that array instead of an object with `price` and `purchasePrices`.
+
+## Jest helper `test/_helper_/majorFeatureFlags` removed
+
+Extension Jest setups that require `src/Administration/Resources/app/administration/test/_helper_/majorFeatureFlags` to activate the major feature flags should run on the Jest harness of the extension tooling instead.
+It registers the feature flags of the installed Shopware version, including the major flags of a major run.
+
+```js
+import { shopwareAdminJestConfig } from './.shopware/jest.mjs';
+
+export default shopwareAdminJestConfig({
+    moduleNameMapper: { '^MyPlugin/(.*)$': '<rootDir>/src/$1' },
+});
+```
+
+`composer admin:setup-extension-tooling` generates the `.shopware/jest.mjs` bridge.
+See *Running specs with Jest* in `src/Administration/Resources/app/administration/extension-tooling/README.md` for the accepted options.
+
+## Sales channel detail components load fewer visibilities and sales channels
+
+- `sw-sales-channel-detail-base`: the currencies of the *Currency* select are loaded without `salesChannels`.
+- `sw-sales-channel-detail-products`: the products contain only the visibility of the current sales channel, without its `salesChannel`.
+- `sw-sales-channel-products-assignment-single-products`: the products are loaded without `visibilities`.
+
+Extensions that read other sales channel or visibility data in these components must load it with their own `sales_channel` or `product_visibility` request.
+
+## Sales channel lists removed from `sw-settings-search-live-search` and `sw-newsletter-recipient-list`
+
+The `salesChannels` data property, the `salesChannelRepository` computed property and the `fetchSalesChannels()` method of `sw-settings-search-live-search` were removed without replacement.
+The `salesChannelFilters` data property of `sw-newsletter-recipient-list` was removed without replacement.
+Both components no longer load sales channels when they are created, because their sales channel selects load their options themselves.
+Extensions that read these properties must load the sales channels themselves, for example with `repositoryFactory.create('sales_channel')`.
+
+## Custom field set lookup removed from `sw-settings-listing-option-criteria-grid`
+
+The `sw-settings-listing-option-criteria-grid` component filters custom fields by `customFieldSet.relations.entityName` directly.
+The `customFieldSetIDs` data property, the `customFieldSetRelationsRepository` and `customFieldsRelationsCriteria` computed properties and the `fetchCustomFieldSetIds()` method were removed without replacement.
+
+## `sw-sales-channel-detail-products.saveProductVisibilities()` removed
+
+The `saveProductVisibilities()` method of the `sw-sales-channel-detail-products` component was removed.
+The component assigns products through the `salesChannelProductAssignmentApiService.assign()` service method, which resolves product groups and categories on the server.
+Extensions that called or overrode `saveProductVisibilities()` must use `salesChannelProductAssignmentApiService.assign(salesChannelId, { productIds })` instead.
+The method repeats the request until the server reports the assignment as complete and resolves with `{ assigned, complete }`.
+
+## Import/export profile language tooltip removed
+
+The deprecated snippet key `sw-import-export.profile.addNewProfileTooltipLanguage` was removed without replacement. Remove references to this tooltip from extensions, as profile creation no longer requires the system language.
 
 ## Removal of deprecated `config` data property in `sw-system-config` component
 
 The deprecated data property `config` in `sw-system-config` component with the legacy card structure was removed. Please use the new data property `schema` with the tab structure instead.
+
+Removed together with it:
+* the data properties `isSyncingFromSchema` and `isSyncingFromConfig`
+* the `schema` and `config` watchers that kept both structures in sync
+* the methods `getSchemaForDomain()`, `assignConfigIds()`, `schemaToConfig()`, `getTabIndexByElementOverlap()` and `configToSchema()`
+* the `<template v-for="config in [tab.cards]">` wrapper in `sw-system-config.html.twig`, which scoped `config` to the active tab's cards for block overrides
+
+`systemConfigApiService.getConfig()` was removed as well; use `systemConfigApiService.getSchema()` instead.
+`sw-system-config` loads its schema only from `getSchema()`, so a decorated or overwritten `getConfig()` is no longer merged into the form.
+
+The route `GET /api/_action/system-config/schema` of `getConfig()` was removed as well.
+`getSchema()` and its route `GET /api/_action/system-config/get-schema` are available since 6.7.16.0.
+They take the same parameters but return tabs instead of cards: `[{ name, title, cards }]`.
+To keep working with the flat list, use `(await systemConfigApiService.getSchema(domain)).flatMap((tab) => tab.cards)`.
+Extensions that add cards by decorating `getConfig()` must decorate `getSchema()` and return the tab structure.
+Instead of `getSchemaForDomain()`, call `this.systemConfigApiService.getSchema(this.domain)`.
+
+Overrides of block `sw_system_config_content_card` or its inner blocks that read `config` must iterate `tab.cards` instead.
+Slot props named `config` (`beforeElements`, `card-element` and `afterElements`) carry the config values and stay.
+
+## Rule select filters removed from promotion and shipping components
+
+The following computed properties were removed:
+
+| Component | Removed computed properties |
+|---|---|
+| `sw-promotion-v2-settings-rule-selection` | `ruleCriteria`, `ruleCriteriaDeprecated` |
+| `sw-promotion-v2-settings-trigger` | `ruleCriteria`, `ruleCriteriaDeprecated` |
+| `sw-promotion-discount-component` | `ruleFilter`, `ruleFilterDeprecated` |
+| `sw-promotion-v2-cart-condition-form` | `ruleFilter`, `ruleFilterDeprecated` |
+| `sw-promotion-v2-conditions` | `personaRuleFilter`, `personaRuleFilterDeprecated`, `cartConditionsRuleFilter`, `orderConditionsFilter`, `orderConditionsFilterDeprecated` |
+| `sw-settings-shipping-price-matrix` | `shippingRuleFilterCriteria`, `shippingRuleFilterCriteriaDeprecated` |
+
+The promotion components use the default rule filter of the rule select instead, which filters the same way.
+
+In `sw-settings-shipping-price-matrix`, bind `ruleFilterCriteria` instead of `shippingRuleFilterCriteria`.
+The rule selects of the price matrix no longer offer rules that are only assigned to the `shipping` module type. They list rules assigned to the `price` module type or to no module type.
+
+`sw-promotion-discount-component.maxValueAdvancedPricesTooltip` was removed without replacement.
 
 ## Custom-field set loader computed properties removed
 
@@ -1385,13 +1949,193 @@ These components switched to a shared loader to remove their duplicate custom-fi
 
 `sw-customer-detail-base` no longer injects `repositoryFactory`, which was retained only for its removed `customFieldSetRepository` property. Extensions that still need `repositoryFactory` must inject it themselves.
 
+## Media default folder lookup computed properties removed
+
+The deprecated computed properties that loaded the media default folder were removed from these Administration components:
+
+| Component | Removed computed properties |
+|---|---|
+| `sw-cms-detail` | `defaultFolderRepository` |
+| `sw-cms-list` | `defaultFolderRepository` |
+| `sw-product-detail-base` | `mediaDefaultFolderRepository`, `mediaDefaultFolderCriteria` |
+| `sw-bulk-edit-product-media` | `mediaDefaultFolderRepository`, `mediaDefaultFolderCriteria` |
+
+Use `mediaDefaultFolderService.getDefaultFolderId(entityName)` to get the id of an entity's default media folder.
+
+## `customFieldSetRepository` computed property removed from `sw-product-stream-detail`
+
+The deprecated computed property `customFieldSetRepository` was removed from `sw-product-stream-detail`.
+The component loads the product custom fields with the new `customFieldRepository` computed property instead.
+
+## Product states in the Administration are replaced by the product type
+
+The Administration replaces the list of product states with one product type: `is-physical` becomes `physical`, `is-download` becomes `digital`.
+The replacements are available since 6.7.7.0.
+
+| Removed | Use instead |
+|---|---|
+| Store `swProductDetail`: getter `productStates`, state `creationStates`, `product.states` | Getter `productType`, state `creationType`, `product.type` |
+| `sw-product-detail`: prop `creationStates` (array), computed `productStates` | Prop `creationType` (string, default `physical`), computed `productType` |
+| Route `sw.product.create`: query `creationStates` | Query `creationType` |
+| `sw-product-detail-base`, `sw-product-detail-specifications`: computed `productStates` | Computed `productType` |
+| `sw-product-detail-variants`: computed `currentProductStates` | Computed `currentProductType` |
+| `sw-product-variants-overview`: prop `productStates` (default `['all']`) and its watcher | Prop `productType` (default `all`) |
+| `sw-product-modal-variant-generation`: `productStates` of the generated variants | `type` of the generated variants |
+| `sw-product-list`: filter `product-states-filter` (property `states`), data `productTypeOptions` | Filter `product-type-filter` (property `type`), computed `productTypes` |
+| `sw-product-stream-value`: computed `productStateOptions`, field type `product_state_list` | Computed `productTypeOptions`, field type `product_type` |
+| Product stream filter field `states` | Field `type` |
+| Rule condition type `cartLineItemProductStates` | `cartLineItemProductType` |
+
+## Order detail loading and editing state moved to the `swOrderDetail` store
+
+Since 6.7.1.0 the order detail page keeps its loading and editing state in the Pinia store `swOrderDetail`.
+The members that synced the old component state were removed:
+
+- `sw-order-detail`: the provides `swOrderDetailOnCreatedByIdChange`, `swOrderDetailOnLoadingChange` and `swOrderDetailOnEditingChange`
+- `sw-order-detail`: the data `isEditing` (use the computed `editing`) and `createdById` (read `order.createdById`), and the computed `isLoading` (read `loading.order`)
+- `sw-order-detail`: the methods `updateCreatedById()`, `onChangeLanguage()`, `onStartEditing()`, `onSaveAndReload()` (use `saveAndReload()`), `onUpdateLoading()` and `onUpdateEditing()` (use `updateEditing(value)`)
+- `sw-order-detail-general` and `sw-order-detail-details`: the prop `isSaveSuccessful`, the computed `isLoading` and the method `updateLoading()`
+- `sw-order-detail-documents`: the computed `isV68Active`
+
+The `<router-view>` in block `sw_order_detail_content_view` no longer gets `is-editing` and `is-save-successful`, and no longer listens to `created-by-id-change`, `loading-change` and `editing-change`.
+Views that emitted these events or read the props use the store instead:
+
+```js
+const orderDetailStore = Shopware.Store.get('swOrderDetail');
+
+orderDetailStore.setLoading(['order', true]); // instead of $emit('loading-change', true)
+orderDetailStore.editing = true; // instead of $emit('editing-change', true)
+const saved = orderDetailStore.savedSuccessful; // instead of the isSaveSuccessful prop
+```
+
+The store getters `isLoading` (true while any part of the order loads) and `isEditing` stay.
+
+## Removed unused order create and state history components
+
+These order components were removed without replacement, because the core no longer uses them:
+
+- `sw-order-create-base`, `sw-order-create-details-header`, `sw-order-create-details-body`, `sw-order-create-details-footer` and `sw-order-create-address-modal`; the order create page consists of `sw-order-create-initial`, `sw-order-create-general` and `sw-order-create-details`
+- `sw-order-state-history-card` and `sw-order-state-history-card-entry`; the order detail page shows the state history in `sw-order-state-history-modal`
+
+## Shipping costs are edited in the general order view
+
+`sw-order-detail-details` no longer edits shipping costs.
+Its computed properties `shippingCosts` and `currency` and its method `onShippingChargeEdited(amount)` were removed.
+Shipping costs are edited in `sw-order-detail-general`: the data `shippingCosts` and the methods `onShippingChargeUpdated(amount)` and `onShippingChargeEdited()`.
+Read the currency from `order.currency`.
+
+## Product detail advanced mode is removed
+
+The advanced mode of the product detail page was removed without replacement.
+All tabs and cards of the product detail page are always visible; the `modeSettings` state of the `swProductDetail` store keeps listing all cards.
+
+These parts were removed:
+
+- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` and `showAdvanceModeSetting`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
+- the store `swProductDetail`: the state `advancedModeSetting`, the loading key `advancedMode` and the getters `showModeSetting` and `advanceModeEnabled`
+- the user config `mode.setting.advancedModeSettings`, which is no longer read or written
+
+The computed `showModeSetting` of `sw-product-detail`, `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form` read the removed store getter.
+Overrides must no longer hide content based on it.
+
+## Legacy rule condition components are removed
+
+The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price` and `sw-condition-is-net-select` were removed.
+The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item`, configured by `Rule::getConfig()` of the PHP rule.
+Since 6.7.13.0 `cartLineItemPurchasePrice` stores `type` (`gross` or `net`) instead of `isNet`.
+
+Extensions that extend or override these components, render `<sw-condition-is-net-select>` or register them with `ruleConditionDataProviderService.addCondition(type, { component })` must use `sw-condition-generic-line-item` for line item conditions and `sw-condition-generic` otherwise, and describe their fields in `Rule::getConfig()`.
+
+## `sw-media-grid` no longer clears the selection on an outside click
+
+`sw-media-grid` no longer clears the media selection when the user clicks outside of it.
+The event `media-grid-selection-clear`, the computed `nonDeselectingComponents` and the methods `createdComponent()`, `beforeDestroyComponent()`, `clearSelectionOnClickOutside()`, `originatesFromExcludedComponent()`, `isEmittedFromChildren()` and `emitSelectionCleared()` were removed without replacement.
+The media sidebar clears the selection explicitly: `sw-media-quickinfo-multiple` emits `media-item-selection-clear`, which `sw-media-index` and `sw-media-modal-v2` handle.
+
+## Removed settings module members
+
+These members of the settings module were removed:
+
+| Component | Removed | Use instead |
+|---|---|---|
+| `sw-settings-index` | data `hideSettingRenameBanner`, methods `getUserConfig()` and `onCloseSettingRenameBanner()`, the user config `settings.hideRenameBanner` | The rename notice comes from the computed `changeNotices` and `sw-dismissible-notices` |
+| `sw-settings-customer-group-detail` | computed `seoUrlRepository` and `seoUrlCriteria`, methods `loadSeoUrls()` and `getSeoUrl()` | The template builds the SEO URLs from `salesChannel.seoUrls` and `domain.url` |
+| `sw-settings-number-range-detail` | computed `selectedNumberRangeSalesChannels`, method `loadSalesChannels()` | Data `selectedSalesChannelsCollection`, method `buildSelectedSalesChannelsCollection()` |
+| `sw-settings-listing-option-base` | computed `productSortingEntityCriteria` | Nothing, it was not used |
+| `sw-settings-language-list` | data `filterSidebarItem`, methods `registerFilterSidebarItem()` and `openFilterSidebar()` | Nothing, the list has no filter sidebar anymore |
+| `sw-settings-snippet-set-list` | methods `onClone()`, `closeCloneModal()` and `getNoPermissionsTooltip()` | The duplicate action calls `onConfirmClone(id)` directly |
+| `sw-settings-snippet-list` | methods `inlineSaveSuccessMessage()` and `createSuccessMessage()` | Nothing |
+| `sw-settings-cache-index` | data `processSuccess`, method `resetButtons()` | Nothing |
+| `sw-settings-services-dashboard-banner` | the component | Nothing, the dashboard no longer shows the services banner |
+
+## Removed product module members
+
+These members of the product module were removed without replacement:
+
+| Component | Removed |
+|---|---|
+| `sw-product-cross-selling-form` | computed `productCrossSellingRepository`, `crossSellingAssigmentRepository` and `disablePositioning`, which were not used |
+| `sw-product-clone-modal`, `sw-product-modal-variant-generation` | computed `progressInPercentage` |
+| `sw-product-packaging-form` | computed `isLoading`, which was not used |
+
+## Removed promotion module members
+
+These members of the promotion module were removed:
+
+| Component | Removed |
+|---|---|
+| `sw-promotion-discount-component` | computed `maxValueAdvancedPricesTooltip` |
+| `sw-promotion-detail-discounts` | data `deleteDiscountId` and `repository` |
+
+## Behaviour changes behind the `v6.8.0.0` flag in the Administration
+
+These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 and become the default in 6.8:
+
+- `sw-media-library` sorts media by `createdAt` descending instead of `fileName` ascending by default, and `sw-media-display-options` defaults to `createdAt` descending instead of ascending.
+  Overrides that need the old order must set `sorting` explicitly.
+- `sw-media-preview-v2.buildSourceSet()` uses `thumbnail.url` as it is, because the server returns encoded URLs, see `Changed URL generation of MediaUrlGenerator`.
+  Running `encodeURI()` on a thumbnail URL encodes it twice.
+- `mailService.sendMailTemplate()` no longer falls back to `mailTemplate.mailTemplateType.templateData` when `templateData` is empty, see `Removed stored mail_template_type.template_data`.
+  Pass `templateData` explicitly, or use `getDataAndSendMailTemplate()`, `previewMailTemplate()` or `simulateMailTemplate()`, which load the data on the server.
+- `sw-order-send-document-modal.onMailTemplateChange()` no longer writes the order into `mailTemplate.mailTemplateType.templateData`.
+  The preview loads the order through the `entities` of `previewMailTemplate()`.
+
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
 
+## Removed `ssoSettingsService` injection from the profile and role pages
+
+The `ssoSettingsService` injection of `sw-profile-index`, `sw-users-permissions-role-detail` and `sw-users-permissions-role-listing` is deprecated and will be removed.
+These components verify the user through `userVerificationService.verify()`, which handles SSO sessions itself.
+Extensions that read `this.ssoSettingsService` in an override of these components should inject the service themselves.
+
+## Address and canonical variant selects based on `sw-entity-single-select`
+
+The address select of `sw-order-customer-address-select` and the canonical variant select of `sw-product-seo-form` are based on `sw-entity-single-select`.
+The members that loaded the options for the old `sw-single-select` were removed.
+Change the loaded options through `customerAddressCriteria` and `canonicalVariantCriteria`.
+The Twig blocks `sw_product_seo_form_canonical_url_select`, `sw_product_seo_form_canonical_url_select_selection` and `sw_product_seo_form_canonical_url_select_result` were removed.
+Override `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result` instead.
+
+## Product indexing members removed from `sw-category-tree`
+
+The `syncProducts()` and `indexProducts()` methods and the `productRepository` computed property were removed from `sw-category-tree` without replacement.
+The server re-indexes the products of a moved category itself, so extensions should stop calling or overriding these members.
+
+## Index request members removed from the variant generator
+
+The `indexProducts()` method and the `productIds` and `cacheService` properties were removed from the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` without replacement.
+Its sync requests queue the indexing of the products they write, so extensions should stop calling these members.
+
 ## Deprecated `sw-media-upload-v2.getUploadFailureMessage()`
 
 The `getUploadFailureMessage()` method on `sw-media-upload-v2` is deprecated and will be removed without replacement. Upload failure notifications are handled centrally by `sw-upload-status`; extensions should stop calling or overriding this method.
+
+## Removed `sw-media-field.popoverConfig`
+
+The `popoverConfig` computed property of `sw-media-field` was removed without replacement.
+The media picker renders in `mt-floating-ui`, which positions itself and does not read a popover configuration.
 
 ## Deprecated state select styling members in the order module
 
@@ -1415,168 +2159,121 @@ const integrationRepository = Shopware.Service('repositoryFactory').create('inte
 await integrationRepository.save(integration);
 ```
 
-<details>
+Set `integration.admin` on the entity before you save it; the repository needs the entity, not only its id.
 
-### Block removals
+## Removed `validationService.email()`
 
-Due to inappropriate block names, the following deprecated blocks have been removed. Use the respective replacements instead:
+`Shopware.Service('validationService').email()` is removed.
+Use `Shopware.Service('validationApiService').validateEmailAddress(value)` instead.
+It returns a promise and validates the address on the server through `POST /api/_action/validation/email`, so the calling code has to become async.
 
-#### sw-cms-el-config-buy-box.html.twig
+The `email` rule of the `validation` mixin goes away with the method.
+A component that uses the mixin, like `sw-vector-field`, and gets `validation="email"` then always reports the value as invalid.
+Check email addresses with `validateEmailAddress()` instead, for example before saving.
 
-* `sw_cms_element_buy_box_config_product_variant_label` -> `sw_cms_element_buy_box_config_product_selection_label`
-* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_buy_box_config_product_select_result_item_inner`
+## Vuex and `Shopware.State` are removed
 
-#### sw-cms-el-config-cross-selling.html.twig
+The Administration no longer ships Vuex.
+All core stores are Pinia stores, which you reach through `Shopware.Store`.
+The following APIs are removed:
 
-* `sw_entity_single_select_variant_selected_item` -> `sw_cms_element_cross_selling_config_content_products_selection_label`
-* `sw_entity_single_select_variant_result_item` -> `sw_cms_element_cross_selling_config_content_products_select_result_item`
-* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_cross_selling_config_content_products_select_result_item_inner`
+* `Shopware.State` and its factory `src/core/factory/state.factory.ts`
+* the `state` factory of the container, `Shopware.Application.getContainer('factory').state`
+* `$store` on components
+* the component helpers `mapVuexState`, `mapVuexGetters`, `mapVuexMutations` and `mapVuexActions` of `Shopware.Component.getComponentHelper()`
+* the `vuex` package
+* the global type `VuexRootState`; declare the types of your stores in `PiniaRootState`
 
-#### sw-cms-el-config-product-box.html.twig
+Replace them like this:
+
+| Vuex | Pinia |
+|---|---|
+| `Shopware.State.registerModule('acme', { namespaced: true, state, getters, mutations, actions })` | `Shopware.Store.register({ id: 'acme', state: () => ({ … }), getters, actions })`; mutations become actions |
+| `Shopware.State.unregisterModule('acme')` | `Shopware.Store.unregister('acme')` |
+| `Shopware.State.get('acme').value`, `this.$store.state.acme.value` | `Shopware.Store.get('acme').value` |
+| `Shopware.State.getters['acme/total']` | `Shopware.Store.get('acme').total` |
+| `Shopware.State.commit('acme/setValue', value)` | `Shopware.Store.get('acme').setValue(value)` or `Shopware.Store.get('acme').value = value` |
+| `Shopware.State.dispatch('acme/load', id)` | `Shopware.Store.get('acme').load(id)` |
+| `Shopware.State.watch((state) => state.acme.value, callback)` | `watch(() => Shopware.Store.get('acme').value, callback)` with `watch` from `vue` |
+| `Shopware.State.subscribe(callback)` | `Shopware.Store.get('acme').$subscribe(callback)` |
+| `Shopware.State.subscribeAction(callback)` | `Shopware.Store.get('acme').$onAction(callback)` |
+| `mapVuexState('acme', ['value'])`, `mapVuexGetters('acme', ['total'])` | `mapState(() => Shopware.Store.get('acme'), ['value', 'total'])` |
+| `mapVuexMutations('acme', ['setValue'])`, `mapVuexActions('acme', ['load'])` | `mapActions(() => Shopware.Store.get('acme'), ['setValue', 'load'])` |
+
+`mapState` and `mapActions` come from `Shopware.Component.getComponentHelper()` as well.
+All of these Pinia APIs already exist in Shopware 6.7.
+
+These core stores have a different id in Pinia; all others kept their Vuex id:
+
+| Vuex module | Pinia store |
+|---|---|
+| `cmsPageState` | `cmsPage` |
+| `swFlowState` | `swFlow` |
+| `paymentOverviewCardState` | `paymentOverviewCard` |
+
+The Vuex module `usageData` has no Pinia store.
+
+## Removed CMS page override helpers
+
+The following component methods are removed:
+
+* `resetCmsPageState()` of `sw-cms-detail`, which `sw-cms-create` inherits.
+  Override or call `resetRelatedStores()` instead; it resets the Pinia stores `cmsPage`, `swCategoryDetail` and `swProductDetail`.
+* `extractSlotOverrides()`, `getCmsPageOverrides()` and `deleteSpecifcKeys()` of `sw-category-detail`
+* `getCmsPageOverrides()` and `deleteSpecifcKeys()` of `sw-product-detail`
+
+The methods of `sw-category-detail` and `sw-product-detail` have no replacement.
+The layout editor now writes slot config changes back to the category or product itself.
+
+The action `resetCmsPageState()` of the Pinia store `cmsPage` stays.
+
+## Removed Twig blocks with misleading names in CMS element configs
+
+The following blocks of CMS element configs and of `sw-product-cross-selling-assignment` were named after other components and have been removed.
+Override the blocks listed below instead.
+
+### sw-cms-el-config-buy-box.html.twig
+
+* `sw_cms_element_buy_box_config_product_variant_label` -> `sw_cms_element_buy_box_config_mt_product_variant_label`
+* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_buy_box_config_mt_product_select_result_label`
+
+### sw-cms-el-config-cross-selling.html.twig
+
+* `sw_entity_single_select_variant_selected_item` -> `sw_cms_element_cross_selling_config_mt_product_variant_label`
+* `sw_entity_single_select_variant_result_item` -> `sw_cms_element_cross_selling_config_mt_product_select_result_item`
+* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_cross_selling_config_mt_product_select_result_label`
+
+### sw-cms-el-config-image-slider.html.twig
+
+* `sw_cms_element_image_gallery_config_settings_display_mode` -> `sw_cms_element_image_slider_config_mt_settings_display_mode`
+* `sw_cms_element_image_gallery_config_settings_display_mode_select` -> `sw_cms_element_image_slider_config_mt_settings_display_mode_select`
+* `sw_cms_element_image_gallery_config_settings_min_height` -> `sw_cms_element_image_slider_config_mt_settings_min_height`
+* `sw_cms_element_image_gallery_config_settings_vertical_align` -> `sw_cms_element_image_slider_config_mt_settings_vertical_align`
+
+### sw-cms-el-config-product-box.html.twig
 
 * `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_product_box_config_product_select_result_item_inner`
 
-#### sw-cms-el-config-product-description-reviews.html.twig
+### sw-cms-el-config-product-description-reviews.html.twig
 
-* `sw_entity_single_select_variant_selected_item` -> `sw_cms_element_product_description_reviews_config_product_selection_label`
-* `sw_entity_single_select_variant_result_item` -> `sw_cms_element_product_description_reviews_config_product_select_result_item`
-* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_product_description_reviews_config_product_select_result_item_inner`
+* `sw_entity_single_select_variant_selected_item` -> `sw_cms_element_product_description_reviews_config_mt_product_variant_label`
+* `sw_entity_single_select_variant_result_item` -> `sw_cms_element_product_description_reviews_config_mt_product_select_result_item`
+* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_product_description_reviews_config_mt_product_select_result_label`
 
-#### sw-cms-el-config-product-slider.html.twig
+### sw-cms-el-config-product-slider.html.twig
 
-* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_product_slider_config_content_products_select_result_item_inner`
+* `sw_entity_single_select_base_results_list_result_label` -> `sw_cms_element_product_slider_config_mt_entity_single_select_base_results_list_result_label`
 
-#### sw-product-cross-selling-assignment.html.twig
+### sw-product-cross-selling-assignment.html.twig
 
 * `sw_entity_single_select_base_results_list_result_label` -> `sw_product_cross_selling_assignment_select_result_item_inner`
 
+<details>
+
 ## Migrating Options API overrides to the Composition API Extension System
 
-Starting with Shopware 6.7, core components are gradually being migrated from Options API to Composition API using `createExtendableSetup()`. When a component you override has been converted, a backward-compatibility shim keeps your existing `Shopware.Component.override()` call working — but logs a deprecation warning. In Shopware 6.8, all fully-migrated components will require the new `overrideComponentSetup()` API.
-
-This guide shows how to migrate your plugin override to `Shopware.Component.overrideComponentSetup()` so it works natively against Composition API components.
-
-> **Note:** Only migrate overrides for components that have already been converted to use `createExtendableSetup()`. If the target component still uses Options API, keep using `Shopware.Component.override()` as-is.
-
-### Before: Options API override
-
-```javascript
-Shopware.Component.override('sw-product-list', {
-    data() {
-        return {
-            customFilters: [],
-            isCustomMode: false,
-        };
-    },
-
-    computed: {
-        columns() {
-            const original = this.$super('columns');
-            return [...original, { property: 'custom', label: 'Custom' }];
-        },
-    },
-
-    methods: {
-        async loadData() {
-            await this.$super('loadData');
-            this.customFilters = await this.fetchCustomFilters();
-        },
-
-        async fetchCustomFilters() {
-            // ...
-        },
-    },
-
-    watch: {
-        isCustomMode(val) {
-            if (val) this.loadData();
-        },
-    },
-});
-```
-
-### After: Composition API override
-
-```javascript
-import { ref, computed, watch } from 'vue';
-
-Shopware.Component.overrideComponentSetup()('sw-product-list', (previousState, props, context) => {
-    const customFilters = ref([]);
-    const isCustomMode = ref(false);
-
-    // computed — previousState refs are NOT auto-unwrapped, use .value
-    const columns = computed(() => {
-        return [...previousState.columns.value, { property: 'custom', label: 'Custom' }];
-    });
-
-    // method — call the original via previousState
-    async function loadData() {
-        await previousState.loadData.value();
-        customFilters.value = await fetchCustomFilters();
-    }
-
-    async function fetchCustomFilters() {
-        // ...
-    }
-
-    watch(isCustomMode, (val) => {
-        if (val) loadData();
-    });
-
-    return {
-        customFilters,
-        isCustomMode,
-        columns,
-        loadData,
-        fetchCustomFilters,
-    };
-});
-```
-
-### Key differences
-
-| Concept | Options API (`override`) | Composition API (`overrideComponentSetup`) |
-|---|---|---|
-| Reactive state | `data()` returning an object | `ref()` / `reactive()` |
-| Calling the original method | `this.$super('methodName')` | `previousState.methodName.value()` |
-| Accessing original computed | `this.$super('columns')` | `previousState.columns.value` |
-| Watching state | `watch: { prop: handler }` | `watch(ref, handler)` |
-| Accessing props | `this.myProp` | `props.myProp` |
-| Emitting events | `this.$emit(...)` | `context.emit(...)` |
-| Refs are not auto-unwrapped | n/a | Always use `.value` on `previousState` refs |
-
-### TypeScript: typing the override
-
-If the target component declares its public API in `ComponentPublicApiMapping`, you get full type safety:
-
-```typescript
-import { ref, computed } from 'vue';
-import type SwProductList from 'src/module/sw-product/page/sw-product-list';
-
-Shopware.Component.overrideComponentSetup<typeof SwProductList>()(
-    'sw-product-list',
-    (previousState, props) => {
-        // previousState is fully typed — IDE autocomplete works
-        const columns = computed(() => [
-            ...previousState.columns.value,
-            { property: 'custom', label: 'Custom' },
-        ]);
-
-        return { columns };
-    },
-);
-```
-
-### Unsupported Options API patterns
-
-The following patterns have no direct equivalent in `overrideComponentSetup()` and must be restructured:
-
-| Pattern | Alternative |
-|---|---|
-| `provide` | Not supported in overrides; move `provide` into the component itself |
-| `components` / `directives` | Register globally via `Shopware.Component.register()` / `Shopware.Directive.register()` |
-| `render()` function | Not supported in overrides |
-| Dot-notation watch paths (`'a.b.c'`) | Use a `computed` to extract the nested value, then `watch` the computed ref |
+`Shopware.Component.overrideComponentSetup()` is private now, see "Composition API extension system is no longer a public entry point".
+Move its calls to an experimental override SFC (`<component>.override.vue`) as described in `src/Administration/Resources/app/administration/technical-docs/03-extensibility/08-native-overrides-on-twig-components.md`.
 
 ## Removal of `loadConfigSettingGroups()` in `sw-product-detail-variants`
 
@@ -1608,113 +2305,99 @@ Please use the `dataSource` prop instead to align with the parent `sw-data-grid`
 />
 ```
 
-## Axios v1 is now the default HTTP client
+## Administration HTTP client ships only Axios 1.x
 
-Starting with Shopware 6.8, axios 1.x is the default HTTP client for the Administration, replacing axios 0.30.2.
-This change addresses the security vulnerability CVE-2023-45857 present in older axios versions.
+The Administration HTTP client (`httpClient`) became a single Axios 1.x instance.
+The legacy Axios 0.x dependency and the `axios-v1` package alias were removed.
+The compatibility mode for Axios 0.x behaviour, the `CancelToken` shim and the version-specific aliases were removed with 6.8.
 
-### What changed
+### Axios 1.x behaviour for every request
 
-**Shopware 6.7.x:**
-- Default: axios 0.30.2
-- Opt-in to v1: `useAxiosV1: true`
-- Repository requests use axios 1.x internally so the standard data-access path is migrated before the global switch. Their transport is not configurable through repository options because repositories do not expose axios as part of their public contract.
+The `useAxiosV1` request option was removed.
+Every request now behaves like Axios 1.x:
 
-**Shopware 6.8.0+ (with `V6_8_0_0` feature flag active):**
-- Direct HTTP request default: axios 1.x
-- Direct HTTP request opt-out to v0: `useAxiosV1: false`
+- **Query encoding.** `[` and `]` are percent-encoded (`?ids%5B%5D=1&ids%5B%5D=2`), Axios 0.x kept them literal (`?ids[]=1&ids[]=2`).
+  This also applies to `httpClient.getUri()`.
+  Pass an own `paramsSerializer` if a request depends on the literal form.
+- **Response headers.** `response.headers` is an `AxiosHeaders` instance instead of a plain object.
+  Lower-case property access such as `response.headers['content-type']` works as before.
 
-### Key differences between axios 0.30.2 and axios 1.x
+Remove the option from your requests:
 
-**Request Cancellation:**
 ```javascript
-// Axios 0.30.2 (deprecated CancelToken)
-const { CancelToken } = Axios;
-const source = CancelToken.source();
+// Before
+this.httpClient.get('/api/endpoint', { useAxiosV1: false });
 
-httpClient.get('/api/endpoint', {
-    cancelToken: source.token,
+// After
+this.httpClient.get('/api/endpoint');
+```
+
+### Request interceptors and header groups
+
+Request interceptors see the headers after Axios 1.x merged the `common` and method groups.
+An interceptor that wrote `config.headers.common[...]` or `config.headers.post[...]` failed with a `TypeError`, already on 6.7.
+Set the header on `config.headers` directly:
+
+```javascript
+// Before
+httpClient.interceptors.request.use((config) => {
+    config.headers.common['x-my-header'] = 'value';
+    return config;
 });
-source.cancel('Operation cancelled');
 
-// Axios 1.x (modern AbortController)
+// After
+httpClient.interceptors.request.use((config) => {
+    config.headers['x-my-header'] = 'value';
+    return config;
+});
+```
+
+### `CancelToken` replaced by `AbortController`
+
+`httpClient.CancelToken`, the `cancelToken` request option, and the `CancelToken` and `Cancel` exports of `src/core/factory/http.factory` were removed.
+Use `AbortController`:
+
+```javascript
+// Before
+const source = httpClient.CancelToken.source();
+httpClient.get('/api/endpoint', { cancelToken: source.token });
+source.cancel();
+
+// After
 const controller = new AbortController();
-
-httpClient.get('/api/endpoint', {
-    signal: controller.signal,
-    useAxiosV1: true,
-});
+httpClient.get('/api/endpoint', { signal: controller.signal });
 controller.abort();
 ```
 
-**Error Detection:**
-```javascript
-// Works for both versions
-if (httpClient.isCancel(error)) {
-    // Handle cancellation
-}
+Detect cancellations with `httpClient.isCancel(error)`.
 
-// Axios 1.x specific
-if (error.name === 'CanceledError' || error.code === 'ERR_CANCELED') {
-    // Handle cancellation
-}
-```
+`Shopware.Service('messageQueueService').consume(receiver, signal)` accepts only an `AbortSignal` as second argument.
 
-**Interceptors and Defaults:**
+### Version-specific escape hatches
 
-The Administration HTTP client is a Shopware-owned compatibility facade. Interceptors and defaults registered through its existing public API are mirrored to both internal axios clients:
+`httpClient.axiosV0`, `httpClient.axiosV1`, `httpClient.interceptorsV0`, `httpClient.interceptorsV1`, `httpClient.defaultsV0` and `httpClient.defaultsV1` were removed.
+Use `httpClient`, `httpClient.interceptors` and `httpClient.defaults` directly:
 
 ```javascript
-const interceptorId = httpClient.interceptors.request.use(myRequestHandler);
-httpClient.defaults.headers.common['my-header'] = 'value';
+// Before
+httpClient.interceptorsV1.request.use(handler);
 
-// Removes the interceptor from both internal clients
-httpClient.interceptors.request.eject(interceptorId);
+// After
+httpClient.interceptors.request.use(handler);
 ```
 
-Extensions do not need to know which axios version handles a request. The underlying axios instances and their version-specific types are no longer part of the public HTTP-client contract. During the transition, the facade remains structurally compatible with `AxiosInstance`, `AxiosRequestConfig.useAxiosV1`, and `axios-mock-adapter` to avoid unnecessary source changes.
+### TypeScript
 
-### Migration guide
+Type imports from `axios-v1` no longer resolve.
+Use Shopware's HTTP types instead of Axios types:
 
-Most code will work without changes.
-However, if you use request cancellation or depend on specific axios behavior:
-
-1. **Update cancellation logic** to use `AbortController` instead of `CancelToken`
-2. **Test your plugin** with axios v1 before the 6.8 release
-3. **Review error handling** for version-specific error codes
-
-**If a direct HTTP request needs axios 0.30.2 temporarily:**
-```javascript
-// Explicitly opt-out to use axios 0.30.2
-httpClient.request({
-    method: 'get',
-    url: '/api/endpoint',
-    useAxiosV1: false, // Force axios 0.30.2
-});
+```typescript
+import type { HttpClient, HttpError, HttpRequestConfig, HttpResponse } from 'src/core/factory/http-client.types';
 ```
 
-### Future removal
+`HttpClient` stays structurally compatible with `AxiosInstance`, so passing the client to `axios-mock-adapter` keeps compiling.
 
-Axios 0.30.2 support will be completely removed in a future major release.
-The `useAxiosV1` flag will be deprecated once axios v1 becomes the sole version.
-Plan to migrate all code to axios v1 as soon as possible.
-
-For detailed migration instructions, see the migration guide at `src/Administration/Resources/app/administration/technical-docs/09-security/axios-migration-guide.md`.
-The architectural rationale is documented in [Keep Administration HTTP transports behind a compatibility facade](adr/2026-07-23-administration-http-client-compatibility-facade.md).
-
-## Removal of "sw-empty-state"
-
-The old `sw-empty-state` component will be removed in the next major version.
-Please use the new `mt-empty-state` component instead.
-
-Before:
-```html
-<sw-empty-state title="short title" subline="longer subline" />
-```
-After:
-```html
-<mt-empty-state title="short title" description="longer description"/>
-```
+See the migration guide at `src/Administration/Resources/app/administration/technical-docs/09-security/axios-migration-guide.md` and the [single-transport ADR](adr/2026-09-11-administration-http-client-single-transport.md).
 
 ## Removed empty state Twig block anchors
 
@@ -1722,13 +2405,126 @@ The empty Twig anchors left behind when Administration empty states moved to `mt
 
 ## Removed the `assetFilter` computed of the empty state components
 
-The `assetFilter` computed became unused when the Administration empty states moved to `mt-empty-state`, and was removed from `sw-cms-layout-assignment-modal`, `sw-flow-list`, `sw-mail-header-footer-list`, `sw-mail-template-list`, `sw-order-customer-grid`, `sw-promotion-v2-individual-codes-behavior`, `sw-sales-channel-products-assignment-dynamic-product-groups`, `sw-settings-listing-option-criteria-grid`, `sw-settings-listing`, `sw-settings-product-feature-sets-values-card` and `sw-tax-rule-card`.
+The `assetFilter` computed became unused when the Administration empty states moved to `mt-empty-state`, and was removed from `sw-cms-layout-assignment-modal`, `sw-flow-list`, `sw-mail-header-footer-list`, `sw-mail-template-list`, `sw-order-customer-grid`, `sw-product-detail-context-prices`, `sw-product-detail-cross-selling`, `sw-promotion-v2-individual-codes-behavior`, `sw-sales-channel-products-assignment-dynamic-product-groups`, `sw-settings-listing-option-criteria-grid`, `sw-settings-listing`, `sw-settings-product-feature-sets-values-card` and `sw-tax-rule-card`.
 
 An override that read it resolves the filter directly instead:
 
 ```js
 Shopware.Filter.getByName('asset');
 ```
+
+Templates cannot reach `Shopware`, so an override whose template still calls `assetFilter(…)` defines the computed itself:
+
+```js
+computed: {
+    assetFilter() {
+        return Shopware.Filter.getByName('asset');
+    },
+},
+```
+
+## Removed unused `dateFilter` computeds
+
+The `dateFilter` computed became unused when the Administration templates switched to `sw-time-ago` for past dates, and was removed from `sw-advanced-selection-rule`, `sw-cms-layout-modal`, `sw-cms-list`, `sw-dashboard-statistics`, `sw-extension-card-base`, `sw-import-export-activity`, `sw-import-export-activity-log-info-modal`, `sw-import-export-activity-result-modal`, `sw-media-folder-item`, `sw-media-media-item`, `sw-newsletter-recipient-list`, `sw-order-document-card`, `sw-order-general-info`, `sw-order-list`, `sw-order-send-document-modal`, `sw-order-state-history-card-entry`, `sw-product-detail-reviews`, `sw-product-list`, `sw-product-stream-list`, `sw-promotion-v2-individual-codes-behavior`, `sw-review-detail`, `sw-review-list`, `sw-sales-channel-detail-base`, `sw-sales-channel-list`, `sw-settings-logging-list`, `sw-settings-rule-list` and `sw-settings-snippet-set-list`.
+
+An override that still calls `dateFilter(…)`, in its script or in its template, defines the computed itself:
+
+```js
+computed: {
+    dateFilter() {
+        return Shopware.Filter.getByName('date');
+    },
+},
+```
+
+## `sw-loader`, `sw-skeleton-bar` and `sw-progress-bar` are replaced by `mt-*`
+
+Use `mt-loader`, `mt-skeleton-bar` and `mt-progress-bar` instead of the deprecated `sw-loader`, `sw-skeleton-bar` and `sw-progress-bar`.
+The `mt-*` components are available in 6.7 already.
+
+Keep these differences in mind:
+
+- `mt-progress-bar` takes `model-value` instead of `value` and emits `update:model-value` instead of `update:value`.
+- `mt-progress-bar` has no default for `max-value`.
+  Set `:max-value="100"` to keep the previous scale.
+- `mt-progress-bar` no longer updates the last user activity when its value changes.
+- `mt-loader` shows a backdrop by default.
+  Set `:backdrop="false"` to show the loader without it.
+- The CSS classes change from `.sw-loader*`, `.sw-skeleton-bar*` and `.sw-progress-bar*` to `.mt-loader*`, `.mt-skeleton-bar*` and `.mt-progress-bar*`.
+
+## `sw-text-editor` is replaced by `mt-text-editor`
+
+`sw-text-editor` and its sub-components `sw-text-editor-toolbar`, `sw-text-editor-toolbar-button`, `sw-text-editor-toolbar-table-button`, `sw-text-editor-table-toolbar` and `sw-text-editor-link-menu` have been removed.
+Use `mt-text-editor` instead, which is available in 6.7 already.
+
+Map the props, events and slots of `sw-text-editor` like this:
+
+| `sw-text-editor` | `mt-text-editor` |
+|---|---|
+| `value`, `v-model:value` | `model-value`, `v-model` |
+| `@update:value` | `@update:model-value` |
+| `button-config` | `custom-buttons` with `CustomButton` objects (`name`, `label`, `icon`, `action(editor)`, `children`, `position`) |
+| `allow-inline-data-mapping` | `:custom-buttons="[createTextEditorDataMappingButton(() => dataMappings)]"` |
+| `label` slot | `label` prop |
+| `is-inline-edit`, `label`, `placeholder`, `disabled`, `error` | Unchanged |
+| `vertical-align`, `sanitize-input`, `sanitize-field-name`, `sanitize-info-warn`, `enable-transparent-background` | No replacement |
+
+`createTextEditorDataMappingButton` is available through `Shopware.Component.getComponentHelper()`.
+The toolbar sub-components have no tag replacement.
+Configure the toolbar of `mt-text-editor` with `custom-buttons`, `excluded-buttons` and the `#button_<name>` slots instead.
+`mt-text-editor` supports tables itself and edits links with `sw-text-editor-toolbar-button-link` in its `#button_link` slot.
+
+## Removed form components `sw-select-number-field`, `sw-entity-many-to-many-select` and `sw-help-sidebar`
+
+The deprecated Administration components `sw-select-number-field`, `sw-entity-many-to-many-select` and `sw-help-sidebar` have been removed.
+
+### Replace `sw-select-number-field` with `mt-select`
+
+Pass the options as `:options` with numeric values, and use `v-model` or `model-value` instead of `value`.
+An `options` array in the old format keeps working with `value-property="id"` and `label-property="name"`.
+Option names as locale objects need to be translated before they are passed to `mt-select`, and `aside` has no replacement.
+
+Before:
+
+```html
+<sw-select-number-field v-model:value="columns" :label="$t('acme.columns')">
+    <option value="1">1</option>
+    <option value="2">2</option>
+</sw-select-number-field>
+```
+
+After:
+
+```html
+<mt-select v-model="columns" :label="$t('acme.columns')" :options="[{ value: 1, label: '1' }, { value: 2, label: '2' }]" />
+```
+
+### Replace `sw-entity-many-to-many-select` with `sw-entity-multi-select`
+
+`sw-entity-multi-select` takes the same props, events and slots, except `local-mode`.
+In `local-mode`, both components only emit the updated entity collection, so the tag can be replaced.
+Without `local-mode`, `sw-entity-many-to-many-select` saved the association immediately.
+`sw-entity-multi-select` does not, so handle `update:entity-collection` and save the parent entity.
+
+### Remove `sw-help-sidebar`
+
+`sw-help-sidebar` has been removed without replacement.
+The help center content is part of `sw-help-center-v2`, which keeps the Twig blocks `sw_help_sidebar`, `sw_help_sidebar_support_content`, `sw_help_sidebar_support_documentation`, `sw_help_sidebar_support_create_support_request` and `sw_help_sidebar_support_placeholder`.
+Move overrides of `sw-help-sidebar` to `sw-help-center-v2`, and check their markup, because the entries are `mt-action-menu-item` components now.
+
+## `sw-popover` `resize-width` is replaced by `match-reference-width`
+
+The `resize-width` prop of `sw-popover` has been removed.
+Use `match-reference-width` instead, which `sw-popover` accepts since 6.7.6.0.
+
+`sw-popover` itself is deprecated in favor of `mt-floating-ui`.
+When you move to `mt-floating-ui`, keep these differences in mind:
+
+- Replace `v-if` with `:is-opened`, because `mt-floating-ui` is closed by default.
+- `popover-class` becomes `class`.
+- `popover-config-extension` roughly maps to `floating-ui-options`.
+- `z-index` has no replacement.
+- `mt-floating-ui` positions itself at its `#trigger` slot or `anchor-element` instead of the parent element.
 
 ## `sw-tabs` automatic wrapper switch deferred
 
@@ -1742,105 +2538,88 @@ When an extension has already prepared for the Meteor API, it can opt in to the 
 
 Prefer migrating directly to `mt-tabs`. The opt-in only helps validate a prepared migration while retaining the wrapper; it does not replace the migration required before 6.9.
 
-The `mt-tabs` API uses an `items` prop instead of `sw-tabs-item` child components and does not support the legacy content slot. The codemod cannot fully convert this API difference; review every TODO it creates.
-
-### Replace `sw-tabs` with `mt-tabs`
-
-Before:
-
-```html
-<sw-tabs />
-```
-
-After:
-
-```html
-<mt-tabs />
-```
+The `mt-tabs` API uses an `items` prop instead of `sw-tabs-item` child components.
 
 ### Replace `sw-tabs-item` children with the `items` prop
 
+Each `sw-tabs-item` becomes an entry of the Meteor `TabItem` type:
+
+| `sw-tabs-item` | `TabItem` |
+|---|---|
+| `name` | `name` |
+| Slot text or `title` | `label`; keep `$t(…)` as an expression, so that the label stays translated |
+| `route` | `name` with the route name and `onClick: () => $router.push(route)`; set `:default-item="$route.name"` on `mt-tabs` |
+| `has-error` | `hasError` |
+| `disabled` | `disabled` |
+| `has-warning` | `badge: 'warning'` |
+| `v-if` | Add the entry conditionally, for example `...(condition ? [item] : [])`, because 6.7 ignores the `hidden` flag of `TabItem` |
+| `v-for` | Map the list to entries, for example in a computed property |
+| `@click` | `onClick` |
+| `active`, `active-tab`, `error-tooltip`, `warning-tooltip` | No replacement; `mt-tabs` tracks the active item itself |
+
 Before:
 
 ```html
-<sw-tabs>
-    <template #default="{ active }">
-        <sw-tabs-item name="tab1">Tab 1</sw-tabs-item>
-        <sw-tabs-item name="tab2">Tab 2</sw-tabs-item>
-    </template>
+<sw-tabs position-identifier="acme-tabs">
+    <sw-tabs-item name="general">{{ $t('acme.tabs.general') }}</sw-tabs-item>
+    <sw-tabs-item :route="{ name: 'acme.detail.seo' }" :has-error="seoError">{{ $t('acme.tabs.seo') }}</sw-tabs-item>
 </sw-tabs>
 ```
 
 After:
 
 ```html
-<mt-tabs :items="[
-    {
-        label: 'Tab 1',
-        name: 'tab1',
-    },
-    {
-        label: 'Tab 2',
-        name: 'tab2',
-    },
-]" />
+<mt-tabs
+    position-identifier="acme-tabs"
+    small
+    :default-item="$route.name"
+    :items="[
+        { name: 'general', label: $t('acme.tabs.general') },
+        { name: 'acme.detail.seo', label: $t('acme.tabs.seo'), hasError: seoError, onClick: () => $router.push({ name: 'acme.detail.seo' }) },
+    ]"
+/>
 ```
 
-### Render content outside `mt-tabs`
+### Use the item name from `new-item-active`
 
-The legacy `content` slot is not supported. Store the active item from `new-item-active` and render the corresponding content outside the component.
+`mt-tabs` emits the name of the new active item, while `sw-tabs` emitted the `sw-tabs-item` component.
+Replace `$event.name` with `$event`, and adjust methods that receive the item.
+`new-item-active` of `sw-meteor-page` emits the name as well, because the component renders `mt-tabs` with 6.8.
 
 Before:
 
 ```html
-<sw-tabs>
-    <template #content="{ active }">
-        The current active item is {{ active }}
-    </template>
-</sw-tabs>
+<sw-tabs position-identifier="acme-tabs" @new-item-active="onTab($event.name)" />
 ```
 
 After:
 
 ```html
-<mt-tabs @new-item-active="setActiveItem" />
-
-The current active item is {{ activeItem }}
+<mt-tabs position-identifier="acme-tabs" :items="items" @new-item-active="onTab($event)" />
 ```
 
-### Rename `is-vertical` to `vertical`
+### Set `small` and `position-identifier`
 
-Before:
+`sw-tabs` rendered small tabs by default, `mt-tabs` does not.
+Add `small` to keep the previous size.
+`mt-tabs` requires `position-identifier`, because extensions add their tabs through it.
 
-```html
-<sw-tabs is-vertical />
-```
+### Keep the `content` slot
 
-After:
+The `content` slot still works with the Administration `mt-tabs` and receives the name of the active item as `active`.
 
-```html
-<mt-tabs vertical />
-```
+### Replace `is-vertical` and `align-right`
 
-### Remove `align-right`
-
-`mt-tabs` has no replacement for `align-right`.
-
-Before:
-
-```html
-<sw-tabs align-right />
-```
-
-After:
-
-```html
-<mt-tabs />
-```
+Use `vertical` instead of `is-vertical`.
+`mt-tabs` has no replacement for `align-right`, so remove it.
 
 ## Removed Administration Twig blocks from legacy `sw-tabs` branches
 
 The affected core Administration components use `mt-tabs` in their `v6.8.0.0` branches. Their legacy `sw-tabs` fallback branches have been removed. Extensions can no longer extend these areas through the removed Twig blocks. Custom tab entries need to migrate to the new `mt-tabs` item API or to the tab item data provided by the corresponding Administration component.
+
+The legacy `sw-tabs` branches of `sw-meteor-page`, `sw-meteor-card`, `sw-extension-component-section`, `sw-cms-list`, `sw-generic-custom-entity-detail`, `sw-product-detail-variants`, `sw-users-permissions-role-detail` and `sw-settings-usage-data` have been removed as well.
+They contain no Twig blocks, but overrides that rely on their `sw-tabs` markup need to move to the `mt-tabs` items.
+`sw-tabs-item` children in the `page-tabs` slot of `sw-meteor-page` and in the `tabs` slot of `sw-meteor-card` keep working, because both components convert them into `mt-tabs` items.
 
 The following Twig blocks have been removed:
 
@@ -1896,8 +2675,10 @@ The following Twig blocks have been removed:
   - `sw_cms_element_buy_box_config_tab_option`
   - `sw_cms_element_buy_box_config_content_warning`
   - `sw_cms_element_buy_box_config_product_select`
+  - `sw_cms_element_buy_box_config_product_selection_label`
   - `sw_cms_element_buy_box_config_product_variant_label`
   - `sw_cms_element_buy_box_config_product_select_result_item`
+  - `sw_cms_element_buy_box_config_product_select_result_item_inner`
   - `sw_entity_single_select_base_results_list_result_label`
   - `sw_cms_element_buy_box_config_options`
 - `src/Administration/Resources/app/administration/src/module/sw-cms/elements/cross-selling/config/sw-cms-el-config-cross-selling.html.twig`
@@ -1906,8 +2687,11 @@ The following Twig blocks have been removed:
   - `sw_cms_element_cross_selling_config_content`
   - `sw_cms_element_cross_selling_config_content_warning_text`
   - `sw_cms_element_cross_selling_config_content_products`
+  - `sw_cms_element_cross_selling_config_content_products_selection_label`
   - `sw_entity_single_select_variant_selected_item`
+  - `sw_cms_element_cross_selling_config_content_products_select_result_item`
   - `sw_entity_single_select_variant_result_item`
+  - `sw_cms_element_cross_selling_config_content_products_select_result_item_inner`
   - `sw_entity_single_select_base_results_list_result_label`
   - `sw_cms_element_cross_selling_config_options`
   - `sw_cms_element_cross_selling_config_options_box_layout`
@@ -1983,8 +2767,11 @@ The following Twig blocks have been removed:
   - `sw_cms_element_product_description_reviews_config_content`
   - `sw_cms_element_product_description_reviews_warning`
   - `sw_cms_element_product_description_reviews_config_product_select`
+  - `sw_cms_element_product_description_reviews_config_product_selection_label`
   - `sw_entity_single_select_variant_selected_item`
+  - `sw_cms_element_product_description_reviews_config_product_select_result_item`
   - `sw_entity_single_select_variant_result_item`
+  - `sw_cms_element_product_description_reviews_config_product_select_result_item_inner`
   - `sw_entity_single_select_base_results_list_result_label`
   - `sw_cms_el_product_description_rating_config_options`
   - `sw_cms_el_product_description_rating_config_options_alignment`
@@ -2026,6 +2813,9 @@ The following Twig blocks have been removed:
   - `sw_cms_element_product_slider_config_content_product_stream_limit`
   - `sw_cms_element_product_slider_config_content_product_stream_preview_link`
   - `sw_cms_element_product_slider_config_content_products`
+  - `sw_cms_element_product_slider_config_content_products_selection_label`
+  - `sw_cms_element_product_slider_config_content_products_select_result_item`
+  - `sw_cms_element_product_slider_config_content_products_select_result_item_inner`
   - `sw_entity_single_select_base_results_list_result_label`
   - `sw_cms_element_product_slider_config_settings`
   - `sw_cms_element_product_slider_config_settings_display_mode`
@@ -2081,9 +2871,6 @@ The following Twig blocks have been removed:
   - `sw_import_export_tabs_import`
   - `sw_import_export_tabs_export`
   - `sw_import_export_tabs_profiles`
-- `src/Administration/Resources/app/administration/src/module/sw-mail-template/page/sw-mail-template-index/sw-mail-template-index.html.twig`
-  - `sw_mail_template_list_tabs_templates`
-  - `sw_mail_template_list_tabs_header_footer`
 - `src/Administration/Resources/app/administration/src/module/sw-media/component/sw-media-modal-v2/sw-media-modal-v2.html.twig`
   - `sw_media_modal_v2_tab_items`
   - `sw_media_modal_v2_tab_item_library`
@@ -2216,10 +3003,91 @@ The following Twig blocks have been removed:
   - `sw_theme_manager_detail_content_sections`
   - `sw_theme_manager_detail_content_fields`
 
-## Removal of $tc function:
+## Removed deprecated Administration Twig blocks
 
-* The `$tc` function will be completely removed
-* All translation calls should use `$t` instead
+The following Administration Twig blocks were deprecated in 6.7 and have been removed.
+
+- `sw-settings-snippet-set-list`: the snippet sets are listed by an `sw-entity-listing` now.
+  Extend `sw_settings_snippet_set_list_card_list_grid` instead of these blocks:
+  - `sw_settings_snippet_set_list_card_title`
+  - `sw_settings_snippet_set_list_card_list_container`
+  - `sw_settings_snippet_set_list_card_list_container_header`
+  - `sw_settings_snippet_set_list_card_list_container_header_btn_export`
+  - `sw_settings_snippet_set_list_card_list_container_header_btn_edit_set`
+  - `sw_settings_snippet_set_list_card_list_container_header_btn_split`
+  - `sw_settings_snippet_set_list_card_list_container_header_btn_add_set`
+  - `sw_settings_snippet_set_list_card_btn_copy_icon`
+  - `sw_settings_snippet_set_list_card_list_btn_copy_split`
+  - `sw_settings_snippet_set_list_card_btn_copy`
+  - `sw_settings_snippet_set_list_card_copy_context_menu`
+  - `sw_settings_snippet_set_list_card_copy_context_divider`
+  - `sw_settings_snippet_set_list_card_copy_context_menu_items`
+  - `sw_settings_snippet_set_list_card_list_grid_template`
+  - `sw_settings_snippet_set_list_card_list_grid_column_name`
+  - `sw_settings_snippet_set_list_card_list_grid_column_name_link`
+  - `sw_settings_snippet_set_list_card_list_grid_column_name_editor`
+  - `sw_settings_snippet_set_list_card_list_grid_column_changed`
+  - `sw_settings_snippet_set_list_card_list_grid_column_changed_date`
+  - `sw_settings_snippet_set_list_card_list_grid_column_base_file`
+  - `sw_settings_snippet_set_list_card_list_grid_column_base_file_editor`
+  - `sw_settings_snippet_set_list_card_list_grid_column_base_action`
+  - `sw_settings_snippet_set_list_card_list_grid_column_base_action_buttons`
+  - `sw_settings_snippet_set_list_card_list_grid_column_base_action_btn_edit`
+  - `sw_settings_snippet_set_list_card_list_grid_column_base_action_btn_clone`
+  - `sw_settings_snippet_set_list_card_list_grid_column_base_action_btn_delete`
+  - `sw_settings_snippet_set_list_columns_delete_modal`
+  - `sw_settings_snippet_set_list_delete_modal_confirm_delete_text`
+  - `sw_settings_snippet_set_list_delete_modal_footer`
+  - `sw_settings_snippet_set_list_delete_modal_cancel`
+  - `sw_settings_snippet_set_list_delete_modal_confirm`
+  - `sw_settings_snippet_set_list_columns_clone_modal`
+  - `sw_settings_snippet_set_list_clone_modal_confirm_delete_text`
+  - `sw_settings_snippet_set_list_clone_modal_footer`
+  - `sw_settings_snippet_set_list_clone_modal_cancel`
+  - `sw_settings_snippet_set_list_clone_modal_confirm`
+  - `sw_settings_snippet_set_list_card_list_grid_pagination`
+  - `sw_settings_snippet_set_list_card_list_grid_pagination_bar`
+- `sw-settings-language-list`:
+  - `sw_settings_language_list_smart_bar_header_amount`, without replacement
+  - `sw_settings_language_list_content_list_column_id`, without replacement
+  - `sw_settings_language_list_content_list_delete_confirm_action`: the confirmation is part of `sw_settings_language_list_delete_modal` now
+  - the sidebar filter, without replacement: `sw_settings_language_list_grid_sidebar_filter`, `sw_settings_language_list_grid_sidebar_filter_header`, `sw_settings_language_list_grid_sidebar_filter_header_title`, `sw_settings_language_list_grid_sidebar_filter_header_icon`, `sw_settings_language_list_grid_sidebar_filter_header_icon_expanded`, `sw_settings_language_list_grid_sidebar_filter_header_icon_not_expanded`, `sw_settings_language_list_grid_sidebar_filter_content`, `sw_settings_language_list_grid_sidebar_filter_content_root_languages`, `sw_settings_language_list_grid_sidebar_filter_content_inherited_languages`
+- `sw-settings-language-detail`: `sw_settings_language_detail_content_language_info`, without replacement, because the language info banner is no longer shown
+- `sw-settings-search-excluded-search-terms`: `sw_settings_search_excluded_search_terms_empty_state_image`, extend `sw_settings_search_excluded_search_terms_empty_state` instead
+- `sw-settings-search-live-search`: `sw_settings_search_view_live_search_search_icon_wrapper` and `sw_settings_search_view_live_search_search_icon`, extend `sw_settings_search_view_live_search_input` instead
+- `sw-settings-search-searchable-content`: `sw_settings_search_searchable_show_example` and `sw_settings_search_searchable_show_example_link_element` -> `sw_settings_search_searchable_show_example_link`
+- `sw-settings-search-searchable-content-general`: `sw_settings_search_searchable_content_general_state_image`, extend `sw_settings_search_searchable_content_general_empty_state` instead
+- `sw-settings-search-searchable-content-customfields`: `sw_settings_search_searchable_content_customfields_state_image`, extend `sw_settings_search_searchable_content_customfields_empty_state` instead
+- `sw-settings-search-search-index`:
+  - `sw_settings_search_search_index_warning_top` -> `sw_settings_search_search_index_warning_bottom`
+  - `sw_settings_search_search_index_rebuild_progress_text`, extend `sw_settings_search_search_index_rebuild_progress_bar` instead, which shows the text as its label
+- `sw-product-packaging-form`: the dimension fields moved to `sw-product-measurement-form`:
+  - `sw_product_packaging_form_width_field` -> `sw_product_measurement_form_width_field`
+  - `sw_product_packaging_form_height_field` -> `sw_product_measurement_form_height_field`
+  - `sw_product_settings_form_length_field` -> `sw_product_measurement_form_length_field`
+  - `sw_product_settings_form_weight_field` -> `sw_product_measurement_form_weight_field`
+- `sw-bulk-edit-product`: `sw_bulk_edit_product_content_meansures_packaging_card` -> `sw_bulk_edit_product_content_measurement_card` or `sw_bulk_edit_product_content_selling_packaging_card`
+- Empty state images and actions, which are props of `mt-empty-state` now.
+  Extend the named empty state block instead:
+  - `sw-property-search`: `sw_property_search_empty_image` -> `sw_property_search_empty`
+  - `sw-product-properties`: `sw_product_properties_filled_state_body_empty_state_image` -> `sw_product_properties_filled_state_body_empty_state` and `sw_product_properties_empty_state_image` -> `sw_product_properties_empty_state`
+  - `sw-sales-channel-detail-products`: `sw_sales_channel_detail_products_card_section_primary_image` -> `sw_sales_channel_detail_products_card_section_primary_empty_state` and `sw_sales_channel_detail_products_empty_state_image` -> `sw_sales_channel_detail_products_empty_state`
+  - `sw-promotion-v2-list`: `sw_promotion_v2_list_empty_state_actions` -> `sw_promotion_v2_list_empty_state`
+- `sw-product-detail`: `sw_product_settings_mode`, without replacement.
+  The `sw-product-settings-mode` component and its blocks are removed as well.
+- `sw-promotion-v2-empty-state-hero`: the component and its blocks are removed without replacement.
+- `sw-integration-list`: `sw_integration_list_introduction`, without replacement
+- `sw-manufacturer-detail`: `sw_manufacturer_detail_sidebar`, without replacement
+- `sw-settings-mailer`: `sw_settings_mailer_headline_agent`, without replacement
+- `sw-import-export-new-profile-wizard-csv-page`: `sw_import_export_new_profile_wizard_csv_page_text`, extend `sw_import_export_new_profile_wizard_csv_page_csv_upload` instead
+- `sw-import-export-view-import`: `sw_import_export_view_import_activity_title`, extend `sw_import_export_view_import_activity` instead, whose card shows the title
+- `sw-import-export-view-export`: `sw_import_export_view_export_activity_title`, extend `sw_import_export_view_export_activity` instead, whose card shows the title
+- `sw-mail-template-index`: `sw_mail_template_list_content_card`.
+  The page renders `sw-mail-template-list` and `sw-mail-header-footer-list` in `sw_mail_template_list_router_view` now, override these components instead.
+- `sw-order-line-items-grid-sales-channel`: `sw_order_line_items_grid_sales_channel_line_item_filter`, its content moved into `sw_order_line_items_grid_sales_channel_header`
+- `sw-order-detail-details`:
+  - `sw_order_detail_details_shipping_costs` -> `sw_order_detail_general_line_items_summary_shipping_cost` in `sw-order-detail-general`
+  - `sw_order_detail_details_order_promotion`, without replacement
 
 ## Removed translation of import/export profile label
 
@@ -2260,13 +3128,46 @@ Use `Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader` ins
 `Shopware\Core\Framework\Plugin\Util\AssetService` was removed.
 The canonical `Shopware\Core\Framework\Adapter\Asset\AssetService` is now internal and must not be used as an extension dependency.
 
+## The `snippets` property of `Shopware.Module.register()` is removed
+
+`Shopware.Module.register()` no longer accepts a `snippets` property, and registering a module that still passes it throws an error.
+
+The server already loads the Administration snippets of an active plugin in 6.7, so remove the property and the imports only it used.
+It finds JSON files named after the language (`de.json`) or the locale (`de-DE.json`) in any folder below `Resources/app/administration/src` and `Resources/app/meteor-app`, except `node_modules` and hidden folders.
+
+The snippets go missing after removing the property when they are:
+
+- inline objects, JS modules or files with other names, such as `de_DE.json` or `messages.de-DE.json`,
+- files registered for another locale than their name, such as `'de-CH': deDE`,
+- files outside of these folders, such as `Resources/app/administration/snippet/de-DE.json`.
+
+Move such snippets into files the server finds first.
+
 ## Removal of snippets
 
-The following snippet keys have been removed:
-* `global.sw-condition.condition.cartTaxDisplay`
-* `global.sw-condition.condition.lineItemOfTypeRule`
-* `global.sw-condition.condition.promotionCodeOfTypeRule`
-* `global.sw-condition.condition.dayOfWeekRule`
+The following option snippets of the rule builder were removed.
+Use the keys of `global.sw-condition-generic` instead:
+
+| Removed key | Replacement |
+|---|---|
+| `global.sw-condition.condition.cartTaxDisplay.gross` | `global.sw-condition-generic.cartTaxDisplay.taxDisplay.options.gross` |
+| `global.sw-condition.condition.cartTaxDisplay.net` | `global.sw-condition-generic.cartTaxDisplay.taxDisplay.options.net` |
+| `global.sw-condition.condition.lineItemOfTypeRule.product` | `global.sw-condition-generic.cartLineItemOfType.lineItemType.options.product` |
+| `global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge` | `global.sw-condition-generic.cartLineItemOfType.lineItemType.options.promotion` |
+| `global.sw-condition.condition.promotionCodeOfTypeRule.global` | `global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.global` |
+| `global.sw-condition.condition.promotionCodeOfTypeRule.fixed` | `global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.fixed` |
+| `global.sw-condition.condition.promotionCodeOfTypeRule.individual` | `global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual` |
+
+`global.sw-condition.condition.cartTaxDisplay.label`, `global.sw-condition.condition.lineItemOfTypeRule.label` and `global.sw-condition.condition.dayOfWeekRule` stay, because the rule builder still uses them.
+
+The following keys were removed in 6.7.17.0 already:
+
+| Removed key | Replacement |
+|---|---|
+| `sw-settings-customer-group.detail.fieldDisplayGrossLabel` | `sw-settings-customer-group.detail.taxDisplay.label` |
+| `sw-ui-shell-update-2026-modal.pages.darkMode.profileSettingsLink` | `sw-ui-shell-update-2026-modal.profileSettingsLink` |
+| `sw-app.component.sw-app-wrong-app-url-modal.explanationHeader` | No replacement |
+| `sw-app.component.sw-app-wrong-app-url-modal.textDetails` | No replacement |
 
 ## The following template blocks of the newsletter recipient filter have been removed
 * `sw_newsletter_recipient_list_sidebar_filter_status_not_set`
@@ -2288,13 +3189,30 @@ Use the parent blocks instead
 `sw-settings-storefront-configuration` is removed without replacement.
 The Storefront settings Administration page owns its settings fields directly.
 
+## Removal of component `sw-order-user-card`
+
+`sw-order-user-card` was removed without replacement, as no Administration page used it anymore.
+The order pages show the customer data in `sw-order-general-info`, `sw-order-detail-details` and `sw-order-create-details-header`; move overrides of `sw-order-user-card` to these components.
+
 ## The following template blocks have been replaced due to typos or misleading names:
+
+The new names already exist in 6.7.17.0.
+
 * `sw_condiiton_date_range_field_to_date` -> `sw_condition_date_range_field_to_date`
 * `sw_cms_detail_stage_empty_stade_content` -> `sw_cms_detail_stage_empty_stage_content`
 * `sw_settings_listing_option_base_smart_content` -> `sw_settings_listing_option_base_content`
 * `sw_settings_listing_option_base_smart_content_general_info` -> `sw_settings_listing_option_base_content_general_info`
 * `sw_settings_listing_option_base_smart_bar_actions_grid` -> `sw_settings_listing_option_base_content_criteria_grid`
 * `sw_settings_listing_option_base_smart_bar_actions_grid_delete_modal` -> `sw_settings_listing_option_base_content_delete_modal`
+* `sw_settings_customer_group_detail_content_card_display_gross` -> `sw_settings_customer_group_detail_content_card_tax_display`
+* `sw_product_stream_filter` -> `sw_condition_base` in `sw-product-stream-filter`, which inherits the block from `sw-condition-base`
+* `sw_product_stream_filter_container` -> `sw_condition_base_content` in `sw-product-stream-filter`, which inherits the block from `sw-condition-base`
+
+The following blocks have no replacement that renders in 6.7 and 6.8:
+
+* `sw_settings_storefront_smtp_settings` in the Storefront component `sw-settings-storefront-index`: override `sw_settings_storefront_settings_icon_cache` and `sw_settings_storefront_settings_speculation_rules` instead.
+* `sw_theme_manager_detail_sidebar`, `sw_theme_manager_detail_sidebar_media` and `sw_theme_manager_detail_sidebar_media_items` in the Storefront component `sw-theme-manager-detail`: the media sidebar was replaced by a media modal.
+  Override `sw_theme_manager_detail_media_modal` instead.
 
 ## Removed .png and .jpg images
 
@@ -2338,7 +3256,9 @@ In favor of WebP the following images have been removed:
 -   `administration/src/module/sw-settings-usage-data/component/sw-usage-data-consent-banner/assets/data-consent-background.png`
 
 Update image references to their `.webp` equivalents.
-For example instead of `administration/static/img/sw-login-background.png` use `administration/static/img/sw-login-background.webp`
+For example instead of `administration/static/img/sw-login-background.png` use `administration/static/img/sw-login-background.webp`.
+`cms/preview_youtube.jpg` and `cms/preview_vimeo.jpg` have no `.webp` version, use `cms/youtube-icon.webp` and `cms/vimeo-icon.webp` instead.
+The `.webp` version of `sw-usage-data-consent-banner/assets/data-consent-background.png` is `administration/static/img/data-consent-background.webp`.
 
 ## Mail template component changes
 
@@ -2350,8 +3270,6 @@ Changes in `sw-mail-template-list` and `sw-mail-header-footer-list`:
 * `@page-change` handler now uses `onPageChange` directly
 
 Changes in `sw-mail-template-index`:
-* `listing` mixin was removed
-* `term` data property was removed
 * `onChangeLanguage` method now only calls `tabContent` ref
 
 ## Removal of increment-based message queue notifications
@@ -2362,6 +3280,12 @@ The indexing progress notifications in the Administration notification center ha
 
 - `WorkerNotificationListener` class and its exported constants `POLL_BACKGROUND_INTERVAL`, `POLL_FOREGROUND_INTERVAL` (`src/core/worker/worker-notification-listener.js`)
 - `enableQueueStatsWorker` property from `Shopware.Context.app.config.adminWorker`
+- `Shopware.WorkerNotification` with `register()`, `override()`, `remove()`, `getRegistry()` and `initialize()`
+- the `workerNotification` factory of the container, `Shopware.Application.getContainer('factory').workerNotification` (`src/core/factory/worker-notification.factory.ts`), and its types `NotificationService` and `NotificationWorkerOptions`
+- the middlewares the core registered for its messages: `DalIndexingMessage`, `EsIndexingMessage`, `generateThumbnailsMessage`, `PromotionIndexingMessage`, `ProductStreamIndexingMessage`, `CategoryIndexingMessage`, `MediaIndexingMessage`, `SalesChannelIndexingMessage`, `RuleIndexingMessage`, `ProductIndexingMessage`, `ElasticSearchIndexingMessage`, `ImportExportMessage`, `FlowIndexingMessage` and `NewsletterRecipientIndexingMessage`
+
+Remove your own middlewares and the overrides or removals of the core ones.
+For statistics of the message queue, use `Shopware.Service('messageStatsService').getStats()`, which reads `/api/_info/message-stats.json`.
 
 </details>
 
@@ -2397,14 +3321,21 @@ The new company settings are stored as flat system-config entries under `core.ba
 - `core.basicInformation.companyCountryId`
 - `core.basicInformation.companyLogoId`
 
-As part of this update, the following administration component parts have been deprecated:
-* `src/module/sw-settings-document/page/sw-settings-document-detail`:
-  * computed `expandButtonClass` was deprecated without replacement
-  * computed `collapseButtonClass` was deprecated without replacement
-  * property `sortBy` was deprecated without replacement
+As part of this update, the following Administration component members have been removed without replacement:
 
-* `src/module/sw-settings-document/page/sw-settings-document-list`
-  * computed `countryRepository` was deprecated without replacement
+* `src/module/sw-settings-document/page/sw-settings-document-list`:
+  * computed `expandButtonClass`
+  * computed `collapseButtonClass`
+  * data property `sortBy`
+* `src/module/sw-settings-document/page/sw-settings-document-detail`:
+  * computed `countryRepository`
+  * computed `documentTypeRepository`
+  * computed `documentBaseConfigSalesChannelRepository`
+  * data property `selectedType`
+  * data property `isSaveSuccessful`
+  * data property `isShowCountriesSelect`
+  * method `loadAvailableSalesChannel()`
+  * method `showOption()`
 
 ## Mail template preview component changes
 
@@ -2415,13 +3346,22 @@ The following legacy blocks are removed in Shopware 6.8:
 
 - `sw_mail_template_detail_preview_modal_footer`
 - `sw_mail_template_detail_preview_modal_footer_cancel`
-  * computed `documentTypeRepository` was deprecated without replacement
-  * computed `documentBaseConfigSalesChannelRepository` was deprecated without replacement
-  * property `selectedType` was deprecated without replacement
-  * property `isSaveSuccessful` was deprecated without replacement
-  * property `isShowCountriesSelect` was deprecated without replacement
-  * method `loadAvailableSalesChannel()` was deprecated without replacement
-  * method `showOption()` was deprecated without replacement
+
+The following APIs of the old preview are removed as well:
+
+- `mailService.testMailTemplate()`.
+  Call `mailService.sendMailTemplate(recipient, recipient, mailTemplate, mailTemplateMedia, salesChannelId, true, documentIds, templateData, mailTemplateTypeId, mailTemplateId)` instead.
+  Pass `templateData` explicitly, at least `{}`.
+- `mailService.buildRenderPreview()` and the route `/api/_action/mail-template/build`.
+  Use `mailService.previewMailTemplate(mailTemplateId, entities, templateData, salesChannelId)` for a saved template or `mailService.simulateMailTemplate(templateParts, eventName, salesChannelId)` for unsaved content.
+- the computed `hasTemplateData` and the methods `mailPreviewContent()` and `replaceContent()` of `sw-mail-template-detail`, without replacement.
+  The preview is rendered on the server by `simulateMailPreview()` and shown in `sw-mail-template-preview-modal`.
+
+## `$tc` is deprecated
+
+`$tc()`, the root instance `$tc()` and `Shopware.Snippet.tc()` were deprecated and are removed in 6.9.
+Use `$t()` and `Shopware.Snippet.t()` instead, which select the plural form from a number argument as well.
+The codemod `tc-translation` of `administration:upgrade-extensions` already rewrites them for 6.8, except in `{{ }}` interpolations of `.html.twig` templates.
 
 ## Deprecated unused methods in `sw-order-document-card`
 
@@ -2446,9 +3386,73 @@ After:
 const isInside = event.target instanceof Node && this.$el.contains(event.target);
 ```
 
+## Removed `composer run admin:code-mods`
+
+The `admin:code-mods` Composer script, the `code-mods` npm script and `code-mods.js` of the Administration have been removed.
+Use `administration:upgrade-extensions` instead:
+
+```bash
+bin/console administration:upgrade-extensions -- --only=YourPlugin --target=6.8          # preview
+bin/console administration:upgrade-extensions -- --only=YourPlugin --target=6.8 --write  # apply
+```
+
+The old options map to the new ones like this: `-p`/`--plugin-name` becomes `--only`, `-v`/`--shopware-version` becomes `--target`, `-r`/`--shopware-root` becomes `--project-root`, `--fix` becomes `--write`, and `-G`/`--ignore-git` becomes `--skip-git-check`.
+`-s`/`--src` has no replacement, because the command finds the Administration source folders of an extension itself.
+For 6.8, it also migrates code affected by the Administration changes in this file where it can, and writes a `TODO Codemod(6.8, <id>)` comment above every spot that needs manual work.
+
+## Removed `sw-cms-layout-modal` grid selection methods
+
+The computed property `gridPreSelection` and the method `selectInGrid()` of the Administration component `sw-cms-layout-modal` were deprecated and are removed.
+The modal selects layouts with a Meteor radio group in both views and no longer uses the data grid's selection column.
+Set `selectedPageObject` through `selectItem(page)` or `onSelectPage(pageId)` instead.
+
+## Removed `sw-product-detail.loadLanguage()` and `languageCriteria`
+
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` were deprecated and are removed.
+The page no longer calls `loadLanguage()` on a language switch, because `Shopware.Context.api.language` is already loaded at startup and on every language switch.
+Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
+
 # Storefront
 
 <details>
+
+## Removal of CMS section background template variables
+
+The Twig variables `sectionBgImg` and `sectionBgImgMode` in `storefront/page/content/detail.html.twig` were deprecated and are removed in 6.8.0.0.
+The section background image is rendered through the `page_content_section_background_image` block.
+Use `section.backgroundMedia` with `sw_thumbnails` and `section.backgroundMediaMode` instead.
+
+## Removal of deprecated `ListingPlugin` properties
+
+The following deprecated properties of the `ListingPlugin` class in `listing.plugin.js` carrying single elements have been removed and were replaced respectively by new properties carrying `NodeList`s:
+
+- `_filterPanel` → `_filterPanels`
+- `activeFilterContainer` → `activeFilterContainers`
+- `ariaLiveContainer` → `ariaLiveContainers`
+
+The fallback to `this.activeFilterContainer` in `ListingPlugin.createResetAllButton()` was removed.
+Pass the target active-filter container explicitly with `createResetAllButton(activeFilterContainer)`.
+Update custom overrides to accept the argument and forward it when calling `super.createResetAllButton(activeFilterContainer)`.
+
+## Removal of deprecated `$offcanvas-zindex` SCSS variable
+
+The custom offcanvas z-index SCSS variable `$offcanvas-zindex` has been removed. To override the offcanvas z-index or calculate your own z-index based on it, use the bootstrap variable `$zindex-offcanvas` instead.
+
+## `ThemeService::compileTheme()` received a new optional `$notifyOnAsyncCompletion` parameter
+
+`Shopware\Storefront\Theme\ThemeService::compileTheme()` received a new optional parameter `bool $notifyOnAsyncCompletion = true`. With asynchronous theme compilation, it controls whether the Administration user is notified once the compilation is completed. Call sites are not affected. Classes overriding this method had to add the parameter to keep a compatible signature:
+
+Before:
+
+```php
+public function compileTheme(string $salesChannelId, string $themeId, Context $context, ?StorefrontPluginConfigurationCollection $configurationCollection = null, bool $withAssets = true): void
+```
+
+After:
+
+```php
+public function compileTheme(string $salesChannelId, string $themeId, Context $context, ?StorefrontPluginConfigurationCollection $configurationCollection = null, bool $withAssets = true, bool $notifyOnAsyncCompletion = true): void
+```
 
 ## Removed `--no-cleanup` option of `theme:compile` and `theme:change`
 
@@ -2653,32 +3657,29 @@ The following variables were removed:
 * CSS classes `is-ctl-*` and `is-act-*`
 * JavaScript window properties `window.controllerName` and `window.actionName`
 
-## Removal of `hasChildren` variable in `item-link.html.twig`
+## Removal of `pathIdList` from `navbarOptions` in `navbar.html.twig`
 
-The variable `hasChildren` is not set inside the `@Storefront/storefront/layout/navigation/offcanvas/item-link.html.twig` template anymore, as it should be set in the templates which include these templates.
-In the default templates this is done in the `@Storefront/storefront/layout/navigation/offcanvas/categories.html.twig` template.
+The `pathIdList` key was removed from `navbarOptions` in `layout/navbar/navbar.html.twig`.
+Use `shopware.navigation.pathIdList` in Twig or `window.activeNavigationPathIdList` in JavaScript.
 
-## Removal of `pathIdList` option in NavbarPlugin
+## Deprecated theme.json translations
 
-The `pathIdList` option in `NavbarPlugin` and the corresponding key in the `navbarOptions` template variable in `navbar.html.twig` were removed.
+The `label` and `helpText` properties of `theme.json` were deprecated in favor of the administration snippet system. The theme manager reads its labels from administration snippets with a constructed key.
 
-Use the `window.activeNavigationPathIdList` global variable instead, which is set in `meta.html.twig`.
+Themes that still define the properties keep working: on `theme:refresh` and plugin installation or update, Shopware converts them into administration snippets under `snippets/administration/<technicalName>/<locale>.json` in the private filesystem. That conversion is all Shopware still does with the properties. Snippet files shipped by the theme always win over the generated ones, and a warning is logged while a theme relies on them.
 
-## Refactor of providing cookies
+Run the following command to create the snippet files in the theme and remove the deprecated properties from the `theme.json`:
 
-The `\Shopware\Storefront\Framework\Cookie\CookieProviderInterface` and all its implementations were removed.
-Use the `\Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent` instead to register new cookie groups and cookie entries.
-The `snippet_name` and `snippet_description` properties on cookies in Twig templates have been removed.
-Use `name` and `description` instead.
+```bash
+bin/console theme:migrate-translations <technicalName> --strip
+```
 
-## Removed theme.json translations
+The command writes `Resources/app/administration/src/snippet/<locale>.json`, keeps snippets the theme already maintains there, and warns when a generated file would shadow an existing `<language>.json`. Use `--dry-run` to preview. You should prefer the language-agnostic file names (`en.json`, `de.json`) the administration and the storefront use themselves, unless the theme deliberately ships different texts per region. For app themes the files go to `Resources/app/administration/snippet`. Keep the locale file names there, make sure `en-GB.json` exists, and refresh the app afterwards so the snippets are imported.
 
-We removed properties `label` and `helpText` properties of `theme.json`, to use the snippet system of the administration instead.
+Labels of tabs, blocks, sections and fields a child theme inherits are placed through the fields of its parent themes, so a theme that only relabels an inherited group or field gets the matching snippet without redefining the field. Labels of blocks or sections that no field of the theme or its parents uses have no snippet key. The command lists them as not migratable, so move the label to a group in use or drop it before running `--strip`.
 
-A constructed snippet key is now required.
-This affects `label` and `helpText` properties in the `theme.json`, which are used in the theme manager.
-The snippet keys to be used are constructed as follows.
-The mentioned `themeName` implies the `technicalName` property of the theme, or its respective parent theme name, since snippets are inherited from the parent theme as well.
+The snippet keys are constructed as follows.
+The mentioned `technicalName` implies the `technicalName` property of the theme, or its respective parent theme name, since snippets are inherited from the parent theme as well.
 Also, please notice that unnamed tabs, blocks or sections will be accessible via `default`.
 
 Examples:
@@ -2701,25 +3702,13 @@ Examples:
 Both deprecated fields `label` & `helpText` of `Shopware\Storefront\Theme\ThemeEntity` are removed.
 Please use the snippet keys to be found in `\Shopware\Storefront\Theme\ThemeService::getThemeConfigurationStructuredFields` instead.
 
+The legacy translations are no longer persisted in `theme_translation.labels` and `theme_translation.help_texts` either, because `theme:refresh` and the plugin lifecycle stopped writing them. Both columns and the `labels`/`helpTexts` properties of `ThemeTranslationEntity` are removed. Read the labels from the administration snippets instead, which are generated from the `theme.json` as described in "Deprecated theme.json translations" above.
+
 ## Removed `ThemeService::getThemeConfiguration` and `ThemeService::getThemeConfigurationStructuredFields`
 
 The `ThemeService::getThemeConfiguration` and `ThemeService::getThemeConfigurationStructuredFields` methods have been removed.
 Use the new `ThemeConfigurationService::getPlainThemeConfiguration` and `ThemeConfigurationService::getThemeConfigurationFieldStructure` methods instead.
 The new methods return the same data as the old ones, excluding the deprecated fields.
-
-## Removed `category_url` and `category_linknewtab` twig functions
-
-The `category_url` and `category_linknewtab` twig functions have been removed.
-The data is now directly available in the category entities, therefore use `category.seoUrl` or `category.shouldOpenInNewTab` instead.
-
-```diff
-<a class="link"
--   href="{{ category_url(item) }}"
-+   href="{{ item.seoUrl }}"
--   {% if category_linknewtab(item) %}target="_blank"{% endif %}
-+   {% if item.shouldOpenInNewTab %}target="_blank"{% endif %}
-</a>
-```
 
 ## Removed `sw_breadcrumb_full` and `sw_breadcrumb_full_by_id` Twig functions
 
@@ -2730,6 +3719,38 @@ The Twig breadcrumb functions `sw_breadcrumb_full` and `sw_breadcrumb_full_by_id
     {{ category.name }}
 {% endfor %}
 ```
+
+## Changed variables in `@Storefront/storefront/layout/breadcrumb.html.twig`
+
+The breadcrumb template only accepts the breadcrumb entries as the `breadcrumb` input.
+The `category` and `categoryId` inputs and the `breadcrumbCollection` input were removed.
+
+Templates that extend the `layout_breadcrumb_list_item` block can rely on these variables:
+
+| Variable | Content |
+|----------|---------|
+| `breadcrumb` | The current `Shopware\Core\Content\Breadcrumb\Struct\Breadcrumb` entry |
+| `categoryId` | The category ID of the current entry |
+| `activeId` | The category ID of the last entry, which is the current page |
+| `breadcrumbCollection` | All entries |
+| `name`, `type`, `categoryUrl`, `shouldOpenInNewTab`, `isActive` | Unchanged |
+
+The following variables were removed:
+
+| Removed variable | Replacement |
+|------------------|-------------|
+| `breadcrumbCategory` | `breadcrumb`, which is a `Breadcrumb` struct instead of a `CategoryEntity`. Use `breadcrumb.name` instead of `breadcrumbCategory.translated.name`, and `breadcrumb.categoryId` instead of `breadcrumbCategory.id`. |
+| `key` | `categoryId` |
+| `breadcrumbCategories` | `breadcrumbCollection` |
+| `breadcrumbKeys` | `loop.last` |
+
+`categoryId` changed its meaning.
+It used to hold the ID of the active category, and now holds the ID of the current entry.
+Use `activeId` to compare against the active category.
+`activeId` is already available in 6.7, so overrides can switch to it before the update.
+
+The `layout_breadcrumb_placeholder` block was removed, because the separator is rendered with CSS.
+Extend `layout_breadcrumb_list_item` to change the separator.
 
 ## Removal of DeleteThemeFilesMessage and its handler
 
@@ -2792,6 +3813,14 @@ Use `addressType` instead.
 The context-state flag that suppresses theme recompilation during app lifecycle operations is now owned by the Core app-lifecycle contract.
 
 Use `Shopware\Core\Framework\App\Lifecycle\AbstractAppLifecycle::STATE_SKIP_THEME_COMPILATION` instead.
+
+## Legal guarantee notice moved out of the privacy section
+
+In `@Storefront/storefront/component/privacy-notice.html.twig`, the blocks `component_privacy_legal_guarantee_notice_paragraph` and `component_privacy_legal_guarantee_notice_modal` were moved out of `component_privacy_dpi`.
+The notice paragraph now renders before the privacy `<fieldset>` and the modal after it, so the notice no longer appears under the "Privacy" heading.
+Overrides of these blocks keep working.
+If your theme overrides `component_privacy_dpi` with a copy that contains these blocks, remove them from the copy, otherwise the notice and its modal render twice.
+Styles for `.privacy-notice .legal-guarantee-notice` have to target `.legal-guarantee-notice` directly.
 </details>
 
 # App System
@@ -2845,32 +3874,20 @@ State-based invalidation is not supported anymore.
 +{# No replacement #}
 ```
 
-## Inline `<custom-fields>` in `manifest.xml` removed
+## `AppCmsExtensionException` removed
 
-Defining custom fields inline in `manifest.xml` via the `<custom-fields>` element is no longer supported.
-Move the definitions into a dedicated `Resources/config/custom-fields.xml` file instead, using the same XML format.
+`Shopware\Core\Framework\App\Exception\AppCmsExtensionException` was removed.
+A missing CMS block file and a CMS block outside of the `cms/blocks` directory of the App are thrown as `Shopware\Core\Framework\App\AppException` instead.
+Catch `AppException` and check the error codes `FRAMEWORK__APP_CMS_BLOCK_FILE_MISSING` and `FRAMEWORK__APP_CMS_BLOCK_OUTSIDE_OF_BLOCKS_DIRECTORY`.
 
-```diff
-// manifest.xml
-- <custom-fields>
--     <custom-field-set>
--         <name>swag_example_set</name>
--         ...
--     </custom-field-set>
-- </custom-fields>
-```
+## Old shop ID format no longer read
 
-```xml
-<!-- Resources/config/custom-fields.xml -->
-<?xml version="1.0" encoding="utf-8"?>
-<custom-fields xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-               xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/System/CustomField/Schema/custom-fields-1.0.xsd">
-    <custom-field-set>
-        <name>swag_example_set</name>
-        ...
-    </custom-field-set>
-</custom-fields>
-```
+The system config key `core.app.shopId` is no longer read, read the shop ID from `core.app.shopIdV2` instead.
+
+## `subscriptionId` and `nextSchedule` removed from the payment payload
+
+The `recurring` object of the payment payload no longer contains `subscriptionId` and `nextSchedule`.
+Use its `subscriptionIds` field instead of `subscriptionId`, and load the subscriptions by these IDs when you need their schedule.
 
 </details>
 

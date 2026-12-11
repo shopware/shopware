@@ -67,7 +67,12 @@ class OrderLineItemDefinition extends EntityDefinition
      */
     public function getDefaults(): array
     {
-        return ['position' => 1];
+        return [
+            'good' => true,
+            'removable' => true,
+            'stackable' => true,
+            'position' => 1,
+        ];
     }
 
     public function since(): ?string
@@ -82,6 +87,16 @@ class OrderLineItemDefinition extends EntityDefinition
 
     protected function defineFields(): FieldCollection
     {
+        $good = (new BoolField('good', 'good'))->addFlags(new ApiAware())->setDescription('When set to true, it indicates the line item is physical else it is virtual.');
+        $removable = (new BoolField('removable', 'removable'))->addFlags(new ApiAware())->setDescription('Allows the line item to be removable from the cart when set to true.');
+        $stackable = (new BoolField('stackable', 'stackable'))->addFlags(new ApiAware())->setDescription('Allows to change the quantity of the line item when set to true.');
+
+        if (Feature::isActive('v6.8.0.0')) {
+            $good->addFlags(new Required());
+            $removable->addFlags(new Required());
+            $stackable->addFlags(new Required());
+        }
+
         $fields = new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey(), new Required())->setDescription('Unique identity of OrderLineItem.'),
             (new VersionField())->addFlags(new ApiAware()),
@@ -101,9 +116,9 @@ class OrderLineItemDefinition extends EntityDefinition
             (new IntField('quantity', 'quantity'))->addFlags(new ApiAware(), new Required())->setDescription('Number of items of product.'),
             (new StringField('label', 'label'))->addFlags(new ApiAware(), new Required())->setDescription('It is a typical product name given to the line item.'),
             (new JsonField('payload', 'payload'))->addFlags(new ApiAware())->setDescription('Any data related to product is passed.'),
-            (new BoolField('good', 'good'))->addFlags(new ApiAware())->setDescription('When set to true, it indicates the line item is physical else it is virtual.'),
-            (new BoolField('removable', 'removable'))->addFlags(new ApiAware())->setDescription('Allows the line item to be removable from the cart when set to true.'),
-            (new BoolField('stackable', 'stackable'))->addFlags(new ApiAware())->setDescription('Allows to change the quantity of the line item when set to true.'),
+            $good,
+            $removable,
+            $stackable,
             (new IntField('position', 'position'))->addFlags(new ApiAware(), new Required())->setDescription('Position of line items placed in an order.'),
 
             (new CalculatedPriceField('price', 'price'))->addFlags(new Required())->setDescription('Contains cheapest price from last 30 days as per EU law.'),
@@ -126,7 +141,7 @@ class OrderLineItemDefinition extends EntityDefinition
             (new ManyToOneAssociationField('product', 'product_id', ProductDefinition::class, 'id', false))->addFlags(new ApiAware())->setDescription('Referenced product if this is a product line item'),
             new ManyToOneAssociationField('promotion', 'promotion_id', PromotionDefinition::class, 'id', false),
             (new OneToManyAssociationField('orderDeliveryPositions', OrderDeliveryPositionDefinition::class, 'order_line_item_id', 'id'))->addFlags(new ApiAware(), new CascadeDelete(), new WriteProtected())->setDescription('Delivery positions for this line item'),
-            (new OneToManyAssociationField('orderTransactionCaptureRefundPositions', OrderTransactionCaptureRefundPositionDefinition::class, 'order_line_item_id'))->addFlags(new CascadeDelete()),
+            (new OneToManyAssociationField('orderTransactionCaptureRefundPositions', OrderTransactionCaptureRefundPositionDefinition::class, 'order_line_item_id'))->addFlags(new CascadeDelete(cloneRelevant: false)),
             (new OneToManyAssociationField('downloads', OrderLineItemDownloadDefinition::class, 'order_line_item_id'))->addFlags(new ApiAware(), new CascadeDelete())->setDescription('Digital downloads associated with this line item'),
             (new ParentAssociationField(self::class))->addFlags(new ApiAware()),
             (new ChildrenAssociationField(self::class))->addFlags(new ApiAware(), new Required()),

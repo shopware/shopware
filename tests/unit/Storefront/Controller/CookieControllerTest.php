@@ -44,7 +44,7 @@ class CookieControllerTest extends TestCase
 
         static::assertSame('@Storefront/storefront/layout/cookie/cookie-configuration.html.twig', $controller->recorder()->renderStorefrontView);
         static::assertArrayHasKey('cookieGroups', $controller->recorder()->renderStorefrontParameters);
-        static::assertNotEmpty($controller->recorder()->renderStorefrontParameters['cookieGroups']);
+        static::assertNotCount(0, $controller->recorder()->renderStorefrontParameters['cookieGroups']);
         static::assertSame('noindex,follow', $response->headers->get('x-robots-tag'));
     }
 
@@ -88,7 +88,7 @@ class CookieControllerTest extends TestCase
 
         static::assertSame('@Storefront/storefront/layout/cookie/cookie-permission.html.twig', $controller->recorder()->renderStorefrontView);
         static::assertArrayHasKey('cookieGroups', $controller->recorder()->renderStorefrontParameters);
-        static::assertNotEmpty($controller->recorder()->renderStorefrontParameters['cookieGroups']);
+        static::assertNotCount(0, $controller->recorder()->renderStorefrontParameters['cookieGroups']);
         static::assertSame('noindex,follow', $response->headers->get('x-robots-tag'));
     }
 
@@ -124,7 +124,7 @@ class CookieControllerTest extends TestCase
         $cookieRoute = static::createStub(AbstractCookieRoute::class);
         $controller = new CookieControllerStub($cookieRoute);
 
-        $response = $controller->cookieConsentOffcanvas($request, $salesChannelContext);
+        $controller->cookieConsentOffcanvas($request, $salesChannelContext);
 
         static::assertSame('@Storefront/storefront/layout/cookie/cookie-consent-offcanvas.html.twig', $controller->recorder()->renderStorefrontView);
         static::assertArrayHasKey('featureName', $controller->recorder()->renderStorefrontParameters);
@@ -141,7 +141,7 @@ class CookieControllerTest extends TestCase
         $cookieRoute = static::createStub(AbstractCookieRoute::class);
         $controller = new CookieControllerStub($cookieRoute);
 
-        $response = $controller->cookieConsentOffcanvas($request, $salesChannelContext);
+        $controller->cookieConsentOffcanvas($request, $salesChannelContext);
 
         static::assertSame('@Storefront/storefront/layout/cookie/cookie-consent-offcanvas.html.twig', $controller->recorder()->renderStorefrontView);
         static::assertArrayHasKey('featureName', $controller->recorder()->renderStorefrontParameters);
@@ -169,13 +169,13 @@ class CookieControllerTest extends TestCase
 
         // Override the json method to capture the data being passed to it
         $jsonData = null;
-        $controller->jsonCallback = static function ($data) use (&$jsonData) {
+        $controller->jsonCallback = static function ($data) use (&$jsonData): JsonResponse {
             $jsonData = $data;
 
             return new JsonResponse($data);
         };
 
-        $response = $controller->groups($request, $salesChannelContext);
+        $controller->groups($request, $salesChannelContext);
 
         static::assertNotNull($jsonData);
         static::assertArrayHasKey('elements', $jsonData);

@@ -53,7 +53,7 @@ async function createWrapper(existingLanguages = []) {
 
     await flushPromises();
 
-    return { wrapper, install, getList };
+    return { wrapper, install, getList, languageSearch };
 }
 
 describe('module/sw-settings-language/component/sw-settings-language-add-modal', () => {
@@ -65,6 +65,14 @@ describe('module/sw-settings-language/component/sw-settings-language-add-modal',
             { value: 'fr-FR', label: 'Français (French, France)', disabled: false, isPseudoLanguage: false },
             { value: 'it-IT', label: 'Italiano (Italian, Italy)', disabled: true, isPseudoLanguage: false },
         ]);
+    });
+
+    it('loads only the locale codes of the existing languages', async () => {
+        const { languageSearch } = await createWrapper(['de-DE']);
+
+        const [criteria] = languageSearch.mock.calls[0];
+        expect(criteria.includes).toEqual({ language: ['locale'], locale: ['code'] });
+        expect(criteria.totalCountMode).toBe(0);
     });
 
     it('labels the options in the UI language and keeps the given name for pseudo languages', async () => {

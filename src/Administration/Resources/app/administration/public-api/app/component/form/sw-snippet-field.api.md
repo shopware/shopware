@@ -27,9 +27,9 @@ data
   textValue: any  [private]
 
 computed
-  languageCriteria: any  [private]
-  languageRepository: any  [private]
+  localeRepository: any  [private]
   snippetSetRepository: any  [private]
+  systemLocaleCriteria: any  [private]
   textField: any  [private]
   textareaField: any  [private]
 

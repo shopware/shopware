@@ -69,6 +69,6 @@ class AnalyticsController extends StorefrontController
             throw $exception;
         }
 
-        return $this->json(array_values($breadcrumbs->map(static fn (Breadcrumb $breadcrumb) => $breadcrumb->name)));
+        return $this->json(array_values($breadcrumbs->map(static fn (Breadcrumb $breadcrumb): string => $breadcrumb->name)));
     }
 }

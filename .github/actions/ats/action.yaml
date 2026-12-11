@@ -124,6 +124,8 @@ runs:
         install-storefront: true
         env: prod
         php-version: ${{ inputs.php-version }}
+        # the default list enables pcov, which nothing reads here; a leading colon disables an extension
+        php-extensions: gd, xml, dom, curl, pdo, mysqli, mbstring, pdo_mysql, bcmath, zip, :pcov
 
     - name: Build js
       if: ${{ inputs.build && (inputs.install == '' || inputs.install == 'false') }}

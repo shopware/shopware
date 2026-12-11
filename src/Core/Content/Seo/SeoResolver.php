@@ -103,7 +103,7 @@ class SeoResolver extends AbstractSeoResolver
         /** @var list<array{id: string, pathInfo: string, seoPathInfo: string, isCanonical: string|null, salesChannelId: string|null}> $seoPaths */
         $seoPaths = $query->executeQuery()->fetchAllAssociative();
 
-        usort($seoPaths, function ($a, $b) use ($normalizedQueryString, $requestedSeoPathInfo) {
+        usort($seoPaths, function (array $a, array $b) use ($normalizedQueryString, $requestedSeoPathInfo) {
             if ($a['isCanonical'] === null) {
                 return 1;
             }

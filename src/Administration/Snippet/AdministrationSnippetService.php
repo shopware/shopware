@@ -62,7 +62,7 @@ class AdministrationSnippetService
             foreach ($snippets as $locale => $localeSnippets) {
                 $snippets[$locale] = \array_filter(
                     $localeSnippets,
-                    static fn (string $key) => \in_array($key, self::UNAUTHENTICATED_SNIPPET_NAMESPACES, true),
+                    static fn (string $key): bool => \in_array($key, self::UNAUTHENTICATED_SNIPPET_NAMESPACES, true),
                     \ARRAY_FILTER_USE_KEY
                 );
             }

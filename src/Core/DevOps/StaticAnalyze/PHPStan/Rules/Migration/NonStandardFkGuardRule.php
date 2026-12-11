@@ -89,7 +89,7 @@ class NonStandardFkGuardRule implements Rule
             return false;
         }
 
-        return (int) $matches[1] > (int) strtotime(self::CUTOFF_UNIX_TIMESTAMP);
+        return (int) $matches[1] > strtotime(self::CUTOFF_UNIX_TIMESTAMP);
     }
 
     private function getDriftedTableFromSql(string $sql): ?string

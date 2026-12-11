@@ -48,6 +48,9 @@ return RectorConfig::configure()
         EntitySearchResultGetEntitiesRector::class => [
             __DIR__ . '/tests/unit/Core/Framework/DataAbstractionLayer/Search/EntitySearchResultTest.php',
         ],
+
+        // PHPStan rule test data, the explicit null arguments are the cases under test
+        __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/NoNativeTimeFunctionRule/NativeTimeFunctionUsage.php',
     ])
     ->withCache(
         cacheDirectory: __DIR__ . '/var/cache/rector',

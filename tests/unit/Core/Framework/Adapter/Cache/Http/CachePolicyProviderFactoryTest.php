@@ -42,7 +42,7 @@ class CachePolicyProviderFactoryTest extends TestCase
             $defaultPoliciesConfig
         );
 
-        $policy = $provider->getPolicy('test.route', 'storefront', true, null);
+        $policy = $provider->getPolicy('test.route', 'storefront', true);
 
         static::assertTrue($policy->cacheControl->public);
         static::assertSame(600, $policy->cacheControl->maxAge);

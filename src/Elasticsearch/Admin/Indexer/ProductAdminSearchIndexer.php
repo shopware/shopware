@@ -132,7 +132,7 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
     public function globalCriteria(string $term, Search $criteria): Search
     {
         $splitTerms = explode(' ', $term);
-        $lastPart = (string) end($splitTerms);
+        $lastPart = end($splitTerms);
         $identifierTerm = mb_strtolower($term);
         $identifierFields = ['ean', 'productNumber', 'manufacturerNumber'];
         $isPrefixTerm = preg_match('/^[\p{L}0-9]+$/Du', $lastPart) === 1;

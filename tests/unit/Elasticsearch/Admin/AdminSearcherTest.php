@@ -363,7 +363,7 @@ class AdminSearcherTest extends TestCase
     {
         $originalTerm = rtrim($query, '*');
         $splitTerms = explode(' ', $originalTerm);
-        $lastPart = (string) end($splitTerms);
+        $lastPart = end($splitTerms);
         $termLevelTerm = mb_strtolower($originalTerm);
         $termLevelPrefixTerm = mb_strtolower($lastPart);
         $shouldQueries = [

@@ -133,7 +133,7 @@ class MissingPackageAttributeInTests
 
         arsort($votes);
 
-        return (string) array_key_first($votes);
+        return array_key_first($votes);
     }
 
     private function classToSrcFile(string $class): ?string

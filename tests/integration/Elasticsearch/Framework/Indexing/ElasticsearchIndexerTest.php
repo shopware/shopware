@@ -43,7 +43,7 @@ class ElasticsearchIndexerTest extends TestCase
 
         $indexer = static::getContainer()->get(ElasticsearchIndexer::class);
         static::assertNotNull($indexer);
-        $indexer->iterate(null);
+        $indexer->iterate();
 
         $afterResult = $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task');
         static::assertSame([], $afterResult);
@@ -76,8 +76,8 @@ class ElasticsearchIndexerTest extends TestCase
         $indexer = static::getContainer()->get(ElasticsearchIndexer::class);
         static::assertNotNull($indexer);
 
-        $indexer->iterate(null);
-        $indexer->iterate(null);
+        $indexer->iterate();
+        $indexer->iterate();
 
         $after = $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task');
         static::assertNotCount(0, $after);
@@ -89,8 +89,8 @@ class ElasticsearchIndexerTest extends TestCase
         $indexer = static::getContainer()->get(ElasticsearchIndexer::class);
         static::assertNotNull($indexer);
 
-        $indexer->iterate(null);
-        $indexer->iterate(null);
+        $indexer->iterate();
+        $indexer->iterate();
 
         $otherTaskId = Uuid::randomBytes();
         $c->insert('elasticsearch_index_task', [

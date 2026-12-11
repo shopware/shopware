@@ -194,7 +194,7 @@ class EntityWriteResultFactory
             return $parentIds;
         }
 
-        $fkField = $definition->getFields()->filter(static function (Field $field) use ($parent) {
+        $fkField = $definition->getFields()->filter(static function (Field $field) use ($parent): bool {
             if (!$field instanceof FkField || $field instanceof ReferenceVersionField) {
                 return false;
             }

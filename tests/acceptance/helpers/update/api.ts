@@ -33,13 +33,3 @@ export async function first<T = Entity>(
 
     return result;
 }
-
-export async function sync(api: AdminApiContext, operations: Record<string, unknown>[]): Promise<void> {
-    // no indexing-behavior header: the default indexes synchronously, and no queue worker runs on the source shop
-    const response = await api.post('_action/sync', { data: operations });
-    expect(response.ok(), `_action/sync: ${(await response.text()).slice(0, 1000)}`).toBeTruthy();
-}
-
-export function upsert(entity: string, payload: Record<string, unknown>[]): Record<string, unknown> {
-    return { key: `update-check-${entity}`, action: 'upsert', entity, payload };
-}

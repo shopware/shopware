@@ -46,6 +46,9 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
         }
 
         document.head.innerHTML = '';
+        delete window.controllerName;
+        delete window.actionName;
+        delete window.activeRoute;
 
         jest.clearAllMocks();
         window.gtag.mockRestore();
@@ -257,5 +260,34 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
             'ad_storage': 'granted',
             'analytics_storage': 'granted',
         });
+    });
+
+    test('passes controllerName, actionName and activeRoute to event supports', () => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: 'google-analytics-enabled=1',
+        });
+
+        window.controllerName = 'product';
+        window.actionName = 'index';
+        window.activeRoute = 'frontend.custom.page';
+
+        const plugin = new GoogleAnalyticsPlugin(document);
+        const supportedEvent = {
+            supports: jest.fn(() => true),
+            execute: jest.fn(),
+        };
+        const unsupportedEvent = {
+            supports: jest.fn(() => false),
+            execute: jest.fn(),
+        };
+
+        plugin.events = [supportedEvent, unsupportedEvent];
+        plugin.handleEvents();
+
+        expect(supportedEvent.supports).toHaveBeenCalledWith('product', 'index', 'frontend.custom.page');
+        expect(supportedEvent.execute).toHaveBeenCalledTimes(1);
+        expect(unsupportedEvent.supports).toHaveBeenCalledWith('product', 'index', 'frontend.custom.page');
+        expect(unsupportedEvent.execute).not.toHaveBeenCalled();
     });
 });

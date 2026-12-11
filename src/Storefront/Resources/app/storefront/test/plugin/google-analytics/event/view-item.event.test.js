@@ -11,11 +11,20 @@ describe('plugin/google-analytics/events/view-item.event', () => {
 
     afterEach(() => {
         document.body.innerHTML = '';
+        delete window.activeRoute;
         jest.clearAllMocks();
     });
 
     test('supports returns true on detail page', () => {
         expect(new ViewItemEvent().supports('', '', 'frontend.detail.page')).toBe(true);
+    });
+
+    test('supports falls back to window.activeRoute when called without arguments', () => {
+        window.activeRoute = 'frontend.detail.page';
+        expect(new ViewItemEvent().supports()).toBe(true);
+
+        window.activeRoute = 'frontend.home.page';
+        expect(new ViewItemEvent().supports()).toBe(false);
     });
 
     test('supports returns false on other pages', () => {

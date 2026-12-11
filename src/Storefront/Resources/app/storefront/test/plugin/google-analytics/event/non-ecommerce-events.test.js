@@ -13,6 +13,7 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
 
     afterEach(() => {
         delete window.gtagIsTagManager;
+        delete window.activeRoute;
         window.sessionStorage.clear();
         document.body.innerHTML = '';
         delete window.performance.getEntriesByType;
@@ -233,6 +234,19 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
         events[2]._onSearch({ detail: { value: 'shirt' } });
 
         expect(window.gtag).not.toHaveBeenCalled();
+    });
+
+    test('the deprecated checkout_progress supports only the cart page', () => {
+        const event = new CheckoutProgressEvent();
+
+        expect(event.supports('', '', 'frontend.checkout.cart.page')).toBe(true);
+        expect(event.supports('', '', 'frontend.detail.page')).toBe(false);
+
+        window.activeRoute = 'frontend.checkout.cart.page';
+        expect(event.supports()).toBe(true);
+
+        window.activeRoute = 'frontend.home.page';
+        expect(event.supports()).toBe(false);
     });
 
     test('the deprecated checkout_progress reports the line items as ecommerce data', () => {

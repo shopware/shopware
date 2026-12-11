@@ -88,7 +88,7 @@ class SsoUserInvitationMailServiceTest extends TestCase
             'app.url'
         );
 
-        $context = Context::createDefaultContext(new AdminApiSource(Uuid::randomHex(), null));
+        $context = Context::createDefaultContext(new AdminApiSource(Uuid::randomHex()));
 
         $ssoUserInvitationMailService->sendInvitationMailToUser('test@test.com', Uuid::randomHex(), $context);
     }

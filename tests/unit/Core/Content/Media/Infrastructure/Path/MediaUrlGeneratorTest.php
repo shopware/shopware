@@ -40,17 +40,17 @@ class MediaUrlGeneratorTest extends TestCase
     public static function generateProvider(): \Generator
     {
         yield 'Test with empty path' => [
-            new UrlParams('id', UrlParamsSource::MEDIA, '', null),
+            new UrlParams('id', UrlParamsSource::MEDIA, ''),
             'http://localhost:8000/',
         ];
 
         yield 'Test with path' => [
-            new UrlParams('id', UrlParamsSource::MEDIA, 'test.jpg', null),
+            new UrlParams('id', UrlParamsSource::MEDIA, 'test.jpg'),
             'http://localhost:8000/test.jpg',
         ];
 
         yield 'Test with longer path' => [
-            new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test.jpg', null),
+            new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test.jpg'),
             'http://localhost:8000/media/foo/3a/test.jpg',
         ];
 
@@ -60,7 +60,7 @@ class MediaUrlGeneratorTest extends TestCase
         ];
 
         yield 'Test with path is an external url' => [
-            new UrlParams('id', UrlParamsSource::MEDIA, 'https://test.com/photo/flower.jpg', null),
+            new UrlParams('id', UrlParamsSource::MEDIA, 'https://test.com/photo/flower.jpg'),
             'https://test.com/photo/flower.jpg',
         ];
 
@@ -72,7 +72,7 @@ class MediaUrlGeneratorTest extends TestCase
 
     public function testWithActive68Major(): void
     {
-        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg', null);
+        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg');
         $generator = new MediaUrlGenerator(
             new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000']),
         );
@@ -88,7 +88,7 @@ class MediaUrlGeneratorTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0', 'MEDIA_URL_PATH_ENCODING'])]
     public function testWithInactiveMediaUrlPathEncoding(): void
     {
-        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg', null);
+        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg');
         $generator = new MediaUrlGenerator(
             new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000']),
         );
@@ -100,7 +100,7 @@ class MediaUrlGeneratorTest extends TestCase
 
     public function testWithActive68MajorKeepsLiteralPercentInStoragePath(): void
     {
-        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/ab/cd/50%20off.jpg', null);
+        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/ab/cd/50%20off.jpg');
         $generator = new MediaUrlGenerator(
             new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000']),
         );
@@ -116,7 +116,7 @@ class MediaUrlGeneratorTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testMediaUrlEncodingCanBeEnabledWithoutTheMajorFlag(): void
     {
-        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg', null);
+        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg');
         $generator = new MediaUrlGenerator(
             new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000']),
         );
@@ -132,7 +132,7 @@ class MediaUrlGeneratorTest extends TestCase
     #[DisabledFeatures(['MEDIA_URL_PATH_ENCODING'])]
     public function testMediaUrlEncodingCanBeDisabledWithTheMajorFlag(): void
     {
-        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg', null);
+        $params = new UrlParams('id', UrlParamsSource::MEDIA, 'media/foo/3a/test file.jpg');
         $generator = new MediaUrlGenerator(
             new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000']),
         );

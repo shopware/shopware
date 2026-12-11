@@ -28,7 +28,7 @@ class EntireCountryRuleTypeFilterTest extends TestCase
         $rule->setType($type);
 
         $filter = new EntireCountryRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation(new CountryEntity(), null, null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation(new CountryEntity())));
     }
 
     public function testMatchesNotWithWrongCountry(): void
@@ -42,7 +42,7 @@ class EntireCountryRuleTypeFilterTest extends TestCase
         $rule->setCountryId('other-country-id');
 
         $filter = new EntireCountryRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), null, null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry())));
     }
 
     public function testMatchesNotWithFutureDate(): void
@@ -56,7 +56,7 @@ class EntireCountryRuleTypeFilterTest extends TestCase
         $rule->setCountryId('country-id');
 
         $filter = new EntireCountryRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), null, null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry())));
     }
 
     public function testMatchesWithPastDate(): void
@@ -70,7 +70,7 @@ class EntireCountryRuleTypeFilterTest extends TestCase
         $rule->setCountryId('country-id');
 
         $filter = new EntireCountryRuleTypeFilter();
-        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry(), null, null)));
+        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry())));
     }
 
     public function testMatches(): void
@@ -83,7 +83,7 @@ class EntireCountryRuleTypeFilterTest extends TestCase
         $rule->setCountryId('country-id');
 
         $filter = new EntireCountryRuleTypeFilter();
-        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry(), null, null)));
+        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry())));
     }
 
     private function getCountry(): CountryEntity

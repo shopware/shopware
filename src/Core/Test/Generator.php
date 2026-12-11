@@ -263,7 +263,7 @@ class Generator extends TestCase
             $deliveryPositionCollection,
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             $calculatedPrice,
             Delivery::DEFAULT_IDENTIFIER
         );

@@ -120,7 +120,7 @@ class McpToolListControllerTest extends TestCase
     {
         $toolsPage = new Page([self::makeTool('shopware-entity-search', 'Search')], null);
         $resourcesPage = new Page([
-            new ResourceDefinition('shopware://entities', 'entities', null, 'All entities', null, null, null),
+            new ResourceDefinition('shopware://entities', 'entities', null, 'All entities'),
         ], null);
         $promptsPage = new Page([
             new Prompt('shopware-context', null, 'Context prompt', []),
@@ -160,7 +160,7 @@ class McpToolListControllerTest extends TestCase
 
     public function testListHandlesNullDescription(): void
     {
-        $page = new Page([self::makeTool('shopware-entity-schema', null)], null);
+        $page = new Page([self::makeTool('shopware-entity-schema')], null);
         $controller = $this->makeController($page);
 
         $data = json_decode((string) $controller->list()->getContent(), true);

@@ -46,7 +46,7 @@ class AddressValidator2Test extends TestCase
         // fake country entity in context
         $country = $this->getCountryStub($id, $active, $shippingAvailable);
 
-        $location = new ShippingLocation($country, null, null);
+        $location = new ShippingLocation($country);
 
         $context = $this->getContextMock($location);
 
@@ -100,7 +100,7 @@ class AddressValidator2Test extends TestCase
         );
 
         $validator = new AddressValidator($repository);
-        $location = new ShippingLocation($this->getCountryStub($countryId), null, null);
+        $location = new ShippingLocation($this->getCountryStub($countryId));
 
         $errors = new ErrorCollection();
         $validator->validate(new Cart('test'), $errors, $this->getContextMock($location, $assignedSalesChannelId));

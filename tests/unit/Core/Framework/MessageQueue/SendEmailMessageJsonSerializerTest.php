@@ -27,14 +27,13 @@ class SendEmailMessageJsonSerializerTest extends TestCase
                 new SendEmailMessageJsonSerializer(),
             ],
             [
-                new JsonEncoder(null),
+                new JsonEncoder(),
             ]
         );
-        $withoutSerializer = new Serializer([new ObjectNormalizer()], [new JsonEncoder(null)]);
+        $withoutSerializer = new Serializer([new ObjectNormalizer()], [new JsonEncoder()]);
 
         $sendMail = new SendEmailMessage(
-            new RawMessage('test'),
-            null
+            new RawMessage('test')
         );
 
         $our = $serializer->serialize($sendMail, 'json');
@@ -51,13 +50,12 @@ class SendEmailMessageJsonSerializerTest extends TestCase
                 new SendEmailMessageJsonSerializer(),
             ],
             [
-                new JsonEncoder(null),
+                new JsonEncoder(),
             ]
         );
 
         $sendMail = new SendEmailMessage(
-            new RawMessage(random_bytes(100)),
-            null
+            new RawMessage(random_bytes(100))
         );
 
         $serializer->serialize($sendMail, 'json');
@@ -70,13 +68,12 @@ class SendEmailMessageJsonSerializerTest extends TestCase
                 new SendEmailMessageJsonSerializer(),
             ],
             [
-                new JsonEncoder(null),
+                new JsonEncoder(),
             ]
         );
 
         $sendMail = new SendEmailMessage(
-            new RawMessage('test'),
-            null
+            new RawMessage('test')
         );
 
         $data = $serializer->serialize($sendMail, 'json');

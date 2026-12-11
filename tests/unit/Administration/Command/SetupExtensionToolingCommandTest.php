@@ -45,7 +45,7 @@ class SetupExtensionToolingCommandTest extends TestCase
 
     public function testCommandDescriptionMarksTheToolingExperimental(): void
     {
-        $command = new SetupExtensionToolingCommand($this->kernel(), null);
+        $command = new SetupExtensionToolingCommand($this->kernel());
 
         static::assertStringContainsString('[EXPERIMENTAL]', $command->getDescription());
     }

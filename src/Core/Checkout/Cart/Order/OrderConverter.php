@@ -562,8 +562,7 @@ class OrderConverter
                 $orderDelivery->getShippingMethod(),
                 new ShippingLocation(
                     $orderDelivery->getShippingOrderAddress()->getCountry(),
-                    $orderDelivery->getShippingOrderAddress()->getCountryState(),
-                    null
+                    $orderDelivery->getShippingOrderAddress()->getCountryState()
                 ),
                 $orderDelivery->getShippingCosts(),
                 $identifier

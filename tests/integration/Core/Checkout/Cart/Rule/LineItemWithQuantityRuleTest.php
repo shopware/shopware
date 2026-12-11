@@ -266,7 +266,7 @@ class LineItemWithQuantityRuleTest extends TestCase
         $ids = new IdsCollection();
 
         yield 'Id should not be used' => [
-            new LineItem($ids->get('line-item-id'), LineItem::PRODUCT_LINE_ITEM_TYPE, null),
+            new LineItem($ids->get('line-item-id'), LineItem::PRODUCT_LINE_ITEM_TYPE),
             new LineItemWithQuantityRule(Rule::OPERATOR_EQ, $ids->get('line-item-id'), 1),
             false,
         ];

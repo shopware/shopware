@@ -192,7 +192,7 @@ class AppPrivilegeControllerTest extends TestCase
 
         $this->expectExceptionObject(AppException::missingIntegration());
 
-        $source = new AdminApiSource('AABB', null);
+        $source = new AdminApiSource('AABB');
         $context = Context::createDefaultContext($source);
 
         $this->controller->getAcceptedPrivileges($context);

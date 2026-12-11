@@ -304,7 +304,7 @@ class DebugMcpCommandTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new ResourceDefinition('shopware://test', 'my-resource', null, 'A helpful resource', null, null, null),
+            new ResourceDefinition('shopware://test', 'my-resource', null, 'A helpful resource'),
             'Acme\\MyResource',
         );
 
@@ -323,7 +323,7 @@ class DebugMcpCommandTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new ResourceDefinition('shopware://entities', 'entities', null, 'All entity types', null, null, null),
+            new ResourceDefinition('shopware://entities', 'entities', null, 'All entity types'),
             'Acme\\EntitiesResource',
         );
 
@@ -339,7 +339,7 @@ class DebugMcpCommandTest extends TestCase
         $registry = new Registry();
         $registry->registerTool(new Tool('my-tool', null, self::inputSchema(), 'Tool desc', null), 'Acme\\MyTool');
         $registry->registerPrompt(new Prompt('my-prompt', null, 'Prompt desc', []), 'Acme\\MyPrompt', []);
-        $registry->registerResource(new ResourceDefinition('shopware://test', 'my-resource', null, 'Resource desc', null, null, null), 'Acme\\MyResource');
+        $registry->registerResource(new ResourceDefinition('shopware://test', 'my-resource', null, 'Resource desc'), 'Acme\\MyResource');
 
         $tester = new CommandTester($this->makeCommand($registry));
         $tester->execute(['--tools' => true]);
@@ -498,7 +498,7 @@ class DebugMcpCommandTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new ResourceDefinition('shopware://json', 'json-resource', null, 'JSON resource', 'application/json', null, null),
+            new ResourceDefinition('shopware://json', 'json-resource', null, 'JSON resource', 'application/json'),
             'Acme\\JsonResource',
         );
 

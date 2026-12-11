@@ -99,7 +99,6 @@ class McpToolsetSessionCleanupTaskHandlerTest extends TestCase
             static::createStub(EntityRepository::class),
             new NullLogger(),
             $storage,
-            null,
         );
 
         $handler->run();

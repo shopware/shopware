@@ -134,7 +134,7 @@ class LanguageRuleTest extends TestCase
         $this->expectExceptionObject(LanguageException::unsupportedValue(\gettype(null), LanguageRule::class));
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $scope = new CheckoutRuleScope($salesChannelContext);
-        $rule = new LanguageRule(Rule::OPERATOR_EQ, null);
+        $rule = new LanguageRule(Rule::OPERATOR_EQ);
         $rule->match($scope);
     }
 

@@ -19,7 +19,7 @@ class AdminApiSourceTest extends TestCase
 {
     public function testPermissions(): void
     {
-        $apiSource = new AdminApiSource(null, null);
+        $apiSource = new AdminApiSource(null);
         $apiSource->setPermissions([
             'product:list',
             'order:delete',

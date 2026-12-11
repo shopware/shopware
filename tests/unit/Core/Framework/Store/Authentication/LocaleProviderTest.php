@@ -45,7 +45,7 @@ class LocaleProviderTest extends TestCase
 
     public function testGetLocaleFromContextReturnsLocaleFromUser(): void
     {
-        $context = Context::createDefaultContext(new AdminApiSource('user-id', null));
+        $context = Context::createDefaultContext(new AdminApiSource('user-id'));
 
         $userLocale = new LocaleEntity();
         $userLocale->setCode('user-locale');
@@ -73,7 +73,7 @@ class LocaleProviderTest extends TestCase
 
     public function testGetLocaleFromContextThrowsIfAssociatedUserCanNotBeFound(): void
     {
-        $context = Context::createDefaultContext(new AdminApiSource('user-id', null));
+        $context = Context::createDefaultContext(new AdminApiSource('user-id'));
 
         $userRepository = static::createMock(EntityRepository::class);
         $userRepository->expects($this->once())

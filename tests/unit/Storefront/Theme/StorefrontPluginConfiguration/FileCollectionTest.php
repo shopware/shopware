@@ -40,7 +40,7 @@ class FileCollectionTest extends TestCase
     public function testGetPublicPaths(): void
     {
         $collection = new FileCollection([
-            new File('foo.js', [], null),
+            new File('foo.js', []),
             new File('bar.js', [], 'bar'),
             new File('foo/bar.js', [], 'foo'),
         ]);

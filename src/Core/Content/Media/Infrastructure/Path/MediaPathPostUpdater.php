@@ -69,7 +69,7 @@ class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
 
     public function getTotal(): int
     {
-        return $this->iteratorFactory->createIndexingIterator('media', null)->fetchCount();
+        return $this->iteratorFactory->createIndexingIterator('media')->fetchCount();
     }
 
     public function getDecorated(): EntityIndexer

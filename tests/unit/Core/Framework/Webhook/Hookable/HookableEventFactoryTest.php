@@ -133,9 +133,7 @@ class HookableEventFactoryTest extends TestCase
                     Uuid::randomHex(),
                     [],
                     ProductDefinition::ENTITY_NAME,
-                    EntityWriteResult::OPERATION_INSERT,
-                    null,
-                    null
+                    EntityWriteResult::OPERATION_INSERT
                 ),
             ],
             $context

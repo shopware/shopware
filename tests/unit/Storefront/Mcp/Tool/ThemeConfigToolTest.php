@@ -566,7 +566,7 @@ class ThemeConfigToolTest extends TestCase
      */
     private function createAdminContext(array $privileges): Context
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions($privileges);
 
         return new Context($source);

@@ -111,7 +111,7 @@ class ShippingMethodBlockedErrorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
             $identifier
         );

@@ -252,7 +252,7 @@ class DummyContext extends SalesChannelContext
             new TaxCollection(),
             new PaymentMethodEntity(),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CustomerEntity(),
             new CashRoundingConfig(2, 0.01, true),
             new CashRoundingConfig(2, 0.01, true),

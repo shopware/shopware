@@ -134,7 +134,7 @@ class DeliveryProcessorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -188,7 +188,7 @@ class DeliveryProcessorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -197,7 +197,7 @@ class DeliveryProcessorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(-10, -10, new CalculatedTaxCollection(), new TaxRuleCollection()),
             'shipping-discount'
         );

@@ -262,11 +262,11 @@ class McpCapabilityCatalogTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new ResourceDefinition('shopware://zzz', 'zzz-resource', null, 'Z Resource', null, null, null),
+            new ResourceDefinition('shopware://zzz', 'zzz-resource', null, 'Z Resource'),
             'Acme\\ZzzResource',
         );
         $registry->registerResource(
-            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A Resource', null, null, null),
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A Resource'),
             'Acme\\AaaResource',
         );
 
@@ -283,11 +283,11 @@ class McpCapabilityCatalogTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A', null, null, null),
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A'),
             'Acme\\AaaResource',
         );
         $registry->registerResource(
-            new ResourceDefinition('shopware://bbb', 'bbb-resource', null, 'B', null, null, null),
+            new ResourceDefinition('shopware://bbb', 'bbb-resource', null, 'B'),
             'Acme\\BbbResource',
         );
 
@@ -303,7 +303,7 @@ class McpCapabilityCatalogTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A', null, null, null),
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A'),
             'Acme\\AaaResource',
         );
 

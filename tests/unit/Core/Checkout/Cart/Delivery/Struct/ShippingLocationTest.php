@@ -69,7 +69,7 @@ class ShippingLocationTest extends TestCase
             'name' => 'test-state-name',
         ]);
 
-        $shippingLocation = new ShippingLocation($country, $state, null);
+        $shippingLocation = new ShippingLocation($country, $state);
 
         static::assertSame('test-country-name', $shippingLocation->getCountry()->getName());
         static::assertSame('test-state-name', $shippingLocation->getState()?->getName());
@@ -103,7 +103,7 @@ class ShippingLocationTest extends TestCase
 
     public function testGetApiAlias(): void
     {
-        $shippingLocation = new ShippingLocation(new CountryEntity(), null, null);
+        $shippingLocation = new ShippingLocation(new CountryEntity());
 
         static::assertSame('cart_delivery_shipping_location', $shippingLocation->getApiAlias());
     }

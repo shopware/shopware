@@ -658,7 +658,7 @@ class TaxAdjustmentTest extends TestCase
                 ]),
                 new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
                 new ShippingMethodEntity(),
-                new ShippingLocation(new CountryEntity(), new CountryStateEntity(), null),
+                new ShippingLocation(new CountryEntity(), new CountryStateEntity()),
                 clone $calculatedPrice,
                 Delivery::DEFAULT_IDENTIFIER
             ),

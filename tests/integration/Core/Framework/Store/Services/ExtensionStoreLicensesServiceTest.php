@@ -62,7 +62,7 @@ class ExtensionStoreLicensesServiceTest extends TestCase
 
     public function testCreateRating(): void
     {
-        $this->getStoreRequestHandler()->append(new Response(200, [], null));
+        $this->getStoreRequestHandler()->append(new Response(200, []));
         $review = new ReviewStruct();
         $review->setExtensionId(5);
         $this->extensionLicensesService->rateLicensedExtension($review, $this->getContextWithStoreToken());

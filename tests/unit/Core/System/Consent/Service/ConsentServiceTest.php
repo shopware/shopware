@@ -213,7 +213,7 @@ class ConsentServiceTest extends TestCase
         $this->consentRepository
             ->expects($this->once())
             ->method('fetchAllConsentStates')
-            ->willReturn([new ConsentStateRecord('consent-1', 'system', ConsentStatus::ACCEPTED, 'user-123', '2026-01-26 00:00:00', null)]);
+            ->willReturn([new ConsentStateRecord('consent-1', 'system', ConsentStatus::ACCEPTED, 'user-123', '2026-01-26 00:00:00')]);
 
         $this->consentRepository
             ->expects($this->never())

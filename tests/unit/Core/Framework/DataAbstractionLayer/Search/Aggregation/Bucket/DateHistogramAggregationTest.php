@@ -19,11 +19,7 @@ class DateHistogramAggregationTest extends TestCase
         $aggregation = new DateHistogramAggregation(
             'test',
             'test',
-            DateHistogramAggregation::PER_DAY,
-            null,
-            null,
-            null,
-            null
+            DateHistogramAggregation::PER_DAY
         );
 
         static::assertEquals([
@@ -41,11 +37,7 @@ class DateHistogramAggregationTest extends TestCase
         $aggregation = new DateHistogramAggregation(
             'test',
             'test',
-            DateHistogramAggregation::PER_DAY,
-            null,
-            null,
-            null,
-            null
+            DateHistogramAggregation::PER_DAY
         );
 
         $clone = clone $aggregation;

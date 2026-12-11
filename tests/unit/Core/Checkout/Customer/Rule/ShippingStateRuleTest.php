@@ -77,7 +77,7 @@ class ShippingStateRuleTest extends TestCase
         $state->setId($stateId);
         $state = $stateExists ? $state : null;
 
-        $shippingLocation = new ShippingLocation(new CountryEntity(), $state, null);
+        $shippingLocation = new ShippingLocation(new CountryEntity(), $state);
         $salesChannelContext->method('getShippingLocation')->willReturn($shippingLocation);
 
         $scope = new CheckoutRuleScope($salesChannelContext);
@@ -111,9 +111,9 @@ class ShippingStateRuleTest extends TestCase
         $this->rule->assign(['stateIds' => ['delivery-state'], 'operator' => Rule::OPERATOR_EQ]);
 
         $context = static::createStub(SalesChannelContext::class);
-        $context->method('getShippingLocation')->willReturn(new ShippingLocation(new CountryEntity(), $this->createState('context-state'), null));
+        $context->method('getShippingLocation')->willReturn(new ShippingLocation(new CountryEntity(), $this->createState('context-state')));
 
-        $delivery = $this->createDelivery(new ShippingLocation(new CountryEntity(), $this->createState('delivery-state'), null));
+        $delivery = $this->createDelivery(new ShippingLocation(new CountryEntity(), $this->createState('delivery-state')));
 
         static::assertTrue($this->rule->match(new DeliveryRuleScope($delivery, new Cart('test'), $context)));
     }
@@ -123,9 +123,9 @@ class ShippingStateRuleTest extends TestCase
         $this->rule->assign(['stateIds' => ['context-state'], 'operator' => Rule::OPERATOR_EQ]);
 
         $context = static::createStub(SalesChannelContext::class);
-        $context->method('getShippingLocation')->willReturn(new ShippingLocation(new CountryEntity(), $this->createState('context-state'), null));
+        $context->method('getShippingLocation')->willReturn(new ShippingLocation(new CountryEntity(), $this->createState('context-state')));
 
-        $delivery = $this->createDelivery(new ShippingLocation(new CountryEntity(), $this->createState('delivery-state'), null));
+        $delivery = $this->createDelivery(new ShippingLocation(new CountryEntity(), $this->createState('delivery-state')));
 
         static::assertTrue($this->rule->match(new CartRuleScope(new Cart('test'), $context)));
         static::assertFalse($this->rule->match(new DeliveryRuleScope($delivery, new Cart('test'), $context)));

@@ -460,8 +460,7 @@ class ElasticsearchEntitySearcherTest extends TestCase
             static::createStub(AbstractElasticsearchSearchHydrator::class),
             new EventDispatcher(),
             '10s',
-            'dfs_query_then_fetch',
-            null
+            'dfs_query_then_fetch'
         );
 
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);

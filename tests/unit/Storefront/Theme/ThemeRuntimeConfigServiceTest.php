@@ -463,7 +463,6 @@ class ThemeRuntimeConfigServiceTest extends TestCase
             $context,
             false,
             $configCollection,
-            null,
         );
 
         static::assertSame($existingImportMap, $result->importMap);

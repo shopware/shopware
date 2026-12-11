@@ -161,7 +161,7 @@ class PromotionItemBuilderTest extends TestCase
 
         $item = $builder->buildDiscountLineItem('', $this->promotion, $discount, 'C1', $currencyFactor);
 
-        $expectedPriceDefinition = new PercentagePriceDefinition(-10, null);
+        $expectedPriceDefinition = new PercentagePriceDefinition(-10);
 
         static::assertEquals($expectedPriceDefinition, $item->getPriceDefinition());
     }
@@ -190,7 +190,7 @@ class PromotionItemBuilderTest extends TestCase
 
         $item = $builder->buildDiscountLineItem('', $this->promotion, $discount, 'C1', $currencyFactor);
 
-        $expectedPriceDefinition = new AbsolutePriceDefinition(-50 * $currencyFactor, null);
+        $expectedPriceDefinition = new AbsolutePriceDefinition(-50 * $currencyFactor);
 
         static::assertEquals($expectedPriceDefinition, $item->getPriceDefinition());
     }
@@ -345,7 +345,7 @@ class PromotionItemBuilderTest extends TestCase
 
         $expectedPrice = -1 * $currencyDiscountValue;
 
-        $expectedPriceDefinition = new AbsolutePriceDefinition($expectedPrice, null);
+        $expectedPriceDefinition = new AbsolutePriceDefinition($expectedPrice);
 
         static::assertEquals($expectedPriceDefinition, $item->getPriceDefinition());
     }
@@ -390,7 +390,7 @@ class PromotionItemBuilderTest extends TestCase
 
         $expectedPrice = -1 * $standardDiscountValue * $currencyFactor;
 
-        $expectedPriceDefinition = new AbsolutePriceDefinition($expectedPrice, null);
+        $expectedPriceDefinition = new AbsolutePriceDefinition($expectedPrice);
 
         static::assertEquals($expectedPriceDefinition, $item->getPriceDefinition());
     }

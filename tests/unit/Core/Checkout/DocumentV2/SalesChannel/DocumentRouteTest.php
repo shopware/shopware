@@ -1169,7 +1169,6 @@ class DocumentRouteTest extends TestCase
             $context,
             '',
             DocumentFormat::HTML->value,
-            null,
         );
     }
 

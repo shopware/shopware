@@ -514,9 +514,7 @@ class WebhookManagerTest extends TestCase
                                 ],
                             ],
                             ProductDefinition::ENTITY_NAME,
-                            EntityWriteResult::OPERATION_INSERT,
-                            null,
-                            null
+                            EntityWriteResult::OPERATION_INSERT
                         ),
                     ],
                     $context
@@ -1820,9 +1818,7 @@ class WebhookManagerTest extends TestCase
                                 'id' => $entityId,
                             ],
                             ProductDefinition::ENTITY_NAME,
-                            EntityWriteResult::OPERATION_DELETE,
-                            null,
-                            null
+                            EntityWriteResult::OPERATION_DELETE
                         ),
                     ],
                     $context

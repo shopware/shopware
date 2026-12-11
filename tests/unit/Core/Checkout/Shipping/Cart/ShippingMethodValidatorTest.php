@@ -58,7 +58,7 @@ class ShippingMethodValidatorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -88,7 +88,7 @@ class ShippingMethodValidatorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -120,7 +120,7 @@ class ShippingMethodValidatorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -153,7 +153,7 @@ class ShippingMethodValidatorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -187,7 +187,7 @@ class ShippingMethodValidatorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -196,7 +196,7 @@ class ShippingMethodValidatorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
             'second'
         );

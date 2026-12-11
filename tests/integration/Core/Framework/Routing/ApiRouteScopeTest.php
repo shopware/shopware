@@ -30,8 +30,8 @@ class ApiRouteScopeTest extends TestCase
     public static function provideAllowedData(): array
     {
         return [
-            [new AdminApiSource(null, null), true],
-            [new AdminApiSource(null, null), false],
+            [new AdminApiSource(null), true],
+            [new AdminApiSource(null), false],
             [new SystemSource(), false],
         ];
     }

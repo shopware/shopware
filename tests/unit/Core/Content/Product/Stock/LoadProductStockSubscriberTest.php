@@ -34,7 +34,7 @@ class LoadProductStockSubscriberTest extends TestCase
         $p1 = (new SalesChannelProductEntity())->assign(['id' => $ids->get('product-1')]);
         $p2 = (new SalesChannelProductEntity())->assign(['id' => $ids->get('product-2')]);
 
-        $stock1 = new StockData($ids->get('product-1'), 10, false, 5, null, null);
+        $stock1 = new StockData($ids->get('product-1'), 10, false, 5);
         $stock1->addArrayExtension('extra', ['arbitrary-data1' => 'foo']);
         $stock2 = new StockData($ids->get('product-2'), 12, true);
 
@@ -74,7 +74,7 @@ class LoadProductStockSubscriberTest extends TestCase
         $p1 = (new PartialEntity())->assign(['id' => $ids->get('product-1')]);
         $p2 = (new PartialEntity())->assign(['id' => $ids->get('product-2')]);
 
-        $stock1 = new StockData($ids->get('product-1'), 10, false, 5, null, null);
+        $stock1 = new StockData($ids->get('product-1'), 10, false, 5);
         $stock1->addArrayExtension('extra', ['arbitrary-data1' => 'foo']);
         $stock2 = new StockData($ids->get('product-2'), 12, true);
 

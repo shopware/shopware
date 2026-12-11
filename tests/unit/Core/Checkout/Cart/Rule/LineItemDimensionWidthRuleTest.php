@@ -613,7 +613,7 @@ class LineItemDimensionWidthRuleTest extends TestCase
     public function testLineItemWithDeliveryInformationIsEvaluated(string $type, bool $lineItemScope): void
     {
         $rule = new LineItemDimensionWidthRule(Rule::OPERATOR_EQ, 5.0);
-        $lineItem = CartRuleFixture::createLineItem($type)->setDeliveryInformation(CartRuleFixture::createLineItemWithDeliveryInfo(false, 1, 50.0, null, 5.0, null)->getDeliveryInformation());
+        $lineItem = CartRuleFixture::createLineItem($type)->setDeliveryInformation(CartRuleFixture::createLineItemWithDeliveryInfo(false, 1, 50.0, null, 5.0)->getDeliveryInformation());
         $context = static::createStub(SalesChannelContext::class);
 
         $scope = $lineItemScope

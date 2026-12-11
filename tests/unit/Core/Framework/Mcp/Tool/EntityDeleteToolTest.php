@@ -37,7 +37,7 @@ class EntityDeleteToolTest extends TestCase
 {
     public function testDeniesAccessWithoutDeletePermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['product:read']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 

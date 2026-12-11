@@ -748,7 +748,7 @@ class McpServerControllerTest extends TestCase
         $sfRequest = Request::create('/api/_mcp', 'POST', content: $body);
         $sfRequest->attributes->set(
             PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT,
-            Context::createDefaultContext(new AdminApiSource(null, null)),
+            Context::createDefaultContext(new AdminApiSource(null)),
         );
 
         $response = $controller->handle($sfRequest);

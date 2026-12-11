@@ -558,7 +558,7 @@ class LineItemDimensionLongestAndShortestRuleTest extends TestCase
     {
         // Only height is set; width/length are missing, so getShortestDimension() returns 0
         // and the rule falls back to isNegativeOperator() semantics.
-        $lineItem = CartRuleFixture::createLineItemWithDeliveryInfo(false, 1, 50.0, 500.0, null, null);
+        $lineItem = CartRuleFixture::createLineItemWithDeliveryInfo(false, 1, 50.0, 500.0);
         $context = static::createStub(SalesChannelContext::class);
 
         $rule = new LineItemDimensionLongestAndShortestRule($operator, 0.0);

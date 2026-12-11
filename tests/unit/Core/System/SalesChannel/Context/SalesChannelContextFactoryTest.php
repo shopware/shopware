@@ -109,7 +109,7 @@ class SalesChannelContextFactoryTest extends TestCase
             new TaxCollection(),
             $basePaymentMethod,
             new ShippingMethodEntity(),
-            new ShippingLocation($country, null, null),
+            new ShippingLocation($country),
             new CashRoundingConfig(2, 0.01, true),
             new CashRoundingConfig(2, 0.01, true),
             Generator::createLanguageInfo(),
@@ -241,7 +241,7 @@ class SalesChannelContextFactoryTest extends TestCase
             new TaxCollection(),
             $basePaymentMethod,
             new ShippingMethodEntity(),
-            new ShippingLocation($country, null, null),
+            new ShippingLocation($country),
             new CashRoundingConfig(2, 0.01, true),
             new CashRoundingConfig(2, 0.01, true),
             Generator::createLanguageInfo(),
@@ -350,7 +350,7 @@ class SalesChannelContextFactoryTest extends TestCase
             new TaxCollection(),
             $basePaymentMethod,
             new ShippingMethodEntity(),
-            new ShippingLocation($country, null, null),
+            new ShippingLocation($country),
             new CashRoundingConfig(2, 0.01, true),
             new CashRoundingConfig(2, 0.01, true),
             Generator::createLanguageInfo(),
@@ -466,7 +466,7 @@ class SalesChannelContextFactoryTest extends TestCase
             $addresses->add($shippingAddress);
         }
 
-        $baseShippingLocation = new ShippingLocation($salesChannelCountry, null, null);
+        $baseShippingLocation = new ShippingLocation($salesChannelCountry);
 
         $baseContext = new BaseSalesChannelContext(
             Context::createDefaultContext(new SalesChannelApiSource($salesChannel->getId())),
@@ -883,7 +883,7 @@ class SalesChannelContextFactoryTest extends TestCase
             new TaxCollection(),
             new PaymentMethodEntity(),
             new ShippingMethodEntity(),
-            new ShippingLocation($salesChannelCountry, null, null),
+            new ShippingLocation($salesChannelCountry),
             new CashRoundingConfig(2, 0.01, true),
             new CashRoundingConfig(2, 0.01, true),
             Generator::createLanguageInfo(),

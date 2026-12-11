@@ -1316,7 +1316,7 @@ class OrderConverterTest extends TestCase
         $shippingMethod = new ShippingMethodEntity();
         $shippingMethod->setId('shipping-method-id');
 
-        $shippingLocation = new ShippingLocation($country, null, null);
+        $shippingLocation = new ShippingLocation($country);
         if (!$withoutAddress) {
             $shippingLocation = new ShippingLocation($country, $countryState, $this->getCustomerAddress());
         }

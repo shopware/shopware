@@ -77,7 +77,7 @@ class AffiliateCodeRuleTest extends TestCase
         } else {
             $this->expectException(CustomerException::class);
         }
-        $rule = new AffiliateCodeRule(Rule::OPERATOR_EQ, null);
+        $rule = new AffiliateCodeRule(Rule::OPERATOR_EQ);
         $customer = new CustomerEntity();
         $customer->setAffiliateCode('testing');
         $salesChannelContext = $this->createMock(SalesChannelContext::class);

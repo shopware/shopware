@@ -284,7 +284,7 @@ class EntityAggregateToolTest extends TestCase
 
     public function testDeniesAccessWithoutReadPermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions([]);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -304,7 +304,7 @@ class EntityAggregateToolTest extends TestCase
 
     public function testDeniesAccessWhenCriteriaRequiresMissingAssociationPrivilege(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['order:read']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 

@@ -66,7 +66,7 @@ class DeliveryBuilderTest extends TestCase
 
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getShippingMethod')->willReturn($contextShippingMethod);
-        $salesChannelContext->method('getShippingLocation')->willReturn(new ShippingLocation(new CountryEntity(), null, null));
+        $salesChannelContext->method('getShippingLocation')->willReturn(new ShippingLocation(new CountryEntity()));
 
         $cart = new Cart('cart-token');
         $cart->setLineItems(new LineItemCollection([
@@ -129,7 +129,7 @@ class DeliveryBuilderTest extends TestCase
 
         yield 'DeliveryCollection is empty if LineItems deliveryTime is null' => [new LineItemCollection([
             (new LineItem('line-item-id', LineItem::CUSTOM_LINE_ITEM_TYPE, null, 1))
-                ->assign(['deliveryInformation' => new DeliveryInformation(10, 1, false, null, null), 'shippingCostAware' => true]),
+                ->assign(['deliveryInformation' => new DeliveryInformation(10, 1, false), 'shippingCostAware' => true]),
         ])];
 
         $deliveryTime = self::createDeliveryTime(1, 3);
@@ -153,7 +153,7 @@ class DeliveryBuilderTest extends TestCase
         $shippingMethod = new ShippingMethodEntity();
         $shippingMethod->setDeliveryTime(self::createDeliveryTimeEntity(DeliveryTimeEntity::DELIVERY_TIME_DAY, 2, 3));
 
-        $deliveryLocation = new ShippingLocation(new CountryEntity(), null, null);
+        $deliveryLocation = new ShippingLocation(new CountryEntity());
 
         $salesChannelContext = $this->createMock(SalesChannelContext::class);
         $salesChannelContext->expects($this->once())

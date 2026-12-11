@@ -136,7 +136,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -181,7 +181,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5.0, 5.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -242,7 +242,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5.0, 5.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -284,7 +284,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(1.0, 1.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -330,7 +330,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -373,7 +373,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -435,7 +435,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -504,7 +504,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -593,7 +593,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -639,7 +639,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -671,7 +671,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -730,7 +730,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -760,7 +760,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -904,7 +904,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -988,7 +988,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
             $identifier
         );

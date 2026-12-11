@@ -73,7 +73,7 @@ class AffiliateCodeOfOrderRuleTest extends TestCase
     public function testInvalidCombinationOfValueAndOperator(): void
     {
         $this->expectException(CartException::class);
-        $rule = new AffiliateCodeOfOrderRule(Rule::OPERATOR_EQ, null);
+        $rule = new AffiliateCodeOfOrderRule(Rule::OPERATOR_EQ);
 
         $order = new OrderEntity();
         $order->setAffiliateCode('TestAffiliateCode123');

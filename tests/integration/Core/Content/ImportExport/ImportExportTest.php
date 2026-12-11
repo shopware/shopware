@@ -2021,7 +2021,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
             $file
         );
 
-        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0, null);
+        $progress = new Progress($logEntity->getId(), Progress::STATE_PROGRESS, 0);
 
         $pipeFactory = static::getContainer()->get(PipeFactory::class);
         $readerFactory = static::getContainer()->get(CsvReaderFactory::class);

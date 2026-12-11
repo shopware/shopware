@@ -560,7 +560,7 @@ class LineItemDimensionLongestAndGirthRuleTest extends TestCase
     {
         // Only height is set; width/length are missing, so getGirth() returns null, regardless of
         // the height value, and the rule falls back to isNegativeOperator() semantics.
-        $lineItem = CartRuleFixture::createLineItemWithDeliveryInfo(false, 1, 50.0, 500.0, null, null);
+        $lineItem = CartRuleFixture::createLineItemWithDeliveryInfo(false, 1, 50.0, 500.0);
         $context = static::createStub(SalesChannelContext::class);
 
         $rule = new LineItemDimensionLongestAndGirthRule($operator, 0.0);

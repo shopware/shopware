@@ -65,7 +65,7 @@ class IndexerOffsetTest extends TestCase
                 new ObjectNormalizer(),
             ],
             [
-                new JsonEncoder(null),
+                new JsonEncoder(),
             ]
         );
 

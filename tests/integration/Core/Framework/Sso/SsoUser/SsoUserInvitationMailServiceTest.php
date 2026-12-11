@@ -64,7 +64,7 @@ class SsoUserInvitationMailServiceTest extends TestCase
 
     public function testSendInvitationMailToUser(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $context = new Context(
             $source,
             [],

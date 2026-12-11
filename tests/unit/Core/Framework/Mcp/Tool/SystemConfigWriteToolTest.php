@@ -102,7 +102,7 @@ class SystemConfigWriteToolTest extends TestCase
 
     public function testDeniesAccessWithoutUpdatePermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions([]);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 

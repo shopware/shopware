@@ -39,7 +39,7 @@ methods
   toggle(): any  [private]
 
 blocks
-  sw_radio_panel  [private]
+  sw_radio_panel  [deprecated tag:v6.9.0] [private]
     sw_radio_panel_body  [private]
       sw_radio_panel_body_radio  [private]
       sw_radio_panel_body_slot  [private]

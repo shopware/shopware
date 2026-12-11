@@ -39,7 +39,7 @@ methods
   onChange(event: any): any  [private]
 
 blocks
-  sw_radio_field  [private]
+  sw_radio_field  [deprecated tag:v6.9.0] [private]
     sw_radio_field_help_text  [scope: disabled, error, helpText, identification, index, option] [private]
 
 notes

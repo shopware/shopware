@@ -34,11 +34,9 @@ class AppArchiveValidator
         for ($i = 0; $i < $archive->numFiles; ++$i) {
             $entry = $archive->statIndex($i);
 
-            // @codeCoverageIgnoreStart Zip's cannot be empty
             if ($entry === false) {
                 throw AppArchiveValidationFailure::appEmpty();
             }
-            // @codeCoverageIgnoreEnd
 
             if (str_contains($entry['name'], '/')) {
                 return explode('/', $entry['name'])[0];

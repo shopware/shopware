@@ -120,8 +120,8 @@ class RuleValidatorTest extends TestCase
     #[DataProvider('provideFloatRuleConditions')]
     public function testAcceptsNumbersInFloatRuleConditions(string $type, string $field, array $additionalValues = []): void
     {
-        WriteViolations::assertAccepted(fn () => $this->createRuleWithFloatCondition($type, $field, value: 12, additionalValues: $additionalValues));
-        WriteViolations::assertAccepted(fn () => $this->createRuleWithFloatCondition($type, $field, value: 12.5, additionalValues: $additionalValues));
+        WriteViolations::assertAccepted(fn (): string => $this->createRuleWithFloatCondition($type, $field, value: 12, additionalValues: $additionalValues));
+        WriteViolations::assertAccepted(fn (): string => $this->createRuleWithFloatCondition($type, $field, value: 12.5, additionalValues: $additionalValues));
     }
 
     /**
@@ -134,7 +134,7 @@ class RuleValidatorTest extends TestCase
     {
         Feature::skipTestIfActive('v6.8.0.0', $this);
 
-        WriteViolations::assertAccepted(fn () => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues));
+        WriteViolations::assertAccepted(fn (): string => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues));
     }
 
     /**
@@ -182,7 +182,7 @@ class RuleValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             [AtLeastOneOf::AT_LEAST_ONE_OF_ERROR],
-            fn () => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues),
+            fn (): string => $this->createRuleWithFloatCondition($type, $field, value: '12.5', additionalValues: $additionalValues),
         );
     }
 

@@ -89,9 +89,9 @@ class SnippetFileCollectionTest extends TestCase
 
         static::assertCount(3, $result);
 
-        $resultDe = array_filter($result, static fn (array $item) => $item['iso'] === 'de-DE');
+        $resultDe = array_filter($result, static fn (array $item): bool => $item['iso'] === 'de-DE');
 
-        $resultEn = array_filter($result, static fn (array $item) => $item['iso'] === 'en-GB');
+        $resultEn = array_filter($result, static fn (array $item): bool => $item['iso'] === 'en-GB');
 
         static::assertCount(2, $resultDe);
         static::assertCount(1, $resultEn);

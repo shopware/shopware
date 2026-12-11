@@ -79,7 +79,7 @@ class TemplateFinderTest extends TestCase
             $map[] = '@' . $bundleName . '/' . $templatePath;
         }
 
-        $this->loader->method('exists')->willReturnCallback(static fn (string $template) => \in_array($template, $map, true));
+        $this->loader->method('exists')->willReturnCallback(static fn (string $template): bool => \in_array($template, $map, true));
 
         $this->hierarchyBuilder->expects($this->once())->method('buildHierarchy')->willReturn($bundles);
         // find() checks the cache on the non-throwing path only; getScopes is reached solely when the cache is a FilesystemCache (not here).
@@ -95,7 +95,7 @@ class TemplateFinderTest extends TestCase
     {
         $this->hierarchyBuilder->expects($this->once())->method('buildHierarchy');
         $this->twig->expects($this->once())->method('getCache')->willReturn(static::createStub(FilesystemCache::class));
-        $this->twig->expects($this->once())->method('setCache')->with(static::callback(static function (ConfigurableFilesystemCache $cache) {
+        $this->twig->expects($this->once())->method('setCache')->with(static::callback(static function (ConfigurableFilesystemCache $cache): bool {
             $hash = $cache->generateKey('foo', 'bar');
             $cache->setTemplateScopes(['foo']);
 

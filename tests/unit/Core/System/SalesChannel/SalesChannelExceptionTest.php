@@ -7,8 +7,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -130,5 +132,24 @@ class SalesChannelExceptionTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
         static::assertSame(SalesChannelException::INVALID_TYPE, $exception->getErrorCode());
         static::assertSame('The includes must be of the type array, string given', $exception->getMessage());
+    }
+
+    public function testInvalidRequestParameter(): void
+    {
+        $exception = SalesChannelException::invalidRequestParameter('type');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(SalesChannelException::INVALID_REQUEST_PARAMETER_CODE, $exception->getErrorCode());
+        static::assertSame('The parameter "type" is invalid.', $exception->getMessage());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testInvalidRequestParameterDeprecated(): void
+    {
+        $exception = SalesChannelException::invalidRequestParameter('type');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(RoutingException::INVALID_REQUEST_PARAMETER_CODE, $exception->getErrorCode());
+        static::assertSame('The parameter "type" is invalid.', $exception->getMessage());
     }
 }

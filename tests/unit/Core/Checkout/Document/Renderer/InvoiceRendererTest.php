@@ -96,7 +96,7 @@ class InvoiceRendererTest extends TestCase
 
         $validator = static::createStub(ValidatorInterface::class);
         if (isset($orderSettings['shouldCheckVatIdPattern']) && $orderSettings['shouldCheckVatIdPattern']) {
-            $validator->method('validate')->willReturnCallback(static function () use ($orderSettings) {
+            $validator->method('validate')->willReturnCallback(static function () use ($orderSettings): ConstraintViolationList {
                 if ($orderSettings['validVat'] ?? false) {
                     return new ConstraintViolationList();
                 }
@@ -186,7 +186,7 @@ class InvoiceRendererTest extends TestCase
         $userCallCount = 0;
 
         $orderRepositoryMock = static::createStub(EntityRepository::class);
-        $orderRepositoryMock->method('search')->willReturnCallback(static function (Criteria $criteria, Context $context) use (&$userCallCount, $DELanguageId, $orderSearchResult) {
+        $orderRepositoryMock->method('search')->willReturnCallback(static function (Criteria $criteria, Context $context) use (&$userCallCount, $DELanguageId, $orderSearchResult): EntitySearchResult {
             ++$userCallCount;
 
             switch ($userCallCount) {

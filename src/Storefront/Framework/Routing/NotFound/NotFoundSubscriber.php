@@ -112,7 +112,7 @@ class NotFoundSubscriber implements EventSubscriberInterface, ResetInterface
         $name = self::buildName($salesChannelId, $domainId, $languageId);
         $key = $this->generateKey($salesChannelId, $domainId, $languageId, $request, $context);
 
-        $response = $this->cache->get($key, function (ItemInterface $item, bool &$save) use ($event, $name, $salesChannelId, $context, $request) {
+        $response = $this->cache->get($key, function (ItemInterface $item, bool &$save) use ($event, $name, $salesChannelId, $context, $request): Response {
             $response = $this->renderErrorPage($request, $event->getThrowable(), $context->getContext());
 
             // Do not cache a failed rendering, otherwise every following 404 request of this sales channel gets the error

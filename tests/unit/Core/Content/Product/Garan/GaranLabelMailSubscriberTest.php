@@ -65,7 +65,7 @@ class GaranLabelMailSubscriberTest extends TestCase
                     self::createProduct('product-b', guaranteeConfirmed: true, guaranteeMonths: 30),
                 ]);
             },
-            static fn () => static::fail('cid and duration have to come from a single product search'),
+            static fn (): never => static::fail('cid and duration have to come from a single product search'),
         ])->addLabels($event);
 
         static::assertSame(
@@ -210,7 +210,7 @@ class GaranLabelMailSubscriberTest extends TestCase
         $event = new MailBeforeValidateEvent(['contentHtml' => $template], Context::createDefaultContext(), $templateData);
 
         $this->createSubscriber([
-            static fn () => static::fail('mails that cannot show a label must not load products'),
+            static fn (): never => static::fail('mails that cannot show a label must not load products'),
         ])->addLabels($event);
 
         static::assertArrayNotHasKey('garanLabels', $event->getTemplateData());

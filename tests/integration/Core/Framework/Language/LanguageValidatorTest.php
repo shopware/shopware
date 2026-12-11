@@ -986,7 +986,7 @@ class LanguageValidatorTest extends TestCase
      */
     protected function addDefaultLocales(array $languages): array
     {
-        return array_map(fn ($lang) => $this->addDefaultLocale($lang), $languages);
+        return array_map(fn (array $lang): array => $this->addDefaultLocale($lang), $languages);
     }
 
     /**
@@ -1013,7 +1013,7 @@ class LanguageValidatorTest extends TestCase
      */
     protected function addDefaultTranslationCodes(array $languages): array
     {
-        return array_map(fn ($lang) => $this->addDefaultTranslationCode($lang), $languages);
+        return array_map(fn (array $lang): array => $this->addDefaultTranslationCode($lang), $languages);
     }
 
     /**

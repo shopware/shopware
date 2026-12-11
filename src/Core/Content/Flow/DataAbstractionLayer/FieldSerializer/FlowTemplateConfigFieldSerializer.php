@@ -51,7 +51,7 @@ class FlowTemplateConfigFieldSerializer extends JsonFieldSerializer
 
         $sequences = $value['sequences'];
 
-        $value['sequences'] = array_map(static fn ($item) => array_merge([
+        $value['sequences'] = array_map(static fn ($item): array => array_merge([
             'parentId' => null,
             'ruleId' => null,
             'position' => 1,
@@ -62,6 +62,9 @@ class FlowTemplateConfigFieldSerializer extends JsonFieldSerializer
         yield $field->getStorageName() => Json::encode($value);
     }
 
+    /**
+     * @return list<Collection>
+     */
     protected function getConstraints(Field $field): array
     {
         return [

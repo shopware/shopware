@@ -66,7 +66,7 @@ final class StornoRenderer extends AbstractDocumentRenderer
 
         $template = '@Framework/documents/storno.html.twig';
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;

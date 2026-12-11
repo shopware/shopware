@@ -147,9 +147,7 @@ class ReturnedClosureCases extends TestCase
     {
         $dependency = $this->createMock(GuardDependency::class);
 
-        return static function () use ($dependency): MockObject {
-            return $dependency;
-        };
+        return static fn (): MockObject => $dependency;
     }
 }
 

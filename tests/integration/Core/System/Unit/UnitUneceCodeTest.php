@@ -6,14 +6,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\Unit\UnitCollection;
 use Shopware\Core\System\Unit\UnitValidator;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -50,28 +49,20 @@ class UnitUneceCodeTest extends TestCase
 
     public function testRejectsUnlistedCode(): void
     {
-        $exception = null;
-
-        try {
-            $this->createUnit('kgm');
-        } catch (WriteException $exception) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $exception);
-        $inner = $exception->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $inner);
-        $violation = $inner->getViolations()->get(0);
-        static::assertSame('/uneceCode', $violation->getPropertyPath());
-        static::assertSame(UnitValidator::VIOLATION_INVALID_UNECE_CODE, $violation->getCode());
+        WriteViolations::assertRejectedAt(
+            ['/0/uneceCode' => UnitValidator::VIOLATION_INVALID_UNECE_CODE],
+            fn () => $this->createUnit('kgm'),
+        );
     }
 
     public function testRejectsUnlistedCodeOnUpdate(): void
     {
         $id = $this->createUnit('KGM');
 
-        $this->expectException(WriteException::class);
-
-        $this->unitRepository->update([['id' => $id, 'uneceCode' => 'ZZZ']], Context::createDefaultContext());
+        WriteViolations::assertRejectedAt(
+            ['/0/uneceCode' => UnitValidator::VIOLATION_INVALID_UNECE_CODE],
+            fn () => $this->unitRepository->update([['id' => $id, 'uneceCode' => 'ZZZ']], Context::createDefaultContext()),
+        );
     }
 
     private function createUnit(string $uneceCode): string

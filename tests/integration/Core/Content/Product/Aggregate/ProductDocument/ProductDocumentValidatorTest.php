@@ -14,12 +14,12 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
@@ -65,33 +65,31 @@ class ProductDocumentValidatorTest extends TestCase
         $adminApiSource = new AdminApiSource(null);
         $adminApiSource->setIsAdmin(true);
 
-        $errors = $this->errorsOf(fn () => $this->productRepository->update([[
-            'id' => $this->ids->get('drill'),
-            'documents' => [[
-                'translations' => [
-                    Defaults::LANGUAGE_SYSTEM => ['title' => 'Manual', 'mediaId' => $this->createMedia('manual')],
-                    $germanId => ['title' => 'Handbuch', 'mediaId' => $this->createMedia('handbuch', private: true)],
-                ],
-            ]],
-        ]], Context::createDefaultContext($adminApiSource)));
-
         // the Admin API user can't see the private file, so it counts as not found
-        static::assertSame([
-            ['code' => ProductDocumentValidator::VIOLATION_FILE_NOT_FOUND, 'pointer' => '/0/documents/0/translations/' . $germanId . '/mediaId'],
-        ], $errors);
+        WriteViolations::assertRejectedAt(
+            ['/0/documents/0/translations/' . $germanId . '/mediaId' => ProductDocumentValidator::VIOLATION_FILE_NOT_FOUND],
+            fn () => $this->productRepository->update([[
+                'id' => $this->ids->get('drill'),
+                'documents' => [[
+                    'translations' => [
+                        Defaults::LANGUAGE_SYSTEM => ['title' => 'Manual', 'mediaId' => $this->createMedia('manual')],
+                        $germanId => ['title' => 'Handbuch', 'mediaId' => $this->createMedia('handbuch', private: true)],
+                    ],
+                ]],
+            ]], Context::createDefaultContext($adminApiSource))
+        );
     }
 
     public function testADocumentWithoutAFileDoesNotGetTheFileOfAnotherRecordOfTheWrite(): void
     {
-        $errors = $this->errorsOf(fn () => $this->productRepository->update([[
-            'id' => $this->ids->get('drill'),
-            'cover' => ['media' => ['id' => $this->createMedia('cover')]],
-            'documents' => [['translations' => [Defaults::LANGUAGE_SYSTEM => ['title' => 'Manual']]]],
-        ]], $this->context));
-
-        static::assertSame([
-            ['code' => NotBlank::IS_BLANK_ERROR, 'pointer' => '/0/documents/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/mediaId'],
-        ], $errors);
+        WriteViolations::assertRejectedAt(
+            ['/0/documents/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/mediaId' => NotBlank::IS_BLANK_ERROR],
+            fn () => $this->productRepository->update([[
+                'id' => $this->ids->get('drill'),
+                'cover' => ['media' => ['id' => $this->createMedia('cover')]],
+                'documents' => [['translations' => [Defaults::LANGUAGE_SYSTEM => ['title' => 'Manual']]]],
+            ]], $this->context)
+        );
     }
 
     public function testReplacingADocumentFileWithAnotherTypeKeepsTheOldFile(): void
@@ -130,24 +128,5 @@ class ProductDocumentValidatorTest extends TestCase
         ]], $this->context);
 
         return $this->ids->get($fileName);
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function errorsOf(\Closure $write): array
-    {
-        try {
-            $write();
-        } catch (WriteException $exception) {
-            $errors = [];
-            foreach ($exception->getErrors() as $error) {
-                $errors[] = ['code' => $error['code'], 'pointer' => $error['source']['pointer'] ?? null];
-            }
-
-            return $errors;
-        }
-
-        static::fail('The write did not fail.');
     }
 }

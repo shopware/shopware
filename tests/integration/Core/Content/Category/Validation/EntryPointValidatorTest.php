@@ -8,12 +8,12 @@ use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 
 /**
@@ -52,13 +52,12 @@ class EntryPointValidatorTest extends TestCase
             ],
         ], $context);
 
-        $this->expectException(WriteException::class);
-        $this->categoryRepository->update([
+        WriteViolations::assertRejectedAt(['/0/type' => 'CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT'], fn () => $this->categoryRepository->update([
             [
                 'id' => $categoryId,
                 'type' => CategoryDefinition::TYPE_LINK,
             ],
-        ], $context);
+        ], $context));
     }
 
     public function testChangeServiceFail(): void
@@ -66,8 +65,7 @@ class EntryPointValidatorTest extends TestCase
         $context = Context::createDefaultContext();
         $categoryId = $this->getValidCategoryId();
 
-        $this->expectException(WriteException::class);
-        $this->salesChannelRepository->update([
+        WriteViolations::assertRejectedAt(['/0/serviceCategory/type' => 'CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT'], fn () => $this->salesChannelRepository->update([
             [
                 'id' => TestDefaults::SALES_CHANNEL,
                 'serviceCategory' => [
@@ -75,7 +73,7 @@ class EntryPointValidatorTest extends TestCase
                     'type' => CategoryDefinition::TYPE_LINK,
                 ],
             ],
-        ], $context);
+        ], $context));
     }
 
     public function testChangeFooterValid(): void

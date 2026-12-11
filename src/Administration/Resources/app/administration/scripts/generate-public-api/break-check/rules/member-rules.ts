@@ -7,6 +7,7 @@
  * where a component and a service differ.
  */
 import type { BcChangeKind, Marker } from '../../../../eslint-rules/deprecation-rules/utils/api-markers';
+import { SNIPPET_MARKER_FILE } from '../../../public-api-source-files';
 import { byCodePoint } from '../../helpers/code-point-order';
 import type { FlagContext } from '../../model/flag-states';
 import {
@@ -23,6 +24,7 @@ import {
     memberId,
     namePath,
     parameterId,
+    PLURAL_COUNT_PLACEHOLDERS,
     positionKind,
     propType,
     renderingHostPath,
@@ -30,7 +32,7 @@ import {
     routeParameters,
     startsWithHostPath,
 } from '../../model/members';
-import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../../model/members';
+import type { CallableKind, DefaultValue, Member, MemberKind, Parameter, RoleItem } from '../../model/members';
 import type { SourceLine } from '../../model/source-line';
 import { announcesRemoval } from '../announcements';
 import { coveringDeprecation } from '../facts/block-facts';
@@ -112,7 +114,7 @@ function usageOf<Kind extends MemberKind>(
 ): ElementExample {
     const named = parameters?.map((parameter) => `${parameter.rest ? '...' : ''}${parameterId(parameter)}`) ?? null;
 
-    return (use) => sharedNameExample(member) ?? use.memberExample({ member, parameters: named });
+    return (use) => sharedNameExample({ member, parameters: named }) ?? use.memberExample({ member, parameters: named });
 }
 
 function samePlace(a: Member<'position'>, b: Member<'position'>): boolean {
@@ -216,7 +218,7 @@ interface RemovalContext {
     renderedBy?: string[];
 }
 
-/** A removed member as a finding words it. */
+/** A member that is gone, the new member that probably replaces it, and what its policy reads about it. */
 type Removed = RemovalContext & { kind: MemberKind; name: string; rename: string | undefined };
 
 /** What a finding about a removed member says, besides what a plugin notices of it, and what announces it. */
@@ -227,7 +229,7 @@ interface RemovalPolicy {
     /** How the finding says that the member is gone. */
     gone: (removed: Removed) => string;
     /** The comment that the fix adds, as the source of the member writes it. */
-    marker: (rename: string | undefined, flags: FlagContext) => string;
+    marker: (removed: Removed, flags: FlagContext) => string;
     /** `marker` is that comment. */
     fix: (removed: Removed, marker: string) => string;
     /** What the author of a new member of the kind can do about it being public. */
@@ -238,7 +240,7 @@ interface RemovalPolicy {
 const IN_SCRIPT: RemovalPolicy = {
     markers: announcingMarkers,
     gone: ({ kind }) => `The ${label(kind)} is gone`,
-    marker: (rename, flags) => scriptComment(rename === undefined ? removalTag(flags) : renameTag(rename, flags)),
+    marker: ({ rename }, flags) => scriptComment(rename === undefined ? removalTag(flags) : renameTag(rename, flags)),
     fix: ({ kind, name, rename }, marker) =>
         rename === undefined ? removalFix(label(kind), marker) : `pattern "Rename". Keep ${name} and mark it ${marker}.`,
     additionFix: ADDITION_FIX,
@@ -252,7 +254,7 @@ function goneByName({ kind, name }: Removed): string {
 const IN_TEMPLATE: RemovalPolicy = {
     markers: enclosingDeprecations,
     gone: goneByName,
-    marker: (_rename, flags) => twigComment(removalTag(flags)),
+    marker: (_removed, flags) => twigComment(removalTag(flags)),
     fix: ({ kind }, marker) =>
         `keep the ${label(kind)}, or remove it with the block around it once that block is marked ${marker}.`,
 };
@@ -304,6 +306,23 @@ const IN_HOST_TEMPLATE: RemovalPolicy = {
             ? IN_TEMPLATE.fix(removed, marker)
             : `keep the ${label(kind)} in ${renderedBy.join(' and ')}, or remove it with the block around it there once that block is marked ${marker}.`;
     },
+};
+
+const MARKER_FILE = `${SNIPPET_MARKER_FILE} in its snippet folder`;
+
+/**
+ * A snippet key has no comment, so `deprecated.json` beside its English snippets holds its marker. A plugin
+ * cannot hide a key either, so its addition has no fix.
+ */
+const IN_SNIPPET_FOLDER: RemovalPolicy = {
+    markers: announcingMarkers,
+    gone: goneByName,
+    marker: ({ name, rename }, flags) =>
+        `"${name}": "${rename === undefined ? removalTag(flags) : renameTag(rename, flags)}"`,
+    fix: ({ name, rename }, marker) =>
+        rename === undefined
+            ? `pattern "Removal". Keep the snippet key and add ${marker} to ${MARKER_FILE}.`
+            : `pattern "Rename". Keep ${name} and add ${marker} to ${MARKER_FILE}.`,
 };
 
 /**
@@ -390,6 +409,11 @@ const COMING_AND_GOING: Record<
         removal: NAMED_IN_SCRIPT,
         isAddition: true,
     },
+    snippet: {
+        effect: (name) => `plugin code that translates ${name} shows the key instead of a text`,
+        removal: IN_SNIPPET_FOLDER,
+        isAddition: true,
+    },
     position: {
         effect: (name) => `what extensions add at ${name} through the Extension SDK is no longer rendered`,
         removal: IN_HOST_TEMPLATE,
@@ -397,6 +421,22 @@ const COMING_AND_GOING: Record<
     },
     dataset: {
         effect: (name) => `extensions that get, subscribe to or update ${name} through the Extension SDK receive no data`,
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
+    filter: {
+        effect: (name, use) => use.withoutMethod(name),
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
+    directive: {
+        effect: (name) => `Vue no longer resolves v-${name} in plugin templates, and the directive does nothing there`,
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
+    privilege: {
+        effect: (name) =>
+            `plugin roles that name ${name} as a dependency no longer get its privileges, and the role editor no longer offers it`,
         removal: NAMED_IN_SCRIPT,
         isAddition: true,
     },
@@ -456,8 +496,8 @@ function memberMissing(kind: MemberKind): Rule {
                 context: removal.context?.(removed, base, head) ?? {},
             })),
         texts: ({ name, rename, context }, { flags, states, use }) => {
-            const marker = removal.marker(rename, flags);
             const removed = { ...context, kind, name, rename };
+            const marker = removal.marker(removed, flags);
 
             return {
                 headline: `The ${label(kind)} ${name} is gone${inMajorState(states)}`,
@@ -700,6 +740,7 @@ const TYPED: {
     property: { typeOf: ({ type }) => type, retyped: heldValue },
     method: { typeOf: ({ returns }) => returns, retyped: 'returned' },
     action: { typeOf: ({ returns }) => returns, retyped: 'returned' },
+    filter: { typeOf: ({ returns }) => returns, retyped: 'returned' },
 };
 
 const TYPED_KINDS = Object.keys(TYPED) as TypedKind[];
@@ -1161,47 +1202,60 @@ const positionKindChanged = rule({
     }),
 });
 
-type RouteChange<Detail> = (was: Member<'route'>, now: Member<'route'>) => Detail | null;
+type KeptChange<Kind extends MemberKind, Detail> = (was: Member<Kind>, now: Member<Kind>) => Detail | null;
 
-function parentOf({ ancestors }: Member<'route'>): string | null {
-    return ancestors.at(-1) ?? null;
-}
+type KeptAnnouncement<Change> = Pick<NonNullable<RuleDefinition<Change>['announcement']>, 'subject' | 'matches'>;
 
 /**
- * A rule about a route that both commits have, in whatever module. `change` reads what the texts need from the
- * route at both commits, `null` when the rule has nothing to say about it.
+ * A rule about a member of the kind that both commits have, for a name that all units share in whatever unit.
+ * `change` reads what the texts need from the member at both commits, `null` when the rule has nothing to say
+ * about it. `announcement` says which marker on the member announces the change.
  *
- * The path of a child builds on the path of its parent, so a change to the parent's path changes the child's
- * too. `beyondParent` keeps what the change of a child adds to the change of its parent, `null` for nothing,
- * so that the parent's finding covers the routes below it.
+ * The path of a child route builds on the path of its parent, so a change to the parent's path changes the
+ * child's too. `beyondParent` keeps what the change of a member adds to the change of the member it stands in,
+ * `null` for nothing, so that the finding of the parent covers the members below it.
  */
-function routeRule<Detail extends object, Group extends 'Break' | 'Info'>({
-    change,
-    beyondParent = (child) => child,
-    ...definition
-}: Pick<RuleDefinition<Detail & { name: string }, Group>, 'id' | 'group' | 'texts'> & {
-    change: RouteChange<Detail>;
-    beyondParent?: (child: Detail, parent: Detail) => Detail | null;
-}): Rule {
+function keptMemberRule<Kind extends MemberKind, Detail extends object, Group extends 'Break' | 'Info'>(
+    kind: Kind,
+    {
+        change,
+        announcement,
+        beyondParent = (child) => child,
+        ...definition
+    }: Pick<RuleDefinition<Detail & { name: string }, Group>, 'id' | 'group' | 'texts'> & {
+        change: KeptChange<Kind, Detail>;
+        announcement?: KeptAnnouncement<Detail & { name: string }>;
+        beyondParent?: (child: Detail, parent: Detail) => Detail | null;
+    },
+): Rule {
     return rule({
         ...definition,
-        acrossUnits: true,
+        acrossUnits: hasSharedNames(kind),
+        announcement: announcement && {
+            ...announcement,
+            rule: 'announced_change',
+            markers: ({ name }, facts) => announcingMarkers({ kind, name }, facts),
+        },
         changes: (base, head) => {
-            const changed = inBoth(base, head, 'route').flatMap((route) => {
-                const detail = change(route.was, route.now);
+            const changed = inBoth(base, head, kind).flatMap((member) => {
+                const detail = change(member.was, member.now);
 
-                return detail === null ? [] : [{ route, detail }];
+                return detail === null ? [] : [{ member, detail }];
             });
-            const details = new Map(changed.map(({ route, detail }) => [route.was.name, detail]));
+            const details = new Map(changed.map(({ member, detail }) => [member.was.name, detail]));
 
-            return changed.flatMap(({ route, detail }) => {
-                const parent = details.get(parentOf(route.was) ?? '');
+            return changed.flatMap(({ member, detail }) => {
+                const parent = details.get(enclosingNames(member.was).at(-1) ?? '');
                 const own = parent === undefined ? detail : beyondParent(detail, parent);
 
-                return own === null ? [] : [{ ...keptElement(route), ...own }];
+                return own === null ? [] : [{ ...keptElement(member), ...own }];
             });
         },
     });
+}
+
+function parentOf({ ancestors }: Member<'route'>): string | null {
+    return ancestors.at(-1) ?? null;
 }
 
 /** The names of `parameters` that `others` does not have. */
@@ -1246,7 +1300,7 @@ const PARAMETER_CHANGES: readonly ParameterChange[] = [
 
 /** A Break about the parameters of a path, which a child reports only beyond those of its parent. */
 function parameterRule({ id, changed, texts }: ParameterChange): Rule {
-    return routeRule({
+    return keptMemberRule('route', {
         id,
         group: 'Break',
         change: (was, now) => {
@@ -1273,7 +1327,7 @@ function changesParameters(was: string, now: string): boolean {
 }
 
 /** Only a top-level route passes the `routeMiddleware` of a plugin, and a child renders inside its parent. */
-const routeParentChanged = routeRule({
+const routeParentChanged = keptMemberRule('route', {
     id: 'route_parent_changed',
     group: 'Break',
     change: (was, now) => {
@@ -1297,7 +1351,7 @@ const routeParentChanged = routeRule({
 });
 
 /** A path whose parameters changed is the business of the rules about parameters. */
-const routePathChanged = routeRule({
+const routePathChanged = keptMemberRule('route', {
     id: 'route_path_changed',
     group: 'Info',
     change: (was, now) =>
@@ -1313,7 +1367,7 @@ const routePathChanged = routeRule({
     }),
 });
 
-const routeComponentChanged = routeRule({
+const routeComponentChanged = keptMemberRule('route', {
     id: 'route_component_changed',
     group: 'Info',
     change: (was, now) =>
@@ -1322,6 +1376,343 @@ const routeComponentChanged = routeRule({
         explanation: `The route ${name} now renders ${to ?? 'no component'} instead of ${from}, so plugin overrides of ${from} no longer apply to this page.`,
     }),
 });
+
+/** How a text names the placeholders, and how it refers back to them. */
+function placeholderWords(placeholders: string[]): { list: string; them: string } {
+    const written = placeholders.map((placeholder) => `{${placeholder}}`).join(', ');
+
+    return placeholders.length === 1
+        ? { list: `the placeholder ${written}`, them: 'it' }
+        : { list: `the placeholders ${written}`, them: 'them' };
+}
+
+/** Callers of a key cannot follow a change to what they pass or get, so the text moves to a new key. */
+function newKeyFix(name: string, flags: FlagContext): string {
+    return `pattern "Rename". Keep ${name} as it was, add the new text under a new key, and add ${IN_SNIPPET_FOLDER.marker({ kind: 'snippet', name, rename: '<new key>' }, flags)} to ${MARKER_FILE}.`;
+}
+
+/**
+ * A placeholder of the text at the head that callers have to pass a value for, which they did not before. Callers
+ * pass a plural count already when the text had plural forms, which fills `{count}` and `{n}`.
+ */
+const snippetParamAdded = keptMemberRule('snippet', {
+    id: 'snippet_param_added',
+    group: 'Break',
+    change: (was, now) => {
+        const known = new Set([...was.placeholders, ...(was.forms > 1 ? PLURAL_COUNT_PLACEHOLDERS : [])]);
+        const added = now.placeholders.filter((placeholder) => !known.has(placeholder));
+
+        return added.length === 0 ? null : { added };
+    },
+    texts: ({ name, added }, { flags }) => {
+        const { list, them } = placeholderWords(added);
+
+        return {
+            headline: `The snippet key ${name} has ${list} now`,
+            explanation: `The English text of ${name} now has ${list}, so plugin code that translates ${name} passes no value for ${them} and shows the text with a gap.`,
+            fix: newKeyFix(name, flags),
+        };
+    },
+});
+
+/** `$t` shows the key of a list instead of a text, and `$tm` returns a text instead of a list. */
+const snippetListChanged = keptMemberRule('snippet', {
+    id: 'snippet_list_changed',
+    group: 'Break',
+    change: (was, now) => (was.list === now.list ? null : { list: now.list }),
+    texts: ({ name, list }, { flags }) => ({
+        headline: `The snippet key ${name} is ${list ? 'a list of texts' : 'a single text'} now`,
+        explanation: list
+            ? `The English text of ${name} is a list of texts now, so plugin code that translates ${name} with $t shows the key instead of a text.`
+            : `The English list of ${name} is a single text now, so plugin code that reads ${name} with $tm gets a text instead of a list.`,
+        fix: newKeyFix(name, flags),
+    }),
+});
+
+/** Callers pass a value that the text ignores, which only matters to plugin texts that override the key. */
+const snippetParamMissing = keptMemberRule('snippet', {
+    id: 'snippet_param_missing',
+    group: 'Info',
+    change: (was, now) => {
+        const lost = was.placeholders.filter((placeholder) => !now.placeholders.includes(placeholder));
+
+        return lost.length === 0 ? null : { lost };
+    },
+    texts: ({ name, lost }) => {
+        const { list, them } = placeholderWords(lost);
+
+        return {
+            explanation: `The English text of ${name} no longer has ${list}, so plugin texts that override ${name} and use ${them} show nothing for ${them}.`,
+        };
+    },
+});
+
+/** `2 plural forms instead of 3`, or `no plural forms instead of 2`. */
+function formsChangeText(from: number, to: number): string {
+    return `${to === 1 ? 'no plural forms' : `${to} plural forms`} instead of ${from === 1 ? 'none' : from}`;
+}
+
+/**
+ * vue-i18n picks a form by the plural count whatever their number is. Callers of a text that had no plural forms
+ * pass no count, so they get its first form.
+ */
+const snippetPluralFormsChanged = keptMemberRule('snippet', {
+    id: 'snippet_plural_forms_changed',
+    group: 'Info',
+    change: (was, now) => (was.forms === now.forms ? null : { from: was.forms, to: now.forms }),
+    texts: ({ name, from, to }) => ({
+        explanation:
+            `The English text of ${name} now has ${formsChangeText(from, to)}, ` +
+            (from === 1
+                ? `so plugin code that translates ${name} without a plural count shows its first form`
+                : 'so a count can select another form than before') +
+            `, and plugin texts that override ${name} no longer have the same forms.`,
+    }),
+});
+
+function parentText(parent: string | null): string {
+    return parent === null ? 'no parent' : `the parent ${parent}`;
+}
+
+/** The role editor groups the privileges by their parent. */
+const privilegeParentChanged = keptMemberRule('privilege', {
+    id: 'privilege_parent_changed',
+    group: 'Info',
+    change: (was, now) => (was.parent === now.parent ? null : { from: was.parent, to: now.parent }),
+    texts: ({ name, from, to }) => ({
+        explanation: `The privilege ${name} now has ${parentText(to)} instead of ${parentText(from)}, so the role editor lists it under another parent.`,
+    }),
+});
+
+/**
+ * The privileges service merges an entry of a plugin into the entry of core with the same category and key. An
+ * entry with the old category becomes an entry of its own, and the service finds the role of core first. A
+ * category the snapshot cannot read is a note of the folder, so it is not compared.
+ */
+const privilegeCategoryChanged = keptMemberRule('privilege', {
+    id: 'privilege_category_changed',
+    group: 'Break',
+    change: ({ category: from }, { category: to }) => (from === null || to === null || from === to ? null : { from, to }),
+    texts: ({ name, from, to }, { flags }) => {
+        const tag = bcChangeTag('RegistryGroupChange', flags, `group:${to}`);
+
+        return {
+            headline: `The privilege ${name} is in the category ${to} now`,
+            explanation: `The privilege ${name} is now in the category ${to} instead of ${from}, so plugin entries with its key and the category ${from} no longer extend it, and the privileges they add to ${name} are not granted.`,
+            fix:
+                `pattern "Category change". Keep the entry in the category ${from} while ${flags.majorFlag} is off ` +
+                `and mark it ${scriptComment(tag)}, and register it in ${to} only with the flag on.`,
+            marker: scriptComment(tag),
+        };
+    },
+    announcement: {
+        subject: 'The privilege',
+        matches: ({ to }, marker) => isBcChange(marker, 'RegistryGroupChange', { group: to }),
+    },
+});
+
+type RoleList = 'dependencies' | 'privileges';
+
+/** What a role selects or grants, as the texts name it. */
+function itemText({ name, grantsOf }: Pick<RoleItem, 'name' | 'grantsOf'>): string {
+    return grantsOf === null ? name : `the privileges of ${grantsOf}`;
+}
+
+/** The item as the source writes it. */
+function itemCode({ name, grantsOf }: Pick<RoleItem, 'name' | 'grantsOf'>): string {
+    return grantsOf === null ? name : `Shopware.Service('privileges').getPrivileges('${grantsOf}')`;
+}
+
+/** The items of a list in all places of a role at the commit, in source order and once each. */
+function roleItems(facts: UnitFacts, role: string, list: RoleList): RoleItem[] | null {
+    const places = facts.reachable.privilege.get(role);
+
+    if (places === undefined) {
+        return null;
+    }
+
+    const items = new Map<string, RoleItem>();
+
+    places
+        .flatMap((place) => place[list])
+        .forEach((item) =>
+            items.set(item.name, { ...item, markers: [...(items.get(item.name)?.markers ?? []), ...item.markers] }),
+        );
+
+    return [...items.values()];
+}
+
+/** The privileges and the roles that a role resolves to, through its dependencies and `getPrivileges` calls. */
+interface Resolved {
+    privileges: Set<string>;
+    roles: Set<string>;
+}
+
+/**
+ * What the privileges service resolves a role to at the commit, as `_getPrivilegesWithDependencies` does: it
+ * visits every role once, the dependencies before the privileges, and adds the name of a role only when it reaches
+ * the role through dependencies alone. A `getPrivileges` call resolves its role without names.
+ */
+function resolve(facts: UnitFacts, start: string, withRoles: boolean): Resolved {
+    const resolved: Resolved = { privileges: new Set(), roles: new Set() };
+    const visited = new Set<string>();
+    const visit = (role: string, addsRole: boolean): void => {
+        const dependencies = roleItems(facts, role, 'dependencies');
+        const privileges = roleItems(facts, role, 'privileges');
+
+        if (visited.has(role) || dependencies === null || privileges === null) {
+            return;
+        }
+
+        visited.add(role);
+        dependencies.forEach(({ name }) => visit(name, addsRole));
+        privileges.forEach(({ name, grantsOf }) =>
+            grantsOf === null ? resolved.privileges.add(name) : visit(grantsOf, false),
+        );
+
+        if (addsRole) {
+            resolved.roles.add(role);
+        }
+    };
+
+    visit(start, withRoles);
+
+    return resolved;
+}
+
+/**
+ * The role editor saves a role with what it resolves to. `stillResolved` says whether the role at the head still
+ * resolves to an item it no longer lists. A `getPrivileges` call counts with what its role resolved to at the base.
+ */
+const ROLE_LISTS: {
+    [List in RoleList]: {
+        element: string;
+        noun: string;
+        verb: string;
+        lost: (item: string) => string;
+        stillResolved: (item: RoleItem, role: Resolved, base: UnitFacts) => boolean;
+    };
+} = {
+    dependencies: {
+        element: 'dependency',
+        noun: 'dependency',
+        verb: 'depends on',
+        lost: (item) => `no longer gets ${item} and what it grants`,
+        stillResolved: ({ name }, role) => role.roles.has(name),
+    },
+    privileges: {
+        element: 'grant',
+        noun: 'granted privilege',
+        verb: 'grants',
+        lost: (item) => `lacks ${item}`,
+        stillResolved: ({ name, grantsOf }, role, base) =>
+            grantsOf === null
+                ? role.privileges.has(name)
+                : [...resolve(base, grantsOf, false).privileges].every((privilege) => role.privileges.has(privilege)),
+    },
+};
+
+/** The items of a role that both commits have, merged over all its places. */
+function roleLists(base: UnitFacts, head: UnitFacts, list: RoleList) {
+    return inBoth(base, head, 'privilege').map((role) => ({
+        role,
+        was: roleItems(base, role.was.name, list) ?? [],
+        now: roleItems(head, role.now.name, list) ?? [],
+    }));
+}
+
+function itemNames(items: RoleItem[]): Set<string> {
+    return new Set(items.map(({ name }) => name));
+}
+
+/** The markers above the item in every place of the role. */
+function itemMarkers(name: string, list: RoleList, item: string, facts: UnitFacts): Marker[] {
+    return (facts.members.privilege.get(name) ?? []).flatMap((place) =>
+        place[list].filter((candidate) => candidate.name === item).flatMap(({ markers }) => markers),
+    );
+}
+
+/** The items that a role no longer lists, and whether the role at the head still resolves to each of them. */
+function droppedItems(base: UnitFacts, head: UnitFacts, list: RoleList) {
+    return roleLists(base, head, list).flatMap(({ role, was, now }) => {
+        const kept = itemNames(now);
+        const resolved = resolve(head, role.now.name, true);
+
+        return was
+            .filter(({ name }) => !kept.has(name))
+            .map((item) => ({
+                ...keptElement(role, `/${ROLE_LISTS[list].element}:${item.name}`),
+                item: item.name,
+                grantsOf: item.grantsOf,
+                stillResolved: ROLE_LISTS[list].stillResolved(item, resolved, base),
+            }));
+    });
+}
+
+/** An item that a role no longer resolves to, which a `@deprecated` marker above it announces. */
+function roleItemMissing(list: RoleList): Rule {
+    const { element, noun, verb, lost } = ROLE_LISTS[list];
+
+    return rule({
+        id: `privilege_${element}_missing`,
+        group: 'Break',
+        acrossUnits: hasSharedNames('privilege'),
+        changes: (base, head) => droppedItems(base, head, list).filter(({ stillResolved }) => !stillResolved),
+        texts: ({ name, item, grantsOf }, { flags }) => {
+            const tag = removalTag(flags);
+            const what = itemText({ name: item, grantsOf });
+
+            return {
+                headline: `The privilege ${name} no longer ${verb} ${what}`,
+                explanation: `The privilege ${name} no longer ${verb} ${what}, so a role that gets ${name} in the role editor from now on ${lost(what)}, and so does a plugin role that depends on ${name}.`,
+                fix: `pattern "Removal". Keep ${itemCode({ name: item, grantsOf })} in the ${list} of ${name} and mark it ${scriptComment(tag)}.`,
+                marker: scriptComment(tag),
+            };
+        },
+        announcement: {
+            rule: 'deprecated_removal',
+            subject: ({ item }) => `The ${noun} ${item}`,
+            markers: ({ name, item }, facts) => itemMarkers(name, list, item, facts),
+            matches: (_change, marker) => announcesRemoval(marker),
+        },
+    });
+}
+
+/** An item that a role no longer lists, but still resolves to through its other items. */
+function roleItemIndirect(list: RoleList): Rule {
+    const { element, verb } = ROLE_LISTS[list];
+
+    return rule({
+        id: `privilege_${element}_indirect`,
+        group: 'Info',
+        acrossUnits: hasSharedNames('privilege'),
+        changes: (base, head) => droppedItems(base, head, list).filter(({ stillResolved }) => stillResolved),
+        texts: ({ name, item, grantsOf }) => ({
+            explanation: `The privilege ${name} no longer lists ${itemCode({ name: item, grantsOf })}, but still ${verb} ${itemText({ name: item, grantsOf })} through its other dependencies and privileges, so a role that gets ${name} gets the same privileges.`,
+        }),
+    });
+}
+
+/** A role that selects or grants more gives roles that are saved from now on more rights. */
+function roleItemsAdded(list: RoleList): Rule {
+    const { element, verb } = ROLE_LISTS[list];
+
+    return rule({
+        id: `privilege_${element}_added`,
+        group: 'Info',
+        acrossUnits: hasSharedNames('privilege'),
+        changes: (base, head) =>
+            roleLists(base, head, list).flatMap(({ role, was, now }) => {
+                const known = itemNames(was);
+                const added = now.filter(({ name }) => !known.has(name)).map(itemText);
+
+                return added.length === 0 ? [] : [{ ...keptElement(role), added }];
+            }),
+        texts: ({ name, added }) => ({
+            explanation: `The privilege ${name} now also ${verb} ${added.join(', ')}, so a role that gets ${name} in the role editor from now on gets more rights.`,
+        }),
+    });
+}
 
 function markerText(marker: Marker): string {
     return marker.tag === 'deprecated'
@@ -1392,6 +1783,18 @@ export const MEMBER_RULES: readonly Rule[] = [
     ...PARAMETER_CHANGES.map(parameterRule),
     routePathChanged,
     routeComponentChanged,
+    snippetParamAdded,
+    snippetListChanged,
+    snippetParamMissing,
+    snippetPluralFormsChanged,
+    privilegeParentChanged,
+    privilegeCategoryChanged,
+    roleItemMissing('dependencies'),
+    roleItemMissing('privileges'),
+    roleItemIndirect('dependencies'),
+    roleItemIndirect('privileges'),
+    roleItemsAdded('dependencies'),
+    roleItemsAdded('privileges'),
     markerAdded('deprecation_added', 'deprecated', 'its removal'),
     markerAdded('bc_change_added', 'bc-change', 'this change'),
 ];

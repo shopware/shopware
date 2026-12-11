@@ -21,11 +21,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
-/**
- * @codeCoverageIgnore
- */
 #[Package('after-sales')]
 class FlowDefinition extends EntityDefinition
 {
@@ -51,6 +49,7 @@ class FlowDefinition extends EntityDefinition
         return [
             'active' => false,
             'priority' => 1,
+            'invalid' => false,
         ];
     }
 
@@ -65,10 +64,10 @@ class FlowDefinition extends EntityDefinition
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required())->setDescription('Unique identity of flow.'),
             (new StringField('name', 'name', 255))->addFlags(new Required())->setDescription('Name of the flow.'),
             (new StringField('event_name', 'eventName', 255))->addFlags(new Required())->setDescription('Name of the event.'),
-            (new IntField('priority', 'priority'))->setDescription('A numerical value to prioritize one of the flows from the list.'),
+            (new IntField('priority', 'priority'))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : []))->setDescription('A numerical value to prioritize one of the flows from the list.'),
             (new BlobField('payload', 'payload'))->removeFlag(ApiAware::class)->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
             (new BoolField('invalid', 'invalid'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE))->setDescription('When the boolean value is `true`, the flow is no more available for usage.'),
-            (new BoolField('active', 'active'))->setDescription('When boolean value is `true`, the flow is available for selection.'),
+            (new BoolField('active', 'active'))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : []))->setDescription('When boolean value is `true`, the flow is available for selection.'),
             (new StringField('description', 'description', 500))->setDescription('A short description of the defined flow.'),
             (new OneToManyAssociationField('sequences', FlowSequenceDefinition::class, 'flow_id', 'id'))->addFlags(new CascadeDelete()),
             (new CustomFields())->setDescription('Additional fields that offer a possibility to add own fields for the different program-areas.'),

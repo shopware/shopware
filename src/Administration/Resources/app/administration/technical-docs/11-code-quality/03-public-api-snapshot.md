@@ -15,7 +15,9 @@ A component also lists what extensions reach through the Extension SDK: the posi
 It also lists every service that core registers, with the properties and methods of the object behind it, and every store with its state, getters and actions.
 The global `Shopware` object is listed with the objects below it.
 Every module that core registers is listed with its routes and its navigation entries.
-A pull request that adds, renames, moves or removes a block, a prop, a method, a service, a store or a route therefore shows that change in its diff.
+The keys of the English snippets are listed with their placeholders and plural forms.
+The filters, the directives and the ACL privileges that core registers are listed by the folder that registers them.
+A pull request that adds, renames, moves or removes a block, a prop, a method, a service, a store, a route, a snippet key, a filter, a directive or a privilege therefore shows that change in its diff.
 
 Regenerate it after such a change and commit the result:
 
@@ -24,7 +26,7 @@ composer admin:generate-public-api
 ```
 
 `scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` fails while the committed files differ from the sources.
-When a block, a position identifier, a data set, a route or a navigation id of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
+When a block, a position identifier, a data set, a route, a navigation id, a snippet key, a filter, a directive or a privilege of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
 Regenerating the snapshot makes both tests pass, because they compare files and judge no change.
 The break check judges a change, see "Break check".
 It runs on every pull request as a report and blocks nothing so far.
@@ -39,11 +41,13 @@ The services of a source file share one report, named after that file without th
 The stores of a source file share one report in the same way.
 The `Shopware` object and the objects below it share the report of the file that builds it, `public-api/core/shopware.api.md`.
 A module has the report `module.api.md` in its folder: `src/module/sw-order/index.js` gives `public-api/module/sw-order/module.api.md`.
+A snippet folder has the report `snippet.api.md` in place of the folder: `src/module/sw-order/snippet` gives `public-api/module/sw-order/snippet.api.md`.
+A folder that registers filters, directives or privileges has its report in place of the folder in the same way: `src/app/filter` gives `public-api/app/filter.api.md`, and `src/module/sw-order/acl` gives `public-api/module/sw-order/acl.api.md`.
 
 | File | Content |
 |---|---|
 | `<name>.api.md` | The report for reviewers, which merges both flag states |
-| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores, the objects of the `Shopware` object and the modules with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it, and `routes` and `navigation` every route name and navigation id to the module that holds it, without those that are marked `@private` themselves |
+| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores, the objects of the `Shopware` object and the modules with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it, and `routes` and `navigation` every route name and navigation id to the module that holds it, without those that are marked `@private` themselves. `snippetFiles` lists the snippet folders with their report and their English files, and `snippets` maps every snippet key to the folders that define it. `filterFiles`, `directiveFiles` and `aclFiles` list the folders of filters, directives and privileges with their report and the files that register into them, and `filters`, `directives` and `privileges` map every name to the folders that register it, without those that are marked `@private` themselves |
 
 The `.d.ts` contracts follow once they can be type-checked, see "Not covered yet".
 All files are marked as generated, so GitHub collapses them in a diff.
@@ -478,6 +482,119 @@ A value that changes in the next major version is written as `Shopware.Feature.i
 A path cannot be decided that way on its own, so a check of the major flag decides between two sets of routes or children instead.
 A route that a major flag decides is therefore written as a conditional expression in the manifest, not added by a function.
 
+### Snippet keys
+
+Plugin code translates a core text by its key, as in `this.$t('sw-order.detail.title')`, and passes a value for every placeholder of the text.
+A plugin also overrides a core text with the same key in its own snippet files.
+Both depend on the key, and plugin code also on the placeholders.
+
+The snapshot reads the folders that `src/Administration/Snippet/SnippetFinder.php` loads for the Administration: `src/app/snippet`, `src/module/*/snippet` and `src/app/component/*/*/snippet`, each with the folders below it.
+`SNIPPET_FOLDERS` in `scripts/public-api-source-files.ts` lists them, and `scripts/public-api-source-files.spec.ts` compares that list with the `SnippetFinder`.
+The Administration has 73 of them: `src/app/snippet`, 71 modules and `sw-error-summary`.
+
+```text
+snippets sw-example
+  source src/module/sw-example/snippet/en.json
+
+keys
+  sw-example.detail.messageSaveSuccess  {name}
+  sw-example.list.columnName  [deprecated tag:v6.8.0]
+  sw-example.list.productsCount  {count}  plural/2
+  sw-example.list.steps  {page}  list
+  sw-example.list.title
+```
+
+- The folder is named after the folder above `snippet`, and `src/app/snippet` is named `app`.
+- Only the English snippets count, because the other languages translate the same keys.
+  The server merges `en.json` and then `en-GB.json` into the snippets of `en-GB`, so a key of `en-GB.json` wins.
+  6.7.0.0 shipped `en-GB.json` files only, so the snapshot of an older commit reads those.
+- A key has its levels joined by dots, as plugin code writes it.
+- The text itself is never listed, only its named and positional placeholders, sorted, and `plural/<forms>` when `|` splits it into more than one plural form.
+  The generator reads the text with the message parser of vue-i18n, so a literal such as `{'@'}` is no placeholder.
+- An array of texts, which plugin code reads with `$tm`, is marked `list` and has the placeholders of all its texts.
+- A value that is no text, or a text that vue-i18n cannot parse, is a line under `notes`, `no-text <key>` or `invalid-text <key> <error>`, and the key is not listed.
+  The Administration has none of these notes today.
+- A key that two folders define is listed in both, as `global.sw-admin-menu.textShopwareAdmin` is in `app` and `sw-login`.
+- Every snippet key is public API, because a key has no comment that could say `@private`.
+
+JSON has no comments either, so a key gets its marker from the file `deprecated.json` in its folder:
+
+```json
+{
+    "sw-example.list.columnName": "@deprecated tag:v6.8.0 - Use {@link sw-example.list.columnTitle} instead."
+}
+```
+
+The value has the grammar of a marker in a comment, see "Markers".
+The server does not load `deprecated.json`, because its name is no locale, and neither the snippet validation nor the ESLint rules for snippet files report it.
+
+### Filters, directives and ACL privileges
+
+Plugin code calls a core filter by its name, as in `Shopware.Filter.getByName('date')(value)`, and uses a core directive in its templates by its name, as in `v-tooltip`.
+A plugin role names a core privilege as a dependency, as in `dependencies: ['order.viewer']`, and plugin code checks it with `this.acl.can('order.viewer')`.
+None of them names the file that registers it.
+
+The snapshot reads the calls of `Shopware.Filter.register`, `Shopware.Directive.register` and `addPrivilegeMappingEntry` in every script below `src/`, and groups them by the folder of the file that makes the call.
+`src/app/filter` and `src/app/directive` hold every filter and every directive of the Administration today, and a module registers its privileges in its folder `acl`.
+A folder is named after the folder above it, so `src/app/filter` and `src/app/directive` are both named `app`, and `src/module/sw-order/acl` is named `sw-order`.
+
+```text
+filters app
+  source src/app/filter/date.filter.ts
+  source src/app/filter/truncate.filter.ts
+
+signatures
+  date(value: string, options?: Intl.DateTimeFormatOptions = {}): string
+  truncate(value?: string = '', length?: number = 75, stripHtml?: boolean = true, ellipsis?: string = '...'): any  [private]
+```
+
+```text
+directives app
+  source src/app/directive/tooltip.directive.ts
+
+names
+  tooltip
+```
+
+```text
+acl sw-order
+  source src/module/sw-order/acl/index.js
+
+privileges
+  order.deleter  category=permissions  parent=orders
+    dependency  order.viewer
+    privilege  order:delete
+  orders.create_discounts  category=additional_permissions
+    privilege  order:create:discount
+```
+
+- A filter is listed with the signature of the function it registers, when the call holds that function or the same file declares it.
+  Otherwise the signature is `(...args: any[]): any`, and the report has the note `unresolved filters <value>`.
+- A directive is listed by its name.
+  What it does with its binding and its modifiers is not read.
+- A privilege is a role of an entry, named `<key>.<role>` as `acl.can` and the dependencies of other roles name it, with the `category` and the `parent` of the entry.
+  A `parent` that is `null` is left out.
+- Below a privilege follow its `dependencies`, the roles that the role editor selects with it, and its `privileges`, what it grants, one line each, sorted and once each.
+  `Shopware.Service('privileges').getPrivileges('media.viewer')` grants what that role grants with its dependencies, and is listed as `getPrivileges(media.viewer)`.
+  A list that the role leaves out is empty.
+- A `category` or `parent` that is no string literal, a spread in `roles`, `roles` that are no object literal, a role that is no object literal, and a list or an item of a list that is no array literal, string literal or `getPrivileges` call are notes, `unresolved privileges <value>`.
+  The Administration has none of these notes today.
+- A filter, a directive or a privilege that registers in one flag state only is marked like a member, as in `[from v6.8.0]`.
+- The Administration has 13 filters, 7 directives and 171 privileges in 46 folders.
+
+`@private` in the comment directly above the registration makes a filter or a directive private, and a `@deprecated` or `@bc-change` marker there is its marker.
+That makes five filters private today, `currency`, `decode-idn-email`, `fileSize`, `truncate` and `unicodeUri`, and the directive `responsive`.
+A privilege takes `@private` and its markers from the comment above its role in `roles`, and from the comment above its entry.
+For the first call of a chain that is the comment above the statement, and for a later call the comment directly in front of its `.addPrivilegeMappingEntry(`.
+A dependency or an item of `privileges` takes its markers from the comment above it in its list.
+A privilege of a private module stays public API, because plugin code names it without the module.
+
+`getPrivilegesForAdminPrivilegeKeys` of the privileges service resolves a role: its `privileges`, what its `getPrivileges` calls resolve to, and the privileges and names of its `dependencies` and theirs.
+The role editor saves a role with what the roles it selects resolve to, and `acl.can` and the API check what the role saved.
+When the role editor loads a role, it resolves its roles again and keeps every saved privilege that they no longer resolve to as a detailed privilege, so a role that was saved before a change keeps what it got.
+A role saved later, and a plugin role that depends on a core role, get what the core role resolves to then.
+The role editor also selects the dependencies of a role when a user selects the role, and keeps them selected while the role is.
+
 ### The Shopware object
 
 The global `Shopware` object is `ShopwareInstance` in `src/core/shopware.ts`, an instance of `ShopwareClass`.
@@ -592,6 +709,13 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A changed `privilege`, `parentPath`, `redirect` or `alias` of a route shows in the report and is no finding.
   The same holds for the `path`, the `parent` and the `privilege` of a navigation entry.
 - `@bc-change` has no kind that announces `route_parent_changed`, `route_param_missing` or `route_param_required`.
+- A filter that moves to another folder and changes its signature in the same change is not compared, because the rules for parameters and return types only compare a member with itself in the same unit.
+- A new `@deprecated` above a dependency or an item of `privileges` is no finding.
+- The privileges that the Storefront bundle registers for `sw-theme-manager`, and those that apps add at runtime through `addPrivilegeMappingEntries`, are not listed.
+- The snippets that the Storefront bundle and plugins add to the Administration are not listed.
+- A text that changes and keeps its placeholders and plural forms is no finding, and neither is a key that only another language loses.
+- `deprecated.json` takes `@deprecated` only, so a new placeholder cannot be announced for the same key.
+  `sw-deprecation-rules/valid-api-markers` does not check it, the generator does.
 - The members of a core `Component.override` are missing.
 - The keys of `data()` have no types.
 - A decorator or a middleware that core adds to a service changes its members at runtime and is not read.
@@ -620,6 +744,13 @@ The generator stops with an error when it cannot read something:
 - a store id that is registered twice
 - a module registration without a literal id, or with a manifest that is no object literal of the same file
 - a module id that is registered twice
+- a snippet file that is no valid JSON, which the server would skip
+- a snippet key that two folders define with different placeholders or plural forms, because the server merges all folders in an order that no file decides
+- a `deprecated.json` that is no object, gives a key no valid marker, or marks a key that its folder does not define
+- two snippet folders with the same name
+- a filter or a directive registration without a literal name, and a filter or a directive name that is registered twice
+- a privilege entry that is no object literal with a literal `key`, outside `src/app/service/privileges.service.ts`, which passes on the entries that apps send at runtime
+- two folders of filters, of directives or of privileges with the same name
 - a `src/core/shopware.ts` that no longer exports `ShopwareInstance` as an instance of a class
 
 ## Markers
@@ -671,13 +802,13 @@ onDeleteItem(item, itemIndex) {
 | `PropDefaultValueChange` | The default value of a prop changes | `default` |
 | `EmitPayloadChange` | The payload of an event changes | none |
 | `RouteParentChange` | A route moves under another parent route, or to the top level | `parent` |
-| `RegistryGroupChange` | A registry entry, for example a rule condition, moves to another group | `group` |
+| `RegistryGroupChange` | An ACL privilege moves to another category, which `group` names | `group` |
 
 The first five kinds have the names of the PHP attributes in `src/Core/Framework/Deprecation/BCChange/`.
 Their keys are shorter than the PHP arguments, for example `parameter` for `parameterName` and `type` for `newType`.
 `BecomesPrivate` is what PHP calls `BecomesInternal`.
 The other kinds exist only in the Administration.
-The break check does not use `EmitPayloadChange`, `RouteParentChange` and `RegistryGroupChange` yet.
+The break check does not use `EmitPayloadChange` and `RouteParentChange` yet, and uses `RegistryGroupChange` for the category of a privilege only.
 They can still change until it uses them.
 
 `eslint-rules/deprecation-rules/utils/api-markers.ts` holds the grammar and the kinds.
@@ -880,6 +1011,67 @@ Plugin code names a route and a navigation id without the module, so the break c
 - A removed route or navigation entry points to the registration of the module.
 - The id of a module is `module:<id>`, and a route or a navigation entry stands below it, as in `module:sw-order/route:sw.order.detail` and `module:sw-order/navigation:sw-order`.
 
+### Rules for snippet keys
+
+Plugin code names a snippet key without its folder, so the break check looks for a key in all folders, as it does for a route in all modules.
+A folder that comes or goes is no finding of its own.
+
+| Rule | Group | Reported when | A plugin notices |
+|---|---|---|---|
+| `snippet_missing` | Break | No folder has the key any more | `$t` shows the key instead of a text |
+| `snippet_added` | Addition | A new key | Nothing, plugins can rely on it from now on |
+| `snippet_param_added` | Break | The English text has a placeholder it did not have | Plugin code passes no value for it, and the text has a gap |
+| `snippet_param_missing` | Info | The English text lost a placeholder | A plugin text that overrides the key and uses the placeholder shows nothing for it |
+| `snippet_list_changed` | Break | A text became a list of texts, or a list a text | `$t` shows the key of a list, and `$tm` returns a text instead of a list |
+| `snippet_plural_forms_changed` | Info | The text has another number of plural forms | A count can select another form, a caller without a count gets the first form, and a plugin text that overrides the key has other forms |
+
+- `{count}` and `{n}` are no new placeholder in a text that had plural forms before, because `$t` fills them with the plural count that its callers pass.
+- A key that moves to another folder is no finding, and it is compared with what it is there.
+- A `@deprecated` marker in `deprecated.json` announces `snippet_missing`.
+  Callers cannot know a new placeholder, so the fix of `snippet_param_added` keeps the old key with its text and adds the new text under a new key.
+- A removed key points to the first English file of its folder in the head commit.
+- The id of a folder is `snippets:<name>`, and a key stands below it, as in `snippets:sw-order/snippet:sw-order.detail.title`.
+
+### Rules for filters, directives and privileges
+
+Plugin code names a filter, a directive and a privilege without its folder, so the break check looks for each of them in all folders of its kind, as it does for a snippet key.
+A folder that comes or goes is no finding of its own.
+
+| Rule | Group | Reported when | A plugin notices |
+|---|---|---|---|
+| `filter_missing` | Break | No folder registers the filter any more | `Shopware.Filter.getByName` returns `undefined`, and calling it throws |
+| `filter_added` | Addition | A new filter | Nothing, plugins can rely on it from now on |
+| `directive_missing` | Break | No folder registers the directive any more | Vue cannot resolve the directive in a plugin template, so it does nothing there |
+| `directive_added` | Addition | A new directive | Nothing, plugins can rely on it from now on |
+| `privilege_missing` | Break | No entry has the role any more | A plugin role that depends on it no longer gets its privileges, and the role editor no longer offers it |
+| `privilege_added` | Addition | A new role | Nothing, plugins can rely on it from now on |
+| `privilege_parent_changed` | Info | The entry of the privilege has another `parent` | The role editor lists the privilege under another parent |
+| `privilege_category_changed` | Break | The entry of the privilege has another `category` | A plugin entry with the same key and the old category no longer extends it, so the privileges it adds to the role are not granted |
+| `privilege_dependency_missing` | Break | The role lost a dependency that it no longer resolves to | A role saved from now on, and a plugin role that depends on the privilege, no longer get the dependency and what it grants |
+| `privilege_grant_missing` | Break | The role lost an item of `privileges` that it no longer resolves to | A role saved from now on, and a plugin role that depends on the privilege, lack it |
+| `privilege_dependency_indirect`, `privilege_grant_indirect` | Info | The role lost a dependency or an item of `privileges`, but still resolves to it through its other items | Nothing, the role resolves to the same privileges |
+| `privilege_dependency_added`, `privilege_grant_added` | Info | The role has a new dependency or a new item of `privileges` | Nothing, a role saved from now on gets more rights |
+
+- A filter has the rules of a method for its parameters and its return type, such as `param_missing` and `return_type_changed`.
+- The privileges service merges a plugin entry into the entry of core with the same `category` and `key`.
+  An entry with the old category stays an entry of its own, and the service finds the role of core first, so the privileges the plugin adds are lost.
+  The `parent` only decides where the role editor lists the privilege, and the service ignores it, so `privilege_parent_changed` fails no check.
+- A `category` that the snapshot cannot read is a note of the folder, and `privilege_category_changed` does not compare it.
+- A category changes without a break only in the major: keep the entry in the old category while the major flag is off, mark that entry `@bc-change RegistryGroupChange` with the next major as `version` and the new category as `group`, and register it in the new category only with the flag on.
+  The marker counts from the current state, so it sits on the entry that the flag keeps.
+- A dependency or an item of `privileges` that a role no longer lists is compared with what the role resolves to at the head, through the roles of all ACL folders, as `_getPrivilegesWithDependencies` resolves it.
+  That visits every role once, the dependencies before the privileges in the order of the source, and adds the name of a role only when it reaches the role through dependencies alone.
+  A role that registers in several places is resolved with the items of all of them.
+  A privilege that moves into a role it depends on, a dependency that another dependency selects, and a `getPrivileges` call and the privileges it resolves to that replace each other are no break.
+  A `getPrivileges` call still counts as resolved when the role resolves to every privilege that its role resolved to at the base commit.
+- The lists of a role are compared with the items of all places of the role.
+  The finding names the item below the privilege, as in `acl:sw-product/privilege:product.editor/grant:product_media:create` and `acl:sw-product/privilege:product.creator/dependency:product.editor`.
+- A filter, a directive or a privilege that becomes `@private` is `visibility_became_private`, and one that is `@private` itself is listed as `Private`.
+- A filter, a directive or a privilege that moves to another folder is no finding.
+- A removed filter, directive or privilege points to the first registration of its folder in the head commit when one file registers into that folder.
+  In a folder with several files that could be another file than the one that held it, so the finding has no line then.
+- The id of a folder is `filters:<name>`, `directives:<name>` or `acl:<name>`, and a member stands below it, as in `filters:app/filter:date`, `directives:app/directive:tooltip` and `acl:sw-order/privilege:order.viewer`.
+
 ### Groups
 
 The rule of a finding names the change, and its group says what the change counts as.
@@ -892,11 +1084,13 @@ The rule of a finding names the change, and its group says what the change count
 | `Private` | A change to a component, service, store, module or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
 | `Info` | A change that a reviewer may want to look at |
 
-A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, or in the comment directly above the member:
+A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, in the comment directly above the member, for a privilege also above its entry, for an item of a role above the item, or for a snippet key in `deprecated.json`:
 
 | Marker | Announces | Rule of the finding |
 |---|---|---|
 | `@deprecated tag:vX.Y.Z` | `block_missing`, `<kind>_missing` | `deprecated_removal` |
+| `@deprecated tag:vX.Y.Z` for the key in `deprecated.json` | `snippet_missing` | `deprecated_removal` |
+| `@deprecated tag:vX.Y.Z` above a dependency or an item of `privileges` of a role | `privilege_dependency_missing`, `privilege_grant_missing` | `deprecated_removal` |
 | `@deprecated tag:vX.Y.Z` on a block, for the blocks inside it and for a slot or a ref inside it in every place | `block_missing`, `slot_missing`, `ref_missing` | `deprecated_removal` |
 | `@bc-change BlockMoved` with the new `parent` | `block_moved_parent` | `announced_change` |
 | `@bc-change ScopeVariableRemoval` with the `variable` | `block_scope_missing` | `announced_change` |
@@ -907,6 +1101,7 @@ A marker announces a change when it sits in the Twig comments directly before th
 | `@bc-change ParameterDefaultValueChange` with the `parameter` and the new `default`, on the method | `param_default_changed` | `announced_change` |
 | `@bc-change BecomesPrivate`, on the member | `visibility_became_private` | `announced_change` |
 | `@bc-change ReturnTypeNarrowing` or `ReturnTypeWidening` with the new `type` without spaces, on the method or computed property | `return_type_changed` | `announced_change` |
+| `@bc-change RegistryGroupChange` with the new category as `group`, on the entry or the role of a privilege | `privilege_category_changed` | `announced_change` |
 
 The marker counts from the version it names on.
 A change that happens in the major state only counts as announced when the marker names that major, also when the marker comes with the same pull request.
@@ -1008,7 +1203,7 @@ The members have three unit kinds:
 | `member-contract` | The members of a component besides its blocks in the `.d.ts` contracts |
 | `member-findings` | The findings on props, computed properties, methods, position identifiers, data sets and refs |
 
-A service, a store, an object of the `Shopware` object and a module have two unit kinds each:
+A service, a store, an object of the `Shopware` object, a module and a folder of snippets, filters, directives or privileges have two unit kinds each:
 
 | Unit kind | Compares |
 |---|---|
@@ -1020,8 +1215,16 @@ A service, a store, an object of the `Shopware` object and a module have two uni
 | `global-members` | The sections `properties` and `methods` of such an object in the reports, and the findings on its properties and methods |
 | `module-units` | The header of a module in the reports, its entry in the index, and the findings about the module as a whole |
 | `module-members` | The sections `routes` and `navigation` of a module in the reports, and the findings on its routes and navigation entries |
+| `snippet-units` | The header of a snippet folder in the reports and its entry in the index |
+| `snippet-members` | The section `keys` of a snippet folder in the reports, and the findings on its keys |
+| `filter-units` | The header of a filter folder in the reports and its entry in the index |
+| `filter-members` | The section `signatures` of a filter folder in the reports, and the findings on its filters and their parameters |
+| `directive-units` | The header of a directive folder in the reports and its entry in the index |
+| `directive-members` | The section `names` of a directive folder in the reports, and the findings on its directives |
+| `privilege-units` | The header of an ACL folder in the reports and its entry in the index |
+| `privilege-members` | The section `privileges` of an ACL folder in the reports, and the findings on its privileges |
 
-A unit kind belongs to components, to services, to stores, to the objects of the `Shopware` object or to modules, and it only reads the outlines, index entries and findings of those.
+A unit kind belongs to components, to services, to stores, to the objects of the `Shopware` object, to modules, or to the folders of snippets, filters, directives or privileges, and it only reads the outlines, index entries and findings of those.
 The `methods` section of a service is therefore no part of `component-members`.
 
 A unit kind can only list a part that some case expects.

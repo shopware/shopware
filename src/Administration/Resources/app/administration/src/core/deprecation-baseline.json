@@ -29,25 +29,9 @@
             "major"
         ]
     },
-    "The old usage of \"sw-loader\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-loader\" instead.": {
-        "sw-extension-card-bought > sw-loader": [
-            "default",
-            "major"
-        ],
-        "sw-select-base > sw-loader": [
-            "default",
-            "major"
-        ]
-    },
     "The old usage of \"sw-popover\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-floating-ui\" instead.": {
         "sw-colorpicker-deprecated > sw-popover": [
             "default"
-        ]
-    },
-    "The old usage of \"sw-skeleton-bar\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-skeleton-bar\" instead.": {
-        "sw-cms-slot > sw-skeleton-bar": [
-            "default",
-            "major"
         ]
     },
     "The prop \"productStates\" of the component \"sw-product-variants-overview\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse `productType` prop instead.": {

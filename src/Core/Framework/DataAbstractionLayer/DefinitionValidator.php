@@ -56,6 +56,7 @@ class DefinitionValidator
         'product.sortedProperties',
         'product.cheapestPriceContainer',
         'product.cheapest_price',
+        'product.cheapest_price_blob',
         'product.cheapest_price_accessor',
         'sales_channel_domain.external_storefront_language_id',
         'product_document.media',
@@ -678,7 +679,7 @@ class DefinitionValidator
         $associationViolations = [];
 
         $reverseSide = $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof OneToOneAssociationField) {
                     return false;
                 }
@@ -739,7 +740,7 @@ class DefinitionValidator
         $associationViolations = [];
 
         $reverseSide = $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof OneToManyAssociationField) {
                     return false;
                 }
@@ -786,7 +787,7 @@ class DefinitionValidator
         $associationViolations = $this->validateSetterIsNotNull($definition, $association, $associationViolations);
 
         $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof ManyToOneAssociationField) {
                     return false;
                 }

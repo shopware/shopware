@@ -174,6 +174,51 @@ export type ModuleUnit = RegisteredUnit & {
 /**
  * @private
  *
+ * One folder whose files define names that plugin code uses without the folder: a snippet folder that the
+ * server loads with the keys of its English snippets, or a folder that registers filters, directives or ACL
+ * privileges. The folder is no API of its own and is always public. It is named by the folder that holds it:
+ * `app` for `src/app/snippet` and `src/app/filter`, `sw-order` for `src/module/sw-order/acl`.
+ *
+ * - `folder`: the folder below the Administration root.
+ * - `sources`: the files the members come from, for a snippet folder `en.json` and `en-GB.json`.
+ * - `file`: the path of its report below `public-api/`, without extension.
+ */
+export type FolderUnit = UnitMembers & {
+    name: string;
+    folder: string;
+    sources: string[];
+    file: string;
+    visibility: 'public';
+    states: FlagStates;
+};
+
+/**
+ * @private
+ *
+ * The kinds of folder unit: the snippet folders, and the folders that register into the registries core fills
+ * with `Shopware.Filter.register`, `Shopware.Directive.register` and `addPrivilegeMappingEntry`. The name of a
+ * kind starts the header of a folder in its report, `member` is the kind of what it holds, `title` names those
+ * in the title of the report, and `indexKey` lists the folders in `index.json`.
+ */
+export const FOLDER_KINDS = {
+    snippets: { member: 'snippet', title: 'snippet keys', indexKey: 'snippetFiles' },
+    filters: { member: 'filter', title: 'filters', indexKey: 'filterFiles' },
+    directives: { member: 'directive', title: 'directives', indexKey: 'directiveFiles' },
+    acl: { member: 'privilege', title: 'ACL privileges', indexKey: 'aclFiles' },
+} as const satisfies Record<string, { member: MemberKind; title: string; indexKey: string }>;
+
+/** @private */
+export type FolderKind = keyof typeof FOLDER_KINDS;
+
+/** @private */
+export const FOLDER_KIND_NAMES = Object.keys(FOLDER_KINDS) as FolderKind[];
+
+/** @private */
+export type RegistryKind = Exclude<FolderKind, 'snippets'>;
+
+/**
+ * @private
+ *
  * A block of a template that no registered component and no core override uses.
  */
 export interface UnusedBlock {
@@ -195,6 +240,7 @@ export interface Model {
     stores: StoreUnit[];
     globals: GlobalUnit[];
     modules: ModuleUnit[];
+    folders: Record<FolderKind, FolderUnit[]>;
     droppedBlocks: DroppedBlock[];
     unusedBlocks: UnusedBlock[];
 }

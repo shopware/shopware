@@ -162,7 +162,7 @@ class EntityReader implements EntityReaderInterface
         // Do not re-use `$isPartialLoading` here, as this method could be called for associations
         // and only the initial call is relevant for marking the whole read as partial
         if ($fieldsForPartialLoading !== []) {
-            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading) {
+            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading): bool {
                 if ($field->getFlag(PrimaryKey::class)) {
                     $fieldsForPartialLoading[$field->getPropertyName()] = [];
 
@@ -224,7 +224,7 @@ class EntityReader implements EntityReaderInterface
     ): void {
         $isPartial = $fieldsForPartialLoading !== [];
         $excludedFields = $criteria?->getExcludedFields() ?? [];
-        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading) {
+        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading): bool {
             if ($field->is(Runtime::class)) {
                 return false;
             }
@@ -262,7 +262,7 @@ class EntityReader implements EntityReaderInterface
                 if (!$projection instanceof Projection) {
                     throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
                 }
-                $projection->project($criteria, $definition, $field, $root, $query);
+                $projection->project($criteria, $definition, $field, $root, $query, $context);
 
                 continue;
             }
@@ -1245,7 +1245,7 @@ class EntityReader implements EntityReaderInterface
         $wrapper->andWhere($root . '.id IN (:rootIds)');
 
         $bytes = $collection->map(
-            static fn (Entity $entity) => Uuid::fromHexToBytes($entity->getUniqueIdentifier())
+            static fn (Entity $entity): string => Uuid::fromHexToBytes($entity->getUniqueIdentifier())
         );
 
         if ($definition->isInheritanceAware() && $context->considerInheritance()) {

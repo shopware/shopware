@@ -133,6 +133,12 @@ class DocumentRendererSnapshotTest extends TestCase
         $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->first();
         static::assertInstanceOf(OrderEntity::class, $order);
 
+        if ($documentType === DocumentType::INVOICE) {
+            $product = $order->getLineItems()?->filterByType(LineItem::PRODUCT_LINE_ITEM_TYPE)->first()?->getProduct();
+            static::assertNotNull($product);
+            $product->setEan('4012345001235');
+        }
+
         $input = new RenderInput(
             documentType: $documentType->value,
             documentNumber: self::DOCUMENT_NUMBER,

@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationFiel
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
@@ -38,8 +39,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *   write-protected for the scope of the context the write runs with, computed, filled at runtime, or a
  *   timestamp the DAL maintains. `updatedAt` is always one. `createdAt` is one on a record that exists, where the
  *   DAL drops it, and accepted on a record that is created, where the DAL stores it. Only a top-level record has
- *   its existence looked up, with one `searchIds` for all the ids of the write that carry a `createdAt`; the
- *   `createdAt` of a nested record is always rejected. A record whose id an earlier record of the same write
+ *   its existence looked up, with one `searchIds` for all the ids of the write that carry a `createdAt`, in the
+ *   version of the context for a versioned entity such as a product; the `createdAt` of a nested record is always
+ *   rejected. A record whose id an earlier record of the same write
  * already carries is an update, as the DAL sees the queued insert, so its `createdAt` is rejected too.
  *
  * It descends into association payloads: to-one, to-many and many-to-many, `{"id": …}` references included,
@@ -101,8 +103,10 @@ final class McpWritePayloadValidator
 
     /**
      * The ids of the top-level records that exist, found with one query, and only when a record carries a
-     * `createdAt`, the one key whose verdict depends on it. A definition without a single `id` as its primary key
-     * has no id to look up: its records count as existing, so their `createdAt` is rejected.
+     * `createdAt`, the one key whose verdict depends on it. A definition without a single `id` as its primary key,
+     * apart from the `versionId` of a versioned entity, has no id to look up: its records count as existing, so
+     * their `createdAt` is rejected. A versioned record is looked up by its id with the context of the write, which
+     * limits the search to the version of the context.
      *
      * @param array<array-key, mixed> $records
      *
@@ -129,7 +133,7 @@ final class McpWritePayloadValidator
             return [];
         }
 
-        $primaryKeys = $definition->getPrimaryKeys();
+        $primaryKeys = $definition->getPrimaryKeys()->filter(static fn (Field $field): bool => !$field instanceof VersionField);
         if ($primaryKeys->count() !== 1 || $primaryKeys->first()?->getPropertyName() !== 'id') {
             return null;
         }

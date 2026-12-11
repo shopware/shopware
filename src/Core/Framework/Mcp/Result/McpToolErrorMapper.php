@@ -31,8 +31,9 @@ use Symfony\Component\Validator\Constraints\NotNull;
  *
  * Only what the DAL, Doctrine and Shopware's own exceptions say about the payload reaches the message: a
  * database error is described by its kind (not null, foreign key, unique key), never by the SQL message, which
- * names tables, columns and values. An exception nothing is known about becomes
- * {@see McpToolError::INTERNAL_ERROR} without its message, and is logged on the `mcp` channel.
+ * names tables, columns and values. A database error has no pointer: it names the field of the failing row, which
+ * can be a nested record whose path in the payload is unknown, so the field is only named in the message. The database exception itself is logged on the `mcp` channel. An exception
+ * nothing is known about becomes {@see McpToolError::INTERNAL_ERROR} without its message, and is logged as well.
  *
  * A write that fails for several records or fields yields one error with the code
  * {@see McpToolError::WRITE_FAILED} and every failure under `details.violations`, with the scalar entries of its
@@ -144,6 +145,11 @@ final class McpToolErrorMapper
         }
 
         if ($exception instanceof WriteConstraintViolationException) {
+            if ($exception instanceof InvalidForeignKeyReferenceException) {
+                // Its violations carry the SQL message, which the client does not get.
+                $this->logDatabaseConstraint($exception);
+            }
+
             return $this->violations($exception);
         }
 
@@ -152,6 +158,8 @@ final class McpToolErrorMapper
         }
 
         if ($exception instanceof ConstraintViolationException) {
+            $this->logDatabaseConstraint($exception);
+
             return [$this->databaseConstraint($exception)];
         }
 
@@ -189,7 +197,9 @@ final class McpToolErrorMapper
             [$recordIndex, $pointer] = $this->splitPath($exception->getPath() . $violation->getPropertyPath());
 
             if ($exception instanceof InvalidForeignKeyReferenceException) {
-                $errors[] = $this->located($this->referenceMessage($violation->getParameters()), McpToolError::REFERENCE_NOT_FOUND, $pointer, $recordIndex);
+                // The database names the field of the failing row, which can be a nested record, so its property is
+                // no pointer into the written record. The message names the field and its entity instead.
+                $errors[] = $this->located($this->referenceMessage($violation->getParameters()), McpToolError::REFERENCE_NOT_FOUND, null, $recordIndex);
 
                 continue;
             }
@@ -213,11 +223,21 @@ final class McpToolErrorMapper
                 ? ($matches[2] ?? $matches[1])
                 : null;
 
-            return $this->located('A value is required.', McpToolError::REQUIRED_FIELD_MISSING, $column === null ? null : '/' . $this->propertyName($column));
+            return new McpToolError(
+                $column === null ? 'A value is required.' : \sprintf('A value is required for the field "%s".', $this->propertyName($column)),
+                McpToolError::REQUIRED_FIELD_MISSING,
+            );
         }
 
         if ($exception instanceof UniqueConstraintViolationException) {
-            return $this->located('A record with the same value already exists.', McpToolError::DUPLICATE_VALUE, $this->uniqueKeyPointer($message));
+            $field = $this->uniqueKeyField($message);
+
+            return new McpToolError(
+                $field === null
+                    ? 'A record with the same value already exists.'
+                    : \sprintf('A record with the same value of the field "%s" on "%s" already exists.', $field[1], $field[0]),
+                McpToolError::DUPLICATE_VALUE,
+            );
         }
 
         if ($exception instanceof ForeignKeyConstraintViolationException) {
@@ -233,10 +253,12 @@ final class McpToolErrorMapper
 
     /**
      * Unique keys are named `uniq.<table>.<column>`, which MySQL prefixes with the table. Many older ones omit the
-     * table or name a different column, so the pointer is only given when the DAL knows that column of that
-     * table. A wrong pointer would send the model to the wrong field.
+     * table or name a different column, so the field is only named when the DAL knows that column of that table.
+     * It is no pointer: the table can be the one of a nested record, whose path in the payload is unknown.
+     *
+     * @return array{0: string, 1: string}|null the entity and the property of the field
      */
-    private function uniqueKeyPointer(string $message): ?string
+    private function uniqueKeyField(string $message): ?array
     {
         if (preg_match('/for key \'(?:[a-z0-9_]+\\.)?uniq\\.([a-z0-9_]+)\\.([a-z0-9_]+)\'/i', $message, $matches) !== 1) {
             return null;
@@ -248,7 +270,7 @@ final class McpToolErrorMapper
             return null;
         }
 
-        return $field === null ? null : '/' . $field->getPropertyName();
+        return $field === null ? null : [$matches[1], $field->getPropertyName()];
     }
 
     /**
@@ -287,6 +309,14 @@ final class McpToolErrorMapper
             McpToolError::MISSING_PRIVILEGE,
             ['privileges' => $privileges],
         );
+    }
+
+    /**
+     * The client only learns the kind of the constraint, so the SQL message and the trace are kept in the log.
+     */
+    private function logDatabaseConstraint(\Throwable $exception): void
+    {
+        $this->logger->error('An MCP tool write failed on a database constraint.', ['exception' => $exception]);
     }
 
     private function internal(\Throwable $exception): McpToolError

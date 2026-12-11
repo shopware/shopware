@@ -205,7 +205,7 @@ class FileSaver
                     );
                 }
 
-                $updateData['thumbnails'] = array_map(static function ($id, $path) {
+                $updateData['thumbnails'] = array_map(static function ($id, $path): array {
                     return ['id' => $id, 'path' => $path];
                 }, array_keys($thumbnails), $thumbnails);
             }

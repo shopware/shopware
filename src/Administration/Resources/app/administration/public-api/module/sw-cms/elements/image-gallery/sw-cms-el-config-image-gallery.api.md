@@ -124,6 +124,11 @@ crossings
   v-if  sw_cms_element_image_gallery_config_media_preview_list -> sw_cms_element_image_gallery_config_media_preview_info  [until v6.8.0] [private]
   v-if  sw_cms_element_image_gallery_config_mt_media_preview_list -> sw_cms_element_image_gallery_config_mt_media_preview_info  [from v6.8.0] [private]
 
+position-ids
+  sw-cms-element-config-image-gallery  tabs  host=sw-tabs>mt-tabs  block=sw_cms_element_image_gallery_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-image-gallery  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_element_image_gallery_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-image-gallery  tabs  host=mt-tabs  block=sw_cms_element_image_gallery_config_mt_tabs  [from v6.8.0] [public]
+
 refs
   demoMediaGrid  -> div  block=sw_cms_element_image_gallery_config_media_preview_list  [until v6.8.0] [private]
   demoMediaGrid  -> div  block=sw_cms_element_image_gallery_config_mt_media_preview_list  [from v6.8.0] [private]

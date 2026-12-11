@@ -26,7 +26,7 @@ const recipientMock = [
     },
 ];
 
-async function createWrapper() {
+async function createWrapper(searchMock = () => Promise.resolve({ first: () => recipientMock[0] })) {
     return mount(
         await wrapTestComponent('sw-newsletter-recipient-detail', {
             sync: true,
@@ -72,7 +72,7 @@ async function createWrapper() {
                     stateStyleDataProviderService: {},
                     repositoryFactory: {
                         create: () => ({
-                            search: () => Promise.resolve({ first: () => recipientMock[0] }),
+                            search: searchMock,
                             save: () => Promise.resolve(),
                         }),
                     },
@@ -141,5 +141,26 @@ describe('src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-detail
 
         await saveButton.trigger('click');
         expect(saveButton.attributes('is-loading')).toBe('true');
+    });
+
+    /**
+     * Saving did not reload the recipient, so its tags and language kept a stale origin and
+     * changing them back to the original value afterwards was not sent to the server.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1012
+     * @see https://github.com/shopware/shopware/issues/1094
+     */
+    it('should reload the newsletter recipient after saving', async () => {
+        global.activeAclRoles = ['newsletter_recipient.editor'];
+        const searchMock = jest.fn(() => Promise.resolve({ first: () => recipientMock[0] }));
+        const wrapper = await createWrapper(searchMock);
+        await flushPromises();
+
+        expect(searchMock).toHaveBeenCalledTimes(1);
+
+        await wrapper.find('sw-button-process-stub').trigger('click');
+        await flushPromises();
+
+        expect(searchMock).toHaveBeenCalledTimes(2);
     });
 });

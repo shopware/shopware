@@ -2,6 +2,8 @@
 
 namespace Shopware\Tests\Unit\Storefront\Theme\Command;
 
+use League\Flysystem\Filesystem as FlysystemFilesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -15,7 +17,10 @@ use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelD
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Storefront\Theme\Command\ThemeDumpCommand;
+use Shopware\Storefront\Theme\ConfigLoader\AbstractConfigLoader;
 use Shopware\Storefront\Theme\ConfigLoader\StaticFileConfigDumper;
+use Shopware\Storefront\Theme\Event\ThemeCompilerEnrichScssVariablesEvent;
+use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationCollection;
 use Shopware\Storefront\Theme\StorefrontPluginRegistry;
@@ -23,9 +28,11 @@ use Shopware\Storefront\Theme\ThemeCollection;
 use Shopware\Storefront\Theme\ThemeEntity;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * @internal
@@ -52,6 +59,10 @@ class ThemeDumpCommandTest extends TestCase
      */
     private ?array $dumpedConfig = null;
 
+    private FlysystemFilesystem $tempFilesystem;
+
+    private ?string $scssVariablesSalesChannelId = null;
+
     protected function setUp(): void
     {
         $this->pluginRegistry = static::createStub(StorefrontPluginRegistry::class);
@@ -69,12 +80,33 @@ class ThemeDumpCommandTest extends TestCase
             }
         );
 
+        $themeConfig = new StorefrontPluginConfiguration('technical-name');
+        $themeConfig->setThemeConfig([
+            'fields' => [
+                'sw-color-brand-primary' => [
+                    'type' => 'color',
+                    'value' => '#008490',
+                ],
+            ],
+        ]);
+        $configLoader = static::createStub(AbstractConfigLoader::class);
+        $configLoader->method('load')->willReturn($themeConfig);
+
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(ThemeCompilerEnrichScssVariablesEvent::class, function (ThemeCompilerEnrichScssVariablesEvent $event): void {
+            $this->scssVariablesSalesChannelId = $event->getSalesChannelId();
+        });
+
+        $this->tempFilesystem = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
+
         $command = new ThemeDumpCommand(
             $this->pluginRegistry,
             $this->themeFileResolver,
             $this->themeRepository,
             $staticFileConfigDumper,
-            $this->themeFilesystemResolver
+            $this->themeFilesystemResolver,
+            $configLoader,
+            new ThemeScssVariablesDumper($this->tempFilesystem, static::createStub(ScssPhpCompiler::class), $eventDispatcher, []),
         );
 
         $application = new Application();
@@ -85,10 +117,7 @@ class ThemeDumpCommandTest extends TestCase
 
     public function testExecutesSuccessfullyWithValidThemeName(): void
     {
-        $themeEntity = new ThemeEntity();
-        $themeEntity->setId('theme-id');
-        $themeEntity->setTechnicalName('technical-name');
-        $themeEntity->setName('Theme Name');
+        $themeEntity = $this->createThemeEntityWithDomains(['http://example.com']);
 
         $searchResult = static::createStub(EntitySearchResult::class);
         $searchResult->method('count')->willReturn(1);
@@ -117,10 +146,7 @@ class ThemeDumpCommandTest extends TestCase
 
     public function testExecutesSuccessfullyWithValidThemeId(): void
     {
-        $themeEntity = new ThemeEntity();
-        $themeEntity->setId('theme-id');
-        $themeEntity->setTechnicalName('technical-name');
-        $themeEntity->setName('Theme Name');
+        $themeEntity = $this->createThemeEntityWithDomains(['http://example.com']);
 
         $searchResult = static::createStub(EntitySearchResult::class);
         $searchResult->method('count')->willReturn(1);
@@ -278,6 +304,48 @@ class ThemeDumpCommandTest extends TestCase
         static::assertNull($this->dumpedConfig);
     }
 
+    public function testDumpsScssVariablesForSalesChannelOfSelectedDomain(): void
+    {
+        $themeEntity = $this->createThemeEntityWithDomains(['http://first.example.com']);
+        $otherSalesChannel = $this->createSalesChannelWithDomains('other-sales-channel-id', ['http://second.example.com']);
+        $themeEntity->getSalesChannels()?->add($otherSalesChannel);
+        $this->arrangeThemeDump($themeEntity);
+
+        $this->commandTester->execute(['theme-id' => 'theme-id', 'domain-url' => 'http://second.example.com']);
+
+        static::assertSame(Command::SUCCESS, $this->commandTester->getStatusCode());
+        static::assertSame('other-sales-channel-id', $this->scssVariablesSalesChannelId);
+        static::assertStringContainsString('$sw-color-brand-primary: #008490;', $this->tempFilesystem->read('theme-variables/theme-id.scss'));
+        static::assertTrue($this->tempFilesystem->fileExists('theme-variables.scss'));
+        static::assertStringContainsString('SCSS variables dumped to file: var/theme-variables/theme-id.scss', $this->commandTester->getDisplay());
+    }
+
+    public function testDumpsScssVariablesForFirstSalesChannelWhenDomainUrlIsUnknown(): void
+    {
+        $this->arrangeThemeDump($this->createThemeEntityWithDomains(['http://first.example.com']));
+
+        $this->commandTester->execute(['theme-id' => 'theme-id', 'domain-url' => 'http://localhost:9998']);
+
+        static::assertSame(Command::SUCCESS, $this->commandTester->getStatusCode());
+        static::assertSame('sales-channel-id', $this->scssVariablesSalesChannelId);
+        static::assertTrue($this->tempFilesystem->fileExists('theme-variables/theme-id.scss'));
+    }
+
+    public function testFailsWhenThemeHasNoStorefrontSalesChannel(): void
+    {
+        $themeEntity = new ThemeEntity();
+        $themeEntity->setId('theme-id');
+        $themeEntity->setTechnicalName('technical-name');
+        $themeEntity->setName('Theme Name');
+        $this->arrangeThemeDump($themeEntity);
+
+        $this->commandTester->execute(['theme-id' => 'theme-id', 'domain-url' => 'http://example.com']);
+
+        static::assertSame(Command::FAILURE, $this->commandTester->getStatusCode());
+        static::assertStringContainsString('No storefront sales channel for theme', $this->commandTester->getDisplay());
+        static::assertFalse($this->tempFilesystem->fileExists('theme-variables/theme-id.scss'));
+    }
+
     private function arrangeThemeDump(ThemeEntity $themeEntity): void
     {
         $searchResult = static::createStub(EntitySearchResult::class);
@@ -303,18 +371,7 @@ class ThemeDumpCommandTest extends TestCase
      */
     private function createThemeEntityWithDomains(array $urls): ThemeEntity
     {
-        $domains = [];
-        foreach ($urls as $index => $url) {
-            $domain = new SalesChannelDomainEntity();
-            $domain->setId('domain-' . $index);
-            $domain->setUrl($url);
-            $domains[] = $domain;
-        }
-
-        $salesChannel = new SalesChannelEntity();
-        $salesChannel->setId('sales-channel-id');
-        $salesChannel->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
-        $salesChannel->setDomains(new SalesChannelDomainCollection($domains));
+        $salesChannel = $this->createSalesChannelWithDomains('sales-channel-id', $urls);
 
         $themeEntity = new ThemeEntity();
         $themeEntity->setId('theme-id');
@@ -323,5 +380,26 @@ class ThemeDumpCommandTest extends TestCase
         $themeEntity->setSalesChannels(new SalesChannelCollection([$salesChannel]));
 
         return $themeEntity;
+    }
+
+    /**
+     * @param list<string> $urls
+     */
+    private function createSalesChannelWithDomains(string $id, array $urls): SalesChannelEntity
+    {
+        $domains = [];
+        foreach ($urls as $index => $url) {
+            $domain = new SalesChannelDomainEntity();
+            $domain->setId($id . '-domain-' . $index);
+            $domain->setUrl($url);
+            $domains[] = $domain;
+        }
+
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId($id);
+        $salesChannel->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
+        $salesChannel->setDomains(new SalesChannelDomainCollection($domains));
+
+        return $salesChannel;
     }
 }

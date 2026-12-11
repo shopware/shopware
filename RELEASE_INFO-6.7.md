@@ -928,6 +928,13 @@ The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of dis
 When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
+### Only `theme:dump` writes the theme SCSS variables files
+
+`bin/console theme:compile` no longer writes `var/theme-variables.scss` and `var/theme-variables/<themeId>.scss`. The compilation never read these files, only the Storefront dev and hot mode do.
+They are now written by `bin/console theme:dump`, which `composer watch:storefront` and `shopware-cli project storefront-watch` already run before starting the dev server.
+As a result, theme compilations in production no longer write these files. Before, a compilation failed if they could not be written, and parallel compilations overwrote each other's `var/theme-variables.scss`.
+
+If you have your own dev setup that runs only `theme:compile` before reading these files, run `theme:dump` as well.
 
 # 6.7.17.0
 

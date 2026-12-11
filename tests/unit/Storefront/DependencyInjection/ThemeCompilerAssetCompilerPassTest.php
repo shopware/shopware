@@ -5,7 +5,7 @@ namespace Shopware\Tests\Unit\Storefront\DependencyInjection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Storefront\DependencyInjection\ThemeCompilerAssetCompilerPass;
-use Shopware\Storefront\Theme\ThemeCompiler;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\Asset\Package;
 use Symfony\Component\Asset\Packages;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -18,31 +18,31 @@ use Symfony\Component\DependencyInjection\Definition;
 #[CoversClass(ThemeCompilerAssetCompilerPass::class)]
 class ThemeCompilerAssetCompilerPassTest extends TestCase
 {
-    public function testInjectsShopwareAssetReferencesIntoThemeCompilerWhenPresent(): void
+    public function testInjectsShopwareAssetReferencesIntoScssVariablesDumperWhenPresent(): void
     {
         $container = $this->createContainerWithAssets();
 
-        $themeCompilerDefinition = new Definition(ThemeCompiler::class);
-        $themeCompilerDefinition->setPublic(true);
-        $container->setDefinition(ThemeCompiler::class, $themeCompilerDefinition);
+        $dumperDefinition = new Definition(ThemeScssVariablesDumper::class);
+        $dumperDefinition->setPublic(true);
+        $container->setDefinition(ThemeScssVariablesDumper::class, $dumperDefinition);
 
         (new ThemeCompilerAssetCompilerPass())->process($container);
 
-        $argument = $container->getDefinition(ThemeCompiler::class)->getArgument('$packages');
+        $argument = $container->getDefinition(ThemeScssVariablesDumper::class)->getArgument('$packages');
 
         static::assertIsArray($argument);
         static::assertArrayHasKey('asset', $argument);
     }
 
-    public function testIsNoOpWhenThemeCompilerIsAbsent(): void
+    public function testIsNoOpWhenScssVariablesDumperIsAbsent(): void
     {
         $container = $this->createContainerWithAssets();
 
-        static::assertFalse($container->hasDefinition(ThemeCompiler::class));
+        static::assertFalse($container->hasDefinition(ThemeScssVariablesDumper::class));
 
         (new ThemeCompilerAssetCompilerPass())->process($container);
 
-        static::assertFalse($container->hasDefinition(ThemeCompiler::class));
+        static::assertFalse($container->hasDefinition(ThemeScssVariablesDumper::class));
     }
 
     private function createContainerWithAssets(): ContainerBuilder

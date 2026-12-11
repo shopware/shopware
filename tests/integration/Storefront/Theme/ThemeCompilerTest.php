@@ -43,6 +43,7 @@ use Shopware\Storefront\Theme\Subscriber\ThemeCompilerEnrichScssVarSubscriber;
 use Shopware\Storefront\Theme\ThemeCompiler;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeCompilerConcatenatedSubscriber;
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeVariablesSubscriber;
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\SimplePlugin\SimplePlugin;
@@ -85,17 +86,21 @@ class ThemeCompilerTest extends TestCase
         $this->themeCompiler = new ThemeCompiler(
             $this->themeFilesystem,
             new Filesystem(new InMemoryFilesystemAdapter()),
-            new Filesystem(new InMemoryFilesystemAdapter()),
             new CopyBatchInputFactory(),
             $themeFileResolver,
             true,
             $this->eventDispatcher,
             static::getContainer()->get(ThemeFilesystemResolver::class),
-            ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             static::getContainer()->get(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             $this->themePathBuilder,
             static::getContainer()->get(ScssPhpCompiler::class),
+            new ThemeScssVariablesDumper(
+                new Filesystem(new InMemoryFilesystemAdapter()),
+                static::getContainer()->get(ScssPhpCompiler::class),
+                $this->eventDispatcher,
+                ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
+            ),
         );
     }
 
@@ -200,18 +205,22 @@ class ThemeCompilerTest extends TestCase
         $assetFs = new Filesystem(new InMemoryFilesystemAdapter());
         $compiler = new ThemeCompiler(
             $fs,
-            $tmpFs,
             $assetFs,
             new CopyBatchInputFactory(),
             $resolver,
             true,
             static::getContainer()->get('event_dispatcher'),
             static::createStub(ThemeFilesystemResolver::class),
-            [],
             static::createStub(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             $this->themePathBuilder,
             static::getContainer()->get(ScssPhpCompiler::class),
+            new ThemeScssVariablesDumper(
+                $tmpFs,
+                static::getContainer()->get(ScssPhpCompiler::class),
+                static::getContainer()->get('event_dispatcher'),
+                [],
+            ),
         );
 
         $exception = null;

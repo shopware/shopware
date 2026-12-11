@@ -22,6 +22,7 @@ use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConf
 use Shopware\Storefront\Theme\ThemeCompiler;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeCompilerConcatenatedSubscriber;
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeVariablesSubscriber;
 use Symfony\Component\Asset\UrlPackage;
@@ -48,6 +49,8 @@ class ThemeCompilerEventSubscriberTest extends TestCase
 
     private string $mockSalesChannelId;
 
+    private ThemeScssVariablesDumper $scssVariablesDumper;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -57,23 +60,26 @@ class ThemeCompilerEventSubscriberTest extends TestCase
         $this->assetFilesystem = new Filesystem(new InMemoryFilesystemAdapter());
         $this->mockSalesChannelId = '98432def39fc4624b33213a56b8c944d';
         $this->eventDispatcher = static::getContainer()->get('event_dispatcher');
+        $this->scssVariablesDumper = new ThemeScssVariablesDumper(
+            $this->tempFilesystem,
+            static::getContainer()->get(ScssPhpCompiler::class),
+            $this->eventDispatcher,
+            ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
+        );
 
         $this->themeCompiler = new ThemeCompiler(
             $this->filesystem,
-            $this->tempFilesystem,
             $this->assetFilesystem,
             new CopyBatchInputFactory(),
             static::getContainer()->get(ThemeFileResolver::class),
             true,
             $this->eventDispatcher,
             static::getContainer()->get(ThemeFilesystemResolver::class),
-            ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             static::getContainer()->get(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             new MD5ThemePathBuilder(),
             static::getContainer()->get(ScssPhpCompiler::class),
-            [],
-            false
+            $this->scssVariablesDumper,
         );
     }
 
@@ -150,7 +156,8 @@ class ThemeCompilerEventSubscriberTest extends TestCase
             Context::createDefaultContext()
         );
 
-        // Check that enriched variables were written
+        // Check that the enriched variables are dumped
+        $this->scssVariablesDumper->dump($config->getThemeConfig() ?? [], 'test-theme-id', $this->mockSalesChannelId, Context::createDefaultContext());
         $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
         static::assertStringContainsString('$mock-variable-black: #000000', $variablesContent);
     }

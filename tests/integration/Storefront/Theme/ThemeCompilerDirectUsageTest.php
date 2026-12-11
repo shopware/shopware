@@ -23,6 +23,7 @@ use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConf
 use Shopware\Storefront\Theme\ThemeCompiler;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\Asset\UrlPackage;
 use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -46,6 +47,8 @@ class ThemeCompilerDirectUsageTest extends TestCase
     private EventDispatcherInterface $eventDispatcher;
 
     private string $mockSalesChannelId;
+
+    private string $compiledScss = '';
 
     protected function setUp(): void
     {
@@ -100,9 +103,9 @@ class ThemeCompilerDirectUsageTest extends TestCase
             Context::createDefaultContext()
         );
 
-        // Check that variables were written to temp filesystem
-        static::assertTrue($this->tempFilesystem->has('theme-variables.scss'));
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        // The variables are passed to the compiler, but no longer written to the temp filesystem
+        static::assertFalse($this->tempFilesystem->has('theme-variables.scss'));
+        $variablesContent = $this->compiledScss;
 
         static::assertStringContainsString('$sw-color-brand-primary: #008490', $variablesContent);
         static::assertStringContainsString('$theme-id: test-theme-id', $variablesContent);
@@ -305,7 +308,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
         static::assertStringContainsString('$sw-color-primary: #ff0000', $variablesContent);
     }
 
@@ -342,7 +345,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
         static::assertStringContainsString('$sw-custom-header-enabled: 1', $variablesContent);
         static::assertStringContainsString('$sw-custom-footer-enabled: 0', $variablesContent);
         static::assertStringContainsString('$sw-switch-enabled: 1', $variablesContent);
@@ -378,7 +381,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
         static::assertStringContainsString('$sw-text-field: 2px solid #000', $variablesContent);
         static::assertStringContainsString('$sw-textarea-field: \'Lorem ipsum\'', $variablesContent);
         static::assertStringContainsString('$sw-url-field: \'https://example.com\'', $variablesContent);
@@ -417,7 +420,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
         static::assertStringContainsString('$sw-zero-margin: 0', $variablesContent);
         static::assertStringContainsString('$sw-null-margin: null', $variablesContent);
         static::assertStringContainsString('$sw-unset-margin: null', $variablesContent);
@@ -450,7 +453,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
         static::assertStringContainsString('$sw-color-primary: #ff0000', $variablesContent);
         static::assertStringNotContainsString('sw-ignored-field', $variablesContent);
     }
@@ -480,7 +483,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
         static::assertStringContainsString('$sw-logo-desktop: \'media-id-123\'', $variablesContent);
         static::assertStringContainsString('$sw-logo-mobile: \'media-id-456\'', $variablesContent);
     }
@@ -521,7 +524,7 @@ SCSS;
 
         // Multi-select fields with array values are not converted to SCSS variables
         // They are filtered out because they're not scalar values
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
 
         // The variable should not appear as SCSS doesn't support array values
         static::assertStringNotContainsString('$sw-multi-select-field:', $variablesContent);
@@ -557,7 +560,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
 
         // Valid field should be present
         static::assertStringContainsString('$sw-valid-field: valid value', $variablesContent);
@@ -634,7 +637,7 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
 
         // Verify all variable types are correctly formatted
         static::assertStringContainsString('$sw-color-brand-primary: #008490', $variablesContent);
@@ -675,9 +678,9 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        // Check temp filesystem has variables
-        static::assertTrue($this->tempFilesystem->has('theme-variables.scss'));
-        static::assertTrue($this->tempFilesystem->has('theme-variables/test-theme-id.scss'));
+        // Only theme:dump writes the variables files
+        static::assertFalse($this->tempFilesystem->has('theme-variables.scss'));
+        static::assertFalse($this->tempFilesystem->has('theme-variables/test-theme-id.scss'));
 
         // Check main filesystem has theme directory
         $pathBuilder = new MD5ThemePathBuilder();
@@ -721,28 +724,51 @@ SCSS;
             Context::createDefaultContext()
         );
 
-        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        $variablesContent = $this->compiledScss;
         static::assertStringContainsString('$sw-asset-theme-url: \'http://localhost\'', $variablesContent);
     }
 
     private function createThemeCompiler(AbstractScssCompiler $scssCompiler): ThemeCompiler
     {
+        // Records the SCSS passed to the compiler, so tests can check the variables that are prepended to the styles
+        $scssCompiler = new class($scssCompiler, function (string $scss): void {
+            $this->compiledScss = $scss;
+        }) extends AbstractScssCompiler {
+            /**
+             * @param \Closure(string): void $record
+             */
+            public function __construct(
+                private readonly AbstractScssCompiler $inner,
+                private readonly \Closure $record,
+            ) {
+            }
+
+            public function compileString(AbstractCompilerConfiguration $config, string $scss, ?string $path = null): string
+            {
+                ($this->record)($scss);
+
+                return $this->inner->compileString($config, $scss, $path);
+            }
+        };
+
         return new ThemeCompiler(
             $this->filesystem,
-            $this->tempFilesystem,
             $this->assetFilesystem,
             new CopyBatchInputFactory(),
             static::getContainer()->get(ThemeFileResolver::class),
             true,
             $this->eventDispatcher,
             static::getContainer()->get(ThemeFilesystemResolver::class),
-            ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             static::getContainer()->get(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             new MD5ThemePathBuilder(),
             $scssCompiler,
-            [],
-            false
+            new ThemeScssVariablesDumper(
+                $this->tempFilesystem,
+                $scssCompiler,
+                $this->eventDispatcher,
+                ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
+            ),
         );
     }
 }

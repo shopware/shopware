@@ -131,6 +131,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "aiOrigin",
+                        "in": "query",
+                        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. Without it, the media has no AI origin. An unknown value is rejected with a 400 error.",
+                        "schema": {
+                            "$ref": "#/components/schemas/MediaAiOrigin"
+                        }
                     }
                 ],
                 "requestBody": {
@@ -168,6 +176,10 @@
                                 }
                             }
                         }
+                    },
+                    "400": {
+                        "description": "The request is invalid, for example because `aiOrigin` has an unknown value.",
+                        "$ref": "#/components/responses/400"
                     }
                 }
             }
@@ -226,6 +238,10 @@
                                         "type": "string",
                                         "maxLength": 255,
                                         "description": "Alternative text of the new media, at most 255 characters; a longer value is rejected with a 400 error. It is stored in the language of the `sw-language-id` header. Without a value in the system language, the media reads back without an alternative text in every language. With `deduplicate`, an existing media with the same file hash is returned unchanged and this value is not applied."
+                                    },
+                                    "aiOrigin": {
+                                        "$ref": "#/components/schemas/MediaAiOrigin",
+                                        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. Without it, the media has no AI origin. With `deduplicate`, an existing media with the same file hash is returned unchanged and this value is not applied."
                                     }
                                 },
                                 "required": ["file"]
@@ -253,6 +269,16 @@
                     },
                     "400": {
                         "description": "The request is invalid, for example because `title` or `alt` is longer than 255 characters."
+                    },
+                    "422": {
+                        "description": "Validation error. `aiOrigin` must be one of its values.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/failure"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -310,6 +336,10 @@
                                         "type": "string",
                                         "maxLength": 255,
                                         "description": "Alternative text of the new media, at most 255 characters; a longer value is rejected with a 400 error. It is stored in the language of the `sw-language-id` header. Without a value in the system language, the media reads back without an alternative text in every language. With `deduplicate`, an existing media with the same file hash is returned unchanged and this value is not applied."
+                                    },
+                                    "aiOrigin": {
+                                        "$ref": "#/components/schemas/MediaAiOrigin",
+                                        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. Without it, the media has no AI origin. With `deduplicate`, an existing media with the same file hash is returned unchanged and this value is not applied."
                                     }
                                 },
                                 "required": ["url"]
@@ -337,6 +367,16 @@
                     },
                     "400": {
                         "description": "The request is invalid, for example because `title` or `alt` is longer than 255 characters."
+                    },
+                    "422": {
+                        "description": "Validation error. `aiOrigin` must be one of its values.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/failure"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -592,6 +632,17 @@
                                     "height": {
                                         "type": "integer",
                                         "description": "Image height in pixels (optional, for images only)"
+                                    },
+                                    "aiOrigin": {
+                                        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. Without it, the media has no AI origin.",
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/components/schemas/MediaAiOrigin"
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
                                     }
                                 }
                             }
@@ -626,7 +677,7 @@
                         "$ref": "#/components/responses/404"
                     },
                     "422": {
-                        "description": "Validation error. Required fields (`fileName`, `extension`, `mimeType`, `path`) must not be blank.",
+                        "description": "Validation error. Required fields (`fileName`, `extension`, `mimeType`, `path`) must not be blank, and `aiOrigin` must be one of its values.",
                         "content": {
                             "application/json": {
                                 "schema": {

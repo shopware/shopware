@@ -13,6 +13,7 @@ use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\Core\Application\RemoteThumbnailLoader;
 use Shopware\Core\Content\Media\Extension\ResolveRemoteThumbnailUrlExtension;
 use Shopware\Core\Content\Media\Infrastructure\Path\MediaUrlGenerator;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaType\ImageType;
 use Shopware\Core\Content\Media\MediaType\MediaType;
 use Shopware\Core\Framework\Adapter\Filesystem\PrefixFilesystem;
@@ -542,5 +543,41 @@ class RemoteThumbnailLoaderTest extends TestCase
         $thumbnail = $thumbnails->first();
         static::assertInstanceOf(MediaThumbnailEntity::class, $thumbnail);
         static::assertSame('http://localhost:8000/foo/bar.png?width=200&ts=', $thumbnail->getUrl());
+    }
+
+    public function testRemoteThumbnailsGetTheAiOriginOfTheirMedia(): void
+    {
+        $ids = new IdsCollection();
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturnOnConsecutiveCalls([], [[
+            'folder_id' => $ids->get('mediaFolderId'),
+            'configuration_id' => $ids->get('mediaFolderConfigurationId'),
+            'create_thumbnails' => '1',
+        ]]);
+        $prefixFilesystem = static::createStub(PrefixFilesystem::class);
+        $prefixFilesystem->method('publicUrl')->willReturn('http://localhost:8000');
+
+        $loader = new RemoteThumbnailLoader(
+            new MediaUrlGenerator(new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000'])),
+            $connection,
+            $prefixFilesystem,
+            new ExtensionDispatcher(new EventDispatcher()),
+            '{mediaUrl}/{mediaPath}?width={width}',
+            [['width' => 200, 'height' => 200]]
+        );
+
+        $entity = (new PartialEntity())->assign([
+            'id' => $ids->get('media'),
+            'path' => 'foo/bar.png',
+            'mediaFolderId' => $ids->get('mediaFolderId'),
+            'private' => false,
+            'aiOrigin' => MediaAiOrigin::Modified,
+        ]);
+
+        $loader->load([$entity]);
+
+        $thumbnails = $entity->get('thumbnails');
+        static::assertInstanceOf(MediaThumbnailCollection::class, $thumbnails);
+        static::assertSame([MediaAiOrigin::Modified], array_values($thumbnails->map(static fn (MediaThumbnailEntity $thumbnail) => $thumbnail->getAiOrigin())));
     }
 }

@@ -9,6 +9,11 @@
                 "pattern": "^[0-9a-f]{32}$",
                 "description": "Media entity ID"
             },
+            "MediaAiOrigin": {
+                "type": "string",
+                "enum": ["ai_generated", "ai_modified"],
+                "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. The value is self-declared by the uploader and not verified."
+            },
             "ExternalThumbnail": {
                 "type": "object",
                 "description": "An external thumbnail URL with its dimensions. Used when a CDN provides pre-generated thumbnails alongside the main media file.",

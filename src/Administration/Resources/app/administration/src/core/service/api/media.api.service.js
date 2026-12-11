@@ -3,6 +3,7 @@
  */
 import { fileReader, array } from 'src/core/service/util.service';
 import UploadTask from 'src/core/helper/upload-task.helper';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
 import ApiService from '../api.service';
 
 const UploadEvents = {
@@ -198,9 +199,19 @@ class MediaApiService extends ApiService {
 
     _startUpload(task, uploadTag = null) {
         if (task.src instanceof File) {
-            return fileReader.readAsArrayBuffer(task.src).then((buffer) => {
-                return this.uploadMediaById(task.targetId, task.src.type, buffer, task.extension, task.fileName, uploadTag);
-            });
+            return Promise.all([fileReader.readAsArrayBuffer(task.src), detectAiOrigin(task.src)]).then(
+                ([buffer, aiOrigin]) => {
+                    return this.uploadMediaById(
+                        task.targetId,
+                        task.src.type,
+                        buffer,
+                        task.extension,
+                        task.fileName,
+                        uploadTag,
+                        aiOrigin,
+                    );
+                },
+            );
         }
 
         if (task.src instanceof URL) {
@@ -210,7 +221,7 @@ class MediaApiService extends ApiService {
         return Promise.reject(new Error('src of upload must either be an instance of File or URL'));
     }
 
-    uploadMediaById(id, mimeType, data, extension, fileName = id, uploadTag = null) {
+    uploadMediaById(id, mimeType, data, extension, fileName = id, uploadTag = null, aiOrigin = null) {
         if (extension === 'glb' && mimeType === '') {
             mimeType = 'model/gltf-binary';
         }
@@ -226,6 +237,7 @@ class MediaApiService extends ApiService {
         const params = {
             extension,
             fileName,
+            aiOrigin,
         };
 
         return this.httpClient

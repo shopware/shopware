@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeCollection;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
@@ -212,6 +213,39 @@ class MediaUploadV2ControllerTest extends TestCase
         static::assertSame($this->getDeDeLanguageId(), $translation->getLanguageId());
         static::assertSame('Shopware-Logo', $translation->getTitle());
         static::assertSame('Blaues Shopware-Logo', $translation->getAlt());
+    }
+
+    public function testUploadStoresTheAiOriginWithTheMedia(): void
+    {
+        $mediaId = $this->uploadTestImage(['aiOrigin' => 'ai_generated']);
+
+        $media = $this->mediaRepository->search(new Criteria([$mediaId]), Context::createDefaultContext())->getEntities()->first();
+
+        static::assertNotNull($media);
+        static::assertSame(MediaAiOrigin::Generated, $media->getAiOrigin());
+    }
+
+    public function testUploadRejectsAnUnknownAiOrigin(): void
+    {
+        $fileName = Uuid::randomHex();
+
+        $browser = $this->getBrowser();
+        $browser->request(
+            'POST',
+            '/api/_action/media/upload',
+            [
+                'fileName' => $fileName . '.png',
+                'aiOrigin' => 'AI_GENERATED',
+            ],
+            ['file' => new UploadedFile(self::TEST_IMAGE, self::TEST_IMAGE_NAME, 'image/png', null, true)],
+        );
+
+        $content = (string) $browser->getResponse()->getContent();
+        static::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $browser->getResponse()->getStatusCode(), $content);
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('fileName', $fileName));
+        static::assertSame(0, $this->mediaRepository->searchIds($criteria, Context::createDefaultContext())->getTotal());
     }
 
     public function testUploadRejectsATitleLongerThan255Characters(): void

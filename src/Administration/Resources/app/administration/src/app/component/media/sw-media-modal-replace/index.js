@@ -1,5 +1,6 @@
 import template from './sw-media-modal-replace.html.twig';
 import './sw-media-modal-replace.scss';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
 
 const { Mixin } = Shopware;
 
@@ -97,7 +98,7 @@ export default {
             const { fileName, extension } = fileReader.getNameAndExtensionFromFile(fileHandle);
             const mimeType = fileHandle.type || 'application/octet-stream';
 
-            const [result, dimensions] = await Promise.all([
+            const [result, dimensions, aiOrigin] = await Promise.all([
                 this.mediaPresignedUploadService.prepareUpload({
                     fileName,
                     extension,
@@ -106,6 +107,7 @@ export default {
                     fileSize: fileHandle.size,
                 }),
                 this.mediaPresignedUploadService.getImageDimensions(fileHandle),
+                detectAiOrigin(fileHandle),
             ]);
 
             await this.mediaPresignedUploadService.uploadToPresignedUrl(result.url, fileHandle, mimeType);
@@ -117,6 +119,7 @@ export default {
                 path: result.path,
                 width: dimensions?.width ?? null,
                 height: dimensions?.height ?? null,
+                aiOrigin,
             });
         },
     },

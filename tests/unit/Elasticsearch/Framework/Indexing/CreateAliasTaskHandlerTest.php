@@ -204,6 +204,93 @@ class CreateAliasTaskHandlerTest extends TestCase
         $handler->run();
     }
 
+    public function testHandleRunKeepsAliasOnIndexThatAlreadyHoldsIt(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAllAssociative')
+            ->willReturn([
+                [
+                    'id' => 2,
+                    'entity' => 'product',
+                    'index' => 'index',
+                    'alias' => 'alias',
+                    'doc_count' => 0,
+                ],
+            ]);
+
+        $connection
+            ->expects($this->once())
+            ->method('executeStatement')
+            ->with('DELETE FROM elasticsearch_index_task WHERE id = :id', ['id' => 2]);
+
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices->method('exists')->willReturn(true);
+        $indices->method('existsAlias')->willReturn(true);
+        $indices->method('getAlias')->willReturn(['index' => ['aliases' => ['alias' => []]]]);
+        $indices->expects($this->never())->method('putAlias');
+        $indices
+            ->expects($this->once())
+            ->method('updateAliases')
+            ->with(['body' => ['actions' => [['add' => ['index' => 'index', 'alias' => 'alias']]]]]);
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $handler = new CreateAliasTaskHandler(
+            static::createStub(EntityRepository::class),
+            static::createStub(LoggerInterface::class),
+            $client,
+            $connection,
+            static::createStub(ElasticsearchHelper::class),
+            ['settings' => ['index' => ['number_of_replicas' => 1]]],
+            new EventDispatcher(),
+        );
+
+        $handler->run();
+    }
+
+    public function testHandleRunKeepsReplicasWhenNotConfigured(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection
+            ->method('fetchAllAssociative')
+            ->willReturn([
+                [
+                    'id' => 2,
+                    'entity' => 'product',
+                    'index' => 'index',
+                    'alias' => 'alias',
+                    'doc_count' => 0,
+                ],
+            ]);
+
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices->method('exists')->willReturn(true);
+        $indices
+            ->expects($this->once())
+            ->method('putSettings')
+            ->with([
+                'index' => 'index',
+                'body' => ['refresh_interval' => null],
+            ]);
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $handler = new CreateAliasTaskHandler(
+            static::createStub(EntityRepository::class),
+            static::createStub(LoggerInterface::class),
+            $client,
+            $connection,
+            static::createStub(ElasticsearchHelper::class),
+            ['settings' => ['index' => ['number_of_replicas' => null]]],
+            new EventDispatcher(),
+        );
+
+        $handler->run();
+    }
+
     public function testHandleRunDropsTaskOfDeletedIndex(): void
     {
         $connection = $this->createMock(Connection::class);

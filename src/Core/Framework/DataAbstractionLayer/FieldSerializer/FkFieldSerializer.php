@@ -96,6 +96,9 @@ class FkFieldSerializer extends AbstractFieldSerializer
         return $isRaw && $value === null && $field->is(Required::class) && !$field->is(DoNotUseContext::class);
     }
 
+    /**
+     * @return list<NotBlank>
+     */
     protected function getConstraints(Field $field): array
     {
         return [new NotBlank()];

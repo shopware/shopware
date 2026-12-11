@@ -381,7 +381,7 @@ class OrderStockSubscriberTest extends TestCase
 
         $this->stockStorage->expects($this->once())
             ->method('alter')
-            ->with(static::callback(static function (array $changes) use ($item1, $item2, $product1, $product2, $quantityBefore, $quantityAfter) {
+            ->with(static::callback(static function (array $changes) use ($item1, $item2, $product1, $product2, $quantityBefore, $quantityAfter): bool {
                 static::assertCount(2, $changes);
                 static::assertInstanceOf(StockAlteration::class, $changes[0]);
                 static::assertInstanceOf(StockAlteration::class, $changes[1]);

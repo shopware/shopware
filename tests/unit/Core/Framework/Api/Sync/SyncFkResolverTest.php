@@ -11,6 +11,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityD
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Sync\AbstractFkResolver;
+use Shopware\Core\Framework\Api\Sync\FkReference;
 use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
@@ -230,6 +231,11 @@ class DummyFkResolver extends AbstractFkResolver
         return 'dummy';
     }
 
+    /**
+     * @param array<FkReference> $map
+     *
+     * @return array<FkReference>
+     */
     public function resolve(array $map): array
     {
         foreach ($map as $value) {
@@ -250,6 +256,11 @@ class DoNothingResolver extends AbstractFkResolver
         return 'do-nothing';
     }
 
+    /**
+     * @param array<FkReference> $map
+     *
+     * @return array<FkReference>
+     */
     public function resolve(array $map): array
     {
         return $map;

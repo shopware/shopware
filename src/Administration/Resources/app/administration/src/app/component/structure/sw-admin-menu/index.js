@@ -86,6 +86,10 @@ export default {
                 return this.currentUser.title;
             }
 
+            if (this.currentUser && this.currentUser.aclRoles && this.currentUser.aclRoles.length > 1) {
+                return this.$t('global.sw-admin-menu.firstRoleAndMore', { role: this.currentUser.aclRoles[0].name });
+            }
+
             if (this.currentUser && this.currentUser.aclRoles && this.currentUser.aclRoles.length > 0) {
                 return this.currentUser.aclRoles[0].name;
             }

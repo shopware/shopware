@@ -4,6 +4,7 @@ namespace Shopware\Core\System\SalesChannel\Aggregate\SalesChannelTranslation;
 
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\TranslationEntity;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 
@@ -24,7 +25,7 @@ class SalesChannelTranslationEntity extends TranslationEntity
      */
     protected ?array $homeSlotConfig = null;
 
-    protected bool $homeEnabled;
+    protected ?bool $homeEnabled = true;
 
     protected ?string $homeName = null;
 
@@ -127,6 +128,7 @@ class SalesChannelTranslationEntity extends TranslationEntity
         return $this->salesChannel;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'salesChannel', newType: '?' . SalesChannelEntity::class)]
     public function setSalesChannel(SalesChannelEntity $salesChannel): void
     {
         $this->salesChannel = $salesChannel;

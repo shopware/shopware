@@ -35,7 +35,7 @@ import {
     resolveApiTarget,
     resolveToolingCommands,
 } from './shared';
-import type { ExtensionToolingManifest, ExtensionToolingProject, SetupWarning, ToolingCommands } from './shared';
+import type { ExtensionToolingProject, SetupWarning, ToolingCommands } from './shared';
 import { CliUsageError, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
 import { createLimiter, runPool } from './check-pipeline';
@@ -99,20 +99,6 @@ function selectionDiagnostics({ fatalDiagnostic }: ReturnType<typeof filterSelec
     return fatalDiagnostic ? [fatalDiagnostic] : [];
 }
 
-/** The major of `--target` as `6.8`, none without the flag, or why the value is no valid target. */
-function checkTarget(
-    target: string | undefined,
-    manifest: ExtensionToolingManifest,
-): { apiTarget: string | undefined } | { error: string } {
-    if (target === undefined) {
-        return { apiTarget: undefined };
-    }
-
-    const resolved = resolveApiTarget(target, manifest.publicApi);
-
-    return 'error' in resolved ? resolved : { apiTarget: resolved.target.name };
-}
-
 export async function checkExtensions(options: CheckExtensionsOptions): Promise<CheckExtensionsResult> {
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
@@ -123,7 +109,7 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
     const fatalDiagnostics = [...collectSetupDiagnostics(setupResult, commands), ...selectionDiagnostics(selection)];
     const projects = selection.projects;
     const warnings: string[] = selectedSetupWarnings(setupResult.warnings, setupResult.manifest.projects, selected);
-    const resolvedTarget = checkTarget(options.target, setupResult.manifest);
+    const resolvedTarget = resolveApiTarget(options.target, setupResult.manifest.publicApi);
 
     if ('error' in resolvedTarget) {
         return {
@@ -135,7 +121,7 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
         };
     }
 
-    const { apiTarget } = resolvedTarget;
+    const apiTarget = resolvedTarget.target?.name;
 
     const eslintBaseArguments =
         readEslintMajorVersion(administrationRoot) < 10 ? ['--flag', 'v10_config_lookup_from_file'] : [];

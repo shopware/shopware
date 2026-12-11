@@ -32,7 +32,7 @@ const { defineStringVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
 const { locOf, twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
-const { targetsOfTemplate, templateOwner } = require('../upgrade-helpers/twig-target');
+const { physicalFilename, targetsOfTemplate, templateOwner } = require('../upgrade-helpers/twig-target');
 
 const SPEC_FILE = /\.spec\.[cm]?[jt]s$/;
 
@@ -238,9 +238,7 @@ function templateUses(context, emit) {
  * The ESLint visitors that call `onUse(use)` for every use of the linted file.
  */
 function definePluginUses(context, onUse) {
-    const filename = context.physicalFilename ?? context.filename ?? '';
-
-    if (SPEC_FILE.test(filename)) {
+    if (SPEC_FILE.test(physicalFilename(context))) {
         return {};
     }
 

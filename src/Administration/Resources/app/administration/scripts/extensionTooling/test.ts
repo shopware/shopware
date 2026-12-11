@@ -621,17 +621,13 @@ function majorFlagEnvironment(
     target: string | undefined,
     publicApi: Parameters<typeof resolveApiTarget>[1],
 ): Record<string, string> {
-    if (target === undefined) {
-        return {};
-    }
-
     const resolved = resolveApiTarget(target, publicApi);
 
     if ('error' in resolved) {
         throw new CliUsageError(resolved.error);
     }
 
-    return { [normalizeFeatureFlag(resolved.target.majorFlag)]: '1' };
+    return resolved.target ? { [normalizeFeatureFlag(resolved.target.majorFlag)]: '1' } : {};
 }
 
 /**

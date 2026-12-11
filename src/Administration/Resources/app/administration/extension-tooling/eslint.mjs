@@ -44,8 +44,11 @@ const vueParser = resolveVueParser();
  * The check against the next major. Without a target it is off, so a plain
  * `check` and the editor stay as they are.
  */
-function publicApiConfig(files, { apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined, severity }) {
-    const effectiveSeverity = severity ?? (apiTarget ? 'warn' : 'off');
+function publicApiConfig(
+    files,
+    { apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined, publicApiTargetSeverity },
+) {
+    const targetSeverity = publicApiTargetSeverity ?? (apiTarget ? 'warn' : 'off');
 
     return {
         name: 'shopware/admin-extension/public-api',
@@ -55,7 +58,7 @@ function publicApiConfig(files, { apiTarget = process.env.SHOPWARE_ADMIN_API_TAR
         },
         rules: {
             'sw-deprecation-rules/no-removed-public-api':
-                effectiveSeverity === 'off' ? 'off' : [effectiveSeverity, { target: apiTarget }],
+                targetSeverity === 'off' ? 'off' : [targetSeverity, { target: apiTarget }],
         },
     };
 }
@@ -290,7 +293,7 @@ export function shopwareAdminExtension(options = {}) {
         },
         publicApiConfig(scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]), {
             apiTarget,
-            severity: publicApiTargetSeverity,
+            publicApiTargetSeverity,
         }),
         // typescript-eslint types `.vue` SFCs only partially — without the Vue
         // language service the program falls back to `any` for some Vue surfaces

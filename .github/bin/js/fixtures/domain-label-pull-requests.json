@@ -1,0 +1,3503 @@
+[
+    {
+        "number": 23259,
+        "title": "perf(administration): load address, sales channel and variant selects page by page",
+        "triaged": [
+            "component/administration",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/administration",
+            "component/inventory-products",
+            "component/orders",
+            "domain/checkout",
+            "domain/framework",
+            "domain/inventory"
+        ],
+        "note": "Four domains; the three close ones are suggested.",
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/eslint-rules/deprecation-rules/no-renamed-twig-blocks.data.js",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/form/select/entity/sw-entity-single-select/index.js",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/form/select/entity/sw-entity-single-select/sw-entity-single-select.spec/load-selected.spec.js",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/structure/sw-sales-channel-config/sw-sales-channel-config.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/structure/sw-sales-channel-config/sw-sales-channel-config.spec.js",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/meta/baseline.ts",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-create-options/sw-order-create-options.spec.js",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-customer-address-select/index.ts",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-customer-address-select/sw-order-customer-address-select.html.twig",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-customer-address-select/sw-order-customer-address-select.legacy.spec.js",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-customer-address-select/sw-order-customer-address-select.scss",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-customer-address-select/sw-order-customer-address-select.spec.js",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-product/component/sw-product-seo-form/index.js",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-product/component/sw-product-seo-form/sw-product-seo-form.html.twig",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-product/component/sw-product-seo-form/sw-product-seo-form.legacy.spec.js",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-product/component/sw-product-seo-form/sw-product-seo-form.spec.js",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-product/component/sw-product-seo-form/sw-product-seo-form.spec/canonical-variant-select.spec.js",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-product/component/sw-product-seo-form/sw-product-seo-form.spec/create-wrapper.js",
+                "packageKey": "inventory"
+            }
+        ]
+    },
+    {
+        "number": 23632,
+        "title": "refactor(schema): bump OpenAPI version to 3.1 (backport: 6.6.x)",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": ".github/workflows/php.yml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/Api/ApiDefinition/Generator/OpenApi3Generator.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23682,
+        "title": "fix(core): report the full total when the API applies its max limit",
+        "triaged": [
+            "domain/checkout"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "note": "The DAL RequestCriteriaBuilder is framework code.",
+        "files": [
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Search/RequestCriteriaBuilder.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/Search/RequestCriteriaBuilderTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23726,
+        "title": "test: use orderExpandButton locator in product images spec",
+        "triaged": [
+            "domain/quality-ops"
+        ],
+        "expected": [
+            "domain/quality-ops"
+        ],
+        "issueLabels": [
+            "domain/quality-ops"
+        ],
+        "files": [
+            {
+                "path": "tests/acceptance/tests/Product/ProductImagesInTheStorefront.spec.ts",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23727,
+        "title": "fix(core): accept twig 4 template parameter in SwInclude",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/Adapter/Twig/Node/SwInclude.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Adapter/Twig/Node/SwIncludeTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23728,
+        "title": "fix(storefront): remove form elements of cloned slides from tab order",
+        "triaged": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/plugin/slider/base-slider.plugin.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/test/plugin/base-slider/base-slider.plugin.test.js",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23729,
+        "title": "fix(storefront): tighten personal data on account overview",
+        "triaged": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/storefront",
+            "domain/checkout",
+            "domain/crm-after-sales"
+        ],
+        "note": "The closing issue names crm-after-sales; the Storefront customer account adds checkout.",
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/views/storefront/component/account/customer-overview-personal-company.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/storefront/page/account/index.html.twig",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23730,
+        "title": "fix(storefront): style account logout button like the nav items",
+        "triaged": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/storefront",
+            "domain/discovery",
+            "domain/ux"
+        ],
+        "note": "The closing issue names ux; the Storefront files add discovery.",
+        "issueLabels": [
+            "domain/ux"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/scss/skin/shopware/page/account/_aside.scss",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23731,
+        "title": "fix(storefront): clip horizontal overflow of cms sidebar sections",
+        "triaged": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/scss/component/_cms-sections.scss",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23732,
+        "title": "fix(administration): widen order state change modal",
+        "triaged": [
+            "domain/checkout"
+        ],
+        "expected": [
+            "component/orders",
+            "domain/checkout"
+        ],
+        "issueLabels": [
+            "domain/checkout"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-change-modal/sw-order-state-change-modal.html.twig",
+                "packageKey": "checkout"
+            }
+        ]
+    },
+    {
+        "number": 23733,
+        "title": "fix(administration): keep paypal payment method labels on one line",
+        "triaged": [
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/first-run-wizard",
+            "domain/crm-after-sales"
+        ],
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-first-run-wizard/view/sw-first-run-wizard-paypal-info/sw-first-run-wizard-paypal-info.scss",
+                "packageKey": "fundamentals@after-sales"
+            }
+        ]
+    },
+    {
+        "number": 23738,
+        "title": "fix(core): keep mail struct of custom app flow events",
+        "triaged": [
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/flowbuilder",
+            "domain/crm-after-sales"
+        ],
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Content/Flow/Dispatching/Storer/CustomAppStorer.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Content/Flow/Dispatching/Storer/CustomAppStorerTest.php",
+                "packageKey": "after-sales"
+            }
+        ]
+    },
+    {
+        "number": 23739,
+        "title": "feat(core): add Criteria::hasFilter for any filter type",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "component/seo",
+            "domain/framework",
+            "domain/inventory"
+        ],
+        "note": "Splits evenly between the DAL (framework) and SEO (inventory).",
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Content/Seo/SeoUrl/SalesChannel/SalesChannelSeoUrlDefinition.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Search/Criteria.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Content/Seo/SeoUrl/SalesChannel/SalesChannelSeoUrlDefinitionTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/Search/CriteriaTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Elasticsearch/Framework/ElasticsearchLanguageProviderTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Storefront/Framework/Seo/SeoUrlRoute/ProductPageSeoUrlRouteTest.php",
+                "packageKey": "inventory"
+            }
+        ]
+    },
+    {
+        "number": 23740,
+        "title": "test(acceptance): check breadcrumb links by role, not tag name",
+        "triaged": [
+            "domain/quality-ops"
+        ],
+        "expected": [
+            "domain/quality-ops"
+        ],
+        "issueLabels": [
+            "domain/quality-ops"
+        ],
+        "files": [
+            {
+                "path": "tests/acceptance/tests/Categories/NavigateThroughStorefrontMenu.spec.ts",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23741,
+        "title": "fix(administration): save min search term length only when changed",
+        "triaged": [
+            "domain/inventory"
+        ],
+        "expected": [
+            "component/administration",
+            "domain/framework",
+            "domain/inventory"
+        ],
+        "note": "The closing issue names inventory; sw-profile, the admin user lifecycle, adds framework.",
+        "issueLabels": [
+            "domain/inventory"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-profile/page/sw-profile-index/index.js",
+                "packageKey": "fundamentals@framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-profile/page/sw-profile-index/sw-profile-index.spec.js",
+                "packageKey": "fundamentals@framework"
+            }
+        ]
+    },
+    {
+        "number": 23742,
+        "title": "feat(administration): hint at further roles in the admin menu",
+        "triaged": [
+            "component/administration",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/administration",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/administration",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/structure/sw-admin-menu/index.js",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/structure/sw-admin-menu/sw-admin-menu.spec.js",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23743,
+        "title": "fix(storefront): stop storefront settings using deprecated members",
+        "triaged": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/administration",
+            "component/storefront",
+            "domain/discovery",
+            "domain/framework"
+        ],
+        "note": "The closing issue names framework; the Storefront files add discovery.",
+        "issueLabels": [
+            "component/administration",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/index.js",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23744,
+        "title": "fix(administration): list only generated formats of v2 documents",
+        "triaged": [
+            "component/documents",
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/documents",
+            "domain/crm-after-sales"
+        ],
+        "issueLabels": [
+            "component/documents",
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-card/index.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-card/sw-order-document-card.spec.js",
+                "packageKey": "after-sales"
+            }
+        ]
+    },
+    {
+        "number": 23745,
+        "title": "fix(administration): show context menu on promotion set group cards",
+        "triaged": [
+            "domain/checkout"
+        ],
+        "expected": [
+            "component/promotions",
+            "domain/checkout"
+        ],
+        "issueLabels": [
+            "domain/checkout"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/eslint-rules/deprecation-rules/no-removed-twig-blocks.data.js",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-promotion-v2/component/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.html.twig",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-promotion-v2/component/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.scss",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-promotion-v2/component/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.spec.js",
+                "packageKey": "checkout"
+            }
+        ]
+    },
+    {
+        "number": 23746,
+        "title": "fix(administration): sort cms sidebar blocks by label",
+        "triaged": [
+            "component/shopping-experiences",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/shopping-experiences",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "component/shopping-experiences",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-cms/component/sw-cms-sidebar/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-cms/component/sw-cms-sidebar/sw-cms-sidebar.spec/block-order.spec.js",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-cms/component/sw-cms-slot/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-cms/component/sw-cms-slot/sw-cms-slot.spec.js",
+                "packageKey": "discovery"
+            }
+        ]
+    },
+    {
+        "number": 23747,
+        "title": "fix(administration): show upload status once an upload starts",
+        "triaged": [
+            "component/media",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/media",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "component/media",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/utils/sw-upload-status/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/utils/sw-upload-status/sw-upload-status.spec.js",
+                "packageKey": "discovery"
+            }
+        ]
+    },
+    {
+        "number": 23748,
+        "title": "fix(storefront): show a shared default address as one card",
+        "triaged": [
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/storefront",
+            "domain/checkout",
+            "domain/crm-after-sales"
+        ],
+        "note": "The closing issue names crm-after-sales; the Storefront customer account adds checkout.",
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/views/storefront/page/account/addressbook/address-item.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/storefront/page/account/addressbook/address-manager.html.twig",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23749,
+        "title": "fix(storefront): use the bootstrap prefix variable in scss",
+        "triaged": [
+            "component/inventory-products",
+            "domain/discovery",
+            "domain/inventory"
+        ],
+        "expected": [
+            "component/inventory-products",
+            "component/storefront",
+            "domain/discovery",
+            "domain/inventory"
+        ],
+        "note": "Storefront SCSS belongs to Discovery.",
+        "issueLabels": [
+            "component/inventory-products",
+            "domain/inventory"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/scss/component/_gallery-slider.scss",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/scss/component/_loader.scss",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/scss/component/_product-slider.scss",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/scss/layout/_cookie-permission.scss",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/scss/skin/shopware/component/_product-box.scss",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23750,
+        "title": "fix(storefront): remove offcanvas history entry on close",
+        "triaged": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/plugin/offcanvas/offcanvas.plugin.js",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/test/plugin/offcanvas/offcanvas.plugin.test.js",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23751,
+        "title": "fix(core): match twig context variables in TwigVariableParser",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/Adapter/Twig/TwigVariableParser.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23756,
+        "title": "test: remove ACCESSIBILITY_TWEAKS checks from acceptance specs",
+        "triaged": [
+            "domain/quality-ops"
+        ],
+        "expected": [
+            "domain/quality-ops"
+        ],
+        "issueLabels": [
+            "domain/quality-ops"
+        ],
+        "files": [
+            {
+                "path": "tests/acceptance/tests/Account/ChangeCustomerCredentials.spec.ts",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Forms/ValidateBasicCaptchaInContactForm.spec.ts",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Forms/ValidateContactFormStorefront.spec.ts",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/SalesChannels/StorefrontCurrencies.spec.ts",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/SalesChannels/StorefrontLanguages.spec.ts",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Settings/CurrencyRoundingByCountry.spec.ts",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Settings/TaxFreeCartForCurrency.spec.ts",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23757,
+        "title": "feat(core): allow ignoring own tables in dal:validate",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/DefinitionValidator.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DependencyInjection/Configuration.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DependencyInjection/data-abstraction-layer.php",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/Resources/config/packages/shopware.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/DefinitionValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DependencyInjection/ConfigurationTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23758,
+        "title": "perf(core): build the navigation tree in linear time",
+        "triaged": [
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/categories",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Content/Category/SalesChannel/TreeBuildingNavigationRoute.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Core/Content/Category/SalesChannel/TreeBuildingNavigationRouteTest.php",
+                "packageKey": "discovery"
+            }
+        ]
+    },
+    {
+        "number": 23759,
+        "title": "fix(core): load inherited to-many associations in partial reads of variants",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Dbal/EntityReader.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Dbal/EntityReaderTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23795,
+        "title": "fix(store-api): describe price variant ids with a pattern and list the line item feature types",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "tests/unit/Core/Framework/Api/ApiDefinition/Generator/ProductLineItemFeatureSchemaTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Api/ApiDefinition/Generator/StoreApiVariantIdSchemaTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23847,
+        "title": "feat(administration): enable Vite 8 with the 6.8 major flag",
+        "triaged": [
+            "component/administration",
+            "domain/framework"
+        ],
+        "expected": "unsure",
+        "note": "Only a feature flag config changes, which carries no marker.",
+        "files": [
+            {
+                "path": "src/Core/Framework/Resources/config/packages/feature.yaml",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23855,
+        "title": "fix(administration): keep media field picker attached while scrolling",
+        "triaged": [
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/administration",
+            "domain/discovery"
+        ],
+        "issueLabels": [
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/media/sw-media-field/sw-media-field.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/app/component/media/sw-media-field/sw-media-field.spec.js",
+                "packageKey": "discovery"
+            }
+        ]
+    },
+    {
+        "number": 23859,
+        "title": "ci: split the Checkout and Content integration shards in 2",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": ".github/bin/generate-phpunit-matrix.php",
+                "packageKey": null
+            },
+            {
+                "path": "phpunit.xml.dist",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/DevOps/StaticAnalyze/Danger/Rules/MissingIntegrationTestInSplitSuite.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/DevOps/StaticAnalyze/Danger/Rules/MissingIntegrationTestInSplitSuiteTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/DevOps/StaticAnalyze/Danger/Rules/_fixtures/phpunit.xml.dist",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23861,
+        "title": "fix(store-api): list the product fields the Store API returns in its schema",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "tests/integration/Core/Framework/Api/ApiDefinition/Generator/StoreApiEntitySchemaFieldsTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Api/ApiDefinition/Generator/StoreApiSchemaFieldsTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23862,
+        "title": "ci: run the Framework integration tests in 2 batches instead of 3",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "domain/dx-tools"
+        ],
+        "note": "Only CI files change, which the path rules give to dx-tools.",
+        "files": [
+            {
+                "path": ".github/bin/generate-phpunit-matrix.php",
+                "packageKey": null
+            },
+            {
+                "path": "phpunit.xml.dist",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23863,
+        "title": "test(framework): assert pointer and code of rejected writes with WriteViolations",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Test/Assert/WriteViolations.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/Aggregate/CustomerGroup/CustomerGroupDefinitionTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Shipping/Validator/ShippingMethodValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Content/Flow/DataAbstractionLayer/FieldSerializer/FlowTemplateConfigFieldSerializerTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Content/Seo/Validation/SeoUrlWriteValidatorTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CalculatedPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CartPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CashRoundingConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateTimeFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/EmailFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/FloatFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/IntFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/JsonFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/LongTextFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PasswordFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceDefinitionFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StateMachineStateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StringFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TaxFreeConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TimeZoneFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Webhook/Validation/WebhookUrlWriteValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Test/Assert/WriteViolationsTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23864,
+        "title": "feat(core): allow custom fields in address formats",
+        "triaged": [
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/settings-countries",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-settings-country/component/sw-settings-country-address-handling/index.ts",
+                "packageKey": "fundamentals@discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-settings-country/component/sw-settings-country-address-handling/sw-settings-country-address-handling.spec/custom-field-snippets.spec.ts",
+                "packageKey": "fundamentals@discovery"
+            },
+            {
+                "path": "src/Core/Framework/Resources/views/snippets/render.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "tests/integration/Core/Framework/Api/Controller/CustomSnippetFormatControllerTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23865,
+        "title": "ci: bump gh-project-automation to 1.22.1",
+        "triaged": [
+            "domain/product-ops"
+        ],
+        "expected": "unsure",
+        "note": "A dependency bump in CI; product-ops has no path rule.",
+        "files": []
+    },
+    {
+        "number": 23867,
+        "title": "fix(checkout): show not-logged-in promotion error only when persona rule fails",
+        "triaged": [
+            "domain/checkout"
+        ],
+        "expected": [
+            "component/promotions",
+            "domain/checkout"
+        ],
+        "issueLabels": [
+            "domain/checkout"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Checkout/Promotion/Cart/PromotionCalculator.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Promotion/Cart/PromotionDeliveryCalculator.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Cart/Promotion/Cart/PromotionCalculatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Cart/Promotion/Cart/PromotionDeliveryCalculatorTest.php",
+                "packageKey": "checkout"
+            }
+        ]
+    },
+    {
+        "number": 23868,
+        "title": "fix: Improve extension surface of the content system",
+        "triaged": [
+            "component/canvas",
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/canvas",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Preset/Definitions/buy-box.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/DependencyInjection/CompilerPass/ContentSystemCompilerPass.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/__mocks__/shopware.ts",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/component-system/shopware.test.ts",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/component-system/shopware.ts",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/plugin/offcanvas-cart/offcanvas-cart.plugin.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/app/storefront/test/plugin/offcanvas-cart/offcanvas-cart.plugin.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Slot.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Content/Modal.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Content/Modal.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Content/Pagination.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Content/Pagination.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Content/Pagination.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/ActiveFilters.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/ActiveFilters.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/Item.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/Type/BooleanFilter.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/Type/FilterTypes.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/Type/MultiSelectFilter.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/Type/RangeFilter.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Filter/Type/RatingFilter.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Form/index.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Form/index.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/BuyButton.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/BuyButton.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/BuyButton.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/LayoutSwitch.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/LayoutSwitch.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/LayoutSwitch.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Listing.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Listing.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Listing.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/QuantitySelector.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/QuantitySelector.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/QuantitySelector.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/ReviewFilters.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/ReviewFilters.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/ReviewForm.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/ReviewForm.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Reviews.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Reviews.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Reviews.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Sorting.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Sorting.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/Sorting.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/VariantSelection.html.twig",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/VariantSelection.js",
+                "packageKey": null
+            },
+            {
+                "path": "src/Storefront/Resources/views/components/Sw/Product/VariantSelection.test.js",
+                "packageKey": null
+            },
+            {
+                "path": "tests/integration/Core/Framework/ContentSystem/Layout/Preset/ShippedPresetsConformanceTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DependencyInjection/CompilerPass/ContentSystemCompilerPassTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23869,
+        "title": "test(framework): assert pointer and code of rejected writes in the Framework integration tests",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Test/Assert/WriteViolations.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Api/Sync/SyncServiceTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/AttributeEntityIntegrationTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/EntityRepositoryTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Field/CustomFieldTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Field/JsonFieldTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Field/ListFieldTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Field/WasModifiedByUserFieldTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Write/EntityWriterTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Write/ParentChildTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Write/Validation/LockValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Language/LanguageValidatorTest.php",
+                "packageKey": "fundamentals@discovery"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Rule/AndRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Rule/Container/MatchAllLineItemsRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Rule/NotRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Rule/OrRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Rule/ScriptRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Rule/XorRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Seo/SeoUrl/SeoUrlRepositoryTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/Aggregate/CustomerGroup/CustomerGroupDefinitionTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Shipping/Validator/ShippingMethodValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Content/Flow/DataAbstractionLayer/FieldSerializer/FlowTemplateConfigFieldSerializerTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Content/Seo/Validation/SeoUrlWriteValidatorTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CalculatedPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CartPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CashRoundingConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateTimeFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/EmailFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/FloatFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/IntFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/JsonFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PasswordFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceDefinitionFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StateMachineStateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StringFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TaxFreeConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TimeZoneFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Webhook/Validation/WebhookUrlWriteValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Test/Assert/WriteViolationsTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23870,
+        "title": "fix(administration): show every shipment in the order state history",
+        "triaged": [
+            "domain/checkout"
+        ],
+        "expected": [
+            "component/orders",
+            "domain/checkout"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-history-modal/index.ts",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.html.twig",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.scss",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.spec/fixtures.js",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.spec/pagination.spec.js",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.spec/shipment-rows.spec.js",
+                "packageKey": "checkout"
+            }
+        ]
+    },
+    {
+        "number": 23871,
+        "title": "test(checkout): assert pointer and code of rejected writes in the Checkout integration tests",
+        "triaged": [
+            "domain/checkout"
+        ],
+        "expected": [
+            "component/core",
+            "domain/checkout",
+            "domain/crm-after-sales",
+            "domain/framework"
+        ],
+        "note": "The rule tests are marked after-sales; the title scope adds checkout.",
+        "files": [
+            {
+                "path": "src/Core/Test/Assert/WriteViolations.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/CartAmountRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/GoodsCountRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/GoodsPriceRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/LineItemGoodsTotalRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/LineItemRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/LineItemTagRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/LineItemTotalPriceRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/LineItemUnitPriceRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/LineItemWithQuantityRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/LineItemsInCartCountRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/PaymentMethodRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/PromotionCodeOfTypeRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/PromotionValueRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/PromotionsInCartCountRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Rule/ShippingMethodRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/AffiliateCodeRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/BillingCountryRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/BillingStreetRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/BillingZipCodeRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/CustomerAgeRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/CustomerGroupRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/CustomerNumberRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/CustomerTagRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/DaysSinceLastLoginRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/DaysSinceLastOrderRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/EmailRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/NumberOfReviewsRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/OrderCountRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/OrderTotalAmountRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/ShippingCityRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/ShippingCountryRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/ShippingStateRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/ShippingStreetRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Rule/ShippingZipCodeRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Customer/Subscriber/CustomerEmailUniqueSubscriberTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Document/Aggregate/DocumentBaseConfig/DocumentBaseConfigValidatorTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Order/OrderRepositoryTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Payment/PaymentMethodRepositoryTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Promotion/Validator/PromotionValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Shipping/ShippingMethodRepositoryTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Shipping/Validator/ShippingMethodValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/Aggregate/CustomerGroup/CustomerGroupDefinitionTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Shipping/Validator/ShippingMethodValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Content/Flow/DataAbstractionLayer/FieldSerializer/FlowTemplateConfigFieldSerializerTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Content/Seo/Validation/SeoUrlWriteValidatorTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CalculatedPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CartPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CashRoundingConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateTimeFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/EmailFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/FloatFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/IntFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/JsonFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PasswordFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceDefinitionFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StateMachineStateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StringFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TaxFreeConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TimeZoneFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Webhook/Validation/WebhookUrlWriteValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Test/Assert/WriteViolationsTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23872,
+        "title": "test(content): assert pointer and code of rejected writes in the Content integration tests",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Test/Assert/WriteViolations.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Content/Category/Repository/CategoryRepositoryTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/Content/Category/Validation/EntryPointValidatorTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/Content/ImportExport/Repository/ImportExportFileRepositoryTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Content/ImportExport/Repository/ImportExportLogRepositoryTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Content/ImportExport/Repository/ImportExportProfileRepositoryTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Content/LandingPage/Repository/LandingPageRepositoryTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/Content/Media/DataAbstractionLayer/MediaRepositoryTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/Aggregate/ProductDocument/ProductDocumentValidatorTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/Cart/ProductLineItemCommandValidatorTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/ProductFeatureSet/ProductFeatureSetCrudTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/Repository/ProductRepositoryTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/SalesChannel/Review/ProductReviewSaveRouteTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Content/ProductExport/ProductExportRepositoryTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Content/Rule/RuleValidatorTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/Aggregate/CustomerGroup/CustomerGroupDefinitionTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Shipping/Validator/ShippingMethodValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Content/Flow/DataAbstractionLayer/FieldSerializer/FlowTemplateConfigFieldSerializerTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Content/Seo/Validation/SeoUrlWriteValidatorTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CalculatedPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CartPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CashRoundingConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateTimeFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/EmailFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/FloatFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/IntFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/JsonFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PasswordFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceDefinitionFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StateMachineStateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StringFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TaxFreeConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TimeZoneFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Webhook/Validation/WebhookUrlWriteValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Test/Assert/WriteViolationsTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23873,
+        "title": "feat(core): generate the delivery note of the flow's shipment",
+        "triaged": [
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/flowbuilder",
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Content/Flow/Dispatching/Action/GenerateDocumentAction.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Content/Flow/Dispatching/Action/GenerateDocumentActionTest.php",
+                "packageKey": "after-sales"
+            }
+        ]
+    },
+    {
+        "number": 23875,
+        "title": "fix(dal): report the violation of an immutable field at the pointer of the row and the property",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Dbal/EntityWriteGateway.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Field/Flag/Immutable.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/Aggregate/ProductDocument/ProductDocumentApiTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/Write/ProductTypeImmutableTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/Dbal/EntityWriteGatewayTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23876,
+        "title": "feat(administration): pick the shipment of a delivery note",
+        "triaged": [
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/documents",
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/core/service/api/documentV2.api.service.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/core/service/api/documentV2.api.service.ts",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-create-document-modal/index.ts",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-create-document-modal/sw-order-create-document-modal.html.twig",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-create-document-modal/sw-order-create-document-modal.scss",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-create-document-modal/sw-order-create-document-modal.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-card/index.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-card/sw-order-document-card.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-settings-delivery-note-modal/index.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-settings-delivery-note-modal/sw-order-document-settings-delivery-note-modal.html.twig",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-settings-delivery-note-modal/sw-order-document-settings-delivery-note-modal.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/service/documentV2.service.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/service/documentV2.service.ts",
+                "packageKey": "after-sales"
+            }
+        ]
+    },
+    {
+        "number": 23878,
+        "title": "test(system): assert pointer and code of rejected writes in the System integration tests",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Test/Assert/WriteViolations.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/System/Currency/CurrencyRuleTest.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/System/Language/LanguageRuleTest.php",
+                "packageKey": "fundamentals@discovery"
+            },
+            {
+                "path": "tests/integration/Core/System/Locale/Subscriber/LocaleValidatorTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/System/SalesChannel/Subscriber/SalesChannelTypeValidatorTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/System/SalesChannel/Validation/SalesChannelValidatorTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/System/Unit/UnitUneceCodeTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/Aggregate/CustomerGroup/CustomerGroupDefinitionTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Shipping/Validator/ShippingMethodValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Content/Flow/DataAbstractionLayer/FieldSerializer/FlowTemplateConfigFieldSerializerTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/unit/Core/Content/Seo/Validation/SeoUrlWriteValidatorTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CalculatedPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CartPriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/CashRoundingConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/DateTimeFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/EmailFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/FloatFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/IntFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/JsonFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PasswordFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceDefinitionFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/PriceFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StateMachineStateFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/StringFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TaxFreeConfigFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/FieldSerializer/TimeZoneFieldSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Webhook/Validation/WebhookUrlWriteValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Test/Assert/WriteViolationsTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23880,
+        "title": "chore: prepare release 6.6.10.33",
+        "triaged": [
+            "domain/product-ops"
+        ],
+        "expected": "unsure",
+        "note": "A release chore; product-ops has no path rule.",
+        "files": []
+    },
+    {
+        "number": 23883,
+        "title": "test(core): cover the code of 5 inline coverage ignores and remove them",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/checkout",
+            "domain/framework"
+        ],
+        "note": "The checkout tests weigh close to the framework code.",
+        "files": [
+            {
+                "path": "src/Core/Checkout/Cart/Order/Transformer/LineItemTransformer.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Promotion/Cart/PromotionDeliveryCalculator.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceContainer.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/Api/EventListener/ErrorResponseFactory.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/System/SalesChannel/SalesChannelContext.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Cart/Order/Transformer/LineItemTransformerTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Cart/Promotion/Cart/PromotionDeliveryCalculatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceContainerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Api/EventListener/ErrorResponseFactoryTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/System/SalesChannel/SalesChannelContextTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23885,
+        "title": "perf(core): write scheduled product export batches only once",
+        "triaged": [
+            "domain/inventory"
+        ],
+        "expected": [
+            "component/core",
+            "domain/inventory"
+        ],
+        "issueLabels": [
+            "domain/inventory"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Content/DependencyInjection/product_export.php",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Content/ProductExport/EventListener/ProductExportEventListener.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Core/Content/ProductExport/ScheduledTask/ProductExportPartialGenerationHandler.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Core/Content/ProductExport/Service/PartialProductExportStorage.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Core/Framework/DependencyInjection/Configuration.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/Resources/config/packages/shopware.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Content/ProductExport/EventListener/ProductExportEventListenerTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Content/ProductExport/ScheduledTask/ProductExportPartialGenerationHandlerTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Content/ProductExport/Service/PartialProductExportStorageTest.php",
+                "packageKey": "inventory"
+            }
+        ]
+    },
+    {
+        "number": 23886,
+        "title": "test(core): cover the code of 3 more inline coverage ignores and remove them",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework",
+            "domain/service-enablement"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/Api/OAuth/ClientRepository.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/App/AppArchiveValidator.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Elasticsearch/Framework/Indexing/IndexCreator.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/App/AppArchiveValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Elasticsearch/Framework/Indexing/IndexCreatorTest.php",
+                "packageKey": "framework"
+            }
+        ],
+        "note": "A coverage cleanup across areas; the App System file gives service-enablement enough weight."
+    },
+    {
+        "number": 23888,
+        "title": "fix(core): batch SEO URL placeholder lookups",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/seo",
+            "domain/inventory"
+        ],
+        "note": "SeoUrlPlaceholderHandler is marked inventory.",
+        "files": [
+            {
+                "path": "src/Core/Content/Seo/SeoUrlPlaceholderHandler.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Content/Seo/SeoUrlPlaceholderHandlerTest.php",
+                "packageKey": "inventory"
+            }
+        ]
+    },
+    {
+        "number": 23889,
+        "title": "fix(core): remove outdated cheapest price of former standalone variants (backport: 6.6.x)",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Content/Product/DataAbstractionLayer/CheapestPriceUpdater.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceUpdaterTest.php",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23890,
+        "title": "fix(framework): keep the Shopware block of .htaccess when the dist file gives none after an update",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/Update/Services/UpdateHtaccess.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Update/Services/UpdateHtaccessTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23892,
+        "title": "test(devops): report inline coverage ignore annotations in the coverage ignore rule",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/DevOps/StaticAnalyze/PHPStan/Rules/CodeCoverageIgnore/Errors.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/DevOps/StaticAnalyze/PHPStan/Rules/CodeCoverageIgnoreEvaluationRule.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/CodeCoverageIgnoreEvaluationRuleTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/CodeCoverageIgnoreEvaluation/InlineIgnoreClass.php",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23893,
+        "title": "chore: Update PHPStan and its plugins",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "component/customers",
+            "component/import-export",
+            "domain/checkout",
+            "domain/crm-after-sales",
+            "domain/framework"
+        ],
+        "note": "A PHPStan bump touching three domains about equally.",
+        "files": [
+            {
+                "path": "phpstan-baseline.php",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Checkout/Cart/Order/Transformer/AddressTransformer.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Cart/SalesChannel/CheckoutDraftRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Cart/SalesChannel/ProductShippingCostRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Cart/SalesChannel/ShippingCostRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Customer/SalesChannel/AccountService.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Customer/SalesChannel/ChangeEmailRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Customer/SalesChannel/ChangePasswordRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Customer/SalesChannel/ImitateCustomerRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Customer/SalesChannel/ResetPasswordRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Customer/SalesChannel/SendPasswordRecoveryMailRoute.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Checkout/Customer/Validation/FieldEqualityValidator.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/DataAbstractionLayer/Serializer/Entity/AbstractEntitySerializer.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/DataAbstractionLayer/Serializer/Entity/MediaSerializer.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/DataAbstractionLayer/Serializer/Entity/OrderSerializer.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/DataAbstractionLayer/Serializer/Entity/ProductCrossSellingSerializer.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/DataAbstractionLayer/Serializer/Entity/ProductSerializer.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/DataAbstractionLayer/Serializer/Entity/SalutationSerializer.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/ImportExport.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/ImportExport/Processing/Pipe/AbstractPipe.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "src/Core/Content/MailTemplate/Service/MailDataSimulator.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Core/Content/Product/SalesChannel/Detail/ProductDetailRoute.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Core/Content/Seo/SalesChannel/StoreApiSeoResolver.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Core/DevOps/StaticAnalyze/PHPStan/Rules/Migration/NoDropStatementInUpdateRule.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/Api/Controller/ApiController.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/Api/OAuth/ClientRepository.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Command/CreateHydratorCommand.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Dbal/EntityReader.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Dbal/JoinGroupBuilder.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/Struct/Collection.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Profiling/Controller/ProfilerController.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Profiling/Doctrine/BacktraceDebugDataHolder.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Profiling/Doctrine/ConnectionProfiler.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/System/SalesChannel/Api/StructEncoder.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Elasticsearch/Admin/AdminSearchRegistry.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "src/Elasticsearch/Framework/Indexing/ElasticsearchIndexer.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Storefront/Controller/ContextController.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Storefront/Theme/ThemeLifecycleService.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/Migration/NoDropStatementInUpdateRuleTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/NoDropStatementInUpdateRule/V6_10/Migration1720610756Bar.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/NoDropStatementInUpdateRule/V6_5/Migration1720610754FooBar.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/NoDropStatementInUpdateRule/V6_7/Migration1720610755Foo.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/integration/Core/Content/ImportExport/AbstractImportExportTestCase.php",
+                "packageKey": "fundamentals@after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Content/Media/DataAbstractionLayer/Indexing/MediaFolderIndexerTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/integration/Core/Framework/Mcp/DualEra/McpEraClient.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/SalesChannel/ChangeEmailRouteTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/SalesChannel/ChangePasswordRouteTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/SalesChannel/FieldEqualityValidationCases.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/SalesChannel/ResetPasswordRouteTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/SalesChannel/SendPasswordRecoveryMailRouteTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Checkout/Customer/Validation/FieldEqualityValidatorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Telemetry/TelemetryTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Test/Integration/EventDispatcher/EventHookDispatcherTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Elasticsearch/Admin/AdminSearcherTest.php",
+                "packageKey": "inventory"
+            }
+        ]
+    },
+    {
+        "number": 23894,
+        "title": "fix(administration): preview credit notes against the selected invoice",
+        "triaged": [
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/documents",
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/core/service/api/documentV2.api.service.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/core/service/api/documentV2.api.service.ts",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-create-document-modal/index.ts",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-create-document-modal/sw-order-create-document-modal.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-card/index.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/component/sw-order-document-card/sw-order-document-card.spec.js",
+                "packageKey": "after-sales"
+            }
+        ]
+    },
+    {
+        "number": 23895,
+        "title": "fix(core): resolve each value of an accessed twig expression on its own",
+        "triaged": [
+            "component/core",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "issueLabels": [
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/Adapter/Twig/TwigVariableParser.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Adapter/Twig/TwigVariableParserTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23896,
+        "title": "test(acceptance): expect no Agentic Commerce deprecation banner with the 6.8 flag",
+        "triaged": [
+            "domain/framework",
+            "domain/quality-ops"
+        ],
+        "expected": [
+            "domain/quality-ops"
+        ],
+        "note": "Only acceptance tests change.",
+        "files": [
+            {
+                "path": "tests/acceptance/tests/SalesChannels/AgenticCommerceDeprecationBanner.spec.ts",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23898,
+        "title": "fix: adds extension point for hiding additional selectable elements in cloned slider items from screen readers",
+        "triaged": [
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/storefront",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "src/Storefront/Resources/app/storefront/src/plugin/slider/base-slider.plugin.js",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23900,
+        "title": "refactor(core): announce the OpenAPI builders as internal with 6.8",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/Api/ApiDefinition/Generator/OpenApi/DeactivateValidationAnalysis.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/Api/ApiDefinition/Generator/OpenApi/OpenApiPathBuilder.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/Api/ApiDefinition/Generator/OpenApi/OpenApiSchemaBuilder.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23901,
+        "title": "fix(core): apply length filter before word delimiter in technical term search analyzers",
+        "triaged": [
+            "domain/inventory"
+        ],
+        "expected": [
+            "domain/inventory"
+        ],
+        "note": "Only an Elasticsearch config file changes, which carries no marker; the closing issue names inventory.",
+        "issueLabels": [
+            "domain/inventory"
+        ],
+        "files": [
+            {
+                "path": "src/Elasticsearch/Resources/config/packages/elasticsearch.yaml",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23902,
+        "title": "fix(administration): translate the xml file format of legacy ZUGFeRD documents",
+        "triaged": [
+            "domain/crm-after-sales"
+        ],
+        "expected": [
+            "component/orders",
+            "domain/crm-after-sales"
+        ],
+        "issueLabels": [
+            "domain/crm-after-sales"
+        ],
+        "files": [
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/service/documentV2.service.spec.js",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-order/service/documentV2.service.ts",
+                "packageKey": "after-sales"
+            }
+        ]
+    },
+    {
+        "number": 23904,
+        "title": "test: remove avoidable PHPStan ignores from unit and integration tests",
+        "triaged": [
+            "domain/checkout",
+            "domain/crm-after-sales",
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/checkout",
+            "domain/framework"
+        ],
+        "note": "The after-sales files weigh less than half of the top domain.",
+        "files": [
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/ContainerCartProcessorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/DiscountProcessorTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/_fixtures/AbsoluteItem.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/_fixtures/CalculatedItem.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/_fixtures/ContainerItem.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/_fixtures/LineItemFixtures.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/_fixtures/PercentageItem.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/Processor/_fixtures/QuantityItem.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/Cart/SalesChannel/CartServiceTest.php",
+                "packageKey": "checkout"
+            },
+            {
+                "path": "tests/integration/Core/Checkout/DocumentV2/Renderer/DocumentRendererSnapshotTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Content/MailTemplate/ShipmentMailTemplatesTest.php",
+                "packageKey": "after-sales"
+            },
+            {
+                "path": "tests/integration/Core/Content/MailTemplate/_fixtures/PreviousVersionEntity.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/Hook/ProductPricingHookTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/integration/Core/Content/Product/Hook/_fixtures/pricing-cases/product-pricing.twig",
+                "packageKey": null
+            },
+            {
+                "path": "tests/integration/Elasticsearch/Product/ElasticsearchProductTest.php",
+                "packageKey": "inventory"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Api/EventListener/ErrorResponseFactoryTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/App/Context/Gateway/AppContextGatewayTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/Dbal/SchemaBuilderTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/DefinitionValidatorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/EntityDefinitionTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/Validation/Fixtures/NonSkippingDefinitionValidatorStub.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/_fixtures/NonStorageAwareField.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Framework/Demodata/Faker/CommerceTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Mcp/Tool/McpEntityIncludesTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Struct/Fixture/AssignTestStruct.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Maintenance/System/Command/SystemSetupCommandTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/System/UsageData/Services/EntityDeletedEventHelperTest.php",
+                "packageKey": "data-services"
+            },
+            {
+                "path": "tests/unit/Core/System/UsageData/Subscriber/EntityDeleteSubscriberTest.php",
+                "packageKey": "data-services"
+            },
+            {
+                "path": "tests/unit/Storefront/Framework/Routing/CachedDomainLoaderInvalidatorTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Storefront/Framework/Routing/CachedDomainLoaderTest.php",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "tests/unit/Storefront/Theme/MockedCacheInvalidator.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Storefront/Theme/ThemeConfigCacheInvalidatorTest.php",
+                "packageKey": "discovery"
+            }
+        ]
+    },
+    {
+        "number": 23905,
+        "title": "test(framework): create the attribute entity schema once and move the invalid enum test to the unit suite",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/AttributeEntityIntegrationTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Framework/DataAbstractionLayer/fixture/AttributeEntityIntersectionEnum.php",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/AttributeEntityCompilerTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23906,
+        "title": "chore(ci): update acceptance test snapshots (docker)",
+        "triaged": [
+            "domain/quality-ops"
+        ],
+        "expected": [
+            "domain/quality-ops"
+        ],
+        "files": [
+            {
+                "path": "tests/acceptance/tests/Visual/Administration/CustomerDetail.spec.ts-snapshots/Listing-With-Customer-Visual-linux.png",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Visual/Administration/ProductDetail.spec.ts-snapshots/Product-Detail-General-Tab-Visual-linux.png",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Visual/Storefront/Account.spec.ts-snapshots/Account-Addresses-Page-Visual-linux.png",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Visual/Storefront/Account.spec.ts-snapshots/Account-Order-Page-Visual-linux.png",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Visual/Storefront/Account.spec.ts-snapshots/Account-Overview-Page-Visual-linux.png",
+                "packageKey": null
+            },
+            {
+                "path": "tests/acceptance/tests/Visual/Storefront/Account.spec.ts-snapshots/Account-Profile-Page-Visual-linux.png",
+                "packageKey": null
+            }
+        ]
+    },
+    {
+        "number": 23908,
+        "title": "fix(core): withhold service privileges on install and update until their requirements are met",
+        "triaged": [
+            "domain/service-enablement"
+        ],
+        "expected": [
+            "component/core",
+            "domain/service-enablement"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Service/ServiceLifecycle.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Service/ServicesLifecycleTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/integration/Core/Service/_fixtures/variants/reading-customers/ExampleTwoService/manifest.xml",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Service/ServiceLifecycleTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23911,
+        "title": "perf(core): reduce cache-tag and JSON field overhead",
+        "triaged": [
+            "domain/framework"
+        ],
+        "expected": [
+            "component/core",
+            "domain/framework"
+        ],
+        "files": [
+            {
+                "path": "src/Core/Framework/Adapter/Cache/CacheTagCollector.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/Dbal/EntityHydrator.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/DataAbstractionLayer/FieldSerializer/JsonFieldSerializer.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/Adapter/Cache/CacheTagCollectorTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/DataAbstractionLayer/Dbal/EntityHydratorTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    },
+    {
+        "number": 23932,
+        "title": "feat(experience-studio): redesign the structure tree and its slots",
+        "triaged": [
+            "domain/discovery"
+        ],
+        "expected": [
+            "component/administration",
+            "domain/discovery"
+        ],
+        "files": [
+            {
+                "path": "phpunit.xml.dist",
+                "packageKey": null
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/core/service/api/content-system-element-type.api.service.ts",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-canvas/canvas.config.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-canvas/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-canvas/sw-experience-studio-canvas.html.twig",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-canvas/sw-experience-studio-canvas.scss",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-inline-text-field/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/collapse.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/drag-and-drop.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/drag-and-drop.spec/harness.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/dragged-element.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/drop-without-effect.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/empty-single-slot.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/index.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/mapping-label.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/orientation.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/pending-operations.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/slot-rows.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/sw-experience-studio-sidebar-tree-node.html.twig",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node/sw-experience-studio-sidebar-tree-node.scss",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/index.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/language.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/root-drop-zone.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/sw-experience-studio-sidebar-tree.html.twig",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/sw-experience-studio-sidebar-tree.scss",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/frame-settings-state.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/index.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/index.spec/mutation-layouts.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/index.spec/resizing.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/index.spec/sidebar-resizing.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/index.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/move-without-effect.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/picker.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/slot-add-state.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/sw-experience-studio-detail.html.twig",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/page/sw-experience-studio-detail/translation-panel.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/content-element-label.util.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/content-element-label.util.spec/inline-mapping-tokens.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/content-element-label.util.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/element-mapping.util.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/element-mapping.util.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/pending-element-operation.util.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/pending-element-operation.util.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/sidebar-tree-drag-state.util.spec.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Administration/Resources/app/administration/src/module/sw-experience-studio/util/sidebar-tree-drag-state.util.ts",
+                "packageKey": "discovery"
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Definitions/content/text.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Definitions/grid/container.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Definitions/product/listing.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Definitions/product/reviews.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Definitions/product/slider.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Definitions/tabs/panel.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Definitions/tabs/tab.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Serialization/ElementTypeSpecificationSerializer.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Specification/ContentSystemElementTypeSpecification.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Specification/Dto/ElementTypeSpecificationDto.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Specification/Dto/SlotSpecificationDto.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Specification/SlotSpecification.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Validation/PreviewProperty.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "src/Core/Framework/ContentSystem/Layout/Type/Validation/PreviewPropertyValidator.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/InterfaceTranslationCatalogTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Loader/YamlTypeLoaderTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Serialization/ElementTypeSpecificationSerializerTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Serialization/fixtures/full.yaml",
+                "packageKey": null
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Specification/ContentSystemElementTypeSpecificationTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Specification/Dto/ElementTypeSpecificationDtoTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Specification/Dto/SlotSpecificationDtoTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Specification/SlotSpecificationTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Validation/PreviewPropertyTest.php",
+                "packageKey": "framework"
+            },
+            {
+                "path": "tests/unit/Core/Framework/ContentSystem/Layout/Type/Validation/PreviewPropertyValidatorTest.php",
+                "packageKey": "framework"
+            }
+        ]
+    }
+]

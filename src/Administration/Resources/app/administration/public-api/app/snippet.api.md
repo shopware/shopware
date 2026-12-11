@@ -121,7 +121,9 @@ keys
   global.entities.all
   global.entities.cart  plural/2
   global.entities.category  plural/2
+  global.entities.category_content_layout  plural/2
   global.entities.cms_page  plural/2
+  global.entities.content_layout  plural/2
   global.entities.country  plural/2
   global.entities.currency  plural/2
   global.entities.custom-field-set
@@ -141,6 +143,7 @@ keys
   global.entities.import_export_profile  plural/2
   global.entities.integration  plural/2
   global.entities.landing_page  plural/2
+  global.entities.landing_page_content_layout  plural/2
   global.entities.language  plural/2
   global.entities.mail_header_footer  plural/2
   global.entities.mail_template  plural/2
@@ -163,6 +166,7 @@ keys
   global.entities.plugin_manager
   global.entities.privacy
   global.entities.product  plural/2
+  global.entities.product_content_layout  plural/2
   global.entities.product_feature_set  plural/2
   global.entities.product_manufacturer  plural/2
   global.entities.product_media

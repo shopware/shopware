@@ -541,6 +541,8 @@ shopware:
                 - landing_page_translation_media_usage
                 - webhook_delivery
                 - webhook_stream
+                - content_layout_revision
+                - content_layout_draft
 
     mail:
         update_mail_variables_on_send: true

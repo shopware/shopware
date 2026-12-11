@@ -64,6 +64,17 @@ class HtmlSanitizer implements ResetInterface
     }
 
     /**
+     * Whether `sanitize()` filters its input, configured by `shopware.html_sanitizer.enabled`.
+     * When disabled, `sanitize()` returns its input unchanged.
+     *
+     * @internal
+     */
+    public function isEnabled(): bool
+    {
+        return $this->enabled;
+    }
+
+    /**
      * @param array<string, array<string>>|null $options
      */
     public function sanitize(string $text, ?array $options = [], bool $override = false, ?string $field = null): string

@@ -1,0 +1,27 @@
+name: "Media & Text"
+nameSnippet: "sw-experience-studio.presets.media-and-text.name"
+description: "An image next to a rich-text block inside a grid container."
+descriptionSnippet: "sw-experience-studio.presets.media-and-text.description"
+icon: "regular-image-text"
+illustration: "preset-media-and-text"
+category: "content"
+priority: 200
+layout:
+  - component: Sw:Grid:Container
+    properties:
+      gridLayout:
+        lg:
+          columns: [{ type: auto }, { type: auto }]
+          areas: [[a1, a2]]
+        sm:
+          columns: [{ type: auto }]
+          areas: [[a1]]
+        md:
+          columns: [{ type: auto }]
+          areas: [[a1]]
+    slots:
+      content:
+        - component: Sw:Media:Image
+        - component: Sw:Content:Text
+          properties:
+            text: "<h3>Describe your product</h3><p>Add a short, benefit-led description next to the image.</p>"

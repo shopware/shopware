@@ -1,0 +1,453 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/{layoutId}/drafts": {
+            "get": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "List the drafts of a stored layout",
+                "operationId": "contentSystemLayoutListDrafts",
+                "description": "Lists the drafts of the stored layout named by `{layoutId}`, most recently updated first. Requires the `content_layout:read` privilege.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the stored `content_layout`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The drafts of the layout.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "drafts"
+                                    ],
+                                    "properties": {
+                                        "drafts": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ContentLayoutDraft"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written."
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/404"
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}/drafts/{draftId}": {
+            "get": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Read a draft of a stored layout",
+                "operationId": "contentSystemLayoutReadDraft",
+                "description": "Returns the draft and the element tree of its head revision. Requires the `content_layout:read` privilege.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the stored `content_layout`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    },
+                    {
+                        "name": "draftId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the draft.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The draft and its head tree.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "draft",
+                                        "layout"
+                                    ],
+                                    "properties": {
+                                        "draft": {
+                                            "$ref": "#/components/schemas/ContentLayoutDraft"
+                                        },
+                                        "layout": {
+                                            "type": "array",
+                                            "description": "The element tree of the draft head, serialized the same way a stored layout is.",
+                                            "items": {
+                                                "$ref": "#/components/schemas/StoredContentElement"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written."
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/404"
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}/published-revisions": {
+            "get": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "List the published revisions of a stored layout",
+                "operationId": "contentSystemLayoutListPublishedRevisions",
+                "description": "Lists the revisions of the stored layout named by `{layoutId}` that have been live, most recently live first: the revisions `create-draft` accepts as `fromRevisionId` to roll back. A system-scope write of the `layout` field, such as a clone or a migration, is listed only after the next layout or draft write adopts it. Requires the `content_layout:read` privilege.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the stored `content_layout`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The published revisions of the layout.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "revisions"
+                                    ],
+                                    "properties": {
+                                        "revisions": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ContentLayoutPublishedRevision"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written."
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/404"
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}/create-draft": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Create a draft of a stored layout",
+                "operationId": "contentSystemLayoutCreateDraft",
+                "description": "Opens a draft at the live revision, or at `fromRevisionId`: any revision the layout keeps, such as one listed by `published-revisions` to roll back or the head of another draft. Unknown request fields are rejected with `400` (`unknownRequestField`). Requires the `content_layout:update` privilege.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the stored `content_layout`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "minLength": 1,
+                                        "maxLength": 255,
+                                        "description": "Display name of the draft; must contain a non-whitespace character. Defaults to `Draft`.",
+                                        "example": "Summer campaign",
+                                        "pattern": "\\S"
+                                    },
+                                    "fromRevisionId": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Revision of the layout to open the draft from instead of the live revision. A value that is not a lower-case hex UUID is rejected with `400` (`CONTENT_SYSTEM__INVALID_REVISION_ID`), a revision the layout does not keep with `404` (`contentLayoutRevisionNotFound`).",
+                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e",
+                                        "pattern": "^[0-9a-f]{32}$"
+                                    }
+                                },
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The created draft.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "draft"
+                                    ],
+                                    "properties": {
+                                        "draft": {
+                                            "$ref": "#/components/schemas/ContentLayoutDraft"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:update` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written."
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/404"
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}/discard-draft": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Discard a draft of a stored layout",
+                "operationId": "contentSystemLayoutDiscardDraft",
+                "description": "Removes the draft at the head the caller last saw, then deletes every revision except the live one, the 20 most recently live publications, the latest of each run of live writes unless it is older than the 20th of those publications, and the base, head and live-at-open revision of each remaining draft. The live layout is not written. A request without `draftId` or `expectedHeadRevisionId` is rejected with `400` (`FRAMEWORK__MISSING_REQUEST_PARAMETER`), and a value of either that is not a lower-case hex UUID with `400` (`CONTENT_SYSTEM__INVALID_REVISION_ID`). Unknown request fields are rejected with `400` (`unknownRequestField`). Requires the `content_layout:update` privilege.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the stored `content_layout`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "draftId",
+                                    "expectedHeadRevisionId"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "draftId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "The draft to discard.",
+                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                                    },
+                                    "expectedHeadRevisionId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "The draft head revision id as last read (`draft.headRevisionId`).",
+                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The draft was discarded."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:update` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written."
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/404"
+                    },
+                    "409": {
+                        "description": "Conflict. `expectedHeadRevisionId` is no longer the draft head (`CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT`), so the draft changed since the caller read it. Nothing was written. Reload the draft and retry with its `headRevisionId`.",
+                        "content": {
+                            "application/vnd.api+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/failure"
+                                },
+                                "example": {
+                                    "errors": [
+                                        {
+                                            "status": "409",
+                                            "code": "CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT",
+                                            "title": "Conflict",
+                                            "detail": "Content layout \"0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b\" was modified concurrently; the expected live revision or draft head no longer matches. Reload the layout or the draft and retry."
+                                        }
+                                    ]
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/failure"
+                                },
+                                "example": {
+                                    "errors": [
+                                        {
+                                            "status": "409",
+                                            "code": "CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT",
+                                            "title": "Conflict",
+                                            "detail": "Content layout \"0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b\" was modified concurrently; the expected live revision or draft head no longer matches. Reload the layout or the draft and retry."
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}/publish-draft": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Publish a draft of a stored layout",
+                "operationId": "contentSystemLayoutPublishDraft",
+                "description": "Writes the draft head to the live layout through the DAL, which enforces resolvability, and removes the draft. Publishing never replaces a live state the draft has not seen: it is accepted only while the live revision is the one the draft was opened at, or one on the path from there into the draft head, and no rollback happened since the draft was opened. A request without `draftId` or `expectedHeadRevisionId` is rejected with `400` (`FRAMEWORK__MISSING_REQUEST_PARAMETER`), and a value of either that is not a lower-case hex UUID with `400` (`CONTENT_SYSTEM__INVALID_REVISION_ID`). Unknown request fields are rejected with `400` (`unknownRequestField`). Requires the `content_layout:update` privilege.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the stored `content_layout`.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "draftId",
+                                    "expectedHeadRevisionId"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "draftId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "The draft to publish.",
+                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                                    },
+                                    "expectedHeadRevisionId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "The draft head revision id as last read (`draft.headRevisionId`).",
+                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The draft was published and removed. The revision that became live is the draft head, or a new child of it when the write boundary changed the tree on the way in; `POST /api/_action/content-system/layout/live-revisions` names it."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:update` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written."
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/404"
+                    },
+                    "409": {
+                        "description": "Conflict, and nothing was written. Either `expectedHeadRevisionId` is no longer the draft head (`CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT`; reload the draft and retry with its `headRevisionId`), or the live revision is neither the one the draft was opened at nor one on the path from there into the draft head, or a rollback happened since the draft was opened (`CONTENT_SYSTEM__LAYOUT_PUBLISH_CONFLICT`; open a new draft from the live revision).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/failure"
+                                },
+                                "example": {
+                                    "errors": [
+                                        {
+                                            "status": "409",
+                                            "code": "CONTENT_SYSTEM__LAYOUT_PUBLISH_CONFLICT",
+                                            "title": "Conflict",
+                                            "detail": "Content layout \"0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b\" went live as revision \"0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e\" since draft \"0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c\" was opened; publishing it would replace that state unseen. Open a new draft from the live revision."
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/ContentSystemDefinitionLoadFailed"
+                    }
+                }
+            }
+        }
+    }
+}

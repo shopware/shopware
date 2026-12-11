@@ -1,0 +1,38 @@
+{# ludtwig-ignore-file #}
+{# @sw-package discovery #}
+{# @internal #}
+
+{% props
+    url,
+    name,
+    type = null,
+    shouldOpenInNewTab = false,
+    isActive = false,
+%}
+
+{% set breadcrumbItemCVA = cva({
+    base: 'sw-breadcrumb__item breadcrumb-item',
+    variants: {
+        isActive: {
+            true: 'active',
+        },
+    },
+}) %}
+
+{% set attributeDefaults = {
+    class: breadcrumbItemCVA.apply({ isActive }),
+    'aria-current': isActive ? 'page' : false,
+} %}
+
+<li {{ attributes.defaults(attributeDefaults) }}>
+    {% if type == 'folder' %}
+        <span class="sw-breadcrumb__title">{{ name|sw_sanitize }}</span>
+    {% else %}
+        <a class="sw-breadcrumb__link"
+           href="{{ url }}"
+           title="{{ name|sw_sanitize }}"
+           {% if shouldOpenInNewTab %}target="_blank"{% endif %}>
+            {{ name|sw_sanitize }}
+        </a>
+    {% endif %}
+</li>

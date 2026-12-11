@@ -52,6 +52,7 @@ use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\App\Template\TemplateLoader;
+use Shopware\Core\Framework\ContentSystem\SalesChannel\AbstractContentRoute;
 use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\Event\BeforeSendResponseEvent;
 use Shopware\Core\Framework\Routing\MaintenanceModeResolver as CoreMaintenanceModeResolver;
@@ -92,6 +93,7 @@ use Shopware\Storefront\Framework\Routing\CachedDomainLoader;
 use Shopware\Storefront\Framework\Routing\CachedDomainLoaderInvalidator;
 use Shopware\Storefront\Framework\Routing\CanonicalLinkListener;
 use Shopware\Storefront\Framework\Routing\ClearSiteDataListener;
+use Shopware\Storefront\Framework\Routing\ContentSystemPreviewToolbarSubscriber;
 use Shopware\Storefront\Framework\Routing\DomainLoader;
 use Shopware\Storefront\Framework\Routing\DomainNotMappedListener;
 use Shopware\Storefront\Framework\Routing\MaintenanceModeResolver;
@@ -165,6 +167,7 @@ use Shopware\Storefront\Pagelet\Header\HeaderPageletLoader;
 use Shopware\Storefront\Pagelet\Menu\Offcanvas\MenuOffcanvasPageletLoader;
 use Shopware\Storefront\Pagelet\Newsletter\Account\NewsletterAccountPageletLoader;
 use Shopware\Storefront\Pagelet\Wishlist\GuestWishlistPageletLoader;
+use Shopware\Storefront\Resources\views\components\Sw\Grid\Container;
 use Shopware\Storefront\Storybook\StorybookService;
 use Shopware\Storefront\Theme\DatabaseSalesChannelThemeLoader;
 use Shopware\Storefront\Theme\Mail\MailThemeConfigSubscriber;
@@ -389,6 +392,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('twig'),
         ]);
 
+    $services->set(Container::class)
+        ->args([service(UrlEncodingTwigFilter::class)])
+        ->autoconfigure(true);
+
     $services->set(UrlEncodingTwigFilter::class)
         ->tag('twig.extension');
 
@@ -481,6 +488,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LandingPageRoute::class),
             service('event_dispatcher'),
             service(SeoUrlPlaceholderHandlerInterface::class),
+            service(AbstractContentRoute::class),
         ]);
 
     $services->set(MenuOffcanvasPageletLoader::class)
@@ -916,4 +924,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(StorybookRouteScopeAllowList::class)
         ->tag('shopware.route_scope_whitelist');
+
+    $services->set(ContentSystemPreviewToolbarSubscriber::class)
+        ->tag('kernel.event_subscriber');
 };

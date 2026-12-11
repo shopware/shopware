@@ -1,0 +1,22 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Core\Framework\ContentSystem\Api;
+
+use Shopware\Core\Framework\Log\Package;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+final readonly class ContentLayoutBindRequest
+{
+    use TargetsMutation;
+
+    public function __construct(
+        public string $elementId,
+        public string $bindingSpecificationId,
+        public ?string $draftId = null,
+        public ?string $expectedHeadRevisionId = null,
+    ) {
+    }
+}

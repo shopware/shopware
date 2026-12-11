@@ -8,6 +8,7 @@ use Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteInterface as SeoUrlRouteConfigRoute;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
@@ -91,7 +92,7 @@ class StoreApiSeoResolver implements EventSubscriberInterface
 
     private function find(SeoResolverData $data, Struct $struct): void
     {
-        /** @var \WeakMap<Struct, true> $visited */
+        /** @var \WeakMap<Struct|RenderedElement, true> $visited */
         $visited = new \WeakMap();
 
         if ($struct instanceof AggregationResultCollection) {
@@ -121,10 +122,16 @@ class StoreApiSeoResolver implements EventSubscriberInterface
     }
 
     /**
-     * @param \WeakMap<Struct, true> $visited
+     * @param \WeakMap<Struct|RenderedElement, true> $visited
      */
-    private function findStruct(SeoResolverData $data, Struct $struct, \WeakMap $visited): void
+    private function findStruct(SeoResolverData $data, Struct|RenderedElement $struct, \WeakMap $visited): void
     {
+        if ($struct instanceof RenderedElement) {
+            $this->findRenderedElement($data, $struct, $visited);
+
+            return;
+        }
+
         if (isset($visited[$struct])) {
             return;
         }
@@ -145,12 +152,52 @@ class StoreApiSeoResolver implements EventSubscriberInterface
                 $this->findStruct($data, $item, $visited);
             } elseif ($item instanceof Collection || \is_array($item)) {
                 foreach ($item as $collectionItem) {
-                    if ($collectionItem instanceof Struct) {
+                    if ($collectionItem instanceof Struct || $collectionItem instanceof RenderedElement) {
                         $this->findStruct($data, $collectionItem, $visited);
                     }
                 }
-            } elseif ($item instanceof Struct) {
+            } elseif ($item instanceof Struct || $item instanceof RenderedElement) {
                 $this->findStruct($data, $item, $visited);
+            }
+        }
+    }
+
+    /**
+     * {@see RenderedElement} is not a {@see Struct}, so `getVars()` cannot walk it and the walk would stop at a
+     * content response's elements array. This branch hardcodes the element's `properties`/`slots` shape; the
+     * class docblock on the other side states the same coupling, so a shape change on either side finds this.
+     *
+     * @param \WeakMap<Struct|RenderedElement, true> $visited
+     */
+    private function findRenderedElement(SeoResolverData $data, RenderedElement $element, \WeakMap $visited): void
+    {
+        if (isset($visited[$element])) {
+            return;
+        }
+
+        $visited[$element] = true;
+
+        foreach ($element->properties as $value) {
+            if ($value instanceof Struct) {
+                $this->findStruct($data, $value, $visited);
+
+                continue;
+            }
+
+            if (!\is_array($value)) {
+                continue;
+            }
+
+            foreach ($value as $item) {
+                if ($item instanceof Struct) {
+                    $this->findStruct($data, $item, $visited);
+                }
+            }
+        }
+
+        foreach ($element->slots as $children) {
+            foreach ($children as $child) {
+                $this->findRenderedElement($data, $child, $visited);
             }
         }
     }

@@ -1,0 +1,16 @@
+{# ludtwig-ignore-file #}
+{# @sw-package framework #}
+{# @internal #}
+
+{% props
+    page = null
+%}
+
+{% set attributeDefaults = {
+    class: 'sw-content-page',
+    'data-page-id': page.id,
+} %}
+
+<div {{ attributes.defaults(attributeDefaults) }}>
+    <twig:Slot :elements="page.elements" />
+</div>

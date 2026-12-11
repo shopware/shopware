@@ -201,6 +201,14 @@ return [
         preg_quote('REMOVED: Method Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome#rows() was removed', '/'),
         preg_quote('REMOVED: Method Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\OutcomeRow#isInPayload() was removed', '/'),
 
+        // The content system is unreleased (absent from every release tag) and its extension surface,
+        // listed in InternalClassRule::CONTENT_SYSTEM_PUBLIC_SURFACE, carries no @experimental marker yet,
+        // so a removal on it is not auto-skipped the way the MCP and DocumentV2 surfaces are.
+        // Marking the surface @experimental removes the need for these entries.
+        preg_quote('REMOVED: Method Shopware\Core\Framework\ContentSystem\Layout\StoredTree#validate() was removed', '/'),
+        preg_quote('REMOVED: Constant Shopware\Core\Framework\ContentSystem\ContentSystemException::INVALID_VERSION_TOKEN was removed', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\Framework\ContentSystem\ContentSystemException::invalidVersionToken() was removed', '/'),
+
         // Entity defaults and type corrections. Match each member and its exact transition.
         $entityExclusions('Shopware\Core\Content\Cms\CmsPageEntity', [
             ['default', 'NULL', 'false', ['locked']],

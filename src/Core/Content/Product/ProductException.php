@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Product;
 
+use Shopware\Core\Content\Product\Exception\ProductListingPageOutOfRangeException;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
 use Shopware\Core\Content\Product\Exception\ReviewNotActiveExeption;
 use Shopware\Core\Content\Product\Exception\VariantNotFoundException;
@@ -29,6 +30,7 @@ class ProductException extends HttpException
     final public const PRODUCT_REVIEW_NOT_ACTIVE = 'PRODUCT__REVIEW_NOT_ACTIVE';
     final public const PRODUCT_ORIGINAL_ID_NOT_FOUND = 'PRODUCT__ORIGINAL_ID_NOT_FOUND';
     public const MISSING_REQUEST_PARAMETER_CODE = 'PRODUCT__MISSING_REQUEST_PARAMETER_CODE';
+    final public const INVALID_FIELD_VALUE_TYPE = 'PRODUCT__INVALID_FIELD_VALUE_TYPE';
     public const INVALID_STREAM_RESULT_WINDOW = 'PRODUCT__INVALID_STREAM_RESULT_WINDOW';
 
     public static function invalidStreamResultWindow(int $window): self
@@ -63,12 +65,7 @@ class ProductException extends HttpException
 
     public static function pageOutOfRange(int $requestedPage, int $lastPage): self
     {
-        return new self(
-            Response::HTTP_NOT_FOUND,
-            self::LISTING_PAGE_OUT_OF_RANGE,
-            'Requested listing page {{ requestedPage }} is out of range (last page: {{ lastPage }}).',
-            ['requestedPage' => $requestedPage, 'lastPage' => $lastPage]
-        );
+        return new ProductListingPageOutOfRangeException($requestedPage, $lastPage);
     }
 
     public static function invalidPriceDefinition(): self
@@ -177,6 +174,16 @@ class ProductException extends HttpException
             self::MISSING_REQUEST_PARAMETER_CODE,
             'Parameter "{{ parameterName }}" is missing.',
             ['parameterName' => $name]
+        );
+    }
+
+    public static function invalidFieldValueType(string $fieldName, string $expectedType, string $actualType): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::INVALID_FIELD_VALUE_TYPE,
+            'Field {{ fieldName }} expected {{ expectedType }}, got {{ actualType }}',
+            ['fieldName' => $fieldName, 'expectedType' => $expectedType, 'actualType' => $actualType]
         );
     }
 }

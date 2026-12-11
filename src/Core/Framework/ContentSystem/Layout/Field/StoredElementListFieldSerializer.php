@@ -1,0 +1,232 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Core\Framework\ContentSystem\Layout\Field;
+
+use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\AbstractFieldSerializer;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
+
+/**
+ * The content_layout `layout` column's field serializer. Both storage directions delegate to
+ * {@see StoredTreeCodec}, so the wire shape of a stored forest is defined once and this class only adapts it
+ * to the DAL's field contract.
+ *
+ * @internal
+ */
+#[Package('framework')]
+class StoredElementListFieldSerializer extends AbstractFieldSerializer
+{
+    public function __construct(
+        ValidatorInterface $validator,
+        DefinitionInstanceRegistry $definitionRegistry,
+        private readonly StoredTreeCodec $treeCodec,
+        private readonly LayoutAdmission $admission,
+    ) {
+        parent::__construct($validator, $definitionRegistry);
+    }
+
+    /**
+     * The write's first decode, and the admission that follows it. The payload is decoded into the typed tree,
+     * {@see LayoutAdmission::normalize()} admits it, rejecting a repeated element id first, and the result is
+     * re-encoded to the arrays the DAL's constraint pass and {@see encode()} expect.
+     *
+     * A client defect raised in that chain is remapped exactly as {@see encode()} remaps a codec defect: the
+     * DAL collects a {@see WriteConstraintViolationException} thrown from normalize onto the write. Internal
+     * faults, including a registry that cannot load its definitions, propagate without being relabelled as an
+     * invalid request.
+     */
+    public function normalize(Field $field, array $data, WriteParameterBag $parameters): array
+    {
+        $key = $field->getPropertyName();
+        $value = $data[$key] ?? null;
+
+        if ($value instanceof StoredElement) {
+            $value = [$value];
+        }
+
+        if (!\is_array($value) || !\array_is_list($value)) {
+            return $data;
+        }
+
+        try {
+            $tree = $this->tree($value);
+        } catch (ContentSystemException $exception) {
+            if (!ContentSystemException::isClientDefect($exception)) {
+                throw $exception;
+            }
+
+            throw ContentSystemException::layoutWriteRejection($exception, $key, $value, $parameters->getPath());
+        }
+
+        $data[$key] = $this->treeCodec->encode($this->admission->normalize($tree, $key, $value, $parameters->getPath()));
+
+        return $data;
+    }
+
+    /**
+     * The storage encoding for the layout column. A raw payload is decoded into the stored model here rather than
+     * passed through, so what lands in storage is what the codec produces and every later read of the column
+     * decodes it again without complaint. Any other {@see ContentSystemException} propagates unchanged.
+     *
+     * That makes the codec's rules write-time rules, and its failures write-time failures: a numeric wiring key
+     * throws from the {@see StoredElement} constructor and a malformed container throws from decode, neither of
+     * which is an internal fault. Both are remapped to a {@see WriteConstraintViolationException} carrying the
+     * layout field's path, so the caller sees the same structured rejection the constraint pass produces.
+     *
+     * The decoded tree is memoized on the write `Context` ({@see LayoutWriteContext}) under the write's
+     * `WriteContext` and the exact value yielded for the column, so {@see PreWriteValidationEvent} gates the tree
+     * behind the bytes a record stores.
+     */
+    public function encode(
+        Field $field,
+        EntityExistence $existence,
+        KeyValuePair $data,
+        WriteParameterBag $parameters
+    ): \Generator {
+        if (!$field instanceof StorageAware) {
+            throw ContentSystemException::invalidFieldType(StorageAware::class, $field::class);
+        }
+
+        $this->validateIfNeeded($field, $existence, $data, $parameters);
+
+        $value = $data->getValue();
+
+        if ($value === null) {
+            yield $field->getStorageName() => null;
+
+            return;
+        }
+
+        if ($value instanceof StoredElement) {
+            $value = [$value];
+        }
+
+        if (!\is_array($value)) {
+            throw ContentSystemException::invalidFieldValueType($field->getStorageName(), 'array', \gettype($value));
+        }
+
+        try {
+            $tree = $this->tree($value);
+        } catch (ContentSystemException $exception) {
+            if (!ContentSystemException::isClientDefect($exception)) {
+                throw $exception;
+            }
+
+            throw ContentSystemException::layoutWriteRejection($exception, $data->getKey(), $data->getValue(), $parameters->getPath());
+        }
+
+        $encoded = $this->treeCodec->encodeToJson($tree);
+
+        $this->memoize($parameters, $encoded, $tree);
+
+        yield $field->getStorageName() => $encoded;
+    }
+
+    /**
+     * @return list<StoredElement>|null
+     */
+    public function decode(Field $field, mixed $value): ?array
+    {
+        if (!$field instanceof StoredElementListField) {
+            throw ContentSystemException::invalidFieldType(StoredElementListField::class, $field::class);
+        }
+
+        if ($value === null) {
+            return null;
+        }
+
+        if (\is_string($value)) {
+            return $this->treeCodec->decodeJson($value)->roots;
+        }
+
+        if (!\is_array($value)) {
+            throw ContentSystemException::invalidFieldValueType($field->getStorageName(), 'array', \gettype($value));
+        }
+
+        return $this->treeCodec->decode($value)->roots;
+    }
+
+    /**
+     * The write's constraint pass, {@see LayoutAdmission::constraints()}, which admits a draft revision too. The
+     * descriptor covers the whole forest including its own `All()`, so nothing wraps it here; the field's own
+     * `Required` flag decides whether it adds `NotBlank`.
+     *
+     * @return list<Constraint>
+     */
+    public function buildConstraints(Field $field): array
+    {
+        if (!$field instanceof StoredElementListField) {
+            throw ContentSystemException::invalidFieldType(StoredElementListField::class, $field::class);
+        }
+
+        return $this->admission->constraints($field->is(Required::class));
+    }
+
+    protected function getConstraints(Field $field): array
+    {
+        return $this->buildConstraints($field);
+    }
+
+    /**
+     * The composed style constraints derive from a runtime-mutable registry, so they must not be frozen
+     * process-wide as the inherited cache would. Building fresh runs once per content_layout write, and the
+     * All() wrapper still reuses that one built tree across every element in the write.
+     */
+    protected function getCachedConstraints(Field $field): array
+    {
+        return $this->getConstraints($field);
+    }
+
+    /**
+     * The forest to store, from either payload shape the write path carries: elements the caller already built,
+     * which are taken as they are, and raw element arrays, which the codec decodes. A payload mixing the two is
+     * not a shape the write path produces, and decode rejects it rather than guessing per entry.
+     *
+     * @param array<array-key, mixed> $value
+     */
+    private function tree(array $value): StoredTree
+    {
+        $elements = array_filter($value, static fn (mixed $node): bool => $node instanceof StoredElement);
+
+        if (\count($elements) === \count($value)) {
+            return new StoredTree(array_values($elements));
+        }
+
+        return $this->treeCodec->decode($value);
+    }
+
+    /**
+     * Hands the tree to the {@see LayoutWriteContext} of the write `Context`, under the write's own
+     * `WriteContext`. The memo is created on the first layout row any write encodes on that `Context` and is
+     * never replaced, so every write on the `Context` keeps its own entries.
+     */
+    private function memoize(WriteParameterBag $parameters, string $encoded, StoredTree $tree): void
+    {
+        $writeContext = $parameters->getContext();
+        $context = $writeContext->getContext();
+        $memo = $context->getExtension(LayoutWriteContext::EXTENSION_NAME);
+
+        if (!$memo instanceof LayoutWriteContext) {
+            $memo = new LayoutWriteContext();
+            $context->addExtension(LayoutWriteContext::EXTENSION_NAME, $memo);
+        }
+
+        $memo->remember($writeContext, $encoded, $tree);
+    }
+}

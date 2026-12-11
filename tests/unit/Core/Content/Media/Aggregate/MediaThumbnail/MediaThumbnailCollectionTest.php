@@ -35,6 +35,37 @@ class MediaThumbnailCollectionTest extends TestCase
         ], $collection->map(static fn (MediaThumbnailEntity $thumbnail): string => $thumbnail->getUrl()));
     }
 
+    public function testSortsByWidthAscendingAndPreservesKeys(): void
+    {
+        $large = $this->createThumbnailEntity('large', 1600, 900);
+        $small = $this->createThumbnailEntity('small', 200, 200);
+        $medium = $this->createThumbnailEntity('medium', 800, 600);
+        $collection = new MediaThumbnailCollection([$large, $small, $medium]);
+
+        static::assertSame($collection, $collection->sortByWidth());
+        static::assertSame([
+            'small' => $small,
+            'medium' => $medium,
+            'large' => $large,
+        ], $collection->getElements());
+    }
+
+    public function testKeepsInsertionOrderForEqualWidths(): void
+    {
+        $first = $this->createThumbnailEntity('first', 800, 600);
+        $second = $this->createThumbnailEntity('second', 800, 400);
+        $smaller = $this->createThumbnailEntity('smaller', 200, 100);
+        $collection = new MediaThumbnailCollection([$first, $smaller, $second]);
+
+        $collection->sortByWidth();
+
+        static::assertSame([
+            'smaller' => $smaller,
+            'first' => $first,
+            'second' => $second,
+        ], $collection->getElements());
+    }
+
     public function testSortsEmptyAndSingleCollections(): void
     {
         $empty = new MediaThumbnailCollection();

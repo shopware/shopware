@@ -84,12 +84,7 @@ class McpToolCallRecorder
         }
 
         $target = \is_array($handler) ? $handler[0] : explode('::', $handler, 2)[0];
-        $class = \is_object($target) ? $target::class : $target;
-        if (!\is_string($class)) {
-            return self::ORIGIN_PLUGIN;
-        }
-
-        $class = ltrim($class, '\\');
+        $class = ltrim(\is_object($target) ? $target::class : $target, '\\');
         foreach (self::CORE_NAMESPACES as $namespace) {
             if (str_starts_with($class, $namespace)) {
                 return self::ORIGIN_CORE;

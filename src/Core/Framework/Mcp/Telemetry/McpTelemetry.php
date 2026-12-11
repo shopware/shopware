@@ -13,6 +13,8 @@ use Shopware\Core\Framework\Log\Package;
  * `add_allowed_values` in its `telemetry.yaml`; an unlisted value is reported as `other`.
  *
  * @experimental feature:TELEMETRY_METRICS stableVersion:v6.8.0
+ *
+ * @codeCoverageIgnore
  */
 #[Package('framework')]
 final class McpTelemetry

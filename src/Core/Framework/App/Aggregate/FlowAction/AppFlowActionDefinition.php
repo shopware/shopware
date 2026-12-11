@@ -23,6 +23,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('framework')]
@@ -43,6 +44,11 @@ class AppFlowActionDefinition extends EntityDefinition
     public function getEntityClass(): string
     {
         return AppFlowActionEntity::class;
+    }
+
+    public function getDefaults(): array
+    {
+        return ['delayable' => false];
     }
 
     public function since(): ?string
@@ -69,8 +75,8 @@ class AppFlowActionDefinition extends EntityDefinition
             new BlobField('icon', 'iconRaw'),
             (new StringField('icon', 'icon'))->addFlags(new WriteProtected(), new Runtime())->setDescription('Icon to identify app flow action.'),
             new StringField('sw_icon', 'swIcon'),
-            (new StringField('url', 'url'))->addFlags(new Required())->setDescription('An URL to app flow action.'),
-            new BoolField('delayable', 'delayable'),
+            (new StringField('url', 'url', 500))->addFlags(new Required())->setDescription('An URL to app flow action.'),
+            (new BoolField('delayable', 'delayable'))->addFlags(...(Feature::isActive('v6.8.0.0') ? [new Required()] : [])),
             new TranslatedField('label'),
             new TranslatedField('description'),
             new TranslatedField('headline'),

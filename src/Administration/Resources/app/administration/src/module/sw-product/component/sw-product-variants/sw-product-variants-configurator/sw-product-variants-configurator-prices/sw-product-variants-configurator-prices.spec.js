@@ -38,7 +38,7 @@ async function createWrapper(props = {}) {
                         template:
                             '<div class="sw-data-grid-stub"><span v-for="column in columns" class="sw-data-grid-stub__column">{{ column.label }}</span></div>',
                     },
-                    'sw-loader': true,
+                    'mt-loader': true,
                 },
             },
             props: {

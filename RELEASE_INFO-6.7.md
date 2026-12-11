@@ -882,6 +882,13 @@ To change how the state is fetched, for example to send credentials, override th
 
 The option is experimental and becomes stable with 6.8.0.
 
+### Main product detail pages can show the URL of the displayed variant
+
+The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of displayed variant") is disabled by default.
+When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
+Query string and hash are kept, and the response itself does not change.
+The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
+
 # 6.7.17.0
 
 ## Critical Fixes

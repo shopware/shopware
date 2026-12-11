@@ -85,6 +85,7 @@ class AppException extends HttpException
     final public const APP_URL_INVALID = 'FRAMEWORK__APP_URL_INVALID';
     final public const APP_URL_FAILED_VERIFICATION = 'FRAMEWORK__APP_URL_FAILED_VERIFICATION';
     final public const APP_URL_VERIFICATION_UNAVAILABLE = 'FRAMEWORK__APP_URL_VERIFICATION_UNAVAILABLE';
+    final public const APP_URL_VERIFICATION_TOKEN_UNKNOWN = 'FRAMEWORK__APP_URL_VERIFICATION_TOKEN_UNKNOWN';
     final public const MANIFEST_NOT_FOUND = 'FRAMEWORK__APP_MANIFEST_NOT_FOUND';
     final public const APP_REQUIREMENTS_NOT_MET = 'FRAMEWORK__APP_REQUIREMENTS_NOT_MET';
     final public const RE_REGISTRATION_FAILED = 'FRAMEWORK__APP_RE_REGISTRATION_FAILED';
@@ -762,6 +763,15 @@ class AppException extends HttpException
             'Failed to re-register {{ count }} app(s): {{ apps }}. After resolving the issue, '
             . 'run the shop ID change strategy "reinstall-apps" again.',
             ['count' => (string) \count($failedAppNames), 'apps' => implode(', ', $failedAppNames)]
+        );
+    }
+
+    public static function appUrlVerificationTokenUnknown(): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::APP_URL_VERIFICATION_TOKEN_UNKNOWN,
+            'The APP_URL verification token is unknown to this installation.'
         );
     }
 }

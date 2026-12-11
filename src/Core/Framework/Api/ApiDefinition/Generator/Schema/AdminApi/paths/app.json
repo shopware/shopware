@@ -273,11 +273,35 @@
           "204": {
             "description": "An empty response signalling successful verification."
           },
-          "400": {
-            "description": "Malformed request."
+          "404": {
+            "description": "The run ID or the token is missing or empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/failure"
+                }
+              }
+            }
           },
           "409": {
-            "description": "The token could not be verified, for example because APP_URL leads to another installation."
+            "description": "The token could not be verified, for example because APP_URL leads to another installation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/failure"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed verification attempts from the caller's IP address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/failure"
+                }
+              }
+            }
           }
         }
       }

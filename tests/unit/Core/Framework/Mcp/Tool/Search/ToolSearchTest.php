@@ -301,6 +301,15 @@ class ToolSearchTest extends TestCase
         static::assertSame('shipping_method', $delete[0]->entity);
     }
 
+    public function testRecognisesAnEntityWhoseFirstWordIsPlural(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'delete sales channels', 10, self::entities());
+
+        $delete = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'shopware-entity-delete'));
+        static::assertCount(1, $delete);
+        static::assertSame('sales_channel', $delete[0]->entity);
+    }
+
     public function testEntityAloneDoesNotRankTheEntityTools(): void
     {
         $search = new ToolSearch();
@@ -431,7 +440,7 @@ class ToolSearchTest extends TestCase
     private static function entities(?\Closure $isAllowed = null): ToolSearchEntities
     {
         return new ToolSearchEntities(
-            static fn (string $entity): bool => \in_array($entity, ['customer', 'order', 'product', 'shipping_method', 'tax'], true),
+            static fn (string $entity): bool => \in_array($entity, ['customer', 'order', 'product', 'sales_channel', 'shipping_method', 'tax'], true),
             [
                 'shopware-entity-aggregate' => ['read'],
                 'shopware-entity-delete' => ['delete'],

@@ -127,6 +127,18 @@ class ApiAuthenticationListenerTest extends TestCase
         $this->createListener()->validateRequest($this->createEvent($request, HttpKernelInterface::SUB_REQUEST));
     }
 
+    public function testPreAuthenticatedRequestIsNotValidatedAgain(): void
+    {
+        $request = new Request();
+        $request->attributes->set('_route', 'api.info.me');
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [ApiRouteScope::ID]);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_OAUTH_PRE_AUTHENTICATED, true);
+
+        $this->createListener()->validateRequest($this->createEvent($request, HttpKernelInterface::MAIN_REQUEST));
+
+        static::assertFalse($request->attributes->has(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID));
+    }
+
     public function testTokenWithoutResourceIsAcceptedEverywhere(): void
     {
         $request = $this->createRequest('api.info.me', []);

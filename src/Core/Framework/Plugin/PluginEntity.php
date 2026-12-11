@@ -6,6 +6,8 @@ use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Aggregate\PluginTranslation\PluginTranslationCollection;
@@ -25,9 +27,9 @@ class PluginEntity extends Entity
 
     protected ?string $composerName = null;
 
-    protected bool $active;
+    protected bool $active = false;
 
-    protected bool $managedByComposer;
+    protected bool $managedByComposer = false;
 
     protected ?string $path = null;
 
@@ -52,7 +54,7 @@ class PluginEntity extends Entity
 
     protected ?string $icon = null;
 
-    protected string $label;
+    protected ?string $label = null;
 
     protected ?string $description = null;
 
@@ -243,11 +245,14 @@ class PluginEntity extends Entity
         $this->icon = $icon;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getLabel(): string
     {
-        return $this->label;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->label ?? '';
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'label', newType: '?string')]
     public function setLabel(string $label): void
     {
         $this->label = $label;

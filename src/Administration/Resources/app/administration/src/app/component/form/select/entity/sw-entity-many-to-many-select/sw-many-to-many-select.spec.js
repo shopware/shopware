@@ -35,7 +35,6 @@ const createSelect = async (
                     'sw-select-selection-list': await wrapTestComponent('sw-select-selection-list'),
                     'sw-field-error': await wrapTestComponent('sw-field-error'),
                     'sw-label': true,
-                    'sw-loader': await wrapTestComponent('sw-loader'),
                     'sw-select-result-list': await wrapTestComponent('sw-select-result-list'),
                     'sw-popover': await wrapTestComponent('sw-popover'),
                     'sw-popover-deprecated': await wrapTestComponent('sw-popover-deprecated', { sync: true }),
@@ -45,7 +44,6 @@ const createSelect = async (
                     'sw-help-text': true,
                     'sw-inheritance-switch': true,
                     'mt-loader': true,
-                    'sw-loader-deprecated': true,
                 },
                 provide: {
                     repositoryFactory: {
@@ -172,7 +170,7 @@ describe('components/sw-entity-many-to-many-select', () => {
             const results = new DOMWrapper(document.body).findAll('.sw-select-result-list__item-list li');
             expect(results).toHaveLength(1);
             expect(results.at(0).find('.sw-select-result__result-item-text').text()).toBe('newer entry');
-            expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(false);
+            expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
         },
     );
 
@@ -248,7 +246,7 @@ describe('components/sw-entity-many-to-many-select', () => {
             const results = new DOMWrapper(document.body).findAll('.sw-select-result-list__item-list li');
             expect(results).toHaveLength(1);
             expect(results.at(0).find('.sw-select-result__result-item-text').text()).toBe('newer entry');
-            expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(false);
+            expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
         },
     );
 

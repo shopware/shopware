@@ -109,7 +109,7 @@ class OrderStateTool extends McpToolResponse
             // Nested DAL transactions are handled via DBAL savepoints. Note: Redis cache invalidations
             // enqueued during the operation are NOT rolled back on DB rollback.
             $transitionResult = $this->connection->transactional(
-                fn () => $this->applyTransitions($order, $orderAction, $transactionAction, $deliveryAction, $context, false)
+                fn (): array => $this->applyTransitions($order, $orderAction, $transactionAction, $deliveryAction, $context, false)
             );
         }
 

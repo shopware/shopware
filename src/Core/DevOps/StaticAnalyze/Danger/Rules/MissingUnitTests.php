@@ -43,7 +43,7 @@ class MissingUnitTests
     public function __invoke(Context $context): void
     {
         $addedUnitTests = $context->platform->pullRequest->getFiles()
-            ->filter(fn (File $file) => \in_array($file->status, [File::STATUS_ADDED, File::STATUS_MODIFIED, File::STATUS_RENAMED], true))
+            ->filter(fn (File $file): bool => \in_array($file->status, [File::STATUS_ADDED, File::STATUS_MODIFIED, File::STATUS_RENAMED], true))
             ->matches('tests/unit/**/*Test.php');
 
         $addedSrcFiles = $context->platform->pullRequest->getFiles()->filterStatus(File::STATUS_ADDED)->matches('src/**/*.php');

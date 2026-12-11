@@ -14,6 +14,7 @@ use Shopware\Core\Content\ProductExport\Struct\ProductExportResult;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -66,6 +67,9 @@ class ProductExportController extends AbstractController
                 )
             );
 
+            // @deprecated tag:v6.8.0 - Always return HTTP 422 for the structured validation result.
+            $status = Feature::isActive('v6.8.0.0') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK;
+
             return new JsonResponse(
                 [
                     'content' => mb_convert_encoding(
@@ -74,7 +78,8 @@ class ProductExportController extends AbstractController
                         $dataBag->get('encoding')
                     ),
                     'errors' => $errorMessages,
-                ]
+                ],
+                $status
             );
         }
 

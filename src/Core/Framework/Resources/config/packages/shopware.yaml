@@ -219,23 +219,27 @@ shopware:
 
     increment:
         user_activity:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.user_activity.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
         # @deprecated tag:v6.8.0, will be removed
         message_queue:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.message_queue.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
     api:
         max_limit: 500

@@ -68,11 +68,9 @@ class IndexCreator
 
     public function createIndex(AbstractElasticsearchDefinition $definition, string $index, string $alias, Context $context): void
     {
-        // @codeCoverageIgnoreStart - does not execute if there's no index yet
         if ($this->indexExists($index)) {
             $this->client->indices()->delete(['index' => $index]);
         }
-        // @codeCoverageIgnoreEnd
 
         $mapping = $this->mappingProvider->build($definition, $context);
 

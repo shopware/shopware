@@ -104,8 +104,8 @@ class ToolSearch
 
         $maxResults = max(1, $maxResults);
         $queryLower = mb_strtolower($query);
-        $words = $this->queryWords($queryLower);
-        $queryEntities = $entities === null ? [] : $this->recognizeEntities($words, $entities);
+        [$words, $writtenWords] = $this->queryWords($queryLower);
+        $queryEntities = $entities === null ? [] : $this->recognizeEntities($words, $writtenWords, $entities);
         $queryFields = $entities === null ? [] : $this->recognizeFields($words, $queryEntities, $entities);
 
         $results = [];
@@ -344,21 +344,27 @@ class ToolSearch
     }
 
     /**
-     * The longest runs of query words that name an entity, such as "tax rules" for `tax_rule`.
+     * The longest runs of query words that name an entity, such as "tax rules" for `tax_rule`. Only the last word of
+     * an entity name is singular: "sales channels" names `sales_channel`, not `sale_channel`.
      *
-     * @param list<string> $words
+     * @param list<string> $words singular
+     * @param list<string> $writtenWords the same words as written in the query
      *
      * @return array<int, string> word position => entity name
      */
-    private function recognizeEntities(array $words, ToolSearchEntities $known): array
+    private function recognizeEntities(array $words, array $writtenWords, ToolSearchEntities $known): array
     {
         $entities = [];
         $count = \count($words);
 
         for ($start = 0; $start < $count; ++$start) {
             for ($length = min(3, $count - $start); $length > 0; --$length) {
-                $name = implode('_', \array_slice($words, $start, $length));
-                if (!$known->exists($name)) {
+                $name = $this->entityName(
+                    $known,
+                    [...\array_slice($writtenWords, $start, $length - 1), $words[$start + $length - 1]],
+                    \array_slice($words, $start, $length),
+                );
+                if ($name === null) {
                     continue;
                 }
 
@@ -374,6 +380,21 @@ class ToolSearch
         }
 
         return $entities;
+    }
+
+    /**
+     * @param list<string> ...$candidates the words of the name, each list in the order to try
+     */
+    private function entityName(ToolSearchEntities $known, array ...$candidates): ?string
+    {
+        foreach ($candidates as $candidate) {
+            $name = implode('_', $candidate);
+            if ($known->exists($name)) {
+                return $name;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -437,7 +458,7 @@ class ToolSearch
     }
 
     /**
-     * @return list<string>
+     * @return array{list<string>, list<string>} the words, singular, and the same words as written in the query
      */
     private function queryWords(string $queryLower): array
     {
@@ -445,20 +466,30 @@ class ToolSearch
             $queryLower = preg_replace('/\\b' . $phrase . '\\b/u', $replacement, $queryLower) ?? $queryLower;
         }
 
-        // A number, such as "100" of "import 100 products", is an amount or an id, not a word a tool is described by.
-        return array_values(array_filter(
-            $this->words($queryLower),
-            static fn (string $word): bool => !\in_array($word, self::STOP_WORDS, true) && !ctype_digit($word),
-        ));
+        $words = [];
+        $writtenWords = [];
+        foreach ($this->words($queryLower, singular: false) as $writtenWord) {
+            $word = $this->singular($writtenWord);
+            // A number, such as "100" of "import 100 products", is an amount or an id, not a word a tool is described by.
+            if (\in_array($word, self::STOP_WORDS, true) || ctype_digit($word)) {
+                continue;
+            }
+
+            $words[] = $word;
+            $writtenWords[] = $writtenWord;
+        }
+
+        return [$words, $writtenWords];
     }
 
     /**
-     * The words of a text, lowercased and singular. A camelCase name is split into its words with `$splitCamelCase`;
-     * in a description it is a field name, such as `orderCount` of a result, and not a word of the text.
+     * The words of a text, lowercased and, unless `$singular` is false, singular. A camelCase name is split into its
+     * words with `$splitCamelCase`; in a description it is a field name, such as `orderCount` of a result, and not a
+     * word of the text.
      *
      * @return list<string>
      */
-    private function words(string $text, bool $splitCamelCase = false): array
+    private function words(string $text, bool $splitCamelCase = false, bool $singular = true): array
     {
         if ($splitCamelCase) {
             $text = preg_replace('/(?<=\p{Ll}|\d)(?=\p{Lu})/u', ' ', $text) ?? $text;
@@ -466,7 +497,7 @@ class ToolSearch
 
         $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, \PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return array_map($this->singular(...), $words);
+        return $singular ? array_map($this->singular(...), $words) : $words;
     }
 
     private function singular(string $word): string

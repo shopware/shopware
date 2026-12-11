@@ -52,7 +52,7 @@ class SeoUrlPlaceholderHandler implements SeoUrlPlaceholderHandlerInterface
 
     public function replace(string $content, string $host, SalesChannelContext $context): string
     {
-        return Profiler::trace('seo-url-replacer', function () use ($content, $host, $context) {
+        return Profiler::trace('seo-url-replacer', function () use ($content, $host, $context): string {
             // Cheap literal pre-check before running the regex engine over the whole response body.
             // The placeholder is a fixed marker with no regex meta-characters, so its literal presence
             // is a necessary condition for any match. Avoids two full-body regex passes on responses

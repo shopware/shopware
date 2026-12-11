@@ -30,7 +30,7 @@ class MediaUrlPlaceholderHandler implements MediaUrlPlaceholderHandlerInterface
 
     public function replace(string $content): string
     {
-        return Profiler::trace('media-url-replacer', function () use ($content) {
+        return Profiler::trace('media-url-replacer', function () use ($content): string {
             $matches = [];
 
             if (preg_match_all('/' . self::DOMAIN_PLACEHOLDER . preg_quote(self::PREFIX, '/') . '[^#]*#/', $content, $matches)) {

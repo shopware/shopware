@@ -32,9 +32,7 @@ class ImageTypeDetector implements TypeDetectorInterface
             return $previouslyDetectedType;
         }
 
-        if ($previouslyDetectedType === null) {
-            $previouslyDetectedType = new ImageType();
-        }
+        $previouslyDetectedType ??= new ImageType();
 
         $previouslyDetectedType->addFlags(self::SUPPORTED_FILE_EXTENSIONS[$fileExtension]);
         $this->addAnimatedFlag($mediaFile, $previouslyDetectedType);

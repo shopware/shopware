@@ -53,7 +53,7 @@ final class SalesChannelFileRequestPathResolver
             }
         }
 
-        $fileName = (string) end($segments);
+        $fileName = end($segments);
         if (pathinfo($fileName, \PATHINFO_EXTENSION) === '' || pathinfo($fileName, \PATHINFO_FILENAME) === '') {
             throw SalesChannelException::invalidSalesChannelFilePath($path);
         }

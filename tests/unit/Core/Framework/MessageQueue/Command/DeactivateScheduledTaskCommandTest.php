@@ -169,6 +169,6 @@ class DeactivateScheduledTaskCommandTest extends TestCase
 
     private function getCompressedCommandDisplay(): string
     {
-        return (string) str_replace(["\n\r", "\n", "\r", ' '], '', $this->commandTester->getDisplay(true));
+        return str_replace(["\n\r", "\n", "\r", ' '], '', $this->commandTester->getDisplay(true));
     }
 }

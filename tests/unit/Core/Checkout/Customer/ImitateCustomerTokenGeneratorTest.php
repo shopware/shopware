@@ -161,7 +161,7 @@ class ImitateCustomerTokenGeneratorTest extends TestCase
 
     private function encrypt(string $token): string
     {
-        $iv = openssl_random_pseudo_bytes((int) openssl_cipher_iv_length(ImitateCustomerTokenGenerator::OPENSSL_CIPHER_ALGORITHM));
+        $iv = openssl_random_pseudo_bytes(openssl_cipher_iv_length(ImitateCustomerTokenGenerator::OPENSSL_CIPHER_ALGORITHM));
         $encrypted = openssl_encrypt($token, ImitateCustomerTokenGenerator::OPENSSL_CIPHER_ALGORITHM, self::APP_SECRET, 0, $iv);
 
         if ($encrypted === false) {

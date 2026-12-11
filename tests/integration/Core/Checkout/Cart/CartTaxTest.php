@@ -664,7 +664,7 @@ class CartTaxTest extends TestCase
             [],
             [],
             ['CONTENT_TYPE' => 'application/json'],
-            (string) json_encode([
+            json_encode([
                 'items' => [
                     [
                         'id' => $this->ids->get('p1'),

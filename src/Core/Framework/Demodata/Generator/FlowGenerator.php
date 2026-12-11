@@ -184,7 +184,7 @@ class FlowGenerator implements DemodataGeneratorInterface
 
             $sequences = json_decode(json_encode($sequences->jsonSerialize(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
 
-            $sequences = array_map(static fn (array $sequence) => array_filter($sequence), $sequences);
+            $sequences = array_map(static fn (array $sequence): array => array_filter($sequence), $sequences);
 
             $flow['sequences'] = $sequences;
             $payload[] = $flow;

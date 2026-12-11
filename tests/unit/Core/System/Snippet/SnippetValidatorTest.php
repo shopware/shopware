@@ -92,7 +92,7 @@ class SnippetValidatorTest extends TestCase
             ->willReturnCallback(static fn (string $path): bool => $path === $configPath);
 
         $snippetFileHandler->method('openJsonFile')
-            ->willReturnCallback(static fn (string $path) => match ($path) {
+            ->willReturnCallback(static fn (string $path): array => match ($path) {
                 $configPath => [
                     'emptyTranslations' => [
                         'storefront' => [
@@ -142,7 +142,7 @@ class SnippetValidatorTest extends TestCase
             ->willReturnCallback(static fn (string $path): bool => $path === $configPath);
 
         $snippetFileHandler->method('openJsonFile')
-            ->willReturnCallback(static fn (string $path) => match ($path) {
+            ->willReturnCallback(static fn (string $path): array => match ($path) {
                 $configPath => ['emptyTranslations' => ['administration' => ['help.videoUrl' => 'The video exists in German only']]],
                 $adminGermanPath, $storefrontGermanPath => ['help' => ['videoUrl' => 'https://example.com/video']],
                 default => ['help' => ['videoUrl' => '']],
@@ -171,7 +171,7 @@ class SnippetValidatorTest extends TestCase
             ->willReturn([$storefrontGermanPath, $storefrontEnglishPath]);
 
         $snippetFileHandler->method('openJsonFile')
-            ->willReturnCallback(static fn (string $path) => match ($path) {
+            ->willReturnCallback(static fn (string $path): array => match ($path) {
                 $adminGermanPath => ['shared' => 'Admin', 'adminOnly' => 'Nur Admin'],
                 $adminEnglishPath => ['shared' => 'Admin'],
                 $storefrontGermanPath => ['shared' => 'Storefront'],
@@ -204,7 +204,7 @@ class SnippetValidatorTest extends TestCase
         $snippetFileHandler->method('exists')
             ->willReturnCallback(static fn (string $path): bool => $path === $configPath);
         $snippetFileHandler->method('openJsonFile')
-            ->willReturnCallback(static fn (string $path) => match ($path) {
+            ->willReturnCallback(static fn (string $path): array => match ($path) {
                 $configPath => ['emptyTranslations' => ['administration' => ['sample.allowedEmpty' => 'Intentionally empty']]],
                 $germanPath => ['sample' => ['allowedEmpty' => '', 'missingInGerman' => '']],
                 default => ['sample' => ['allowedEmpty' => 'Allowed', 'missingInGerman' => 'Only English']],
@@ -278,7 +278,7 @@ class SnippetValidatorTest extends TestCase
         ];
 
         $snippetFileHandler->method('openJsonFile')
-            ->willReturnCallback(static fn () => $actualSnippets);
+            ->willReturnCallback(static fn (): array => $actualSnippets);
 
         $snippetValidator = new SnippetValidator(new SnippetFileCollection(), $snippetFileHandler, '');
         $invalidData = $snippetValidator->getValidation();

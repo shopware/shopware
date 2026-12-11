@@ -58,7 +58,7 @@ class ProductGeneratorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tagIds = array_map(static fn () => Uuid::randomHex(), range(1, 9));
+        $this->tagIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 9));
         $this->ruleIds = [Uuid::randomHex()];
         $this->manufacturerIds = [Uuid::randomHex()];
         $this->salesChannelIds = [Uuid::randomHex(), Uuid::randomHex()];
@@ -336,7 +336,7 @@ class ProductGeneratorTest extends TestCase
 
     public function testAssignsFourToTenDistinctPropertyOptions(): void
     {
-        $optionIds = array_map(static fn () => Uuid::randomHex(), range(1, 20));
+        $optionIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 20));
 
         $products = $this->generateProducts(41, optionIds: $optionIds);
 
@@ -453,7 +453,7 @@ class ProductGeneratorTest extends TestCase
         $productRepository = new StaticEntityRepository([]);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('getRepository')->willReturnCallback(static fn (string $entity) => match ($entity) {
+        $registry->method('getRepository')->willReturnCallback(static fn (string $entity): \Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository => match ($entity) {
             'tax' => $taxRepository,
             'media' => $mediaRepository,
             default => $productRepository,

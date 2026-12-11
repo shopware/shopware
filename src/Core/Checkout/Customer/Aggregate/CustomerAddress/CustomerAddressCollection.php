@@ -23,7 +23,7 @@ class CustomerAddressCollection extends EntityCollection
      */
     public function getCustomerIds(): array
     {
-        return $this->fmap(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCustomerId());
+        return $this->fmap(static fn (CustomerAddressEntity $customerAddress): string => $customerAddress->getCustomerId());
     }
 
     public function filterByCustomerId(string $id): self
@@ -36,7 +36,7 @@ class CustomerAddressCollection extends EntityCollection
      */
     public function getCountryIds(): array
     {
-        return $this->fmap(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCountryId());
+        return $this->fmap(static fn (CustomerAddressEntity $customerAddress): string => $customerAddress->getCountryId());
     }
 
     public function filterByCountryId(string $id): self
@@ -49,7 +49,7 @@ class CustomerAddressCollection extends EntityCollection
      */
     public function getCountryStateIds(): array
     {
-        return $this->fmap(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCountryStateId());
+        return $this->fmap(static fn (CustomerAddressEntity $customerAddress): ?string => $customerAddress->getCountryStateId());
     }
 
     public function filterByCountryStateId(string $id): self
@@ -60,14 +60,14 @@ class CustomerAddressCollection extends EntityCollection
     public function getCountries(): CountryCollection
     {
         return new CountryCollection(
-            $this->fmap(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCountry())
+            $this->fmap(static fn (CustomerAddressEntity $customerAddress): ?\Shopware\Core\System\Country\CountryEntity => $customerAddress->getCountry())
         );
     }
 
     public function getCountryStates(): CountryStateCollection
     {
         return new CountryStateCollection(
-            $this->fmap(static fn (CustomerAddressEntity $customerAddress) => $customerAddress->getCountryState())
+            $this->fmap(static fn (CustomerAddressEntity $customerAddress): ?\Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity => $customerAddress->getCountryState())
         );
     }
 

@@ -78,7 +78,7 @@ class SyncService implements SyncServiceInterface
             $writes->addEvent(...$deletes->getEvents()->getElements());
         }
 
-        $context->scope(Context::SYSTEM_SCOPE, fn () => $this->eventDispatcher->dispatch($writes), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($writes), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
 
         $ids = $this->getWrittenEntities($result->getWritten());
 

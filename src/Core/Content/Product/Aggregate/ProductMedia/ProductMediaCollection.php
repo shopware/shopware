@@ -20,7 +20,7 @@ class ProductMediaCollection extends EntityCollection
      */
     public function getProductIds(): array
     {
-        return $this->fmap(static fn (ProductMediaEntity $productMedia) => $productMedia->getProductId());
+        return $this->fmap(static fn (ProductMediaEntity $productMedia): string => $productMedia->getProductId());
     }
 
     public function filterByProductId(string $id): self
@@ -33,7 +33,7 @@ class ProductMediaCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (ProductMediaEntity $productMedia) => $productMedia->getMediaId());
+        return $this->fmap(static fn (ProductMediaEntity $productMedia): string => $productMedia->getMediaId());
     }
 
     public function filterByMediaId(string $id): self
@@ -44,7 +44,7 @@ class ProductMediaCollection extends EntityCollection
     public function getMedia(): MediaCollection
     {
         return new MediaCollection(
-            $this->fmap(static fn (ProductMediaEntity $productMedia) => $productMedia->getMedia())
+            $this->fmap(static fn (ProductMediaEntity $productMedia): ?\Shopware\Core\Content\Media\MediaEntity => $productMedia->getMedia())
         );
     }
 

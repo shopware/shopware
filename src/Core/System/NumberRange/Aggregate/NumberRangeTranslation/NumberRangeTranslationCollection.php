@@ -18,7 +18,7 @@ class NumberRangeTranslationCollection extends EntityCollection
      */
     public function getNumberRangeIds(): array
     {
-        return $this->fmap(static fn (NumberRangeTranslationEntity $numberRangeTranslation) => $numberRangeTranslation->getNumberRangeId());
+        return $this->fmap(static fn (NumberRangeTranslationEntity $numberRangeTranslation): string => $numberRangeTranslation->getNumberRangeId());
     }
 
     public function filterByNumberRangeId(string $id): self
@@ -31,7 +31,7 @@ class NumberRangeTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (NumberRangeTranslationEntity $numberRangeTranslation) => $numberRangeTranslation->getLanguageId());
+        return $this->fmap(static fn (NumberRangeTranslationEntity $numberRangeTranslation): string => $numberRangeTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

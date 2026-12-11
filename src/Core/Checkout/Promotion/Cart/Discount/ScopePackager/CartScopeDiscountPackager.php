@@ -36,7 +36,7 @@ class CartScopeDiscountPackager extends DiscountPackager
 
         $priceDefinition = $discount->getPriceDefinition();
         if ($priceDefinition instanceof FilterableInterface && $priceDefinition->getFilter()) {
-            $allItems = $allItems->filter(static fn (LineItem $lineItem) => $priceDefinition->getFilter()->match(new LineItemScope($lineItem, $context)));
+            $allItems = $allItems->filter(static fn (LineItem $lineItem): bool => $priceDefinition->getFilter()->match(new LineItemScope($lineItem, $context)));
         }
 
         $discountPackage = $this->getDiscountPackage($allItems, $discount->isProductRestricted());

@@ -301,7 +301,7 @@ class CookieProviderTest extends TestCase
         $legacyCookieProvider = new LegacyCookieProviderForTesting(['name' => 'test-session-name-']);
         $legacyCookieProvider->setTestCookieGroups([$invalidGroup]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
         $this->setEnvVars(['TESTS_RUNNING' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->never())->method('deprecation');
@@ -328,7 +328,7 @@ class CookieProviderTest extends TestCase
         /** @phpstan-ignore argument.type (Intentionally test not allowed values on purpose) */
         $legacyCookieProvider->setTestCookieGroups([$invalidGroup]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
         (new CookieProvider(
             new EventDispatcher(),
             $translator,
@@ -354,7 +354,7 @@ class CookieProviderTest extends TestCase
             ],
         ]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
         $this->setEnvVars(['TESTS_RUNNING' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->never())->method('deprecation');
@@ -386,7 +386,7 @@ class CookieProviderTest extends TestCase
             ],
         ]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): \Shopware\Core\Content\Cookie\CookieException => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
         (new CookieProvider(
             new EventDispatcher(),
             $translator,

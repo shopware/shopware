@@ -199,6 +199,6 @@ class PaymentHandlerRegistryTest extends TestCase
 
         $this->registeredHandlers[Uuid::fromHexToBytes($this->ids->get($handler))] = $class;
 
-        return new ServiceLocator([$class::class => static fn () => $class]);
+        return new ServiceLocator([$class::class => static fn (): object => $class]);
     }
 }

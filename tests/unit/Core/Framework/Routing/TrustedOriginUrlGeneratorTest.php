@@ -173,6 +173,6 @@ class TrustedOriginUrlGeneratorTest extends TestCase
         $routes->add('api.oauth.sso.code', new Route('/api/oauth/sso/code'));
         $routes->add('administration.index', new Route('/admin'));
 
-        return new Router(new ClosureLoader(), static fn () => $routes, [], $context);
+        return new Router(new ClosureLoader(), static fn (): \Symfony\Component\Routing\RouteCollection => $routes, [], $context);
     }
 }

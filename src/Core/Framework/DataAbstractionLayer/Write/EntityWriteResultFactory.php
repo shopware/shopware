@@ -90,7 +90,7 @@ class EntityWriteResultFactory
                 continue;
             }
 
-            $ids = array_map(static fn (EntityWriteResult $result) => $result->getPrimaryKey(), $result);
+            $ids = array_map(static fn (EntityWriteResult $result): array|string => $result->getPrimaryKey(), $result);
 
             if ($ids === []) {
                 continue;

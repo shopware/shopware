@@ -681,7 +681,7 @@ class RobotsPageLoaderTest extends TestCase
         static::assertCount(2, $globalBlocks);
 
         // Sort by user agent for consistent testing
-        usort($globalBlocks, static fn ($a, $b) => strcmp($a->userAgent, $b->userAgent));
+        usort($globalBlocks, static fn ($a, $b): int => strcmp($a->userAgent, $b->userAgent));
 
         $bingbotBlock = $globalBlocks[0];
         $googlebotBlock = $globalBlocks[1];

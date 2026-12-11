@@ -16,7 +16,7 @@ class ThemeTranslationCollection extends EntityCollection
      */
     public function getThemeIds(): array
     {
-        return $this->fmap(static fn (ThemeTranslationEntity $themeTranslation) => $themeTranslation->getThemeId());
+        return $this->fmap(static fn (ThemeTranslationEntity $themeTranslation): ?string => $themeTranslation->getThemeId());
     }
 
     public function filterByThemeId(string $id): self
@@ -29,7 +29,7 @@ class ThemeTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (ThemeTranslationEntity $themeTranslation) => $themeTranslation->getLanguageId());
+        return $this->fmap(static fn (ThemeTranslationEntity $themeTranslation): string => $themeTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

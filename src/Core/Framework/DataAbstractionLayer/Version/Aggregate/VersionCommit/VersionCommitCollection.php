@@ -18,7 +18,7 @@ class VersionCommitCollection extends EntityCollection
      */
     public function getUserIds(): array
     {
-        return $this->fmap(static fn (VersionCommitEntity $versionChange) => $versionChange->getUserId());
+        return $this->fmap(static fn (VersionCommitEntity $versionChange): ?string => $versionChange->getUserId());
     }
 
     public function filterByUserId(string $id): self

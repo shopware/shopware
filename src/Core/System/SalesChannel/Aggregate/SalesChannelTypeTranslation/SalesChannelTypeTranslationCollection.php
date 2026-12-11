@@ -18,7 +18,7 @@ class SalesChannelTypeTranslationCollection extends EntityCollection
      */
     public function getSalesChannelTypeIds(): array
     {
-        return $this->fmap(static fn (SalesChannelTypeTranslationEntity $salesChannelTypeTranslation) => $salesChannelTypeTranslation->getSalesChannelTypeId());
+        return $this->fmap(static fn (SalesChannelTypeTranslationEntity $salesChannelTypeTranslation): string => $salesChannelTypeTranslation->getSalesChannelTypeId());
     }
 
     public function filterBySalesChannelId(string $id): self
@@ -31,7 +31,7 @@ class SalesChannelTypeTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (SalesChannelTypeTranslationEntity $salesChannelTranslation) => $salesChannelTranslation->getLanguageId());
+        return $this->fmap(static fn (SalesChannelTypeTranslationEntity $salesChannelTranslation): string => $salesChannelTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

@@ -28,7 +28,7 @@ class OrderTransactionCollection extends EntityCollection
      */
     public function getOrderIds(): array
     {
-        return $this->fmap(static fn (OrderTransactionEntity $orderTransaction) => $orderTransaction->getOrderId());
+        return $this->fmap(static fn (OrderTransactionEntity $orderTransaction): string => $orderTransaction->getOrderId());
     }
 
     public function filterByOrderId(string $id): self
@@ -41,7 +41,7 @@ class OrderTransactionCollection extends EntityCollection
      */
     public function getPaymentMethodIds(): array
     {
-        return $this->fmap(static fn (OrderTransactionEntity $orderTransaction) => $orderTransaction->getPaymentMethodId());
+        return $this->fmap(static fn (OrderTransactionEntity $orderTransaction): string => $orderTransaction->getPaymentMethodId());
     }
 
     public function filterByPaymentMethodId(string $id): self

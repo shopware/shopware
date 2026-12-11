@@ -67,7 +67,7 @@ class PermissionCollection extends StoreCollection
 
     private function getPermissionsForCategory(string $category): PermissionCollection
     {
-        return $this->filter(static fn (PermissionStruct $element) => PermissionCategorization::isInCategory($element->getEntity(), $category));
+        return $this->filter(static fn (PermissionStruct $element): bool => PermissionCategorization::isInCategory($element->getEntity(), $category));
     }
 
     /**

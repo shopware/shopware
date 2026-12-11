@@ -633,7 +633,7 @@ class RecalculationServiceTest extends TestCase
         static::assertNotNull($cartDelivery);
         static::assertSame(
             $expectedDeliveryPositions,
-            array_values($cartDelivery->getPositions()->map(static fn (DeliveryPosition $position) => $position->getIdentifier()))
+            array_values($cartDelivery->getPositions()->map(static fn (DeliveryPosition $position): string => $position->getIdentifier()))
         );
     }
 

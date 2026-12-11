@@ -18,7 +18,7 @@ class OrderCustomerCollection extends EntityCollection
      */
     public function getCustomerIds(): array
     {
-        return $this->fmap(static fn (OrderCustomerEntity $orderCustomer) => $orderCustomer->getCustomerId());
+        return $this->fmap(static fn (OrderCustomerEntity $orderCustomer): ?string => $orderCustomer->getCustomerId());
     }
 
     public function filterByCustomerId(string $id): self
@@ -29,7 +29,7 @@ class OrderCustomerCollection extends EntityCollection
     public function getCustomers(): CustomerCollection
     {
         return new CustomerCollection(
-            $this->fmap(static fn (OrderCustomerEntity $orderCustomer) => $orderCustomer->getCustomer())
+            $this->fmap(static fn (OrderCustomerEntity $orderCustomer): ?\Shopware\Core\Checkout\Customer\CustomerEntity => $orderCustomer->getCustomer())
         );
     }
 

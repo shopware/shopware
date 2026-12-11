@@ -18,7 +18,7 @@ class CustomerGroupTranslationCollection extends EntityCollection
      */
     public function getCustomerGroupIds(): array
     {
-        return $this->fmap(static fn (CustomerGroupTranslationEntity $customerGroupTranslation) => $customerGroupTranslation->getCustomerGroupId());
+        return $this->fmap(static fn (CustomerGroupTranslationEntity $customerGroupTranslation): string => $customerGroupTranslation->getCustomerGroupId());
     }
 
     public function filterByCustomerGroupId(string $id): self
@@ -31,7 +31,7 @@ class CustomerGroupTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (CustomerGroupTranslationEntity $customerGroupTranslation) => $customerGroupTranslation->getLanguageId());
+        return $this->fmap(static fn (CustomerGroupTranslationEntity $customerGroupTranslation): string => $customerGroupTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

@@ -142,7 +142,7 @@ class AllServiceInstaller
      */
     private function getNewServices(array $installedServices, array $registryServices): array
     {
-        $names = array_map(static fn (Service $service) => $service->name, $installedServices);
+        $names = array_map(static fn (Service $service): string => $service->name, $installedServices);
 
         return array_filter(
             $registryServices,

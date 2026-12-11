@@ -18,7 +18,7 @@ class ShippingMethodPriceCollection extends EntityCollection
      */
     public function getShippingMethodIds(): array
     {
-        return $this->fmap(static fn (ShippingMethodPriceEntity $shippingMethodPrice) => $shippingMethodPrice->getShippingMethodId());
+        return $this->fmap(static fn (ShippingMethodPriceEntity $shippingMethodPrice): string => $shippingMethodPrice->getShippingMethodId());
     }
 
     public function filterByShippingMethodId(string $id): self

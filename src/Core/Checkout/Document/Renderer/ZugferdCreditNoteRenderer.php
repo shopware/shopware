@@ -89,7 +89,7 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
             return $result;
         }
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;

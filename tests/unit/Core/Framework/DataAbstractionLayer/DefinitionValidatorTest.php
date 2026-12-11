@@ -431,7 +431,7 @@ class DefinitionValidatorTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getDefinitions')->willReturn([]);
         $registry->method('getByEntityName')->willReturnCallback(
-            fn (string $name) => match ($name) {
+            fn (string $name): object => match ($name) {
                 'child' => $owningDefinition,
                 default => throw new DefinitionNotFoundException($name),
             }

@@ -18,7 +18,7 @@ class MailTemplateTranslationCollection extends EntityCollection
      */
     public function getMailTemplateIds(): array
     {
-        return $this->fmap(static fn (MailTemplateTranslationEntity $mailTemplateTranslation) => $mailTemplateTranslation->getMailTemplateId());
+        return $this->fmap(static fn (MailTemplateTranslationEntity $mailTemplateTranslation): string => $mailTemplateTranslation->getMailTemplateId());
     }
 
     public function filterByMailTemplateId(string $id): self
@@ -31,7 +31,7 @@ class MailTemplateTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (MailTemplateTranslationEntity $mailTemplateTranslation) => $mailTemplateTranslation->getLanguageId());
+        return $this->fmap(static fn (MailTemplateTranslationEntity $mailTemplateTranslation): string => $mailTemplateTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

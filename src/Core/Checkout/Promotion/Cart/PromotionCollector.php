@@ -147,7 +147,7 @@ class PromotionCollector implements CartDataCollectorInterface
 
             $currentOrderId = $original->getExtensionOfType(OrderConverter::ORIGINAL_ID, IdStruct::class)?->getId();
 
-            $foundCodes = $discountLineItems->fmap(static fn (LineItem $item) => $item->getReferencedId());
+            $foundCodes = $discountLineItems->fmap(static fn (LineItem $item): ?string => $item->getReferencedId());
 
             // maps the id of an already applied promotion to the code that added it, so additional
             // codes referencing the same promotion can be rejected (a promotion applies once per cart)

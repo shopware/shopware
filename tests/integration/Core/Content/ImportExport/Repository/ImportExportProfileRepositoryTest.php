@@ -127,7 +127,7 @@ class ImportExportProfileRepositoryTest extends TestCase
 
         static::assertInstanceOf(ImportExportProfileEntity::class, $entity);
         static::assertNull($entity->getVars()['label']);
-        static::assertSame('', Feature::silent('v6.8.0.0', static fn () => $entity->getLabel()));
+        static::assertSame('', Feature::silent('v6.8.0.0', static fn (): string => $entity->getLabel()));
     }
 
     #[DataProvider('provideNonNullableFields')]
@@ -138,7 +138,7 @@ class ImportExportProfileRepositoryTest extends TestCase
         $profile[$field] = null;
 
         if (Feature::isActive('v6.8.0.0')) {
-            WriteViolations::assertRejected([$constraintCode], fn () => $this->repository->create([$profile], $this->context));
+            WriteViolations::assertRejected([$constraintCode], fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->repository->create([$profile], $this->context));
 
             return;
         }

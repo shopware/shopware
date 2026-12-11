@@ -57,7 +57,7 @@ class CookieProvider
 
         if ($this->legacyCookieProvider !== null && (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0'))) {
             // @deprecated tag:v6.9.0 - Remove the legacy provider conversion.
-            $legacyCookieGroups = Feature::silent('v6.9.0.0', fn () => $this->legacyCookieProvider->getCookieGroups());
+            $legacyCookieGroups = Feature::silent('v6.9.0.0', fn (): array => $this->legacyCookieProvider->getCookieGroups());
             $this->convertLegacyCookies($cookieGroups, $legacyCookieGroups);
         } else {
             $cookieGroups->add($this->getCookieGroupRequiredEntries());

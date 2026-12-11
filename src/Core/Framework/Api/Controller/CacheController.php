@@ -128,7 +128,7 @@ class CacheController extends AbstractController
     {
         if ($adapter instanceof TagAwareAdapter || $adapter instanceof TraceableAdapter) {
             // Do not declare closure as static
-            $func = \Closure::bind(fn () => $adapter->pool, $adapter, $adapter::class);
+            $func = \Closure::bind(fn (): \Symfony\Component\Cache\Adapter\AdapterInterface => $adapter->pool, $adapter, $adapter::class);
 
             $adapter = $func();
         }

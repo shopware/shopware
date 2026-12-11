@@ -66,7 +66,7 @@ class ServiceReferenceGeneratorTest extends TestCase
     {
         parent::setUp();
         $this->twig = static::createStub(Environment::class);
-        $this->twig->method('render')->willReturnCallback(static fn ($template, $data) => print_r($data, true));
+        $this->twig->method('render')->willReturnCallback(static fn ($template, $data): string => print_r($data, true));
         $this->projectDir = '/project/root';
         $this->generator = new ServiceReferenceGenerator($this->twig, $this->projectDir);
     }

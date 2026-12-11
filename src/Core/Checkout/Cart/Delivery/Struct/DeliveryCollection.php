@@ -71,7 +71,7 @@ class DeliveryCollection extends Collection
     public function getShippingCosts(): PriceCollection
     {
         return new PriceCollection(
-            $this->map(static fn (Delivery $delivery) => $delivery->getShippingCosts())
+            $this->map(static fn (Delivery $delivery): \Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice => $delivery->getShippingCosts())
         );
     }
 

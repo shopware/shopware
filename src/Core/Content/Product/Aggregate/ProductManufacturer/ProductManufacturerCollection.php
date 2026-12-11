@@ -16,7 +16,7 @@ class ProductManufacturerCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (ProductManufacturerEntity $productManufacturer) => $productManufacturer->getMediaId());
+        return $this->fmap(static fn (ProductManufacturerEntity $productManufacturer): ?string => $productManufacturer->getMediaId());
     }
 
     public function filterByMediaId(string $id): self

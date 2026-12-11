@@ -69,7 +69,7 @@ class ProfilerTest extends TestCase
     {
         $this->createProfiler('test-trace', 'shopware', ['key1' => 'value1', 'key2' => 'value2']);
 
-        Profiler::trace('test-trace', static fn () => null, 'shopware', ['key1' => 'value1', 'key2' => 'value2']);
+        Profiler::trace('test-trace', static fn (): null => null, 'shopware', ['key1' => 'value1', 'key2' => 'value2']);
     }
 
     public function testTraceWithGlobalTags(): void
@@ -77,7 +77,7 @@ class ProfilerTest extends TestCase
         $this->createProfiler('test-trace', 'shopware', ['global' => 'tag', 'local' => 'tag']);
 
         Profiler::addTag('global', 'tag');
-        Profiler::trace('test-trace', static fn () => null, 'shopware', ['local' => 'tag']);
+        Profiler::trace('test-trace', static fn (): null => null, 'shopware', ['local' => 'tag']);
     }
 
     public function testTraceStopsProfilerEvenOnException(): void
@@ -96,7 +96,7 @@ class ProfilerTest extends TestCase
         $this->expectExceptionObject(new \RuntimeException('Test exception'));
 
         try {
-            Profiler::trace('test-trace', static fn () => throw new \RuntimeException('Test exception'));
+            Profiler::trace('test-trace', static fn (): never => throw new \RuntimeException('Test exception'));
         } finally {
             static::assertTrue($stopCalled, 'Profiler stop() should have been called even with exception');
         }
@@ -123,7 +123,7 @@ class ProfilerTest extends TestCase
 
         Profiler::addTag('tag1', 'value1');
         Profiler::addTag('tag2', 'value2');
-        Profiler::trace('test-trace', static fn () => null);
+        Profiler::trace('test-trace', static fn (): null => null);
     }
 
     public function testRemoveTag(): void
@@ -133,7 +133,7 @@ class ProfilerTest extends TestCase
         Profiler::addTag('tag1', 'value1');
         Profiler::addTag('tag2', 'value2');
         Profiler::removeTag('tag2');
-        Profiler::trace('test-trace', static fn () => null);
+        Profiler::trace('test-trace', static fn (): null => null);
     }
 
     public function testLocalTagsOverrideGlobalTags(): void
@@ -142,7 +142,7 @@ class ProfilerTest extends TestCase
 
         Profiler::addTag('tag1', 'global-value');
         Profiler::addTag('tag2', 'global-value');
-        Profiler::trace('test-trace', static fn () => null, 'shopware', ['tag1' => 'local-value']);
+        Profiler::trace('test-trace', static fn (): null => null, 'shopware', ['tag1' => 'local-value']);
     }
 
     /**

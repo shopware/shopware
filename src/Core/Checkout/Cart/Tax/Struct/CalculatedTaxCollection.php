@@ -54,7 +54,7 @@ class CalculatedTaxCollection extends Collection
     public function getAmount(): float
     {
         $amounts = $this->map(
-            static fn (CalculatedTax $calculatedTax) => $calculatedTax->getTax()
+            static fn (CalculatedTax $calculatedTax): float => $calculatedTax->getTax()
         );
 
         return FloatComparator::sum($amounts);

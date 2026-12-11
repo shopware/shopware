@@ -18,7 +18,7 @@ class EnvIntOrNullProcessorTest extends TestCase
     {
         $processor = new EnvIntOrNullProcessor();
 
-        $result = $processor->getEnv('int-or-null', 'FOO', static fn () => null);
+        $result = $processor->getEnv('int-or-null', 'FOO', static fn (): null => null);
 
         static::assertNull($result);
     }

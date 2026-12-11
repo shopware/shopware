@@ -317,7 +317,7 @@ class CategoryRouteTest extends TestCase
     private function buildSalesChannelContext(array $languageCodeChain): SalesChannelContext
     {
         $languageIdChain = \array_map(
-            static fn (string $languageCode) => self::LANGUAGE_IDS[$languageCode],
+            static fn (string $languageCode): string => self::LANGUAGE_IDS[$languageCode],
             \array_reverse($languageCodeChain),
         );
 

@@ -164,7 +164,7 @@ class ExtensionDispatcherTest extends TestCase
             }
         };
 
-        $function = static fn () => throw new \Exception('Test exception');
+        $function = static fn (): never => throw new \Exception('Test exception');
 
         $extensionDispatcher = new ExtensionDispatcher($dispatcher);
         $result = $extensionDispatcher->publish('eventName', $extension, $function);
@@ -188,7 +188,7 @@ class ExtensionDispatcherTest extends TestCase
             }
         };
 
-        $function = static fn () => throw new \Exception('Test exception');
+        $function = static fn (): never => throw new \Exception('Test exception');
 
         $extensionDispatcher = new ExtensionDispatcher($dispatcher);
 
@@ -213,7 +213,7 @@ class ExtensionDispatcherTest extends TestCase
             }
         };
 
-        $function = static fn () => throw new \Exception('Test exception');
+        $function = static fn (): never => throw new \Exception('Test exception');
 
         $extensionDispatcher = new ExtensionDispatcher($dispatcher);
 

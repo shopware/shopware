@@ -75,7 +75,7 @@ class OrderGenerator implements DemodataGeneratorInterface
         $context->getConsole()->progressStart($numberOfItems);
 
         $productLineItems = array_map(
-            fn ($productId) => (new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId, $this->faker->randomDigit() + 1))
+            fn ($productId): \Shopware\Core\Checkout\Cart\LineItem\LineItem => (new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId, $this->faker->randomDigit() + 1))
                 ->setStackable(true)
                 ->setRemovable(true),
             $productIds

@@ -117,7 +117,7 @@ class StaticEntityRepositoryVarAnnotationRule implements Rule
         }
 
         $types = $searches instanceof Array_
-            ? array_map(static fn ($item) => $scope->getType($item->value), array_filter($searches->items))
+            ? array_map(static fn ($item): \PHPStan\Type\Type => $scope->getType($item->value), array_filter($searches->items))
             : [$scope->getType($searches)->getIterableValueType()];
 
         foreach ($types as $type) {

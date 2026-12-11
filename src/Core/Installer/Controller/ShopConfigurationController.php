@@ -181,7 +181,7 @@ class ShopConfigurationController extends InstallerController
         ], $countries);
 
         /** sorting country by translated */
-        usort($countryIsos, static fn (array $first, array $second) => strcmp($first['translated'], $second['translated']));
+        usort($countryIsos, static fn (array $first, array $second): int => strcmp($first['translated'], $second['translated']));
 
         return $countryIsos;
     }

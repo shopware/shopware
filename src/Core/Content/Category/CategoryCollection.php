@@ -17,7 +17,7 @@ class CategoryCollection extends EntityCollection
      */
     public function getParentIds(): array
     {
-        return $this->fmap(static fn (CategoryEntity $category) => $category->getParentId());
+        return $this->fmap(static fn (CategoryEntity $category): ?string => $category->getParentId());
     }
 
     public function filterByParentId(string $id): self
@@ -30,7 +30,7 @@ class CategoryCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (CategoryEntity $category) => $category->getMediaId());
+        return $this->fmap(static fn (CategoryEntity $category): ?string => $category->getMediaId());
     }
 
     public function filterByMediaId(string $id): self

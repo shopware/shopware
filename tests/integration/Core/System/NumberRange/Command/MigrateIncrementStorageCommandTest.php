@@ -35,8 +35,8 @@ class MigrateIncrementStorageCommandTest extends TestCase
 
         $command = new MigrateIncrementStorageCommand(
             new IncrementStorageRegistry(new ServiceLocator([
-                'SQL' => fn () => $this->sqlStorage,
-                'Array' => fn () => $this->arrayStorage,
+                'SQL' => fn (): \Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\IncrementSqlStorage => $this->sqlStorage,
+                'Array' => fn (): \Shopware\Core\Test\Stub\System\NumberRange\ValueGenerator\IncrementArrayStorage => $this->arrayStorage,
             ]), 'SQL')
         );
 

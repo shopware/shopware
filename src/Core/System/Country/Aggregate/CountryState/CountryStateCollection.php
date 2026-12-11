@@ -17,7 +17,7 @@ class CountryStateCollection extends EntityCollection
      */
     public function getCountryIds(): array
     {
-        return $this->fmap(static fn (CountryStateEntity $countryState) => $countryState->getCountryId());
+        return $this->fmap(static fn (CountryStateEntity $countryState): string => $countryState->getCountryId());
     }
 
     public function filterByCountryId(string $id): self

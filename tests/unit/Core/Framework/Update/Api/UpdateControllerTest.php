@@ -402,11 +402,11 @@ class UpdateControllerTest extends TestCase
         );
 
         $endpoints = [
-            'update check' => static fn () => $updateController->updateApiCheck(),
-            'check license' => static fn () => $updateController->checkLicense(),
-            'extension compatibility' => static fn () => $updateController->extensionCompatibility(Context::createDefaultContext()),
-            'download recovery' => static fn () => $updateController->downloadLatestRecovery(),
-            'deactivate extensions' => static fn () => $updateController->deactivateExtensions(new Request(), Context::createDefaultContext()),
+            'update check' => static fn (): \Symfony\Component\HttpFoundation\JsonResponse => $updateController->updateApiCheck(),
+            'check license' => static fn (): \Symfony\Component\HttpFoundation\JsonResponse => $updateController->checkLicense(),
+            'extension compatibility' => static fn (): \Symfony\Component\HttpFoundation\JsonResponse => $updateController->extensionCompatibility(Context::createDefaultContext()),
+            'download recovery' => static fn (): \Symfony\Component\HttpFoundation\Response => $updateController->downloadLatestRecovery(),
+            'deactivate extensions' => static fn (): \Symfony\Component\HttpFoundation\JsonResponse => $updateController->deactivateExtensions(new Request(), Context::createDefaultContext()),
         ];
 
         foreach ($endpoints as $name => $endpoint) {

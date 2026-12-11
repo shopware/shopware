@@ -154,7 +154,7 @@ class DocumentPersisterTest extends TestCase
 
         $mediaService = static::createStub(MediaService::class);
         $mediaService->method('saveFile')
-            ->willReturnCallback(static fn (string $content, string $extension) => $extension === 'html' ? $htmlMediaId : $pdfMediaId);
+            ->willReturnCallback(static fn (string $content, string $extension): string => $extension === 'html' ? $htmlMediaId : $pdfMediaId);
 
         [$persister, $documentRepository, $documentFileRepository] = $this->createPersister(
             Uuid::randomHex(),
@@ -200,7 +200,7 @@ class DocumentPersisterTest extends TestCase
 
         $mediaService = static::createStub(MediaService::class);
         $mediaService->method('saveFile')
-            ->willReturnCallback(static fn (string $content, string $extension) => $extension === 'html' ? $htmlMediaId : $xmlMediaId);
+            ->willReturnCallback(static fn (string $content, string $extension): string => $extension === 'html' ? $htmlMediaId : $xmlMediaId);
 
         [$persister, $documentRepository] = $this->createPersister(
             Uuid::randomHex(),

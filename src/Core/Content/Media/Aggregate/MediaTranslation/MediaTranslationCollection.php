@@ -18,7 +18,7 @@ class MediaTranslationCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (MediaTranslationEntity $mediaTranslation) => $mediaTranslation->getMediaId());
+        return $this->fmap(static fn (MediaTranslationEntity $mediaTranslation): string => $mediaTranslation->getMediaId());
     }
 
     public function filterByMediaId(string $id): self
@@ -31,7 +31,7 @@ class MediaTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (MediaTranslationEntity $mediaTranslation) => $mediaTranslation->getLanguageId());
+        return $this->fmap(static fn (MediaTranslationEntity $mediaTranslation): string => $mediaTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

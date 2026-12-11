@@ -20,7 +20,7 @@ class OrderDeliveryCollection extends EntityCollection
      */
     public function getOrderIds(): array
     {
-        return $this->fmap(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getOrderId());
+        return $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): string => $orderDelivery->getOrderId());
     }
 
     public function filterByOrderId(string $id): self
@@ -33,7 +33,7 @@ class OrderDeliveryCollection extends EntityCollection
      */
     public function getShippingAddressIds(): array
     {
-        return $this->fmap(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingOrderAddressId());
+        return $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): string => $orderDelivery->getShippingOrderAddressId());
     }
 
     public function filterByShippingAddressId(string $id): self
@@ -46,7 +46,7 @@ class OrderDeliveryCollection extends EntityCollection
      */
     public function getShippingMethodIds(): array
     {
-        return $this->fmap(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingMethodId());
+        return $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): string => $orderDelivery->getShippingMethodId());
     }
 
     public function filterByShippingMethodId(string $id): self
@@ -57,14 +57,14 @@ class OrderDeliveryCollection extends EntityCollection
     public function getShippingAddress(): OrderAddressCollection
     {
         return new OrderAddressCollection(
-            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingOrderAddress())
+            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): ?\Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity => $orderDelivery->getShippingOrderAddress())
         );
     }
 
     public function getShippingMethods(): ShippingMethodCollection
     {
         return new ShippingMethodCollection(
-            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingMethod())
+            $this->fmap(static fn (OrderDeliveryEntity $orderDelivery): ?\Shopware\Core\Checkout\Shipping\ShippingMethodEntity => $orderDelivery->getShippingMethod())
         );
     }
 

@@ -1024,7 +1024,7 @@ class CriteriaParser
         if ($field instanceof DateTimeField) {
             return match (true) {
                 $value === null => null,
-                \is_array($value) => \array_map(static fn ($value) => (new \DateTime($value))->format('Y-m-d H:i:s.000'), $value),
+                \is_array($value) => \array_map(static fn ($value): string => (new \DateTime($value))->format('Y-m-d H:i:s.000'), $value),
                 default => (new \DateTime($value))->format('Y-m-d H:i:s.000'),
             };
         }

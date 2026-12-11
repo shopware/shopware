@@ -112,7 +112,7 @@ class RegisteredIndexerSubscriberTest extends TestCase
         $indexerRegistry
             ->expects($this->exactly(2))
             ->method('getIndexer')
-            ->willReturnCallback(static fn (string $name) => $name === 'product.indexer' ? $productIndexer : null);
+            ->willReturnCallback(static fn (string $name): ?\PHPUnit\Framework\MockObject\Stub => $name === 'product.indexer' ? $productIndexer : null);
 
         $indexerRegistry->expects($this->once())->method('sendIndexingMessage')->with(['product.indexer'], ['search', 'other-stuff']);
 

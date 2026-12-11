@@ -147,7 +147,7 @@ class InheritanceUpdaterTest extends TestCase
         $this->connection->executeStatement(
             \sprintf(
                 'UPDATE `product` SET %s WHERE `id` IN (:ids) AND `version_id` = :version',
-                implode(', ', array_map(static fn (string $column) => \sprintf('`%s` = NULL', $column), $this->inheritedColumns()))
+                implode(', ', array_map(static fn (string $column): string => \sprintf('`%s` = NULL', $column), $this->inheritedColumns()))
             ),
             ['ids' => Uuid::fromHexToBytesList(array_values($productIds)), 'version' => Uuid::fromHexToBytes($versionId)],
             ['ids' => ArrayParameterType::BINARY]
@@ -164,7 +164,7 @@ class InheritanceUpdaterTest extends TestCase
         $rows = $this->connection->fetchAllAssociative(
             \sprintf(
                 'SELECT LOWER(HEX(`id`)) AS `id`, %s FROM `product` WHERE `id` IN (:ids) AND `version_id` = :version',
-                implode(', ', array_map(static fn (string $column) => \sprintf('LOWER(HEX(`%1$s`)) AS `%1$s`', $column), $this->inheritedColumns()))
+                implode(', ', array_map(static fn (string $column): string => \sprintf('LOWER(HEX(`%1$s`)) AS `%1$s`', $column), $this->inheritedColumns()))
             ),
             ['ids' => Uuid::fromHexToBytesList(array_values($productIds)), 'version' => Uuid::fromHexToBytes($versionId)],
             ['ids' => ArrayParameterType::BINARY]
@@ -185,7 +185,7 @@ class InheritanceUpdaterTest extends TestCase
     private function inheritedColumns(): array
     {
         return array_values(array_map(
-            static fn (Field $field) => $field->getPropertyName(),
+            static fn (Field $field): string => $field->getPropertyName(),
             $this->inheritedAssociations()->getElements()
         ));
     }
@@ -196,7 +196,7 @@ class InheritanceUpdaterTest extends TestCase
     private function toManyColumns(): array
     {
         return array_values(array_map(
-            static fn (Field $field) => $field->getPropertyName(),
+            static fn (Field $field): string => $field->getPropertyName(),
             $this->inheritedAssociations()->filter(static fn (Field $field): bool => !$field instanceof ManyToOneAssociationField)->getElements()
         ));
     }

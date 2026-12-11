@@ -19,7 +19,7 @@ class MailTemplateMediaCollection extends EntityCollection
      */
     public function getMailTemplateIds(): array
     {
-        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateAttachment) => $mailTemplateAttachment->getMailTemplateId());
+        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateAttachment): string => $mailTemplateAttachment->getMailTemplateId());
     }
 
     public function filterByMailTemplateId(string $id): self
@@ -32,7 +32,7 @@ class MailTemplateMediaCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMediaId());
+        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia): string => $mailTemplateMedia->getMediaId());
     }
 
     public function filterByMediaId(string $id): self
@@ -43,7 +43,7 @@ class MailTemplateMediaCollection extends EntityCollection
     public function getMedia(): MediaCollection
     {
         return new MediaCollection(
-            $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMedia())
+            $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia): ?\Shopware\Core\Content\Media\MediaEntity => $mailTemplateMedia->getMedia())
         );
     }
 

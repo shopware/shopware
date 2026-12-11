@@ -18,7 +18,7 @@ class ShippingMethodTranslationCollection extends EntityCollection
      */
     public function getShippingMethodIds(): array
     {
-        return $this->fmap(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation) => $shippingMethodTranslation->getShippingMethodId());
+        return $this->fmap(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation): string => $shippingMethodTranslation->getShippingMethodId());
     }
 
     public function filterByShippingMethodId(string $id): self
@@ -31,7 +31,7 @@ class ShippingMethodTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation) => $shippingMethodTranslation->getLanguageId());
+        return $this->fmap(static fn (ShippingMethodTranslationEntity $shippingMethodTranslation): string => $shippingMethodTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

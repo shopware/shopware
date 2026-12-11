@@ -60,7 +60,7 @@ class StoreApiRouteExtensionRule implements Rule
         }
 
         $classScope = $this->getRouteScope($class->getAttributes());
-        $storeApiRoutes = array_filter($routes, fn (AttributeReflection $route) => \in_array(StoreApiRouteScope::ID, $this->getRouteScope([$route]) ?? $classScope ?? [], true));
+        $storeApiRoutes = array_filter($routes, fn (AttributeReflection $route): bool => \in_array(StoreApiRouteScope::ID, $this->getRouteScope([$route]) ?? $classScope ?? [], true));
         if ($storeApiRoutes === []) {
             return [];
         }
@@ -115,7 +115,7 @@ class StoreApiRouteExtensionRule implements Rule
             }
 
             return array_map(
-                static fn (ConstantStringType $type) => $type->getValue(),
+                static fn (ConstantStringType $type): string => $type->getValue(),
                 $defaults->getOffsetValueType($key)->getIterableValueType()->getConstantStrings(),
             );
         }

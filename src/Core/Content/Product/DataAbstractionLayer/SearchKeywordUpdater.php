@@ -387,7 +387,7 @@ class SearchKeywordUpdater implements ResetInterface
 
             $lastAssociationField = $fields[\count($fields) - 1];
 
-            $path = array_map(static fn (Field $field) => $field->getPropertyName(), $fields);
+            $path = array_map(static fn (Field $field): string => $field->getPropertyName(), $fields);
 
             $association = implode('.', $path);
             if ($association === 'parent') {

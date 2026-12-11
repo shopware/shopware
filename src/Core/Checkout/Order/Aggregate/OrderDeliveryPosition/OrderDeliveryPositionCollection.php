@@ -19,7 +19,7 @@ class OrderDeliveryPositionCollection extends EntityCollection
      */
     public function getOrderDeliveryIds(): array
     {
-        return $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition) => $orderDeliveryPosition->getOrderDeliveryId());
+        return $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition): string => $orderDeliveryPosition->getOrderDeliveryId());
     }
 
     public function filterByOrderDeliveryId(string $id): self
@@ -32,7 +32,7 @@ class OrderDeliveryPositionCollection extends EntityCollection
      */
     public function getOrderLineItemIds(): array
     {
-        return $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition) => $orderDeliveryPosition->getOrderLineItemId());
+        return $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition): string => $orderDeliveryPosition->getOrderLineItemId());
     }
 
     public function filterByOrderLineItemId(string $id): self
@@ -43,7 +43,7 @@ class OrderDeliveryPositionCollection extends EntityCollection
     public function getOrderLineItems(): OrderLineItemCollection
     {
         return new OrderLineItemCollection(
-            $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition) => $orderDeliveryPosition->getOrderLineItem())
+            $this->fmap(static fn (OrderDeliveryPositionEntity $orderDeliveryPosition): ?\Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity => $orderDeliveryPosition->getOrderLineItem())
         );
     }
 

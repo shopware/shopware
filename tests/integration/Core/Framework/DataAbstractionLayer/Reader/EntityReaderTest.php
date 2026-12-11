@@ -1503,7 +1503,7 @@ class EntityReaderTest extends TestCase
         static::assertNotNull($customer->getAddresses());
         static::assertCount(3, $customer->getAddresses());
 
-        $streets = $customer->getAddresses()->map(static fn (CustomerAddressEntity $e) => $e->getStreet());
+        $streets = $customer->getAddresses()->map(static fn (CustomerAddressEntity $e): string => $e->getStreet());
         static::assertSame(['A', 'B', 'D'], array_values($streets));
 
         $criteria = new Criteria([$id]);
@@ -1518,7 +1518,7 @@ class EntityReaderTest extends TestCase
         static::assertNotNull($customer->getAddresses());
         static::assertCount(3, $customer->getAddresses());
 
-        $streets = $customer->getAddresses()->map(static fn (CustomerAddressEntity $e) => $e->getStreet());
+        $streets = $customer->getAddresses()->map(static fn (CustomerAddressEntity $e): string => $e->getStreet());
         static::assertSame(['X', 'E', 'D'], array_values($streets));
     }
 
@@ -1581,7 +1581,7 @@ class EntityReaderTest extends TestCase
         $addresses = $customer->getAddresses();
         static::assertInstanceOf(CustomerAddressCollection::class, $addresses);
 
-        $streets = $addresses->map(static fn (CustomerAddressEntity $address) => $address->getStreet());
+        $streets = $addresses->map(static fn (CustomerAddressEntity $address): string => $address->getStreet());
         sort($streets);
 
         static::assertSame(['Dark red', 'Red'], $streets);
@@ -2412,8 +2412,8 @@ class EntityReaderTest extends TestCase
         static::assertNotNull($product1->getCategories());
         static::assertNotNull($product2->getCategories());
 
-        static::assertSame(['A', 'B', 'D'], array_values($product1->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
-        static::assertSame(['K', 'L', 'M'], array_values($product2->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['A', 'B', 'D'], array_values($product1->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+        static::assertSame(['K', 'L', 'M'], array_values($product2->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
 
         $criteria = new Criteria([$id1, $id2]);
         $criteria->getAssociation('categories')
@@ -2432,8 +2432,8 @@ class EntityReaderTest extends TestCase
         static::assertNotNull($product1->getCategories());
         static::assertNotNull($product2->getCategories());
 
-        static::assertSame(['X', 'E', 'D'], array_values($product1->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
-        static::assertSame(['Z', 'M', 'L'], array_values($product2->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['X', 'E', 'D'], array_values($product1->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+        static::assertSame(['Z', 'M', 'L'], array_values($product2->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
     }
 
     public function testLoadInheritedManyToManySupportsSortingAndPagination(): void
@@ -2500,8 +2500,8 @@ class EntityReaderTest extends TestCase
         static::assertNotNull($red->getCategories());
         static::assertNotNull($green->getCategories());
 
-        static::assertSame(['A', 'B', 'D'], array_values($red->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
-        static::assertSame(['A', 'B', 'D'], array_values($green->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['A', 'B', 'D'], array_values($red->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+        static::assertSame(['A', 'B', 'D'], array_values($green->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
     }
 
     public function testLoadManyToManyPaginationCountsOnlyFilteredItems(): void
@@ -2548,7 +2548,7 @@ class EntityReaderTest extends TestCase
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertNotNull($product->getCategories());
 
-        static::assertSame(['B', 'D', 'F'], array_values($product->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['B', 'D', 'F'], array_values($product->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
     }
 
     public function testLoadManyToManyPaginationWithToManySorting(): void
@@ -2588,7 +2588,7 @@ class EntityReaderTest extends TestCase
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertNotNull($product->getCategories());
 
-        static::assertSame(['A', 'B', 'C'], array_values($product->getCategories()->map(static fn (CategoryEntity $e) => $e->getName())));
+        static::assertSame(['A', 'B', 'C'], array_values($product->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
     }
 
     public function testReadSupportsConditions(): void
@@ -2973,7 +2973,7 @@ class EntityReaderTest extends TestCase
         static::assertInstanceOf(CategoryEntity::class, $result);
         $seoUrlCollection = $result->getSeoUrls();
         static::assertNotNull($seoUrlCollection);
-        $urls = $seoUrlCollection->map(static fn (SeoUrlEntity $e) => $e->getSeoPathInfo());
+        $urls = $seoUrlCollection->map(static fn (SeoUrlEntity $e): string => $e->getSeoPathInfo());
 
         static::assertSame($expected, array_values($urls));
     }

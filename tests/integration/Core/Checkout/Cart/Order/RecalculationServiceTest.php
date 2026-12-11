@@ -993,14 +993,14 @@ class RecalculationServiceTest extends TestCase
         $expectedDeliveryIdentifiers = [Delivery::DEFAULT_IDENTIFIER, Delivery::DEFAULT_IDENTIFIER . '-' . $promotionLineItem->getIdentifier()];
 
         foreach ([$order, $recalculatedOrder] as $orderVersion) {
-            $deliveryIdentifiers = array_values($orderVersion->getDeliveries()?->map(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getIdentifier()) ?? []);
+            $deliveryIdentifiers = array_values($orderVersion->getDeliveries()?->map(static fn (OrderDeliveryEntity $orderDelivery): ?string => $orderDelivery->getIdentifier()) ?? []);
             sort($deliveryIdentifiers);
             static::assertSame($expectedDeliveryIdentifiers, $deliveryIdentifiers);
         }
 
         $transactions = $this->fetchOrderWithTransactions($orderId, $this->context->createWithVersionId($versionId))->getTransactions();
         static::assertNotNull($transactions);
-        static::assertSame([Transaction::DEFAULT_IDENTIFIER], array_values($transactions->map(static fn (OrderTransactionEntity $transaction) => $transaction->getIdentifier())));
+        static::assertSame([Transaction::DEFAULT_IDENTIFIER], array_values($transactions->map(static fn (OrderTransactionEntity $transaction): ?string => $transaction->getIdentifier())));
     }
 
     public function testEditOrderWithFreeShippingPromotionKeepsDeliveryPositions(): void
@@ -1135,7 +1135,7 @@ class RecalculationServiceTest extends TestCase
             $expectedStates[$discountDelivery->getId()] = OrderDeliveryStates::STATE_OPEN;
         }
 
-        $states = $deliveries->map(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getStateMachineState()?->getTechnicalName());
+        $states = $deliveries->map(static fn (OrderDeliveryEntity $orderDelivery): ?string => $orderDelivery->getStateMachineState()?->getTechnicalName());
         ksort($expectedStates);
         ksort($states);
         static::assertSame($expectedStates, $states);
@@ -2098,7 +2098,7 @@ class RecalculationServiceTest extends TestCase
         $order['deliveries'] = array_map(static fn (array $delivery): array => [...$delivery, 'id' => $delivery['identifier']], $deliveries);
         $order['primaryOrderDeliveryId'] = $deliveries[0]['identifier'];
 
-        $this->salesChannelContext->getContext()->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderRepository->create([$order], $context));
+        $this->salesChannelContext->getContext()->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderRepository->create([$order], $context));
 
         $orderId = $order['id'];
         static::assertIsString($orderId);

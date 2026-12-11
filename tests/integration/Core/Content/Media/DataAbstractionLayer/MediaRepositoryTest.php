@@ -280,7 +280,7 @@ class MediaRepositoryTest extends TestCase
             $this->context
         );
         $mediaRepository = $this->mediaRepository;
-        $media = $this->context->scope(Context::USER_SCOPE, static fn (Context $context) => $mediaRepository->search(new Criteria([$mediaId]), $context));
+        $media = $this->context->scope(Context::USER_SCOPE, static fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult => $mediaRepository->search(new Criteria([$mediaId]), $context));
 
         static::assertInstanceOf(EntitySearchResult::class, $media);
         static::assertCount(0, $media->getEntities());

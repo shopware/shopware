@@ -92,7 +92,7 @@ class CartRuleLoader implements ResetInterface
         return Profiler::trace('cart-rule-loader', function () use ($context, $cart, $behaviorContext, $new) {
             $deferredErrorIds = Feature::isActive('DEFERRED_CART_ERRORS') ? $cart->getErrors()->getKeys() : [];
 
-            $timestamps = $cart->getLineItems()->fmap(static fn (LineItem $lineItem) => $lineItem->getDataTimestamp()?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
+            $timestamps = $cart->getLineItems()->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getDataTimestamp()?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
             $dataHashes = $cart->getLineItems()->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getDataContextHash());
 
             $result = $this->extensions->publish(

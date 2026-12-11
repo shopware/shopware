@@ -303,7 +303,7 @@ class RecalculationService
         $this->deleteOldDiscountDeliveries($orderData, $order, $context);
 
         // change scope to be able to write protected state fields of transactions and deliveries
-        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderRepository->upsert([$orderData], $context));
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderRepository->upsert([$orderData], $context));
     }
 
     /**
@@ -316,7 +316,7 @@ class RecalculationService
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderLineItemRepository->delete(
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderLineItemRepository->delete(
                 \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
@@ -349,7 +349,7 @@ class RecalculationService
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderDeliveryRepository->delete(
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->orderDeliveryRepository->delete(
                 \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
@@ -494,7 +494,7 @@ class RecalculationService
 
             // validate cart against the context rules
             $validatedCart = $this->cartRuleLoader->loadByCart($live, $cart, $behavior)->getCart();
-            $validatedIds = $validatedCart->getErrors()->map(static fn (Error $error) => $error->getId());
+            $validatedIds = $validatedCart->getErrors()->map(static fn (Error $error): string => $error->getId());
 
             $validatedCart->addErrors(...$cart->getErrors()->filter(
                 static fn (Error $error): bool => !$error->isPersistent() && !\in_array($error->getId(), $validatedIds, true)

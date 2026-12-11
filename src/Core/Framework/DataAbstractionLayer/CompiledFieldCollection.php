@@ -137,7 +137,7 @@ class CompiledFieldCollection extends FieldCollection
      */
     public function filterByFlag(string $flagClass): self
     {
-        return $this->filter(static fn (Field $field) => $field->is($flagClass));
+        return $this->filter(static fn (Field $field): bool => $field->is($flagClass));
     }
 
     public function getChildrenAssociationField(): ?ChildrenAssociationField

@@ -18,7 +18,7 @@ class PaymentMethodTranslationCollection extends EntityCollection
      */
     public function getPaymentMethodIds(): array
     {
-        return $this->fmap(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation) => $paymentMethodTranslation->getPaymentMethodId());
+        return $this->fmap(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation): string => $paymentMethodTranslation->getPaymentMethodId());
     }
 
     public function filterByPaymentMethodId(string $id): self
@@ -31,7 +31,7 @@ class PaymentMethodTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation) => $paymentMethodTranslation->getLanguageId());
+        return $this->fmap(static fn (PaymentMethodTranslationEntity $paymentMethodTranslation): string => $paymentMethodTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

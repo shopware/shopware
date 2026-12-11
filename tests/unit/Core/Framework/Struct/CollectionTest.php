@@ -141,7 +141,7 @@ class CollectionTest extends TestCase
         $collection->add('c');
         $collection->add('a');
 
-        $collection->sort(static fn ($a, $b) => strcmp($a, $b));
+        $collection->sort(static fn ($a, $b): int => strcmp($a, $b));
 
         static::assertSame([2 => 'a', 0 => 'b', 1 => 'c'], $collection->getElements());
     }
@@ -325,7 +325,7 @@ class CollectionTest extends TestCase
         $collection->add('a1');
         $collection->add('a2');
         $collection->add('a3');
-        static::assertSame('a1', $collection->firstWhere(static fn ($element) => str_starts_with($element, 'a')));
+        static::assertSame('a1', $collection->firstWhere(static fn ($element): bool => str_starts_with($element, 'a')));
     }
 
     public function testFromAssociative(): void

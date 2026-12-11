@@ -162,7 +162,7 @@ class SitemapExporterTest extends TestCase
 
         $domains = $salesChannel->getDomains();
         static::assertNotNull($domains);
-        $languageIds = $domains->map(static fn (SalesChannelDomainEntity $salesChannelDomain) => $salesChannelDomain->getLanguageId());
+        $languageIds = $domains->map(static fn (SalesChannelDomainEntity $salesChannelDomain): string => $salesChannelDomain->getLanguageId());
 
         $languageIds = array_unique($languageIds);
 

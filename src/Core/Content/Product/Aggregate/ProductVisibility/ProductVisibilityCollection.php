@@ -18,7 +18,7 @@ class ProductVisibilityCollection extends EntityCollection
      */
     public function getProductIds(): array
     {
-        return $this->fmap(static fn (ProductVisibilityEntity $visibility) => $visibility->getProductId());
+        return $this->fmap(static fn (ProductVisibilityEntity $visibility): string => $visibility->getProductId());
     }
 
     public function filterByProductId(string $id): self

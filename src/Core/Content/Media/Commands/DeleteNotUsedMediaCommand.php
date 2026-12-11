@@ -153,7 +153,7 @@ class DeleteNotUsedMediaCommand extends Command
             $input->getOption('folder-entity'),
         );
 
-        $output->write(implode(',', array_map(static fn (string $col) => \sprintf('"%s"', $col), ['Filename', 'Title', 'Uploaded At', 'File Size'])));
+        $output->write(implode(',', array_map(static fn (string $col): string => \sprintf('"%s"', $col), ['Filename', 'Title', 'Uploaded At', 'File Size'])));
         foreach ($mediaBatches as $mediaBatch) {
             foreach ($mediaBatch as $media) {
                 $row = [
@@ -163,7 +163,7 @@ class DeleteNotUsedMediaCommand extends Command
                     MemorySizeCalculator::formatToBytes($media->getFileSize() ?? 0),
                 ];
 
-                $output->write(\sprintf("\n%s", implode(',', array_map(static fn ($col) => \sprintf('"%s"', (string) $col), $row))));
+                $output->write(\sprintf("\n%s", implode(',', array_map(static fn ($col): string => \sprintf('"%s"', (string) $col), $row))));
             }
         }
 

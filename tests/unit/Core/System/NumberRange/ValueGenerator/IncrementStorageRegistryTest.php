@@ -31,8 +31,8 @@ class IncrementStorageRegistryTest extends TestCase
 
         $this->registry = new IncrementStorageRegistry(
             new ServiceLocator([
-                'main' => fn () => $this->mainStorage,
-                'secondary' => fn () => $this->secondaryStorage,
+                'main' => fn (): \Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\AbstractIncrementStorage&\PHPUnit\Framework\MockObject\Stub => $this->mainStorage,
+                'secondary' => fn (): \Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\AbstractIncrementStorage&\PHPUnit\Framework\MockObject\Stub => $this->secondaryStorage,
             ]),
             'main'
         );
@@ -71,8 +71,8 @@ class IncrementStorageRegistryTest extends TestCase
 
         $registry = new IncrementStorageRegistry(
             new ServiceLocator([
-                'main' => fn () => $mainStorage,
-                'secondary' => fn () => $this->secondaryStorage,
+                'main' => fn (): \PHPUnit\Framework\MockObject\MockObject => $mainStorage,
+                'secondary' => fn (): \Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\AbstractIncrementStorage&\PHPUnit\Framework\MockObject\Stub => $this->secondaryStorage,
             ]),
             'main'
         );

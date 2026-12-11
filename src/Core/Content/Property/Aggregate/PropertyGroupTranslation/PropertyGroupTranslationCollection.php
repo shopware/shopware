@@ -18,7 +18,7 @@ class PropertyGroupTranslationCollection extends EntityCollection
      */
     public function getPropertyGroupIds(): array
     {
-        return $this->fmap(static fn (PropertyGroupTranslationEntity $propertyGroupTranslation) => $propertyGroupTranslation->getPropertyGroupId());
+        return $this->fmap(static fn (PropertyGroupTranslationEntity $propertyGroupTranslation): string => $propertyGroupTranslation->getPropertyGroupId());
     }
 
     public function filterByPropertyGroupId(string $id): self
@@ -31,7 +31,7 @@ class PropertyGroupTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (PropertyGroupTranslationEntity $propertyGroupTranslation) => $propertyGroupTranslation->getLanguageId());
+        return $this->fmap(static fn (PropertyGroupTranslationEntity $propertyGroupTranslation): string => $propertyGroupTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

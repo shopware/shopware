@@ -20,7 +20,7 @@ class OrderLineItemCollection extends EntityCollection
      */
     public function getOrderIds(): array
     {
-        return $this->fmap(static fn (OrderLineItemEntity $orderLineItem) => $orderLineItem->getOrderId());
+        return $this->fmap(static fn (OrderLineItemEntity $orderLineItem): string => $orderLineItem->getOrderId());
     }
 
     public function filterByOrderId(string $id): self
@@ -116,7 +116,7 @@ class OrderLineItemCollection extends EntityCollection
     public function getPrices(): PriceCollection
     {
         return new PriceCollection(
-            $this->fmap(static fn (OrderLineItemEntity $orderLineItem) => $orderLineItem->getPrice())
+            $this->fmap(static fn (OrderLineItemEntity $orderLineItem): ?\Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice => $orderLineItem->getPrice())
         );
     }
 

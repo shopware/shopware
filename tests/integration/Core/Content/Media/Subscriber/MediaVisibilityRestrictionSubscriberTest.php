@@ -237,7 +237,7 @@ class MediaVisibilityRestrictionSubscriberTest extends TestCase
         $termsResult = $result->getAggregations()->get('private-media-terms');
         static::assertInstanceOf(TermsResult::class, $termsResult);
         $buckets = $termsResult->getBuckets();
-        $bucketValues = array_map(static fn (Bucket $b) => $b->getKey(), $buckets);
+        $bucketValues = array_map(static fn (Bucket $b): ?string => $b->getKey(), $buckets);
         static::assertNotContains('1', $bucketValues, 'There should be no bucket for private media');
         static::assertContains('0', $bucketValues, 'There should be a bucket for public media');
 

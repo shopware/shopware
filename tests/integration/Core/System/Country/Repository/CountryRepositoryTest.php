@@ -37,7 +37,7 @@ class CountryRepositoryTest extends TestCase
 
     public function testRejectsExplicitNullIsEuWhenCreatingCountry(): void
     {
-        WriteViolations::assertRejected([NotNull::IS_NULL_ERROR], fn () => $this->repository->create([[
+        WriteViolations::assertRejected([NotNull::IS_NULL_ERROR], fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->repository->create([[
             'id' => Uuid::randomHex(),
             'name' => 'Test country',
             'isEu' => null,

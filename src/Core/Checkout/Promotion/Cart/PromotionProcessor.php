@@ -88,7 +88,7 @@ class PromotionProcessor implements CartProcessorInterface
                 }
 
                 $toCalculate->addErrors(
-                    new PromotionsOnCartPriceZeroError($discountPromotionsWithCode->fmap(static fn (LineItem $lineItem) => $lineItem->getLabel()))
+                    new PromotionsOnCartPriceZeroError($discountPromotionsWithCode->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getLabel()))
                 );
 
                 return;

@@ -82,7 +82,7 @@ class PdfRendererTest extends TestCase
 
         $files = $this->loadDocumentFiles($document->getId());
 
-        $formats = array_values($files->map(static fn (DocumentFileEntity $file) => $file->getDocumentFormat()));
+        $formats = array_values($files->map(static fn (DocumentFileEntity $file): string => $file->getDocumentFormat()));
         sort($formats);
         static::assertSame([DocumentFormat::HTML->value, DocumentFormat::PDF->value], $formats);
 
@@ -153,7 +153,7 @@ class PdfRendererTest extends TestCase
 
         $files = $this->loadDocumentFiles($document->getId());
 
-        $formats = array_values($files->map(static fn (DocumentFileEntity $file) => $file->getDocumentFormat()));
+        $formats = array_values($files->map(static fn (DocumentFileEntity $file): string => $file->getDocumentFormat()));
         sort($formats);
         static::assertSame([DocumentFormat::HTML->value, DocumentFormat::PDF->value], $formats);
 

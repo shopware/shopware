@@ -24,7 +24,7 @@ class RobotsUserAgentBlock
     {
         return array_values(array_filter(
             $this->directives,
-            static fn (RobotsDirective $directive) => $directive->isPathBased()
+            static fn (RobotsDirective $directive): bool => $directive->isPathBased()
         ));
     }
 

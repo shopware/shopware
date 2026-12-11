@@ -171,7 +171,7 @@ class ConnectionProfiler extends DataCollector implements LateDataCollectorInter
     {
         return array_sum(
             array_map(
-                static fn (array $connectionGroupedQueries) => \count($connectionGroupedQueries),
+                static fn (array $connectionGroupedQueries): int => \count($connectionGroupedQueries),
                 $this->getGroupedQueries()
             )
         );
@@ -202,7 +202,7 @@ class ConnectionProfiler extends DataCollector implements LateDataCollectorInter
      */
     private function sanitizeQueries(array $queries): array
     {
-        return array_map(fn (array $query) => $this->sanitizeQuery($query), $queries);
+        return array_map(fn (array $query): array => $this->sanitizeQuery($query), $queries);
     }
 
     /**

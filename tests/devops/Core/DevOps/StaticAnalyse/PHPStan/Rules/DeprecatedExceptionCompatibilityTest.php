@@ -58,7 +58,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     #[DataProvider('exceptionProvider')]
     public function testLegacyConstructionAndMetadataRemainUsable(string $class, array $arguments): void
     {
-        $exception = Feature::fake([], static fn () => new $class(...$arguments));
+        $exception = Feature::fake([], static fn (): object => new $class(...$arguments));
 
         // Error formatting must remain safe even if a legacy object survives a flag-state change.
         Feature::fake(['v6.8.0.0'], static function () use ($exception): void {
@@ -101,7 +101,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     {
         static::expectExceptionObject(FeatureException::error('Tried to access deprecated functionality: ' . Feature::deprecatedMethodMessage(ComparatorException::class, ComparatorException::class . '::operatorNotSupported', 'v6.8.0.0')));
 
-        Feature::fake(['v6.8.0.0'], static fn () => ComparatorException::operatorNotSupported('invalid'));
+        Feature::fake(['v6.8.0.0'], static fn (): \Shopware\Core\Framework\Util\Exception\ComparatorException => ComparatorException::operatorNotSupported('invalid'));
     }
 
     /**
@@ -115,7 +115,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     {
         static::expectExceptionObject(FeatureException::error('Tried to access deprecated functionality: ' . Feature::deprecatedClassMessage($class, 'v6.8.0.0')));
 
-        Feature::fake(['v6.8.0.0'], static fn () => new $class(...$arguments));
+        Feature::fake(['v6.8.0.0'], static fn (): object => new $class(...$arguments));
     }
 
     /**

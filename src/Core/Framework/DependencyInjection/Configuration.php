@@ -404,7 +404,7 @@ class Configuration implements ConfigurationInterface
                 ->booleanNode('enable_url_upload_feature')->end()
                 ->booleanNode('enable_url_validation')->end()
                 ->scalarNode('url_upload_max_size')->defaultValue(0)
-                    ->validate()->always()->then(static fn ($value) => abs(MemorySizeCalculator::convertToBytes((string) $value)))->end()
+                    ->validate()->always()->then(static fn ($value): int => abs(MemorySizeCalculator::convertToBytes((string) $value)))->end()
                 ->end()
                 ->floatNode('url_upload_timeout')->defaultValue(0.0)->min(0)->end()
                 ->floatNode('external_link_timeout')->defaultValue(0.0)->min(0)->end()
@@ -1091,7 +1091,7 @@ class Configuration implements ConfigurationInterface
                 ->scalarNode('max_file_size')
                     ->info('Largest file of a document, in bytes or with a unit, for example 20M. Default: 20M. Cannot be set from an environment variable.')
                     ->defaultValue(20 * 1024 * 1024)
-                    ->validate()->always()->then(static fn ($value) => MemorySizeCalculator::convertToBytes((string) $value))->end()
+                    ->validate()->always()->then(static fn ($value): int => MemorySizeCalculator::convertToBytes((string) $value))->end()
                     ->validate()->ifTrue(static fn (int $value): bool => $value < 1)->thenInvalid('The largest file of a document must be at least 1 byte, %s given.')->end()
                 ->end()
             ->end();

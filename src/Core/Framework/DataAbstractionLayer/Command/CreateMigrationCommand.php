@@ -153,7 +153,7 @@ class CreateMigrationCommand extends Command
         if (\count($plugins) !== 1) {
             throw DataAbstractionLayerException::migrationPluginNotUnique(
                 $pluginName,
-                array_map(static fn (Plugin $plugin) => $plugin->getName(), $plugins)
+                array_map(static fn (Plugin $plugin): string => $plugin->getName(), $plugins)
             );
         }
 

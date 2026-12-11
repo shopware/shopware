@@ -89,7 +89,7 @@ class TelemetryTest extends TestCase
         $this->expectException(\RuntimeException::class);
 
         $telemetry->instrument(
-            callback: static fn () => throw new \RuntimeException('instrumented callback error'),
+            callback: static fn (): never => throw new \RuntimeException('instrumented callback error'),
             metric: new DurationMetric('op.duration'),
         );
     }

@@ -8,6 +8,7 @@ use Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector;
 use Rector\CodeQuality\Rector\Ternary\TernaryEmptyArrayArrayDimFetchToCoalesceRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\Class_\ClassConstantToSelfClassRector;
+use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromReturnDirectArrayRector;
@@ -50,6 +51,7 @@ return RectorConfig::configure()
     ->withRules([
         // Guards against the deprecated collection surface of EntitySearchResult (see #18655)
         EntitySearchResultGetEntitiesRector::class,
+
         ClassConstantToSelfClassRector::class,
         SimplifyEmptyArrayCheckRector::class,
         SimplifyEmptyCheckOnEmptyArrayRector::class,
@@ -57,6 +59,7 @@ return RectorConfig::configure()
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
 
         // types
+        AddArrowFunctionReturnTypeRector::class,
         AddArrowFunctionParamArrayWhereDimFetchRector::class,
         AddClosureParamTypeForArrayMapRector::class,
         AddClosureParamTypeForArrayReduceRector::class,

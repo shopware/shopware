@@ -18,7 +18,7 @@ class MailHeaderFooterTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (MailHeaderFooterTranslationEntity $mailTemplateTranslation) => $mailTemplateTranslation->getLanguageId());
+        return $this->fmap(static fn (MailHeaderFooterTranslationEntity $mailTemplateTranslation): string => $mailTemplateTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

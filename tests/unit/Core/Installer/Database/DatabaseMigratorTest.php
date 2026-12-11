@@ -101,7 +101,7 @@ class DatabaseMigratorTest extends TestCase
             ->willReturn(['migration']);
 
         $this->connection->method('executeStatement')->willReturnCallback(
-            static fn () => static::fail('The install must not be recorded before all migrations ran.')
+            static fn (): never => static::fail('The install must not be recorded before all migrations ran.')
         );
 
         $result = $this->databaseMigrator->migrate(0, $this->connection);

@@ -18,7 +18,7 @@ class DeliveryTimeTranslationCollection extends EntityCollection
      */
     public function getDeliveryTimeIds(): array
     {
-        return $this->fmap(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation) => $deliveryTimeTranslation->getDeliveryTimeId());
+        return $this->fmap(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation): string => $deliveryTimeTranslation->getDeliveryTimeId());
     }
 
     public function filterByDeliveryTimeId(string $id): self
@@ -31,7 +31,7 @@ class DeliveryTimeTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation) => $deliveryTimeTranslation->getLanguageId());
+        return $this->fmap(static fn (DeliveryTimeTranslationEntity $deliveryTimeTranslation): string => $deliveryTimeTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

@@ -614,16 +614,16 @@ class ThemeLifecycleService
         $allThemes = $this->getAllThemesPlain();
 
         $parentThemeConfigs = $allThemeConfigs->filter(
-            fn (StorefrontPluginConfiguration $parentConfig) => $this->isDependentTheme($parentConfig, $config)
+            fn (StorefrontPluginConfiguration $parentConfig): bool => $this->isDependentTheme($parentConfig, $config)
         );
 
         $technicalNames = $parentThemeConfigs->map(
-            static fn (StorefrontPluginConfiguration $theme) => $theme->getTechnicalName()
+            static fn (StorefrontPluginConfiguration $theme): string => $theme->getTechnicalName()
         );
 
         $parentThemes = array_filter(
             $allThemes,
-            static fn (array $theme) => \in_array($theme['technicalName'], $technicalNames, true)
+            static fn (array $theme): bool => \in_array($theme['technicalName'], $technicalNames, true)
         );
 
         $updateParents = [];

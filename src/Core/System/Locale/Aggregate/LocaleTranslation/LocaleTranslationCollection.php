@@ -18,7 +18,7 @@ class LocaleTranslationCollection extends EntityCollection
      */
     public function getLocaleIds(): array
     {
-        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation) => $localeTranslation->getLocaleId());
+        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation): string => $localeTranslation->getLocaleId());
     }
 
     public function filterByLocaleId(string $id): self
@@ -31,7 +31,7 @@ class LocaleTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation) => $localeTranslation->getLanguageId());
+        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation): string => $localeTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

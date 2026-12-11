@@ -320,7 +320,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
         ]);
 
         $result1 = $analyzer->analyze($product1, Context::createDefaultContext(), $config);
-        $words1 = $result1->map(static fn (AnalyzedKeyword $keyword) => $keyword->getKeyword());
+        $words1 = $result1->map(static fn (AnalyzedKeyword $keyword): string => $keyword->getKeyword());
         sort($words1);
 
         // Test with different order of keys
@@ -334,7 +334,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
         ]);
 
         $result2 = $analyzer->analyze($product2, Context::createDefaultContext(), $config);
-        $words2 = $result2->map(static fn (AnalyzedKeyword $keyword) => $keyword->getKeyword());
+        $words2 = $result2->map(static fn (AnalyzedKeyword $keyword): string => $keyword->getKeyword());
         sort($words2);
 
         sort($words1);

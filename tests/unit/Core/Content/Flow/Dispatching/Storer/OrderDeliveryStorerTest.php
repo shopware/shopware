@@ -76,7 +76,7 @@ class OrderDeliveryStorerTest extends TestCase
 
         $this->dispatcher->addListener(
             'mail-flow.data.order_delivery.criteria.event',
-            static fn (MailFlowDataCriteriaEvent $event) => $event->criteria->addAssociation('order')
+            static fn (MailFlowDataCriteriaEvent $event): \Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria => $event->criteria->addAssociation('order')
         );
 
         $storable = new StorableFlow('state_enter.order_delivery.state.shipped', Context::createDefaultContext(), [

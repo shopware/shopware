@@ -26,7 +26,7 @@ class MailTemplateTypeTranslationCollection extends EntityCollection
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
         );
 
-        return $this->fmap(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation) => $mailTemplateTypeTranslation->getMailTemplateTypeId());
+        return $this->fmap(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation): string => $mailTemplateTypeTranslation->getMailTemplateTypeId());
     }
 
     /**
@@ -54,7 +54,7 @@ class MailTemplateTypeTranslationCollection extends EntityCollection
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
         );
 
-        return $this->fmap(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation) => $mailTemplateTypeTranslation->getLanguageId());
+        return $this->fmap(static fn (MailTemplateTypeTranslationEntity $mailTemplateTypeTranslation): string => $mailTemplateTypeTranslation->getLanguageId());
     }
 
     /**

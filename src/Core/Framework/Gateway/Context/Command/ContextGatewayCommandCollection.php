@@ -31,6 +31,6 @@ class ContextGatewayCommandCollection extends Collection
      */
     public function getCommandTypes(): array
     {
-        return $this->map(static fn (AbstractContextGatewayCommand $command) => $command::getDefaultKeyName());
+        return $this->map(static fn (AbstractContextGatewayCommand $command): string => $command::getDefaultKeyName());
     }
 }

@@ -284,7 +284,7 @@ class ProductConfiguratorOrderTest extends TestCase
         $groups = $this->loader->load($salesChannelProduct, $this->context);
 
         static::assertSame(['Color', 'Size'], array_values(array_map(
-            static fn (PropertyGroupEntity $propertyGroupEntity) => $propertyGroupEntity->getName(),
+            static fn (PropertyGroupEntity $propertyGroupEntity): ?string => $propertyGroupEntity->getName(),
             $groups->getElements()
         )));
         static::assertNull($groups->get($materialGroupId));
@@ -408,7 +408,7 @@ class ProductConfiguratorOrderTest extends TestCase
 
         // get ordered PropertyGroupCollection
         $groups = $this->loader->load($salesChannelProduct, $this->context);
-        $propertyGroupNames = array_map(static fn (PropertyGroupEntity $propertyGroupEntity) => $propertyGroupEntity->getName(), $groups->getElements());
+        $propertyGroupNames = array_map(static fn (PropertyGroupEntity $propertyGroupEntity): ?string => $propertyGroupEntity->getName(), $groups->getElements());
 
         return array_values($propertyGroupNames);
     }

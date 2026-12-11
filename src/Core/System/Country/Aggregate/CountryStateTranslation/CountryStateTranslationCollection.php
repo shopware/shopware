@@ -18,7 +18,7 @@ class CountryStateTranslationCollection extends EntityCollection
      */
     public function getCountryStateIds(): array
     {
-        return $this->fmap(static fn (CountryStateTranslationEntity $countryStateTranslation) => $countryStateTranslation->getCountryStateId());
+        return $this->fmap(static fn (CountryStateTranslationEntity $countryStateTranslation): string => $countryStateTranslation->getCountryStateId());
     }
 
     public function filterByCountryStateId(string $id): self
@@ -31,7 +31,7 @@ class CountryStateTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (CountryStateTranslationEntity $countryStateTranslation) => $countryStateTranslation->getLanguageId());
+        return $this->fmap(static fn (CountryStateTranslationEntity $countryStateTranslation): string => $countryStateTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

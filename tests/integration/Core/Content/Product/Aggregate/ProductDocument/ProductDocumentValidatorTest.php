@@ -65,7 +65,7 @@ class ProductDocumentValidatorTest extends TestCase
         $adminApiSource = new AdminApiSource(null);
         $adminApiSource->setIsAdmin(true);
 
-        $errors = $this->errorsOf(fn () => $this->productRepository->update([[
+        $errors = $this->errorsOf(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->productRepository->update([[
             'id' => $this->ids->get('drill'),
             'documents' => [[
                 'translations' => [
@@ -83,7 +83,7 @@ class ProductDocumentValidatorTest extends TestCase
 
     public function testADocumentWithoutAFileDoesNotGetTheFileOfAnotherRecordOfTheWrite(): void
     {
-        $errors = $this->errorsOf(fn () => $this->productRepository->update([[
+        $errors = $this->errorsOf(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->productRepository->update([[
             'id' => $this->ids->get('drill'),
             'cover' => ['media' => ['id' => $this->createMedia('cover')]],
             'documents' => [['translations' => [Defaults::LANGUAGE_SYSTEM => ['title' => 'Manual']]]],

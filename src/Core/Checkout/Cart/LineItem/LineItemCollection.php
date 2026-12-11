@@ -138,13 +138,13 @@ class LineItemCollection extends Collection
      */
     public function getPayload(): array
     {
-        return $this->map(static fn (LineItem $lineItem) => $lineItem->getPayload());
+        return $this->map(static fn (LineItem $lineItem): array => $lineItem->getPayload());
     }
 
     public function getPrices(): PriceCollection
     {
         return new PriceCollection(
-            $this->fmap(static fn (LineItem $lineItem) => $lineItem->getPrice())
+            $this->fmap(static fn (LineItem $lineItem): ?\Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice => $lineItem->getPrice())
         );
     }
 
@@ -186,7 +186,7 @@ class LineItemCollection extends Collection
     public function filterGoods(): self
     {
         return $this->filter(
-            static fn (LineItem $lineItem) => $lineItem->isGood()
+            static fn (LineItem $lineItem): bool => $lineItem->isGood()
         );
     }
 
@@ -213,7 +213,7 @@ class LineItemCollection extends Collection
     public function getTypes(): array
     {
         return $this->fmap(
-            static fn (LineItem $lineItem) => $lineItem->getType()
+            static fn (LineItem $lineItem): string => $lineItem->getType()
         );
     }
 
@@ -223,7 +223,7 @@ class LineItemCollection extends Collection
     public function getReferenceIds(): array
     {
         return $this->fmap(
-            static fn (LineItem $lineItem) => $lineItem->getReferencedId()
+            static fn (LineItem $lineItem): ?string => $lineItem->getReferencedId()
         );
     }
 
@@ -234,7 +234,7 @@ class LineItemCollection extends Collection
 
     public function getTotalQuantity(): int
     {
-        return $this->reduce(static fn (int $result, LineItem $item) => $result + $item->getQuantity(), 0);
+        return $this->reduce(static fn (int $result, LineItem $item): int => $result + $item->getQuantity(), 0);
     }
 
     protected function getKey(LineItem $element): string

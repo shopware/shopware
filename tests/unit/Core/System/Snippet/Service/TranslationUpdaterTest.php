@@ -133,7 +133,7 @@ class TranslationUpdaterTest extends TestCase
 
         $loader = static::createStub(AbstractTranslationLoader::class);
         $loader->method('hasTranslationFiles')
-            ->willReturnCallback(static fn (string $locale) => \in_array($locale, ['es-ES', 'fr-FR'], true));
+            ->willReturnCallback(static fn (string $locale): bool => \in_array($locale, ['es-ES', 'fr-FR'], true));
 
         $plan = (new TranslationUpdater($loader, static::createStub(TranslationMetadataStore::class)))
             ->planInstall(['de-DE', 'es-ES', 'fr-FR', 'nl-NL', 'it-IT'], $metadata);

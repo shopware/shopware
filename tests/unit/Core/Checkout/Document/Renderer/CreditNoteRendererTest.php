@@ -526,10 +526,10 @@ class CreditNoteRendererTest extends TestCase
         $connection->method('fetchFirstColumn')
             ->willReturnCallback(static function ($sql, $params) use ($invoiceCreditIds, $creditNoteCreditIds) {
                 if (\array_key_exists('creditTechnicalName', $params)) {
-                    return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
+                    return array_map(static fn ($hexIds): string => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
                 }
 
-                return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
+                return array_map(static fn ($hexIds): string => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
             });
 
         $numberRangeValueGenerator = static::createStub(NumberRangeValueGeneratorInterface::class);

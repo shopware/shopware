@@ -19,7 +19,7 @@ class ProductConfiguratorSettingCollection extends EntityCollection
      */
     public function getProductIds(): array
     {
-        return $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator) => $productConfigurator->getProductId());
+        return $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator): string => $productConfigurator->getProductId());
     }
 
     public function filterByProductId(string $id): self
@@ -32,7 +32,7 @@ class ProductConfiguratorSettingCollection extends EntityCollection
      */
     public function getOptionIds(): array
     {
-        return $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator) => $productConfigurator->getOptionId());
+        return $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator): string => $productConfigurator->getOptionId());
     }
 
     public function filterByOptionId(string $id): self
@@ -43,7 +43,7 @@ class ProductConfiguratorSettingCollection extends EntityCollection
     public function getOptions(): PropertyGroupOptionCollection
     {
         return new PropertyGroupOptionCollection(
-            $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator) => $productConfigurator->getOption())
+            $this->fmap(static fn (ProductConfiguratorSettingEntity $productConfigurator): ?\Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionEntity => $productConfigurator->getOption())
         );
     }
 

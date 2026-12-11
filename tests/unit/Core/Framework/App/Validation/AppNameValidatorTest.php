@@ -23,7 +23,7 @@ class AppNameValidatorTest extends TestCase
     protected function setUp(): void
     {
         $this->appNameValidator = new AppNameValidator($this->createResolverFor(
-            static fn (Manifest $manifest) => $manifest->getPath()
+            static fn (Manifest $manifest): string => $manifest->getPath()
         ));
     }
 

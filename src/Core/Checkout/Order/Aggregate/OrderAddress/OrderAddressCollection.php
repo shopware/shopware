@@ -21,7 +21,7 @@ class OrderAddressCollection extends EntityCollection
      */
     public function getCountryIds(): array
     {
-        return $this->fmap(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getCountryId());
+        return $this->fmap(static fn (OrderAddressEntity $orderAddress): string => $orderAddress->getCountryId());
     }
 
     public function filterByCountryId(string $id): self
@@ -34,7 +34,7 @@ class OrderAddressCollection extends EntityCollection
      */
     public function getCountryStateIds(): array
     {
-        return $this->fmap(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getCountryStateId());
+        return $this->fmap(static fn (OrderAddressEntity $orderAddress): ?string => $orderAddress->getCountryStateId());
     }
 
     public function filterByCountryStateId(string $id): self
@@ -54,7 +54,7 @@ class OrderAddressCollection extends EntityCollection
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
         );
 
-        return $this->fmap(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getVatId());
+        return $this->fmap(static fn (OrderAddressEntity $orderAddress): ?string => $orderAddress->getVatId());
     }
 
     /**
@@ -73,14 +73,14 @@ class OrderAddressCollection extends EntityCollection
     public function getCountries(): CountryCollection
     {
         return new CountryCollection(
-            $this->fmap(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getCountry())
+            $this->fmap(static fn (OrderAddressEntity $orderAddress): ?\Shopware\Core\System\Country\CountryEntity => $orderAddress->getCountry())
         );
     }
 
     public function getCountryStates(): CountryStateCollection
     {
         return new CountryStateCollection(
-            $this->fmap(static fn (OrderAddressEntity $orderAddress) => $orderAddress->getCountryState())
+            $this->fmap(static fn (OrderAddressEntity $orderAddress): ?\Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity => $orderAddress->getCountryState())
         );
     }
 

@@ -54,7 +54,7 @@ class Action extends XmlElement
                 static fn (InputField $config): array => [...$config->jsonSerialize(), ...$config->toArray($defaultLocale)],
                 $this->config->getConfig()
             ),
-            'headers' => array_map(static fn (Parameter $header) => $header->jsonSerialize(), $this->headers->getParameters()),
+            'headers' => array_map(static fn (Parameter $header): array => $header->jsonSerialize(), $this->headers->getParameters()),
             'requirements' => $this->meta->getRequirements(),
             'label' => $meta['label'],
             'description' => $meta['description'],
@@ -93,7 +93,7 @@ class Action extends XmlElement
      */
     private function normalizeParameters(): array
     {
-        $parameters = array_map(static fn (Parameter $parameter) => $parameter->jsonSerialize(), $this->parameters->getParameters());
+        $parameters = array_map(static fn (Parameter $parameter): array => $parameter->jsonSerialize(), $this->parameters->getParameters());
 
         $parameters = json_encode($parameters, \JSON_THROW_ON_ERROR);
 

@@ -18,7 +18,7 @@ class StateMachineTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (StateMachineTranslationEntity $stateMachineTranslation) => $stateMachineTranslation->getLanguageId());
+        return $this->fmap(static fn (StateMachineTranslationEntity $stateMachineTranslation): string => $stateMachineTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

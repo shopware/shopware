@@ -31,7 +31,7 @@ class MissingIntegrationTestInSplitSuite
         $pullRequestFiles = $context->platform->pullRequest->getFiles();
 
         $addedTests = $pullRequestFiles
-            ->filter(fn (File $file) => \in_array($file->status, [File::STATUS_ADDED, File::STATUS_MODIFIED, File::STATUS_RENAMED], true))
+            ->filter(fn (File $file): bool => \in_array($file->status, [File::STATUS_ADDED, File::STATUS_MODIFIED, File::STATUS_RENAMED], true))
             ->filter(fn (File $file): bool => self::root($file->name) !== null && str_ends_with($file->name, 'Test.php'));
 
         if (\count($addedTests) === 0) {

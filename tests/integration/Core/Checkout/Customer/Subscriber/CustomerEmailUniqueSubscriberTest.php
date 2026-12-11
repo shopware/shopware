@@ -59,7 +59,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $email = Uuid::randomHex() . '@example.com';
         $this->createCustomer($email);
 
-        $this->expectCustomerEmailViolation(fn () => $this->createCustomer($email));
+        $this->expectCustomerEmailViolation(fn (): string => $this->createCustomer($email));
     }
 
     public function testAdminApiCreateRejectsDuplicateEmailWhenCustomersAreNotBoundToSalesChannel(): void
@@ -151,7 +151,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $email = Uuid::randomHex() . '@example.com';
         $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]);
 
-        $this->expectCustomerEmailViolation(fn () => $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]));
+        $this->expectCustomerEmailViolation(fn (): string => $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]));
     }
 
     public function testRepositoryCreateAllowsDuplicateGuestEmail(): void
@@ -173,7 +173,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $this->createCustomer($email);
         $customerId = $this->createCustomer(Uuid::randomHex() . '@example.com');
 
-        $this->expectCustomerEmailViolation(fn () => $this->customerRepository->update([[
+        $this->expectCustomerEmailViolation(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->customerRepository->update([[
             'id' => $customerId,
             'email' => $email,
         ]], $this->context));
@@ -185,7 +185,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
 
         $email = Uuid::randomHex() . '@example.com';
 
-        $this->expectCustomerEmailViolation(fn () => $this->customerRepository->create([
+        $this->expectCustomerEmailViolation(fn (): \Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent => $this->customerRepository->create([
             $this->createCustomerPayload($email),
             $this->createCustomerPayload($email),
         ], $this->context));

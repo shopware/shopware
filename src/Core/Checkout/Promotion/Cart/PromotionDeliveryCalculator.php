@@ -197,7 +197,7 @@ class PromotionDeliveryCalculator
         }
 
         $fixedPricesDiscountLineItems = $fixedPricesDiscountLineItems->filter(
-            fn (LineItem $discountLineItem) => $this->isRequirementValid($discountLineItem, $toCalculate, $context)
+            fn (LineItem $discountLineItem): bool => $this->isRequirementValid($discountLineItem, $toCalculate, $context)
         );
 
         // none of them applies, so the remaining discounts keep their chance and the calculation loop reports the errors

@@ -18,7 +18,7 @@ class ProductTranslationCollection extends EntityCollection
      */
     public function getProductIds(): array
     {
-        return $this->fmap(static fn (ProductTranslationEntity $productTranslation) => $productTranslation->getProductId());
+        return $this->fmap(static fn (ProductTranslationEntity $productTranslation): string => $productTranslation->getProductId());
     }
 
     public function filterByProductId(string $id): self
@@ -31,7 +31,7 @@ class ProductTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (ProductTranslationEntity $productTranslation) => $productTranslation->getLanguageId());
+        return $this->fmap(static fn (ProductTranslationEntity $productTranslation): string => $productTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self

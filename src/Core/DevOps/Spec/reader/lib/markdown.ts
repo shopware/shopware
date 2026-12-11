@@ -96,6 +96,12 @@ export function enhanceSpecBody(body: HTMLElement, spec: Spec, report: Report, t
     for (const item of body.querySelectorAll('li')) {
         const strong = item.querySelector(':scope > strong:first-child, :scope > p:first-child > strong:first-child');
         const ruleId = strong?.textContent?.trim() ?? '';
+        if (strong !== null && spec.openQuestions.some((question) => question.id === ruleId)) {
+            item.id = `question-${ruleId}`;
+
+            continue;
+        }
+
         if (strong === null || !spec.rules.some((rule) => rule.id === ruleId)) {
             continue;
         }

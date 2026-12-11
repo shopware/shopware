@@ -40,11 +40,11 @@ const examplesMissing = computed<Gap[]>(() =>
 
 const questions = computed<Gap[]>(() =>
     props.report.specs.flatMap((spec) =>
-        spec.openQuestions.map((question, index) => ({
-            key: `${spec.id}-${index}`,
-            href: specHref(spec.id),
-            label: spec.title,
-            text: question,
+        spec.openQuestions.map((question) => ({
+            key: `${spec.id}-${question.id}`,
+            href: specHref(spec.id, `question-${question.id}`),
+            label: `${spec.id} ${question.id}`,
+            text: question.text,
         })),
     ),
 );

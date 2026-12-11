@@ -19,6 +19,13 @@ export interface Rule {
     text: string;
 }
 
+export interface Question {
+    /** e.g. `Q1` */
+    id: string;
+    /** The first line of the question, without its ID */
+    text: string;
+}
+
 export interface Example {
     /** e.g. `ES-PRESETS-001` */
     id: string;
@@ -38,7 +45,7 @@ export interface Spec {
     links: string[];
     rules: Rule[];
     examples: Example[];
-    openQuestions: string[];
+    openQuestions: Question[];
     /** The Markdown after the front matter */
     body: string;
 }

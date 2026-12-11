@@ -1,5 +1,5 @@
 import { parse as parseYaml } from 'yaml';
-import { STATUSES, type Domain, type Example, type Rule, type Spec, type SpecStatus } from './model.ts';
+import { STATUSES, type Domain, type Example, type Question, type Rule, type Spec, type SpecStatus } from './model.ts';
 
 export const SPEC_ID_PATTERN = '[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*';
 
@@ -15,6 +15,7 @@ const EXAMPLE_HEADING = new RegExp(`^###\\s+(${EXAMPLE_ID_PATTERN})\\b:?\\s*(.*)
 const RULE = /^- \*\*(R\d+)\*\*\s*(.*)$/;
 const RULE_LINE = /^Rules?:(.*)$/;
 const RULE_ID = /\bR\d+\b/g;
+const QUESTION = /^\*\*(Q\d+)\*\*\s*(.*)$/;
 
 interface FrontMatter {
     data: Record<string, unknown>;
@@ -25,6 +26,7 @@ interface FrontMatter {
  * Reads a spec file: its front matter, business rules, examples and open questions.
  *
  * - A rule is a list item that starts with its bold ID: `- **R1** Text`.
+ * - An open question is a list item of the `## Open questions` section that starts with its bold ID: `- **Q1** Text`.
  * - An example is a level-three heading that starts with its ID: `### ES-PRESETS-001: Title`.
  *   It names its rules on a `Rule: R1` or `Rules: R1, R3` line before the next heading.
  */
@@ -124,7 +126,7 @@ export function parseSpec(path: string, domain: string, area: string, content: s
         links: Array.isArray(data.links) ? data.links.filter((link): link is string => typeof link === 'string') : [],
         rules,
         examples,
-        openQuestions: openQuestions(body),
+        openQuestions: openQuestions(path, body, errors),
         body,
     };
 }
@@ -199,14 +201,26 @@ function parseFrontMatter(path: string, content: string, errors: string[]): Fron
     return { data: data as Record<string, unknown>, body: content.slice(match[0].length) };
 }
 
-/** The top-level list items of the `## Open questions` section */
-function openQuestions(body: string): string[] {
-    const questions: string[] = [];
+/**
+ * The top-level list items of the `## Open questions` section.
+ * Each has an ID, so a rule, a review comment or a meeting note can refer to it.
+ */
+function openQuestions(path: string, body: string, errors: string[]): Question[] {
+    const questions: Question[] = [];
 
     for (const line of sectionLines(body, 'Open questions')) {
         const item = /^- (.+)$/.exec(line);
-        if (item !== null) {
-            questions.push(item[1].trim());
+        if (item === null) {
+            continue;
+        }
+
+        const question = QUESTION.exec(item[1].trim());
+        if (question === null) {
+            errors.push(`${path}: the open question "${item[1].trim()}" must start with its ID, for example **Q1**`);
+        } else if (questions.some((existing) => existing.id === question[1])) {
+            errors.push(`${path}: open question ${question[1]} is declared twice`);
+        } else {
+            questions.push({ id: question[1], text: question[2].trim() });
         }
     }
 

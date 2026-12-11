@@ -181,7 +181,7 @@ describe('spec files', () => {
                 '',
                 '## Open questions',
                 '',
-                '- Is this enough?',
+                '- **Q1** Is this enough?',
                 '  A second line.',
                 '',
             ].join('\n'),
@@ -192,7 +192,7 @@ describe('spec files', () => {
         assert.deepEqual(demo.links, ['https://example.com']);
         assert.deepEqual(demo.rules, [{ id: 'R1', text: 'First rule.' }]);
         assert.deepEqual(demo.examples, [{ id: 'DEMO-001', title: 'Covers a rule', ruleIds: ['R1'] }]);
-        assert.deepEqual(demo.openQuestions, ['Is this enough?']);
+        assert.deepEqual(demo.openQuestions, [{ id: 'Q1', text: 'Is this enough?' }]);
         assert.equal(demo.domain, 'shop');
         assert.equal(demo.area, 'demo-area');
     });
@@ -332,6 +332,45 @@ describe('layout', () => {
     });
 });
 
+describe('open questions', () => {
+    function specWithQuestions(questions: string[]): void {
+        write(
+            'specs/shop/demo-area/demo.md',
+            `---\nid: DEMO\ntitle: Demo\nstatus: exploring\n---\n\n## Open questions\n\n${questions.join('\n')}\n`,
+        );
+    }
+
+    // Without an ID, nobody can refer to a question from a rule, a review or a meeting note.
+    it('fails on an open question without an ID', () => {
+        specWithQuestions(['- **Q1** Is this enough?', '- Who decides?']);
+
+        const report = run();
+
+        assert.deepEqual(report.errors, [
+            'specs/shop/demo-area/demo.md: the open question "Who decides?" must start with its ID, for example **Q1**',
+        ]);
+        assert.deepEqual(report.specs[0].openQuestions, [{ id: 'Q1', text: 'Is this enough?' }]);
+    });
+
+    it('fails on an open question ID that is used twice', () => {
+        specWithQuestions(['- **Q1** Is this enough?', '- **Q1** Who decides?']);
+
+        assert.deepEqual(run().errors, ['specs/shop/demo-area/demo.md: open question Q1 is declared twice']);
+    });
+
+    it('accepts IDs with gaps, because an answered question is removed', () => {
+        specWithQuestions(['- **Q1** Is this enough?', '  Blocks R1.', '- **Q4** Who decides?']);
+
+        const report = run();
+
+        assert.deepEqual(report.errors, []);
+        assert.deepEqual(
+            report.specs[0].openQuestions.map((question) => question.id),
+            ['Q1', 'Q4'],
+        );
+    });
+});
+
 describe('goal', () => {
     function specWithGoal(status: string, goal: string): void {
         write(
@@ -370,7 +409,7 @@ describe('goal', () => {
         write(
             'specs/shop/demo-area/demo.md',
             '---\nid: DEMO\ntitle: Demo\nstatus: exploring\n---\n\n## Goal\n\nMerchants need an overview.\n\n' +
-                '## Open questions\n\n- Today the editor opens on a canvas, does that stay?\n',
+                '## Open questions\n\n- **Q1** Today the editor opens on a canvas, does that stay?\n',
         );
 
         assert.deepEqual(run().warnings, []);

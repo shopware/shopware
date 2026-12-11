@@ -472,6 +472,23 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
 
+### Signed ACL token for app backends
+
+App backends can now check what the current Administration user is allowed to do without calling the shop.
+An Administration module of an app requests a token with `sw.context.getAclToken()` from the Meteor Admin SDK and sends it to its own backend, for example in the `x-shopware-auth` header.
+
+```ts
+const { token } = await sw.context.getAclToken();
+```
+
+The token is a JWT signed with HS256 and valid for five minutes.
+The signing secret is the one the app backend returned during registration (the `shop-secret`), not the `app-secret` from the Shopware Account.
+Its `permissions` claim lists the ACL privileges the app and the user have in common, such as `product:read`.
+Verify the signature, `iss` (shop ID), `aud` (`app:<appName>`) and the expiry in the backend before trusting it.
+
+A backend can request the same token from the new Admin API route `POST /api/app-system/{appName}/acl-token` with its app integration and the `sw-app-user-id` header.
+Frontend checks such as `sw.context.getUserInformation()` are still fine for rendering, but they do not authorize anything in a backend.
+
 ### Subscription IDs in the payment payload
 
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.

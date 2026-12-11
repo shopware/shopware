@@ -21,8 +21,9 @@ inject
   repositoryFactory
   searchPreferencesService
   searchRankingService
-  ssoSettingsService
+  ssoSettingsService  [deprecated tag:v6.8.0]
   userService
+  userVerificationService
   validationApiService
 
 data
@@ -92,13 +93,14 @@ methods
   saveUserTheme(): Promise<any>
   setMediaItem(arg0: any): any
   updateCurrentUser(): Promise<any>
+  verifyAndSaveUser(): Promise<any>
 
 blocks
   sw_profile_index
     sw_profile_index_actions
     sw_profile_index_content_confirm_password_modal
     sw_profile_index_headline
-    sw_profile_index_media_upload_actions_media_modal  [after v-if]
+    sw_profile_index_media_upload_actions_media_modal
     sw_profile_index_router_view
     sw_profile_index_smart_bar_back
     sw_profile_index_tabs

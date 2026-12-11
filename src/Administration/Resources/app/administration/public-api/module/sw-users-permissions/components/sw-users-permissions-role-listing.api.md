@@ -16,7 +16,8 @@ mixins
 inject
   acl
   repositoryFactory
-  ssoSettingsService
+  ssoSettingsService  [deprecated tag:v6.8.0]
+  userVerificationService
 
 emits
   get-list(...args: any[])
@@ -49,7 +50,7 @@ methods
 blocks
   sw_users_permissions_role_listing
     sw_users_permissions_role_listing_empty_state  [after v-if]
-    sw_users_permissions_role_listing_grid  [after v-if]
+    sw_users_permissions_role_listing_grid
       sw_users_permissions_role_listing_grid_action_modals
         sw_users_permissions_role_listing_grid_actions_modals_modal  [scope: item]
           sw_users_permissions_role_listing_grid_actions_modals_modal_delete_text  [scope: item]

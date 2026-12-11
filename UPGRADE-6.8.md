@@ -414,6 +414,13 @@ After a customer logs out, the storefront session now holds the context token th
 
 # API
 
+## Product export validation returns HTTP 422 for invalid exports
+
+`POST /api/_action/product-export/validate` changed from HTTP 200 to HTTP 422 when the export renders but fails validation.
+Handle HTTP 422 in your client's error path and read `content` and `errors[].message` from the response body.
+Template rendering failures return the standard HTTP 400 error response.
+Successful validation returns HTTP 204.
+
 ## Business account registration requires a company
 
 `POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
@@ -2096,6 +2103,12 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Removed `ssoSettingsService` injection from the profile and role pages
+
+The `ssoSettingsService` injection of `sw-profile-index`, `sw-users-permissions-role-detail` and `sw-users-permissions-role-listing` is deprecated and will be removed.
+These components verify the user through `userVerificationService.verify()`, which handles SSO sessions itself.
+Extensions that read `this.ssoSettingsService` in an override of these components should inject the service themselves.
 
 ## Address and canonical variant selects based on `sw-entity-single-select`
 

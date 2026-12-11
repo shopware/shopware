@@ -241,7 +241,7 @@ export default {
                 return checkBoxCurrency.id === currencyId;
             });
 
-            return currency?.name ?? '';
+            return currency?.translated?.name || currency?.name || '';
         },
 
         getCurrencyById(currencyId) {

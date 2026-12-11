@@ -16,6 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -59,6 +60,29 @@ class OrderLineItemDefinitionTest extends TestCase
     public function testSince(): void
     {
         static::assertSame('6.0.0.0', $this->definition->since());
+    }
+
+    public function testLineItemDefaults(): void
+    {
+        static::assertSame(
+            ['good' => true, 'removable' => true, 'stackable' => true, 'position' => 1],
+            $this->definition->getDefaults(),
+        );
+    }
+
+    public function testLineItemFlagsAreRequiredWithTheMajor(): void
+    {
+        static::assertTrue($this->definition->getField('good')?->is(Required::class));
+        static::assertTrue($this->definition->getField('removable')?->is(Required::class));
+        static::assertTrue($this->definition->getField('stackable')?->is(Required::class));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLineItemFlagsAreOptionalBeforeTheMajor(): void
+    {
+        static::assertFalse($this->definition->getField('good')?->is(Required::class));
+        static::assertFalse($this->definition->getField('removable')?->is(Required::class));
+        static::assertFalse($this->definition->getField('stackable')?->is(Required::class));
     }
 
     public function testIdFieldIsPrimaryKey(): void

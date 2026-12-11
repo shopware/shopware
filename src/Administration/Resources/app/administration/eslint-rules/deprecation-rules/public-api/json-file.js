@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * Reads JSON files for the public API rules. A file is read again once it changed, so an editor that keeps ESLint
- * running sees a new setup run. The files are only read, never written.
+ * running sees the change. The files are only read, never written.
  */
 
 const fs = require('fs');

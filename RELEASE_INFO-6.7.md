@@ -456,6 +456,12 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### `dump()` in mail templates in debug mode
+
+Templates rendered by `StringTemplateRenderer`, such as mail templates, now use the debug mode of the platform Twig environment.
+In debug mode (`APP_ENV=dev`), `{{ dump() }}` and `{{ dump(order) }}` in a mail template print the available data.
+In production, `dump()` stays a no-op.
+
 ## API
 
 ### App template priority requires a value when set explicitly

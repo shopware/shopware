@@ -9,11 +9,6 @@ use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Collection;
-use function array_combine;
-use function array_key_exists;
-use function array_map;
-use function in_array;
-use function is_float;
 
 /**
  * @extends Collection<LineItem, string>
@@ -45,7 +40,7 @@ class LineItemCollection extends Collection
 
         if ($exists) {
             $newQuantity = $lineItem->getQuantity() + $exists->getQuantity();
-            if (is_float($newQuantity)) {
+            if (\is_float($newQuantity)) {
                 // PHP int overflow automatically becomes float, obviously not a valid input
                 return;
             }
@@ -120,7 +115,7 @@ class LineItemCollection extends Collection
         );
 
         foreach ($this->buildFlat($this) as $lineItem) {
-            if (in_array($state, $lineItem->getStates(), true)) {
+            if (\in_array($state, $lineItem->getStates(), true)) {
                 return true;
             }
         }
@@ -171,7 +166,7 @@ class LineItemCollection extends Collection
                 $priceDefinitionPriority = $lineItem->getPriceDefinition()->getPriority();
             }
 
-            if (!array_key_exists($priceDefinitionPriority, $lineItemsByPricePriority)) {
+            if (!\array_key_exists($priceDefinitionPriority, $lineItemsByPricePriority)) {
                 $lineItemsByPricePriority[$priceDefinitionPriority] = [];
             }
             $lineItemsByPricePriority[$priceDefinitionPriority][] = $lineItem;
@@ -182,8 +177,8 @@ class LineItemCollection extends Collection
 
         if ($lineItemsByPricePriority !== []) {
             $merged = array_merge(...$lineItemsByPricePriority);
-            $this->elements = array_combine(
-                array_map($this->getKey(...), $merged),
+            $this->elements = \array_combine(
+                \array_map($this->getKey(...), $merged),
                 $merged,
             );
         }

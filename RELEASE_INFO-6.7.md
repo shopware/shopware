@@ -353,6 +353,7 @@ Use it for indexers that depend on a license or a setting that can change withou
 Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.
 If you write app records directly through the DAL or SQL, pass an integer for the template priority or omit the field on create to use `0`.
 This should really be an edge-case, as services like the `AppManager` are meant to be used for handling apps.
+
 ### Store API cookie groups can omit the YouTube and Vimeo entries
 
 `GET /store-api/cookie-groups` no longer returns the `youtube-video` and `vimeo-video` entries for a sales channel where `core.basicInformation.hideYoutubeVideoCookieEntry` or `core.basicInformation.hideVimeoVideoCookieEntry` is enabled.

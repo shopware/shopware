@@ -61,15 +61,17 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             elementTypeStore: { getByName: () => null },
             languageId: SYSTEM_LANGUAGE_ID,
             typeLabel: 'Text',
-            mappingCandidates: [{ path: 'product.name', label: 'mapping.productName' }],
+            mappingCatalogues: { root: [{ path: 'product.name', label: 'mapping.productName' }], item: [] },
             $te: (key: string) => key === 'mapping.productName',
             $t: () => 'Product name',
         });
-        const options = (labelMock.mock.calls as unknown[][])[0][3] as { resolveMappingLabel: (path: string) => string };
+        const options = (labelMock.mock.calls as unknown[][])[0][3] as {
+            resolveMappingLabel: (path: string, scope: string) => string;
+        };
         const { resolveMappingLabel } = options;
 
-        expect(resolveMappingLabel('product.name')).toBe('Product name');
-        expect(resolveMappingLabel('category.name')).toBe('category.name');
+        expect(resolveMappingLabel('product.name', 'root')).toBe('Product name');
+        expect(resolveMappingLabel('category.name', 'root')).toBe('category.name');
     });
 
     it('reads the label segments as one plain text', () => {
@@ -245,6 +247,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 }),
             },
             resolveAddBlockedReason: () => null,
+            itemSource: null,
             $te: () => false,
             $t: (key: string) => key,
         };
@@ -257,6 +260,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 elements: [],
                 addBlockedReason: null,
                 repeatedOver: null,
+                itemSource: null,
             },
         ]);
     });

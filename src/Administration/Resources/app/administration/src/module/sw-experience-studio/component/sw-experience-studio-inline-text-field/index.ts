@@ -4,7 +4,7 @@ import type {
     ContentSystemInlineMappingToken,
     ContentSystemMappingCandidate,
 } from 'src/core/service/api/content-system-mapping-candidate.api.service';
-import { getInlineMappingLabel, type MappingScope } from '../../util/element-mapping.util';
+import { getInlineMappingTokenLabel, type MappingScope } from '../../util/element-mapping.util';
 import {
     editorHtmlToTokens,
     getMappingTokenKey,
@@ -287,13 +287,9 @@ export default Shopware.Component.wrapComponentConfig({
 
         /** A chip for the current item is labelled from the item catalogue and says that it reads the current item. */
         getCandidateLabel(path: string, scope: MappingScope = 'root'): string {
-            if (scope === 'item') {
-                return this.$t('sw-experience-studio.detail.elementSettings.mapping.itemLabel', {
-                    label: getInlineMappingLabel(this.itemCandidates, path, this.$te, this.$t),
-                });
-            }
+            const catalogues = { root: this.candidates, item: this.itemCandidates };
 
-            return getInlineMappingLabel(this.candidates, path, this.$te, this.$t);
+            return getInlineMappingTokenLabel({ path, scope }, catalogues, this.$te, this.$t);
         },
 
         /**

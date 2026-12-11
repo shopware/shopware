@@ -4,6 +4,7 @@ import type {
 } from 'src/core/service/api/content-system-element-type.api.service';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import { anchorLanguageId, getPropertyControlType } from './element-settings.util';
+import type { MappingScope } from './element-mapping.util';
 
 type LabelledElementType = Pick<ContentSystemElementTypeSpecification, 'properties' | 'previewProperty'>;
 
@@ -28,20 +29,20 @@ const TEXT_SEPARATING_ELEMENTS = 'address, blockquote, br, div, h1, h2, h3, h4, 
  */
 export type ContentElementLabelSegment = { kind: 'text'; text: string } | { kind: 'mapping'; text: string };
 
-/** Answers the readable label of a mapping path; the path itself when the catalogue does not describe it. */
-type MappingLabelResolver = (path: string) => string;
+/** Answers the readable label of a mapping path in its scope; the path when the catalogue does not describe it. */
+type MappingLabelResolver = (path: string, scope: MappingScope) => string;
 
 /**
  * Display-only copy of the server's `InlineMappingTokenParser` pattern. It decides nothing but how a label reads:
  * the server alone judges and expands tokens.
  */
-const INLINE_MAPPING_TOKEN_PATTERN = /\{\{\s*map:([^{}]*?)\s*\}\}/g;
+const INLINE_MAPPING_TOKEN_PATTERN = /\{\{\s*map:(item@)?([^{}]*?)\s*\}\}/g;
 
 /**
  * Names an element instance in editor UIs: the content of the type's preview property, else an authored name,
  * else `fallback`. Inline mapping tokens of an inline-mappable preview property become mapping segments named by
- * `resolveMappingLabel`, by their path without it. Every segment text is plain text from untrusted author content,
- * so render it as text or escape it.
+ * `resolveMappingLabel` from their path and scope, by their path without it. Every segment text is plain text from
+ * untrusted author content, so render it as text or escape it.
  *
  * A translatable value is read like the storefront serves it, the selected language before the system language,
  * and a value in no valid stored shape counts as missing instead of failing the render.
@@ -134,7 +135,7 @@ function splitMappingTokens(line: string, resolveMappingLabel: MappingLabelResol
     let cursor = 0;
 
     for (const match of line.matchAll(INLINE_MAPPING_TOKEN_PATTERN)) {
-        const path = match[1];
+        const path = match[2];
 
         // A token without a path maps nothing, so it stays the text the author typed.
         if (path.trim() === '') {
@@ -142,7 +143,7 @@ function splitMappingTokens(line: string, resolveMappingLabel: MappingLabelResol
         }
 
         segments.push({ kind: 'text', text: line.slice(cursor, match.index) });
-        segments.push({ kind: 'mapping', text: resolveMappingLabel(path) });
+        segments.push({ kind: 'mapping', text: resolveMappingLabel(path, match[1] === undefined ? 'root' : 'item') });
         cursor = match.index + match[0].length;
     }
 

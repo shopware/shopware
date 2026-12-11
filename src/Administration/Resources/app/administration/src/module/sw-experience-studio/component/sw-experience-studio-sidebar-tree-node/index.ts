@@ -3,12 +3,13 @@ import type { ContentElementNode } from 'src/core/service/content-element.types'
 import type { ContentSystemMappingCandidate } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import { anchorLanguageId } from '../../util/element-settings.util';
 import { type ContentElementLabelSegment, getContentElementLabelSegments } from '../../util/content-element-label.util';
-import { getInlineMappingLabel } from '../../util/element-mapping.util';
+import { getInlineMappingTokenLabel, type MappingScope } from '../../util/element-mapping.util';
 import { countPendingMovesInto, type PendingElementOperation } from '../../util/pending-element-operation.util';
 import { getRepeatedSlotCollectionTitle, translateContentSystemText } from '../../util/content-system-translation.util';
 import { walkContentElements } from '../../util/content-element.util';
 import { announceHoveredDropZones, clearDropTarget, sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
 import type { ExperienceStudioElementTypeStore } from '../../store/experience-studio-element-type.store';
+import type { ExperienceStudioMappingCandidateStore } from '../../store/experience-studio-mapping-candidate.store';
 
 import template from './sw-experience-studio-sidebar-tree-node.html.twig';
 import './sw-experience-studio-sidebar-tree-node.scss';
@@ -63,6 +64,8 @@ type SlotEntry = {
     addBlockedReason: string | null;
     /** Translated title of the collection the storefront repeats the slot over, `null` for a slot rendered once. */
     repeatedOver: string | null;
+    /** Item source the slot's elements see: its own `repeat.as`, else the one enclosing the element. */
+    itemSource: string | null;
 };
 
 /**
@@ -93,57 +96,48 @@ export default Shopware.Component.wrapComponentConfig({
         },
         selectedElementId: {
             type: String,
-            required: false,
             default: null,
         },
         depth: {
             type: Number,
-            required: false,
             default: 0,
         },
         allowDragAndDrop: {
             type: Boolean,
-            required: false,
             default: false,
         },
         validateMoveTarget: {
             type: Function as unknown as PropType<((payload: MoveElementPayload) => boolean) | null>,
-            required: false,
             default: null,
         },
         /** Page rule for a move that leaves the element where it is; such a target is neither offered nor forbidden. */
         isMoveWithoutEffect: {
             type: Function as PropType<(payload: MoveElementPayload) => boolean>,
-            required: false,
         },
         getSlotAddBlocker: {
             type: Function as PropType<SlotAddBlockerResolver>,
-            required: false,
         },
         parentElementId: {
             type: String,
-            required: false,
             default: null,
         },
         parentSlotName: {
             type: String,
-            required: false,
             default: null,
         },
         indexInParent: {
             type: Number,
-            required: false,
             default: null,
         },
         /** Catalogue that names the inline mapping tokens in element labels. */
         mappingCandidates: {
             type: Array as PropType<ContentSystemMappingCandidate[]>,
-            required: false,
             default: () => [],
         },
+        /** `repeat.as` of the closest repeated slot enclosing the element, `null` outside any. */
+        itemSource: { type: String as PropType<string | null>, default: null },
         pendingElementOperations: {
             type: Array as PropType<PendingElementOperation[]>,
-            required: false,
             default: () => [],
         },
     },
@@ -193,8 +187,18 @@ export default Shopware.Component.wrapComponentConfig({
 
             return getContentElementLabelSegments(this.contentElement, type, this.languageId, {
                 fallback: this.typeLabel,
-                resolveMappingLabel: (path) => getInlineMappingLabel(this.mappingCandidates, path, this.$te, this.$t),
+                resolveMappingLabel: (path, scope) =>
+                    getInlineMappingTokenLabel({ path, scope }, this.mappingCatalogues, this.$te, this.$t),
             });
+        },
+
+        /** Catalogues that name the inline mapping tokens in the element label, by token scope. */
+        mappingCatalogues(): Record<MappingScope, ContentSystemMappingCandidate[]> {
+            const store = Shopware.Store.get(
+                'experienceStudioMappingCandidate' as never,
+            ) as ExperienceStudioMappingCandidateStore;
+
+            return { root: this.mappingCandidates, item: store.getBySource(this.itemSource) };
         },
 
         /** The label as plain text, for tooltips and accessible names. */
@@ -239,6 +243,7 @@ export default Shopware.Component.wrapComponentConfig({
                     elements: Array.isArray(slots[name]) ? slots[name] : [],
                     addBlockedReason: this.resolveAddBlockedReason(name),
                     repeatedOver: getRepeatedSlotCollectionTitle(type, definition, this.$te, this.$t),
+                    itemSource: definition?.repeat?.as ?? this.itemSource,
                 };
             });
         },
@@ -279,13 +284,14 @@ export default Shopware.Component.wrapComponentConfig({
 
         /**
          * The only slot of the element while it holds elements or awaits a moved one, so the tree can omit its slot row.
-         * While that slot is empty its row stays, as the one thing an expanded empty element shows.
+         * While that slot is empty its row stays, as the one thing an expanded empty element shows. A repeated slot
+         * keeps its row too, which carries the hint that its elements show once per item.
          */
         singleSlot(): SlotEntry | null {
             const [slot] = this.slotEntries;
             const holdsElements = slot && slot.elements.length + this.pendingMoveCount(slot.name, null, 0) > 0;
 
-            return this.slotEntries.length === 1 && holdsElements ? slot : null;
+            return this.slotEntries.length === 1 && holdsElements && slot.repeatedOver === null ? slot : null;
         },
 
         /** Tooltip HTML for the element name, empty while the name fits. */

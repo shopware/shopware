@@ -132,6 +132,28 @@ export function getInlineMappingLabel(
 }
 
 /**
+ * The readable label of an inline mapping token, as `getInlineMappingLabel` names it from the catalogue of its
+ * scope. A token for the current item additionally says that it reads the current item.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function getInlineMappingTokenLabel(
+    { path, scope }: { path: string; scope: MappingScope },
+    catalogues: Record<MappingScope, ContentSystemMappingCandidate[]>,
+    exists: (key: string) => boolean,
+    translate: (key: string, values?: Record<string, unknown>) => string,
+): string {
+    if (scope === 'root') {
+        return getInlineMappingLabel(catalogues.root, path, exists, translate);
+    }
+
+    return translate('sw-experience-studio.detail.elementSettings.mapping.itemLabel', {
+        label: getInlineMappingLabel(catalogues.item, path, exists, translate),
+    });
+}
+
+/**
  * Formats a valid serialized source like
  * Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference::displayName().
  *
@@ -233,9 +255,9 @@ export function findEnclosingItemSource(
 
 /**
  * Mirrors the item marker of the server's `InlineMappingTokenParser::TOKEN_PATTERN`. The editor otherwise takes a
- * token's scope from the server's parse result, which exists only for the text being edited. This scan also counts
- * tokens the parser ignores, such as tokens inside markup, so it may block a move the server would allow, never the
- * reverse.
+ * token's scope from the server's parse result, which exists only for the text being edited. Like
+ * `StoredMappingInspector::readsCurrentItem()`, it counts every item token, including malformed ones and ones inside
+ * markup.
  */
 const INLINE_ITEM_TOKEN_PATTERN = /\{\{\s*map:item@[^{}]*?\s*\}\}/;
 

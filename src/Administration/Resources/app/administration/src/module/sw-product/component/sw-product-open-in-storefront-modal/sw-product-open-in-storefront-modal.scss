@@ -14,6 +14,11 @@
         color: var(--color-text-primary-default);
     }
 
+    &__result-loader {
+        position: relative;
+        min-height: var(--scale-size-64);
+    }
+
     &__result {
         display: flex;
         flex-direction: column;

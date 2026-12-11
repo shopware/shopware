@@ -300,11 +300,8 @@ class ConfigurationTest extends TestCase
         static::assertNull($config['http_cache']['policies']['my_policy']['headers']['no_vary_search']);
     }
 
-    /**
-     * @param mixed $value
-     */
     #[DataProvider('invalidNoVarySearchProvider')]
-    public function testNoVarySearchConfigRejectsInvalidValues($value, string $given): void
+    public function testNoVarySearchConfigRejectsInvalidValues(string $value, string $given): void
     {
         $this->expectExceptionObject(new InvalidConfigurationException(\sprintf(
             'Invalid configuration for path "shopware.http_cache.policies.my_policy.headers.no_vary_search": '

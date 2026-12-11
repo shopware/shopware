@@ -64,7 +64,7 @@ class ProductSearchTermInterpreterTest extends TestCase
         $keywordLoader = static::createMock(KeywordLoader::class);
 
         $keywordLoader->expects($this->once())->method('fetch')
-            ->with(static::callback(static function ($tokenSlops) use ($term) {
+            ->with(static::callback(static function ($tokenSlops) use ($term): bool {
                 $tokens = [
                     ...$tokenSlops[$term]['reversed'],
                     ...$tokenSlops[$term]['normal'],
@@ -100,7 +100,7 @@ class ProductSearchTermInterpreterTest extends TestCase
         $term = 'Aerodynamic Aluminum Chambermaid Placemats';
         $keywordLoader = static::createMock(KeywordLoader::class);
         $keywordLoader->expects($this->once())->method('fetch')
-            ->willReturnCallback(static function ($tokenSlops) {
+            ->willReturnCallback(static function ($tokenSlops): array {
                 return [
                     ['aerodynamic', '1', '0', '0', '0'],
                     ['alumimagic', '0', '1', '0', '0'],
@@ -147,7 +147,7 @@ class ProductSearchTermInterpreterTest extends TestCase
         $term = 'search';
         $keywordLoader = static::createMock(KeywordLoader::class);
         $keywordLoader->expects($this->once())->method('fetch')
-            ->willReturn(array_map(static fn (int $index) => [\sprintf('keyword-%02d', $index), '1'], range(1, 12)));
+            ->willReturn(array_map(static fn (int $index): array => [\sprintf('keyword-%02d', $index), '1'], range(1, 12)));
 
         $configLoader = static::createStub(SearchConfigLoader::class);
         $configLoader->method('load')->willReturn([['min_search_length' => 3, 'excluded_terms' => []]]);

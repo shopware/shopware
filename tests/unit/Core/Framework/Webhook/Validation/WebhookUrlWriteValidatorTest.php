@@ -13,14 +13,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Framework\Webhook\Validation\WebhookTargetValidator;
 use Shopware\Core\Framework\Webhook\Validation\WebhookUrlWriteValidator;
 use Shopware\Core\Framework\Webhook\WebhookDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -100,18 +99,7 @@ class WebhookUrlWriteValidatorTest extends TestCase
     {
         $event = $this->dispatch('http://example.com/webhook');
 
-        $thrown = null;
-        try {
-            $event->getExceptions()->tryToThrow();
-        } catch (WriteException $e) {
-            $thrown = $e;
-        }
-
-        static::assertNotNull($thrown);
-
-        $violationException = $thrown->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $violationException);
-        static::assertSame('/url', $violationException->getViolations()->get(0)->getPropertyPath());
+        WriteViolations::assertRejectedAt(['/0//url' => null], static fn () => $event->getExceptions()->tryToThrow());
     }
 
     public function testAcceptsValidWebhookUrl(): void

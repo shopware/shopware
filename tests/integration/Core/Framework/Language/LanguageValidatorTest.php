@@ -7,12 +7,12 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageValidator;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -898,25 +898,18 @@ class LanguageValidatorTest extends TestCase
      */
     protected function assertWriteStackViolations(callable $function, array $expectedCodePathPairs): void
     {
-        $stack = null;
+        if ($expectedCodePathPairs === []) {
+            WriteViolations::assertAccepted($function);
 
-        try {
-            $function();
-        } catch (WriteException $exception) {
-            $stack = $exception;
-        }
-        if ($expectedCodePathPairs !== []) {
-            static::assertInstanceOf(WriteException::class, $stack);
+            return;
         }
 
-        $actualViolations = $stack ? iterator_to_array($stack->getErrors()) : [];
-
-        foreach ($actualViolations as $violation) {
-            $actual = [$violation['code'], $violation['source']['pointer']];
-            static::assertContains($actual, $expectedCodePathPairs, 'Not found in :' . var_export($expectedCodePathPairs, true));
+        $expectedCodesByPointer = [];
+        foreach ($expectedCodePathPairs as [$code, $pointer]) {
+            $expectedCodesByPointer[$pointer][] = $code;
         }
 
-        static::assertCount(\count($expectedCodePathPairs), $actualViolations);
+        WriteViolations::assertRejectedAt($expectedCodesByPointer, $function);
     }
 
     /**
@@ -986,7 +979,7 @@ class LanguageValidatorTest extends TestCase
      */
     protected function addDefaultLocales(array $languages): array
     {
-        return array_map(fn ($lang) => $this->addDefaultLocale($lang), $languages);
+        return array_map(fn (array $lang): array => $this->addDefaultLocale($lang), $languages);
     }
 
     /**
@@ -1013,7 +1006,7 @@ class LanguageValidatorTest extends TestCase
      */
     protected function addDefaultTranslationCodes(array $languages): array
     {
-        return array_map(fn ($lang) => $this->addDefaultTranslationCode($lang), $languages);
+        return array_map(fn (array $lang): array => $this->addDefaultTranslationCode($lang), $languages);
     }
 
     /**

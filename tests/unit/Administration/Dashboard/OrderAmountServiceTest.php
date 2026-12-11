@@ -38,7 +38,7 @@ class OrderAmountServiceTest extends TestCase
         parent::setUp();
         $this->connection = static::createStub(Connection::class);
         $this->cashRounding = static::createStub(CashRounding::class);
-        $this->cashRounding->method('cashRound')->willReturnCallback(static fn ($amount) => round($amount, 2));
+        $this->cashRounding->method('cashRound')->willReturnCallback(static fn ($amount): float => round($amount, 2));
         $this->context = Context::createDefaultContext();
         $this->queryBuilder = static::createStub(QueryBuilder::class);
         $this->result = static::createStub(Result::class);

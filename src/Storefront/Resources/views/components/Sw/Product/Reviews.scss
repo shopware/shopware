@@ -25,17 +25,14 @@
 
 .sw-product-reviews__summary-rating-value {
     margin-bottom: 0;
-    line-height: 1;
-}
-
-.sw-product-reviews__summary-rating-average {
     font-size: 3rem;
-    font-weight: var(--bs-font-weight-bold, 700);
+    font-weight: var(--bs-font-weight-normal, 500);
+    line-height: 1;
     letter-spacing: -0.02em;
 }
 
-.sw-product-reviews__summary-rating-max {
-    font-size: 1.5rem;
+.sw-product-reviews__summary-count {
+    margin-bottom: 0;
     color: var(--bs-secondary-color);
 }
 
@@ -45,7 +42,7 @@
     margin-bottom: 0 !important;
 }
 
-// Per-star breakdown: one shared grid, so labels, bars and percentages line up across all rows.
+// Per-star breakdown: one shared grid, so ratings, bars and counts line up across all rows.
 .sw-product-reviews__breakdown {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content;
@@ -69,13 +66,16 @@
 }
 
 .sw-product-reviews__breakdown-fill {
-    background-color: var(--progress-bar-review, var(--bs-primary));
+    background-color: var(--sw-rating-color, #fbbc04);
 }
 
-.sw-product-reviews__breakdown-percent {
-    min-width: 3ch;
-    text-align: right;
+.sw-product-reviews__breakdown-label,
+.sw-product-reviews__breakdown-count {
     font-variant-numeric: tabular-nums;
+}
+
+.sw-product-reviews__breakdown-count {
+    text-align: right;
     color: var(--bs-secondary-color);
 }
 
@@ -108,11 +108,6 @@
 }
 
 // List + item
-.sw-product-reviews__counter {
-    margin-bottom: var(--spacer-sm);
-    color: var(--bs-secondary-color);
-}
-
 .sw-product-reviews__list {
     display: flex;
     flex-direction: column;

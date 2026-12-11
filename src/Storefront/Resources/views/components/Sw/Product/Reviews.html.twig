@@ -41,14 +41,6 @@
         <div class="sw-product-reviews__inner">
             {# Only this region is swapped on sort/filter/paginate; summary and filters are separate elements. #}
             <div class="sw-product-reviews__results">
-                {% block counter %}
-                    {% if productReviewCount > 0 %}
-                        <p class="sw-product-reviews__counter text-end">
-                            <small><strong>{{ productReviewCount }}</strong> {{ 'detail.reviewCountAfter'|trans({ '%count%': productReviewCount })|sw_sanitize }}</small>
-                        </p>
-                    {% endif %}
-                {% endblock %}
-
                 {% block list %}
                     {% if productReviewCount > 0 %}
                         <twig:Slot name="list">

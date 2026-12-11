@@ -12,7 +12,7 @@ layout:
       gridLayout:
         lg:
           columns: [{ type: px, value: 300 }, { type: auto }]
-          areas: [[a1, a1], [a2, a3], [a2, a4]]
+          areas: [[a1, a2], [a1, a3], [a1, a4]]
         sm:
           columns: [{ type: auto }]
           areas: [[a1]]
@@ -22,7 +22,7 @@ layout:
       justify: stretch
     slots:
       content:
-        - component: Sw:Product:ReviewFilters
         - component: Sw:Product:ReviewSummary
+        - component: Sw:Product:ReviewFilters
         - component: Sw:Product:Reviews
         - component: Sw:Product:ReviewForm

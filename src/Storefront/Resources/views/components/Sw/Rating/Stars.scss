@@ -4,7 +4,11 @@
 }
 
 .sw-rating-stars {
-    color: var(--icon-review-color, #fedc70);
+    color: var(--sw-rating-color, #fbbc04);
+}
+
+.sw-rating-stars__empty {
+    color: var(--sw-rating-empty-color, #bcc1c7);
 }
 
 .sw-rating-stars__half {

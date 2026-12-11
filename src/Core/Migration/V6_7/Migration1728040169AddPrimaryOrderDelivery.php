@@ -35,17 +35,18 @@ class Migration1728040169AddPrimaryOrderDelivery extends MigrationStep
         }
 
         $updateLimit = 1000;
+        $lastId = '';
 
         do {
             $ids = $connection->fetchFirstColumn(
-                'SELECT `id` FROM `order` WHERE `primary_order_delivery_id` IS NULL AND EXISTS (
+                'SELECT `id` FROM `order` WHERE `id` > :lastId AND `primary_order_delivery_id` IS NULL AND EXISTS (
                  SELECT 1
                  FROM `order_delivery`
                  WHERE `order_delivery`.`order_id` = `order`.`id`
                    AND `order_delivery`.`order_version_id` = `order`.`version_id`
-             ) LIMIT :limit',
-                ['limit' => $updateLimit],
-                ['limit' => ParameterType::INTEGER]
+             ) ORDER BY `id` LIMIT :limit',
+                ['lastId' => $lastId, 'limit' => $updateLimit],
+                ['lastId' => ParameterType::BINARY, 'limit' => ParameterType::INTEGER]
             );
 
             if ($ids === []) {
@@ -71,6 +72,8 @@ class Migration1728040169AddPrimaryOrderDelivery extends MigrationStep
                 ['ids' => $ids],
                 ['ids' => ArrayParameterType::BINARY]
             );
+
+            $lastId = end($ids);
         } while (\count($ids) === $updateLimit);
     }
 }

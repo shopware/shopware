@@ -132,6 +132,27 @@ Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.
 Extensions that use DBAL schema introspection to convert date or time columns to PHP values now receive `DateTimeImmutable` instances.
 See the [DBAL 4.6 upgrade notes](https://github.com/doctrine/dbal/blob/4.6.0/UPGRADE.md#upgrade-to-46) for the affected types and migration guidance.
 
+### Password recovery tokens are no longer stored in plaintext with `v6.8.0.0`
+
+With the `v6.8.0.0` feature flag active, and by default in 6.8, `customer_recovery.hash` and `user_recovery.hash` hold a keyed digest of the recovery token instead of the token itself.
+A copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
+
+Nothing changes for shops and extensions that reset passwords through the Store API, the Storefront form or the Administration login.
+You are affected if your code:
+
+- writes `customer_recovery` or `user_recovery` rows itself, or looks a row up by the token.
+  With the flag active such rows are not accepted and such lookups find nothing.
+  Use the new `CustomerRecoveryService`, or `UserRecoveryService` for admin users; both work with and without the flag, so you can migrate now.
+- reads `getHash()` of a recovery entity, for example in a custom mail template.
+  It returns the digest; build links from `resetUrl` as the core templates do.
+- passes the token to `CustomerException::customerNotFoundByHash()`, `customerRecoveryHashExpired()` or the constructors of these exceptions.
+  The `$hash` parameter is deprecated, and the token no longer appears in the message or the parameters.
+
+A reset requested before the flag was enabled, or before a rotation of `APP_SECRET`, has to be requested again.
+`UserRecoveryService::getUserByHash()` now returns `null` for an expired token, as `checkHash()` and `updatePassword()` already did.
+The 6.8 upgrade guide has the details and examples.
+
 ### Locale codes in translations resolve to the system language first
 
 When several languages share a locale, for example child languages that inherit from the system language with the same locale, translations written with locale codes as keys (`['de-DE' => ...]`) now go to the system language.

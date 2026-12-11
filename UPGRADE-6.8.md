@@ -124,6 +124,46 @@ Remove the webhook from your manifest. The events remain available in Flow Build
 
 Events are opted out of webhook delivery with the `#[Shopware\Core\Framework\Webhook\NotHookable]` attribute.
 
+## Password recovery tokens are no longer stored in plaintext
+
+`customer_recovery.hash` and `user_recovery.hash` hold a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
+A reset requested before the update, or before a rotation of `APP_SECRET`, has to be requested again.
+
+Nothing changes for code that resets passwords through the Store API, the Storefront form or the Administration login.
+Code that works with the recovery rows directly has to change:
+
+- **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
+  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` for customers and `Shopware\Core\System\User\Recovery\UserRecoveryService` for admin users.
+  `CustomerRecoveryService` exists since 6.7.18.0; both services work with and without the digest, so you can migrate before updating.
+  To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
+- **`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest.**
+  A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+
+`CustomerRecoveryService::generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`;
+`$storefrontUrl` is the sales channel domain the link is built on.
+`resetPassword($token, $newPassword, $context)` redeems the token and returns the customer; `isTokenExpired($token, $context)` checks it.
+To mail a customer that passes the Store API checks (active, no guest, bound to the sales channel), `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail()` exists on all supported versions.
+For admin users, `UserRecoveryService::generateUserRecovery($email, $context)` issues the token and `updatePassword($token, $password, $context)` redeems it.
+
+<details>
+<summary>Example: replacing a self-written customer recovery row</summary>
+
+```php
+// Before:
+$this->customerRecoveryRepository->create([['customerId' => $customerId, 'hash' => Random::getAlphanumericString(32)]], $context->getContext());
+$recovery = $this->customerRecoveryRepository->search($criteria, $context->getContext())->getEntities()->first();
+$resetUrl = $storefrontUrl . '/account/recover/password?hash=' . $recovery->getHash();
+$this->eventDispatcher->dispatch(new CustomerAccountRecoverRequestEvent($context, $recovery, $resetUrl), CustomerAccountRecoverRequestEvent::EVENT_NAME);
+```
+
+```php
+// After:
+$this->customerRecoveryService->generateRecovery($customerId, $context, $storefrontUrl);
+```
+
+</details>
+
 ## `EventDataCollection` is final
 
 `\Shopware\Core\Framework\Event\EventData\EventDataCollection` is now `final` and `add()` takes `array $options = []` as third parameter.
@@ -964,6 +1004,31 @@ $lineItem = $lineItemFactoryRegistry->create([
     'referencedId' => $code,
 ], $salesChannelContext);
 ```
+
+## Removal of the `$hash` parameter of the customer recovery hash exceptions
+
+The submitted recovery token is a secret and is no longer part of the exception message or parameters, so the `$hash` parameter of these methods is removed:
+
+```
+\Shopware\Core\Checkout\Customer\CustomerException::customerNotFoundByHash()
+\Shopware\Core\Checkout\Customer\CustomerException::customerRecoveryHashExpired()
+\Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException::__construct()
+\Shopware\Core\Checkout\Customer\Exception\CustomerRecoveryHashExpiredException::__construct()
+```
+
+```php
+// Before:
+throw CustomerException::customerNotFoundByHash($hash);
+throw new CustomerRecoveryHashExpiredException($hash);
+```
+
+```php
+// After:
+throw CustomerException::customerNotFoundByHash();
+throw new CustomerRecoveryHashExpiredException();
+```
+
+Catching the exceptions, their error codes and their HTTP status codes are unchanged.
 
 ## Removal of `$options` parameter in custom validator's constraints
 

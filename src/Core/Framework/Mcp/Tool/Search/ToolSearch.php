@@ -79,8 +79,11 @@ class ToolSearch
      * corpus; add one only when it fixes a query there without making another one miss.
      */
     private const VERB_SYNONYMS = [
+        'activate' => 'update',
         'add' => 'create',
         'deactivate' => 'update',
+        'disable' => 'update',
+        'enable' => 'update',
         'fetch' => 'read',
         'find' => 'search',
         'get' => 'read',
@@ -88,6 +91,7 @@ class ToolSearch
         'remove' => 'delete',
         'rename' => 'update',
         'show' => 'search',
+        'switch' => 'update',
     ];
 
     /**

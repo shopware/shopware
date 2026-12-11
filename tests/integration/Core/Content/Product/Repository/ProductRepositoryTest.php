@@ -39,18 +39,18 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\ParentRelationValidator;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\System\Tax\TaxEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -265,14 +265,7 @@ class ProductRepositoryTest extends TestCase
             'tax' => ['name' => 'test', 'taxRate' => 15],
         ];
 
-        $e = null;
-
-        try {
-            $this->repository->create([$data], $this->context);
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR], fn () => $this->repository->create([$data], $this->context));
 
         $id = Uuid::randomHex();
 
@@ -309,7 +302,7 @@ class ProductRepositoryTest extends TestCase
      * @param array<string, mixed> $relationData
      */
     #[DataProvider('dataProviderSelfReferences')]
-    public function testParentCanNotReferenceItself(string $id, array $relationData): void
+    public function testParentCanNotReferenceItself(string $id, array $relationData, string $pointer): void
     {
         $data = [
             'id' => $id,
@@ -322,28 +315,17 @@ class ProductRepositoryTest extends TestCase
         ];
         $this->repository->create([$data], $this->context);
 
-        $e = null;
-
-        try {
-            $this->repository->update([$relationData], $this->context);
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-        $exception = $e->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception);
-        $violation = $exception->getViolations()->get(0);
-        static::assertSame(ParentRelationValidator::VIOLATION_PARENT_RELATION_DOES_NOT_ALLOW_SELF_REFERENCES, $violation->getCode());
+        WriteViolations::assertRejectedAt([$pointer => ParentRelationValidator::VIOLATION_PARENT_RELATION_DOES_NOT_ALLOW_SELF_REFERENCES], fn () => $this->repository->update([$relationData], $this->context));
     }
 
     public static function dataProviderSelfReferences(): \Generator
     {
         $id = Uuid::randomHex();
-        yield 'over parent FK field' => [$id, ['id' => $id, 'parentId' => $id]];
+        yield 'over parent FK field' => [$id, ['id' => $id, 'parentId' => $id], '/0/parentId'];
 
-        yield 'over parent association' => [$id, ['id' => $id, 'parent' => ['id' => $id]]];
+        yield 'over parent association' => [$id, ['id' => $id, 'parent' => ['id' => $id]], '/0/parentId'];
 
-        yield 'over children association' => [$id, ['id' => $id, 'children' => [['id' => $id]]]];
+        yield 'over children association' => [$id, ['id' => $id, 'children' => [['id' => $id]]], '/0/children/0/parentId'];
     }
 
     public function testSearchKeywordIndexerConsidersUpdate(): void
@@ -1125,19 +1107,12 @@ class ProductRepositoryTest extends TestCase
             ],
         ];
 
-        $e = null;
-
-        try {
-            $this->repository->upsert($data, Context::createDefaultContext());
-        } catch (\Exception $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-
-        $constraintViolation = $e->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $constraintViolation);
-
-        static::assertSame('/taxId', $constraintViolation->getViolations()->get(0)->getPropertyPath());
+        WriteViolations::assertRejectedAt([
+            '/0/taxId' => NotBlank::IS_BLANK_ERROR,
+            '/0/stock' => NotBlank::IS_BLANK_ERROR,
+            '/0/price' => NotBlank::IS_BLANK_ERROR,
+            '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
+        ], fn () => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [
@@ -1225,20 +1200,13 @@ class ProductRepositoryTest extends TestCase
             ],
         ];
 
-        $e = null;
-
-        try {
-            $this->repository->upsert($data, Context::createDefaultContext());
-        } catch (\Exception $e) {
-        }
-        static::assertInstanceOf(WriteException::class, $e);
-
-        $message = $e->getMessage();
-
-        static::assertStringContainsString('/0/taxId', $message);
-        static::assertStringContainsString('/0/stock', $message);
-        static::assertStringContainsString('/0/price', $message);
-        static::assertStringContainsString('/0/productNumber', $message);
+        WriteViolations::assertRejectedAt([
+            '/0/taxId' => NotBlank::IS_BLANK_ERROR,
+            '/0/stock' => NotBlank::IS_BLANK_ERROR,
+            '/0/price' => NotBlank::IS_BLANK_ERROR,
+            '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
+            '/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
+        ], fn () => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [

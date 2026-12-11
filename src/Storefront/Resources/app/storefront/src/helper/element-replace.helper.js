@@ -61,7 +61,7 @@ class ElementReplaceHelperSingleton {
 
         if (src instanceof NodeList && src.length) {
             src.forEach((srcEl, index) => {
-                if (srcEl.innerHTML) {
+                if (srcEl.innerHTML && target[index]) {
                     target[index].innerHTML = srcEl.innerHTML;
                 }
             });

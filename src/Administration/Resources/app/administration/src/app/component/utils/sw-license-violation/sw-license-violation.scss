@@ -38,7 +38,10 @@
         display: flex;
 
         img {
-            max-width: 40px;
+            flex-shrink: 0;
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
             margin-right: 10px;
         }
 

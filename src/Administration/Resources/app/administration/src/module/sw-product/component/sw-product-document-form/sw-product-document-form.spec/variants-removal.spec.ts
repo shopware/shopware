@@ -13,25 +13,8 @@ import {
     createMedia,
     clickButton,
     getDocuments,
+    addPersistedDocument,
 } from './helpers';
-
-function addPersistedDocument(product: Entity<'product'>, media: Entity<'media'>, position = 0) {
-    const document = repositoryFactory.create('product_document').create();
-    const values = {
-        productId: product.id,
-        title: media.fileName,
-        mediaId: media.id,
-        position,
-        translated: { title: media.fileName, mediaId: media.id },
-    };
-    Object.assign(document, values);
-    Object.assign(document.getOrigin(), values);
-    document._isNew = false;
-    product.documents?.add(document);
-    product.getOrigin().documents = Shopware.Data.EntityCollection.fromCollection(product.documents!);
-    product._isNew = false;
-    return document;
-}
 
 describe('sw-product-document-form variant removal', () => {
     const originalLanguage = Shopware.Context.api.languageId;

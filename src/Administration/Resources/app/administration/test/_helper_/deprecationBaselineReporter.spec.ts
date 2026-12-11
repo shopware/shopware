@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import DeprecationBaselineReporter from './deprecationBaselineReporter';
@@ -65,10 +65,15 @@ function run(
         run: jestRun = 'default' as DeprecationRun,
         results = greenRun as object,
         argv = [] as string[],
+        shardUsedEntriesDirectory = undefined as string | undefined,
     } = {},
 ): Error | undefined {
     jest.replaceProperty(process, 'argv', ['node', 'jest', ...argv]);
-    const reporter = new DeprecationBaselineReporter(globalConfig, { baselinePath, run: jestRun });
+    const reporter = new DeprecationBaselineReporter(globalConfig, {
+        baselinePath,
+        run: jestRun,
+        shardUsedEntriesDirectory,
+    });
 
     reporter.onRunStart();
     usedEntries.forEach(([usedMessage, usageSite]) => recordUsedBaselineEntry({ message: usedMessage, usageSite }));
@@ -155,6 +160,56 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
             run([], { globalConfig: { ...fullRun, onlyChanged: true } });
 
             expect(stderrWrite).not.toHaveBeenCalled();
+        });
+
+        describe('in a shard of a full run', () => {
+            const shardOfFullRun = { ...fullRun, shard: { shardIndex: 2, shardCount: 4 } };
+            const shardFile = join(baselineDirectory, 'shards', 'deprecation-baseline-used-entries-2-of-4.json');
+
+            afterEach(() => {
+                rmSync(join(baselineDirectory, 'shards'), { recursive: true, force: true });
+            });
+
+            it('writes the used entries of the shard instead of checking', () => {
+                const error = run([[message, 'sw-page']], {
+                    run: 'major',
+                    globalConfig: shardOfFullRun,
+                    shardUsedEntriesDirectory: join(baselineDirectory, 'shards'),
+                });
+
+                expect(error).toBeUndefined();
+                expect(JSON.parse(readFileSync(shardFile, 'utf8'))).toEqual({
+                    run: 'major',
+                    shardIndex: 2,
+                    shardCount: 4,
+                    usedEntries: [[message, 'sw-page']],
+                });
+            });
+
+            it('writes nothing without a directory for the used entries', () => {
+                run([[message, 'sw-page']], { globalConfig: shardOfFullRun });
+
+                expect(existsSync(shardFile)).toBe(false);
+            });
+
+            it('writes nothing when the shard is filtered further', () => {
+                run([[message, 'sw-page']], {
+                    globalConfig: { ...shardOfFullRun, testNamePattern: 'renders' },
+                    shardUsedEntriesDirectory: join(baselineDirectory, 'shards'),
+                });
+
+                expect(existsSync(shardFile)).toBe(false);
+            });
+
+            it('writes nothing when a spec of the shard failed', () => {
+                run([[message, 'sw-page']], {
+                    globalConfig: shardOfFullRun,
+                    results: { ...greenRun, numFailedTests: 1 },
+                    shardUsedEntriesDirectory: join(baselineDirectory, 'shards'),
+                });
+
+                expect(existsSync(shardFile)).toBe(false);
+            });
         });
 
         it('does not report stale usages of a run with a failed or crashed spec', () => {

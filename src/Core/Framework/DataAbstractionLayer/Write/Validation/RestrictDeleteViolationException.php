@@ -38,7 +38,7 @@ class RestrictDeleteViolationException extends ShopwareHttpException
         $this->restrictions = $restrictions;
 
         $metaData = array_merge(
-            ...array_map(static fn (RestrictDeleteViolation $violation) => $violation->getRestrictions(), $restrictions)
+            ...array_map(static fn (RestrictDeleteViolation $violation): array => $violation->getRestrictions(), $restrictions)
         );
 
         parent::__construct(

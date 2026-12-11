@@ -92,7 +92,7 @@ class EntityIndexerRegistryTest extends TestCase
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
         $dispatcher->expects($this->exactly(4))
             ->method('dispatch')
-            ->willReturnCallback(static function ($event) {
+            ->willReturnCallback(static function ($event): ProgressStartedEvent|ProgressFinishedEvent|null {
                 if ($event instanceof ProgressStartedEvent || $event instanceof ProgressFinishedEvent) {
                     return $event;
                 }

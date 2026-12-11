@@ -29,7 +29,7 @@ class CodeCoverageIgnoreEvaluationRuleTest extends RuleTestCase
     #[DataProvider('caseProvider')]
     public function testRule(array $fixtures, array $expectedErrors): void
     {
-        $files = array_map(static fn (string $f) => self::FIXTURE_DIR . $f, $fixtures);
+        $files = array_map(static fn (string $f): string => self::FIXTURE_DIR . $f, $fixtures);
 
         $this->analyse($files, $expectedErrors);
     }

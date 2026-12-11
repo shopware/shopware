@@ -74,10 +74,10 @@ class BlockTemplateLoaderTest extends TestCase
     {
         $loader = new BlockTemplateLoader();
 
-        $exception = Feature::fake([], fn () => $this->catchException(fn () => $loader->getTemplateForBlock($this->cmsExtensions, '../../../outside')));
+        $exception = Feature::fake([], fn (): ?\Throwable => $this->catchException(fn (): string => $loader->getTemplateForBlock($this->cmsExtensions, '../../../outside')));
         static::assertInstanceOf(AppCmsExtensionException::class, $exception);
 
-        $exception = Feature::fake(['v6.8.0.0'], fn () => $this->catchException(fn () => $loader->getTemplateForBlock($this->cmsExtensions, '../../../outside')));
+        $exception = Feature::fake(['v6.8.0.0'], fn (): ?\Throwable => $this->catchException(fn (): string => $loader->getTemplateForBlock($this->cmsExtensions, '../../../outside')));
         static::assertInstanceOf(AppException::class, $exception);
     }
 

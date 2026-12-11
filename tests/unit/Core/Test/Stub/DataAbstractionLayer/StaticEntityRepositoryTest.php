@@ -57,7 +57,7 @@ class StaticEntityRepositoryTest extends TestCase
         $repository = StaticEntityRepository::of(ProductCollection::class, [
             new ProductCollection([$product]),
             [$product],
-            static fn () => [$product],
+            static fn (): array => [$product],
         ]);
         $context = Context::createDefaultContext();
 

@@ -66,7 +66,7 @@ class DeliveryPositionCollection extends Collection
 
     public function getWeight(): float
     {
-        $weights = $this->map(static function (DeliveryPosition $position) {
+        $weights = $this->map(static function (DeliveryPosition $position): float|int {
             $deliveryInformation = $position->getLineItem()->getDeliveryInformation();
             if ($deliveryInformation) {
                 return (float) $deliveryInformation->getWeight() * $position->getQuantity();
@@ -87,7 +87,7 @@ class DeliveryPositionCollection extends Collection
 
     public function getVolume(): float
     {
-        $volumes = $this->map(static function (DeliveryPosition $position) {
+        $volumes = $this->map(static function (DeliveryPosition $position): int|float {
             $information = $position->getLineItem()->getDeliveryInformation();
             if ($information === null) {
                 return 0;

@@ -528,7 +528,7 @@ class DocumentGeneratorTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentGeneratedEvent::class))
-            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId) {
+            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId): DocumentGeneratedEvent {
                 static::assertSame($orderId, $event->orderId);
                 static::assertSame($orderVersionId, $event->orderVersionId);
                 static::assertSame('invoice', $event->documentType);
@@ -594,7 +594,7 @@ class DocumentGeneratorTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentGeneratedEvent::class))
-            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($documentId, $orderId, $orderVersionId) {
+            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($documentId, $orderId, $orderVersionId): DocumentGeneratedEvent {
                 static::assertSame($documentId, $event->documentId);
                 static::assertSame($orderId, $event->orderId);
                 static::assertSame($orderVersionId, $event->orderVersionId);

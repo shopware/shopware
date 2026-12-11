@@ -24,6 +24,13 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### New company address blocks in letter header document template
+
+The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:
+
+- `document_side_info_company_name`
+- `document_side_info_company_address`
+
 ### Cheapest-price blob storage
 
 Product indexing now also writes serialized cheapest prices to `product.cheapest_price_blob`.
@@ -369,6 +376,13 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Duplicate input field names inside configuration tabs are deprecated
+
+A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.
+Such fields share one configuration value.
+From v6.8.0.0, `config.xsd` rejects these files, and installing, updating or uninstalling the plugin or app fails, as does loading its configuration page in the Administration.
+Give each input field a unique name across all cards and tabs.
+
 ### OpenAPI builders become internal
 
 The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` become internal with 6.8.
@@ -441,6 +455,12 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 `MediaThumbnail` also allows `null` for `mediaThumbnailSizeId` and `path`.
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
+
+### Store API product schema drops a field the responses never send
+
+The `Product` schema of the Store API no longer lists `variantListingConfig`, which the Store API never returned.
+The responses are unchanged.
+If you generate types from the schema, regenerate them and drop reads of `variantListingConfig`, which was always `undefined`.
 
 ### Store API OpenAPI schema lists missing entity fields
 

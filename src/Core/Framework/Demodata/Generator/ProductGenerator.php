@@ -216,7 +216,7 @@ class ProductGenerator implements DemodataGeneratorInterface
                 'active' => true,
                 'stock' => $this->faker->numberBetween(1, 50),
                 'prices' => $this->faker->randomElement($prices),
-                'options' => array_map(static fn ($id) => ['id' => $id], $options),
+                'options' => array_map(static fn ($id): array => ['id' => $id], $options),
             ];
 
             $configurator = [...$configurator, ...array_values($options)];
@@ -224,7 +224,7 @@ class ProductGenerator implements DemodataGeneratorInterface
 
         return [
             'children' => $variants,
-            'configuratorSettings' => array_map(static fn (string $id) => ['optionId' => $id], array_filter(array_unique($configurator))),
+            'configuratorSettings' => array_map(static fn (string $id): array => ['optionId' => $id], array_filter(array_unique($configurator))),
         ];
     }
 
@@ -409,7 +409,7 @@ class ProductGenerator implements DemodataGeneratorInterface
 
             if ($chosenTags !== []) {
                 $tagAssignments = array_map(
-                    static fn ($id) => ['id' => $id],
+                    static fn ($id): array => ['id' => $id],
                     $chosenTags
                 );
             }

@@ -158,7 +158,7 @@ class ElasticsearchProductFetchTest extends TestCase
     private function createProducts(ProductBuilder ...$builders): void
     {
         static::getContainer()->get('product.repository')->create(
-            array_map(static fn (ProductBuilder $builder) => $builder->build(), $builders),
+            array_map(static fn (ProductBuilder $builder): array => $builder->build(), $builders),
             Context::createDefaultContext()
         );
     }
@@ -169,7 +169,7 @@ class ElasticsearchProductFetchTest extends TestCase
     private function fetch(string ...$keys): array
     {
         return static::getContainer()->get(ElasticsearchProductDefinition::class)->fetch(
-            Uuid::fromHexToBytesList(array_map(fn (string $key) => $this->ids->get($key), $keys)),
+            Uuid::fromHexToBytesList(array_map(fn (string $key): string => $this->ids->get($key), $keys)),
             Context::createDefaultContext()
         );
     }

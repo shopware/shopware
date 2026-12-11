@@ -569,7 +569,7 @@ class UserRecoveryServiceTest extends TestCase
         $dispatcher = static::createStub(EventDispatcherInterface::class);
         $dispatcher
             ->method('dispatch')
-            ->willReturnCallback(function (UserRecoveryRequestEvent $event) use (&$recoveryUrl) {
+            ->willReturnCallback(function (UserRecoveryRequestEvent $event) use (&$recoveryUrl): UserRecoveryRequestEvent {
                 $recoveryUrl = $event->getResetUrl();
 
                 return $event;

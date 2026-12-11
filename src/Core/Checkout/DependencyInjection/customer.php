@@ -114,7 +114,6 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\StoreApiCustomFieldMapper;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
@@ -307,7 +306,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(CustomerFlowEventsSubscriber::class)
         ->args([
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(SalesChannelContextRestorer::class),
             service(CustomerIndexer::class),
             service(Connection::class),
@@ -528,7 +527,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('customer_address.repository'),
             service('customer.repository'),
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(ExtensionDispatcher::class),
         ]);
 

@@ -12,6 +12,7 @@ use Shopware\Core\Content\ImportExport\ImportExportProfileEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Feature;
@@ -127,7 +128,7 @@ class ImportExportProfileRepositoryTest extends TestCase
 
         static::assertInstanceOf(ImportExportProfileEntity::class, $entity);
         static::assertNull($entity->getVars()['label']);
-        static::assertSame('', Feature::silent('v6.8.0.0', static fn () => $entity->getLabel()));
+        static::assertSame('', Feature::silent('v6.8.0.0', static fn (): string => $entity->getLabel()));
     }
 
     #[DataProvider('provideNonNullableFields')]
@@ -138,7 +139,7 @@ class ImportExportProfileRepositoryTest extends TestCase
         $profile[$field] = null;
 
         if (Feature::isActive('v6.8.0.0')) {
-            WriteViolations::assertRejected([$constraintCode], fn () => $this->repository->create([$profile], $this->context));
+            WriteViolations::assertRejected([$constraintCode], fn (): EntityWrittenContainerEvent => $this->repository->create([$profile], $this->context));
 
             return;
         }
@@ -491,7 +492,7 @@ class ImportExportProfileRepositoryTest extends TestCase
     {
         return array_reduce(
             $this->connection->fetchAllAssociative('SELECT * FROM import_export_profile_translation'),
-            static function (array $carry, array $translationRecord) {
+            static function (array $carry, array $translationRecord): array {
                 $carry[$translationRecord['import_export_profile_id']] = $translationRecord;
 
                 return $carry;

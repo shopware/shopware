@@ -174,7 +174,7 @@ class ApiAuthenticationListenerTest extends TestCase
 
     private function createEvent(Request $request, int $requestType): ControllerEvent
     {
-        return new ControllerEvent(static::createStub(HttpKernelInterface::class), static fn () => null, $request, $requestType);
+        return new ControllerEvent(static::createStub(HttpKernelInterface::class), static fn (): null => null, $request, $requestType);
     }
 
     private function createListener(): ApiAuthenticationListener

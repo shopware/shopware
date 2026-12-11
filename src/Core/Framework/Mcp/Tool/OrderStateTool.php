@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
+use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -113,7 +114,8 @@ class OrderStateTool extends McpToolResponse
      * in its own database transaction by the state machine registry, and there is no transaction around the whole
      * call: a transition dispatches its events (flows, mails, webhooks) right away, and a rollback could not take
      * those back. A record that does not offer the action is skipped, the call stops at the first transition that
-     * fails.
+     * fails. A transition whose state was written before a later step failed is reported as applied with the error,
+     * see {@see self::stateWrittenBeforeFailure()}.
      *
      * @param array{orderId: string, orderNumber: string|null} $base
      */
@@ -133,8 +135,11 @@ class OrderStateTool extends McpToolResponse
             try {
                 $entry = $this->resolveTransition($entityName, $id, $action, $from, $context, false);
             } catch (\Throwable $e) {
-                $failure = [$entityName, $id, $action, $this->errorMapper->map($e)];
-                $this->addEntry($result, $section, $entry + ['status' => self::STATUS_FAILED, 'error' => $this->errorOf($failure[3])]);
+                $to = $this->stateWrittenBeforeFailure($entityName, $id, $from, $context);
+                $failure = [$entityName, $id, $action, $this->errorMapper->map($e), $to !== null];
+                $this->addEntry($result, $section, $to !== null
+                    ? ['to' => $to, 'executed' => true] + $entry + ['status' => self::STATUS_APPLIED, 'error' => $this->errorOf($failure[3])]
+                    : $entry + ['status' => self::STATUS_FAILED, 'error' => $this->errorOf($failure[3])]);
 
                 continue;
             }
@@ -146,11 +151,13 @@ class OrderStateTool extends McpToolResponse
             return $this->successResult(array_merge($base, $result), ['dryRun' => false]);
         }
 
-        [$entityName, $id, $action, $error] = $failure;
+        [$entityName, $id, $action, $error, $applied] = $failure;
 
         return $this->errorResult(
             \sprintf(
-                'Transition "%s" of %s "%s" failed: %s The transitions applied before it are kept, the ones after it were not attempted. The status of each transition is in details.',
+                $applied
+                    ? 'Transition "%s" of %s "%s" was applied, but a step after it failed: %s It is kept like the transitions applied before it, the ones after it were not attempted. The status of each transition is in details.'
+                    : 'Transition "%s" of %s "%s" failed: %s The transitions applied before it are kept, the ones after it were not attempted. The status of each transition is in details.',
                 $action,
                 $entityName,
                 $id,
@@ -202,6 +209,35 @@ class OrderStateTool extends McpToolResponse
         }
 
         $result[$section][] = $entry;
+    }
+
+    /**
+     * `StateMachineRegistry::transition()` commits the new state and its history before it dispatches the
+     * transition events, so an exception from an event subscriber (a flow, `CustomerMetaFieldSubscriber`, ...)
+     * leaves the transition applied. The registry dispatches those events only when the state changed, so a
+     * state other than the one before the transition means it was written.
+     *
+     * @return string|null the state the transition left the record in, null if it was not applied
+     */
+    private function stateWrittenBeforeFailure(string $entityName, string $id, string $from, Context $context): ?string
+    {
+        if ($from === 'unknown') {
+            return null;
+        }
+
+        try {
+            $criteria = new Criteria([$id]);
+            $criteria->addAssociation('stateMachineState');
+            $state = $this->registry->getRepository($entityName)->search($criteria, $context)->getEntities()->first()?->get('stateMachineState');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (!$state instanceof StateMachineStateEntity || $state->getTechnicalName() === $from) {
+            return null;
+        }
+
+        return $state->getTechnicalName();
     }
 
     /**

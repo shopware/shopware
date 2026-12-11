@@ -213,6 +213,39 @@ class OrderStateToolTest extends TestCase
         static::assertFalse($details['deliveries'][0]['executed']);
     }
 
+    public function testCommitReportsATransitionWhoseEventSubscriberFailsAsApplied(): void
+    {
+        // StateMachineRegistry::transition() commits the new state before it dispatches the transition events,
+        // so a failing subscriber leaves the order in its new state.
+        $order = $this->buildOrder('open', 'open', 'open');
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['process', 'ship'],
+            transition: static function () use ($order): never {
+                $inProgress = new StateMachineStateEntity();
+                $inProgress->setId(Uuid::randomHex());
+                $inProgress->setTechnicalName('in_progress');
+                $order->setStateMachineState($inProgress);
+
+                throw new \RuntimeException('subscriber failed');
+            },
+        );
+
+        $output = ($tool)(orderNumber: '10001', orderAction: 'process', deliveryAction: 'ship', dryRun: false);
+
+        static::assertSame(McpToolError::INTERNAL_ERROR, $output->error?->code);
+        static::assertStringContainsString('Transition "process" of order "' . $order->getId() . '" was applied, but a step after it failed:', $output->error->message);
+
+        $details = $output->error->details;
+        static::assertSame('applied', $details['order']['status']);
+        static::assertTrue($details['order']['executed']);
+        static::assertSame('open', $details['order']['from']);
+        static::assertSame('in_progress', $details['order']['to']);
+        static::assertSame(McpToolError::INTERNAL_ERROR, $details['order']['error']['code']);
+        static::assertSame('notAttempted', $details['deliveries'][0]['status']);
+    }
+
     public function testCommitSkipsARecordWithoutTheActionAndAppliesTheRest(): void
     {
         $order = $this->buildOrder('open', 'paid', 'open');

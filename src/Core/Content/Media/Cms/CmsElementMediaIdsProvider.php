@@ -2,17 +2,14 @@
 
 namespace Shopware\Core\Content\Media\Cms;
 
+use Shopware\Core\Content\Cms\DataResolver\CmsConfigPath;
 use Shopware\Core\Content\Cms\DataResolver\Element\CmsElementResolverInterface;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Reads the media of a CMS element from its config by paths, each starts with the config field and continues into its static value.
- * Segments are separated by dots, `*` stands for every entry of a list, for example:
- *  - `media` reads the media id of the `media` field
- *  - `sliderItems.*.mediaId` reads the `mediaId` of every item of the `sliderItems` field
- *  - `slider.*.item.media.*.id` reads the `id` of every media of the item of every slider entry
+ * Reads the media of a CMS element from its config by paths into the static value of a field, see {@see CmsConfigPath}.
  * Each path has to end at a media id or a list of media ids.
  *
  * @final
@@ -20,8 +17,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('discovery')]
 class CmsElementMediaIdsProvider implements CmsElementMediaIdsProviderInterface
 {
-    private const WILDCARD = '*';
-
     /**
      * @param CmsElementResolverInterface $resolver resolver of the CMS element, the provider supports its type
      * @param list<string> $paths paths to the media ids in the config, like `sliderItems.*.mediaId`
@@ -54,19 +49,14 @@ class CmsElementMediaIdsProvider implements CmsElementMediaIdsProviderInterface
      */
     private function getMediaIdsByPath(array $config, string $path): array
     {
-        $segments = explode('.', $path);
-        $field = $config[array_shift($segments)] ?? null;
+        $configPath = new CmsConfigPath($path);
+        $field = $config[$configPath->field] ?? null;
         if (!\is_array($field) || ($field['source'] ?? null) !== FieldConfig::SOURCE_STATIC) {
             return [];
         }
 
-        $values = [$field['value'] ?? null];
-        foreach ($segments as $segment) {
-            $values = $this->walk($values, $segment);
-        }
-
         $mediaIds = [];
-        foreach ($values as $value) {
+        foreach ($configPath->read($field['value'] ?? null) as $value) {
             foreach (\is_array($value) && array_is_list($value) ? $value : [$value] as $mediaId) {
                 if (\is_string($mediaId) && Uuid::isValid(strtolower($mediaId))) {
                     $mediaIds[] = $mediaId;
@@ -75,28 +65,5 @@ class CmsElementMediaIdsProvider implements CmsElementMediaIdsProviderInterface
         }
 
         return $mediaIds;
-    }
-
-    /**
-     * @param list<mixed> $values
-     *
-     * @return list<mixed>
-     */
-    private function walk(array $values, string $segment): array
-    {
-        $next = [];
-        foreach ($values as $value) {
-            if (!\is_array($value)) {
-                continue;
-            }
-
-            if ($segment === self::WILDCARD) {
-                array_push($next, ...array_values($value));
-            } elseif (\array_key_exists($segment, $value)) {
-                $next[] = $value[$segment];
-            }
-        }
-
-        return $next;
     }
 }

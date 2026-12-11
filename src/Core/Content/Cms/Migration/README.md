@@ -75,7 +75,7 @@ properties:
 ```
 
 `config` starts with the old config key and may continue into its value, separated by dots.
-`*` stands for every entry of a list, as in the media usage paths of `CmsElementMediaIdsProvider`.
+`*` stands for every entry of a list, read the same way as the media usage paths (`CmsConfigPath`).
 
 A read value can be adjusted, applied in this order:
 

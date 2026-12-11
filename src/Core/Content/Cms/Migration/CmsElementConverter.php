@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Cms\Migration;
 
+use Shopware\Core\Content\Cms\DataResolver\CmsConfigPath;
 use Shopware\Core\Content\Cms\Migration\Mapping\CmsMigrationMappingKind;
 use Shopware\Core\Content\Cms\Migration\Mapping\CmsMigrationMappingRegistry;
 use Shopware\Core\Defaults;
@@ -177,13 +178,13 @@ class CmsElementConverter
         $values = [];
 
         foreach ($translatable ? array_keys($source->configs) : [Defaults::LANGUAGE_SYSTEM] as $languageId) {
-            $segments = explode('.', $expression['config']);
-            $entry = $source->configs[$languageId][array_shift($segments)] ?? null;
+            $path = new CmsConfigPath($expression['config']);
+            $entry = $source->configs[$languageId][$path->field] ?? null;
             $origin = \is_array($entry) ? (string) ($entry['source'] ?? 'static') : 'static';
             $value = \is_array($entry) ? ($entry['value'] ?? null) : null;
 
             if ($origin === 'static') {
-                $value = $this->transform($expression, $this->readPath($value, $segments));
+                $value = $this->transform($expression, $this->readPath($path, $value));
                 if (!$this->isEmpty($value)) {
                     $values[$languageId] = $value;
                 }
@@ -263,37 +264,13 @@ class CmsElementConverter
     }
 
     /**
-     * Follows the path segments after the config key into a static value, with the syntax the media usage index
-     * reads slot config with ({@see \Shopware\Core\Content\Media\Cms\CmsElementMediaIdsProvider}): a segment
-     * names a key, `*` stands for every entry of a list. A path with `*` yields the list of found values without
-     * empty ones, any other path the one value.
-     *
-     * @param list<string> $segments
+     * A path with `*` yields the list of found values without empty ones, any other path the one value, as the
+     * media usage index reads them ({@see \Shopware\Core\Content\Media\Cms\CmsElementMediaIdsProvider}).
      */
-    private function readPath(mixed $value, array $segments): mixed
+    private function readPath(CmsConfigPath $path, mixed $value): mixed
     {
-        if ($segments === []) {
-            return $value;
-        }
-
-        $values = [$value];
-        foreach ($segments as $segment) {
-            $next = [];
-            foreach ($values as $current) {
-                if (!\is_array($current)) {
-                    continue;
-                }
-
-                if ($segment === '*') {
-                    array_push($next, ...array_values($current));
-                } elseif (\array_key_exists($segment, $current)) {
-                    $next[] = $current[$segment];
-                }
-            }
-            $values = $next;
-        }
-
-        if (!\in_array('*', $segments, true)) {
+        $values = $path->read($value);
+        if (!$path->hasWildcard()) {
             return $values[0] ?? null;
         }
 

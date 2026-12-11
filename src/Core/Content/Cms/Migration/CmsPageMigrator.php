@@ -11,6 +11,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -58,9 +59,10 @@ class CmsPageMigrator
             $notes->add(\sprintf('Page type "%s" has no known root source, the layout is migrated without one ("none").', $page->getType()));
         }
 
-        $sections = $page->getSections()?->getElements() ?? [];
-        usort($sections, static fn (CmsSectionEntity $a, CmsSectionEntity $b): int => $a->getPosition() <=> $b->getPosition());
-        $payload = array_map(fn (CmsSectionEntity $section): array => $this->structure->convertSection($section, $rootSource, $notes), $sections);
+        $payload = array_map(
+            fn (CmsSectionEntity $section): array => $this->structure->convertSection($section, $rootSource, $notes),
+            array_values($page->getSections()?->getElements() ?? []),
+        );
 
         [$payload, $result] = $this->admission->admit($payload, $rootSource, $context, $notes);
         if ($dryRun) {
@@ -86,6 +88,8 @@ class CmsPageMigrator
     {
         $criteria = new Criteria([$cmsPageId]);
         $criteria->addAssociation('sections.blocks.slots.translations');
+        $criteria->getAssociation('sections')->addSorting(new FieldSorting('position'));
+        $criteria->getAssociation('sections.blocks')->addSorting(new FieldSorting('position'));
 
         $page = $this->cmsPageRepository->search($criteria, $context)->getEntities()->first();
         if (!$page instanceof CmsPageEntity) {

@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Cms\Migration;
 
+use Shopware\Core\Content\Cms\Aggregate\CmsBlock\CmsBlockCollection;
 use Shopware\Core\Content\Cms\Aggregate\CmsBlock\CmsBlockEntity;
 use Shopware\Core\Content\Cms\Aggregate\CmsSection\CmsSectionDefinition;
 use Shopware\Core\Content\Cms\Aggregate\CmsSection\CmsSectionEntity;
@@ -38,19 +39,11 @@ class CmsLayoutStructureConverter
      */
     public function convertSection(CmsSectionEntity $section, string $rootSource, CmsMigrationNotes $notes): array
     {
-        $blocks = $section->getBlocks()?->getElements() ?? [];
-        usort($blocks, static fn (CmsBlockEntity $a, CmsBlockEntity $b): int => $a->getPosition() <=> $b->getPosition());
-
-        $main = [];
-        $sidebar = [];
-        foreach ($blocks as $block) {
-            $converted = $this->convertBlock($block, $rootSource, $notes);
-            if ($section->getType() === CmsSectionDefinition::TYPE_SIDEBAR && $block->getSectionPosition() === 'sidebar') {
-                $sidebar[] = $converted;
-            } else {
-                $main[] = $converted;
-            }
-        }
+        $blocks = $section->getBlocks() ?? new CmsBlockCollection();
+        $convert = fn (CmsBlockCollection $blocks): array => array_values(array_map(
+            fn (CmsBlockEntity $block): array => $this->convertBlock($block, $rootSource, $notes),
+            $blocks->getElements(),
+        ));
 
         $properties = [
             'fullWidth' => $section->getSizingMode() === 'full_width',
@@ -59,7 +52,7 @@ class CmsLayoutStructureConverter
         $style = $this->visibilityStyle($section->getVisibility());
 
         if ($section->getType() !== CmsSectionDefinition::TYPE_SIDEBAR) {
-            return $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, $properties, ['content' => $main], $style);
+            return $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, $properties, ['content' => $convert($blocks)], $style);
         }
 
         // The old sidebar takes 4 of 12 columns from lg and 3 from xl, and stacks above the content below lg.
@@ -76,8 +69,9 @@ class CmsLayoutStructureConverter
             : [];
 
         return $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, $properties, ['content' => [
-            $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, ['alignContent' => 'start'], ['content' => $sidebar], $sidebarStyle),
-            $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, ['alignContent' => 'start'], ['content' => $main]),
+            // Like the old storefront, a sidebar section renders only the blocks positioned in either of its columns.
+            $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, ['alignContent' => 'start'], ['content' => $convert($blocks->filterBySectionPosition('sidebar'))], $sidebarStyle),
+            $this->nodes->node(CmsMigrationNodeFactory::CONTAINER, ['alignContent' => 'start'], ['content' => $convert($blocks->filterBySectionPosition('main'))]),
         ]], $style);
     }
 

@@ -5379,7 +5379,8 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_create_wizard"
+                "sw_experience_studio_create_wizard",
+                "sw_experience_studio_create_wizard_content"
             ]
         },
         "sw-experience-studio-detail": {

@@ -51,7 +51,7 @@ class CmsPageMigratorTest extends TestCase
         $result = $this->migrator->migrate($pageId, $this->context);
 
         static::assertSame('product', $result->rootSource);
-        $layout = $this->loadLayout((string) $result->layoutId);
+        $layout = $result->layout;
         static::assertCount(1, $layout);
 
         $section = $layout[0];
@@ -61,11 +61,9 @@ class CmsPageMigratorTest extends TestCase
         static::assertSame([['a1', 'a2']], $block['properties']['gridLayout']['lg']['areas']);
 
         [$image, $text] = $block['slots']['content'];
-        // The image has no media, which the write gate rejects, so it is swapped for a placeholder.
-        static::assertSame('Sw:Content:Text', $image['component']);
-        static::assertStringContainsString('Migration placeholder', $image['properties']['text'][Defaults::LANGUAGE_SYSTEM]);
+        // The image has no media yet, which only saving requires, so it stays an image for the author to complete.
+        static::assertSame('Sw:Media:Image', $image['component']);
         static::assertSame(['Sw:Content:Text', [Defaults::LANGUAGE_SYSTEM => '<p>Hello</p>']], [$text['component'], $text['properties']['text']]);
-        static::assertStringContainsString('"Sw:Media:Image" was replaced by a placeholder', implode("\n", $result->notes));
     }
 
     public function testTurnsMappedTextIntoAnInlineMappingToken(): void
@@ -78,7 +76,7 @@ class CmsPageMigratorTest extends TestCase
             ]),
         ]);
 
-        $layout = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId);
+        $layout = $this->migrator->migrate($pageId, $this->context)->layout;
 
         $text = $layout[0]['slots']['content'][0]['slots']['content'][0];
         static::assertSame([Defaults::LANGUAGE_SYSTEM => '<h1>{{map:product.name}}</h1>'], $text['properties']['text']);
@@ -100,7 +98,7 @@ class CmsPageMigratorTest extends TestCase
             ]),
         ]);
 
-        $layout = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId);
+        $layout = $this->migrator->migrate($pageId, $this->context)->layout;
 
         static::assertEquals(
             [Defaults::LANGUAGE_SYSTEM => '<p>Hello</p>', $this->getDeDeLanguageId() => '<p>Hallo</p>'],
@@ -116,7 +114,7 @@ class CmsPageMigratorTest extends TestCase
             ]),
         ]);
 
-        $layout = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId);
+        $layout = $this->migrator->migrate($pageId, $this->context)->layout;
 
         $buyBox = $layout[0]['slots']['content'][0]['slots']['content'][0];
         static::assertSame(
@@ -137,7 +135,7 @@ class CmsPageMigratorTest extends TestCase
             ]),
         ]);
 
-        $layout = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId);
+        $layout = $this->migrator->migrate($pageId, $this->context)->layout;
 
         $gallery = $layout[0]['slots']['content'][0]['slots']['content'][0];
         static::assertSame('Sw:Media:Gallery', $gallery['component']);
@@ -157,7 +155,7 @@ class CmsPageMigratorTest extends TestCase
             ]),
         ]);
 
-        $block = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId)[0]['slots']['content'][0];
+        $block = $this->migrator->migrate($pageId, $this->context)->layout[0]['slots']['content'][0];
 
         static::assertSame([['a1', 'a2', 'a3']], $block['properties']['gridLayout']['lg']['areas']);
         static::assertSame(
@@ -178,7 +176,7 @@ class CmsPageMigratorTest extends TestCase
         $result = $this->migrator->migrate($pageId, $this->context);
 
         static::assertSame('category', $result->rootSource);
-        [$sidebar, $main] = $this->loadLayout((string) $result->layoutId)[0]['slots']['content'];
+        [$sidebar, $main] = $result->layout[0]['slots']['content'];
         static::assertSame('Sw:Filter:Panel', $sidebar['slots']['content'][0]['slots']['content'][0]['component']);
         static::assertSame('Sw:Product:Listing', $main['slots']['content'][0]['slots']['content'][0]['component']);
     }
@@ -192,7 +190,7 @@ class CmsPageMigratorTest extends TestCase
             ]),
         ]);
 
-        [$sidebar, $main] = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId)[0]['slots']['content'];
+        [$sidebar, $main] = $this->migrator->migrate($pageId, $this->context)->layout[0]['slots']['content'];
 
         static::assertSame('vertical', $sidebar['slots']['content'][0]['slots']['content'][0]['properties']['displayType']);
         static::assertSame('inline', $main['slots']['content'][0]['slots']['content'][0]['properties']['displayType']);
@@ -206,7 +204,7 @@ class CmsPageMigratorTest extends TestCase
             ], ['mobileBehavior' => 'hidden']),
         ]);
 
-        [$sidebar] = $this->loadLayout((string) $this->migrator->migrate($pageId, $this->context)->layoutId)[0]['slots']['content'];
+        [$sidebar] = $this->migrator->migrate($pageId, $this->context)->layout[0]['slots']['content'];
 
         static::assertEquals(
             ['xs' => false, 'sm' => false, 'md' => true, 'lg' => true, 'xl' => true, 'xxl' => true],
@@ -222,22 +220,38 @@ class CmsPageMigratorTest extends TestCase
 
         $result = $this->migrator->migrate($pageId, $this->context);
 
-        $placeholder = $this->loadLayout((string) $result->layoutId)[0]['slots']['content'][0]['slots']['content'][0];
+        $placeholder = $result->layout[0]['slots']['content'][0]['slots']['content'][0];
         static::assertStringContainsString('"acme-unknown"', $placeholder['properties']['text'][Defaults::LANGUAGE_SYSTEM]);
-        static::assertSame(['Element "acme-unknown" (slot "content") has no migration mapping and was replaced by a placeholder.'], $result->notes);
     }
 
-    public function testDryRunSavesNothing(): void
+    public function testSuggestsTheNameOfThePageAndSavesNothing(): void
     {
         $pageId = $this->createPage('landingpage', [
             $this->section('default', [$this->block('text', ['content' => $this->slot('text', [])])]),
         ]);
+        $layoutCount = static fn (): int => (int) static::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM content_layout');
+        $before = $layoutCount();
 
-        $result = $this->migrator->migrate($pageId, $this->context, dryRun: true);
+        $result = $this->migrator->migrate($pageId, $this->context);
 
-        static::assertNull($result->layoutId);
-        static::assertSame('Sw:Grid:Container', $result->payload[0]['component']);
-        static::assertSame(0, (int) static::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM content_layout WHERE name = :name', ['name' => 'Migrated page']));
+        static::assertSame('Migrated page', $result->name);
+        static::assertSame('landing_page', $result->rootSource);
+        static::assertSame($before, $layoutCount());
+    }
+
+    public function testCountsTheNameUpWhenALayoutAlreadyUsesIt(): void
+    {
+        $pageId = $this->createPage('landingpage', []);
+        static::getContainer()->get(Connection::class)->insert('content_layout', [
+            'id' => Uuid::randomBytes(),
+            'name' => 'Migrated page',
+            'version' => '1.0.0',
+            'root_source' => 'landing_page',
+            'layout' => '[]',
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        static::assertSame('Migrated page (2)', $this->migrator->migrate($pageId, $this->context)->name);
     }
 
     public function testThrowsForAMissingPage(): void
@@ -309,18 +323,5 @@ class CmsPageMigratorTest extends TestCase
         static::getContainer()->get('media.repository')->create([['id' => $id]], $this->context);
 
         return $id;
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function loadLayout(string $layoutId): array
-    {
-        /** @var EntityRepository<ContentLayoutCollection> $repository */
-        $repository = static::getContainer()->get('content_layout.repository');
-        $layout = $repository->search(new Criteria([$layoutId]), $this->context)->getEntities()->first();
-        static::assertNotNull($layout);
-
-        return json_decode((string) json_encode($layout->getLayout()), true, flags: \JSON_THROW_ON_ERROR);
     }
 }

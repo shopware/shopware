@@ -1,0 +1,69 @@
+/**
+ * @sw-package discovery
+ */
+import type { ContentElementNode } from 'src/core/service/content-element.types';
+
+type Config = {
+    methods: Record<string, (this: unknown, ...args: unknown[]) => unknown>;
+};
+
+async function loadOverride(): Promise<Config> {
+    const override = jest.spyOn(Shopware.Component, 'override');
+    await import('./index');
+
+    return override.mock.calls.find(
+        ([componentName]) => componentName === 'sw-experience-studio-detail',
+    )?.[1] as unknown as Config;
+}
+
+describe('module/sw-cms/extension/sw-experience-studio-detail', () => {
+    let config: Config;
+
+    beforeAll(async () => {
+        config = await loadOverride();
+    });
+    const migrated: ContentElementNode[] = [{ id: 'a', component: 'Sw:Grid:Container' }];
+
+    function createEditor(createsLayout: boolean) {
+        const editor = {
+            openLayouts: [{ layout: { layout: [{ id: 'other', component: 'Sw:Content:Text' }] } }],
+            $super: jest.fn(() => {
+                if (createsLayout) {
+                    editor.openLayouts.push({ layout: { layout: [] } });
+                }
+            }),
+        };
+
+        return editor;
+    }
+
+    /** @characterization */
+    it('opens the layout the wizard created with the migrated tree', () => {
+        const editor = createEditor(true);
+        const payload = { name: 'Listing', type: 'category', layout: migrated };
+
+        config.methods.onCreateWizardComplete.call(editor, payload);
+
+        expect(editor.$super).toHaveBeenCalledWith('onCreateWizardComplete', payload);
+        expect(editor.openLayouts[1].layout.layout).toBe(migrated);
+        expect(editor.openLayouts[0].layout.layout).toEqual([{ id: 'other', component: 'Sw:Content:Text' }]);
+    });
+
+    /** @characterization */
+    it('leaves a blank layout empty', () => {
+        const editor = createEditor(true);
+
+        config.methods.onCreateWizardComplete.call(editor, { name: 'Blank', type: 'category' });
+
+        expect(editor.openLayouts[1].layout.layout).toEqual([]);
+    });
+
+    /** @characterization */
+    it('changes no open layout when the wizard created none', () => {
+        const editor = createEditor(false);
+
+        config.methods.onCreateWizardComplete.call(editor, { name: 'Listing', type: 'category', layout: migrated });
+
+        expect(editor.openLayouts).toEqual([{ layout: { layout: [{ id: 'other', component: 'Sw:Content:Text' }] } }]);
+    });
+});

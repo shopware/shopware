@@ -11,15 +11,13 @@ use Shopware\Core\Framework\Log\Package;
 final readonly class CmsPageMigrationResult
 {
     /**
-     * @param string|null $layoutId the saved content layout, null on a dry run
-     * @param list<array<string, mixed>> $payload the migrated elements as they were attached to the layout
-     * @param list<string> $notes everything the migration dropped, replaced or could not carry over
+     * @param string $name a layout name no layout of the same version uses yet
+     * @param list<array<string, mixed>> $layout the migrated tree in the wire shape of an unsaved layout
      */
     public function __construct(
-        public ?string $layoutId,
+        public string $name,
         public string $rootSource,
-        public array $payload,
-        public array $notes,
+        public array $layout,
     ) {
     }
 }

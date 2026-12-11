@@ -20,6 +20,7 @@ methods
   getPropertyByMappingPath(entity: unknown, propertyPath: string): unknown
   isBlockAllowedInPageType(blockName: string, pageType: string): boolean
   isElementAllowedInPageType(elementName: string, pageType: string): boolean
+  migratePageToContentLayout(cmsPageId: string): Promise<CmsPageMigration>
   registerCmsBlock(config: CmsBlockConfig): boolean
   registerCmsElement(config: CmsElementConfig): boolean
 ```

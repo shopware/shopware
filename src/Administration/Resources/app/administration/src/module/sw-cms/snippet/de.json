@@ -894,6 +894,16 @@
           "buttonRename": "Umbenennen"
         }
       }
+    },
+    "extension": {
+      "sw-experience-studio-create-wizard": {
+        "blankTab": "Leeres Layout",
+        "migrationTab": "Aus Erlebniswelt",
+        "migrationDescription": "Starte mit einem bestehenden Erlebniswelten-Layout. Seine Sektionen, Blöcke und Elemente werden mit Experience-Studio-Elementen nachgebaut. Elemente ohne Entsprechung werden zu Platzhaltertext, und alles, was noch einen Wert braucht, musst du vor dem Speichern ergänzen.",
+        "cmsPageLabel": "Erlebniswelten-Layout",
+        "cmsPagePlaceholder": "Layout auswählen...",
+        "migrationError": "Das Layout konnte nicht migriert werden."
+      }
     }
   },
   "sw-privileges": {

@@ -38,16 +38,14 @@ class CmsElementConverter
     /**
      * @return list<Node>
      */
-    public function convertSlot(CmsSlotSource $source, string $rootSource, CmsMigrationNotes $notes): array
+    public function convertSlot(CmsSlotSource $source, string $rootSource): array
     {
         $mapping = $this->mappings->get($source->type);
         if ($mapping === null) {
-            $notes->add(\sprintf('Element "%s" (slot "%s") has no migration mapping and was replaced by a placeholder.', $source->type, $source->name));
-
             return [$this->nodes->placeholder($source->type, $source->name)];
         }
 
-        return $this->convertNodes($mapping['layout'], new CmsConversionScope($source, $rootSource, $notes));
+        return $this->convertNodes($mapping['layout'], new CmsConversionScope($source, $rootSource));
     }
 
     /**
@@ -80,8 +78,6 @@ class CmsElementConverter
     private function presetNodes(string $presetId, CmsConversionScope $scope): array
     {
         if (!$this->presets->has($presetId)) {
-            $scope->notes->add(\sprintf('The mapping names the unknown preset "%s", a placeholder was used.', $presetId));
-
             return [$this->nodes->placeholder($presetId, $scope->source->name)];
         }
 
@@ -97,8 +93,6 @@ class CmsElementConverter
     {
         $component = $node['component'];
         if (!$this->types->has($component)) {
-            $scope->notes->add(\sprintf('The mapping of element "%s" names the unknown component "%s", a placeholder was used.', $scope->source->type, $component));
-
             return $this->nodes->placeholder($component, $scope->source->name);
         }
 
@@ -173,8 +167,6 @@ class CmsElementConverter
             }
 
             if ($origin !== 'mapped' || !\is_string($value) || $value === '') {
-                $scope->notes->add(\sprintf('Element "%s": config "%s" uses the unsupported source "%s" and was dropped.', $source->type, $expression['config'], $origin));
-
                 continue;
             }
 
@@ -201,13 +193,10 @@ class CmsElementConverter
      */
     private function mapValue(string $component, string $destination, string $oldPath, CmsConversionScope $scope): string|array|null
     {
-        $source = $scope->source;
         $path = preg_replace('/^landingPage(?=\.|$)/D', 'landing_page', $oldPath) ?? $oldPath;
 
         if ($this->mappingInspector->isInlineMappable($component, $destination)) {
             if ($this->mappingInspector->admitInlinePath($path, $scope->rootSource) instanceof ContentSystemException) {
-                $scope->notes->add(\sprintf('Element "%s": the mapped value "%s" is not available for root source "%s" and was dropped.', $source->type, $oldPath, $scope->rootSource));
-
                 return null;
             }
 
@@ -217,8 +206,6 @@ class CmsElementConverter
         $segments = explode('.', $path, 2);
         $candidate = $this->mappingInspector->admitProperty($component, $destination, MappingSourceReference::root($segments[0], $segments[1] ?? null), $scope->rootSource);
         if ($candidate instanceof ContentSystemException) {
-            $scope->notes->add(\sprintf('Element "%s": the mapped value "%s" cannot be mapped to "%s.%s" (%s) and was dropped.', $source->type, $oldPath, $component, $destination, $candidate->getMessage()));
-
             return null;
         }
 

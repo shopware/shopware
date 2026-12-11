@@ -7,20 +7,18 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
-use Shopware\Core\Framework\ContentSystem\Diagnostics\ViolationSeverity;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
-use Shopware\Core\Framework\ContentSystem\Mutation\MutationResult;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElements;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 
 /**
  * Attaches the migrated nodes the way a preset is provisioned, so type defaults, default bindings and default
- * mappings apply, and swaps every element the write gate would reject for a placeholder until the layout is
- * resolvable.
+ * mappings apply, and swaps every element that is not well-formed for a placeholder. The result is an unsaved layout
+ * the editor opens: what only blocks saving, such as an image without media, stays for the author to complete.
  *
  * @internal
  *
@@ -45,9 +43,9 @@ class CmsMigratedLayoutAdmission
     /**
      * @param list<Node> $payload
      *
-     * @return array{0: list<Node>, 1: MutationResult} the admitted payload and its scaffolded result
+     * @return StoredTree the scaffolded, well-formed layout
      */
-    public function admit(array $payload, string $rootSource, Context $context, CmsMigrationNotes $notes): array
+    public function admit(array $payload, string $rootSource, Context $context): StoredTree
     {
         $rootContext = $this->rootSourceRegistry->resolveGated($rootSource, $context);
 
@@ -58,26 +56,24 @@ class CmsMigratedLayoutAdmission
             // Attaching mints new element ids but keeps the structure, so a stored id is traced back by position.
             $payloadIds = $this->payloadIds($result->layout->roots, $payload);
             $errors = [];
-            foreach ($result->diagnostics->violations as $violation) {
-                if ($violation->severity() === ViolationSeverity::Error) {
-                    $errors[$payloadIds[$violation->elementId] ?? $violation->elementId][] = $violation->message;
-                }
+            foreach ($result->diagnostics->intrinsicErrors() as $violation) {
+                $errors[$payloadIds[$violation->elementId] ?? $violation->elementId][] = $violation->message;
             }
 
             if ($errors === []) {
-                return [$payload, $result];
+                return $result->layout;
             }
 
             foreach ($errors as $elementId => $messages) {
                 $replaced = false;
-                $payload = $this->replaceNode($payload, (string) $elementId, implode(' ', $messages), $notes, $replaced);
+                $payload = $this->replaceNode($payload, (string) $elementId, $replaced);
                 if (!$replaced) {
                     throw CmsException::migrationUnresolvable(implode(' ', $messages));
                 }
             }
         }
 
-        throw CmsException::migrationUnresolvable('the layout is still not resolvable after replacing its invalid elements');
+        throw CmsException::migrationUnresolvable('the layout is still not well-formed after replacing its invalid elements');
     }
 
     /**
@@ -109,11 +105,10 @@ class CmsMigratedLayoutAdmission
      *
      * @return list<Node>
      */
-    private function replaceNode(array $nodes, string $elementId, string $reason, CmsMigrationNotes $notes, bool &$replaced): array
+    private function replaceNode(array $nodes, string $elementId, bool &$replaced): array
     {
         foreach ($nodes as $index => $node) {
             if ($node['id'] === $elementId) {
-                $notes->add(\sprintf('"%s" was replaced by a placeholder because the content system rejects it: %s', $node['component'], $reason));
                 $nodes[$index] = [...$this->nodes->placeholder($node['component']), 'id' => $elementId];
                 $replaced = true;
 
@@ -121,7 +116,7 @@ class CmsMigratedLayoutAdmission
             }
 
             foreach ($node['slots'] ?? [] as $slot => $children) {
-                $nodes[$index]['slots'][$slot] = $this->replaceNode($children, $elementId, $reason, $notes, $replaced);
+                $nodes[$index]['slots'][$slot] = $this->replaceNode($children, $elementId, $replaced);
                 if ($replaced) {
                     return $nodes;
                 }

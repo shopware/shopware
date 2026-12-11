@@ -14,6 +14,7 @@ use Shopware\Core\Content\Cms\DataResolver\CmsSlotsDataResolver;
 use Shopware\Core\Content\Cms\DataResolver\Element\FormCmsElementResolver;
 use Shopware\Core\Content\Cms\DataResolver\Element\HtmlCmsElementResolver;
 use Shopware\Core\Content\Cms\DataResolver\Element\TextCmsElementResolver;
+use Shopware\Core\Content\Cms\Migration\Api\CmsPageMigrationController;
 use Shopware\Core\Content\Cms\Migration\App\AppCmsMigrationMappingDefinition;
 use Shopware\Core\Content\Cms\Migration\App\CmsMigrationMappingAppValidator;
 use Shopware\Core\Content\Cms\Migration\App\CmsMigrationMappingLifecycleHandler;
@@ -27,7 +28,6 @@ use Shopware\Core\Content\Cms\Migration\Mapping\CmsMigrationMappingRegistry;
 use Shopware\Core\Content\Cms\Migration\Mapping\CmsMigrationMappingValidator;
 use Shopware\Core\Content\Cms\Migration\Mapping\DatabaseCmsMigrationMappingLoader;
 use Shopware\Core\Content\Cms\Migration\Mapping\YamlCmsMigrationMappingLoader;
-use Shopware\Core\Content\Cms\Migration\MigrateCmsPageCommand;
 use Shopware\Core\Content\Cms\SalesChannel\CmsRoute;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
 use Shopware\Core\Content\Cms\Service\CmsFormSlotConfigResolver;
@@ -41,8 +41,8 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\ContentSystemBindingSpecificationRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\ContentSystemLayoutPresetRegistry;
-use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
@@ -213,16 +213,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('cms_page.repository'),
             service(CmsLayoutStructureConverter::class),
             service(CmsMigratedLayoutAdmission::class),
-            service(LayoutRevisionService::class),
+            service(StoredTreeCodec::class),
             service(Connection::class),
         ]);
 
-    $services->set(MigrateCmsPageCommand::class)
-        ->args([
-            service(CmsPageMigrator::class),
-            service('cms_page.repository'),
-        ])
-        ->tag('console.command');
+    $services->set(CmsPageMigrationController::class)
+        ->public()
+        ->args([service(CmsPageMigrator::class)]);
 
     $services->set(AppCmsMigrationMappingDefinition::class)
         ->tag('shopware.entity.definition');

@@ -44,4 +44,5 @@ methods
 
 blocks
   sw_experience_studio_create_wizard  [private]
+    sw_experience_studio_create_wizard_content  [private]
 ```

@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
+import type { ContentElementNode } from 'src/core/service/content-element.types';
 
 const { Application } = Shopware;
 
@@ -133,6 +134,15 @@ type Property = {
     type?: string;
     relation?: 'one_to_one' | 'one_to_many' | 'many_to_one' | 'many_to_many';
     entity?: string;
+};
+
+/**
+ * A CMS page rebuilt as a new, unsaved content layout.
+ */
+type CmsPageMigration = {
+    name: string;
+    rootSource: string;
+    layout: ContentElementNode[];
 };
 
 type Properties = {
@@ -315,6 +325,19 @@ class CmsService {
         }
 
         return allowedPageTypes.includes(pageType);
+    }
+
+    /**
+     * Rebuilds a CMS page as the tree of a new content layout without saving anything.
+     */
+    public async migratePageToContentLayout(cmsPageId: string): Promise<CmsPageMigration> {
+        const headers = Shopware.Service('repositoryFactory').create('cms_page').buildHeaders();
+        const response = await Application.getContainer('init').httpClient.get<CmsPageMigration>(
+            `/_action/cms/page/${cmsPageId}/content-layout`,
+            { headers },
+        );
+
+        return response.data;
     }
 
     private addToMappingEntity(mappings: EntityMappings, propSchema: Property, pathPrefix: string, property: string): void {
@@ -582,4 +605,11 @@ Application.addServiceProvider('cmsService', () => new CmsService());
  * @private
  * @sw-package discovery
  */
-export { CmsService, type CmsElementConfig, type CmsBlockConfig, type CmsSlotConfig, type RuntimeSlot };
+export {
+    CmsService,
+    type CmsElementConfig,
+    type CmsBlockConfig,
+    type CmsSlotConfig,
+    type RuntimeSlot,
+    type CmsPageMigration,
+};

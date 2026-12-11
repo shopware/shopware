@@ -1,0 +1,31 @@
+{% block sw_experience_studio_create_wizard_content %}
+<mt-tabs
+    v-if="canMigrateCmsPages"
+    class="sw-experience-studio-create-wizard__creation-tabs"
+    :items="creationTabs"
+    default-item="blank"
+    position-identifier="sw-experience-studio-create-wizard"
+    small
+    @new-item-active="onCreationTabChange"
+/>
+
+<template v-if="!isMigrationTab">
+    {% parent %}
+</template>
+
+<template v-else>
+    <p class="sw-experience-studio-create-wizard__description">
+        {{ $t('sw-cms.extension.sw-experience-studio-create-wizard.migrationDescription') }}
+    </p>
+
+    <sw-entity-single-select
+        entity="cms_page"
+        :label="$t('sw-cms.extension.sw-experience-studio-create-wizard.cmsPageLabel')"
+        :placeholder="$t('sw-cms.extension.sw-experience-studio-create-wizard.cmsPagePlaceholder')"
+        :value="cmsPageId"
+        :disabled="isMigrating || undefined"
+        show-clearable-button
+        @update:value="onCmsPageChange"
+    />
+</template>
+{% endblock %}

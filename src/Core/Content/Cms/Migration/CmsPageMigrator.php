@@ -7,18 +7,18 @@ use Shopware\Core\Content\Cms\Aggregate\CmsSection\CmsSectionEntity;
 use Shopware\Core\Content\Cms\CmsException;
 use Shopware\Core\Content\Cms\CmsPageCollection;
 use Shopware\Core\Content\Cms\CmsPageEntity;
-use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Adapter\NoneSpecificationSource;
+use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Rebuilds a layout of the old CMS as a content-system layout and saves it. Every element the migration cannot
- * carry over becomes a placeholder, so the saved layout always renders. Lives in the old CMS namespace so it can
- * be removed together with it. See README.md.
+ * Rebuilds a layout of the old CMS as the tree of a new, unsaved content-system layout, which the editor opens for
+ * the author to complete and save. An element without a mapping becomes a placeholder. Lives in the old CMS
+ * namespace so it can be removed together with it. See README.md.
  *
  * @internal
  */
@@ -44,44 +44,26 @@ class CmsPageMigrator
         private readonly EntityRepository $cmsPageRepository,
         private readonly CmsLayoutStructureConverter $structure,
         private readonly CmsMigratedLayoutAdmission $admission,
-        private readonly LayoutRevisionService $revisions,
+        private readonly StoredTreeCodec $codec,
         private readonly Connection $connection,
     ) {
     }
 
-    public function migrate(string $cmsPageId, Context $context, bool $dryRun = false): CmsPageMigrationResult
+    public function migrate(string $cmsPageId, Context $context): CmsPageMigrationResult
     {
         $page = $this->loadPage($cmsPageId, $context);
-        $notes = new CmsMigrationNotes();
-
-        $rootSource = self::ROOT_SOURCES[$page->getType()] ?? 'none';
-        if (!isset(self::ROOT_SOURCES[$page->getType()])) {
-            $notes->add(\sprintf('Page type "%s" has no known root source, the layout is migrated without one ("none").', $page->getType()));
-        }
+        $rootSource = self::ROOT_SOURCES[$page->getType()] ?? NoneSpecificationSource::ROOT_SOURCE;
 
         $payload = array_map(
-            fn (CmsSectionEntity $section): array => $this->structure->convertSection($section, $rootSource, $notes),
+            fn (CmsSectionEntity $section): array => $this->structure->convertSection($section, $rootSource),
             array_values($page->getSections()?->getElements() ?? []),
         );
 
-        [$payload, $result] = $this->admission->admit($payload, $rootSource, $context, $notes);
-        if ($dryRun) {
-            return new CmsPageMigrationResult(null, $rootSource, $payload, $notes->all());
-        }
-
-        $layoutId = Uuid::randomHex();
-        $this->revisions->write([[
-            'id' => $layoutId,
-            'expectedHeadRevisionId' => null,
-            'layout' => $result->layout,
-            'fields' => [
-                'name' => $this->freeLayoutName($page->getTranslation('name') ?? $page->getName() ?? $page->getId()),
-                'version' => self::LAYOUT_VERSION,
-                'rootSource' => $rootSource,
-            ],
-        ]], $context);
-
-        return new CmsPageMigrationResult($layoutId, $rootSource, $payload, $notes->all());
+        return new CmsPageMigrationResult(
+            $this->freeLayoutName($page->getTranslation('name') ?? $page->getName() ?? $page->getId()),
+            $rootSource,
+            $this->codec->encode($this->admission->admit($payload, $rootSource, $context)),
+        );
     }
 
     private function loadPage(string $cmsPageId, Context $context): CmsPageEntity
@@ -100,7 +82,8 @@ class CmsPageMigrator
     }
 
     /**
-     * A layout name is unique per version, so a page migrated twice, or named like an existing layout, gets a counter.
+     * A layout name is unique per version, so the name of a page migrated twice, or named like an existing layout,
+     * gets a counter.
      */
     private function freeLayoutName(string $name): string
     {

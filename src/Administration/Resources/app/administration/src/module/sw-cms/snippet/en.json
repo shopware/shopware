@@ -894,6 +894,16 @@
           "buttonRename": "Rename"
         }
       }
+    },
+    "extension": {
+      "sw-experience-studio-create-wizard": {
+        "blankTab": "Blank layout",
+        "migrationTab": "From Shopping Experiences",
+        "migrationDescription": "Start from an existing Shopping Experiences layout. Its sections, blocks and elements are rebuilt with Experience Studio elements. Elements without an equivalent become placeholder text, and anything that still needs a value has to be completed before you can save.",
+        "cmsPageLabel": "Shopping Experiences layout",
+        "cmsPagePlaceholder": "Select a layout...",
+        "migrationError": "The layout could not be migrated."
+      }
     }
   },
   "sw-privileges": {

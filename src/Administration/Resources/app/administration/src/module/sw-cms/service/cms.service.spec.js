@@ -1277,4 +1277,19 @@ describe('module/sw-cms/service/cms.service.spec.js', () => {
             });
         });
     });
+
+    /** @characterization */
+    it('requests the migrated layout of a CMS page', async () => {
+        const migration = { name: 'Listing', rootSource: 'category', layout: [{ id: 'a', component: 'Sw:Grid:Container' }] };
+        const get = jest.fn().mockResolvedValue({ data: migration });
+        const getContainer = Shopware.Application.getContainer.bind(Shopware.Application);
+        const spy = jest
+            .spyOn(Shopware.Application, 'getContainer')
+            .mockImplementation((name) => (name === 'init' ? { httpClient: { get } } : getContainer(name)));
+
+        await expect(cmsService.migratePageToContentLayout('page-1')).resolves.toEqual(migration);
+        expect(get).toHaveBeenCalledWith('/_action/cms/page/page-1/content-layout', expect.anything());
+
+        spy.mockRestore();
+    });
 });

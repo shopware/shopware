@@ -1,16 +1,12 @@
 # CMS Layout Migration
 
-Rebuilds a layout of the old CMS as an Experience Studio content layout and saves it.
+Rebuilds a layout of the old CMS as a new, unsaved Experience Studio content layout.
 It lives in the old CMS namespace and is removed together with the old CMS.
 
-```bash
-bin/console cms:page:migrate-to-content-system [<cmsPageId>] [--dry-run]
-```
-
-Without an id, the command lists the CMS pages to choose from.
-
-The command prints a note for everything it dropped or replaced.
-`--dry-run` prints the migrated elements instead of saving them.
+In Experience Studio, the dialog that creates a layout has a tab to start from a Shopping Experiences layout instead of a blank one.
+Starting requests `GET /api/_action/cms/page/{cmsPageId}/content-layout`, which answers the layout's name, root source and tree without saving anything.
+The editor opens that tree as a new layout, so its preview shows the migrated elements, and saving it makes the author complete whatever the save still requires.
+The name is the page's, with a counter like `Listing (2)` when a layout already uses it.
 
 ## What becomes what
 
@@ -23,9 +19,8 @@ The command prints a note for everything it dropped or replaced.
 
 Only what the database holds carries over: grid placement, backgrounds and visibility.
 Margins, paddings, CSS classes and the column widths of the old block templates do not, so every column of a block is equally wide.
-An element without a mapping becomes a placeholder text.
-So does an element the content system would reject, for example an image without media.
-The saved layout therefore always renders.
+An element without a mapping becomes a placeholder text, and so does an element the editor could not open.
+An element that only needs a value before saving, for example an image without media, stays for the author to complete.
 
 ## Mapping files
 

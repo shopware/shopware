@@ -35,11 +35,11 @@ class CmsLayoutStructureConverter
     /**
      * @return Node
      */
-    public function convertSection(CmsSectionEntity $section, string $rootSource, CmsMigrationNotes $notes): array
+    public function convertSection(CmsSectionEntity $section, string $rootSource): array
     {
         $blocks = $section->getBlocks() ?? new CmsBlockCollection();
         $convert = fn (CmsBlockCollection $blocks): array => array_values(array_map(
-            fn (CmsBlockEntity $block): array => $this->convertBlock($block, $rootSource, $notes),
+            fn (CmsBlockEntity $block): array => $this->convertBlock($block, $rootSource),
             $blocks->getElements(),
         ));
 
@@ -79,7 +79,7 @@ class CmsLayoutStructureConverter
      *
      * @return Node
      */
-    private function convertBlock(CmsBlockEntity $block, string $rootSource, CmsMigrationNotes $notes): array
+    private function convertBlock(CmsBlockEntity $block, string $rootSource): array
     {
         $slots = array_values($block->getSlots()?->getElements() ?? []);
         usort($slots, fn (CmsSlotEntity $a, CmsSlotEntity $b): int => [$this->slotRank($a->getSlot()), $a->getSlot()] <=> [$this->slotRank($b->getSlot()), $b->getSlot()]);
@@ -95,7 +95,7 @@ class CmsLayoutStructureConverter
 
         $children = [];
         foreach ($slots as $slot) {
-            $converted = $this->elements->convertSlot(CmsSlotSource::fromSlot($slot, $block->getSectionPosition() ?? 'main'), $rootSource, $notes);
+            $converted = $this->elements->convertSlot(CmsSlotSource::fromSlot($slot, $block->getSectionPosition() ?? 'main'), $rootSource);
             // A grid area holds one child, so a slot migrated into several or no elements keeps its cell through a wrapper.
             $children[] = \count($converted) === 1 || \count($slots) === 1
                 ? $converted[0] ?? $this->nodes->node(CmsMigrationNodeFactory::CONTAINER)

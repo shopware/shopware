@@ -4,6 +4,7 @@ namespace Shopware\Core\Content\Product\DataAbstractionLayer;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductException;
@@ -11,7 +12,6 @@ use Shopware\Core\Content\ProductStream\Aggregate\ProductStreamFilter\ProductStr
 use Shopware\Core\Content\ProductStream\DataAbstractionLayer\ProductStreamWriteResultHelper;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\RepositoryIterator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException as DeprecatedUnmappedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
@@ -27,7 +27,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdat
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\QueryStringParser;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -118,57 +121,15 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         $criteria?->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
 
         $binaryStreamId = Uuid::fromHexToBytes($streamId);
+        $context = $message->getContext();
 
-        /** @var list<string> $oldMatches */
-        $oldMatches = $this->connection->fetchFirstColumn(
-            'SELECT LOWER(HEX(product_id)) FROM product_stream_mapping WHERE product_stream_id = :id',
-            ['id' => $binaryStreamId],
-        );
-
-        if ($criteria === null) {
-            // nothing left to match against, so every mapping the stream still holds has to go
-            $newMatches = [];
-        } else {
-            try {
-                $newMatches = $this->collectMatchingIdsInLanguageContexts($this->getLanguageContexts($message->getContext()), $criteria);
-            } catch (UnmappedFieldException|DeprecatedUnmappedFieldException) {
-                // @deprecated tag:v6.8.0 - drop DeprecatedUnmappedFieldException, unmappedField() only returns UnmappedFieldException then
-                // invalid filter, remove all mappings
-                $newMatches = [];
-            }
-        }
-
-        $toBeAdded = array_values(array_diff($newMatches, $oldMatches));
-        $toBeDeleted = array_values(array_diff($oldMatches, $newMatches));
-
-        if ($toBeAdded !== []) {
-            RetryableTransaction::retryable($this->connection, function () use ($toBeAdded, $binaryStreamId): void {
-                $this->insertMappings($toBeAdded, $binaryStreamId);
-            });
-        }
-
-        if ($toBeDeleted !== []) {
-            RetryableTransaction::retryable($this->connection, function () use ($toBeDeleted, $binaryStreamId): void {
-                $this->connection->executeStatement(
-                    'DELETE FROM product_stream_mapping WHERE product_id IN (:ids) AND product_stream_id = :streamId',
-                    [
-                        'ids' => Uuid::fromHexToBytesList($toBeDeleted),
-                        'streamId' => $binaryStreamId,
-                    ],
-                    ['ids' => ArrayParameterType::BINARY],
-                );
-            });
-        }
-
-        $ids = array_unique([...$toBeAdded, ...$toBeDeleted]);
-
-        foreach (array_chunk($ids, 250) as $chunkedIds) {
-            $this->manyToManyIdFieldUpdater->update(
-                ProductDefinition::ENTITY_NAME,
-                $chunkedIds,
-                $message->getContext(),
-                'streamIds'
-            );
+        try {
+            $languageContexts = $criteria === null ? [] : $this->getSearchedLanguageContexts($this->getLanguageContexts($context), $criteria);
+            $this->syncMappings($binaryStreamId, $criteria, $languageContexts, $context);
+        } catch (UnmappedFieldException|DeprecatedUnmappedFieldException) {
+            // @deprecated tag:v6.8.0 - drop DeprecatedUnmappedFieldException, unmappedField() only returns UnmappedFieldException then
+            // invalid filter, remove all mappings
+            $this->syncMappings($binaryStreamId, null, [], $context);
         }
     }
 
@@ -371,6 +332,171 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
     }
 
     /**
+     * @param list<Context> $languageContexts
+     */
+    private function syncMappings(string $binaryStreamId, ?Criteria $criteria, array $languageContexts, Context $context): void
+    {
+        $after = 0;
+
+        $matchPages = array_fill(0, \count($languageContexts), []);
+        $hasMoreMatches = array_fill(0, \count($languageContexts), true);
+        /** @var array<int, string> $mappingPage */
+        $mappingPage = [];
+        $hasMoreMappings = true;
+
+        do {
+            foreach ($languageContexts as $index => $languageContext) {
+                if ($criteria === null || $matchPages[$index] !== [] || !$hasMoreMatches[$index]) {
+                    continue;
+                }
+
+                $matchPages[$index] = $this->indexByAutoIncrement($this->searchMatchPage($criteria, $languageContext, $after));
+                $hasMoreMatches[$index] = \count($matchPages[$index]) === $this->searchPageSize;
+            }
+
+            if ($mappingPage === [] && $hasMoreMappings) {
+                [$mappingPage, $hasMoreMappings] = $this->fetchMappingPage($binaryStreamId, $after);
+            }
+
+            $until = \PHP_INT_MAX;
+            foreach ($matchPages as $index => $page) {
+                if ($hasMoreMatches[$index]) {
+                    $until = min($until, (int) array_key_last($page));
+                }
+            }
+            if ($hasMoreMappings) {
+                $until = min($until, (int) array_key_last($mappingPage));
+            }
+
+            $matched = [];
+            foreach ($matchPages as $index => $page) {
+                [$window, $matchPages[$index]] = $this->splitPage($page, $until);
+                $matched += array_fill_keys($window, true);
+            }
+
+            [$window, $mappingPage] = $this->splitPage($mappingPage, $until);
+            $mapped = array_fill_keys($window, true);
+
+            $this->writeWindow(
+                $binaryStreamId,
+                array_keys(array_diff_key($matched, $mapped)),
+                array_keys(array_diff_key($mapped, $matched)),
+                $context,
+            );
+
+            $after = $until;
+        } while ($until !== \PHP_INT_MAX);
+    }
+
+    private function searchMatchPage(Criteria $criteria, Context $languageContext, int $after): IdSearchResult
+    {
+        $pageCriteria = (clone $criteria)
+            ->setLimit($this->searchPageSize)
+            ->addSorting(new FieldSorting('autoIncrement'))
+            ->addFilter(new RangeFilter('autoIncrement', [RangeFilter::GT => $after]));
+
+        return $languageContext->enableInheritance(
+            fn (Context $context): IdSearchResult => $this->repository->searchIds($pageCriteria, $context)
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function indexByAutoIncrement(IdSearchResult $result): array
+    {
+        $page = [];
+        foreach ($result->getData() as $id => $row) {
+            $autoIncrement = $row['autoIncrement'] ?? null;
+            if (!\is_int($autoIncrement) && !\is_float($autoIncrement)) {
+                throw ProductException::streamMatchWithoutAutoIncrement($id);
+            }
+
+            $page[(int) $autoIncrement] = $id;
+        }
+
+        return $page;
+    }
+
+    /**
+     * @return array{array<int, string>, bool}
+     */
+    private function fetchMappingPage(string $binaryStreamId, int $after): array
+    {
+        /** @var list<array{int|string, string}> $rows */
+        $rows = $this->connection->fetchAllNumeric(
+            'SELECT product.auto_increment, LOWER(HEX(product.id))
+             FROM product_stream_mapping
+             INNER JOIN product ON product.id = product_stream_mapping.product_id AND product.version_id = :version
+             WHERE product_stream_mapping.product_stream_id = :streamId AND product.auto_increment > :after
+             ORDER BY product.auto_increment
+             LIMIT :limit',
+            [
+                'streamId' => $binaryStreamId,
+                'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+                'after' => $after,
+                'limit' => $this->searchPageSize,
+            ],
+            ['after' => ParameterType::INTEGER, 'limit' => ParameterType::INTEGER],
+        );
+
+        $page = [];
+        foreach ($rows as [$autoIncrement, $id]) {
+            $page[(int) $autoIncrement] = $id;
+        }
+
+        return [$page, \count($rows) === $this->searchPageSize];
+    }
+
+    /**
+     * @param array<int, string> $page
+     *
+     * @return array{list<string>, array<int, string>}
+     */
+    private function splitPage(array $page, int $until): array
+    {
+        $split = 0;
+        foreach (array_keys($page) as $autoIncrement) {
+            if ($autoIncrement > $until) {
+                break;
+            }
+            ++$split;
+        }
+
+        return [\array_slice($page, 0, $split), \array_slice($page, $split, null, true)];
+    }
+
+    /**
+     * @param list<string> $toBeAdded
+     * @param list<string> $toBeDeleted
+     */
+    private function writeWindow(string $binaryStreamId, array $toBeAdded, array $toBeDeleted, Context $context): void
+    {
+        if ($toBeAdded === [] && $toBeDeleted === []) {
+            return;
+        }
+
+        RetryableTransaction::retryable($this->connection, function () use ($toBeAdded, $toBeDeleted, $binaryStreamId): void {
+            foreach (array_chunk($toBeDeleted, 250) as $chunk) {
+                $this->connection->executeStatement(
+                    'DELETE FROM product_stream_mapping WHERE product_id IN (:ids) AND product_stream_id = :streamId',
+                    [
+                        'ids' => Uuid::fromHexToBytesList($chunk),
+                        'streamId' => $binaryStreamId,
+                    ],
+                    ['ids' => ArrayParameterType::BINARY],
+                );
+            }
+
+            $this->insertMappings($toBeAdded, $binaryStreamId);
+        });
+
+        foreach (array_chunk([...$toBeAdded, ...$toBeDeleted], 250) as $chunk) {
+            $this->manyToManyIdFieldUpdater->update(ProductDefinition::ENTITY_NAME, $chunk, $context, 'streamIds');
+        }
+    }
+
+    /**
      * @return list<Context>
      */
     private function getLanguageContexts(Context $context): array
@@ -404,13 +530,9 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         /** @var array<string, true> $matches */
         $matches = [];
 
-        if (\count($languageContexts) > 1 && !$this->hasLanguageDependentFilters($criteria)) {
-            $languageContexts = [$languageContexts[0]];
-        }
-
-        foreach ($languageContexts as $languageContext) {
+        foreach ($this->getSearchedLanguageContexts($languageContexts, $criteria) as $languageContext) {
             $languageMatches = $languageContext->enableInheritance(
-                fn (Context $context): array => $this->searchIds($criteria, $context)
+                fn (Context $context): array => $this->repository->searchIds($criteria, $context)->getIds()
             );
 
             foreach ($languageMatches as $id) {
@@ -419,6 +541,20 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         }
 
         return array_keys($matches);
+    }
+
+    /**
+     * @param list<Context> $languageContexts
+     *
+     * @return list<Context>
+     */
+    private function getSearchedLanguageContexts(array $languageContexts, Criteria $criteria): array
+    {
+        if (\count($languageContexts) > 1 && !$this->hasLanguageDependentFilters($criteria)) {
+            return [$languageContexts[0]];
+        }
+
+        return $languageContexts;
     }
 
     private function hasLanguageDependentFilters(Criteria $criteria): bool
@@ -449,27 +585,6 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         }
 
         return false;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function searchIds(Criteria $criteria, Context $context): array
-    {
-        if (!$criteria->hasState(Criteria::STATE_ELASTICSEARCH_AWARE)) {
-            return $this->repository->searchIds($criteria, $context)->getIds();
-        }
-
-        $iterator = new RepositoryIterator($this->repository, $context, (clone $criteria)->setLimit($this->searchPageSize));
-
-        $ids = [];
-        do {
-            /** @var list<string> $page */
-            $page = $iterator->fetchIds() ?? [];
-            array_push($ids, ...$page);
-        } while (\count($page) === $this->searchPageSize);
-
-        return $ids;
     }
 
     /**

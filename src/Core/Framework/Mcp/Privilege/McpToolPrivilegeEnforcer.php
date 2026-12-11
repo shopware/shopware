@@ -231,7 +231,7 @@ class McpToolPrivilegeEnforcer
         }
 
         foreach ($idsByVersion as $versionId => $ids) {
-            $existing = $this->existingIds($entity, array_values(array_unique($ids)), (string) $versionId);
+            $existing = $this->existingIds($entity, array_values(array_unique($ids)), $versionId);
 
             foreach ($ids as $id) {
                 if (isset($existing[$id])) {

@@ -8,7 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { upgradeExtensions } from '../upgrade';
-import { CodemodSelectionError } from '../upgrade-codemods';
+import { CodemodSelectionError } from '../upgrade';
 import { cleanupTempProject, writeFile, writePluginsConfig } from '../test-helpers';
 import { PLUGIN, SOURCE, commitAll, createUpgradeProject, readSource } from './fixtures';
 

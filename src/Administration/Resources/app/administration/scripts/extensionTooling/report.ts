@@ -1,54 +1,105 @@
 /**
  * @sw-package framework
  *
- * Human-readable rendering for `admin:setup-extension-tooling`. Pure: takes the
- * setup result and returns the full report string, with color applied via
- * picocolors (support decided once at import time — FORCE_COLOR, a TTY, or
- * env.CI turn it on; NO_COLOR wins), so the specs strip ANSI before semantic
- * assertions.
- *
- * Two tables carry most of the output. COVERAGE maps each derived extension
- * state to its bucket label and the single next action; OWNERSHIP maps each
- * generated file class to its lifecycle note and whether its paths are worth
- * listing. Between them sits the root-projection block, which names the
- * host-owned project-root configs from the manifest rather than from the write
- * list, so an idempotent re-run that changes nothing still says they exist. The
- * per-file remediation is deliberately not re-derived here — the generators
- * already push it as warnings naming the exact files, which this report prints.
+ * Pure report rendering and remediation guidance for `admin:setup-extension-tooling`
+ * and `admin:check-extensions`.
  */
 
 import colors from 'picocolors';
 import type { SetupExtensionToolingResult } from './setup';
-import { DEFAULT_TOOLING_COMMANDS, SHIM_DIR_NAME, deriveExtensionState, firstDrift } from './shared';
-import type { DerivedExtensionState, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
-import { describeConfigFix } from './report-guidance';
+import {
+    BRIDGE_ESLINT_SPECIFIER,
+    BRIDGE_TSCONFIG_EXTENDS,
+    DEFAULT_TOOLING_COMMANDS,
+    SHIM_DIR_NAME,
+    collectSkippedTargets,
+    deriveExtensionState,
+    firstDrift,
+} from './shared';
+import type { DerivedExtensionState, ExtensionToolingProject, OwnedConfig, SkippedTarget, ToolingCommands } from './shared';
+import type { CheckExtensionsResult, ExtensionCheckResult, ToolRunResult } from './check';
 
-interface SetupRenderOptions {
-    checkOnly?: boolean;
-    /**
-     * Shown on plain (flag-less) runs: composer swallows options placed before
-     * "--", so this footer is both flag discovery and the safety net for a
-     * swallowed flag that silently turned into a default run.
-     */
-    showFlagHint?: boolean;
-    /** Layout-aware command invocations for printed next steps (defaults to the composer scripts). */
-    commands?: ToolingCommands;
+// --- Remediation guidance ---
+
+export interface ToolGuidance {
+    why: string;
+    fix: string[];
 }
 
-type StateMap = Map<string, DerivedExtensionState>;
+export function describeConfigFix(tool: 'TypeScript' | 'ESLint', config: OwnedConfig): string[] {
+    if (tool === 'ESLint') {
+        return [
+            'compose the bridge in the eslint config:',
+            `    import shopware from '${BRIDGE_ESLINT_SPECIFIER}';`,
+            '    export default [ ...shopware /* , your rules */ ];',
+        ];
+    }
 
-/**
- * Ownership class of a generated path, so a developer can tell the lifecycles
- * apart: the git-ignored machine-specific bridge, the plugin's own committable
- * configs, the same files inside a composer-managed extension (local only), the
- * project-root projections, and the remaining disposable host files (IDE
- * bootstraps, the manifest). Every listed class carries a note — an unlabeled
- * line next to a `[commit this]` one reads as "unclassified", which is exactly
- * how the root projections used to get mistaken for plugin configs. Classes
- * whose file count scales with the number of extensions are summarized instead
- * of listed by path.
- */
-export { renderCheckReport } from './report-check';
+    switch (config.reason) {
+        case 'files-override':
+            return ['remove the own "files" array from the tsconfig — the bridge provides the type surface.'];
+        case 'include-missing':
+            return [
+                'add an "include" to the tsconfig naming your sources:',
+                '    "include": ["src/**/*.ts", "src/**/*.vue"]',
+            ];
+        case 'unreadable':
+            return ['repair the tsconfig so it parses, then re-run setup.'];
+        default:
+            return [`add "extends": "${BRIDGE_TSCONFIG_EXTENDS}" to the tsconfig.`];
+    }
+}
+
+export function describeToolGuidance(
+    project: ExtensionToolingProject,
+    tool: 'TypeScript' | 'ESLint',
+    config: OwnedConfig | null,
+): ToolGuidance | null {
+    if (config === null || config.composes) return null;
+    if (project.vendor || deriveExtensionState(project) === 'platform') return null;
+
+    const why = config.detail ?? 'the config does not compose the Shopware preset.';
+    if (deriveExtensionState(project) === 'needs-bridge') return { why, fix: [] };
+    return { why, fix: describeConfigFix(tool, config) };
+}
+
+export function describeNextStep(
+    project: ExtensionToolingProject,
+    commands: ToolingCommands = DEFAULT_TOOLING_COMMANDS,
+): string[] {
+    if (project.vendor) {
+        return [
+            'Read-only vendor extension — checked through host-owned configs; findings are',
+            'non-fatal (pass --strict-vendor to fail on them).',
+        ];
+    }
+
+    const state = deriveExtensionState(project);
+    if (state === 'needs-bridge') {
+        return [
+            "It isn't checked with the Shopware preset yet. Bridges are generated automatically —",
+            `    run \`${commands.setup}\``,
+            `That generates a git-ignored ${SHIM_DIR_NAME}/ bridge plus small committed`,
+            'tsconfig/eslint that extend it (existing configs are never overwritten).',
+        ];
+    }
+
+    if (state === 'bridge-unwired') {
+        const lines = [`The ${SHIM_DIR_NAME}/ bridge exists — finish wiring it:`];
+        for (const [tool, config] of [
+            ['TypeScript', firstDrift(project, 'tsconfig')],
+            ['ESLint', firstDrift(project, 'eslintConfig')],
+        ] as Array<['TypeScript' | 'ESLint', OwnedConfig | null]>) {
+            const guidance = describeToolGuidance(project, tool, config);
+            if (guidance) lines.push(...guidance.fix.map((line) => `    ${line}`));
+        }
+        return lines;
+    }
+
+    return [];
+}
+
+// --- Setup report ---
 
 export type FileClass = 'bridge' | 'committable' | 'vendor-config' | 'root-projection' | 'host';
 
@@ -61,21 +112,12 @@ const OWNERSHIP: Record<FileClass, { list: boolean; note: string }> = {
 };
 
 export function classifyFile(file: string): FileClass {
-    if (file.includes(`/${SHIM_DIR_NAME}/`)) {
-        return 'bridge';
-    }
-
+    if (file.includes(`/${SHIM_DIR_NAME}/`)) return 'bridge';
     const base = file.split('/').pop() ?? '';
-
     if (base === 'tsconfig.json' || base === 'eslint.config.mjs') {
-        if (file.startsWith('vendor/')) {
-            return 'vendor-config';
-        }
-
-        // A bare filename is the generated root projection, not an extension's config.
+        if (file.startsWith('vendor/')) return 'vendor-config';
         return file.includes('/') ? 'committable' : 'root-projection';
     }
-
     return 'host';
 }
 
@@ -86,23 +128,14 @@ const COVERAGE: Record<
     DerivedExtensionState,
     {
         label: string;
-        paint: (value: string) => string;
+        paint: (v: string) => string;
         note: string;
-        action?: (commands: ToolingCommands) => string[];
-        /** Print the fix under each drifting config instead of once for the bucket. */
+        action?: (c: ToolingCommands) => string[];
         perProjectFix?: boolean;
     }
 > = {
-    bridged: {
-        label: '● bridged',
-        paint: colors.cyan,
-        note: 'own configs compose the Shopware preset',
-    },
-    ready: {
-        label: '✔ ready',
-        paint: colors.green,
-        note: 'covered through the generated root projection',
-    },
+    bridged: { label: '● bridged', paint: colors.cyan, note: 'own configs compose the Shopware preset' },
+    ready: { label: '✔ ready', paint: colors.green, note: 'covered through the generated root projection' },
     'bridge-unwired': {
         label: '⚠ bridge unwired',
         paint: colors.yellow,
@@ -118,11 +151,7 @@ const COVERAGE: Record<
             'if a ⚠ above says why the bridge was skipped, fix that first.',
         ],
     },
-    platform: {
-        label: 'platform',
-        paint: colors.dim,
-        note: 'always checked with core tooling',
-    },
+    platform: { label: 'platform', paint: colors.dim, note: 'always checked with core tooling' },
 };
 
 const COVERAGE_ORDER: DerivedExtensionState[] = [
@@ -133,226 +162,37 @@ const COVERAGE_ORDER: DerivedExtensionState[] = [
     'platform',
 ];
 
-/**
- * Printed on every run, including the empty state. The tooling is experimental,
- * so the surfaces an extension could come to depend on — the command name, its
- * flags, the generated-file layout and the manifest format — are deliberately
- * outside the backwards-compatibility promise until it is declared stable.
- */
-function renderNotice(): string[] {
-    return [
-        colors.yellow('  EXPERIMENTAL — not covered by the backwards-compatibility promise.'),
-        colors.dim('  The command name, its flags, the generated-file layout and the manifest'),
-        colors.dim('  format can change in any release. Re-run setup after a Shopware update'),
-        colors.dim('  and never hand-edit generated files.'),
-    ];
-}
-
-/** The first drifting config of the extension, whichever tool owns it. */
-function renderProjectDetail(project: ExtensionToolingProject): string[] {
-    const drift = firstDrift(project, 'tsconfig') ?? firstDrift(project, 'eslintConfig');
-
-    return drift?.detail ? [colors.dim(`      ${project.name}: ${drift.detail}`)] : [];
-}
-
-/**
- * Every drifting config of the extension with the step that fixes *that* defect
- * underneath it. Two extensions in the same bucket can need opposite steps — add
- * an `extends`, or drop a `files` array that shadows one already there — so the
- * remediation cannot live on the bucket.
- */
-function renderProjectDrifts(project: ExtensionToolingProject): string[] {
-    const lines: string[] = [];
-
-    for (const [tool, drift] of [
-        ['TypeScript', firstDrift(project, 'tsconfig')],
-        ['ESLint', firstDrift(project, 'eslintConfig')],
-    ] as Array<['TypeScript' | 'ESLint', OwnedConfig | null]>) {
-        if (!drift?.detail) {
-            continue;
-        }
-
-        lines.push(
-            colors.dim(`      ${project.name}: ${drift.detail}`),
-            ...describeConfigFix(tool, drift).map((line) => colors.dim(`        → ${line}`)),
-        );
-    }
-
-    return lines;
-}
-
-/**
- * One line per non-empty state bucket, plus that bucket's action. A bucket whose
- * remediation depends on the concrete defect carries `perProjectFix` instead and
- * prints the step under each drifting config.
- */
-function renderCoverage(
-    projects: ExtensionToolingProject[],
-    stateOf: StateMap,
-    commands: ToolingCommands,
-    freshlyBridged: Set<string>,
-): string[] {
-    const lines = [''];
-
-    for (const state of COVERAGE_ORDER) {
-        const row = COVERAGE[state];
-        const members = projects.filter((project) => stateOf.get(project.name) === state);
-
-        if (members.length === 0) {
-            continue;
-        }
-
-        const names = members
-            .map((project) => (freshlyBridged.has(project.name) ? `${project.name} (new)` : project.name))
-            .join(', ');
-
-        lines.push(`  ${row.paint(row.label)}  ${names}  ${colors.dim(`(${row.note})`)}`);
-
-        // A bucket with neither an action nor a per-config fix is already covered
-        // (bridged, ready) or checked elsewhere (platform) — no remediation, and
-        // no drift detail to explain one.
-        if (!row.action && !row.perProjectFix) {
-            continue;
-        }
-
-        if (row.action) {
-            lines.push(...row.action(commands).map((line) => colors.dim(`      → ${line}`)));
-        }
-
-        for (const project of members) {
-            lines.push(...(row.perProjectFix ? renderProjectDrifts(project) : renderProjectDetail(project)));
-        }
-
-        if (members.some((project) => project.vendor)) {
-            lines.push(colors.dim(`      ${VENDOR_NOTE}`));
-        }
-    }
-
-    return lines;
-}
-
-/**
- * The host-owned project-root configs, named from the manifest rather than from
- * the write list: they are generated on every run, so a run that changed nothing
- * must still say they exist instead of collapsing into "Configs up to date".
- *
- * Both files are described separately because they do not cover the same roots —
- * the ESLint config scopes to every discovered source root, while the tsconfig
- * only includes the roots no extension config governs (normally none, since
- * bridging scaffolds one per root) — so a shared "covers N roots" would be wrong
- * for one of them. The counts mirror the generators, which glob across every
- * discovered project, platform bundles included.
- */
-function renderRootProjection(result: SetupExtensionToolingResult, own: ExtensionToolingProject[]): string[] {
-    const { rootConfigs } = result.manifest;
-    const targets = result.manifest.projects.flatMap((project) => project.targets);
-    const uncovered = targets.filter((target) => target.tsconfig === null).length;
-    // Only what this run owns: a skipped root config was never written, and a
-    // user-owned one is reported by its own ⚠ plus integration instructions.
-    const managed = [
-        {
-            file: 'tsconfig.json',
-            state: rootConfigs.tsconfig,
-            detail:
-                uncovered === 0
-                    ? 'the type-check fallback for roots no extension config governs — currently none, every root has its own'
-                    : `type-checks the ${uncovered} source root(s) no extension config governs`,
-        },
-        {
-            file: 'eslint.config.mjs',
-            state: rootConfigs.eslintConfig,
-            detail: `scopes ESLint to ${new Set(targets.map((target) => target.sourcePath)).size} source root(s)`,
-        },
-    ].filter((entry) => entry.state === 'managed');
-
-    // With no extension of its own the report is a "nothing discovered" message;
-    // a projection over the platform's own bundles would only be noise there.
-    if (own.length === 0 || managed.length === 0) {
-        return [];
-    }
-
-    return [
-        '',
-        `  ${colors.cyan('project-root projection')}  ${managed.map((entry) => entry.file).join(', ')}  ` +
-            colors.dim('(git-ignored — never commit or hand-edit)'),
-        ...managed.map((entry) => colors.dim(`      ${entry.file} — ${entry.detail}`)),
-    ];
-}
-
-const VERBS = {
-    real: { created: 'generated', updated: 'updated', removed: 'removed' },
-    check: { created: 'would create', updated: 'would update', removed: 'would delete' },
-};
-
-/**
- * What the run changed — or, under `--check`, would change. Paths a developer
- * must act on are listed individually; the git-ignored bridge files, whose
- * count scales with the number of extensions, are summarized.
- */
-function renderChanges(result: SetupExtensionToolingResult, checkOnly: boolean, commands: ToolingCommands): string[] {
-    const verbs = checkOnly ? VERBS.check : VERBS.real;
-    const changes = [
-        ...result.writes
-            .filter((write) => write.state === 'created')
-            .map((write) => ({ verb: verbs.created, file: write.file })),
-        ...result.writes
-            .filter((write) => write.state === 'updated')
-            .map((write) => ({ verb: verbs.updated, file: write.file })),
-        ...result.staleFiles.map((file) => ({ verb: verbs.removed, file })),
-    ];
-
-    if (changes.length === 0) {
-        return [colors.dim('  Configs up to date')];
-    }
-
-    const lines = checkOnly ? [colors.red(`  Setup is stale — re-run \`${commands.setup}\`:`)] : [];
-    const counts = new Map<FileClass, number>();
-
-    for (const { verb, file } of changes) {
-        const fileClass = classifyFile(file);
-        const { list, note } = OWNERSHIP[fileClass];
-
-        if (list) {
-            lines.push(colors.dim(`    ${verb}: ${file}`) + (note ? colors.cyan(` [${note}]`) : ''));
-        } else {
-            counts.set(fileClass, (counts.get(fileClass) ?? 0) + 1);
-        }
-    }
-
-    for (const [fileClass, count] of counts) {
-        lines.push(colors.dim(`    ${count} ${OWNERSHIP[fileClass].note}`));
-    }
-
-    return lines;
+interface SetupRenderOptions {
+    checkOnly?: boolean;
+    showFlagHint?: boolean;
+    commands?: ToolingCommands;
 }
 
 export function renderSetupReport(result: SetupExtensionToolingResult, options: SetupRenderOptions = {}): string {
     const { projects } = result.manifest;
     const checkOnly = options.checkOnly === true;
     const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
-    const stateOf: StateMap = new Map(projects.map((project) => [project.name, deriveExtensionState(project)]));
-    const own = projects.filter((project) => stateOf.get(project.name) !== 'platform');
-    const created = result.writes.filter((write) => write.state === 'created');
+    const stateOf = new Map<string, DerivedExtensionState>(projects.map((p) => [p.name, deriveExtensionState(p)]));
+    const own = projects.filter((p) => stateOf.get(p.name) !== 'platform');
+    const created = result.writes.filter((w) => w.state === 'created');
     const freshlyBridged = new Set(
         projects
-            .filter((project) =>
-                created.some(
-                    (write) => write.file.startsWith(`${project.basePath}/`) && classifyFile(write.file) === 'bridge',
-                ),
-            )
-            .map((project) => project.name),
+            .filter((p) => created.some((w) => w.file.startsWith(`${p.basePath}/`) && classifyFile(w.file) === 'bridge'))
+            .map((p) => p.name),
     );
+
     const lines = [
         colors.bold(
             own.length === 0
                 ? 'Administration extension tooling — no extensions found'
                 : `Administration extension tooling — ${own.length} extension(s)`,
         ),
-        ...renderNotice(),
+        colors.yellow('  EXPERIMENTAL — not covered by the backwards-compatibility promise.'),
+        colors.dim('  The command name, its flags, the generated-file layout and the manifest'),
+        colors.dim('  format can change in any release. Re-run setup after a Shopware update'),
+        colors.dim('  and never hand-edit generated files.'),
     ];
 
-    // The empty state must never read as a green "up to date": the most likely
-    // cause is a stale var/plugins.json after installing or activating a plugin.
     if (own.length === 0) {
         lines.push(
             '',
@@ -363,27 +203,439 @@ export function renderSetupReport(result: SetupExtensionToolingResult, options: 
         );
     }
 
-    lines.push(...renderCoverage(projects, stateOf, commands, freshlyBridged));
-    lines.push(...renderRootProjection(result, own));
-    lines.push('', ...renderChanges(result, checkOnly, commands));
+    lines.push('');
+    for (const state of COVERAGE_ORDER) {
+        const row = COVERAGE[state];
+        const members = projects.filter((p) => stateOf.get(p.name) === state);
+        if (members.length === 0) continue;
+
+        const names = members.map((p) => (freshlyBridged.has(p.name) ? `${p.name} (new)` : p.name)).join(', ');
+        lines.push(`  ${row.paint(row.label)}  ${names}  ${colors.dim(`(${row.note})`)}`);
+        if (!row.action && !row.perProjectFix) continue;
+
+        if (row.action) lines.push(...row.action(commands).map((line) => colors.dim(`      → ${line}`)));
+        for (const project of members) {
+            if (row.perProjectFix) {
+                for (const [tool, drift] of [
+                    ['TypeScript', firstDrift(project, 'tsconfig')],
+                    ['ESLint', firstDrift(project, 'eslintConfig')],
+                ] as Array<['TypeScript' | 'ESLint', OwnedConfig | null]>) {
+                    if (!drift?.detail) continue;
+                    lines.push(
+                        colors.dim(`      ${project.name}: ${drift.detail}`),
+                        ...describeConfigFix(tool, drift).map((line) => colors.dim(`        → ${line}`)),
+                    );
+                }
+            } else {
+                const drift = firstDrift(project, 'tsconfig') ?? firstDrift(project, 'eslintConfig');
+                if (drift?.detail) lines.push(colors.dim(`      ${project.name}: ${drift.detail}`));
+            }
+        }
+        if (members.some((p) => p.vendor)) lines.push(colors.dim(`      ${VENDOR_NOTE}`));
+    }
+
+    // Root projections
+    const targets = projects.flatMap((p) => p.targets);
+    const uncovered = targets.filter((t) => t.tsconfig === null).length;
+    const managedRoots = [
+        {
+            file: 'tsconfig.json',
+            state: result.manifest.rootConfigs.tsconfig,
+            detail:
+                uncovered === 0
+                    ? 'the type-check fallback for roots no extension config governs — currently none, every root has its own'
+                    : `type-checks the ${uncovered} source root(s) no extension config governs`,
+        },
+        {
+            file: 'eslint.config.mjs',
+            state: result.manifest.rootConfigs.eslintConfig,
+            detail: `scopes ESLint to ${new Set(targets.map((t) => t.sourcePath)).size} source root(s)`,
+        },
+    ].filter((entry) => entry.state === 'managed');
+
+    if (own.length > 0 && managedRoots.length > 0) {
+        lines.push(
+            '',
+            `  ${colors.cyan('project-root projection')}  ${managedRoots.map((e) => e.file).join(', ')}  ` +
+                colors.dim('(git-ignored — never commit or hand-edit)'),
+            ...managedRoots.map((e) => colors.dim(`      ${e.file} — ${e.detail}`)),
+        );
+    }
+
+    // File changes
+    const verbs = checkOnly
+        ? { created: 'would create', updated: 'would update', removed: 'would delete' }
+        : { created: 'generated', updated: 'updated', removed: 'removed' };
+    const changes = [
+        ...result.writes.filter((w) => w.state === 'created').map((w) => ({ verb: verbs.created, file: w.file })),
+        ...result.writes.filter((w) => w.state === 'updated').map((w) => ({ verb: verbs.updated, file: w.file })),
+        ...result.staleFiles.map((file) => ({ verb: verbs.removed, file })),
+    ];
+
+    lines.push('');
+    if (changes.length === 0) {
+        lines.push(colors.dim('  Configs up to date'));
+    } else {
+        if (checkOnly) lines.push(colors.red(`  Setup is stale — re-run \`${commands.setup}\`:`));
+        const counts = new Map<FileClass, number>();
+        for (const { verb, file } of changes) {
+            const cls = classifyFile(file);
+            const { list, note } = OWNERSHIP[cls];
+            if (list) lines.push(colors.dim(`    ${verb}: ${file}`) + (note ? colors.cyan(` [${note}]`) : ''));
+            else counts.set(cls, (counts.get(cls) ?? 0) + 1);
+        }
+        for (const [cls, count] of counts) lines.push(colors.dim(`    ${count} ${OWNERSHIP[cls].note}`));
+    }
 
     for (const [name, state] of [
         ['tsconfig.json', result.manifest.rootConfigs.tsconfig],
         ['eslint.config.mjs', result.manifest.rootConfigs.eslintConfig],
     ] as const) {
-        if (state === 'conflict') {
-            lines.push(colors.yellow(`  ⚠ root ${name} is user-owned — integration steps below`));
-        }
+        if (state === 'conflict') lines.push(colors.yellow(`  ⚠ root ${name} is user-owned — integration steps below`));
     }
 
-    for (const warning of result.warnings) {
-        lines.push(colors.yellow(`  ⚠ ${warning.message}`));
-    }
-
-    lines.push(...result.instructions.flatMap((instruction) => ['', ...instruction.split('\n').map((line) => `  ${line}`)]));
+    for (const warning of result.warnings) lines.push(colors.yellow(`  ⚠ ${warning.message}`));
+    lines.push(...result.instructions.flatMap((inst) => ['', ...inst.split('\n').map((line) => `  ${line}`)]));
 
     if (options.showFlagHint) {
         lines.push(colors.dim(`  Options need "--": ${commands.setup} -- --check | --help`));
+    }
+
+    return lines.join('\n');
+}
+
+// --- Check report ---
+
+interface CheckRenderOptions {
+    verbose?: boolean;
+    showCommands?: boolean;
+    failOnSkipped?: boolean;
+    fix?: boolean;
+    commands?: ToolingCommands;
+}
+
+const MAX_LISTED_FINDINGS = 10;
+const MAX_SKIPPED_CONFIGS = 5;
+const seconds = (run: ToolRunResult): string => `${(run.durationMs / 1000).toFixed(1)}s`;
+const modeLabel = (res: OwnedConfig | null): string => (res === null ? 'managed' : res.composes ? 'bridged' : 'unmanaged');
+const indent = (text: string, prefix: string): string =>
+    text
+        .split('\n')
+        .map((line) => `${prefix}${line}`)
+        .join('\n');
+
+function findingBlock(heading: string, refs: Array<{ file: string; code: string }>, paint: (t: string) => string): string[] {
+    if (refs.length === 0) return [];
+    const shown = refs.slice(0, MAX_LISTED_FINDINGS);
+    const overflow = refs.length - shown.length;
+    return [
+        paint(`      ${heading} (${refs.length}):`),
+        ...shown.map((ref) => colors.dim(`        ${ref.file} · ${ref.code}`)),
+        ...(overflow > 0 ? [colors.dim(`        … and ${overflow} more`)] : []),
+    ];
+}
+
+function renderSkippedTargetLines(
+    project: ExtensionToolingProject,
+    tool: 'TypeScript' | 'ESLint',
+    entries: SkippedTarget[],
+    verbose: boolean,
+): string[] {
+    const groups = new Map<string, SkippedTarget[]>();
+    for (const entry of entries) {
+        groups.set(entry.configPath, [...(groups.get(entry.configPath) ?? []), entry]);
+    }
+    const sorted = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+    const visible = verbose ? sorted : sorted.slice(0, MAX_SKIPPED_CONFIGS);
+    const lines: string[] = [];
+
+    for (const [configPath, group] of visible) {
+        const note = group.length > 1 ? colors.dim(` (${group.length} targets)`) : '';
+        lines.push(`      ${colors.yellow(`skipped: ${configPath}`)}${note}`);
+        const guidance = describeToolGuidance(project, tool, {
+            path: group[0].configPath,
+            composes: false,
+            detail: group[0].detail,
+        });
+        if (guidance) {
+            lines.push(colors.dim(`        why: ${guidance.why}`));
+            lines.push(...guidance.fix.map((line, i) => `        ${i === 0 ? 'fix: ' : '     '}${line}`));
+        }
+    }
+
+    if (sorted.length > visible.length) {
+        lines.push(
+            colors.dim(
+                `      … and ${sorted.length - visible.length} more skipped config(s) — run with --verbose to list them`,
+            ),
+        );
+    }
+
+    return lines;
+}
+
+function statusLine(tool: string, run: ToolRunResult, resolution: OwnedConfig | null, verbose: boolean): string {
+    const label = tool.padEnd(11, ' ');
+    const meta = colors.dim(`${modeLabel(resolution)} · ${seconds(run)}`);
+    const baselined = run.baselinedFindings ?? 0;
+
+    switch (run.status) {
+        case 'passed': {
+            const hint = verbose ? '' : ' — show with -- --verbose';
+            const note = baselined > 0 ? ` ${colors.dim(`(${baselined} baselined${hint})`)}` : '';
+            return `${label}${colors.green('✔ passed')}${note}       ${meta}`;
+        }
+        case 'failed': {
+            const newCount = run.newFindings ?? run.findings;
+            const text =
+                baselined > 0
+                    ? `✖ ${newCount || 'some'} new · ${baselined} baselined`
+                    : `✖ ${newCount || 'some'} finding(s)`;
+            return `${label}${colors.red(text)}  ${meta}`;
+        }
+        case 'unmanaged': {
+            const reason =
+                tool === 'TypeScript'
+                    ? 'own tsconfig does not reach the Shopware type surface'
+                    : 'own config does not compose the Shopware factory';
+            return `${label}${colors.yellow('⊘ skipped')} — ${colors.dim(reason)}`;
+        }
+        case 'blocked':
+            return `${label}${colors.yellow('⊘ blocked')}     ${colors.dim('(entity schema missing)')}`;
+        case 'no-files':
+            return tool === 'TypeScript'
+                ? `${label}${colors.green('✔ passed')} ${colors.dim('(0 TypeScript files — .js is not type-checked)')}`
+                : `${label}${colors.dim('· no lintable files')}`;
+        default:
+            return `${label}${colors.red('✖ TOOLING ERROR')}  ${colors.dim(seconds(run))}`;
+    }
+}
+
+function summaryCell(run: ToolRunResult, tool: string): string {
+    switch (run.status) {
+        case 'passed':
+            return (run.baselinedFindings ?? 0) > 0 ? `${run.baselinedFindings} baselined` : 'passed';
+        case 'failed':
+            return `${(run.newFindings ?? run.findings) || 'some'} finding(s)`;
+        case 'unmanaged':
+            return 'skipped';
+        case 'blocked':
+            return 'blocked';
+        case 'no-files':
+            return tool === 'TypeScript' ? 'passed*' : 'no files';
+        default:
+            return 'tool error';
+    }
+}
+
+function renderCheckExtension(result: ExtensionCheckResult, options: CheckRenderOptions): string[] {
+    const verbose = options.verbose === true;
+    const location = result.project.vendor ? 'vendor' : result.project.basePath;
+    const moduleCount = result.project.technicalNames.length;
+    const moduleNote = moduleCount > 1 ? colors.dim(` (${moduleCount} modules)`) : '';
+    const lines = [`\n  ${colors.bold(result.project.name)}${moduleNote}  ${colors.dim(location)}`];
+
+    if (verbose) {
+        for (const cov of result.coverage) {
+            lines.push(
+                colors.dim(`    target ${cov.target.technicalNames.join(', ')} · ${cov.target.sourcePath}`),
+                colors.dim(`      runtime: ${cov.runtimeConfig}`),
+                colors.dim(`      specs:   ${cov.specConfig}`),
+                colors.dim(`      eslint:  ${cov.eslintConfig}`),
+            );
+        }
+    }
+
+    const skipped = result.skippedTargets ?? collectSkippedTargets(result.project);
+    const rows = [
+        { label: 'TypeScript', tool: 'TypeScript' as const, run: result.typescript, resolution: result.tsResolution },
+        ...(['passed', 'failed', 'tooling-error'].includes(result.typescriptSpecs.status)
+            ? [
+                  {
+                      label: 'TS (specs)',
+                      tool: 'TypeScript' as const,
+                      run: result.typescriptSpecs,
+                      resolution: result.tsResolution,
+                  },
+              ]
+            : []),
+        { label: 'ESLint', tool: 'ESLint' as const, run: result.eslint, resolution: result.eslintResolution },
+    ];
+
+    let anyUnmanaged = false;
+    for (const { label, tool, run, resolution } of rows) {
+        const toolSkips = label === 'TS (specs)' ? [] : skipped.filter((e) => e.tool === tool);
+        if (run.status === 'unmanaged' || toolSkips.length > 0) anyUnmanaged = true;
+
+        lines.push(`    ${statusLine(label, run, resolution, verbose)}`);
+        if (label === 'TypeScript' && run.status === 'no-files') {
+            lines.push(
+                colors.dim('      → rename a .js source to .ts (and add types) to enable type-checking, then re-run.'),
+            );
+        }
+        lines.push(...renderSkippedTargetLines(result.project, tool, toolSkips, verbose));
+        if (run.status === 'unmanaged') continue;
+
+        if ((run.staleBaseline ?? 0) > 0) {
+            const count = run.staleBaseline ?? 0;
+            lines.push(
+                colors.dim(
+                    `      ⚠ ${count} baseline ${count === 1 ? 'entry no longer matches' : 'entries no longer match'} — prune with -- --update-baseline`,
+                ),
+            );
+        }
+
+        const failed = run.status === 'failed';
+        lines.push(
+            ...findingBlock('new — must fix to pass', failed ? (run.newFindingRefs ?? []) : [], colors.red),
+            ...findingBlock('baselined — suppressed', failed || verbose ? (run.baselinedFindingRefs ?? []) : [], colors.dim),
+        );
+
+        const showOutput = failed || run.status === 'tooling-error' || (verbose && run.status !== 'no-files');
+        if (showOutput && run.output.trim() !== '') {
+            if ((run.baselinedFindings ?? 0) > 0) {
+                lines.push(colors.dim(`      full ${tool} output (new + ${run.baselinedFindings} baselined):`));
+            }
+            lines.push(indent(run.output.trim(), '      '));
+        }
+    }
+
+    if (anyUnmanaged) {
+        const state = deriveExtensionState(result.project);
+        if (result.project.vendor || state === 'needs-bridge') {
+            lines.push(
+                ...describeNextStep(result.project, options.commands ?? DEFAULT_TOOLING_COMMANDS).map((s) =>
+                    colors.dim(`      ${s}`),
+                ),
+            );
+        } else if (state === 'platform') {
+            lines.push(colors.dim('      platform bundle — its own config decides composition.'));
+        }
+    }
+
+    if (options.showCommands === true) {
+        lines.push(
+            ...[result.commands.typescript, result.commands.typescriptSpecs, result.commands.eslint]
+                .flatMap((cmds) => cmds ?? [])
+                .filter(Boolean)
+                .map((cmd) => colors.dim(`      $ ${cmd}`)),
+        );
+    }
+
+    return lines;
+}
+
+export function renderCheckReport(result: CheckExtensionsResult, options: CheckRenderOptions = {}): string {
+    const lines = [colors.bold(`Administration extension check — ${result.results.length} extension(s)`)];
+
+    for (const diagnostic of result.fatalDiagnostics) lines.push(colors.red(`\nError: ${diagnostic}`));
+    for (const extension of result.results) lines.push(...renderCheckExtension(extension, options));
+    for (const warning of result.warnings) lines.push(colors.yellow(`\nWarning: ${warning}`));
+
+    if (result.baselineUpdates.length > 0) {
+        lines.push('', colors.bold('  Baseline updated'), ...result.baselineUpdates.map((u) => colors.dim(`    ${u}`)));
+    }
+
+    if (result.results.length > 0) {
+        const headers = [
+            'extension',
+            'ts',
+            'specs',
+            'eslint',
+        ];
+        const rows = result.results.map((ext) => {
+            const skipped = ext.skippedTargets ?? collectSkippedTargets(ext.project);
+            const withSkip = (tool: 'TypeScript' | 'ESLint', cell: string): string => {
+                const count = skipped.filter((e) => e.tool === tool).length;
+                return count > 0 && cell !== 'skipped' && cell !== 'blocked' ? `${cell} +${count} skipped` : cell;
+            };
+            const specCell = ['no-files', 'unmanaged', 'blocked'].includes(ext.typescriptSpecs.status)
+                ? '—'
+                : summaryCell(ext.typescriptSpecs, 'TypeScript');
+            return [
+                ext.project.name,
+                withSkip('TypeScript', summaryCell(ext.typescript, 'TypeScript')),
+                specCell,
+                withSkip('ESLint', summaryCell(ext.eslint, 'ESLint')),
+            ];
+        });
+        const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
+        const fmt = (cells: string[]) => `  ${cells.map((c, i) => c.padEnd(widths[i], ' ')).join('   ')}`;
+        lines.push(
+            '',
+            `  ${colors.dim('─'.repeat(widths.reduce((s, w) => s + w + 3, 0)))}`,
+            colors.dim(fmt(headers)),
+            ...rows.map(fmt),
+            ...(result.results.some((r) => r.typescript.status === 'no-files')
+                ? [colors.dim('  * no TypeScript files — .js is not type-checked')]
+                : []),
+        );
+    }
+
+    const countSkipped = (runs: ToolRunResult[]) =>
+        runs.filter((r) => r.status === 'unmanaged' || r.status === 'blocked').length;
+    const withFindings = result.results.filter((r) =>
+        [r.typescript.status, r.typescriptSpecs.status, r.eslint.status].some(
+            (s) => s === 'failed' || s === 'tooling-error',
+        ),
+    ).length;
+    const extensionsSkipped = result.results.filter(
+        (r) => r.typescript.status === 'unmanaged' && r.eslint.status === 'unmanaged',
+    ).length;
+    const toolsSkipped = result.results.reduce(
+        (sum, r) => sum + countSkipped([r.typescript, r.typescriptSpecs, r.eslint]),
+        0,
+    );
+    const baselined = result.results.reduce(
+        (sum, r) =>
+            sum +
+            (r.typescript.baselinedFindings ?? 0) +
+            (r.typescriptSpecs.baselinedFindings ?? 0) +
+            (r.eslint.baselinedFindings ?? 0),
+        0,
+    );
+    const writableSkipped = result.results
+        .filter((r) => !r.project.vendor)
+        .reduce((sum, r) => sum + countSkipped([r.typescript, r.typescriptSpecs, r.eslint]), 0);
+
+    if (writableSkipped > 0) {
+        const noun = `${writableSkipped} tool run${writableSkipped === 1 ? '' : 's'} on writable extension(s)`;
+        lines.push(
+            colors.yellow(
+                options.failOnSkipped
+                    ? `\n⚠ ${noun} were skipped and NOT checked — failing because --fail-on-skipped is set.`
+                    : `\n⚠ ${noun} were skipped and NOT checked. Pass --fail-on-skipped to fail CI on this.`,
+            ),
+        );
+    }
+
+    const { paint, glyph } =
+        result.exitCode !== 0
+            ? { paint: colors.red, glyph: '✖' }
+            : writableSkipped > 0
+              ? { paint: colors.yellow, glyph: '⚠' }
+              : { paint: colors.green, glyph: '✔' };
+    const toolsSkippedNote = toolsSkipped > 0 ? ` (${toolsSkipped} tool${toolsSkipped === 1 ? '' : 's'} skipped)` : '';
+    const baselinedNote = baselined > 0 ? ` · ${baselined} baselined` : '';
+
+    lines.push(
+        '',
+        paint(
+            `${glyph} ${result.results.length} checked${toolsSkippedNote} · ${withFindings} with findings${baselinedNote} · ` +
+                `${extensionsSkipped} extension${extensionsSkipped === 1 ? '' : 's'} skipped · exit ${result.exitCode}`,
+        ),
+    );
+
+    if (options.fix && withFindings > 0) {
+        const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
+        lines.push(
+            '',
+            colors.dim(
+                '  --fix applied the auto-fixable findings (incl. Shopware sw-* → mt-* deprecation codemods). ' +
+                    'Accept the findings that remain as a baseline:',
+            ),
+            colors.dim(`    ${commands.check} -- --update-baseline`),
+        );
     }
 
     return lines.join('\n');

@@ -3,13 +3,16 @@
  */
 
 import path from 'path';
-import { promptSelection } from '../select';
+import { promptSelection } from '../shared';
 import { runTestCli } from '../test';
 import { cleanupTempProject, writeFile } from '../test-helpers';
 import type { TestFixture } from './helpers';
 import { createTestFixture, stubConfigPaths, vendorAdmin, writeStubJestBin, zeroConfigAdmin } from './helpers';
 
-jest.mock('../select');
+jest.mock('../shared', () => ({
+    ...jest.requireActual<Record<string, unknown>>('../shared'),
+    promptSelection: jest.fn(),
+}));
 
 const mockedPromptSelection = jest.mocked(promptSelection);
 

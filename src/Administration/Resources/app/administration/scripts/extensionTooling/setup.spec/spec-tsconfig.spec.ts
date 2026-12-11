@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { setupExtensionTooling } from '../setup';
-import { specTsconfigPath } from '../check-run';
+import { specTsconfigPath } from '../check';
 import {
     cleanupTempProject,
     createSkeletonAdmin,

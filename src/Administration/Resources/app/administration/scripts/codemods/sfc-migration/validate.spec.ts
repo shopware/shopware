@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 
-import { validateSfc } from './validate';
+import { validateSfc } from './convert-component';
 
 const filename = '/tmp/sw-validation-fixture.vue';
 

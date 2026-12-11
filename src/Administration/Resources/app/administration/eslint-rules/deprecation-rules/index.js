@@ -2,6 +2,8 @@
  * @sw-package framework
  */
 
+const upgrade68TodoRules = require('./upgrade-6-8-todo-rules');
+
 module.exports = {
     rules: {
         'private-feature-declarations': require('./private-feature-declarations'),
@@ -16,11 +18,9 @@ module.exports = {
         'no-manual-deprecation-notices': require('./no-manual-deprecation-notices'),
         'require-deprecation-guard': require('./require-deprecation-guard'),
         'valid-api-markers': require('./valid-api-markers'),
-        // The 6.8 codemods of `administration:upgrade-extensions`. The runner keys its config by rule name,
-        // so a rule that serves a second codemod with other options is registered under a second name.
+        // The 6.8 codemods of `administration:upgrade-extensions`.
         'no-deprecated-components-6-8': require('./no-deprecated-components'),
         'migrate-sw-tabs': require('./migrate-sw-tabs'),
-        'no-sw-text-editor': require('./no-sw-text-editor'),
         'no-removed-form-components': require('./no-removed-form-components'),
         'no-order-state-select-v2-styles': require('./no-order-state-select-v2-styles'),
         'no-sw-popover-resize-width': require('./no-sw-popover-resize-width'),
@@ -31,27 +31,6 @@ module.exports = {
         'no-module-snippets-property': require('./no-module-snippets-property'),
         'no-removed-image-assets': require('./no-removed-image-assets'),
         'no-removed-snippet-keys': require('./no-removed-snippet-keys'),
-        // Comment-only codemods built with upgrade-helpers/create-todo-rule.js.
-        'no-removed-service-methods': require('./no-removed-service-methods'),
-        'no-private-composition-api': require('./no-private-composition-api'),
-        'no-vuex-state': require('./no-vuex-state'),
-        'no-axios-cancel-token': require('./no-axios-cancel-token'),
-        'no-vite-8-pitfalls': require('./no-vite-8-pitfalls'),
-        'no-worker-notification': require('./no-worker-notification'),
-        'no-removed-mail-template-api': require('./no-removed-mail-template-api'),
-        'no-removed-cms-helpers': require('./no-removed-cms-helpers'),
-        'no-order-detail-loading-members': require('./no-order-detail-loading-members'),
-        'no-order-promotion-toggle': require('./no-order-promotion-toggle'),
-        'no-unused-order-components': require('./no-unused-order-components'),
-        'no-order-detail-shipping-costs': require('./no-order-detail-shipping-costs'),
-        'no-product-states': require('./no-product-states'),
-        'no-system-config-config': require('./no-system-config-config'),
-        'no-product-advanced-mode': require('./no-product-advanced-mode'),
-        'no-custom-field-set-loaders': require('./no-custom-field-set-loaders'),
-        'no-legacy-rule-conditions': require('./no-legacy-rule-conditions'),
-        'no-agentic-commerce-ui': require('./no-agentic-commerce-ui'),
-        'no-media-grid-outside-click': require('./no-media-grid-outside-click'),
-        'no-removed-module-members': require('./no-removed-module-members'),
-        'no-flag-gated-behaviour': require('./no-flag-gated-behaviour'),
+        ...upgrade68TodoRules,
     },
 };

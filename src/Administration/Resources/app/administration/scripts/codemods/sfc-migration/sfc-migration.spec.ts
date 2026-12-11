@@ -2,11 +2,11 @@
  * @sw-package framework
  */
 
-import { MULTI_ROOT } from './assert-single-root';
+import { MULTI_ROOT } from './transform-template';
 import { convertComponent } from './convert-component';
 import { OPTION_HANDLERS } from './option-handlers';
 import { convertFixture, fixtureNames, templateImportRange } from './spec-helpers';
-import { LIFECYCLE_HOOKS, OPTION_TIERS } from './tables';
+import { LIFECYCLE_HOOKS, OPTION_TIERS } from './script-helpers';
 import { TWIG_PARENT_BLOCKER, transformTemplate } from './transform-template';
 
 describe('scripts/codemods/sfc-migration', () => {

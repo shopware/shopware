@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 
-import { describeNextStep, describeToolGuidance } from '../report-guidance';
+import { describeNextStep, describeToolGuidance } from '../report';
 import type { ExtensionToolingProject } from '../shared';
 import { owned, project } from './helpers';
 

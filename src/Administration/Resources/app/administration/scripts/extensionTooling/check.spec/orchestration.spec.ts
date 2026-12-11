@@ -12,9 +12,9 @@
 
 import fs from 'fs';
 import path from 'path';
-import { runCommand } from '../probe-command';
+import { runCommand } from '../probes';
 import { checkExtensions } from '../check';
-import { listSpecFiles, listTypeCheckableFiles } from '../check-parsing';
+import { listSpecFiles, listTypeCheckableFiles } from '../baseline';
 import {
     cleanupTempProject,
     createSkeletonAdmin,
@@ -25,8 +25,8 @@ import {
     writePluginsConfig,
 } from '../test-helpers';
 
-jest.mock('../probe-command', () => ({
-    ...jest.requireActual<Record<string, unknown>>('../probe-command'),
+jest.mock('../probes', () => ({
+    ...jest.requireActual<Record<string, unknown>>('../probes'),
     runCommand: jest.fn(),
 }));
 

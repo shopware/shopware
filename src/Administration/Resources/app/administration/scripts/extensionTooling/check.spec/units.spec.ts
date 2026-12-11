@@ -11,11 +11,11 @@ import {
     joinProgramOutputs,
     parseEslintFindings,
     parseTypeScriptFindings,
-} from '../check-parsing';
-import { createLimiter, runPool } from '../check-pipeline';
-import { appendFixHint, buildEslintArguments, computeExitCode, recordProjectBaseline } from '../check-run';
+} from '../baseline';
+import { createLimiter, runPool } from '../check';
+import { appendFixHint, buildEslintArguments, computeExitCode, recordProjectBaseline } from '../check';
 import { relativizeToolOutput } from '../shared';
-import { buildVueTscArguments } from '../check-typescript-program';
+import { buildVueTscArguments } from '../check';
 import { cleanupTempProject, createTempProject, writeFile } from '../test-helpers';
 import { extension, project, run } from '../report.spec/helpers';
 

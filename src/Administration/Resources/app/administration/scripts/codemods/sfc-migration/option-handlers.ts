@@ -5,7 +5,7 @@
 /**
  * One handler per supported top-level component option. `classifyOptions()` walks the options
  * object and dispatches into OPTION_HANDLERS; everything the registry does not claim falls into the
- * tier from `OPTION_TIERS` (tables.ts) or, failing that, an unknown-option TODO. Supporting a new
+ * tier from `OPTION_TIERS` (script-helpers.ts) or, failing that, an unknown-option TODO. Supporting a new
  * option means adding one handler entry — the loop, the rewrite pass, and the assembly stay
  * untouched.
  *
@@ -31,7 +31,7 @@ import {
     sourceKeyed,
     type MemberKind,
     type TodoEntry,
-} from './tables';
+} from './script-helpers';
 import {
     type Ctx,
     type FnLike,
@@ -47,7 +47,7 @@ import {
     reportAtDeclaration,
     reportReview,
     snip,
-} from './ast';
+} from './script-helpers';
 import {
     type ComposableDescriptor,
     type ComposableProvidedProp,

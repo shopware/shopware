@@ -113,6 +113,24 @@ class ProductExportPartialFileHandlerTest extends TestCase
         static::assertSame([self::FINAL_FILE], $this->listFiles($fileSystem));
     }
 
+    public function testFinalizeAcceptsAnAdapterThatClosesTheWrittenStream(): void
+    {
+        $fileSystem = new Filesystem(new class extends InMemoryFilesystemAdapter {
+            public function writeStream(string $path, $contents, Config $config): void
+            {
+                parent::writeStream($path, $contents, $config);
+                fclose($contents);
+            }
+        });
+        $handler = new ProductExportPartialFileHandler($fileSystem);
+        $handler->writeBatch(self::PARTIAL_FILE, 0, '<first/>');
+
+        $handler->finalize(self::PARTIAL_FILE, self::FINAL_FILE, '<feed>', '</feed>');
+
+        static::assertSame('<feed><first/></feed>', $fileSystem->read(self::FINAL_FILE));
+        static::assertSame([self::FINAL_FILE], $this->listFiles($fileSystem));
+    }
+
     public function testFailedMoveRemovesTheTemporaryFileAndKeepsTheBatches(): void
     {
         $fileSystem = new Filesystem(new class extends InMemoryFilesystemAdapter {

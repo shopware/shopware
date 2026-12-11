@@ -58,7 +58,9 @@ final readonly class ProductExportPartialFileHandler
 
             throw $exception;
         } finally {
-            fclose($content);
+            if (\is_resource($content)) {
+                fclose($content);
+            }
         }
 
         $this->removePartialExport($partialFilePath);

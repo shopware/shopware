@@ -40,6 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\ParentRelationValidator;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
@@ -1113,7 +1114,7 @@ class ProductRepositoryTest extends TestCase
             '/0/stock' => NotBlank::IS_BLANK_ERROR,
             '/0/price' => NotBlank::IS_BLANK_ERROR,
             '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
-        ], fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
+        ] + $this->requiredProductType(), fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [
@@ -1207,7 +1208,7 @@ class ProductRepositoryTest extends TestCase
             '/0/price' => NotBlank::IS_BLANK_ERROR,
             '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
             '/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
-        ], fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
+        ] + $this->requiredProductType(), fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [
@@ -3560,5 +3561,14 @@ class ProductRepositoryTest extends TestCase
             ],
             Context::createDefaultContext()
         );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function requiredProductType(): array
+    {
+        // the product type is required from 6.8 on
+        return Feature::isActive('v6.8.0.0') ? ['/0/type' => NotBlank::IS_BLANK_ERROR] : [];
     }
 }

@@ -10,6 +10,18 @@ import 'src/module/sw-product/component/sw-product-variants/sw-product-variants-
 import ShopwareDiscountCampaignService from 'src/app/service/discount-campaign.service';
 import { allowDeprecation } from 'test/_helper_/deprecations';
 
+const productGet = jest.fn(() => {
+    return Promise.resolve({
+        configuratorSettings: [
+            {
+                option: {
+                    groupId: 1,
+                },
+            },
+        ],
+    });
+});
+
 async function createWrapper(options = {}) {
     const { privileges = [], featureActive = false } = Array.isArray(options) ? { privileges: options } : options;
 
@@ -33,17 +45,7 @@ async function createWrapper(options = {}) {
                         delete: () => {
                             return Promise.resolve();
                         },
-                        get: () => {
-                            return Promise.resolve({
-                                configuratorSettings: [
-                                    {
-                                        option: {
-                                            groupId: 1,
-                                        },
-                                    },
-                                ],
-                            });
-                        },
+                        get: productGet,
                     }),
                 },
                 acl: {
@@ -326,6 +328,17 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('digital');
+    });
+
+    it('should load the product with its configurator options only', async () => {
+        productGet.mockClear();
+        await createWrapper();
+        await flushPromises();
+
+        const [[productId, , criteria]] = productGet.mock.calls;
+        expect(productId).toBe('test-product-id');
+        expect(criteria.associations.map(({ association }) => association)).toEqual(['configuratorSettings']);
+        expect(criteria.getAssociation('configuratorSettings').hasAssociation('option')).toBe(true);
     });
 
     it('should display a customized empty state if there are neither variants nor properties', async () => {

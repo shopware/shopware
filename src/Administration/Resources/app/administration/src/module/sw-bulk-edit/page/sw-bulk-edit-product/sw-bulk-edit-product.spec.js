@@ -10,6 +10,17 @@ let bulkEditResponse = {
     data: {},
 };
 
+const currencySearch = jest.fn(() =>
+    Promise.resolve(
+        new Shopware.Data.EntityCollection('/currency', 'currency', Shopware.Context.api, null, [
+            {
+                id: Shopware.Context.app.systemCurrencyId,
+                isSystemDefault: true,
+            },
+        ]),
+    ),
+);
+
 describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
     let routes;
     let router;
@@ -248,14 +259,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                         create: (entity) => {
                             if (entity === 'currency') {
                                 return {
-                                    search: () =>
-                                        Promise.resolve([
-                                            {
-                                                id: 'currencyId1',
-                                                isSystemDefault: true,
-                                            },
-                                        ]),
-                                    get: () => Promise.resolve({ id: '' }),
+                                    search: currencySearch,
                                 };
                             }
 
@@ -460,6 +464,18 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
     afterEach(() => {
         Shopware.Store.get('session').currentLocale = 'en-GB';
         jest.restoreAllMocks();
+    });
+
+    it('should load the currencies and the default currency with one cached search', async () => {
+        currencySearch.mockClear();
+        await createWrapper();
+        await flushPromises();
+
+        const cacheKeys = currencySearch.mock.calls.map(([, , cacheOptions]) => cacheOptions.cacheKey);
+        expect(cacheKeys).toHaveLength(2);
+        expect(cacheKeys[0]).toEqual(['shared-data', 'currencies', Shopware.Context.api.languageId ?? 'default']);
+        expect(cacheKeys[1]).toEqual(cacheKeys[0]);
+        expect(Shopware.Store.get('swProductDetail').currencies.first().id).toBe(Shopware.Context.app.systemCurrencyId);
     });
 
     it('should be handled change data', async () => {

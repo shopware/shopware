@@ -34,7 +34,7 @@ class RouteScopeListenerTest extends TestCase
     {
         $listener = static::getContainer()->get(RouteScopeListener::class);
 
-        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null, null));
+        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null));
 
         $event = $this->createEvent($request);
 
@@ -46,7 +46,7 @@ class RouteScopeListenerTest extends TestCase
     {
         $listener = static::getContainer()->get(RouteScopeListener::class);
 
-        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null, null));
+        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null));
 
         $event = $this->createEvent($request);
         /** @var ProfilerController $profilerController */
@@ -69,7 +69,7 @@ class RouteScopeListenerTest extends TestCase
     {
         $listener = static::getContainer()->get(RouteScopeListener::class);
 
-        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null, null));
+        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null));
         $request->attributes->remove(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE);
 
         $event = $this->createEvent($request);
@@ -83,7 +83,7 @@ class RouteScopeListenerTest extends TestCase
         $stack = static::getContainer()->get(RequestStack::class);
         $listener = static::getContainer()->get(RouteScopeListener::class);
 
-        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null, null));
+        $request = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null));
 
         $stack->push($request);
         $event = $this->createEvent($request);
@@ -118,7 +118,7 @@ class RouteScopeListenerTest extends TestCase
         $stack = static::getContainer()->get(RequestStack::class);
         $listener = static::getContainer()->get(RouteScopeListener::class);
 
-        $mainRequest = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null, null));
+        $mainRequest = $this->createRequest('/api', ApiRouteScope::ID, new AdminApiSource(null));
         $requestSub = $this->createRequest('/api', ApiRouteScope::ID, new SalesChannelApiSource(Uuid::randomHex()));
 
         $stack->push($mainRequest);

@@ -178,7 +178,7 @@ class CartVolumeRuleTest extends TestCase
                     $deliveryPositionCollection,
                     $deliveryDate,
                     new ShippingMethodEntity(),
-                    new ShippingLocation(new CountryEntity(), null, null),
+                    new ShippingLocation(new CountryEntity()),
                     $calculatedPrice,
                     Delivery::DEFAULT_IDENTIFIER
                 ),

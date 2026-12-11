@@ -133,7 +133,6 @@ class ReferencedDocumentResolverTest extends TestCase
                     orderRowVersionId: Defaults::LIVE_VERSION,
                 ),
             ],
-            storedOrderVersionId: null,
         );
 
         $this->expectExceptionObject(DocumentV2Exception::referencedOrderVersionNotFound($this->orderId));

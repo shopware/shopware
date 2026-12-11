@@ -297,7 +297,7 @@ class TranslatedVersionsTest extends TestCase
         static::assertSame($name, $product->getTranslated()['name'], \sprintf(
             'Expected %s with language chain %s but got %s, version context: %s',
             $name,
-            (string) print_r($context->getLanguageIdChain(), true),
+            print_r($context->getLanguageIdChain(), true),
             (string) $product->getName(),
             $context->getVersionId() === Defaults::LIVE_VERSION ? 'NO' : 'YES'
         ));

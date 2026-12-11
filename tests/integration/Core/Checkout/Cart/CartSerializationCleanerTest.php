@@ -220,7 +220,7 @@ class CartSerializationCleanerTest extends TestCase
             ),
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(1.0, 1.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );

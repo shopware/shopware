@@ -96,9 +96,7 @@ class HookableEntityWrittenEventTest extends TestCase
                     $entityId,
                     $payload,
                     ProductDefinition::ENTITY_NAME,
-                    EntityWriteResult::OPERATION_DELETE,
-                    null,
-                    null
+                    EntityWriteResult::OPERATION_DELETE
                 ),
             ],
             $context

@@ -743,7 +743,7 @@ class DocumentGeneratorTest extends TestCase
 
     public function testGenerateNonStaticDocument(): void
     {
-        $operation = new DocumentGenerateOperation($this->orderId, PdfRenderer::FILE_EXTENSION, [], null);
+        $operation = new DocumentGenerateOperation($this->orderId, PdfRenderer::FILE_EXTENSION, []);
 
         $generatedDocument = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$this->orderId => $operation], $this->context)->getSuccess()->first();
 

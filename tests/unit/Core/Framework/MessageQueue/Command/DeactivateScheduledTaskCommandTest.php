@@ -164,11 +164,11 @@ class DeactivateScheduledTaskCommandTest extends TestCase
 
     private function compressString(string $string): string
     {
-        return (string) str_replace(' ', '', $string);
+        return str_replace(' ', '', $string);
     }
 
     private function getCompressedCommandDisplay(): string
     {
-        return (string) str_replace(["\n\r", "\n", "\r", ' '], '', $this->commandTester->getDisplay(true));
+        return str_replace(["\n\r", "\n", "\r", ' '], '', $this->commandTester->getDisplay(true));
     }
 }

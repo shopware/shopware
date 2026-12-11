@@ -154,7 +154,7 @@ class GoogleReCaptchaV3Test extends TestCase
                 GoogleReCaptchaV3::CAPTCHA_REQUEST_PARAMETER => 'something',
             ]),
             new MockHandler([
-                new Response(200, [], null),
+                new Response(200, []),
             ]),
             self::IS_INVALID,
             'secret123',

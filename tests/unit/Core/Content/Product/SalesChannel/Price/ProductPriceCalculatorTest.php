@@ -390,7 +390,7 @@ class ProductPriceCalculatorTest extends TestCase
                     new Price(Defaults::CURRENCY, 1, 1, false),
                 ]),
             ]),
-            new PriceAssertion(1.0, null, null),
+            new PriceAssertion(1.0),
         ];
 
         yield 'Reference price will be calculated' => [

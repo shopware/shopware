@@ -72,7 +72,7 @@ class ThemeSnippetsSubscriberTest extends TestCase
 
     public function testOnSnippetsThemeResolveWithoutSalesChannel(): void
     {
-        $event = new SnippetsThemeResolveEvent(null);
+        $event = new SnippetsThemeResolveEvent();
 
         $allThemes = ['theme1', 'theme2', 'theme3', 'theme4'];
 

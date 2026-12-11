@@ -176,7 +176,7 @@ class DeliveryValidatorTest extends TestCase
             new DeliveryPositionCollection(),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
             $identifier
         );

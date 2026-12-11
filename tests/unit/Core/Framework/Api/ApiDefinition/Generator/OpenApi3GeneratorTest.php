@@ -105,8 +105,7 @@ class OpenApi3GeneratorTest extends TestCase
         $schema = $this->generator->generate(
             $this->definitionRegistry->getDefinitions(),
             DefinitionService::API,
-            'json',
-            null
+            'json'
         );
         $entities = $schema['components']['schemas'];
         static::assertArrayHasKey('Simple', $entities);

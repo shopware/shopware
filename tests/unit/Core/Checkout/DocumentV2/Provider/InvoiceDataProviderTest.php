@@ -238,7 +238,6 @@ class InvoiceDataProviderTest extends TestCase
             $order->getId(),
             DocumentType::INVOICE,
             [DocumentFormat::PDF],
-            documentNumber: null,
             documentDate: '2026-05-05T12:00:00+00:00',
         );
 

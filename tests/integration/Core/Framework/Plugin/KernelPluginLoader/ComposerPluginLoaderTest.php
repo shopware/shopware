@@ -29,7 +29,7 @@ class ComposerPluginLoaderTest extends TestCase
     {
         ComposerInfoProvider::fake([]);
 
-        $loader = new ComposerPluginLoader($this->classLoader, null);
+        $loader = new ComposerPluginLoader($this->classLoader);
         $loader->initializePlugins(TEST_PROJECT_DIR);
 
         static::assertCount(0, $loader->getPluginInfos());
@@ -53,7 +53,7 @@ class ComposerPluginLoaderTest extends TestCase
             ),
         ]);
 
-        $loader = new ComposerPluginLoader($this->classLoader, null);
+        $loader = new ComposerPluginLoader($this->classLoader);
         $loader->initializePlugins(TEST_PROJECT_DIR);
 
         static::assertCount(0, $loader->getPluginInfos());
@@ -64,7 +64,7 @@ class ComposerPluginLoaderTest extends TestCase
     {
         $this->loadComposerLoadedPluginFixture();
 
-        $loader = new ComposerPluginLoader($this->classLoader, null);
+        $loader = new ComposerPluginLoader($this->classLoader);
         $loader->initializePlugins(TEST_PROJECT_DIR);
 
         static::assertNotCount(0, $loader->getPluginInfos());
@@ -81,7 +81,7 @@ class ComposerPluginLoaderTest extends TestCase
     {
         $this->loadComposerLoadedPluginFixture();
 
-        $loader = new ComposerPluginLoader($this->classLoader, null);
+        $loader = new ComposerPluginLoader($this->classLoader);
         $plugins = $loader->fetchPluginInfos();
 
         static::assertNotCount(0, $plugins);

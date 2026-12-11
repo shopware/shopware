@@ -63,7 +63,7 @@ class WebhookSigningSecretResolverTest extends TestCase
 
     public function testNonAppWebhookWithoutASecretIsNotSigned(): void
     {
-        $resolver = $this->resolver(appSecret: false, deletedSecret: false, webhookSecret: null);
+        $resolver = $this->resolver(appSecret: false, deletedSecret: false);
 
         static::assertNull($resolver->resolve($this->message(appId: null, carried: null, appName: null)));
     }

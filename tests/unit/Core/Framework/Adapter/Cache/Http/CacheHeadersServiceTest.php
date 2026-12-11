@@ -675,7 +675,7 @@ class CacheHeadersServiceTest extends TestCase
                 'position' => 1,
             ]),
         ]));
-        $context->method('getShippingLocation')->willReturn(new ShippingLocation($country, $state, null));
+        $context->method('getShippingLocation')->willReturn(new ShippingLocation($country, $state));
         $context->method('getPaymentMethod')->willReturn((new PaymentMethodEntity())->assign(['id' => 'payment-default']));
         $context->method('getShippingMethod')->willReturn((new ShippingMethodEntity())->assign(['id' => 'shipping-default']));
         $context->method('getSalesChannel')->willReturn(

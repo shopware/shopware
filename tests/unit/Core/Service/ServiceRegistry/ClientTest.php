@@ -110,7 +110,7 @@ class ClientTest extends TestCase
         ];
 
         $client = new MockHttpClient([
-            $response = new MockResponse((string) json_encode($service, \JSON_THROW_ON_ERROR)),
+            $response = new MockResponse(json_encode($service, \JSON_THROW_ON_ERROR)),
         ]);
 
         $registryClient = new ServiceRegistryClient('https://www.shopware.com', 'https://example.com', $client);
@@ -144,7 +144,7 @@ class ClientTest extends TestCase
         ];
 
         $client = new MockHttpClient([
-            new MockResponse((string) json_encode($service, \JSON_THROW_ON_ERROR)),
+            new MockResponse(json_encode($service, \JSON_THROW_ON_ERROR)),
         ]);
 
         $registryClient = new ServiceRegistryClient('https://www.shopware.com', 'https://example.com', $client);
@@ -178,8 +178,8 @@ class ClientTest extends TestCase
         ];
 
         $client = new MockHttpClient([
-            new MockResponse((string) json_encode($services1, \JSON_THROW_ON_ERROR)),
-            new MockResponse((string) json_encode($services2, \JSON_THROW_ON_ERROR)),
+            new MockResponse(json_encode($services1, \JSON_THROW_ON_ERROR)),
+            new MockResponse(json_encode($services2, \JSON_THROW_ON_ERROR)),
         ]);
 
         $registryClient = new ServiceRegistryClient('https://www.shopware.com', 'https://example.com', $client);
@@ -380,7 +380,7 @@ class ClientTest extends TestCase
                 ['name' => 'MyCoolService1', 'host' => 'https://coolservice1.com', 'label' => 'My Cool Service 1', 'app-endpoint' => '/app-endpoint', 'activate-on-install' => true, 'status' => 'active'],
             ],
         ];
-        $servicePayload = (string) json_encode($service, \JSON_THROW_ON_ERROR);
+        $servicePayload = json_encode($service, \JSON_THROW_ON_ERROR);
         $expectedUrl = 'https://www.shopware.com/api/service/v2?page=1&limit=100';
         $clientWithSlash = new MockHttpClient([$responseWithSlash = new MockResponse($servicePayload)]);
         $registryClientWithSlash = new ServiceRegistryClient('https://www.shopware.com/', 'https://example.com', $clientWithSlash);
@@ -464,7 +464,7 @@ class ClientTest extends TestCase
         ];
 
         $client = new MockHttpClient([
-            $response = new MockResponse((string) json_encode($service, \JSON_THROW_ON_ERROR)),
+            $response = new MockResponse(json_encode($service, \JSON_THROW_ON_ERROR)),
         ]);
 
         $registryClient = new ServiceRegistryClient('https://www.shopware.com', 'https://example.com', $client);

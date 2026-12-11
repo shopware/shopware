@@ -40,7 +40,7 @@ class CreateAliasTaskHandlerTest extends TestCase
         static::assertNotNull($indexer);
 
         $indexer->createIndices();
-        $indexer->iterate(null);
+        $indexer->iterate();
 
         $task = $connection->fetchAssociative('SELECT `index`, `alias` FROM elasticsearch_index_task WHERE `entity` = :entity', ['entity' => 'product']);
         static::assertIsArray($task);

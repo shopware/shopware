@@ -52,7 +52,7 @@ class AclAnnotationValidatorTest extends TestCase
     #[DataProvider('annotationProvider')]
     public function testValidateRequestAsRouteAttribute(array $privileges, array $acl, bool $pass): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions($privileges);
 
         $context = new Context(
@@ -91,7 +91,7 @@ class AclAnnotationValidatorTest extends TestCase
         $appName = 'AppSuccess';
         $this->registerActionButton($appName, $actionId);
 
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['app.' . $appName]);
         $context = new Context(
             $source,
@@ -126,7 +126,7 @@ class AclAnnotationValidatorTest extends TestCase
         $appName = 'AppFail';
         $this->registerActionButton($appName, $actionId);
 
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['app.fail']);
         $context = new Context(
             $source,

@@ -174,7 +174,7 @@ class DeliveryContainerRuleTest extends TestCase
             ]),
             $deliveryDate,
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             $price,
             Delivery::DEFAULT_IDENTIFIER
         );

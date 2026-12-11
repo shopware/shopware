@@ -489,7 +489,7 @@ class FileFetcherTest extends TestCase
     {
         $port = $this->startFtpServer(pasvAddress: '127.0.0.1', epsv: true, stall: true);
         $url = 'ftp://ftp.example.com:' . $port . '/image1x1.png';
-        $socketTimeout = (string) \ini_get('default_socket_timeout');
+        $socketTimeout = \ini_get('default_socket_timeout');
         ini_set('default_socket_timeout', '1');
 
         $start = microtime(true);

@@ -31,7 +31,7 @@ class EntityUpsertToolTest extends TestCase
 {
     public function testDeniesAccessWithoutCreatePermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['product:read']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -51,7 +51,7 @@ class EntityUpsertToolTest extends TestCase
 
     public function testDeniesAccessWithoutUpdatePermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['product:read', 'product:create']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -72,7 +72,7 @@ class EntityUpsertToolTest extends TestCase
 
     public function testAllowsCreateOnlyWithoutUpdatePermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['product:read', 'product:create']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -98,7 +98,7 @@ class EntityUpsertToolTest extends TestCase
 
     public function testAllowsUpdateOnlyWithoutCreatePermission(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions(['product:read', 'product:update']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
@@ -124,7 +124,7 @@ class EntityUpsertToolTest extends TestCase
 
     public function testEmptyPayloadRequiresCreatePrivilege(): void
     {
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions([]);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 

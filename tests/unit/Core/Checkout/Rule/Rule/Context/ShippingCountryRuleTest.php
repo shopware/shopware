@@ -296,7 +296,7 @@ class ShippingCountryRuleTest extends TestCase
 
         $country = new CountryEntity();
         $country->setId($countryId);
-        $location = new ShippingLocation($country, null, null);
+        $location = new ShippingLocation($country);
         $salesChannelContext->method('getShippingLocation')->willReturn($location);
         $scope = new CheckoutRuleScope($salesChannelContext);
         $rule = (new ShippingCountryRule())->assign(['countryIds' => $countryIds, 'operator' => $operator]);

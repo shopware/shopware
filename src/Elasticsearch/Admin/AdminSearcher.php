@@ -230,7 +230,7 @@ class AdminSearcher
     {
         $search = new Search();
         $splitTerms = explode(' ', $term);
-        $lastPart = (string) end($splitTerms);
+        $lastPart = end($splitTerms);
         $prefixTerm = mb_strtolower($lastPart);
 
         $search->addQuery(

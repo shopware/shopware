@@ -460,7 +460,7 @@ class SnippetServiceTest extends TestCase
 
         $catalogue = new MessageCatalogue('de-AT', []);
         $snippetService = $this->createSnippetService($dispatcher);
-        $snippets = $snippetService->getStorefrontSnippets($catalogue, Uuid::randomHex(), null, null);
+        $snippets = $snippetService->getStorefrontSnippets($catalogue, Uuid::randomHex());
 
         static::assertArrayHasKey('extension.button', $snippets);
         static::assertSame('Jetzt kaufen', $snippets['extension.button']);

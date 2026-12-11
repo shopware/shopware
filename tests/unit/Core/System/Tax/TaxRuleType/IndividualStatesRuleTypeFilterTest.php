@@ -29,7 +29,7 @@ class IndividualStatesRuleTypeFilterTest extends TestCase
         $rule->setType($type);
 
         $filter = new IndividualStatesRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation(new CountryEntity(), null, null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation(new CountryEntity())));
     }
 
     public function testMatchesNotWithWithoutState(): void
@@ -43,7 +43,7 @@ class IndividualStatesRuleTypeFilterTest extends TestCase
         $rule->setCountryId('other-country-id');
 
         $filter = new IndividualStatesRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), null, null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry())));
     }
 
     public function testMatchesNotWithWithWrongCountry(): void
@@ -58,7 +58,7 @@ class IndividualStatesRuleTypeFilterTest extends TestCase
         $rule->setData(['states' => ['state-id']]);
 
         $filter = new IndividualStatesRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState(), null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState())));
     }
 
     public function testMatchesNotWithWithWrongState(): void
@@ -73,7 +73,7 @@ class IndividualStatesRuleTypeFilterTest extends TestCase
         $rule->setData(['states' => ['other-state-id']]);
 
         $filter = new IndividualStatesRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState(), null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState())));
     }
 
     public function testMatchesNotWithFutureDate(): void
@@ -88,7 +88,7 @@ class IndividualStatesRuleTypeFilterTest extends TestCase
         $rule->setData(['states' => ['state-id']]);
 
         $filter = new IndividualStatesRuleTypeFilter();
-        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState(), null)));
+        static::assertFalse($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState())));
     }
 
     public function testMatchesWithPastDate(): void
@@ -103,7 +103,7 @@ class IndividualStatesRuleTypeFilterTest extends TestCase
         $rule->setData(['states' => ['state-id']]);
 
         $filter = new IndividualStatesRuleTypeFilter();
-        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState(), null)));
+        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState())));
     }
 
     public function testMatches(): void
@@ -117,7 +117,7 @@ class IndividualStatesRuleTypeFilterTest extends TestCase
         $rule->setData(['states' => ['state-id']]);
 
         $filter = new IndividualStatesRuleTypeFilter();
-        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState(), null)));
+        static::assertTrue($filter->match($rule, null, new ShippingLocation($this->getCountry(), $this->getState())));
     }
 
     private function getCountry(): CountryEntity

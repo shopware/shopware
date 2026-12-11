@@ -103,7 +103,7 @@ class DeliveryCalculatorTest extends TestCase
             ]),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER,
         );
@@ -151,7 +151,7 @@ class DeliveryCalculatorTest extends TestCase
             ]),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER,
         );
@@ -206,7 +206,7 @@ class DeliveryCalculatorTest extends TestCase
             ]),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(0, 0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER
         );
@@ -295,7 +295,7 @@ class DeliveryCalculatorTest extends TestCase
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             $costs,
             Delivery::DEFAULT_IDENTIFIER,
         );
@@ -371,7 +371,7 @@ class DeliveryCalculatorTest extends TestCase
             ]),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(5.00, 5.00, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER,
         );
@@ -947,7 +947,7 @@ class DeliveryCalculatorTest extends TestCase
             ]),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Uuid::randomHex(),
         );
@@ -976,7 +976,7 @@ class DeliveryCalculatorTest extends TestCase
             $positions,
             new DeliveryDate(new \DateTime(), new \DateTime()),
             $shippingMethod,
-            new ShippingLocation(new CountryEntity(), null, null),
+            new ShippingLocation(new CountryEntity()),
             new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
             Delivery::DEFAULT_IDENTIFIER,
         );

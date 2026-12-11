@@ -84,7 +84,7 @@ final class EntitySeoUrlAppFeatureDefinition extends AppFeatureDefinition
             return;
         }
 
-        $source = new AdminApiSource(null, null);
+        $source = new AdminApiSource(null);
         $source->setPermissions($context->manifest->getPermissions()?->asParsedPrivileges() ?? []);
         $aclContext = new Context($source);
 

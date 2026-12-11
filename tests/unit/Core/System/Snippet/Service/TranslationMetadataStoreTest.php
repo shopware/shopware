@@ -331,7 +331,7 @@ class TranslationMetadataStoreTest extends TestCase
 
     public function testTranslationListCachesRemoteMetadataAcrossCalls(): void
     {
-        $response = new Response(body: (string) json_encode([
+        $response = new Response(body: json_encode([
             ['locale' => 'es-ES', 'updatedAt' => '2025-08-07T11:26:28.974+00:00', 'progress' => 100],
         ], \JSON_THROW_ON_ERROR));
 

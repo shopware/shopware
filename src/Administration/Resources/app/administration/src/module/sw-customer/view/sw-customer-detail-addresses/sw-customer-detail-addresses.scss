@@ -3,4 +3,12 @@
         display: grid;
         grid-template-columns: 1fr auto;
     }
+
+    &__default-address {
+        cursor: pointer;
+
+        &:has(:disabled) {
+            cursor: not-allowed;
+        }
+    }
 }

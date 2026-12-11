@@ -160,6 +160,16 @@ jobs:
           path: var/cache/jest
           key: "jest-admin-cache-${{ matrix.shard }}-${{ github.run_id }}"
 
+      # A shard cannot tell a stale entry of the deprecation baseline from one another shard uses,
+      # so each shard hands its used entries to the admin-deprecation-baseline job
+      - name: Upload used deprecation baseline entries
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: jest-admin-deprecation-baseline-${{ matrix.shard }}
+          path: build/artifacts/jest/deprecation-baseline-used-entries-*.json
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         env:
@@ -169,6 +179,35 @@ jobs:
           flags: jest-admin
           disable_search: true
           disable_file_fixes: true
+
+  admin-deprecation-baseline:
+    needs:
+      - markdown-only-changes
+      - admin
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-24.04
+    name: "Jest Admin deprecation baseline"
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src/Administration/Resources/app/administration/test/_helper_
+            src/Administration/Resources/app/administration/src/core/deprecation-baseline.json
+          sparse-checkout-cone-mode: false
+
+      - name: Download used deprecation baseline entries of all shards
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: jest-admin-deprecation-baseline-*
+          path: build/artifacts/jest
+          merge-multiple: true
+
+      # Fails on stale entries, and when a shard is missing
+      - name: Check the deprecation baseline across all shards
+        run: node src/Administration/Resources/app/administration/test/_helper_/checkDeprecationBaselineShards.js build/artifacts/jest
 
   # @deprecated tag:v6.8.0 - Remove together with the ADMIN_VITE_8 feature flag, Vite 8 then builds the Administration by default.
   build-vite-8:
@@ -324,6 +363,7 @@ jobs:
       - lint
       - baseline-growth
       - admin
+      - admin-deprecation-baseline
       - build-vite-8
       - license-check
 
@@ -334,5 +374,5 @@ jobs:
         with:
           # allowed-failures: docs, linters
           # baseline-growth only runs for pull requests and merge queue entries
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, build-vite-8, license-check, baseline-growth' || 'baseline-growth' }}
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, admin-deprecation-baseline, build-vite-8, license-check, baseline-growth' || 'baseline-growth' }}
           jobs: ${{ toJSON(needs) }}

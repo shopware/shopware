@@ -50,6 +50,8 @@ const deprecationBaselineReporter: [string, Record<string, unknown>] = [
     {
         baselinePath: join(__dirname, 'src/core/deprecation-baseline.json'),
         run: isMajorRun(loadFeatureConfig(), process.env) ? 'major' : 'default',
+        // A CI shard writes its used entries here, and `checkDeprecationBaselineShards.js` checks all shards together.
+        shardUsedEntriesDirectory: isCi ? join(process.env.PROJECT_ROOT, '/build/artifacts/jest') : undefined,
     },
 ];
 

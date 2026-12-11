@@ -47,9 +47,10 @@ return RectorConfig::configure()
             __DIR__ . '/tests/unit/Core/Framework/DataAbstractionLayer/Search/EntitySearchResultTest.php',
         ],
 
-        // PHPStan rule fixture deliberately covering a single write to a local
+        // PHPStan rule fixtures where the local variable is part of the case under test
         SimplifyUselessVariableRector::class => [
             __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/CodeCoverageIgnoreEvaluation/SingleLocalWriteClass.php',
+            __DIR__ . '/tests/devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/NoCreateMockWithoutExpectationsRule/AbstractBaseCases.php',
         ],
     ])
     ->withCache(

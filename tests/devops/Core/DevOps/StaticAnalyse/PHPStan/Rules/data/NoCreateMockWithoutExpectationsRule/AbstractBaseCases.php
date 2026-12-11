@@ -38,8 +38,9 @@ abstract class AbstractDependencyCases extends TestCase
     {
         $local = $this->createMock(BaseDependency::class); // FLAGGED as stub once each subclass is analysed
         $local->method('value')->willReturn('b');
+        $sut = new BaseSut($local);
 
-        return new BaseSut($local);
+        return $sut;
     }
 }
 

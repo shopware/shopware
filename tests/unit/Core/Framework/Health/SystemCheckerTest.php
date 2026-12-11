@@ -53,7 +53,7 @@ class SystemCheckerTest extends TestCase
         $checker = new SystemChecker($checks);
         $context = SystemCheckExecutionContext::WEB;
         $resultForRunningTest = new Result('test', Status::OK, 'test', true, []);
-        $skippedResult = new Result('test', Status::SKIPPED, 'Check not allowed to run in this execution context: WEB', null, []);
+        $skippedResult = new Result('test', Status::SKIPPED, 'Check not allowed to run in this execution context: WEB', true, []);
         $firstCheck->expects($this->once())->method('allowedToRunIn')->with($context)->willReturn(false);
         $firstCheck->expects($this->once())->method('name')->willReturn('test');
         $firstCheck->expects($this->never())->method('run');
@@ -77,7 +77,7 @@ class SystemCheckerTest extends TestCase
         $checker = new SystemChecker([$highPriorityCheck, $lowPriorityCheck]);
         $context = SystemCheckExecutionContext::WEB;
         $result = new Result('test', Status::ERROR, 'test', false, []);
-        $skippedResult = new Result('test', Status::SKIPPED, 'Check is not run due to previous failed checks.', null, []);
+        $skippedResult = new Result('test', Status::SKIPPED, 'Check is not run due to previous failed checks.', true, []);
 
         $highPriorityCheck->expects($this->once())->method('allowedToRunIn')->with($context)->willReturn(true);
         $highPriorityCheck->expects($this->once())->method('category')->willReturn(Category::SYSTEM);

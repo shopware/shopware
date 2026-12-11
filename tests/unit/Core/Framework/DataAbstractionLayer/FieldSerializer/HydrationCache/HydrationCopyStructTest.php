@@ -18,6 +18,24 @@ use Shopware\Core\Test\Assert\Serialization;
 #[CoversClass(HydrationCopyStruct::class)]
 class HydrationCopyStructTest extends TestCase
 {
+    public function testHydrationCopiesBypassCloneHooksWhileNormalClonesStillCallThem(): void
+    {
+        CloneAwareStruct::$clones = 0;
+        $memoized = [];
+        $entry = new HydrationCacheEntry(new CloneAwareStruct([], 'private value'), 100, $memoized, 'family');
+
+        $copy = $entry->copy();
+
+        static::assertInstanceOf(CloneAwareStruct::class, $copy);
+        static::assertSame(0, CloneAwareStruct::$clones);
+        static::assertSame('private value', $copy->getMarker());
+
+        $clone = clone $copy;
+
+        static::assertSame(1, CloneAwareStruct::$clones);
+        static::assertNotSame($copy, $clone);
+    }
+
     public function testCopiesPreservePrivateAndReadonlyStateWithoutCallingTheConstructor(): void
     {
         $source = new CopyableStruct(['nested' => ['amount' => 10]], 'private value');
@@ -196,6 +214,20 @@ class DescendantStruct extends CopyableStruct
     {
         $this->releaseHydrationSource();
         $this->descendantMarker = $marker;
+    }
+}
+
+/**
+ * @internal
+ */
+class CloneAwareStruct extends CopyableStruct
+{
+    public static int $clones = 0;
+
+    public function __clone()
+    {
+        ++self::$clones;
+        parent::__clone();
     }
 }
 

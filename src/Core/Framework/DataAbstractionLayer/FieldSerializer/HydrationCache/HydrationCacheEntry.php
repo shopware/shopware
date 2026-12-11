@@ -7,7 +7,7 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * Owns a pristine template for as long as hydrated copies need it.
+ * Owns an untouched template for as long as hydrated copies need it.
  * Copy ownership drives template lifetime and immediate lookup cleanup.
  */
 #[Package('framework')]

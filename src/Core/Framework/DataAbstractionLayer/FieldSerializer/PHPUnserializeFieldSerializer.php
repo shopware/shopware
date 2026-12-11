@@ -64,7 +64,7 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
             return $decoded;
         }
 
-        // Keep the first decoded object pristine; independent wrappers can share its array
+        // Keep the first decoded object untouched; independent wrappers can share its array
         // storage through copy-on-write while earlier copies still own the entry.
         $entry = new HydrationCacheEntry($decoded, $bytes, $this->memoized, $key);
 

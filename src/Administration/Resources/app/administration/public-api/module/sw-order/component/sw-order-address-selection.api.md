@@ -40,6 +40,7 @@ computed
   customFieldSetRepository: any
   customer: any
   customerCriteria: any  [deprecated tag:v6.8.0]
+  customerLoadKey: any
   customerRepository: any
   modalTitle: any
   order: any

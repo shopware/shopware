@@ -8,11 +8,13 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomField\CustomFieldService;
 use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
@@ -322,24 +324,39 @@ class ElasticsearchEntitySearcherTest extends TestCase
         static::assertTrue($searchedEventDispatched);
     }
 
-    public function testExceptionsGetLogged(): void
+    #[DataProvider('exceptionHandlingCases')]
+    public function testExceptionsGetLogged(bool $throwException): void
     {
         $criteria = new Criteria();
         $criteria->setLimit(1);
+        $criteria->setTerm('shoe');
+        $definition = new ProductDefinition();
+        $context = Context::createDefaultContext(new SalesChannelApiSource('sales-channel'));
+        $error = new RuntimeException('OpenSearch unavailable');
 
         $client = $this->createMock(Client::class);
         // client should not be used if limit is 0
         $client->expects($this->once())
             ->method('search')
-            ->willThrowException(new RuntimeException());
+            ->willThrowException($error);
 
         $helper = $this->createMock(ElasticsearchHelper::class);
-        $helper->expects($this->once())->method('handleSearchException');
+        $handler = $helper->expects($this->once())->method('logAndThrowException')->with($error);
+        if ($throwException) {
+            $handler->willThrowException($error);
+        } else {
+            $handler->willReturn(false);
+        }
         $helper->method('allowSearch')->willReturn(true);
+
+        $sql = $this->createMock(EntitySearcherInterface::class);
+        $expected = new IdSearchResult(0, [], $criteria, $context);
+        $sql->expects($throwException ? $this->never() : $this->once())->method('search')
+            ->with($definition, $criteria, $context)->willReturn($expected);
 
         $searcher = new ElasticsearchEntitySearcher(
             $client,
-            static::createStub(EntitySearcherInterface::class),
+            $sql,
             $helper,
             new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([])),
             static::createStub(AbstractElasticsearchSearchHydrator::class),
@@ -348,16 +365,22 @@ class ElasticsearchEntitySearcherTest extends TestCase
             'dfs_query_then_fetch'
         );
 
-        $context = Context::createDefaultContext();
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
 
-        $result = $searcher->search(
-            new ProductDefinition(),
-            $criteria,
-            $context
-        );
+        if ($throwException) {
+            static::expectExceptionObject($error);
+        }
 
-        static::assertSame(0, $result->getTotal());
+        static::assertSame($expected, $searcher->search($definition, $criteria, $context));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function exceptionHandlingCases(): iterable
+    {
+        yield 'suppressed errors fall back to SQL search' => [false];
+        yield 'propagated errors prevent SQL search' => [true];
     }
 
     /**

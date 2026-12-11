@@ -37,11 +37,11 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
 
     public function aggregate(EntityDefinition $definition, Criteria $criteria, Context $context): AggregationResultCollection
     {
-        if (!$this->helper->allowSearch($definition, $context, $criteria)) {
-            return $this->decorated->aggregate($definition, $criteria, $context);
-        }
-
         try {
+            if (!$this->helper->allowSearch($definition, $context, $criteria)) {
+                return $this->decorated->aggregate($definition, $criteria, $context);
+            }
+
             if ($criteria->getAggregations() === []) {
                 return new AggregationResultCollection();
             }
@@ -73,7 +73,7 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
                 return new AggregationResultCollection();
             }
 
-            $this->helper->handleSearchException($e, $definition, $context, $criteria);
+            $this->helper->logAndThrowException($e);
 
             return $this->decorated->aggregate($definition, $criteria, $context);
         }

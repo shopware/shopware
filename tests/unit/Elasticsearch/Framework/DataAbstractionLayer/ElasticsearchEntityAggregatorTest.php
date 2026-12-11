@@ -4,10 +4,13 @@ namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\Log\Package;
@@ -26,21 +29,28 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 #[CoversClass(ElasticsearchEntityAggregator::class)]
 class ElasticsearchEntityAggregatorTest extends TestCase
 {
-    public function testSearchFailureCanPreventSqlFacetFallback(): void
+    #[DataProvider('exceptionHandlingCases')]
+    public function testSearchFailureRespectsExceptionHandling(bool $throwException): void
     {
         $criteria = (new Criteria())->setTerm('shoe');
         $criteria->addAggregation(new TermsAggregation('manufacturer', 'manufacturerId'));
         $definition = new ProductDefinition();
-        $context = Context::createDefaultContext();
+        $context = Context::createDefaultContext(new SalesChannelApiSource('sales-channel'));
         $error = new \RuntimeException('OpenSearch unavailable');
         $client = static::createStub(Client::class);
         $client->method('search')->willThrowException($error);
         $helper = $this->createMock(ElasticsearchHelper::class);
         $helper->method('allowSearch')->willReturn(true);
-        $helper->expects($this->once())->method('handleSearchException')
-            ->with($error, $definition, $context, $criteria)->willThrowException($error);
+        $handler = $helper->expects($this->once())->method('logAndThrowException')->with($error);
+        if ($throwException) {
+            $handler->willThrowException($error);
+        } else {
+            $handler->willReturn(false);
+        }
         $sql = $this->createMock(EntityAggregatorInterface::class);
-        $sql->expects($this->never())->method('aggregate');
+        $result = new AggregationResultCollection();
+        $sql->expects($throwException ? $this->never() : $this->once())->method('aggregate')
+            ->with($definition, $criteria, $context)->willReturn($result);
         $aggregator = new ElasticsearchEntityAggregator(
             $helper,
             $client,
@@ -51,8 +61,20 @@ class ElasticsearchEntityAggregatorTest extends TestCase
             'dfs_query_then_fetch',
         );
 
-        static::expectExceptionObject($error);
-        $aggregator->aggregate($definition, $criteria, $context);
+        if ($throwException) {
+            static::expectExceptionObject($error);
+        }
+
+        static::assertSame($result, $aggregator->aggregate($definition, $criteria, $context));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function exceptionHandlingCases(): iterable
+    {
+        yield 'suppressed errors fall back to SQL facets' => [false];
+        yield 'propagated errors prevent SQL facets' => [true];
     }
 
     public function testNoAggregations(): void

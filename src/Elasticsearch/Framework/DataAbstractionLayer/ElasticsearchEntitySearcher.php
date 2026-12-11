@@ -103,7 +103,7 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
                 return new IdSearchResult(0, [], $criteria, $context);
             }
 
-            $this->helper->handleSearchException($e, $definition, $context, $criteria);
+            $this->helper->logAndThrowException($e);
 
             return $this->decorated->search($definition, $criteria, $context);
         }

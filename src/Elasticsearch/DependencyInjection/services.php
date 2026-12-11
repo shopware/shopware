@@ -157,7 +157,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             param('elasticsearch.search.term_max_words'),
             service(ElasticsearchTokenizer::class),
-            param('shopware.product.search_keyword.indexing'),
         ]);
 
     $services->set(ElasticsearchIndexingUtils::class)

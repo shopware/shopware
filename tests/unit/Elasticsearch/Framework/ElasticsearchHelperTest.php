@@ -13,7 +13,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
-use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\SearchRanking;
@@ -35,47 +34,6 @@ use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
 #[CoversClass(ElasticsearchHelper::class)]
 class ElasticsearchHelperTest extends TestCase
 {
-    #[DataProvider('searchFallbackCases')]
-    public function testSearchExceptionPolicy(bool $keywords, bool $storefront, EntityDefinition $definition, ?string $term, bool $throws): void
-    {
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('critical')->with('Search failed');
-        $helper = new ElasticsearchHelper(
-            'prod',
-            true,
-            true,
-            'prefix',
-            false,
-            static::createStub(Client::class),
-            static::createStub(ElasticsearchRegistry::class),
-            static::createStub(CriteriaParser::class),
-            $logger,
-            static::createStub(SystemConfigService::class),
-            10,
-            new ElasticsearchTokenizer(),
-            $keywords,
-        );
-        $context = Context::createDefaultContext($storefront ? new SalesChannelApiSource('sales-channel') : null);
-        $error = new \RuntimeException('Search failed');
-        if ($throws) {
-            static::expectExceptionObject($error);
-        }
-
-        $helper->handleSearchException($error, $definition, $context, (new Criteria())->setTerm($term));
-    }
-
-    /**
-     * @return iterable<string, array{bool, bool, EntityDefinition, string|null, bool}>
-     */
-    public static function searchFallbackCases(): iterable
-    {
-        yield 'storefront product term without keywords' => [false, true, new ProductDefinition(), '0', true];
-        yield 'keyword indexing enabled' => [true, true, new ProductDefinition(), 'shoe', false];
-        yield 'product listing without a term' => [false, true, new ProductDefinition(), null, false];
-        yield 'another entity' => [false, true, new CategoryDefinition(), 'shoe', false];
-        yield 'system context' => [false, false, new ProductDefinition(), 'shoe', false];
-    }
-
     public function testLogAndThrowException(): void
     {
         $logger = $this->createMock(LoggerInterface::class);

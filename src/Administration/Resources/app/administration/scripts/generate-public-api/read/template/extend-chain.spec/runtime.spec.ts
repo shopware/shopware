@@ -8,7 +8,7 @@
 import type { TemplateBlock } from '../../../model/blocks';
 import { BOTH_STATES, createFlagContext, inBothStates } from '../../../model/flag-states';
 import type { FlagContext, FlagStates } from '../../../model/flag-states';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../../source/checkout';
+import { ADMINISTRATION_ROOT, currentSnapshotOptions } from '../../../source/checkout';
 import { readSourceTree } from '../../../source/source-tree';
 import { buildModel } from '../../build-model';
 import { componentCalls } from '../../component-registry';
@@ -20,7 +20,7 @@ import type { Component } from './runtime-blocks';
 
 const MAJOR = "feature.isActive('v6.8.0.0')";
 
-const FLAGS = createFlagContext(['v6.8.0.0']);
+const FLAGS = createFlagContext({ majorFlags: ['v6.8.0.0'] });
 
 function generatorBlocks(components: Component[], flags: FlagContext): Map<string, TemplateBlock[]> {
     const source = (name: string, template: string) => ({
@@ -312,9 +312,8 @@ describe('scripts/generate-public-api/read/template/extend-chain against the run
 
     describe('the Administration', () => {
         const tree = readSourceTree(ADMINISTRATION_ROOT);
-        const options = { majorFlags: currentMajorFlags() };
-        const model = buildModel(tree, options);
-        const flags = createFlagContext(options.majorFlags);
+        const model = buildModel(tree, currentSnapshotOptions());
+        const { flags } = model;
         const { registrations, overrides } = componentCalls(tree, flags);
         const runtime = runtimeBlocks(
             registrations.map(({ name, extends: parent, template }) => ({

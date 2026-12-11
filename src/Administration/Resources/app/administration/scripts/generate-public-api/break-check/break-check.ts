@@ -11,6 +11,7 @@ import { byCodePoint } from '../helpers/code-point-order';
 import type { FlagContext, FlagState } from '../model/flag-states';
 import type { Model } from '../model/model';
 import { buildModel } from '../read/build-model';
+import type { SnapshotOptions } from '../read/build-model';
 import type { SourceTree } from '../source/source-tree';
 import { announced, announcedBy, UNIT_REMOVAL } from './announcements';
 import { comparedUnits } from './compared-units';
@@ -204,8 +205,8 @@ export function classifyChanges(base: Model, head: Model): Finding[] {
  * @private
  *
  * The findings of the change from one source tree to another, with what a view says about each finding beyond
- * the summary. Both trees are read with the same major flags, so the two models only differ where the sources do.
+ * the summary. Both trees are read with the same flags, so the two models only differ where the sources do.
  */
-export function explainSourceTrees(base: SourceTree, head: SourceTree, majorFlags: readonly string[]): ExplainedFinding[] {
-    return explainChanges(buildModel(base, { majorFlags }), buildModel(head, { majorFlags }));
+export function explainSourceTrees(base: SourceTree, head: SourceTree, options: SnapshotOptions): ExplainedFinding[] {
+    return explainChanges(buildModel(base, options), buildModel(head, options));
 }

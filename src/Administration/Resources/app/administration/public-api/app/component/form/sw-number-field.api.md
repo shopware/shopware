@@ -5,7 +5,7 @@
 API report of component `sw-number-field` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-number-field  private  ts  [private]
+component sw-number-field  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-number-field/index.ts  [private]
   template src/app/component/form/sw-number-field/sw-number-field.html.twig  [private]

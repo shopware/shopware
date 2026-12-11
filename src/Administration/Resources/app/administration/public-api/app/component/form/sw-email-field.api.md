@@ -5,7 +5,7 @@
 API report of component `sw-email-field` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-email-field  private  ts  [private]
+component sw-email-field  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-email-field/index.ts  [private]
   template src/app/component/form/sw-email-field/sw-email-field.html.twig  [private]

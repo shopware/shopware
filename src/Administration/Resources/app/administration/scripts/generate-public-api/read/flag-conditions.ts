@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { BOTH_STATES, inBothStates, perState } from '../model/flag-states';
 import type { FlagContext, FlagState, FlagStates } from '../model/flag-states';
 
-/** `null` when the value depends on something else than the major flags. */
+/** `null` when the value depends on something else than the major and the released flags. */
 type Truth = boolean | null;
 
 type Truths = Record<FlagState, Truth>;
@@ -36,7 +36,7 @@ function combine(a: Truths, b: Truths, operator: (a: Truth, b: Truth) => Truth):
     return perState((state) => operator(a[state], b[state]));
 }
 
-function featureCheck(node: ts.CallExpression, flags: FlagContext): Truths {
+function checkedFlag(node: ts.CallExpression): string | null {
     const [flag] = node.arguments;
     const isFeatureCheck =
         ts.isPropertyAccessExpression(node.expression) &&
@@ -45,16 +45,26 @@ function featureCheck(node: ts.CallExpression, flags: FlagContext): Truths {
         node.arguments.length === 1 &&
         ts.isStringLiteralLike(flag);
 
-    if (!isFeatureCheck || !flags.isMajorFlag(flag.text)) {
+    return isFeatureCheck ? flag.text : null;
+}
+
+function featureCheck(node: ts.CallExpression, flags: FlagContext): Truths {
+    const flag = checkedFlag(node);
+
+    if (flag === null) {
         return UNKNOWN;
     }
 
-    return { current: false, major: true };
+    if (flags.isReleasedFlag(flag)) {
+        return BOTH_STATES;
+    }
+
+    return flags.isMajorFlag(flag) ? { current: false, major: true } : UNKNOWN;
 }
 
 /**
- * Evaluates the feature checks of a condition per flag state. Only `feature.isActive('<major flag>')` with `!`,
- * `&&` and `||` is decided, everything else may be true in both states.
+ * Evaluates the feature checks of a condition per flag state. Only `feature.isActive()` of a major or a released
+ * flag with `!`, `&&` and `||` is decided, everything else may be true in both states.
  */
 function conditionTruths(node: ts.Expression, flags: FlagContext): Truths {
     if (ts.isParenthesizedExpression(node)) {

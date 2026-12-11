@@ -8,8 +8,33 @@ import {
     loadFeatureConfig,
     majorFlagsOf,
     normalizeFeatureFlag,
+    releasedFlagsOf,
     versionOfFlag,
 } from './feature-flags';
+import type { FeatureConfig, FeatureFlag } from './feature-flags';
+
+function registry(flags: FeatureFlag[]): FeatureConfig {
+    return { shopware: { feature: { flags } } };
+}
+
+/** The version flags of `feature.yaml` before and after `v6.8.0.0` is switched on. */
+const BEFORE_THE_SWITCH = registry([
+    { name: 'v6.5.0.0', default: true },
+    { name: 'v6.6.0.0', default: true },
+    { name: 'v6.7.0.0', default: true },
+    { name: 'v6.8.0.0', default: false },
+    { name: 'EXAMPLE_REWORK', default: false, major: 'v6.8.0.0' },
+    { name: 'EXPERIMENT', default: false },
+]);
+
+const AFTER_THE_SWITCH = registry([
+    { name: 'v6.5.0.0', default: true },
+    { name: 'v6.6.0.0', default: true },
+    { name: 'v6.7.0.0', default: true },
+    { name: 'v6.8.0.0', default: true },
+    { name: 'EXAMPLE_REWORK', default: false, major: 'v6.8.0.0' },
+    { name: 'EXPERIMENT', default: false },
+]);
 
 describe('scripts/feature-flags', () => {
     it('reads the flags of feature.yaml', () => {
@@ -77,10 +102,76 @@ describe('scripts/feature-flags', () => {
             ]);
         });
 
-        it('fails when every version flag is on already', () => {
-            expect(() => majorFlagsOf({ shopware: { feature: { flags: [{ name: 'v6.7.0.0', default: true }] } } })).toThrow(
-                'feature.yaml has no version flag that is still off',
+        /** @characterization */
+        it('takes the version flag that is off before the switch', () => {
+            expect(majorFlagsOf(BEFORE_THE_SWITCH)).toEqual([
+                'v6.8.0.0',
+                'EXAMPLE_REWORK',
+            ]);
+        });
+
+        /**
+         * After the switch and before the flag of the next major exists, the version flag after the newest one is
+         * on in the major state only. No flag of `feature.yaml` names it, so both flag states are the same.
+         * @characterization
+         */
+        it('takes the version flag after the newest one once every version flag is on', () => {
+            expect(majorFlagsOf(AFTER_THE_SWITCH)).toEqual(['v6.9.0.0']);
+        });
+
+        /** @characterization */
+        it('counts the minor of the next major past nine', () => {
+            expect(majorFlagsOf(registry([{ name: 'v6.9.0.0', default: true }]))).toEqual(['v6.10.0.0']);
+        });
+
+        /** @characterization */
+        it('fails without any version flag', () => {
+            expect(() => majorFlagsOf(registry([{ name: 'EXPERIMENT', default: false }]))).toThrow(
+                'feature.yaml has no version flag',
             );
+        });
+    });
+
+    describe('releasedFlagsOf', () => {
+        /** @characterization */
+        it('takes the version flags that are on by default', () => {
+            expect(releasedFlagsOf(BEFORE_THE_SWITCH)).toEqual([
+                'v6.5.0.0',
+                'v6.6.0.0',
+                'v6.7.0.0',
+            ]);
+        });
+
+        /** @characterization */
+        /**
+         * The PHP side switches a flag on with the version flag it names as its `major`, whatever its own default.
+         * @characterization
+         */
+        it('takes the switched version flag and the flags of its major once it is on', () => {
+            expect(releasedFlagsOf(AFTER_THE_SWITCH)).toEqual([
+                'v6.5.0.0',
+                'v6.6.0.0',
+                'v6.7.0.0',
+                'v6.8.0.0',
+                'EXAMPLE_REWORK',
+            ]);
+        });
+
+        /** @characterization */
+        it('leaves out the version flags that are off, their flags and the flags of a feature', () => {
+            const twoMajorsAhead = registry([
+                { name: 'v6.7.0.0', default: true },
+                { name: 'v6.9.0.0', default: false },
+                { name: 'v6.8.0.0', default: false },
+                { name: 'EXAMPLE_REWORK', default: false, major: 'v6.8.0.0' },
+                { name: 'ACCESSIBILITY_TWEAKS', default: true },
+            ]);
+
+            expect(releasedFlagsOf(twoMajorsAhead)).toEqual(['v6.7.0.0']);
+            expect(majorFlagsOf(twoMajorsAhead)).toEqual([
+                'v6.8.0.0',
+                'EXAMPLE_REWORK',
+            ]);
         });
     });
 

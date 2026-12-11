@@ -84,7 +84,7 @@ function components(model: Model): UnitOfKind[] {
         heldBy: null,
         visibility: unit.visibility,
         states: unit.states,
-        markers: [],
+        markers: unit.markers,
         facts: factsOf(withInheritedMembers(unit, byName)),
     }));
 }

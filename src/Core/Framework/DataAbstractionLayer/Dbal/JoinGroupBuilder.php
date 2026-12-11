@@ -84,9 +84,7 @@ class JoinGroupBuilder
     /**
      * @param array<Filter> $filters
      *
-     * @return array<string, mixed> Returned array shape looks like this:
-     *                              array<string(random-uuid), array{self::NOT_RELEVANT?: list<Filter>, operator: MultiFilter::CONNECTION_*, negated: bool, string(association-name): list<Filter>}>
-     *                              `association-name` is different for each call, but such array shape could not be handled by PHPStan, see https://github.com/phpstan/phpstan/issues/8438
+     * @return array{self::NOT_RELEVANT?: list<Filter>, ...<string, array{operator: MultiFilter::CONNECTION_*, negated: bool, ...<string, list<SingleFieldFilter>>}>}
      */
     private function recursion(array $filters, EntityDefinition $definition, string $operator, bool $negated): array
     {

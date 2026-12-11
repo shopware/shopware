@@ -337,6 +337,7 @@ class McpToolResultRenderer
                 'code' => $result->error->code,
                 'pointer' => $result->error->pointer,
                 'recordIndex' => $result->error->recordIndex,
+                'details' => $result->error->details ?: null,
             ], static fn (mixed $value): bool => $value !== null));
         }
 

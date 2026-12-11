@@ -8,13 +8,13 @@
 
 const fs = require('fs');
 const path = require('path');
+const { cachedJsonReader } = require('./json-file');
 
 const ENTRY = /^main\.[jt]s$/;
 const SNIPPET_FOLDER = /^snippets?$/;
 
 const rootByFolder = new Map();
 const filesByRoot = new Map();
-const keysByFile = new Map();
 
 function isEntryFolder(directory) {
     try {
@@ -73,34 +73,7 @@ function keysOf(value, prefix = '') {
     return Object.entries(value).flatMap(([key, child]) => [`${prefix}${key}`, ...keysOf(child, `${prefix}${key}.`)]);
 }
 
-/** The keys of a file, read again once it changed. */
-function keysOfFile(file) {
-    let mtimeMs;
-
-    try {
-        mtimeMs = fs.statSync(file).mtimeMs;
-    } catch {
-        return new Set();
-    }
-
-    const known = keysByFile.get(file);
-
-    if (known?.mtimeMs === mtimeMs) {
-        return known.keys;
-    }
-
-    let keys;
-
-    try {
-        keys = new Set(keysOf(JSON.parse(fs.readFileSync(file, 'utf8'))));
-    } catch {
-        keys = new Set();
-    }
-
-    keysByFile.set(file, { mtimeMs, keys });
-
-    return keys;
-}
+const keysOfFile = cachedJsonReader((json) => new Set(keysOf(json)));
 
 /**
  * Whether the extension of the linted file defines the snippet key itself.
@@ -108,7 +81,7 @@ function keysOfFile(file) {
 function definesSnippetKey(filename, key) {
     const root = entryFolderOf(path.dirname(path.resolve(filename)));
 
-    return root !== null && snippetFilesBelow(root).some((file) => keysOfFile(file).has(key));
+    return root !== null && snippetFilesBelow(root).some((file) => keysOfFile(file)?.has(key));
 }
 
 module.exports = {

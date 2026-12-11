@@ -327,4 +327,55 @@ describe('BaseSliderPlugin tests', () => {
         expect(sliderElement.scrollLeft).toBe(0);
         expect(scrollEventSpy).toHaveBeenCalled();
     });
+
+    const createSliderWithClonedFocusables = (options = {}) => {
+        document.body.innerHTML = `
+            <div id="form-slider" class="base-slider js-slider-initialized" data-base-slider="true">
+                <div class="image-slider-item tns-slide-cloned">
+                    <a href="#">Link</a>
+                    <button type="button">Button</button>
+                    <input type="number" name="quantity">
+                    <select name="variant"><option>A</option></select>
+                    <textarea name="note"></textarea>
+                    <iframe title="Video"></iframe>
+                    <details><summary>Details</summary></details>
+                    <span class="tabbable" tabindex="0">Tabbable</span>
+                    <span class="untabbable" tabindex="-1">Untabbable</span>
+                    <div class="editable" contenteditable="true">Editable</div>
+                    <span class="custom-focusable">Custom</span>
+                </div>
+                <div class="image-slider-item">
+                    <input type="number" name="quantity">
+                </div>
+            </div>
+        `;
+
+        const sliderElement = document.querySelector('#form-slider');
+        const sliderInstance = new BaseSliderPlugin(sliderElement, options);
+        sliderInstance._initAccessibilityTweaks({
+            controlsContainer: null,
+            slideItems: sliderElement.querySelectorAll('.image-slider-item'),
+        }, sliderElement);
+
+        return sliderElement;
+    };
+
+    test('should remove focusable elements of cloned slides from the tab order', () => {
+        const sliderElement = createSliderWithClonedFocusables();
+        const clone = sliderElement.querySelector('.tns-slide-cloned');
+
+        ['a', 'button', 'input', 'select', 'textarea', 'iframe', 'summary', '.tabbable', '.untabbable', '.editable'].forEach((selector) => {
+            expect(clone.querySelector(selector).getAttribute('tabindex')).toBe('-1');
+        });
+        expect(clone.querySelector('.custom-focusable').hasAttribute('tabindex')).toBe(false);
+        expect(sliderElement.querySelector('.image-slider-item:not(.tns-slide-cloned) input').hasAttribute('tabindex')).toBe(false);
+    });
+
+    test('should remove elements matching the focusableElementsSelector option of cloned slides from the tab order', () => {
+        const sliderElement = createSliderWithClonedFocusables({ focusableElementsSelector: '.custom-focusable' });
+        const clone = sliderElement.querySelector('.tns-slide-cloned');
+
+        expect(clone.querySelector('.custom-focusable').getAttribute('tabindex')).toBe('-1');
+        expect(clone.querySelector('input').hasAttribute('tabindex')).toBe(false);
+    });
 });

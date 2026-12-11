@@ -157,6 +157,22 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
     });
 
+    it.each([
+        ['invoice', true],
+        ['storno', true],
+        ['delivery_note', true],
+        ['credit_note', true],
+        ['receipt', false],
+    ])('should offer the intra-community note and customer VAT ID switches for %s: %s', async (technicalName, isShown) => {
+        const wrapper = await createWrapper({ props: { documentConfigId: `documentConfigOfType-${technicalName}` } }, [
+            'document.editor',
+        ]);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-document-detail__field_additional_note_delivery').exists()).toBe(isShown);
+        expect(wrapper.find('.sw-settings-document-detail__field_customer_vat_id').exists()).toBe(isShown);
+    });
+
     it('should render the company settings layout with feature flag', async () => {
         const wrapper = await createWrapper(
             {

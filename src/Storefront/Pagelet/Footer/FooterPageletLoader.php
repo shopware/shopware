@@ -7,6 +7,7 @@ use Shopware\Core\Checkout\Payment\SalesChannel\AbstractPaymentMethodRoute;
 use Shopware\Core\Checkout\Shipping\SalesChannel\AbstractShippingMethodRoute;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Content\Category\CategoryCollection;
+use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Category\Service\NavigationLoaderInterface;
 use Shopware\Core\Content\Category\Tree\TreeItem;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -67,7 +68,7 @@ class FooterPageletLoader implements FooterPageletLoaderInterface
 
         $navigation = $this->navigationLoader->load($serviceId, $context, $serviceId, 1);
 
-        return new CategoryCollection(array_map(static fn (TreeItem $treeItem) => $treeItem->getCategory(), $navigation->getTree()));
+        return new CategoryCollection(array_map(static fn (TreeItem $treeItem): CategoryEntity => $treeItem->getCategory(), $navigation->getTree()));
     }
 
     private function loadPaymentMethods(Request $request, SalesChannelContext $salesChannelContext): PaymentMethodCollection

@@ -2,8 +2,7 @@
 
 namespace Shopware\Core\Checkout\DocumentV2\Provider;
 
-use Shopware\Core\Checkout\Customer\CustomerEntity;
-use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerVatIdentification;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
@@ -15,6 +14,7 @@ use Shopware\Core\Checkout\DocumentV2\Template\View\LineItemView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\MonetarySummationView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\PaymentMeansView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\TaxBreakdownView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\TradePartyView;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -23,8 +23,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -37,7 +35,7 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
     public function __construct(
         private DocumentConfigLoader $documentConfigLoader,
         private DocumentTypeRegistry $documentTypeRegistry,
-        private ValidatorInterface $validator,
+        private IntraCommunityTaxResolver $intraCommunityTaxResolver,
     ) {
     }
 
@@ -96,28 +94,26 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
             $context,
         );
 
-        $displayAdditionalNoteDelivery = (bool) ($bundle->legacyConfig['displayAdditionalNoteDelivery'] ?? false);
-
-        $isIntraCommunityDelivery = $this->isIntraCommunityDelivery(
-            $displayAdditionalNoteDelivery,
-            $order,
-        );
+        $notes = $this->intraCommunityTaxResolver->getDocumentNotes($order, $bundle->legacyConfig);
 
         $allowNegative = $this->documentTypeRegistry
             ->getDocumentType($generationRequest->documentType)
             ->allowsNegativeLineItems();
 
-        $lineItems = LineItemView::listFromOrder($order, $allowNegative);
-        $allowanceCharges = AllowanceChargeView::listFromOrder($order, $lineItems);
+        $taxExemption = TaxExemptionView::fromOrder($order, $this->intraCommunityTaxResolver, $bundle->company->vatId);
+
+        $lineItems = LineItemView::listFromOrder($order, $allowNegative, $taxExemption);
+        $allowanceCharges = AllowanceChargeView::listFromOrder($order, $lineItems, $taxExemption);
+        $taxBreakdown = TaxBreakdownView::listFromOrder($order, $taxExemption);
 
         return new InvoiceRenderData(
             typeCode: TypeCode::INVOICE,
             buyerReference: $order->getOrderNumber() ?? '',
-            buyer: TradePartyView::buyerFromOrder($order),
+            buyer: TradePartyView::buyerFromOrder($order, $taxExemption?->buyerVatId),
             deliveryDate: $this->resolveDeliveryDate($order),
             lineItems: $lineItems,
             allowanceCharges: $allowanceCharges,
-            taxBreakdown: TaxBreakdownView::listFromOrder($order),
+            taxBreakdown: $taxBreakdown,
             monetarySummation: MonetarySummationView::fromOrder(
                 $order,
                 $lineItems,
@@ -132,7 +128,9 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
                 $generationRequest->documentDate,
                 $bundle->legacyConfig
             ),
-            intraCommunityDelivery: $isIntraCommunityDelivery,
+            intraCommunityDelivery: $notes['intraCommunityDelivery'],
+            taxExemption: $taxExemption,
+            reverseCharge: $notes['reverseCharge'],
             custom: ['invoiceNumber' => $documentNumber],
         );
     }
@@ -174,56 +172,5 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
         }
 
         return null;
-    }
-
-    private function isIntraCommunityDelivery(bool $displayAdditionalNoteDelivery, OrderEntity $order): bool
-    {
-        if ($displayAdditionalNoteDelivery === false) {
-            return false;
-        }
-
-        $customerType = $order->getOrderCustomer()?->getCustomer()?->getAccountType();
-
-        if ($customerType !== CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
-            return false;
-        }
-
-        $orderDelivery = Feature::isActive('v6.8.0.0')
-            ? $order->getPrimaryOrderDelivery()
-            : $order->getDeliveries()?->first();
-
-        if ($orderDelivery === null) {
-            return false;
-        }
-
-        $country = $orderDelivery->getShippingOrderAddress()?->getCountry();
-
-        if ($country === null) {
-            return false;
-        }
-
-        if (!$country->getCompanyTax()->getEnabled() || !$country->getIsEu()) {
-            return false;
-        }
-
-        if ($country->getCheckVatIdPattern() === false) {
-            return true;
-        }
-
-        $vatIds = $order->getOrderCustomer()?->getVatIds();
-
-        if (!\is_array($vatIds)) {
-            return false;
-        }
-
-        return $this->validator->validate(
-            $vatIds,
-            [
-                new NotBlank(),
-                new CustomerVatIdentification(
-                    countryId: $country->getId(),
-                ),
-            ],
-        )->count() === 0;
     }
 }

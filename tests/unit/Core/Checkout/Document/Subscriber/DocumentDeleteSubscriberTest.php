@@ -82,7 +82,7 @@ class DocumentDeleteSubscriberTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentDeletedEvent::class))
-            ->willReturnCallback(static function (DocumentDeletedEvent $event) use ($documentId, $orderId, $orderVersionId, $documentNumber) {
+            ->willReturnCallback(static function (DocumentDeletedEvent $event) use ($documentId, $orderId, $orderVersionId, $documentNumber): DocumentDeletedEvent {
                 static::assertSame($documentId, $event->documentId);
                 static::assertSame($orderId, $event->orderId);
                 static::assertSame($orderVersionId, $event->orderVersionId);
@@ -172,7 +172,7 @@ class DocumentDeleteSubscriberTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentDeletedEvent::class))
-            ->willReturnCallback(static function (DocumentDeletedEvent $event) use ($documentId, $orderId, $orderVersionId, $documentNumber) {
+            ->willReturnCallback(static function (DocumentDeletedEvent $event) use ($documentId, $orderId, $orderVersionId, $documentNumber): DocumentDeletedEvent {
                 static::assertSame($documentId, $event->documentId);
                 static::assertSame($orderId, $event->orderId);
                 static::assertSame($orderVersionId, $event->orderVersionId);

@@ -65,6 +65,15 @@ export const documentBaseConfigRepositoryMock = {
             });
         }
 
+        if (id.startsWith('documentConfigOfType-')) {
+            return Promise.resolve({
+                id: id,
+                documentTypeId: 'documentTypeId1',
+                salesChannels: salesChannels,
+                documentType: { id: 'documentTypeId1', technicalName: id.replace('documentConfigOfType-', '') },
+            });
+        }
+
         if (id === 'documentConfigWithFormats') {
             return Promise.resolve({
                 id: id,

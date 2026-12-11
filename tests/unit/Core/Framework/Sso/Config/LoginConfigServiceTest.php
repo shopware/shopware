@@ -444,7 +444,7 @@ class LoginConfigServiceTest extends TestCase
         $routes->add('oauth.sso.auth', new Route('/api/oauth/sso/auth'));
         $routes->add('api.oauth.sso.code', new Route('/api/oauth/sso/code'));
 
-        return new Router(new ClosureLoader(), static fn () => $routes, [], $context);
+        return new Router(new ClosureLoader(), static fn (): RouteCollection => $routes, [], $context);
     }
 
     /**

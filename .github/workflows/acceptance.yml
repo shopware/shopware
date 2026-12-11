@@ -297,9 +297,11 @@ jobs:
           repository: shopware/production
           path: old-shopware
 
-      - name: Configure project root
+      # The new checkout above is built in dev; the shop that is updated runs in prod, like the shops that get updated in the field.
+      - name: Configure project root and environment
         run: |
           echo "PROJECT_ROOT=${{ github.workspace }}/old-shopware" >> "$GITHUB_ENV"
+          echo "APP_ENV=prod" >> "$GITHUB_ENV"
 
       - name: Require shopware
         working-directory: old-shopware
@@ -315,6 +317,15 @@ jobs:
         run: |
           sed -i -e "s/shopware.store.frw: '1'/shopware.store.frw: '0'"/ config/services.yaml
           bin/console system:install --basic-setup --skip-first-run-wizard --drop-database --create-database
+
+      # APP_ENV of the job decides the environment, and nothing fails when it is dev again
+      - name: Assert the shop runs in prod
+        working-directory: old-shopware
+        run: |
+          set -euo pipefail
+          bin/console about | tee "${RUNNER_TEMP}/about.log"
+          grep -E 'Environment +prod' "${RUNNER_TEMP}/about.log"
+          grep -E 'Debug +false' "${RUNNER_TEMP}/about.log"
 
       - name: Download latest WebInstaller
         run: |

@@ -67,7 +67,6 @@ class ConsentService implements ResetInterface
                 status: ConsentStatus::UNSET,
                 actor: null,
                 updatedAt: null,
-                acceptedRevision: null,
                 latestRevision: $consent->getLatestRevision(),
             );
         }, $this->consentDefinitionRegistry->all());
@@ -90,7 +89,6 @@ class ConsentService implements ResetInterface
             status: ConsentStatus::UNSET,
             actor: null,
             updatedAt: null,
-            acceptedRevision: null,
             latestRevision: $consent->getLatestRevision(),
         );
     }

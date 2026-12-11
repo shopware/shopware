@@ -100,8 +100,6 @@ class PresignedUploadFinalizePayloadTest extends TestCase
             extension: 'jpg',
             mimeType: 'image/jpeg',
             path: 'media/path.jpg',
-            width: null,
-            height: null,
         );
 
         $violations = $this->validator->validate($payload);

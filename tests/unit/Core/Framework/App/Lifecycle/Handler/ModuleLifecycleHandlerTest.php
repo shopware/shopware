@@ -46,7 +46,7 @@ class ModuleLifecycleHandlerTest extends TestCase
         $appRepository = new StaticEntityRepository([]);
 
         $persister = new ModuleLifecycleHandler($appRepository);
-        $persister->install($this->buildContext(hasSecret: true, admin: null));
+        $persister->install($this->buildContext(hasSecret: true));
 
         static::assertCount(1, $appRepository->updates);
         static::assertSame([[

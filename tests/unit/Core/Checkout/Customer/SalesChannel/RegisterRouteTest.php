@@ -221,7 +221,7 @@ class RegisterRouteTest extends TestCase
                 $definition = new DataValidationDefinition('address.create');
 
                 $definition->add('company', CompanyAccountNameFields::companyNotBlank());
-                $definition->set('zipcode', new CustomerZipCode(countryId: null));
+                $definition->set('zipcode', new CustomerZipCode());
                 $definition->add('zipcode', new Length(max: CustomerAddressDefinition::MAX_LENGTH_ZIPCODE));
 
                 static::assertNull($event->getData()->get('shippingAddress'));

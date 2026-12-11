@@ -63,7 +63,7 @@ class ProductExportFileHandlerTest extends TestCase
     {
         $fileHandler = $this->createFileHandler(fileExists: true);
 
-        $export = $this->createExport(generateByCronjob: true, generatedAt: null, interval: 3600);
+        $export = $this->createExport(generateByCronjob: true, interval: 3600);
 
         static::assertTrue(
             $fileHandler->isValidFile('/export/feed.csv', new ExportBehavior(), $export)

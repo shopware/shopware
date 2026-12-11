@@ -253,7 +253,6 @@ class DocumentConfigLoaderTest extends TestCase
             global: true,
             pageSize: 'A4',
             companyName: 'Global GmbH',
-            filenameInfixes: null,
         );
 
         $matchingRow = $this->createBaseConfig(

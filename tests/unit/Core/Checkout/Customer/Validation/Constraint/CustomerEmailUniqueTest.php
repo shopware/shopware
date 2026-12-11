@@ -79,7 +79,7 @@ class CustomerEmailUniqueTest extends TestCase
             ['context']
         ));
 
-        new CustomerEmailUnique(salesChannelContext: null);
+        new CustomerEmailUnique();
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]

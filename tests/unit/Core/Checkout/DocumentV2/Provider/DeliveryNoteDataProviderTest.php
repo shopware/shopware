@@ -172,7 +172,6 @@ class DeliveryNoteDataProviderTest extends TestCase
             $order->getId(),
             DocumentType::DELIVERY_NOTE,
             [DocumentFormat::PDF],
-            documentNumber: null,
             documentDate: self::DOCUMENT_DATE,
             deliveryDate: self::DELIVERY_DATE,
         );
@@ -195,7 +194,6 @@ class DeliveryNoteDataProviderTest extends TestCase
             [DocumentFormat::PDF],
             '12345',
             documentDate: self::DOCUMENT_DATE,
-            deliveryDate: null,
         );
 
         $this->expectExceptionObject(

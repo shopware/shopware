@@ -583,6 +583,18 @@ Extensions have to be adjusted:
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
+### Product variants: toolbar, filter menu and variant links
+
+The variants table of the product detail page (`sw-product-variants-overview`) and the variant modal of the product list (`sw-product-variant-modal`) place the filter button next to the search field.
+Both wrap the search field and the filter button in a new Twig block: `sw_product_variants_overview_option_list_toolbar_search` and `sw_product_variant_modal_toolbar_search`.
+The filter menus apply a checked option right away, close on a click outside of them and show the number of applied filters on the filter button.
+Their apply button was removed.
+The blocks `sw_product_variants_overview_option_list_toolbar_container_button_update_list` and `sw_product_variant_modal_option_list_toolbar_container_button_update_list` stay as empty blocks.
+
+The variant names in `sw-product-variants-overview` and its bulk edit modal no longer have a link icon in front of them and are underlined on hover.
+`.sw-product-variants-overview__variation-link-icon` was removed.
+
+If your extension overrides the toolbar blocks of these components or styles their filter menus or variant links, check your customization.
 ### Admin OpenSearch insertion-order sorting in 6.8
 
 With the `v6.8.0.0` and `ENABLE_OPENSEARCH_FOR_ADMIN_API` flags enabled, the product, customer and order Admin OpenSearch indexes include `autoIncrement` for insertion-order sorting.

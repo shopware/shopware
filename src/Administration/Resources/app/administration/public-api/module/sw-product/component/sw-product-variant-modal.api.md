@@ -24,6 +24,7 @@ emits
   modal-close(...args: any[])
 
 data
+  appliedFilterCount: any
   currency: any
   filterOptions: any
   filterWindowOpen: any
@@ -65,6 +66,7 @@ methods
   buildVariantOptions(variant: any, seperator?: any = ', ', ommitParenthesis?: any = false, ommitOptionGroupName?: any = false): any
   canVariantsBeDeleted(): Promise<any>
   closeDeleteModal(): any
+  closeFilterMenuOnOutsideClick(event: any): any
   createdComponent(): Promise<any>
   deleteVariants(): any
   fetchProductConfiguration(): Promise<any>
@@ -145,14 +147,15 @@ blocks
           sw_product_variant_modal_bulk_edit_modal_column_stock  [scope: selection]
       sw_product_variant_modal_toolbar
         sw_product_variant_modal_toolbar_container
-          sw_product_variant_modal_body_label_search
-          sw_product_variant_modal_option_list_toolbar_container_filter_list
-            sw_product_variant_modal_option_list_toolbar_container_filter_context_menu
-              sw_product_variant_modal_option_list_toolbar_container_filter_buttons
-                sw_product_variant_modal_option_list_toolbar_container_button_filter_reset
-                sw_product_variant_modal_option_list_toolbar_container_button_update_list
-              sw_product_variant_modal_option_list_toolbar_container_filter_tree
-            sw_product_variant_modal_option_list_toolbar_container_filter_list_button
+          sw_product_variant_modal_toolbar_search
+            sw_product_variant_modal_body_label_search
+            sw_product_variant_modal_option_list_toolbar_container_filter_list
+              sw_product_variant_modal_option_list_toolbar_container_filter_context_menu
+                sw_product_variant_modal_option_list_toolbar_container_filter_buttons
+                  sw_product_variant_modal_option_list_toolbar_container_button_filter_reset
+                  sw_product_variant_modal_option_list_toolbar_container_button_update_list
+                sw_product_variant_modal_option_list_toolbar_container_filter_tree
+              sw_product_variant_modal_option_list_toolbar_container_filter_list_button
     sw_product_variant_modal_footer  [after v-if]
       sw_product_variant_modal_footer_close_button
       sw_product_variant_modal_footer_visit_main_product
@@ -167,6 +170,7 @@ crossings
   v-if  sw_product_variant_modal_body_grid_column_stock_inline_edit -> sw_product_variant_modal_body_grid_column_stock_content
 
 refs
+  filterList  -> div  block=sw_product_variant_modal_option_list_toolbar_container_filter_list
   pagination  -> sw-pagination  block=sw_product_variant_modal_body_grid_pagination
   variantGrid  -> sw-data-grid  block=sw_product_variant_modal_body_grid
 ```

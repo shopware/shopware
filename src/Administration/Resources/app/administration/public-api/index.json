@@ -11283,7 +11283,8 @@
                 "sw_product_variant_modal_option_list_toolbar_container_filter_list_button",
                 "sw_product_variant_modal_option_list_toolbar_container_filter_tree",
                 "sw_product_variant_modal_toolbar",
-                "sw_product_variant_modal_toolbar_container"
+                "sw_product_variant_modal_toolbar_container",
+                "sw_product_variant_modal_toolbar_search"
             ]
         },
         "sw-product-variants-configurator-prices": {
@@ -11489,6 +11490,7 @@
                 "sw_product_variants_overview_option_list_toolbar_container_filter_list_button",
                 "sw_product_variants_overview_option_list_toolbar_container_filter_tree",
                 "sw_product_variants_overview_option_list_toolbar_container_search_field",
+                "sw_product_variants_overview_option_list_toolbar_search",
                 "sw_product_variants_overview_pagination"
             ]
         },

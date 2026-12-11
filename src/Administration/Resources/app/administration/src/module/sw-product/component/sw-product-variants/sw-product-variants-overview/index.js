@@ -64,6 +64,7 @@ export default {
             filterOptions: [],
             activeFilter: [],
             includeOptions: [],
+            appliedFilterCount: 0,
             filterWindowOpen: false,
             showBulkEditModal: false,
             toBeDeletedVariantIds: [],
@@ -246,6 +247,14 @@ export default {
         this.createdComponent();
     },
 
+    mounted() {
+        document.addEventListener('click', this.closeFilterMenuOnOutsideClick);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('click', this.closeFilterMenuOnOutsideClick);
+    },
+
     methods: {
         async createdComponent() {
             this.productDownloadFolderId = await this.mediaService.getDefaultFolderId('product_download');
@@ -339,6 +348,7 @@ export default {
                 this.buildSearchQuery(searchCriteria);
 
                 // User selected filters
+                this.appliedFilterCount = this.includeOptions.length;
                 if (this.getFilterCriteria()) {
                     this.getFilterCriteria().forEach((criteria) => {
                         searchCriteria.addFilter(criteria);
@@ -464,6 +474,16 @@ export default {
                 // Add to include option list
                 this.includeOptions = this.includeOptions.filter((includeOption) => includeOption.id !== option.id);
             }
+
+            this.getList();
+        },
+
+        closeFilterMenuOnOutsideClick(event) {
+            if (!this.filterWindowOpen || event.composedPath().includes(this.$refs.filterList)) {
+                return;
+            }
+
+            this.filterWindowOpen = false;
         },
 
         getFilterCriteria() {

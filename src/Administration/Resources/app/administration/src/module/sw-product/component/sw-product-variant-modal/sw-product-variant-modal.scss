@@ -113,6 +113,32 @@ $tree-base-size: calc(var(--scale-size-224) + var(--scale-size-56));
         background-color: var(--color-elevation-surface-sunken);
         border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
         padding: var(--scale-size-26);
+
+        .sw-product-variant-modal__toolbar-search {
+            display: flex;
+            align-items: center;
+            gap: var(--scale-size-10);
+
+            .sw-simple-search-field {
+                flex: 1;
+                max-width: 360px;
+            }
+        }
+
+        .sw-product-variant-modal__filter-badge {
+            position: absolute;
+            top: calc(var(--scale-size-6) * -1);
+            right: calc(var(--scale-size-6) * -1);
+            min-width: var(--scale-size-16);
+            height: var(--scale-size-16);
+            padding: 0 var(--scale-size-4);
+            border-radius: var(--border-radius-round);
+            background: var(--color-interaction-primary-default);
+            color: var(--color-text-primary-inverse);
+            font-size: 11px;
+            line-height: var(--scale-size-16);
+            text-align: center;
+        }
     }
 
     .sw-product-variant-modal__filter-list-button {
@@ -121,23 +147,18 @@ $tree-base-size: calc(var(--scale-size-224) + var(--scale-size-56));
         .sw-context-menu {
             position: absolute;
             top: calc(100% + var(--scale-size-10));
-            right: 0;
             z-index: 10;
 
-            .sw-context-menu__content::before {
-                left: auto;
-                right: var(--scale-size-48);
-            }
-
             .sw-tree {
-                max-height: calc(#{$tree-base-size} + var(--scale-size-40) * 4 + var(--scale-size-10));
                 width: calc(var(--scale-size-224) + var(--scale-size-56));
-                overflow: auto;
             }
 
             .sw-tree__content {
-                max-height: none;
-                overflow: hidden;
+                margin: var(--scale-size-2);
+                width: auto;
+                min-height: 0;
+                max-height: calc(#{$tree-base-size} + var(--scale-size-40) * 4 + var(--scale-size-10));
+                overflow: auto;
             }
 
             .sw-tree-actions__headline {

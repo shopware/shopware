@@ -6,102 +6,124 @@
     <div class="sw-configuration-option-list__toolbar">
         {% block sw_product_variants_overview_option_list_toolbar_container %}
         <sw-container
-            columns="1fr minmax(min-content, max-content) minmax(min-content, calc(var(--scale-size-160) + var(--scale-size-20))) minmax(min-content, calc(var(--scale-size-160) + var(--scale-size-20)))"
+            columns="1fr max-content max-content"
             gap="0 var(--scale-size-10)"
         >
 
-            {% block sw_product_variants_overview_option_list_toolbar_container_search_field %}
-            <sw-simple-search-field
-                v-model:value="term"
-                variant="form"
-                size="small"
-                @search-term-change="onSearch"
-            />
-            {% endblock %}
-
-            {% block sw_product_variants_overview_option_list_toolbar_container_filter_list %}
-            <div class="sw-product-variants-overview__filter-list-button">
-
-                {% block sw_product_variants_overview_option_list_toolbar_container_filter_list_button %}
-                <mt-button
-                    variant="secondary"
-                    @click="filterWindowOpen = !filterWindowOpen"
-                >
-                    {{ $t('sw-product.variations.generatedFilterList') }}
-                    <mt-icon
-                        name="regular-filter"
-                        size="var(--scale-size-12)"
-                    />
-                </mt-button>
+            {% block sw_product_variants_overview_option_list_toolbar_search %}
+            <div class="sw-product-variants-overview__toolbar-search">
+                {% block sw_product_variants_overview_option_list_toolbar_container_search_field %}
+                <sw-simple-search-field
+                    v-model:value="term"
+                    variant="form"
+                    size="small"
+                    @search-term-change="onSearch"
+                />
                 {% endblock %}
 
-                {% block sw_product_variants_overview_option_list_toolbar_container_filter_context_menu %}
-                <sw-context-menu v-show="filterWindowOpen">
-                    <sw-container
-                        columns="1fr"
-                        gap="var(--scale-size-6)"
+                {% block sw_product_variants_overview_option_list_toolbar_container_filter_list %}
+                <div
+                    ref="filterList"
+                    class="sw-product-variants-overview__filter-list-button"
+                >
+
+                    {% block sw_product_variants_overview_option_list_toolbar_container_filter_list_button %}
+                    <mt-button
+                        class="sw-product-variants-overview__filter-button"
+                        variant="secondary"
+                        @click="filterWindowOpen = !filterWindowOpen"
                     >
+                        <template #iconFront>
+                            <mt-icon
+                                name="regular-filter"
+                                size="var(--scale-size-12)"
+                            />
+                        </template>
+                        {{ $t('sw-product.variations.generatedFilterList') }}
 
-                        {% block sw_product_variants_overview_option_list_toolbar_container_filter_tree %}
-                        <sw-tree
-                            v-show="filterOptions.length"
-                            :sortable="false"
-                            :items="filterOptions"
-                            :searchable="false"
-                            :disable-context-menu="true"
-                            bind-items-to-folder
+                        <span
+                            v-if="appliedFilterCount > 0"
+                            class="sw-product-variants-overview__filter-badge"
                         >
-                            <template
-                                #items="{ treeItems, sortable, draggedItem, disableContextMenu, onChangeRoute, checkItem }"
-                            >
-                                <sw-tree-item
-                                    v-for="(item, index) in treeItems"
-                                    :key="item.id"
-                                    :sortable="false"
-                                    :item="item"
-                                    :disable-context-menu="true"
-                                    @check-item="filterOptionChecked"
-                                />
-                            </template>
-                        </sw-tree>
-                        {% endblock %}
+                            {{ appliedFilterCount }}
+                        </span>
+                    </mt-button>
+                    {% endblock %}
 
-                        {% block sw_product_variants_overview_option_list_toolbar_container_filter_buttons %}
-                        <div class="sw-product-variants-overview__filter-buttons">
-                            {% block sw_product_variants_overview_option_list_toolbar_container_button_filter_reset %}
-                            <mt-button
-                                variant="secondary"
-                                @click="resetFilterOptions()"
+                    {% block sw_product_variants_overview_option_list_toolbar_container_filter_context_menu %}
+                    <sw-context-menu v-show="filterWindowOpen">
+                        <sw-container
+                            columns="1fr"
+                            gap="var(--scale-size-6)"
+                        >
+
+                            {% block sw_product_variants_overview_option_list_toolbar_container_filter_tree %}
+                            <sw-tree
+                                v-show="filterOptions.length"
+                                :sortable="false"
+                                :items="filterOptions"
+                                :searchable="false"
+                                :disable-context-menu="true"
+                                bind-items-to-folder
                             >
-                                {{ $t('sw-product.variations.overview.filterReset') }}
-                            </mt-button>
+                                <template
+                                    #items="{ treeItems, sortable, draggedItem, disableContextMenu, onChangeRoute, checkItem }"
+                                >
+                                    <sw-tree-item
+                                        v-for="(item, index) in treeItems"
+                                        :key="item.id"
+                                        :sortable="false"
+                                        :item="item"
+                                        :disable-context-menu="true"
+                                        @check-item="filterOptionChecked"
+                                    />
+                                </template>
+                            </sw-tree>
                             {% endblock %}
 
-                            {% block sw_product_variants_overview_option_list_toolbar_container_button_update_list %}
-                            <mt-button
-                                variant="primary"
-                                @click="getList()"
-                            >
-                                {{ $t('sw-product.variations.overview.filter') }}
-                            </mt-button>
-                            {% endblock %}
-                        </div>
-                        {% endblock %}
+                            {% block sw_product_variants_overview_option_list_toolbar_container_filter_buttons %}
+                            <div class="sw-product-variants-overview__filter-buttons">
+                                {% block sw_product_variants_overview_option_list_toolbar_container_button_filter_reset %}
+                                <mt-button
+                                    variant="secondary"
+                                    @click="resetFilterOptions()"
+                                >
+                                    {{ $t('sw-product.variations.overview.filterReset') }}
+                                </mt-button>
+                                {% endblock %}
 
-                    </sw-container>
-                </sw-context-menu>
+                                {% block sw_product_variants_overview_option_list_toolbar_container_button_update_list %}
+                                {% endblock %}
+                            </div>
+                            {% endblock %}
+
+                        </sw-container>
+                    </sw-context-menu>
+                    {% endblock %}
+                </div>
                 {% endblock %}
             </div>
             {% endblock %}
 
             {% block sw_product_variants_overview_option_list_toolbar_buttons %}
+            <mt-tooltip
+                v-if="!acl.can('product.creator')"
+                :content="$t('sw-privileges.tooltip.warning')"
+            >
+                <template #default="tooltip">
+                    <mt-button
+                        v-bind="tooltip"
+                        class="sw-product-variants__generate-action"
+                        disabled
+                        variant="primary"
+                    >
+                        {{ $t('sw-product.variations.overview.generateVariants') }}
+                    </mt-button>
+                </template>
+            </mt-tooltip>
+
             <mt-button
-                v-tooltip="{
-                    message: $t('sw-privileges.tooltip.warning'),
-                    disabled: acl.can('product.creator'),
-                    showOnDisabledElements: true
-                }"
-                :disabled="!acl.can('product.creator')"
+                v-else
                 class="sw-product-variants__generate-action"
                 variant="primary"
                 @click="$emit('generator-open')"
@@ -154,9 +176,6 @@
                     class="sw-product-variants-overview__variation-link"
                     @click="onOptionEdit(item)"
                 >
-
-                    <mt-icon name="regular-link-xs" />
-
                     <span
                         v-for="(singleVariation, index) in item.options"
                         :key="index"
@@ -463,10 +482,6 @@
                             :to="{ name: 'sw.product.detail.base', params: { id: item.id } }"
                             @click="onOptionEdit(item)"
                         >
-                            <mt-icon
-                                class="sw-product-variants-overview__variation-link-icon"
-                                name="regular-link-xs"
-                            />
                             <span
                                 v-for="(singleVariation, index) in item.options"
                                 :key="index"

@@ -84,6 +84,7 @@ class EntitySearcher implements EntitySearcherInterface
         }
 
         $scored = $query->hasState(Criteria::SCORE_FIELD);
+        $hasGroupBy = $criteria->getGroupFields() !== [] || $query->hasState(EntityDefinitionQueryHelper::HAS_TO_MANY_JOIN);
         $isSortingRanked = !$scored
             && $criteria->getGroupFields() !== []
             && $criteria->hasState(Criteria::STATE_SORTING_RANKED_GROUPING);
@@ -94,15 +95,21 @@ class EntitySearcher implements EntitySearcherInterface
             $this->queryHelper->addGroupBy($definition, $criteria, $context, $query, $table);
         }
 
+        $groupColumns = [];
         if ($isSortingRanked) {
-            $this->addGroupSelects($query, $definition, $criteria, $context, $table);
+            $groupColumns = $this->addGroupSelects($query, $definition, $criteria, $context, $table);
         }
 
         $countQuery = $query;
-        if ($scored
+        if (($scored || $hasGroupBy)
             && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_EXACT
             && $criteria->getLimit() !== null) {
-            $query = $this->buildWindowTotalQuery($query, $fields);
+            $columns = array_keys($fields);
+            if ($scored) {
+                $columns[] = Criteria::SCORE_FIELD;
+            }
+
+            $query = $this->buildWindowTotalQuery($query, [...$columns, ...$groupColumns]);
         }
 
         // add pagination
@@ -123,7 +130,7 @@ class EntitySearcher implements EntitySearcherInterface
         // execute and fetch ids
         $rows = $query->executeQuery()->fetchAllAssociative();
 
-        $total = $this->getTotalCount($criteria, $countQuery, $rows);
+        $total = $this->getTotalCount($criteria, $countQuery, $rows, $hasGroupBy);
 
         if ($criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_NEXT_PAGES) {
             $rows = \array_slice($rows, 0, $criteria->getLimit());
@@ -223,7 +230,7 @@ class EntitySearcher implements EntitySearcherInterface
             $ranking = 'inner_q.' . EntityDefinitionQueryHelper::escape($column) . ' ' . $direction;
         }
 
-        $outer = $this->createOuterQuery($query, $fields, 'ranked');
+        $outer = $this->createOuterQuery($query, [...array_keys($fields), Criteria::SCORE_FIELD], 'ranked');
 
         $innerSql = $query->getSQL();
 
@@ -241,23 +248,27 @@ class EntitySearcher implements EntitySearcherInterface
     }
 
     /**
-     * @param array<string, Field> $fields keyed by storage name
+     * @param list<string> $columns
      */
-    private function buildWindowTotalQuery(QueryBuilder $query, array $fields): QueryBuilder
+    private function buildWindowTotalQuery(QueryBuilder $query, array $columns): QueryBuilder
     {
-        $outer = $this->createOuterQuery($query, $fields, 'counted');
+        $outer = $this->createOuterQuery($query, [...$columns, self::WINDOW_TOTAL], 'counted');
+        $query->orderBy('NULL');
 
-        $outer->addSelect('COUNT(*) OVER() AS ' . EntityDefinitionQueryHelper::escape(self::WINDOW_TOTAL))
-            ->from('(' . $query->getSQL() . ')', 'counted')
+        $outer->from(\sprintf(
+            '(SELECT matched.*, COUNT(*) OVER() AS %s FROM (%s) matched)',
+            EntityDefinitionQueryHelper::escape(self::WINDOW_TOTAL),
+            $query->getSQL()
+        ), 'counted')
             ->setParameters($query->getParameters(), $query->getParameterTypes());
 
         return $outer;
     }
 
     /**
-     * @param array<string, Field> $fields keyed by storage name
+     * @param list<string> $columns
      */
-    private function createOuterQuery(QueryBuilder $query, array $fields, string $alias): QueryBuilder
+    private function createOuterQuery(QueryBuilder $query, array $columns, string $alias): QueryBuilder
     {
         $outer = new QueryBuilder($this->connection);
 
@@ -274,19 +285,27 @@ class EntitySearcher implements EntitySearcherInterface
 
         $query->resetOrderBy();
 
-        foreach ([...array_keys($fields), Criteria::SCORE_FIELD] as $column) {
+        foreach ($columns as $column) {
             $outer->addSelect($alias . '.' . EntityDefinitionQueryHelper::escape($column));
         }
 
         return $outer;
     }
 
-    private function addGroupSelects(QueryBuilder $query, EntityDefinition $definition, Criteria $criteria, Context $context, string $table): void
+    /**
+     * @return list<string>
+     */
+    private function addGroupSelects(QueryBuilder $query, EntityDefinition $definition, Criteria $criteria, Context $context, string $table): array
     {
+        $columns = [];
         foreach (array_values($criteria->getGroupFields()) as $i => $grouping) {
             $accessor = $this->queryHelper->getFieldAccessor($grouping->getField(), $definition, $table, $context);
-            $query->addSelect($accessor . ' as `_group_' . $i . '`');
+            $column = '_group_' . $i;
+            $query->addSelect($accessor . ' as `' . $column . '`');
+            $columns[] = $column;
         }
+
+        return $columns;
     }
 
     /**
@@ -371,7 +390,7 @@ class EntitySearcher implements EntitySearcherInterface
     /**
      * @param list<array<string, mixed>> $data
      */
-    private function getTotalCount(Criteria $criteria, QueryBuilder $query, array $data): int
+    private function getTotalCount(Criteria $criteria, QueryBuilder $query, array $data, bool $grouped): int
     {
         if ($criteria->getTotalCountMode() !== Criteria::TOTAL_COUNT_MODE_EXACT
             && ($criteria->getTotalCountMode() !== Criteria::TOTAL_COUNT_MODE_NEXT_PAGES || $criteria->getLimit() !== null)) {
@@ -391,7 +410,11 @@ class EntitySearcher implements EntitySearcherInterface
             return $offset + \count($data);
         }
 
-        $query->resetOrderBy();
+        if ($grouped) {
+            $query->orderBy('NULL');
+        } else {
+            $query->resetOrderBy();
+        }
         $query->setMaxResults(null);
         $query->setFirstResult(0);
 

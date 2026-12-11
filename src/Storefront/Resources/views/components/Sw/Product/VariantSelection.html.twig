@@ -7,11 +7,13 @@
     configuratorSettings = null,
 %}
 
-{% set variantSelectionCVA = cva({ base: 'sw-product-variant-selection' }) %}
 {% set attributeDefaults = {
-    class: variantSelectionCVA.apply({}),
+    class: 'sw-product-variant-selection',
     'data-component': 'Sw:Product:VariantSelection',
-    'data-component-options': { url: product and (product.parentId or product.id) ? url('frontend.detail.switch', { productId: product.parentId ?? product.id }) : null }|json_encode,
+    'data-component-options': {
+        url: product and (product.parentId or product.id) ? url('frontend.detail.switch', { productId: product.parentId ?? product.id }) : null,
+        productId: product ? product.id : null,
+    }|json_encode,
 } %}
 
 {% if product is not null and configuratorSettings is not null and configuratorSettings.count() > 0 %}

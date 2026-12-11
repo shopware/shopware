@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 // Side effect: registers the global `ShopwareComponent` base class that Slider.js extends.
 import 'shopware';
+import { mount } from 'shopware-test-utils';
 import ProductSlider from './Slider.js';
 
 /**
@@ -25,8 +26,7 @@ function createSlider({ scrollLeft, clientWidth, scrollWidth }) {
     Object.defineProperty(list, 'scrollWidth', { configurable: true, get: () => scrollWidth });
     Object.defineProperty(list, 'scrollLeft', { configurable: true, writable: true, value: scrollLeft });
 
-    const slider = new ProductSlider(root);
-    slider.init();
+    mount(ProductSlider, root);
 
     return {
         backwardBtn: root.querySelector('.sw-product-slider__nav-button.is--backward'),

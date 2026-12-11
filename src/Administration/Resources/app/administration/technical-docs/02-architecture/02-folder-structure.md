@@ -98,8 +98,6 @@ Contains metadata, configuration files, and test datasets used throughout the ap
 ### Files:
 
 - **`baseline.ts`** - Baseline configuration and constants
-- **`data-sets.json`** - Test and demo datasets
-- **`position-identifiers.json`** - UI positioning and layout identifiers
 - **`meta.spec.js`** - Metadata tests
 
 ## Module Layer (`module/`)

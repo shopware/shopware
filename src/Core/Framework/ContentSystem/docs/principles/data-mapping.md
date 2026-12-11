@@ -82,8 +82,9 @@ In code:
 The server parser captures token spans after preparation listeners and before placeholder substitution. It carries
 those spans through loading; syntax inserted by placeholder or provider values never becomes new mapping intent.
 After forest/page loading, inline expansion runs before context delivery and keyed selection. Original stored text
-remains editable. Valid tokens in HTML markup stay literal. Interpolation escapes values; rich-text rendering still
-uses the configured sanitizer and may interpret allowed markup after entity decoding.
+remains editable. Valid tokens in HTML markup stay literal, including attributes and the content of `script`,
+`style`, `textarea` and `title`. Interpolation inserts a mapped value as HTML sanitized by the configured sanitizer,
+so its allowed formatting renders. With the sanitizer disabled, interpolation escapes it.
 
 Exception: the Administration structure tree names inline mapping tokens in element labels.
 It finds them with a display-only copy of the token pattern in `content-element-label.util.ts`.
@@ -96,13 +97,15 @@ In code:
 
 - `InlineMappingTokenParser` owns token syntax; `InlineMappingMetadata` carries authored spans.
 - `StoredTreePreparerTest`, `InlineMappingTokenParserTest`, and `ElementLoweringTest` pin capture and stage order.
+- `InlineMappingInterpolatorTest::testSanitizesTheResolvedValue` pins the sanitized output.
 - See [pipeline steps](../pipeline-steps.md) and [rich-text rendering](../../Mapping/README.md#rich-text-rendering).
 
 ## Resource limits and cache dependencies apply throughout mapping
 
 The 256 KiB authored-input cap, 1 MiB expanded-property limit, and 4 MiB render-output limit bound different work.
-One expansion budget includes literal text and escaped replacements across the entire forest. Output exhaustion
-aborts rendering; it is not a successful partial result or an `invalid_mapping` finding. Parser-engine faults also
+One expansion budget includes literal text and sanitized or escaped replacements across the entire forest. A
+replacement counts at least the size of its source, so the budget also bounds sanitizer work. Output exhaustion aborts
+rendering; it is not a successful partial result or an `invalid_mapping` finding. Parser-engine faults also
 propagate. All mappings use the caller's cache context, including uncached renders and rejected attempts.
 
 Why: Output limits do not bound parsing, and a fallback cache context would lose dependencies. Metadata changes must
@@ -112,6 +115,7 @@ therefore uses a shared dependency only for renders attempting custom-field mapp
 In code:
 
 - `InlineMappingExpansionBudgetTest` and `ContentPipelineTest` pin the shared limits and failure behavior.
+- `InlineMappingInterpolatorTest::testChargesTheSourceSizeOfAValueThatSanitizingShrinks` pins the source charge.
 - `ElementLoweringTest` pins the caller-owned context; custom-field cache integration tests pin invalidation scope.
 - See [mapping limits](../../Mapping/README.md#stored-mappings-and-rendering) and [cache invalidation](../../Cache/README.md#invalidation).
 

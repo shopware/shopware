@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Output\Index;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -26,15 +27,14 @@ class ValueProvenanceTest extends TestCase
      * public properties are assigned whether or not the coherence check runs. `$provenance` is
      * statically typed `ValueProvenance`, so an `assertInstanceOf` against that type can never fail
      * and asserts nothing; the only outcome that discriminates is that construction itself does not
-     * throw, which `expectNotToPerformAssertions()` states directly: flip the coherence check to
+     * throw, which `#[DoesNotPerformAssertions]` states directly: flip the coherence check to
      * reject a valid shape and this test is what catches it.
      */
+    #[DoesNotPerformAssertions]
     #[DataProvider('coherentProvenanceProvider')]
     #[TestDox('accepts a coherent provenance')]
     public function testAcceptsACoherentProvenance(ValueOrigin $origin, ?LoaderValueIdentity $loaderIdentity): void
     {
-        $this->expectNotToPerformAssertions();
-
         new ValueProvenance($origin, $loaderIdentity);
     }
 

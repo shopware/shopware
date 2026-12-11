@@ -32,6 +32,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
 class SqlQueryParser
 {
     /**
+     * A date with an optional time, fraction of up to six digits and UTC offset.
+     * Matches `2024-01-31`, `2024-01-31 12:00:00`, `2024-01-31T12:00:00.123Z` and `2024-01-31T12:00:00.123456+02:00`.
+     */
+    private const ISO_DATE_TIME_PATTERN = '/\A[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?\z/';
+
+    /**
      * @internal
      */
     public function __construct(
@@ -124,26 +130,26 @@ class SqlQueryParser
 
         $key = $this->getKey();
 
-        $field = $this->queryHelper->getFieldAccessor($query->getField(), $definition, $root, $context);
+        [$field, $isJsonDateTime] = $this->queryHelper->getFieldAccessorForComparison($query->getField(), $definition, $root, $context);
 
         $where = [];
 
         if ($query->hasParameter(RangeFilter::GT)) {
-            $where[] = $field . ' > :' . $key;
-            $result->addParameter($key, $query->getParameter(RangeFilter::GT));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::GT), $isJsonDateTime);
+            $where[] = $field . ' > ' . $placeholder;
         } elseif ($query->hasParameter(RangeFilter::GTE)) {
-            $where[] = $field . ' >= :' . $key;
-            $result->addParameter($key, $query->getParameter(RangeFilter::GTE));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::GTE), $isJsonDateTime);
+            $where[] = $field . ' >= ' . $placeholder;
         }
 
         $key = $this->getKey();
 
         if ($query->hasParameter(RangeFilter::LT)) {
-            $where[] = $field . ' < :' . $key;
-            $result->addParameter($key, $query->getParameter(RangeFilter::LT));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::LT), $isJsonDateTime);
+            $where[] = $field . ' < ' . $placeholder;
         } elseif ($query->hasParameter(RangeFilter::LTE)) {
-            $where[] = $field . ' <= :' . $key;
-            $result->addParameter($key, $query->getParameter(RangeFilter::LTE));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::LTE), $isJsonDateTime);
+            $where[] = $field . ' <= ' . $placeholder;
         }
 
         $where = '(' . implode(' AND ', $where) . ')';
@@ -268,7 +274,7 @@ class SqlQueryParser
     private function parseEqualsFilter(EqualsFilter $query, EntityDefinition $definition, string $root, Context $context, bool $negated): ParseResult
     {
         $key = $this->getKey();
-        $select = $this->queryHelper->getFieldAccessor($query->getField(), $definition, $root, $context);
+        [$select, $isJsonDateTime] = $this->queryHelper->getFieldAccessorForComparison($query->getField(), $definition, $root, $context);
         $field = $this->queryHelper->getField($query->getField(), $definition, $root);
 
         $result = new ParseResult();
@@ -285,24 +291,14 @@ class SqlQueryParser
             return $result;
         }
 
-        if ($negated || $query->getValue() === null) {
-            $result->addWhere($select . ' <=> :' . $key);
-        } else {
-            $result->addWhere($select . ' = :' . $key);
-        }
-
         $value = $query->getValue();
-        if ($value === null) {
-            $result->addParameter($key, null);
-
-            return $result;
-        }
-
-        if ($field instanceof IdField || $field instanceof FkField) {
+        $operator = $negated || $value === null ? ' <=> ' : ' = ';
+        if ($value !== null && ($field instanceof IdField || $field instanceof FkField)) {
             $value = Uuid::fromHexToBytes((string) $value);
         }
 
-        $result->addParameter($key, $value);
+        $placeholder = $this->addComparisonParameter($result, $key, $value, $isJsonDateTime);
+        $result->addWhere($select . $operator . $placeholder);
 
         return $result;
     }
@@ -350,6 +346,40 @@ class SqlQueryParser
         }
 
         return $result;
+    }
+
+    private function addComparisonParameter(ParseResult $result, string $key, string|bool|float|int|null $value, bool $isJsonDateTime): string
+    {
+        if ($isJsonDateTime && \is_string($value)) {
+            $value = $this->normalizeDateTime($value);
+        }
+
+        $result->addParameter($key, $value);
+
+        // Keep sub-millisecond bounds distinct from the millisecond precision of the JSON accessor.
+        return $isJsonDateTime ? 'CAST(:' . $key . ' AS datetime(6))' : ':' . $key;
+    }
+
+    private function normalizeDateTime(string $value): string
+    {
+        if (!preg_match(self::ISO_DATE_TIME_PATTERN, $value)) {
+            return $value;
+        }
+
+        // The DAL writes datetimes in UTC, so the filter value must use the same time zone.
+        $utc = new \DateTimeZone('UTC');
+
+        try {
+            $date = new \DateTimeImmutable($value, $utc);
+        } catch (\Exception) {
+            return $value;
+        }
+
+        if (\DateTimeImmutable::getLastErrors() !== false) {
+            return $value;
+        }
+
+        return $date->setTimezone($utc)->format('Y-m-d H:i:s.u');
     }
 
     private function getKey(): string

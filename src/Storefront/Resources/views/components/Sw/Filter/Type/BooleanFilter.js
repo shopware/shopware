@@ -10,9 +10,12 @@ export default class BooleanFilter extends ShopwareComponent {
     }
 
     registerEvents() {
-        this.checkbox.addEventListener('change', this.handleChange.bind(this));
+        this.onChange = this.handleChange.bind(this);
+        this.onFilterRemove = this.handleFilterRemove.bind(this);
 
-        Shopware.on(`Filter:Remove:${this.paramName}`, this.handleFilterRemove.bind(this));
+        this.checkbox.addEventListener('change', this.onChange);
+
+        Shopware.on(`Filter:Remove:${this.paramName}`, this.onFilterRemove);
     }
 
     handleChange() {
@@ -59,8 +62,8 @@ export default class BooleanFilter extends ShopwareComponent {
     }
 
     destroy() {
-        this.checkbox.removeEventListener('change', this.handleChange.bind(this));
+        this.checkbox.removeEventListener('change', this.onChange);
 
-        Shopware.off(`Filter:Remove:${this.paramName}`, this.handleFilterRemove.bind(this));
+        Shopware.off(`Filter:Remove:${this.paramName}`, this.onFilterRemove);
     }
 }

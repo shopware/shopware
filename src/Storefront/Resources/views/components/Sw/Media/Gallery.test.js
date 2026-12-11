@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import 'shopware';
+import { mount } from 'shopware-test-utils';
 import MediaGallery from './Gallery.js';
 
 function createLightboxGallery({
@@ -11,7 +12,7 @@ function createLightboxGallery({
             <section class="sw-media-gallery sw-media-gallery--is-lightbox">
                 <div class="sw-media-gallery__previews">
                     <div class="sw-media-gallery__preview-item">
-                        ${withImage ? '<img class="sw-media-gallery__preview" src="photo.jpg" srcset="photo-small.jpg 100w">' : '<video class="sw-media-gallery__preview"></video>'}
+                        ${withImage ? '<img class="sw-media-gallery__preview" src="photo.jpg" srcset="photo-small.jpg 100w">' : '<div class="sw-media-video sw-media-gallery__preview"><video class="sw-media-video__media" preload="metadata"></video></div>'}
                     </div>
                 </div>
             </section>
@@ -22,8 +23,7 @@ function createLightboxGallery({
     const container = root.querySelector('.sw-media-gallery__preview-item');
     const imageEl = container.querySelector(':scope > img');
 
-    const component = new MediaGallery(root, { isLightbox: true, showMagnifier: false, clickZoomScale });
-    component.init();
+    const component = mount(MediaGallery, root, { isLightbox: true, showMagnifier: false, clickZoomScale });
 
     return { component, container, imageEl };
 }

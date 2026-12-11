@@ -1,5 +1,9 @@
 export default class ProductReviewForm extends ShopwareComponent {
 
+    static options = {
+        productId: null,
+    };
+
     init() {
         // The guest view renders only the login card, so there is nothing to wire up.
         this.formEl = this.el.querySelector('.sw-product-review-form__form');
@@ -61,7 +65,7 @@ export default class ProductReviewForm extends ShopwareComponent {
         this.cancelBtn?.classList.remove('d-none');
         this.successAlert?.focus();
 
-        window.Shopware.emit('ReviewForm:Submitted', { form: this.formEl });
+        window.Shopware.emit('ReviewForm:Submitted', { productId: this.options.productId, form: this.formEl });
     }
 
     onFormError(payload) {

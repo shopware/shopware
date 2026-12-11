@@ -37,7 +37,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSy
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
-use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -1438,7 +1437,7 @@ class ContentPipelineTest extends TestCase
 
         $dispatchedEvents = [];
         $this->eventDispatcher->method('dispatch')->willReturnCallback(
-            function (object $event) use (&$dispatchedEvents) {
+            function (object $event) use (&$dispatchedEvents): object {
                 $dispatchedEvents[] = $event::class;
 
                 return $event;
@@ -1910,12 +1909,7 @@ class ContentPipelineTest extends TestCase
         return new InlineMappingExpander(
             $mappingInspector,
             $parser,
-            new InlineMappingInterpolator(
-                new MappingRuntimeResolver(
-                    $candidates,
-                    $mappingInspector,
-                ),
-            ),
+            MappingTestFactory::interpolator($candidates, $mappingInspector),
         );
     }
 

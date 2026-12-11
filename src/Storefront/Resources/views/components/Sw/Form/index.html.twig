@@ -12,10 +12,6 @@
     slots = [],
 %}
 
-{% set formCVA = cva({
-    base: 'sw-form',
-}) %}
-
 {% set formOptions = {
     ajax: ajax,
     replaceSelectors: replaceSelectors is iterable ? replaceSelectors : [replaceSelectors],
@@ -24,7 +20,7 @@
 } %}
 
 {% set attributeDefaults = {
-    class: formCVA.apply({}),
+    class: 'sw-form',
     action: action is not empty ? action : false,
     method: method,
     'data-component': 'Sw:Form:index',

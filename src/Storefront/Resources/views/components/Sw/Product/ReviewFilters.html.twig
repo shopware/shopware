@@ -14,6 +14,7 @@
 {% set attributeDefaults = {
     class: 'sw-product-reviews__filters',
     'data-component': 'Sw:Product:ReviewFilters',
+    'data-component-options': { productId: reviews ? reviews.productId : null }|json_encode,
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>

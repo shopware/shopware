@@ -53,8 +53,14 @@
     }) %}
 {% endif %}
 
-<div {{ attributes.defaults(attributeDefaults) }}>
-    <video {{ attributes.defaults(videoAttributeDefaults) }}>
+{#
+    Callers of Sw:Media address the media element without knowing its type.
+    Like the <img> of Sw:Media:Image, the <video> receives the media attributes, the wrapper everything else.
+#}
+{% set mediaAttributeNames = ['title', 'height', 'width'] %}
+
+<div {{ attributes.without(...mediaAttributeNames).defaults(attributeDefaults) }}>
+    <video {{ attributes.nested('video').defaults(attributes.only(...mediaAttributeNames).defaults(videoAttributeDefaults)) }}>
         <source src="{{ media|sw_encode_media_url }}#t=0.001" type="{{ media.mimeType }}">
     </video>
     {% if previewMode %}

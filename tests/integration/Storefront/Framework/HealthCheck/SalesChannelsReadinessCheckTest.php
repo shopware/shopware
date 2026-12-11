@@ -173,7 +173,7 @@ class SalesChannelsReadinessCheckTest extends TestCase
                 return $callback();
             });
 
-        $util->method('generateDomainUrl')->willReturnCallback(static function ($domain, $routeName) {
+        $util->method('generateDomainUrl')->willReturnCallback(static function ($domain, $routeName): string {
             return $domain . $routeName;
         });
     }

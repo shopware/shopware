@@ -102,7 +102,7 @@ class DeliveryCollection extends Collection
     public function getPrimaryDelivery(?string $primaryDeliveryId): ?Delivery
     {
         if ($primaryDeliveryId) {
-            $delivery = $this->firstWhere(static function (Delivery $delivery) use ($primaryDeliveryId) {
+            $delivery = $this->firstWhere(static function (Delivery $delivery) use ($primaryDeliveryId): bool {
                 return $delivery->getExtensionOfType(OrderConverter::ORIGINAL_ID, IdStruct::class)?->getId() === $primaryDeliveryId;
             });
         }

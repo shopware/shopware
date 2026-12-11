@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'bootstrap';
 import 'shopware';
+import { mount } from 'shopware-test-utils';
 import ProductReviewIndicator from './ReviewIndicator';
 
 const indicatorMarkup = `
@@ -31,10 +32,7 @@ const tabPanelMarkup = `
 `;
 
 function createComponent() {
-    const component = new ProductReviewIndicator(document.querySelector('.sw-product-review-indicator'));
-    component.init();
-
-    return component;
+    return mount(ProductReviewIndicator, document.querySelector('.sw-product-review-indicator'));
 }
 
 function clickLink() {

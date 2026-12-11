@@ -97,7 +97,7 @@ describe('language indicators on translatable settings fields', () => {
         expect(
             wrapper.findAll('.sw-experience-studio-settings-fields__language-badge').map((badge) => badge.text()),
         ).toEqual(['English', 'English', 'English']);
-        expect(wrapper.findAll('[data-testid="mt-icon__regular-globe"]')).toHaveLength(3);
+        expect(wrapper.findAll('[data-testid="mt-icon__solid-globe"]')).toHaveLength(3);
         const title = wrapper.get('input[aria-label="Title"]');
         expect(title.attributes('disabled')).toBeDefined();
         expect(wrapper.find(`label[for="${title.attributes('id')}"]`).exists()).toBe(true);

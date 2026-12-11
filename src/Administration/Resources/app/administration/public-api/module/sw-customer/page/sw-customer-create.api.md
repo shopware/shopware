@@ -14,6 +14,7 @@ mixins
   notification
 
 inject
+  companyAccountNameFieldsService
   customFieldDataProviderService
   customerValidationService
   numberRangeService
@@ -22,6 +23,7 @@ inject
 
 data
   address: any
+  companyNamesRequired: any
   customer: any
   customerCustomFieldSets: any
   customerNumberPreview: any
@@ -30,20 +32,25 @@ data
 
 computed
   addressCompanyError: any
+  contactPersonRequired: any
   customerRepository: any
   languageCriteria: any
   languageId: any
   languageRepository: any
+  resolvedCompany: any
   salutationCriteria: any
   salutationFilter: any
   salutationRepository: any
   showCustomFieldSets: any
   validCompanyField: any
+  validContactPersonFields: any
 
 methods
   createErrorMessageForCompanyField(): any
+  createErrorMessageForContactPerson(): any
   createdComponent(): Promise<any>
   getDefaultSalutation(): Promise<any>
+  loadCompanyNamesRequired(): Promise<any>
   loadCustomFieldSets(): Promise<any>
   loadLanguage(salesChannelId: any): Promise<any>
   onChangeSalesChannel(salesChannelId: any): any
@@ -60,4 +67,15 @@ blocks
       sw_customer_create_custom_field_sets
     sw_customer_create_header
     sw_customer_create_language_switch
+
+position-ids
+  sw-customer-create-address-form  card  host=mt-card  block=sw_customer_create_adress_form
+  sw-customer-create-address-form__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_adress_form
+  sw-customer-create-address-form__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_adress_form
+  sw-customer-create-base-form  card  host=mt-card  block=sw_customer_create_base_form
+  sw-customer-create-base-form__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_base_form
+  sw-customer-create-base-form__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_base_form
+  sw-customer-create-custom-field-sets  card  host=mt-card  block=sw_customer_create_custom_field_sets
+  sw-customer-create-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_custom_field_sets
+  sw-customer-create-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_custom_field_sets
 ```

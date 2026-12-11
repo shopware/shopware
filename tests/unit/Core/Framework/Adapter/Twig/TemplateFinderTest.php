@@ -8,6 +8,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\ConfigurableFilesystemCache;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -44,7 +45,7 @@ class TemplateFinderTest extends TestCase
             $this->twig,
             $this->loader,
             '',
-            $this->hierarchyBuilder,
+            new CurrentNamespaceHierarchy($this->hierarchyBuilder, $this->templateScopeDetector),
             $this->templateScopeDetector
         );
     }
@@ -94,7 +95,7 @@ class TemplateFinderTest extends TestCase
     {
         $this->hierarchyBuilder->expects($this->once())->method('buildHierarchy');
         $this->twig->expects($this->once())->method('getCache')->willReturn(static::createStub(FilesystemCache::class));
-        $this->twig->expects($this->once())->method('setCache')->with(static::callback(static function (ConfigurableFilesystemCache $cache) {
+        $this->twig->expects($this->once())->method('setCache')->with(static::callback(static function (ConfigurableFilesystemCache $cache): bool {
             $hash = $cache->generateKey('foo', 'bar');
             $cache->setTemplateScopes(['foo']);
 

@@ -19,6 +19,7 @@
 {% set attributeDefaults = {
     class: 'sw-product-review-form',
     'data-component': 'Sw:Product:ReviewForm',
+    'data-component-options': { productId: reviews ? reviews.productId : null }|json_encode,
 } %}
 
 <section {{ attributes.defaults(attributeDefaults) }}>

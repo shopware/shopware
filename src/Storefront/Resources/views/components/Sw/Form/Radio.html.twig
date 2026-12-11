@@ -22,10 +22,6 @@
     {% set controlAttributes = controlAttributes.without('aria-label') %}
 {% endif %}
 
-{% set groupCVA = cva({
-    base: 'sw-form-radio form-check',
-}) %}
-
 {% set radioCVA = cva({
     base: 'sw-form-radio__control sw-form-field__control form-check-input',
     variants: {
@@ -37,7 +33,7 @@
 }) %}
 
 {% set attributeDefaults = {
-    class: groupCVA.apply({}),
+    class: 'sw-form-radio form-check',
 } %}
 
 {% set radioAttributeDefaults = {

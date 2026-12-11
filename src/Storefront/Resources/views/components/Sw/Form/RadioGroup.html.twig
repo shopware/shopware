@@ -25,12 +25,8 @@
     ? (validationRules is empty ? 'required' : "required,#{validationRules}")
     : validationRules %}
 
-{% set groupCVA = cva({
-    base: 'sw-form-radio-group sw-form-field',
-}) %}
-
 {% set attributeDefaults = {
-    class: groupCVA.apply({}),
+    class: 'sw-form-radio-group sw-form-field',
     'data-violation-path': violationPath is not null ? violationPath : false,
 } %}
 

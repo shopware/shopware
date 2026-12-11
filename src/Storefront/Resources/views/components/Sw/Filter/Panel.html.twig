@@ -41,7 +41,7 @@
     },
 }) %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: panelCVA.apply({ displayType }),
     'data-component': 'Sw:Filter:Panel',
     'data-component-options': filterPanelOptions|json_encode,
@@ -69,7 +69,7 @@
 
 {% set manufacturerFilter %}
     {% if showManufacturerFilter and manufacturerAggregation is not null and manufacturerAggregation.entities|length > 0 %}
-        {% set manufacturersSorted = manufacturerAggregation.entities|sort((a, b) => a.translated.name|lower <=> b.translated.name|lower) %}
+        {% set manufacturersSorted = manufacturerAggregation.entities.sortByName().elements %}
         {% set manufacturerFilterName = 'listing.filterManufacturerDisplayName'|trans|sw_sanitize %}
 
         <twig:Sw:Filter:Item
@@ -161,7 +161,7 @@
     'shipping-free': shippingFreeFilter,
 } %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
 
     {# Filter template for outer block scope. #}
     {% set filterTemplate %}

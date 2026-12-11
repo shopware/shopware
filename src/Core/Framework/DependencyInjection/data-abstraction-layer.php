@@ -106,11 +106,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\MigrationQueryGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\ApiCriteriaValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedCompressedCriteriaDecoder;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecoder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaArrayConverter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
@@ -160,6 +160,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_locator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->parameters()
@@ -217,6 +218,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DefinitionInstanceRegistry::class),
             service(Filesystem::class),
             param('kernel.project_dir'),
+            service(SalesChannelDefinitionInstanceRegistry::class),
         ])
         ->tag('console.command');
 
@@ -238,6 +240,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(Connection::class),
+            param('shopware.dal.validation.ignored_tables'),
         ]);
 
     $services->set(Tokenizer::class)
@@ -285,12 +288,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
         ]);
 
-    $services->set(CachedSearchConfigLoader::class)
-        ->decorate(SearchConfigLoader::class, null, -1000)
+    $services->set(MemoizedSearchConfigLoader::class)
+        ->decorate(SearchConfigLoader::class, null, -2000)
         ->args([
-            service(CachedSearchConfigLoader::class . '.inner'),
-            service('cache.object'),
-        ]);
+            service(MemoizedSearchConfigLoader::class . '.inner'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(CriteriaArrayConverter::class)
         ->args([
@@ -357,6 +360,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CriteriaQueryBuilder::class),
             service('logger'),
             service(CriteriaFieldsResolver::class),
+            tagged_locator('shopware.dal.projection'),
         ]);
 
     $services->set(CriteriaFieldsResolver::class);

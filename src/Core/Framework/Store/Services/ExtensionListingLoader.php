@@ -44,7 +44,6 @@ readonly class ExtensionListingLoader
 
         foreach ($storeExtensions->getElements() as $storeExtension) {
             if ($localCollection->has($storeExtension->getName())) {
-                /** @var ExtensionStruct $localExtension */
                 $localExtension = $localCollection->get($storeExtension->getName());
                 $localExtension->setId($storeExtension->getId());
                 $localExtension->setIsTheme($storeExtension->isTheme());

@@ -57,6 +57,13 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 
 # Changed Functionality
 
+## UUID cursors for entity indexing
+
+Indexing iterators switched from row offsets to hex UUID cursors for entities whose only primary key is `id` and which have no auto-increment field.
+The cursor returned by `IterableQuery::getOffset()` and carried by `EntityIndexingMessage`, `IterateEntityIndexerMessage` and `IndexerOffset` can contain a string as well as an integer.
+Update custom `EntityIndexer::iterate()` implementations and cursor consumers to accept `array{offset: int|string|null}|null` and pass the cursor through unchanged instead of casting or incrementing it.
+Update all indexing workers before starting new indexing runs.
+
 <details>
 
 ## Reorder form line item blocks removed
@@ -407,6 +414,13 @@ After a customer logs out, the storefront session now holds the context token th
 
 # API
 
+## Product export validation returns HTTP 422 for invalid exports
+
+`POST /api/_action/product-export/validate` changed from HTTP 200 to HTTP 422 when the export renders but fails validation.
+Handle HTTP 422 in your client's error path and read `content` and `errors[].message` from the response body.
+Template rendering failures return the standard HTTP 400 error response.
+Successful validation returns HTTP 204.
+
 ## Business account registration requires a company
 
 `POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
@@ -550,6 +564,12 @@ $location = $scope instanceof DeliveryRuleScope
 
 A rule without the branch keeps working and decides by the sales channel context for every delivery.
 
+## Existing order deliveries keep their state
+
+`Shopware\Core\Checkout\Cart\Order\Transformer\DeliveryTransformer` no longer returned a `stateId` for a cart delivery with the `OrderConverter::ORIGINAL_ID` extension, the same as `TransactionTransformer` for transactions.
+Upserting the converted order kept the state of every existing delivery, so a recalculation no longer reset shipped deliveries.
+Code that wrote such a delivery as a new `order_delivery` row had to set `stateId` itself or remove the extension, because the state is required.
+
 ## Multiple SQL statements restricted to migrations and installation
 
 Application database connections no longer accepted multiple SQL statements in a single call.
@@ -579,6 +599,11 @@ Remove references to the `http_cache` service from your project.
 `Shopware\Core\Framework\Rule\Container\Container::__unserialize()` no longer calls subclass `__wakeup()` hooks.
 Move custom rule container initialization from `__wakeup()` into `__unserialize(array $data): void` and call `parent::__unserialize($data)` before running it.
 Remove the old `__wakeup()` implementation to avoid duplicate initialization when supporting earlier Shopware versions that provide the compatibility call.
+
+## Rule conditions with a float constraint require numbers
+
+Acceptance of numeric strings in fields validated by `RuleConstraints::float()` was removed.
+When creating or updating affected rule conditions, pass an integer or float in PHP and a JSON number in API requests.
 
 ## Invalid price definition exceptions
 
@@ -1775,6 +1800,18 @@ Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscripti
 
 # Administration
 
+## Rebuild Admin OpenSearch indexes for insertion-order sorting
+
+The product, customer and order Admin OpenSearch indexes gained the numeric `autoIncrement` field.
+If `ENABLE_OPENSEARCH_FOR_ADMIN_API` is enabled, rebuild the Admin OpenSearch indexes with `bin/console es:admin:index` after upgrading to 6.8 or enabling `v6.8.0.0`.
+Custom decorators that replace index mappings or documents must include this field to support insertion-order sorting.
+
+## Administration path fixed to `/admin`
+
+The `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and the `shopware_administration.path_name` container parameter were removed.
+Remove both settings from your deployment configuration and update bookmarks, reverse proxy rules, and integrations that use a custom path to use `/admin`.
+Extensions that need the Administration URL can generate it using the `administration.index` route.
+
 ## Product prices card extension points
 
 The product prices card renders the new `sw-product-price-card-form` instead of `sw-product-price-form`.
@@ -2066,6 +2103,12 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Removed `ssoSettingsService` injection from the profile and role pages
+
+The `ssoSettingsService` injection of `sw-profile-index`, `sw-users-permissions-role-detail` and `sw-users-permissions-role-listing` is deprecated and will be removed.
+These components verify the user through `userVerificationService.verify()`, which handles SSO sessions itself.
+Extensions that read `this.ssoSettingsService` in an override of these components should inject the service themselves.
 
 ## Address and canonical variant selects based on `sw-entity-single-select`
 
@@ -3227,8 +3270,6 @@ Changes in `sw-mail-template-list` and `sw-mail-header-footer-list`:
 * `@page-change` handler now uses `onPageChange` directly
 
 Changes in `sw-mail-template-index`:
-* `listing` mixin was removed
-* `term` data property was removed
 * `onChangeLanguage` method now only calls `tabContent` ref
 
 ## Removal of increment-based message queue notifications

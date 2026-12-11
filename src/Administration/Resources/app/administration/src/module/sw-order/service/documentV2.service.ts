@@ -208,9 +208,6 @@ export default class DocumentV2Service {
             return label[locale] ?? label['en-GB'] ?? Object.values(label)[0] ?? technicalName;
         }
 
-        // Legacy v1 ZUGFeRD document types are labelled by their family, matching v2 where ZUGFeRD is a file format.
-        const documentFamily = this.getDocumentFamily(technicalName) ?? technicalName;
-
         const translationKey =
             (
                 {
@@ -220,7 +217,7 @@ export default class DocumentV2Service {
                         'sw-order.components.createDocumentModal.documentTypes.cancellationInvoice',
                     [DOCUMENT_TYPES.DELIVERY_NOTE]: 'sw-order.components.createDocumentModal.documentTypes.deliveryNote',
                 } as Record<string, string>
-            )[documentFamily] ?? `sw-order.components.createDocumentModal.documentTypes.${technicalName}`;
+            )[technicalName] ?? `sw-order.components.createDocumentModal.documentTypes.${technicalName}`;
 
         if (!Shopware.Snippet?.te?.(translationKey)) {
             return technicalName;

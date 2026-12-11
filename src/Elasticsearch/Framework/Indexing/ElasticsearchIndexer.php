@@ -104,13 +104,19 @@ class ElasticsearchIndexer
             return;
         }
 
-        $alias = $this->helper->getIndexName($definition);
+        $message = $this->generateMessage($definition, $ids);
+        $index = $message->getData()->getIndex();
+        $documents = $this->createDocuments($message);
 
-        if (!$this->client->indices()->existsAlias(['name' => $alias])) {
+        $result = $this->bulk($index, $documents, requireAlias: true);
+
+        if ($this->isAliasMissing($result)) {
             $this->init();
+
+            $result = $this->bulk($index, $documents, requireAlias: true);
         }
 
-        $this->__invoke($this->generateMessage($definition, $ids));
+        $this->handleBulkResult($message, $result);
     }
 
     /**
@@ -302,6 +308,18 @@ class ElasticsearchIndexer
             return;
         }
 
+        $this->handleBulkResult($message, $this->bulk($index, $this->createDocuments($message)));
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private function createDocuments(ElasticsearchIndexingMessage $message): array
+    {
+        $task = $message->getData();
+
+        $ids = $task->getIds();
+
         $entity = $task->getEntity();
 
         $definition = $this->registry->get($entity);
@@ -331,6 +349,16 @@ class ElasticsearchIndexer
             throw ElasticsearchException::emptyIndexingRequest();
         }
 
+        return $documents;
+    }
+
+    /**
+     * @param list<array<mixed>> $documents
+     *
+     * @return array<mixed>
+     */
+    private function bulk(string $index, array $documents, bool $requireAlias = false): array
+    {
         $arguments = [
             'index' => $index,
             'body' => $documents,
@@ -340,11 +368,41 @@ class ElasticsearchIndexer
             $arguments['refresh'] = true;
         }
 
-        $result = $this->client->bulk($arguments);
+        if ($requireAlias) {
+            $arguments['require_alias'] = true;
+        }
 
+        return $this->client->bulk($arguments);
+    }
+
+    /**
+     * @param array<mixed> $result
+     */
+    private function isAliasMissing(array $result): bool
+    {
+        if (!isset($result['errors']) || !$result['errors']) {
+            return false;
+        }
+
+        foreach ($result['items'] as $item) {
+            $item = $item['index'] ?? $item['delete'];
+
+            if (($item['error']['type'] ?? null) === 'index_not_found_exception') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $result
+     */
+    private function handleBulkResult(ElasticsearchIndexingMessage $message, array $result): void
+    {
         $exception = null;
 
-        if (\is_array($result) && isset($result['errors']) && $result['errors']) {
+        if (isset($result['errors']) && $result['errors']) {
             $errors = $this->parseErrors($result);
             $exception = ElasticsearchException::indexingError($errors);
         }

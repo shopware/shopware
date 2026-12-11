@@ -241,5 +241,5 @@ Rule: R8
 
 ## Open questions
 
-- Does a merchant need to see from which preset a group of elements came, for example to insert the same preset again?
+- **Q1** Does a merchant need to see from which preset a group of elements came, for example to insert the same preset again?
   The inserted elements keep no link to their preset (R4).

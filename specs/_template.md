@@ -58,3 +58,8 @@ What this spec deliberately does not cover, so nobody builds it by accident.
 ## Open questions
 
 Questions that must be answered before the spec can move to `agreed`.
+Each question has a number that it keeps: remove an answered question, and do not renumber the others.
+Say which rules the question blocks, or why it does not block.
+
+- **Q1** A question?
+  Blocks R1.

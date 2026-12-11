@@ -71,6 +71,7 @@ The human decides what the product does; you make sure the spec is complete, con
 
 - Never move a spec to `agreed` or `implemented` yourself; a human does that in a reviewed change.
 - Never renumber or reuse example IDs.
+- Give each open question an ID (`Q1`, `Q2`, …), keep the IDs of the other questions when you remove an answered one, and refer to a question by its ID.
 - Keep implementation details out of examples.
 - Keep the design out of rules and examples, unless a user's need depends on it.
 - Write short, active sentences with the words a merchant uses, and use one word for one thing.

@@ -126,6 +126,8 @@ A spec describes a feature with its own rules, not a pull request, a ticket or a
   It defines the words of the feature, so that each rule and example uses the same word for the same thing.
 - **Out of scope** prevents someone from building what nobody asked for.
 - **Open questions** must be empty before a spec moves to `agreed`, or each must say why it does not block.
+  Number them `Q1`, `Q2`, … within the file, so that a rule, a review comment or a meeting note can refer to "ES-OVERVIEW Q4".
+  A question keeps its number: remove an answered question, do not renumber the others, and give a new question the next number that was never used.
 
 ### Behaviour or design
 
@@ -271,6 +273,7 @@ The check reads every spec under `specs/` and every test that references an exam
 - It fails when a test references an example that no spec declares, which catches a removed or renamed example.
 - It fails when an `implemented` spec has an example without a test, and warns for an `agreed` spec.
 - It fails on malformed specs: missing front matter, duplicate IDs, examples that do not belong to the file's spec ID.
+- It fails on an open question without an ID, and on an open question ID that is used twice.
 - It fails on a spec outside `specs/<domain>/<area>/<feature>.md`, under an unregistered domain, or in an area the domain does not list.
 - It warns when a rule of an `agreed` or `implemented` spec has no example, and fails when an example names a rule the spec does not declare.
 - It warns when a goal argues from the current state of the application with a phrase such as "today", "currently" or "no longer".

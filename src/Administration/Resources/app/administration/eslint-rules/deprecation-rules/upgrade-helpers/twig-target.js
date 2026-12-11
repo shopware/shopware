@@ -20,6 +20,7 @@
 
 const path = require('path');
 const { isTwigFile } = require('./todo-comment');
+const { escapeRegExp } = require('../utils/escape-reg-exp');
 const { fileTargets } = require('./override-target');
 const { lazyOwner, readScripts } = require('./registering-calls');
 
@@ -31,10 +32,6 @@ const OVERRIDE_CALL = /Component\s*\.\s*(override|extend)\(/;
 
 function physicalFilename(context) {
     return context.physicalFilename ?? context.filename ?? '';
-}
-
-function escapeRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function joinedSources(directory) {
@@ -232,7 +229,6 @@ function targetsOfTemplate(context) {
 
 module.exports = {
     physicalFilename,
-    escapeRegExp,
     importingScripts,
     templateOwner,
     templateTargets,

@@ -8,6 +8,7 @@ export default class BaseSliderPlugin extends Plugin {
         initializedCls: 'js-slider-initialized',
         containerSelector: '[data-base-slider-container=true]',
         controlsSelector: '[data-base-slider-controls=true]',
+        focusableElementsSelector: 'a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable]',
         slider: {
             enabled: true,
             responsive: {
@@ -236,7 +237,7 @@ export default class BaseSliderPlugin extends Plugin {
             const item = sliderItems.item(index);
 
             if (item.classList.contains('tns-slide-cloned')) {
-                const selectableElements = item.querySelectorAll('a, button, img');
+                const selectableElements = item.querySelectorAll(this.options.focusableElementsSelector);
 
                 // Hide selectable elements within cloned elements from screen readers.
                 for (const selectableEl of selectableElements) {

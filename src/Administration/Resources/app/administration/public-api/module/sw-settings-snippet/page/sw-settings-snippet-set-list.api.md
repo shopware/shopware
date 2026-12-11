@@ -112,6 +112,14 @@ blocks
       sw_settings_snippet_set_list_smart_bar_header_title
         sw_settings_snippet_set_list_smart_bar_header_title_text
 
+position-ids
+  sw-settings-snippet-set-list-card-list  card  host=mt-card  block=sw_settings_snippet_set_list_card_list
+  sw-settings-snippet-set-list-card-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_list_card_list
+  sw-settings-snippet-set-list-card-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_list_card_list
+  sw-settings-snippet-set-list-title  card  host=mt-card  block=sw_settings_snippet_set_list_card_title
+  sw-settings-snippet-set-list-title__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_list_card_title
+  sw-settings-snippet-set-list-title__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_list_card_title
+
 refs
   snippetSetList  -> sw-entity-listing  block=sw_settings_snippet_set_list_card_list_grid
 ```

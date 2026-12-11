@@ -72,4 +72,9 @@ blocks
       sw_order_address_modal_tabs_content  [scope: active] [until v6.8.0]
         sw_order_address_modal_tabs_content_edit_address  [scope: active] [until v6.8.0]
         sw_order_address_modal_tabs_content_select_address  [scope: active] [until v6.8.0]
+
+position-ids
+  sw-order-address-modal  tabs  host=sw-tabs>mt-tabs  block=sw_order_address_modal_content  [until v6.8.0]
+  sw-order-address-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_address_modal_content  [until v6.8.0]
+  sw-order-address-modal  tabs  host=mt-tabs  block=sw_order_address_modal_mt_tabs  [from v6.8.0]
 ```

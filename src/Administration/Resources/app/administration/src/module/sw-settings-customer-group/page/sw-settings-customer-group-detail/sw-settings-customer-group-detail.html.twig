@@ -95,27 +95,45 @@
                         </sw-container>
 
                         {% block sw_settings_customer_group_detail_content_card_tax_display %}
-                        <sw-radio-field
-                            v-model:value="customerGroup.displayGross"
+                        <mt-radio-group-root
+                            v-model="customerGroup.displayGross"
                             name="sw-field--customerGroup-displayGross"
                             class="sw-settings-customer-group-detail__tax-display"
-                            block
                             :label="$t('sw-settings-customer-group.detail.taxDisplay.label')"
-                            :options="taxDisplayOptions"
-                            :disabled="!acl.can('customer_groups.editor') || undefined"
-                        />
+                            :disabled="!acl.can('customer_groups.editor')"
+                        >
+                            <mt-radio-group-list>
+                                <mt-radio-group-card-item
+                                    v-for="(option, index) in taxDisplayOptions"
+                                    :id="`sw-settings-customer-group-detail__tax-display-${index}`"
+                                    :key="index"
+                                    :value="option.value"
+                                    :label="option.name"
+                                    :description="option.description"
+                                />
+                            </mt-radio-group-list>
+                        </mt-radio-group-root>
                         {% endblock %}
 
                         {% block sw_settings_customer_group_detail_content_card_price_basis %}
-                        <sw-radio-field
-                            v-model:value="customerGroup.priceBasis"
+                        <mt-radio-group-root
+                            v-model="customerGroup.priceBasis"
                             name="sw-field--customerGroup-priceBasis"
                             class="sw-settings-customer-group-detail__price-basis"
-                            block
                             :label="$t('sw-settings-customer-group.detail.priceBasis.label')"
-                            :options="priceBasisOptions"
-                            :disabled="!acl.can('customer_groups.editor') || undefined"
-                        />
+                            :disabled="!acl.can('customer_groups.editor')"
+                        >
+                            <mt-radio-group-list>
+                                <mt-radio-group-card-item
+                                    v-for="(option, index) in priceBasisOptions"
+                                    :id="`sw-settings-customer-group-detail__price-basis-${index}`"
+                                    :key="index"
+                                    :value="option.value"
+                                    :label="option.name"
+                                    :description="option.description"
+                                />
+                            </mt-radio-group-list>
+                        </mt-radio-group-root>
                         {% endblock %}
 
                         {% block sw_settings_customer_group_detail_content_card_registration_form %}

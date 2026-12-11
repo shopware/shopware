@@ -204,12 +204,22 @@
         />
 
         {% block sw_sales_channel_detail_domains_hreflang %}
-        <sw-radio-field
-            v-model:value="currentDomain.hreflangUseOnlyLocale"
+        <mt-radio-group-root
+            v-model="currentDomain.hreflangUseOnlyLocale"
+            class="sw-sales-channel-detail-domains__hreflang"
             :label="$t('sw-sales-channel.detail.hreflang.domainSettings.label')"
-            identification="hreflang"
-            :options="hreflangLocalisationOptions"
-        />
+        >
+            <mt-radio-group-list>
+                <mt-radio-group-card-item
+                    v-for="(option, index) in hreflangLocalisationOptions"
+                    :id="`sw-sales-channel-detail-domains__hreflang-${index}`"
+                    :key="index"
+                    :value="option.value"
+                    :label="option.name"
+                    :description="option.helpText"
+                />
+            </mt-radio-group-list>
+        </mt-radio-group-root>
         {% endblock %}
 
         {% block sw_sales_channel_detail_domains_is_external_storefront %}

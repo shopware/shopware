@@ -1,5 +1,17 @@
-.sw-modal.sw-order-state-history-modal {
-    .sw-modal__dialog {
-        max-width: 1200px;
+.sw-data-grid.is--compact .sw-data-grid__body {
+    .sw-data-grid__cell-content:has(> .sw-order-state-history-modal__shipment-states) {
+        height: auto;
     }
+}
+
+.sw-order-state-history-modal__shipment-states {
+    display: flex;
+    flex-direction: column;
+    gap: var(--scale-size-4);
+}
+
+.sw-order-state-history-modal__shipment-state {
+    display: flex;
+    align-items: center;
+    gap: var(--scale-size-8);
 }

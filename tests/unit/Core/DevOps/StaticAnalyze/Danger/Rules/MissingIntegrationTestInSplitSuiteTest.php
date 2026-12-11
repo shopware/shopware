@@ -23,7 +23,7 @@ class MissingIntegrationTestInSplitSuiteTest extends TestCase
 {
     private const FIXTURE_CONFIG = __DIR__ . '/_fixtures/phpunit.xml.dist';
 
-    #[TestDox('Fails when a Core Framework integration test lives outside every split-suite entry')]
+    #[TestDox('Fails when an integration test of a split domain lives outside every split-suite entry')]
     #[DataProvider('integrationTestProvider')]
     public function testSplitSuiteCoverage(string $fileName, bool $expectFailure, string $expectedMissingEntry = ''): void
     {
@@ -60,8 +60,35 @@ class MissingIntegrationTestInSplitSuiteTest extends TestCase
             true,
             '<file>tests/integration/Core/Framework/NewRootTest.php</file>',
         ];
-        yield 'integration test outside Core Framework passes' => [
+        yield 'Checkout test in a listed batch directory passes' => [
             'tests/integration/Core/Checkout/Cart/CartPersisterTest.php',
+            false,
+        ];
+        yield 'Checkout test in a directory whose name only starts like a listed one fails' => [
+            'tests/integration/Core/Checkout/DocumentV2/DocumentGeneratorTest.php',
+            true,
+            '<directory>tests/integration/Core/Checkout/DocumentV2</directory>',
+        ];
+        yield 'listed top-level Checkout test file passes' => [
+            'tests/integration/Core/Checkout/BasicOrderProductTest.php',
+            false,
+        ];
+        yield 'unlisted top-level Checkout test file fails with the file to add' => [
+            'tests/integration/Core/Checkout/NewRootTest.php',
+            true,
+            '<file>tests/integration/Core/Checkout/NewRootTest.php</file>',
+        ];
+        yield 'Content test in a listed batch directory passes' => [
+            'tests/integration/Core/Content/Product/Cart/ProductCartTest.php',
+            false,
+        ];
+        yield 'Content test in an unlisted domain directory fails with the directory to add' => [
+            'tests/integration/Core/Content/Media/MediaServiceTest.php',
+            true,
+            '<directory>tests/integration/Core/Content/Media</directory>',
+        ];
+        yield 'integration test outside the split domains passes' => [
+            'tests/integration/Storefront/Controller/CartLineItemControllerTest.php',
             false,
         ];
         yield 'unit test is not checked' => [

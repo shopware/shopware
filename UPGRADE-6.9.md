@@ -2,6 +2,22 @@
 
 # Core
 
+## Legacy cheapest-price storage removed
+
+The legacy `product.cheapest_price` column and its read fallback were removed.
+Update extensions that read serialized cheapest prices directly to use `product.cheapest_price_blob`; prefer product APIs and indexing for reads and writes.
+The JSON `cheapest_price_accessor` column was unchanged.
+
+The normal 6.9 migration copies remaining non-null legacy values into the blob column in bounded batches and clears the copied legacy values atomically.
+It preserves blob-only prices already migrated by 6.8 indexing and does not recalculate prices.
+Run product price indexing during 6.8 to reduce the work remaining at upgrade time; untouched products still require copying during the 6.9 upgrade.
+Keep storefront traffic stopped until `system:update:finish` completes and the remaining data is available in the blob column.
+
+The destructive migration was only scheduled after the normal copy completed successfully.
+A failed copy retained its source for retry and prevented destructive removal.
+The destructive step only removed the unused legacy column and preserved newer blob values.
+The default safe migration mode retains the unused legacy column for later removal.
+
 ## Drain legacy media indexing iterations before upgrading
 
 Shopware 6.8 workers acknowledged pending `media.indexer` iteration messages from 6.7 after the service was removed.
@@ -90,6 +106,18 @@ Implement `Shopware\Core\Checkout\DocumentV2\Renderer\AbstractDocumentRenderer` 
 ## Changed API alias of `RenderedDocument`
 
 `Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument::getApiAlias()` returned `shopware_core_checkout_document_v2_struct_rendered_document` instead of `shopware_core_checkout_document_renderer_rendered_document`. Consumers that matched serialized data on the previous alias had to switch to the new one.
+
+## `Criteria::hasEqualsFilter()` removed
+
+`Criteria::hasEqualsFilter()` was removed. Use `Criteria::hasFilter()` with the filter class instead:
+
+```php
+// Before
+$criteria->hasEqualsFilter('active');
+
+// After
+$criteria->hasFilter(EqualsFilter::class, 'active');
+```
 
 # Administration
 

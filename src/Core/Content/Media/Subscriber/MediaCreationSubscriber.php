@@ -55,7 +55,7 @@ class MediaCreationSubscriber implements EventSubscriberInterface
      */
     private function getAffected(string $entityName, EntityWriteEvent $event): array
     {
-        return array_filter($event->getCommandsForEntity($entityName), static function (WriteCommand $command) {
+        return array_filter($event->getCommandsForEntity($entityName), static function (WriteCommand $command): bool {
             if ($command instanceof DeleteCommand) {
                 return false;
             }

@@ -10,6 +10,9 @@ use Twig\TwigFunction;
  */
 class CoveredTwigExtension extends AbstractExtension
 {
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [new TwigFunction('sw_breadcrumb_full', static fn () => null)];

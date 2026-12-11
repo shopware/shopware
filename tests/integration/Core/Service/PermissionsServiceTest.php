@@ -66,7 +66,7 @@ class PermissionsServiceTest extends TestCase
         static::assertSame($revision, $storedDate->format('Y-m-d'));
 
         $calledListeners = $this->eventDispatcher->getCalledListeners();
-        $permissionsGrantedEvents = array_filter($calledListeners, function ($listener): bool {
+        $permissionsGrantedEvents = array_filter($calledListeners, function (array $listener): bool {
             return $listener['event'] === PermissionsGrantedEvent::class;
         });
 
@@ -97,7 +97,7 @@ class PermissionsServiceTest extends TestCase
         static::assertSame('', $storedRevision);
 
         $calledListeners = $this->eventDispatcher->getCalledListeners();
-        $permissionsRevokedEvents = array_filter($calledListeners, static function ($listener): bool {
+        $permissionsRevokedEvents = array_filter($calledListeners, static function (array $listener): bool {
             return $listener['event'] === PermissionsRevokedEvent::class;
         });
 

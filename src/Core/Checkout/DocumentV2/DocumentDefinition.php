@@ -27,9 +27,6 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\DataAbstractionLayer\NumberRangeField;
 
-/**
- * @codeCoverageIgnore
- */
 #[Package('after-sales')]
 #[ClassMoved(version: 'v6.9.0', previousClassName: 'Shopware\Core\Checkout\Document\DocumentDefinition')]
 class DocumentDefinition extends EntityDefinition
@@ -56,6 +53,14 @@ class DocumentDefinition extends EntityDefinition
         return '6.0.0.0';
     }
 
+    public function getDefaults(): array
+    {
+        return [
+            'sent' => false,
+            'static' => false,
+        ];
+    }
+
     protected function getParentDefinitionClass(): ?string
     {
         return OrderDefinition::class;
@@ -74,6 +79,14 @@ class DocumentDefinition extends EntityDefinition
             });
         });
 
+        $sent = (new BoolField('sent', 'sent'))->addFlags(new ApiAware());
+        $static = (new BoolField('static', 'static'))->addFlags(new ApiAware());
+
+        if (Feature::isActive('v6.8.0.0')) {
+            $sent->addFlags(new Required());
+            $static->addFlags(new Required());
+        }
+
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey(), new Required()),
 
@@ -86,9 +99,9 @@ class DocumentDefinition extends EntityDefinition
             $orderVersionIdField,
 
             (new JsonField('config', 'config', [], []))->addFlags(new ApiAware(), new Required()),
-            (new BoolField('sent', 'sent'))->addFlags(new ApiAware()),
-            (new BoolField('static', 'static'))->addFlags(new ApiAware()),
-            (new StringField('deep_link_code', 'deepLinkCode'))->addFlags(new ApiAware(), new Required()),
+            $sent,
+            $static,
+            (new StringField('deep_link_code', 'deepLinkCode', 32))->addFlags(new ApiAware(), new Required()),
             (new NumberRangeField('document_number', 'documentNumber'))->addFlags(new ApiAware(), new SearchRanking(SearchRanking::HIGH_SEARCH_RANKING)),
             (new CustomFields())->addFlags(new ApiAware()),
 

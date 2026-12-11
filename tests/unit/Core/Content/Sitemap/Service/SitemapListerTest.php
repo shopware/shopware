@@ -34,7 +34,7 @@ class SitemapListerTest extends TestCase
         ]));
 
         $package = static::createStub(Package::class);
-        $package->method('getUrl')->willReturnCallback(static function (string $path) {
+        $package->method('getUrl')->willReturnCallback(static function (string $path): string {
             return $path;
         });
 
@@ -79,7 +79,7 @@ class SitemapListerTest extends TestCase
         ]));
 
         $package = static::createStub(Package::class);
-        $package->method('getUrl')->willReturnCallback(static function (string $path) {
+        $package->method('getUrl')->willReturnCallback(static function (string $path): string {
             return $path;
         });
 
@@ -118,7 +118,7 @@ class SitemapListerTest extends TestCase
         ]));
 
         $package = static::createStub(Package::class);
-        $package->method('getUrl')->willReturnCallback(static function (string $path) {
+        $package->method('getUrl')->willReturnCallback(static function (string $path): string {
             return 'https://shop.example/' . $path;
         });
 

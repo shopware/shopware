@@ -17,6 +17,9 @@ use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Rule\RuleScope;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -252,7 +255,10 @@ class LineItemDimensionHeightRuleTest extends TestCase
         $result = $lineItemDimensionHeightRule->getConstraints();
 
         static::assertArrayHasKey('operator', $result);
-        static::assertArrayHasKey('amount', $result);
+        static::assertEquals([
+            new NotBlank(),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
+        ], $result['amount']);
     }
 
     public function testGetConfig(): void

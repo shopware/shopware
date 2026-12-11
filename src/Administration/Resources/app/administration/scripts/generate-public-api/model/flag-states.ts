@@ -5,7 +5,8 @@
  * An element of the model carries the states it exists in. `read/flag-conditions.ts` decides them from the
  * feature checks around a piece of source.
  */
-import { isSameFlag, versionOfFlag } from '../../feature-flags';
+import { isSameFlag, majorFlagsOf, releasedFlagsOf, versionOfFlag } from '../../feature-flags';
+import type { FeatureConfig } from '../../feature-flags';
 import { byCodePoint } from '../helpers/code-point-order';
 
 /** @private */
@@ -55,6 +56,15 @@ export interface FlagOptions {
     majorFlags: readonly string[];
     /** The flags of a released major, which are on in both states, for example `v6.7.0.0`. */
     releasedFlags?: readonly string[];
+}
+
+/**
+ * @private
+ *
+ * The flags of a feature registry, as the generator and the break check read the source with them.
+ */
+export function flagOptionsOf(config: FeatureConfig): FlagOptions {
+    return { majorFlags: majorFlagsOf(config), releasedFlags: releasedFlagsOf(config) };
 }
 
 function isOneOf(flags: readonly string[]): (flag: string) => boolean {

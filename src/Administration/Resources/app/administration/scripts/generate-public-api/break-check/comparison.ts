@@ -5,7 +5,7 @@
  * command reads the trees from git and the page from GitHub, and both end here.
  */
 import { parseFeatureConfig } from '../../feature-flags';
-import { snapshotOptionsOf } from '../read/build-model';
+import { flagOptionsOf } from '../model/flag-states';
 import type { SourceTree } from '../source/source-tree';
 import { explainSourceTrees } from './break-check';
 import type { ExplainedFinding, FindingGroup } from './finding';
@@ -49,7 +49,7 @@ export function compareCommitTrees(
     { baseTree, headTree }: { baseTree: SourceTree; headTree: SourceTree },
     headFeatureRegistry: string,
 ): CommitComparison {
-    const options = snapshotOptionsOf(parseFeatureConfig(headFeatureRegistry));
+    const options = flagOptionsOf(parseFeatureConfig(headFeatureRegistry));
     const findings = explainSourceTrees(baseTree, headTree, options).map(
         (finding): DetailedFinding =>
             WITH_DETAIL.includes(finding.group)

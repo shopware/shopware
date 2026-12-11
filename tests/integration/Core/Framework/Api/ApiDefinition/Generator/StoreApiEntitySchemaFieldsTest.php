@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Util\Json;
@@ -37,6 +38,11 @@ class StoreApiEntitySchemaFieldsTest extends TestCase
      */
     private const STRUCT_PROPERTIES = ['translated', 'apiAlias'];
 
+    /**
+     * Fields that the definitions drop with 6.8, while the schemas list them until the cleanup.
+     */
+    private const REMOVED_WITH_6_8 = ['product' => ['states']];
+
     #[DataProvider('schemaProvider')]
     public function testSchemaListsExactlyTheFieldsTheStoreApiReturns(string $schemaName, string $entityName): void
     {
@@ -62,8 +68,13 @@ class StoreApiEntitySchemaFieldsTest extends TestCase
             }
         }
 
+        $ignored = self::STRUCT_PROPERTIES;
+        if (Feature::isActive('v6.8.0.0')) {
+            $ignored = [...$ignored, ...(self::REMOVED_WITH_6_8[$entityName] ?? [])];
+        }
+
         foreach (array_keys($properties) as $property) {
-            if (!isset($knownFields[$property]) && !\in_array($property, self::STRUCT_PROPERTIES, true)) {
+            if (!isset($knownFields[$property]) && !\in_array($property, $ignored, true)) {
                 $neverReturned[] = $property;
             }
         }

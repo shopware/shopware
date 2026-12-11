@@ -37,19 +37,13 @@ class Migration1792683630AddNotificationLifetimeConfigTest extends TestCase
         static::assertSame(1792683630, (new Migration1792683630AddNotificationLifetimeConfig())->getCreationTimestamp());
     }
 
-    public function testUpdateAddsThirtyDaysAsDefault(): void
+    public function testUpdateAddsThirtyDaysAsDefaultAndKeepsAnExistingValue(): void
     {
         $migration = new Migration1792683630AddNotificationLifetimeConfig();
         $migration->update($this->connection);
         $migration->update($this->connection);
 
         static::assertSame([['_value' => 2592000]], $this->fetchValues());
-    }
-
-    public function testUpdateKeepsAnExistingValue(): void
-    {
-        $migration = new Migration1792683630AddNotificationLifetimeConfig();
-        $migration->update($this->connection);
 
         $this->connection->update(
             'system_config',

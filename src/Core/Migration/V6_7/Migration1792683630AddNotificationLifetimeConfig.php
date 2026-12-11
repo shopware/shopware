@@ -14,6 +14,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 class Migration1792683630AddNotificationLifetimeConfig extends MigrationStep
 {
+    private const THIRTY_DAYS_IN_SECONDS = 30 * 24 * 60 * 60;
+
     public function getCreationTimestamp(): int
     {
         return 1792683630;
@@ -33,7 +35,7 @@ class Migration1792683630AddNotificationLifetimeConfig extends MigrationStep
         $connection->insert('system_config', [
             'id' => Uuid::randomBytes(),
             'configuration_key' => 'core.notification.entryLifetimeSeconds',
-            'configuration_value' => json_encode(['_value' => 2592000]),
+            'configuration_value' => json_encode(['_value' => self::THIRTY_DAYS_IN_SECONDS]),
             'sales_channel_id' => null,
             'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
         ]);

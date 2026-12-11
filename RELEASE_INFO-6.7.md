@@ -344,6 +344,7 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 The new scheduled task `notification.cleanup` deletes Administration notifications once a day when they are older than the system config value `core.notification.entryLifetimeSeconds`.
 The default is 30 days (`2592000`).
 Set it to `-1` to keep all notifications.
+A new index on `notification.created_at` keeps the cleanup cheap on large tables.
 
 ### Admin search indexers can be switched off at runtime
 

@@ -47,6 +47,11 @@ return RectorConfig::configure()
         EntitySearchResultGetEntitiesRector::class => [
             __DIR__ . '/tests/unit/Core/Framework/DataAbstractionLayer/Search/EntitySearchResultTest.php',
         ],
+
+        // string callables accept the object|string parts of array callables, strval(...) does not
+        FunctionFirstClassCallableRector::class => [
+            __DIR__ . '/src/Core/Framework/Adapter/Twig/SecurityExtension.php',
+        ],
     ])
     ->withCache(
         cacheDirectory: __DIR__ . '/var/cache/rector',

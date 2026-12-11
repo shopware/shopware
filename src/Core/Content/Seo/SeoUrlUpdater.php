@@ -13,7 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageLoaderInterface;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 
 /**
@@ -25,12 +25,11 @@ class SeoUrlUpdater
     /**
      * @internal
      *
-     * @param EntityRepository<LanguageCollection> $languageRepository
      * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
      * @param iterable<EntitySeoUrlRouteInterface> $entitySeoUrlRoutes
      */
     public function __construct(
-        private readonly EntityRepository $languageRepository,
+        private readonly LanguageLoaderInterface $languageLoader,
         private readonly SeoUrlRouteRegistry $seoUrlRouteRegistry,
         private readonly SeoUrlGenerator $seoUrlGenerator,
         private readonly SeoUrlPersister $seoUrlPersister,
@@ -102,7 +101,7 @@ class SeoUrlUpdater
         }
 
         $context = Context::createDefaultContext();
-        $chain = $this->fetchLanguageChains($context)[$languageId] ?? null;
+        $chain = $this->fetchLanguageChains()[$languageId] ?? null;
         $criteria = new Criteria([$salesChannelId]);
         $criteria->addAssociation('domains');
         $salesChannel = $this->salesChannelRepository->search($criteria, $context)->getEntities()->first();
@@ -180,7 +179,7 @@ class SeoUrlUpdater
     {
         $context = Context::createDefaultContext();
 
-        $languageChains = $this->fetchLanguageChains($context);
+        $languageChains = $this->fetchLanguageChains();
 
         $salesChannelIds = array_values(array_unique(array_column($templates, 'salesChannelId')));
         $criteria = new Criteria($salesChannelIds);
@@ -294,16 +293,13 @@ class SeoUrlUpdater
     /**
      * @return array<string, non-empty-list<string>>
      */
-    private function fetchLanguageChains(Context $context): array
+    private function fetchLanguageChains(): array
     {
-        $languages = $this->languageRepository->search(new Criteria(), $context)->getEntities()->getElements();
-
         $languageChains = [];
-        foreach ($languages as $language) {
-            $languageId = $language->getId();
+        foreach ($this->languageLoader->loadLanguages() as $languageId => $language) {
             $languageChains[$languageId] = array_values(array_filter([
                 $languageId,
-                $language->getParentId(),
+                $language['parentId'] ?? null,
                 Defaults::LANGUAGE_SYSTEM,
             ]));
         }

@@ -6,6 +6,7 @@ namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
@@ -299,7 +300,8 @@ class EntityReaderTest extends TestCase
         static::assertSame('Parent: Deutscher Name', $translatedFields['name']);
     }
 
-    #[DataProvider('partialReadAssociationCriteriaProvider')]
+    #[TestWith([false], 'associations loaded without pagination')]
+    #[TestWith([true], 'associations loaded with pagination')]
     public function testPartialReadOfVariantLoadsInheritedToManyAssociations(bool $restrictAssociations): void
     {
         $ids = new IdsCollection();
@@ -337,7 +339,8 @@ class EntityReaderTest extends TestCase
         static::assertSame([$ids->get('category-a')], array_values($categories->getIds()));
     }
 
-    #[DataProvider('partialReadAssociationCriteriaProvider')]
+    #[TestWith([false], 'associations loaded without pagination')]
+    #[TestWith([true], 'associations loaded with pagination')]
     public function testPartialReadOverToOneAssociationLoadsInheritedToManyAssociationsOfVariant(bool $restrictAssociations): void
     {
         $ids = new IdsCollection();
@@ -377,12 +380,6 @@ class EntityReaderTest extends TestCase
         $categories = $variant->get('categories');
         static::assertInstanceOf(EntityCollection::class, $categories);
         static::assertSame([$ids->get('category-a')], array_values($categories->getIds()));
-    }
-
-    public static function partialReadAssociationCriteriaProvider(): \Generator
-    {
-        yield 'associations without criteria' => [false];
-        yield 'associations with limit and sorting' => [true];
     }
 
     public function testAssociationWithOrderBy(): void

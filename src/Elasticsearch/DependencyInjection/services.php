@@ -816,6 +816,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CustomFieldService::class),
             service(AbstractKeyValueStorage::class),
             service(ProductCriteriaParser::class . '.inner'),
+            param('elasticsearch.search.precision_threshold'),
         ]);
 
     $services->set(ElasticsearchOptimizeSwitch::class)

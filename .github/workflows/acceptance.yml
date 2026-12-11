@@ -340,6 +340,14 @@ jobs:
         uses: ./new-shopware/.github/actions/playwright-install
         with:
           working-directory: new-shopware/tests/acceptance
+      # separate output and report directories, so the update test run does not wipe these results;
+      # the snapshot of the created entities is compared again by the post-update tests
+      - name: Create the update check data
+        working-directory: new-shopware/tests/acceptance
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: pre-update-results/playwright-report
+        run: npx playwright test --project=PreUpdate --trace=on --output=pre-update-results/test-results
+
       - name: Run update tests with reporting
         if: ${{ inputs.currents && 'true' || '' }}
         working-directory: new-shopware/tests/acceptance
@@ -392,6 +400,7 @@ jobs:
           name: playwright-report-update-${{ matrix.update.type }}-${{ matrix.update.version }}${{ matrix.update.major && '-major' || '' }}
           path: |
             new-shopware/tests/acceptance/test-results/
+            new-shopware/tests/acceptance/pre-update-results/
             new-shopware/tests/acceptance/post-update-results/
             old-shopware/var/log/
           retention-days: 3

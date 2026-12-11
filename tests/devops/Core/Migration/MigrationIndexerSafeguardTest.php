@@ -206,12 +206,10 @@ class MigrationIndexerSafeguardTest extends TestCase
      */
     private static function cachedSafeguard(string $relativeBase): MigrationIndexerSafeguard
     {
-        if (!isset(self::$safeguardByBase[$relativeBase])) {
-            self::$safeguardByBase[$relativeBase] = new MigrationIndexerSafeguard(
-                __DIR__ . '/../../../../' . $relativeBase,
-                self::enforcedVersions(),
-            );
-        }
+        self::$safeguardByBase[$relativeBase] ??= new MigrationIndexerSafeguard(
+            __DIR__ . '/../../../../' . $relativeBase,
+            self::enforcedVersions(),
+        );
 
         return self::$safeguardByBase[$relativeBase];
     }

@@ -18,9 +18,7 @@ class SeoResolverData
     {
         $this->entityMap[$entityName] ??= [];
 
-        if (!isset($this->entityMap[$entityName][$entity->getUniqueIdentifier()])) {
-            $this->entityMap[$entityName][$entity->getUniqueIdentifier()] = [];
-        }
+        $this->entityMap[$entityName][$entity->getUniqueIdentifier()] ??= [];
 
         /**
          * The same entity can be added multiple times, e.g. if the same product is assigned in multiple cross-selling groups

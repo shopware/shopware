@@ -366,9 +366,7 @@ class SalesChannelValidator implements EventSubscriberInterface
 
             $salesChannelData = $mapping->get($id);
 
-            if ($salesChannelData->typeId === null) {
-                $salesChannelData->typeId = $record['type_id'];
-            }
+            $salesChannelData->typeId ??= $record['type_id'];
             $salesChannelData->currentDefault = $record['current_default'];
             $salesChannelData->state[] = $record[$mappingField];
             $salesChannelData->inserts = array_values(array_filter(

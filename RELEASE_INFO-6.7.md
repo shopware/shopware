@@ -89,6 +89,16 @@ Such fields now use the column type of their closest registered parent, so the c
 Filters nested in a `MultiFilter` and post filters are not checked.
 `Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
+### Elasticsearch: search keeps letter-digit words like "G6" whole
+
+Multi-word searches containing a word like "G6", "C9" or "and/or" now get the exact phrase boost.
+
+`sw_english_stop_filter` and `sw_german_stop_filter` now come first in `sw_english_technical_term_search_analyzer` and `sw_german_technical_term_search_analyzer`, before `lowercase`.
+If your extension inserts a filter next to them, it now sees whole words in their original case, so set `ignore_case: true` on custom stop filters.
+
+Run `bin/console es:index` and `bin/console es:admin:index` after deploying.
+Until then, search behaves as before.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

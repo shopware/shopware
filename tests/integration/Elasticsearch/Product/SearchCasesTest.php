@@ -7,6 +7,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
@@ -829,6 +831,51 @@ class SearchCasesTest extends TestCase
         static::assertSame('phrase', $ids->getKey($firstId), print_r($result->getData(), true));
     }
 
+    #[DataProvider('phraseWithSplitWordProvider')]
+    public function testPhraseBoostAppliesWhenAQueryWordSplitsIntoDroppedParts(string $term, string $phraseName, string $scatteredName, bool $german = false): void
+    {
+        $ids = new IdsCollection();
+        $connection = static::getContainer()->get(Connection::class);
+        $context = Context::createDefaultContext();
+
+        $phrase = self::product($ids, 'phrase', 'DE-SPLIT-1', $phraseName);
+        $scattered = self::product($ids, 'scattered', 'DE-SPLIT-2', $scatteredName);
+
+        if ($german) {
+            $germanId = (string) $connection->fetchOne(
+                'SELECT LOWER(HEX(language.id)) FROM language INNER JOIN locale ON locale.id = language.translation_code_id WHERE locale.code = :code',
+                ['code' => 'de-DE'],
+            );
+            $phrase['translations'][$germanId]['name'] = $phraseName;
+            $scattered['translations'][$germanId]['name'] = $scatteredName;
+            $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [$germanId, Defaults::LANGUAGE_SYSTEM]);
+        }
+
+        $this->clearElasticsearch();
+        $connection->executeStatement('DELETE FROM product');
+        static::getContainer()->get('product.repository')->create([$phrase, $scattered], Context::createDefaultContext());
+
+        $this->setSearchConfiguration(true, ['name']);
+        $this->setSearchScores(['name' => 700]);
+
+        $this->indexElasticSearch();
+
+        $scores = $this->scoresByKey($ids, $term, $context);
+
+        static::assertArrayHasKey('phrase', $scores, print_r($scores, true));
+        static::assertArrayHasKey('scattered', $scores, print_r($scores, true));
+        static::assertGreaterThan($scores['scattered'], $scores['phrase'], print_r($scores, true));
+    }
+
+    public static function phraseWithSplitWordProvider(): \Generator
+    {
+        yield 'word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
+        yield 'word with a one-character part and a comma' => ['LG G6, 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
+        yield 'word with a stop-word part' => ['and/or switch', 'Relay and/or Switch Box', 'Switch Relay Box and/or'];
+        yield 'German: word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6', true];
+        yield 'German: word with a stop-word part' => ['und/oder schalter', 'Relais und/oder Schalter Box', 'Schalter Relais Box und/oder', true];
+    }
+
     protected function getDiContainer(): ContainerInterface
     {
         return static::getContainer();
@@ -837,14 +884,14 @@ class SearchCasesTest extends TestCase
     /**
      * @return array<string, float> live _score per IdsCollection key, for products matched by the term
      */
-    private function scoresByKey(IdsCollection $ids, string $term): array
+    private function scoresByKey(IdsCollection $ids, string $term, ?Context $context = null): array
     {
         $criteria = new Criteria();
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
         $criteria->setTerm($term);
 
         $definition = static::getContainer()->get(ProductDefinition::class);
-        $result = $this->createEntitySearcher()->search($definition, $criteria, Context::createDefaultContext());
+        $result = $this->createEntitySearcher()->search($definition, $criteria, $context ?? Context::createDefaultContext());
 
         $scores = [];
         foreach ($result->getData() as $item) {

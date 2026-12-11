@@ -22,6 +22,12 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchTokenizer
 class ProductSearchQueryBuilder extends AbstractProductSearchQueryBuilder
 {
     /**
+     * Sentence punctuation and brackets at the start or end of a word, e.g. `g6,` or `(oled)`, removed from the phrase term.
+     * Symbols such as `€`, `%` or `#` stay, because the index keeps them as part of the word.
+     */
+    private const PHRASE_WORD_EDGE_PUNCTUATION = '/(?<!\S)[,.;:!?"\'()\[\]{}<>]+|[,.;:!?"\'()\[\]{}<>]+(?!\S)/u';
+
+    /**
      * @internal
      */
     public function __construct(
@@ -102,7 +108,7 @@ class ProductSearchQueryBuilder extends AbstractProductSearchQueryBuilder
         // only re-rank documents that already satisfy the gate above — it never loosens AND.
         $phraseQuery = $this->tokenQueryBuilder->build(
             $entity,
-            $originalTerm,
+            preg_replace(self::PHRASE_WORD_EDGE_PUNCTUATION, '', $originalTerm) ?? $originalTerm,
             array_map(static fn (SearchFieldConfig $config): SearchFieldConfig => $config->withPhrase(), $configs),
             $context,
         );

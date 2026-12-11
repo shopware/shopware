@@ -34,6 +34,8 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
     }
 
     /**
+     * @internal
+     *
      * Keep PHP's native property names, including visibility prefixes and private
      * descendant state. Only the runtime cache entry is omitted; serializing a live
      * wrapper must not release its ownership or serialize the template and weak lookup.
@@ -49,6 +51,8 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
     }
 
     /**
+     * @internal
+     *
      * Requires scalar, enum or array state, with Struct extensions handled separately.
      * Descendants inherit this contract and can return null if their state needs different handling.
      */
@@ -96,6 +100,8 @@ abstract class HydrationCopyStruct extends Struct implements HydrationCopyInterf
     }
 
     /**
+     * @internal
+     *
      * Custom mutators must call this before changing state, just like assign()/assignRecursive().
      */
     protected function releaseHydrationSource(): void

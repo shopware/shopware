@@ -28,7 +28,10 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -112,6 +115,30 @@ class ZugferdBuilderTest extends TestCase
         foreach ($customerData as $value) {
             static::assertStringContainsString($value, $xmlContent);
         }
+    }
+
+    public function testBuildDocumentRemovesWhitespaceFromIban(): void
+    {
+        $iban = "DE89 3704\u{00A0}0044\t0532\u{202F}0130 00";
+        $documentConfig = $this->buildDocumentConfig();
+        $documentConfig->setBankIban($iban);
+
+        $paymentMethod = new PaymentMethodEntity();
+        $paymentMethod->setTechnicalName('payment_invoicepayment');
+        $paymentMethod->setName('Invoice');
+
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId(Uuid::randomHex());
+        $transaction->setPaymentMethod($paymentMethod);
+
+        $order = $this->buildOrder();
+        $order->setPrimaryOrderTransaction($transaction);
+        $order->setTransactions(new OrderTransactionCollection([$transaction]));
+
+        $xml = $this->createZugferdBuilder()->buildDocument($order, $documentConfig, Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:IBANID>DE89370400440532013000</ram:IBANID>', $xml);
+        static::assertSame($iban, $documentConfig->getBankIban());
     }
 
     public function testHandleCreditLineItemByDocumentType(): void

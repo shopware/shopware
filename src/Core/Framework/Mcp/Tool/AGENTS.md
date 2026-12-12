@@ -32,6 +32,7 @@ The `description` argument on `#[McpTool]` is what the agent reads to pick a too
   It matches whole words of the query, in their singular form, against the tool name, the title and the first sentence of the description before the parameter names and the rest of the description.
   A word that only a later sentence names, such as "count" in "for counts, use shopware-entity-aggregate instead", ranks the tool low.
   A tool with `#[McpToolRequires(entityParam: ...)]` matches an entity the query names, such as "products", when the caller holds one of its `operations` on that entity, and the result names the entity to pass.
+  A tool with `#[McpToolRequiresNoPrivilege(entityParam: ...)]` matches the entity for every caller.
   The entity does not add to its score, so its description must still name the operation, such as "count" or "delete".
   A field of that entity, such as "price" in "average price of a product", matches the same way, when no other part of the tool matches the word.
   A few everyday verbs also match as the verb the tools use: "find" and "show" as "search", "get" and "fetch" as "read", "add" and "new" as "create", "rename" and "deactivate" as "update", and "remove" as "delete".
@@ -113,6 +114,8 @@ class EntityReadTool extends McpToolResponse { ... }
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
 - Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']` (optionally with `modeArgument` for a tool whose mode argument names the one operation it performs), or `operationsArgument` with `entityParam` and `operations: ['create', 'update', 'delete']` for a batch of sync operations, or `recordsArgument` with `entityKey` when every record names its own entity (`shopware-state-transition`). See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor reads the arguments as the client sent them and does not apply defaults, except that a missing `dryRun` counts as a dry run.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
+  If it works on one entity passed at runtime, it names that parameter with `entityParam: 'entity'`, so the tool search matches the entity a query names.
+  This affects the ranking only and stays out of the privilege map.
 
 ### Current privilege declarations (core tools)
 

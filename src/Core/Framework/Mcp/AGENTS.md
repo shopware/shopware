@@ -216,6 +216,7 @@ Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequires]` lists the ACL privileges it needs.
 `#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as the three discovery meta-tools.
 Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
+An opt-out tool that works on one entity names its parameter with `entityParam`; only the tool search reads it, to match the entity a query names.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.
 

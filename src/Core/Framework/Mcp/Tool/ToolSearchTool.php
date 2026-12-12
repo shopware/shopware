@@ -30,6 +30,9 @@ class ToolSearchTool extends AbstractToolSearchTool
 {
     /**
      * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $toolPrivileges tool name => privilege info
+     * @param array<string, string> $entityParamsWithoutPrivilege tool name => entity parameter, for the tools whose
+     *                                                            #[McpToolRequiresNoPrivilege] names one. They match the
+     *                                                            entity of a query for every caller.
      */
     public function __construct(
         ?RegistryInterface $registry,
@@ -40,6 +43,7 @@ class ToolSearchTool extends AbstractToolSearchTool
         private readonly ?DefinitionInstanceRegistry $definitions = null,
         private readonly ?McpContextProvider $contextProvider = null,
         private readonly array $toolPrivileges = [],
+        private readonly array $entityParamsWithoutPrivilege = [],
     ) {
         parent::__construct($registry, $search, $allowlistProvider, $toolsetRegistry, $requestStack);
     }
@@ -77,6 +81,7 @@ class ToolSearchTool extends AbstractToolSearchTool
             $toolOperations,
             $context->isAllowed(...),
             static fn (string $entity): array => array_map(\strval(...), $definitions->getByEntityName($entity)->getFields()->getKeys()),
+            array_keys($this->entityParamsWithoutPrivilege),
         );
     }
 

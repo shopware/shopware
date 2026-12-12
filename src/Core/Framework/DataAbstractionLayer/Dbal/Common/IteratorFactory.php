@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
@@ -26,17 +27,20 @@ class IteratorFactory
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
-        private readonly DefinitionInstanceRegistry $registry
+        private readonly DefinitionInstanceRegistry $registry,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 
     /**
      * @param array{offset: int|null}|null $lastId
      */
-    public function createIterator(string|EntityDefinition $definition, ?array $lastId = null, int $limit = 50, ?string $versionId = null): IterableQuery
+    public function createIterator(string|EntityDefinition $definition, ?array $lastId = null, ?int $limit = null, ?string $versionId = null): IterableQuery
     {
         if (\is_string($definition)) {
             $definition = $this->registry->getByEntityName($definition);
@@ -53,7 +57,7 @@ class IteratorFactory
             $query = new PrimaryKeyScanQueryBuilder($this->connection, $entity, $index);
             $query->orderBy($escaped . '.id');
         }
-        $query->setMaxResults($limit);
+        $query->setMaxResults($limit ?? $this->indexingBatchSize);
 
         if ($definition->isVersionAware() && $versionId !== null) {
             $versionColumn = 'version_id';

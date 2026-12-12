@@ -3,8 +3,10 @@
 namespace Shopware\Tests\Integration\Core\Framework\Adapter\Database;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\SyntaxErrorException;
 use Pdo\Mysql;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Database\MySQLFactory;
 use Shopware\Core\Framework\Feature;
@@ -23,6 +25,65 @@ class MySQLFactoryTest extends TestCase
 {
     use EnvTestBehaviour;
     use KernelTestBehaviour;
+
+    /**
+     * @return iterable<string, array{?string, int}>
+     */
+    public static function indexingBatchSizes(): iterable
+    {
+        yield 'default batch size' => [null, 500];
+        yield 'smaller batch keeps the database threshold' => ['100', 100];
+        yield 'batch at the old threshold' => ['200', 200];
+        yield 'larger batch raises the threshold' => ['700', 700];
+        yield 'threshold is capped at the database maximum' => ['4294967295', 4294967295];
+    }
+
+    #[DataProvider('indexingBatchSizes')]
+    public function testIndexDiveLimitFollowsTheBatchSizeAfterReconnecting(?string $value, int $batchSize): void
+    {
+        $this->setEnvVars(['SHOPWARE_DAL_INDEXING_BATCH_SIZE' => $value]);
+        static::assertSame($batchSize, static::getContainer()->getParameter('shopware.dal.indexing_batch_size'));
+        $connection = MySQLFactory::create();
+
+        try {
+            $globalLimit = (int) $connection->fetchOne('SELECT @@global.eq_range_index_dive_limit');
+            $expected = $globalLimit === 0 ? 0 : max($globalLimit, min(4294967295, $batchSize + 1));
+            for ($attempt = 0; $attempt < 2; ++$attempt) {
+                static::assertSame($expected, (int) $connection->fetchOne('SELECT @@session.eq_range_index_dive_limit'));
+                static::assertSame($globalLimit, (int) $connection->fetchOne('SELECT @@global.eq_range_index_dive_limit'));
+                $connection->close();
+            }
+        } finally {
+            $connection->close();
+        }
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function existingIndexDiveLimits(): iterable
+    {
+        yield 'unlimited is preserved' => [0];
+        yield 'higher threshold is preserved' => [2000];
+    }
+
+    #[DataProvider('existingIndexDiveLimits')]
+    public function testIndexDiveLimitPreservesExistingSessionTuning(int $limit): void
+    {
+        $this->setEnvVars(['SHOPWARE_DAL_INDEXING_BATCH_SIZE' => '500']);
+        $parameters = MySQLFactory::create()->getParams();
+        // Simulate the server default on this connection without changing the global value for other tests.
+        $parameters['driverOptions'][Mysql::ATTR_MULTI_STATEMENTS] = true;
+        $parameters['driverOptions'][Mysql::ATTR_INIT_COMMAND] = 'SET @@session.eq_range_index_dive_limit = ' . $limit . '; '
+            . $parameters['driverOptions'][Mysql::ATTR_INIT_COMMAND];
+        $connection = DriverManager::getConnection($parameters);
+
+        try {
+            static::assertSame($limit, (int) $connection->fetchOne('SELECT @@session.eq_range_index_dive_limit'));
+        } finally {
+            $connection->close();
+        }
+    }
 
     public function testApplicationConnectionMatchesTheRegisteredFeatureFlag(): void
     {

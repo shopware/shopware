@@ -50,6 +50,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      *
      * @param EntityRepository<ProductCollection> $repository
      * @param EntityRepository<LanguageCollection> $languageRepository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
@@ -60,6 +61,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         private readonly EntityRepository $languageRepository,
         private readonly bool $indexingEnabled,
         ?ParameterBagInterface $parameterBag = null,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
         $maxResultWindow = self::SEARCH_PAGE_SIZE;
         if ($parameterBag?->has('elasticsearch.enabled') && $parameterBag->get('elasticsearch.enabled')) {
@@ -162,7 +164,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 
         $ids = array_unique([...$toBeAdded, ...$toBeDeleted]);
 
-        foreach (array_chunk($ids, 250) as $chunkedIds) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunkedIds) {
             $this->manyToManyIdFieldUpdater->update(
                 ProductDefinition::ENTITY_NAME,
                 $chunkedIds,
@@ -334,7 +336,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         $ids = Uuid::fromHexToBytesList($productIds);
         sort($ids);
 
-        foreach (array_chunk($ids, 250) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'SELECT id FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
                 [
@@ -354,7 +356,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function insertMappings(array $productIds, string $binaryStreamId): void
     {
-        foreach (array_chunk($productIds, 250) as $chunk) {
+        foreach (array_chunk($productIds, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'INSERT IGNORE INTO product_stream_mapping (product_id, product_version_id, product_stream_id)
                  SELECT product.id, product.version_id, :streamId

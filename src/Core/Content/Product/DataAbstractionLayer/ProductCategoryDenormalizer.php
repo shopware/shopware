@@ -21,13 +21,15 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 class ProductCategoryDenormalizer
 {
-    private const BATCH_SIZE = 500;
-
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
+    ) {
     }
 
     /**
@@ -114,7 +116,7 @@ class ProductCategoryDenormalizer
         $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
         $inserts = [];
-        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: self::BATCH_SIZE);
+        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: $this->indexingBatchSize);
         $deletes = [];
 
         foreach ($changes as $productId => $change) {
@@ -154,7 +156,7 @@ class ProductCategoryDenormalizer
         sort($ids);
 
         $columns = [];
-        foreach (array_chunk($ids, 250) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             /** @var array<string, string|null> $locked */
             $locked = $this->connection->fetchAllKeyValue(
                 'SELECT LOWER(HEX(id)), category_tree FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
@@ -261,7 +263,7 @@ class ProductCategoryDenormalizer
             return;
         }
 
-        $queue = new MultiInsertQueryQueue($this->connection, self::BATCH_SIZE, true);
+        $queue = new MultiInsertQueryQueue($this->connection, ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, true);
         foreach ($inserts as $insert) {
             $queue->addInsert('product_category_tree', $insert);
         }

@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\Product\DataAbstractionLayer;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\VariantListingUpdater;
 use Shopware\Core\Defaults;
@@ -32,7 +33,11 @@ class VariantListingUpdaterTest extends TestCase
         $this->updater = new VariantListingUpdater($this->connection);
     }
 
-    public function testBatchUpdateDisplaysStandaloneProductsAndGroupsSimpleVariants(): void
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('indexingBatchSizes')]
+    public function testBatchUpdateDisplaysStandaloneProductsAndGroupsSimpleVariants(int $batchSize): void
     {
         $version = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
         $ids = [];
@@ -59,7 +64,7 @@ class VariantListingUpdaterTest extends TestCase
             $expected[$variant] = hash('sha256', strtoupper($parent));
         }
 
-        $this->updater->update($ids, Context::createDefaultContext());
+        (new VariantListingUpdater($this->connection, $batchSize))->update($ids, Context::createDefaultContext());
 
         $actual = $this->connection->fetchAllKeyValue(
             'SELECT LOWER(HEX(id)), display_group FROM product WHERE id IN (:ids) AND version_id = :version',
@@ -69,6 +74,15 @@ class VariantListingUpdaterTest extends TestCase
         ksort($expected);
         ksort($actual);
         static::assertSame($expected, $actual);
+    }
+
+    /**
+     * @return \Generator<string, array{positive-int}>
+     */
+    public static function indexingBatchSizes(): \Generator
+    {
+        yield 'default entity batch' => [500];
+        yield 'configured entity batch' => [37];
     }
 
     public function testUpdateAppliesSha256DisplayGroupForListingGroupConfiguration(): void

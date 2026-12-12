@@ -870,6 +870,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
             service(DefinitionInstanceRegistry::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(DefinitionInstanceRegistry::class)

@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\OffsetQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\AutoIncrementField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
@@ -46,6 +47,60 @@ class IteratorFactoryTest extends TestCase
     {
         $this->registry = static::createStub(DefinitionInstanceRegistry::class);
         $this->factory = new IteratorFactory(static::createStub(Connection::class), $this->registry);
+    }
+
+    /**
+     * @param positive-int $configuredSize
+     */
+    #[DataProvider('batchSizeCases')]
+    public function testUsesConfiguredBatchSizeUnlessLimitIsExplicit(int $configuredSize, ?int $limit, int $expected, bool $autoIncrement): void
+    {
+        $definition = new class extends EntityDefinition {
+            public bool $autoIncrement = false;
+
+            public function getEntityName(): string
+            {
+                return 'test_entity';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection($this->autoIncrement ? [new AutoIncrementField()] : []);
+            }
+        };
+        $definition->autoIncrement = $autoIncrement;
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $definition->compile($registry);
+        $factory = new IteratorFactory(static::createStub(Connection::class), $registry, $configuredSize);
+
+        $iterator = $limit === null ? $factory->createIterator($definition) : $factory->createIterator($definition, limit: $limit);
+
+        static::assertSame($expected, $iterator->getQuery()->getMaxResults());
+    }
+
+    public static function batchSizeCases(): \Generator
+    {
+        yield 'default keyset batch' => [500, null, 500, true];
+        yield 'default offset batch' => [500, null, 500, false];
+        yield 'custom configured batch' => [250, null, 250, true];
+        yield 'previous size can be configured' => [50, null, 50, false];
+        yield 'explicit previous limit is preserved' => [500, 50, 50, true];
+        yield 'storefront search limit stays separate' => [500, 100, 100, true];
+        yield 'admin search limit stays separate' => [50, 1000, 1000, false];
+        yield 'explicit zero limit is preserved' => [500, 0, 0, false];
+    }
+
+    public function testDefaultBatchSizeAlsoAppliesWithNamedVersionArgument(): void
+    {
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $definition = new CategoryDefinition();
+        $definition->compile($registry);
+        $factory = new IteratorFactory(static::createStub(Connection::class), $registry);
+
+        $iterator = $factory->createIterator($definition, versionId: Defaults::LIVE_VERSION);
+
+        static::assertSame(500, $iterator->getQuery()->getMaxResults());
+        static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $iterator->getQuery()->getParameter('versionId'));
     }
 
     #[DisabledFeatures(['PERFORMANCE_TWEAKS'])]

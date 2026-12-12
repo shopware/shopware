@@ -40,10 +40,12 @@ class ProductCategoryDenormalizerTest extends TestCase
                 ['product_id' => Uuid::randomHex(), 'paths' => '|' . Uuid::randomHex() . '|', 'ids' => $categoryId],
                 ['product_id' => Uuid::randomHex(), 'paths' => '|' . Uuid::randomHex() . '|', 'ids' => $categoryId],
             ],
-            static fn (ProductCategoryDenormalizer $denormalizer) => $denormalizer->update([$parentId], Context::createDefaultContext())
+            static fn (ProductCategoryDenormalizer $denormalizer) => $denormalizer->update([$parentId], Context::createDefaultContext()),
+            indexingBatchSize: 2
         );
 
         static::assertNotSame([], $writes);
+        static::assertCount(3, $writes, 'Three product updates use two batches, followed by one mapping insert.');
         static::assertNotContains(null, $writes, 'The category tree was written outside of a transaction.');
         static::assertCount(1, array_unique($writes), 'The category tree was written in more than one transaction.');
     }
@@ -118,10 +120,11 @@ class ProductCategoryDenormalizerTest extends TestCase
      * @param list<array{product_id: string, paths: string, ids: string}> $mapping category mapping the read side returns per product
      * @param \Closure(ProductCategoryDenormalizer): void $action
      * @param list<array{product_id: string, category_id: string}> $storedTree tree rows already stored for the products
+     * @param positive-int $indexingBatchSize
      *
      * @return list<int|null> for every write, the number of the outermost transaction it ran in, or null outside of one
      */
-    private function captureWrites(array $mapping, \Closure $action, bool $retryFirstCommit = false, array $storedTree = []): array
+    private function captureWrites(array $mapping, \Closure $action, bool $retryFirstCommit = false, array $storedTree = [], int $indexingBatchSize = 500): array
     {
         $recorder = new TransactionRecorder($retryFirstCommit);
 
@@ -146,7 +149,7 @@ class ProductCategoryDenormalizerTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (\Closure $closure): mixed => $recorder->transactional($closure, $connection));
 
-        $action(new ProductCategoryDenormalizer($connection));
+        $action(new ProductCategoryDenormalizer($connection, $indexingBatchSize));
 
         return $recorder->writes;
     }

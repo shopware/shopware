@@ -4,6 +4,7 @@ namespace Shopware\Core\Content\Category\DataAbstractionLayer;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
@@ -13,13 +14,14 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('discovery')]
 class CategoryBreadcrumbUpdater
 {
-    private const WRITE_CHUNK_SIZE = 250;
-
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 
@@ -163,7 +165,7 @@ class CategoryBreadcrumbUpdater
             ];
         }
 
-        foreach (array_chunk($rows, self::WRITE_CHUNK_SIZE) as $chunk) {
+        foreach (array_chunk($rows, $this->indexingBatchSize) as $chunk) {
             $this->write($chunk);
         }
     }

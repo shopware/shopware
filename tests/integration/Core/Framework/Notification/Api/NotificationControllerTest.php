@@ -10,6 +10,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Notification\NotificationCollection;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Tests\Integration\Core\Framework\App\GuzzleTestClientBehaviour;
 use Symfony\Component\HttpFoundation\Response;
@@ -123,7 +124,9 @@ class NotificationControllerTest extends TestCase
         ?array $userPrivileges,
         int $resultQuantity
     ): void {
+        $id = Uuid::randomHex();
         $data = [
+            'id' => $id,
             'status' => 'success',
             'message' => 'This is a successful message',
             'adminOnly' => $adminOnly,
@@ -142,16 +145,20 @@ class NotificationControllerTest extends TestCase
 
         $content = \json_decode($this->getBrowser()->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
+        // An updated shop already has notifications, a migration adds one for example
+        $notifications = array_column($content['notifications'], null, 'id');
+
         if ($resultQuantity === 0) {
-            static::assertCount(0, $content['notifications']);
+            static::assertArrayNotHasKey($id, $notifications);
 
             return;
         }
 
-        static::assertSame($data['status'], $content['notifications'][0]['status']);
-        static::assertSame($data['message'], $content['notifications'][0]['message']);
-        static::assertSame($data['adminOnly'], $content['notifications'][0]['adminOnly']);
-        static::assertSame($data['requiredPrivileges'], $content['notifications'][0]['requiredPrivileges']);
+        static::assertArrayHasKey($id, $notifications);
+        static::assertSame($data['status'], $notifications[$id]['status']);
+        static::assertSame($data['message'], $notifications[$id]['message']);
+        static::assertSame($data['adminOnly'], $notifications[$id]['adminOnly']);
+        static::assertSame($data['requiredPrivileges'], $notifications[$id]['requiredPrivileges']);
         static::assertIsString($content['timestamp']);
         static::assertNotSame('', $content['timestamp']);
     }

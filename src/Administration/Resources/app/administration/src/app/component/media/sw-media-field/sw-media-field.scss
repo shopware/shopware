@@ -3,6 +3,9 @@
 $sw-media-field-border-radius-input: $border-radius-default;
 $sw-media-field-border-radius-picker: $border-radius-default;
 $sw-media-field-border-color-picker: var(--color-border-secondary-default);
+$sw-media-field-border-width-picker: 1px;
+$sw-media-field-padding-picker: 30px;
+$sw-media-field-frame-height-picker: 2 * ($sw-media-field-padding-picker + $sw-media-field-border-width-picker);
 
 .sw-media-field {
     position: relative;
@@ -60,10 +63,17 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
 .mt-floating-ui__content.sw-media-field__expanded-content {
     z-index: $z-index-context-menu;
     width: 380px;
-    padding: 30px;
+    padding: $sw-media-field-padding-picker;
     background-color: var(--color-elevation-surface-raised);
-    border: 1px solid $sw-media-field-border-color-picker;
+    border: $sw-media-field-border-width-picker solid $sw-media-field-border-color-picker;
     border-radius: $sw-media-field-border-radius-picker;
+
+    // WHY: The surface and its arrow sit on the floating container, so the inner wrapper scrolls
+    // and leaves the arrow unclipped. Its limit subtracts the padding and border of the surface.
+    .sw-media-field__picker-content {
+        max-height: calc(var(--mt-floating-ui-available-height) - #{$sw-media-field-frame-height-picker});
+        overflow-y: auto;
+    }
 
     .sw-simple-search-field {
         margin-bottom: 8px;

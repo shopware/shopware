@@ -141,11 +141,11 @@ final class McpWritePayloadValidator
 
         $found = [];
         foreach ($idsByVersion as $versionId => $ids) {
-            $versionContext = strtolower((string) $versionId) === strtolower($context->getVersionId()) ? $context : $context->createWithVersionId((string) $versionId);
+            $versionContext = strtolower($versionId) === strtolower($context->getVersionId()) ? $context : $context->createWithVersionId($versionId);
 
             foreach ($this->registry->getRepository($definition->getEntityName())->searchIds(new Criteria(array_values($ids)), $versionContext)->getIds() as $id) {
                 if (\is_string($id)) {
-                    $found[$this->composeKey($id, (string) $versionId)] = true;
+                    $found[$this->composeKey($id, $versionId)] = true;
                 }
             }
         }

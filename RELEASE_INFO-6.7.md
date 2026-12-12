@@ -569,6 +569,7 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
 The DAL never wrote these fields, so API behavior is unchanged.
 If you generate request types from the schema, regenerate them and stop sending these fields.
+
 ### Caption files can be linked to videos
 
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.

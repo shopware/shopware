@@ -8,6 +8,11 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -202,6 +207,10 @@ class McpToolPrivilegeEnforcer
      * id, else the version of the context. Without a context, as in tests that only ask for the declared
      * privileges, that is the live version.
      *
+     * An entity without an `id` primary key, such as a translation or a mapping, is identified by the combination of
+     * its primary key fields instead. A record that sets none of them to a valid id needs `create`, as the DAL cannot
+     * match it to a row. The version part of that key follows the same rule as above.
+     *
      * @param list<mixed> $records
      *
      * @return array{bool, bool}
@@ -212,8 +221,23 @@ class McpToolPrivilegeEnforcer
         $needsUpdate = false;
         $contextVersionId = $context?->getVersionId() ?? Defaults::LIVE_VERSION;
         $idsByVersion = [];
+        $compositeKeys = [];
+        $definition = $this->registry->getByEntityName($entity);
+        $composite = $definition->getPrimaryKeys()->get('id') === null;
 
         foreach ($records as $record) {
+            if ($composite) {
+                $key = \is_array($record) ? $this->compositeKey($definition, $record, $contextVersionId) : null;
+
+                if ($key === null) {
+                    $needsCreate = true;
+                } else {
+                    $compositeKeys[] = $key;
+                }
+
+                continue;
+            }
+
             if (\is_array($record) && isset($record['id']) && \is_string($record['id']) && Uuid::isValid($record['id'])) {
                 $versionId = isset($record['versionId']) && \is_string($record['versionId']) && Uuid::isValid($record['versionId']) ? $record['versionId'] : $contextVersionId;
                 $idsByVersion[$versionId][] = $record['id'];
@@ -222,7 +246,7 @@ class McpToolPrivilegeEnforcer
             }
         }
 
-        if ($idsByVersion === []) {
+        if ($idsByVersion === [] && $compositeKeys === []) {
             return [$needsCreate, $needsUpdate];
         }
 
@@ -242,7 +266,68 @@ class McpToolPrivilegeEnforcer
             }
         }
 
+        foreach ($compositeKeys as $key) {
+            if ($this->compositeKeyExists($definition, $key)) {
+                $needsUpdate = true;
+            } else {
+                $needsCreate = true;
+            }
+        }
+
         return [$needsCreate, $needsUpdate];
+    }
+
+    /**
+     * @param array<mixed> $record
+     *
+     * @return array<string, string>|null the binary value of every primary key column by its storage name, null if a
+     *                                    part of the key is no valid id
+     */
+    private function compositeKey(EntityDefinition $definition, array $record, string $contextVersionId): ?array
+    {
+        $key = [];
+
+        foreach ($definition->getPrimaryKeys() as $field) {
+            if (!$field instanceof FkField && !$field instanceof IdField) {
+                // The key cannot be told apart by an id, so the record cannot be matched.
+                return null;
+            }
+
+            $value = $record[$field->getPropertyName()] ?? null;
+
+            if ($field instanceof VersionField || $field instanceof ReferenceVersionField) {
+                $value = \is_string($value) && Uuid::isValid($value) ? $value : $contextVersionId;
+            }
+
+            if (!\is_string($value) || !Uuid::isValid($value)) {
+                return null;
+            }
+
+            $key[$field->getStorageName()] = Uuid::fromHexToBytes($value);
+        }
+
+        return $key === [] ? null : $key;
+    }
+
+    /**
+     * @param array<string, string> $key
+     */
+    private function compositeKeyExists(EntityDefinition $definition, array $key): bool
+    {
+        $conditions = [];
+        $params = [];
+
+        $index = 0;
+
+        foreach ($key as $column => $value) {
+            $name = 'k' . $index++;
+            $conditions[] = EntityDefinitionQueryHelper::escape($column) . ' = :' . $name;
+            $params[$name] = $value;
+        }
+
+        $query = 'SELECT 1 FROM ' . EntityDefinitionQueryHelper::escape($definition->getEntityName()) . ' WHERE ' . implode(' AND ', $conditions) . ' LIMIT 1';
+
+        return $this->connection->fetchOne($query, $params) !== false;
     }
 
     /**
@@ -254,11 +339,6 @@ class McpToolPrivilegeEnforcer
     private function existingIds(string $entity, array $ids, string $versionId): array
     {
         $definition = $this->registry->getByEntityName($entity);
-
-        if ($definition->getPrimaryKeys()->get('id') === null) {
-            // An entity without an `id` primary key, such as a mapping, cannot be told apart by it, so the record counts as existing.
-            return array_fill_keys($ids, true);
-        }
 
         $query = 'SELECT LOWER(HEX(`id`)) FROM ' . EntityDefinitionQueryHelper::escape($definition->getEntityName()) . ' WHERE `id` IN (:ids)';
         $params = ['ids' => array_map(Uuid::fromHexToBytes(...), $ids)];

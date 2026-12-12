@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp\Tool;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackFormLink;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -61,9 +62,13 @@ class FeedbackToolIntegrationTest extends TestCase
         static::assertSame('1.0', $report['environment']['client']['version']);
         static::assertSame('2025-11-25', $report['environment']['protocolVersion']);
         static::assertIsString($report['environment']['shopwareVersion']);
-        static::assertStringStartsWith('https://github.com/shopware/shopware-mcp-feedback/issues/new?', $result['structuredContent']['issueUrl']);
+        $feedbackUrl = $result['structuredContent']['feedbackUrl'] ?? null;
+        static::assertIsString($feedbackUrl);
+        static::assertStringStartsWith(McpFeedbackFormLink::FORM_URL . '?usp=pp_url&', $feedbackUrl);
+        static::assertStringContainsString('&entry.46660091=Rename%20product%20%5Bid%5D%20for%20%5Bemail%5D', $feedbackUrl);
+        static::assertFalse($result['structuredContent']['feedbackUrlTruncated']);
 
-        // The report is published, so neither the shop, the caller nor an id may be in the result or the link.
+        // The report leaves the shop in the link, so neither the shop, the caller nor an id may be in the result or the link.
         $everything = rawurldecode((string) json_encode($result));
         foreach ([$browser->getRequest()->getHost(), self::ID, 'jane@example.com'] as $identifying) {
             static::assertStringNotContainsString($identifying, $everything);

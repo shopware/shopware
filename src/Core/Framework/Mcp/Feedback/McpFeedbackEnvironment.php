@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * What the server adds to a feedback report: Shopware version, protocol revision, client, enabled toolsets and
  * the extensions that own the tools involved. It never adds the shop URL, the principal or an id, because the
- * report is published; the report does not need them to be reproduced.
+ * report leaves the shop; the report does not need them to be reproduced.
  *
  * It also answers which tool names an agent may refer to in a report: those of the catalogue the caller can use.
  *

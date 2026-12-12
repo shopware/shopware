@@ -1811,7 +1811,7 @@ class Configuration implements ConfigurationInterface
                     ->min(1)
                 ->end()
                 ->booleanNode('feedback_tool_enabled')
-                    ->info('Whether the Admin MCP endpoint offers shopware-mcp-feedback, the tool an agent calls when it is stuck. It sends nothing: it returns an anonymised report and a link the user opens to file it with their own GitHub account. Set to false to remove the tool.')
+                    ->info('Whether the Admin MCP endpoint offers shopware-mcp-feedback, the tool an agent calls when it is stuck. It sends nothing: it returns an anonymised report and a link to a prefilled feedback form the user reviews and submits without an account. Set to false to remove the tool.')
                     ->defaultTrue()
                 ->end()
                 ->integerNode('tool_result_cache_ttl')

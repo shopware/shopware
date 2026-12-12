@@ -567,8 +567,8 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 ### MCP feedback tool
 
 The Admin API MCP endpoint has a new tool, `shopware-mcp-feedback`, that is listed on the first `tools/list`.
-An agent that is stuck calls it to get an anonymised report and a prefilled link to https://github.com/shopware/shopware-mcp-feedback.
-The tool sends nothing: the user opens the link and submits the issue with their own GitHub account.
+An agent that is stuck calls it to get an anonymised report and a link to a prefilled feedback form of the Shopware MCP team.
+The tool sends nothing: the user opens the link, reviews the form and submits it without an account.
 Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the report on the shop.
 
 Integrations with an MCP allowlist have to add the tool to be able to use it.

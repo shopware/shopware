@@ -353,11 +353,11 @@ App tools from `mcp.xml` carry no annotations yet.
 
 An agent that is stuck calls `FeedbackTool` (a tool error it cannot resolve, a loop without progress, no tool that fits, an unclear tool description, or the user asks for it).
 The tool **sends nothing**.
-It returns an anonymised report and a prefilled "new issue" link to https://github.com/shopware/shopware-mcp-feedback.
-The user opens the link, reads the form and submits it with their own GitHub account, so nothing becomes public without a human seeing it and the shop holds no token.
+It returns an anonymised report and a link to a prefilled Google Form of the MCP team.
+The user opens the link, reviews the form and submits it without an account, so nothing leaves the shop without a human seeing it and the shop holds no token.
 
-The feedback repository is public.
-The scrubbing therefore happens on the shop, in `Mcp/Feedback/McpFeedbackScrubber`, and its test (`McpFeedbackScrubberTest`) is the privacy contract.
+The report travels to Google in the query string of the link, and submitted reports land in a Google Sheet the MCP team triages.
+The scrubbing therefore happens on the shop, before the link is built, in `Mcp/Feedback/McpFeedbackScrubber`, and its test (`McpFeedbackScrubberTest`) is the privacy contract.
 Add a test case there for every rule you add or change.
 
 - **The tool.** It is advertised on the first `tools/list` (group `discovery`, see "Tool discovery" in `../AGENTS.md`) and on both protocol eras, but unlike the three discovery meta-tools it follows the allowlist of the caller.
@@ -368,7 +368,7 @@ Add a test case there for every rule you add or change.
   It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
 - **What the server adds** (`McpFeedbackEnvironment`): Shopware version, protocol revision, client name and version, enabled toolsets, and the plugins and apps that own the tools involved.
   It never adds the shop URL, the principal or an id, and the shop's own host is removed from every free-text field even when no pattern would match it.
-- **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed), then these are replaced by a placeholder in square brackets, because GitHub drops unknown HTML tags such as `<id>`:
+- **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed), then these are replaced by a placeholder in square brackets, which reads well in the form and the Sheet and is not mistaken for an HTML tag such as `<id>`:
   - URLs, `mailto:` and `javascript:` links: `[url]`
   - email addresses: `[email]`
   - 32-digit hex ids, UUIDs and any hex string of 16 digits or more: `[id]`
@@ -385,11 +385,15 @@ Add a test case there for every rule you add or change.
   A four-part version number is taken for an IPv4 address, which is why the report carries the Shopware version itself.
 - **Caps.** Goal, expected and actual 500 characters; at most 20 steps with 200 characters per outcome; at most 10 errors with code 64, message 300 and 20 parameter names of 64.
   Cutting happens after scrubbing, and input that is cut before scrubbing is cut back to a whole token, so half an id never stays behind.
-- **The link** (`McpFeedbackIssueLink`) carries the `template` of the issue form, the title and one query parameter per field id.
-  It sets no labels: GitHub applies the `labels` query parameter only for people who may label issues in the repository.
-  It is built to at most `McpFeedbackIssueLink::MAX_URL_LENGTH` characters by shortening the longest fields; the tool result always holds the complete report.
-- **The issue form** `mcp-feedback.yml` in the feedback repository needs these field ids: `category` (an input, because GitHub does not prefill a dropdown from the link), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (textareas).
-  The form sets the label `feedback`; a workflow of that repository adds `feedback:<category>` from the category field.
+- **The link** (`McpFeedbackFormLink`) is the responder URL of the form with `usp=pp_url` and one `entry.<id>` query parameter per report field.
+  The map from report field to entry id lives in `McpFeedbackFormLink`.
+  It is built to at most `McpFeedbackFormLink::MAX_URL_LENGTH` characters by shortening the longest fields; the tool result always holds the complete report.
+  Google documents no limit; prefilled links of about 7800 characters opened the form in a test, links of about 11800 characters were refused with HTTP 400.
+- **The form** belongs to the Google account framework.team.shopware@gmail.com, whose credentials are in the team's 1Password.
+  It has one question per report field: `category` (multiple choice with exactly the options `error`, `loop`, `missing_capability`, `unclear_tool` and `other`, so the link selects the option), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (paragraphs).
+  It has no title question.
+  Responses go to a Google Sheet of the same account, which the MCP team triages.
+  Changing a question of the form changes its entry id, so update the map in `McpFeedbackFormLink` and its test with it.
 
 ## Read tools
 - `EntitySchemaTool` (`shopware-entity-schema`) -- entity field/association introspection

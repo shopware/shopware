@@ -35,7 +35,7 @@ use Shopware\Core\Framework\Mcp\Controller\McpToolListController;
 use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
 use Shopware\Core\Framework\Mcp\Controller\UserMcpAllowlistController;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
-use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackIssueLink;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackFormLink;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackScrubber;
 use Shopware\Core\Framework\Mcp\Http\McpHttpTransportFactory;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpCapabilityExecutor;
@@ -562,7 +562,7 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(McpFeedbackScrubber::class);
 
-    $services->set(McpFeedbackIssueLink::class);
+    $services->set(McpFeedbackFormLink::class);
 
     $services->set(McpFeedbackEnvironment::class)
         ->args([
@@ -581,7 +581,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([
             service(McpFeedbackScrubber::class),
             service(McpFeedbackEnvironment::class),
-            service(McpFeedbackIssueLink::class),
+            service(McpFeedbackFormLink::class),
         ])
         ->tag('mcp.tool');
 

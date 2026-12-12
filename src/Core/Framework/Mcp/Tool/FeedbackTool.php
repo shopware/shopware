@@ -10,7 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
-use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackIssueLink;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackFormLink;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackScrubber;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
@@ -20,15 +20,15 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
  * @experimental stableVersion:v6.8.0
  *
  * Sends nothing. It turns what an agent reports into a scrubbed, anonymous report and a prefilled link to the
- * feedback repository that the user opens and submits with their own GitHub account.
- * See "Feedback tool" in Tool/AGENTS.md for the privacy rules and the issue form the repository needs.
+ * MCP feedback form. The user opens the link, reviews the form and submits it, without an account.
+ * See "Feedback tool" in Tool/AGENTS.md for the privacy rules and the form.
  */
 #[Package('framework')]
 #[McpTool(
     name: McpToolsetRegistry::FEEDBACK_TOOL,
     title: 'Send MCP Feedback',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: true),
-    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. Nothing is sent: the tool removes ids, emails, URLs, hosts, IP addresses and long numbers from your report and returns it with a link. Show the report and the link to the user, who reviews it and submits it with their own GitHub account. Never put customer, order or shop data into the fields.',
+    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. Nothing is sent: the tool removes ids, emails, URLs, hosts, IP addresses and long numbers from your report and returns it with a link. Show the report and the link to the user, who reviews the prefilled form and submits it. No account is needed. Never put customer, order or shop data into the fields.',
 )]
 #[McpToolGroup(McpToolsetRegistry::DISCOVERY_GROUP)]
 #[McpToolRequiresNoPrivilege(reason: 'Reads no shop data. It only reshapes what the caller passes in and returns it, nothing is stored or sent.')]
@@ -58,15 +58,13 @@ class FeedbackTool extends McpToolResponse
 
     final public const MAX_CLIENT_FIELD_LENGTH = 64;
 
-    private const MAX_TITLE_GOAL_LENGTH = 80;
-
     /**
      * @internal
      */
     public function __construct(
         private readonly McpFeedbackScrubber $scrubber,
         private readonly McpFeedbackEnvironment $environment,
-        private readonly McpFeedbackIssueLink $issueLink,
+        private readonly McpFeedbackFormLink $formLink,
     ) {
     }
 
@@ -158,16 +156,13 @@ class FeedbackTool extends McpToolResponse
             'environment' => $this->scrubEnvironment($this->environment->describe($requestContext, $toolNames), $literals),
         ];
 
-        $issue = $this->issueLink->build(
-            $this->title($category, $goalText),
-            $this->formFields($report),
-        );
+        $link = $this->formLink->build($this->formFields($report));
 
         return $this->successResult([
             'report' => $report,
-            'issueUrl' => $issue['url'],
-            'issueUrlTruncated' => $issue['truncated'],
-        ], [], 'Nothing has been sent. Show the report to the user. If they agree, they can open issueUrl to review it in the feedback repository and submit it with their own GitHub account.' . ($issue['truncated'] ? ' The link carries a shortened report because of its size; the report above is complete.' : ''));
+            'feedbackUrl' => $link['url'],
+            'feedbackUrlTruncated' => $link['truncated'],
+        ], [], 'Nothing has been sent. Show the report to the user. If they agree, they can open feedbackUrl to review the prefilled form and submit it. No account is needed.' . ($link['truncated'] ? ' The link carries a shortened report because of its size; the report above is complete.' : ''));
     }
 
     /**
@@ -258,13 +253,8 @@ class FeedbackTool extends McpToolResponse
         return $environment;
     }
 
-    private function title(string $category, string $goal): string
-    {
-        return 'MCP feedback (' . $category . '): ' . $this->scrubber->scrub($goal, self::MAX_TITLE_GOAL_LENGTH);
-    }
-
     /**
-     * The ids are the field ids of the issue form in the feedback repository.
+     * The keys are the report fields; McpFeedbackFormLink maps them to the questions of the form.
      *
      * @param array{category: string, goal: string, steps: list<array{tool: string, outcome: string}>, errors: list<array{code: string, message: string, tool?: string, parameters: list<string>}>, expected: string, actual: string, environment: array{shopwareVersion: string, protocolVersion: ?string, client: array{name: ?string, version: ?string}, toolsets: list<string>, extensions: list<array{type: string, name: string}>}} $report
      *

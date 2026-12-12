@@ -8,7 +8,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
-use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackIssueLink;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackFormLink;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackScrubber;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
@@ -40,7 +40,7 @@ class FeedbackToolTest extends TestCase
         ]);
     }
 
-    public function testReturnsAScrubbedReportAndAPrefilledIssueLink(): void
+    public function testReturnsAScrubbedReportAndAPrefilledFormLink(): void
     {
         $result = $this->tool()(
             category: 'error',
@@ -85,8 +85,8 @@ class FeedbackToolTest extends TestCase
             ],
         ], $result->data['report']);
 
-        static::assertFalse($result->data['issueUrlTruncated']);
-        static::assertStringStartsWith('https://github.com/shopware/shopware-mcp-feedback/issues/new?', $result->data['issueUrl']);
+        static::assertFalse($result->data['feedbackUrlTruncated']);
+        static::assertStringStartsWith(McpFeedbackFormLink::FORM_URL . '?usp=pp_url&', $result->data['feedbackUrl']);
         static::assertStringContainsString('Nothing has been sent', (string) $result->summary);
     }
 
@@ -102,14 +102,14 @@ class FeedbackToolTest extends TestCase
         );
 
         static::assertIsArray($result->data);
-        $everything = json_encode($result->data, \JSON_THROW_ON_ERROR) . rawurldecode($result->data['issueUrl']);
+        $everything = json_encode($result->data, \JSON_THROW_ON_ERROR) . rawurldecode($result->data['feedbackUrl']);
 
         foreach (['customer-shop.example', 'jane@example.com', self::ID, 'Summer Sale', '1234567'] as $secret) {
             static::assertStringNotContainsString($secret, $everything);
         }
     }
 
-    public function testLinkCarriesTheFieldsOfTheReportByFormFieldId(): void
+    public function testLinkCarriesTheFieldsOfTheReportByEntryId(): void
     {
         $result = $this->tool()(
             category: 'loop',
@@ -119,20 +119,17 @@ class FeedbackToolTest extends TestCase
         );
 
         static::assertIsArray($result->data);
-        $query = self::query($result->data['issueUrl']);
+        $query = self::query($result->data['feedbackUrl']);
 
-        static::assertSame('mcp-feedback.yml', $query['template']);
-        static::assertArrayNotHasKey('labels', $query);
-        static::assertSame('MCP feedback (loop): Find a product', $query['title']);
-        static::assertSame('loop', $query['category']);
-        static::assertSame('Find a product', $query['goal']);
-        static::assertSame('1. `shopware-entity-search`: empty', $query['steps']);
-        static::assertSame('- `not_found`: Nothing there Parameters: id.', $query['errors']);
-        static::assertStringContainsString('- Shopware: 6.7.11.1', $query['environment']);
-        static::assertStringContainsString('- Client: claude-code 2.1.0', $query['environment']);
-        static::assertStringContainsString('- Extensions: plugin AcmeMcpPlugin', $query['environment']);
-        static::assertArrayNotHasKey('expected', $query);
-        static::assertArrayNotHasKey('actual', $query);
+        static::assertSame(['usp', 'entry.2005681824', 'entry.46660091', 'entry.1272657738', 'entry.709509630', 'entry.386570571'], array_keys($query));
+        static::assertSame('pp_url', $query['usp']);
+        static::assertSame('loop', $query['entry.2005681824']);
+        static::assertSame('Find a product', $query['entry.46660091']);
+        static::assertSame('1. `shopware-entity-search`: empty', $query['entry.1272657738']);
+        static::assertSame('- `not_found`: Nothing there Parameters: id.', $query['entry.709509630']);
+        static::assertStringContainsString('- Shopware: 6.7.11.1', $query['entry.386570571']);
+        static::assertStringContainsString('- Client: claude-code 2.1.0', $query['entry.386570571']);
+        static::assertStringContainsString('- Extensions: plugin AcmeMcpPlugin', $query['entry.386570571']);
     }
 
     public function testKeepsTheCompleteReportWhenTheLinkHasToBeShortened(): void
@@ -143,8 +140,8 @@ class FeedbackToolTest extends TestCase
         $result = $this->tool()(category: 'loop', goal: str_repeat('Find a product. ', 40), steps: $steps, errors: $errors, expected: str_repeat('e ', 300), actual: str_repeat('a ', 300));
 
         static::assertIsArray($result->data);
-        static::assertTrue($result->data['issueUrlTruncated']);
-        static::assertLessThanOrEqual(McpFeedbackIssueLink::MAX_URL_LENGTH, \strlen($result->data['issueUrl']));
+        static::assertTrue($result->data['feedbackUrlTruncated']);
+        static::assertLessThanOrEqual(McpFeedbackFormLink::MAX_URL_LENGTH, \strlen($result->data['feedbackUrl']));
         static::assertCount(20, $result->data['report']['steps']);
         static::assertCount(10, $result->data['report']['errors']);
         static::assertSame(str_repeat('empty result, retried with other filters ', 4), $result->data['report']['steps'][0]['outcome'] . ' ');
@@ -268,7 +265,7 @@ class FeedbackToolTest extends TestCase
             'extensions' => [],
         ]);
 
-        $result = (new FeedbackTool(new McpFeedbackScrubber(), $environment, new McpFeedbackIssueLink()))(category: 'other', goal: 'g');
+        $result = (new FeedbackTool(new McpFeedbackScrubber(), $environment, new McpFeedbackFormLink()))(category: 'other', goal: 'g');
 
         static::assertIsArray($result->data);
         static::assertSame(['name' => 'agent of [email]', 'version' => null], $result->data['report']['environment']['client']);
@@ -276,16 +273,22 @@ class FeedbackToolTest extends TestCase
 
     private function tool(): FeedbackTool
     {
-        return new FeedbackTool(new McpFeedbackScrubber(), $this->environment, new McpFeedbackIssueLink());
+        return new FeedbackTool(new McpFeedbackScrubber(), $this->environment, new McpFeedbackFormLink());
     }
 
     /**
-     * @return array<array-key, string>
+     * parse_str() turns the dot of "entry.<id>" into an underscore, so the query is split by hand.
+     *
+     * @return array<string, string>
      */
     private static function query(string $url): array
     {
-        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        $query = [];
+        foreach (explode('&', (string) parse_url($url, \PHP_URL_QUERY)) as $pair) {
+            [$name, $value] = explode('=', $pair, 2) + [1 => ''];
+            $query[rawurldecode($name)] = rawurldecode($value);
+        }
 
-        return array_map(static fn (mixed $value): string => \is_string($value) ? $value : '', $query);
+        return $query;
     }
 }

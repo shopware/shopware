@@ -6,12 +6,12 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Removes everything that could identify a shop or a person from free text an agent wrote, before the text
- * becomes part of a feedback report. The feedback repository is public, so this runs on the shop, not in
- * the repository: a rule missing here means the text is published.
+ * becomes part of a feedback report. The report travels to Google in the link to the feedback form, so this
+ * runs on the shop, before the link is built: a rule missing here means the text leaves the shop.
  *
  * The rules favour removing too much over removing too little. Text that survives is only what none of the
- * rules recognises. The placeholders use square brackets because GitHub drops unknown HTML tags such as
- * `<id>` when it renders markdown.
+ * rules recognises. The placeholders use square brackets, which read well in the form and the sheet and are
+ * not mistaken for an HTML tag such as `<id>`.
  *
  * See "Feedback tool" in Mcp/Tool/AGENTS.md for the list of rules and what they leave alone.
  *
@@ -189,7 +189,7 @@ class McpFeedbackScrubber
         }
 
         // The cut must not leave half a token behind: the first half of an id or an address matches no rule
-        // and would be published. Cutting back to the last whitespace keeps every token whole; a text without
+        // and would leave the shop. Cutting back to the last whitespace keeps every token whole; a text without
         // any whitespace has no safe cut and is dropped.
         $cut = mb_substr($text, 0, $limit);
         $lastSpace = mb_strrpos($cut, ' ');

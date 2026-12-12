@@ -3,7 +3,7 @@
  */
 import fileValidationService from './file-validation.service';
 
-const { checkByExtension, checkByType } = fileValidationService();
+const { checkByExtension, checkByType, getMimeTypesByFileName } = fileValidationService();
 
 const fileAcceptString = 'png, doc, txt, pdf';
 
@@ -100,6 +100,28 @@ describe('src/app/service/file-helper.service.ts', () => {
 
         it('should use legacy fallback when no backend metadata is passed', () => {
             expect(checkByExtension({ ...fileMock, name: 'book.epub', type: 'application/epub+zip' }, 'epub')).toBe(false);
+        });
+    });
+
+    describe('mime types by file name', () => {
+        it('should return the mime type for the extension of a file name', () => {
+            expect(getMimeTypesByFileName('manual.pdf')).toEqual(['application/pdf']);
+        });
+
+        it('should use the last extension and ignore its case', () => {
+            expect(getMimeTypesByFileName('holiday.photo.JPG')).toEqual(['image/jpeg']);
+        });
+
+        it('should return every mime type when an extension belongs to several', () => {
+            expect(getMimeTypesByFileName('song.mp3')).toEqual(['video/mp3', 'audio/mp3', 'audio/mpeg']);
+        });
+
+        it('should return no mime type for an unknown extension', () => {
+            expect(getMimeTypesByFileName('archive.xyz')).toEqual([]);
+        });
+
+        it('should return no mime type for a file name without an extension', () => {
+            expect(getMimeTypesByFileName('download')).toEqual([]);
         });
     });
 

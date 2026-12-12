@@ -129,8 +129,31 @@
             {% block sw_media_upload_v2_preview %}
             <template v-if="variant === 'regular'">
                 {% block sw_media_upload_v2_regular_preview_file %}
+                <div
+                    v-if="showPreview && showFileIcon"
+                    class="sw-media-upload-v2__preview is--file-icon"
+                >
+                    <mt-file-icon
+                        class="sw-media-upload-v2__file-icon"
+                        :file-name="previewFileName"
+                        :mime-type="previewMimeType"
+                        :label="previewFileLabel"
+                        :size="64"
+                        show-format
+                    />
+                    {% block sw_media_upload_v2_regular_preview_file_unsupported_format_warning %}
+                    <mt-icon
+                        v-if="showUnsupportedFormatWarning"
+                        v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.warningUnsupportedFormat', { format: previewMimeType }) }"
+                        class="sw-media-upload-v2__warning-icon"
+                        name="regular-exclamation-triangle"
+                        size="16px"
+                        color="var(--color-warning-500)"
+                    />
+                    {% endblock %}
+                </div>
                 <sw-media-preview-v2
-                    v-if="showPreview && (source || preview)"
+                    v-else-if="showPreview && (source || preview)"
                     class="sw-media-upload-v2__preview"
                     :source="source || preview"
                 />

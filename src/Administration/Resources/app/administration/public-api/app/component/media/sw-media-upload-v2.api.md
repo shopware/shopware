@@ -57,6 +57,7 @@ data
   multiSelect: any
   pendingUploadMediaIds: any
   preview: any
+  urlUploadFileName: any
 
 computed
   buttonFileUploadLabel: any
@@ -69,7 +70,13 @@ computed
   mediaNameFilter: any
   mediaRepository: any
   presignedUploadSupported: any
+  previewFile: any
+  previewFileLabel: any
+  previewFileName: any
+  previewMimeType: any
+  showFileIcon: any
   showPreview: any
+  showUnsupportedFormatWarning: any
   swFieldLabelClasses: any
   uploadUrlFeatureEnabled: any
 
@@ -80,6 +87,7 @@ methods
   cleanupOrphanedMedia(): any
   createdComponent(): Promise<any>
   getDefaultFolderId(): Promise<any>
+  getFileNameByUrl(url: any): any
   getMediaEntityForUpload(): any
   getUploadFailureMessage(task: any): any  [deprecated tag:v6.8.0]
   handleFileCheck(files: any): any
@@ -119,6 +127,7 @@ blocks
           sw_media_upload_v2_regular_caption
           sw_media_upload_v2_regular_preview_fallback  [after v-if]
           sw_media_upload_v2_regular_preview_file
+            sw_media_upload_v2_regular_preview_file_unsupported_format_warning
       sw_media_upload_v2_regular_header
         sw_media_upload_v2_regular_header_helptext  [after v-if]
         sw_media_upload_v2_regular_header_label

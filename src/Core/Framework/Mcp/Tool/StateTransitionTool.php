@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
+use Shopware\Core\Framework\Mcp\Suggestion\McpNameSuggester;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
@@ -43,9 +44,16 @@ class StateTransitionTool extends McpToolResponse
      */
     public const MAX_TRANSITIONS = 100;
 
+    private const ITEM_KEYS = ['entity', 'id', 'action', 'stateField'];
+
     private const STATUS_APPLIED = 'applied';
 
     private const STATUS_FAILED = 'failed';
+
+    /**
+     * The transition threw and a second read could not tell whether its state was written.
+     */
+    private const STATUS_INDETERMINATE = 'indeterminate';
 
     private const STATUS_NOT_ATTEMPTED = 'notAttempted';
 
@@ -143,6 +151,15 @@ class StateTransitionTool extends McpToolResponse
     {
         if (!\is_array($raw)) {
             return 'Expected an object with "entity", "id" and "action".';
+        }
+
+        foreach (array_keys($raw) as $key) {
+            if (!\in_array($key, self::ITEM_KEYS, true)) {
+                $suggestion = McpNameSuggester::suggest((string) $key, self::ITEM_KEYS);
+
+                return \sprintf('Unknown field "%s", a transition has %s.', $key, implode(', ', array_map(static fn (string $name): string => '"' . $name . '"', self::ITEM_KEYS)))
+                    . ($suggestion === null ? '' : \sprintf(' Did you mean "%s"?', $suggestion));
+            }
         }
 
         $entity = $raw['entity'] ?? null;
@@ -247,7 +264,9 @@ class StateTransitionTool extends McpToolResponse
         try {
             $available = $this->stateTransitions->availableTransitions($item['entity'], $item['id'], $context, $item['stateField']);
         } catch (ShopwareHttpException $e) {
-            return $this->errorResult(\sprintf('transitions[%d]: %s', $index, $e->getMessage()), McpToolError::TOOL_ERROR, $this->details($index, $item));
+            $error = $this->errorMapper->map($e);
+
+            return $this->errorResult(\sprintf('transitions[%d]: %s', $index, $error->message), $error->code, $this->details($index, $item) + $error->details);
         }
 
         return ['index' => $index, 'entity' => $item['entity'], 'stateField' => $item['stateField']]
@@ -286,7 +305,7 @@ class StateTransitionTool extends McpToolResponse
      * Applies the transitions one by one, each in its own database transaction, and stops at the first one
      * that fails. There is no transaction around the whole batch: a transition dispatches its events (flows,
      * mails, webhooks) right away, and a rollback could not take those back. A transition whose state was written
-     * before a later step failed is reported as applied with the error, see {@see self::stateWrittenBeforeFailure()}.
+     * before a later step failed is reported as applied with the error, see {@see self::outcomeAfterFailure()}.
      *
      * @param list<TransitionItem> $items
      */
@@ -294,7 +313,7 @@ class StateTransitionTool extends McpToolResponse
     {
         $statuses = [];
         $failure = null;
-        $appliedAtFailure = false;
+        $outcomeAtFailure = self::STATUS_FAILED;
         foreach ($items as $index => $item) {
             $status = ['index' => $index, 'entity' => $item['entity'], 'stateField' => $item['stateField'], 'id' => $item['id'], 'action' => $item['action']];
 
@@ -305,18 +324,21 @@ class StateTransitionTool extends McpToolResponse
             }
 
             $from = 'unknown';
+            $targetState = null;
 
             try {
                 $from = $this->currentState($item, $context) ?? 'unknown';
                 $available = $this->stateTransitions->availableTransitions($item['entity'], $item['id'], $context, $item['stateField']);
+                $targetState = $this->targetState($available, $item['action']);
                 $result = $this->stateTransitions->resolve($item['entity'], $item['id'], $item['action'], $from, $available, $context, false, $item['stateField']);
             } catch (\Throwable $e) {
                 $failure = [$index, $this->errorMapper->map($e)];
-                $to = $this->stateWrittenBeforeFailure($item, $from, $context);
-                $appliedAtFailure = $to !== null;
-                $statuses[] = $status + ($appliedAtFailure
-                    ? ['status' => self::STATUS_APPLIED, 'from' => $from, 'to' => $to, 'error' => $this->errorOf($failure[1])]
-                    : ['status' => self::STATUS_FAILED, 'from' => $from, 'error' => $this->errorOf($failure[1])]);
+                $outcomeAtFailure = $targetState === null ? self::STATUS_FAILED : $this->outcomeAfterFailure($item, $targetState, $context);
+                $statuses[] = $status + match ($outcomeAtFailure) {
+                    self::STATUS_APPLIED => ['status' => self::STATUS_APPLIED, 'from' => $from, 'to' => $targetState, 'error' => $this->errorOf($failure[1])],
+                    self::STATUS_INDETERMINATE => ['status' => self::STATUS_INDETERMINATE, 'from' => $from, 'error' => $this->errorOf($failure[1])],
+                    default => ['status' => self::STATUS_FAILED, 'from' => $from, 'error' => $this->errorOf($failure[1])],
+                };
 
                 continue;
             }
@@ -343,12 +365,14 @@ class StateTransitionTool extends McpToolResponse
 
         return $this->errorResult(
             \sprintf(
-                $appliedAtFailure
-                    ? 'transitions[%d]: The transition was applied, but a step after it failed: %s Applied and kept: %d. Not attempted: %d. details.transitions has the status of each transition.'
-                    : 'transitions[%d]: %s Applied before it and kept: %d. Not attempted: %d. details.transitions has the status of each transition.',
+                match ($outcomeAtFailure) {
+                    self::STATUS_APPLIED => 'transitions[%d]: The transition was applied, but a step after it failed: %s Applied and kept: %d. Not attempted: %d. details.transitions has the status of each transition.',
+                    self::STATUS_INDETERMINATE => 'transitions[%d]: %s It could not be checked whether this transition was applied, read the record before you retry it. Applied before it and kept: %d. Not attempted: %d. details.transitions has the status of each transition.',
+                    default => 'transitions[%d]: %s Applied before it and kept: %d. Not attempted: %d. details.transitions has the status of each transition.',
+                },
                 $failedIndex,
                 $error->message,
-                $appliedAtFailure ? $failedIndex + 1 : $failedIndex,
+                $outcomeAtFailure === self::STATUS_APPLIED ? $failedIndex + 1 : $failedIndex,
                 \count($items) - $failedIndex - 1,
             ),
             $error->code,
@@ -357,28 +381,39 @@ class StateTransitionTool extends McpToolResponse
     }
 
     /**
+     * @param list<array{actionName: string, toStateName: string|null}> $available
+     */
+    private function targetState(array $available, string $action): ?string
+    {
+        foreach ($available as $transition) {
+            if ($transition['actionName'] === $action) {
+                return $transition['toStateName'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * `StateMachineRegistry::transition()` commits the new state and its history before it dispatches the
      * transition events, so an exception from an event subscriber (a flow, `CustomerMetaFieldSubscriber`, ...)
-     * leaves the transition applied. The registry dispatches those events only when the state changed, so a
-     * state other than the one before the transition means it was written.
+     * leaves the transition applied. The transition counts as applied when the record is now in the state the
+     * action leads to. Any other state means this call did not write it, for example because a concurrent
+     * request changed the record. When the record cannot be read again, the outcome is indeterminate.
      *
      * @param TransitionItem $item
      *
-     * @return string|null the state the transition left the record in, null if it was not applied
+     * @return self::STATUS_APPLIED|self::STATUS_FAILED|self::STATUS_INDETERMINATE
      */
-    private function stateWrittenBeforeFailure(array $item, string $from, Context $context): ?string
+    private function outcomeAfterFailure(array $item, string $targetState, Context $context): string
     {
-        if ($from === 'unknown') {
-            return null;
-        }
-
         try {
             $current = $this->currentState($item, $context);
         } catch (\Throwable) {
-            return null;
+            return self::STATUS_INDETERMINATE;
         }
 
-        return $current !== null && $current !== 'unknown' && $current !== $from ? $current : null;
+        return $current === $targetState ? self::STATUS_APPLIED : self::STATUS_FAILED;
     }
 
     /**

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
@@ -210,6 +211,80 @@ class StateTransitionToolTest extends TestCase
         static::assertSame(McpToolError::INTERNAL_ERROR, $transitions[0]['error']['code']);
     }
 
+    public function testAConcurrentStateChangeIsNotReportedAsApplied(): void
+    {
+        // The transition throws without writing, while another request moves the record to a state that is not
+        // the target of the action: it is no transition of this call.
+        $otherStateId = Uuid::randomHex();
+        $currentStateId = $this->stateId;
+
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
+        $stateMachineRegistry->method('transition')->willReturnCallback(static function () use (&$currentStateId, $otherStateId): never {
+            $currentStateId = $otherStateId;
+
+            throw StateMachineException::illegalStateTransition('open', 'cancel', []);
+        });
+
+        $context = Context::createDefaultContext();
+        $recordId = $this->recordId;
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('search')->willReturnCallback(static fn (): EntitySearchResult => new EntitySearchResult(
+            'array',
+            1,
+            new EntityCollection([new ArrayEntity(['id' => $recordId, 'stateId' => $currentStateId])]),
+            null,
+            new Criteria(),
+            $context,
+        ));
+
+        $result = $this->tool(
+            $stateMachineRegistry,
+            repository: $repository,
+            stateRepository: $this->stateRepository($context, [$otherStateId => 'refunded']),
+        )(
+            $this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]),
+            dryRun: false,
+        );
+
+        static::assertTrue($result->isError());
+        static::assertStringNotContainsString('was applied', $result->error->message);
+        static::assertSame(['failed'], array_column($result->error->details['transitions'], 'status'));
+        static::assertArrayNotHasKey('to', $result->error->details['transitions'][0]);
+    }
+
+    public function testATransitionIsIndeterminateWhenTheRecordCannotBeReadAgain(): void
+    {
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
+        $stateMachineRegistry->method('transition')->willThrowException(new \RuntimeException('subscriber failed'));
+
+        $context = Context::createDefaultContext();
+        $searches = 0;
+        $recordId = $this->recordId;
+        $stateId = $this->stateId;
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('search')->willReturnCallback(static function () use (&$searches, $recordId, $stateId, $context): EntitySearchResult {
+            // The two records are read for the preview, the first one again when it is applied, then the read after the failure fails.
+            if (++$searches > 3) {
+                throw new \RuntimeException('database gone');
+            }
+
+            return new EntitySearchResult('array', 1, new EntityCollection([new ArrayEntity(['id' => $recordId, 'stateId' => $stateId])]), null, new Criteria(), $context);
+        });
+
+        $ids = [$this->recordId, Uuid::randomHex()];
+        $result = $this->tool($stateMachineRegistry, repository: $repository, stateRepository: $this->stateRepository($context, [$this->stateId => 'open']))(
+            $this->json(array_map(static fn (string $id): array => ['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel'], $ids)),
+            dryRun: false,
+        );
+
+        static::assertTrue($result->isError());
+        static::assertStringContainsString('It could not be checked whether this transition was applied', $result->error->message);
+        static::assertSame(['indeterminate', 'notAttempted'], array_column($result->error->details['transitions'], 'status'));
+        static::assertArrayNotHasKey('to', $result->error->details['transitions'][0]);
+    }
+
     public function testAnActionTheRecordNoLongerOffersFailsThatTransition(): void
     {
         // The check up front only reads the record once and passes, as the second action depends on the state the first one leaves.
@@ -259,6 +334,18 @@ class StateTransitionToolTest extends TestCase
         $result = $this->tool(record: false)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
 
         static::assertSame(McpToolError::NOT_FOUND, $result->error?->code);
+        static::assertSame(0, $result->error->details['index']);
+    }
+
+    public function testAPreviewMapsAnErrorWhileReadingTheTransitionsWithTheErrorMapper(): void
+    {
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willThrowException(new MissingPrivilegeException(['order:read']));
+
+        $result = $this->tool($stateMachineRegistry)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
+
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code);
+        static::assertStringStartsWith('transitions[0]: ', $result->error->message);
         static::assertSame(0, $result->error->details['index']);
     }
 
@@ -348,6 +435,7 @@ class StateTransitionToolTest extends TestCase
             array_fill(0, StateTransitionTool::MAX_TRANSITIONS + 1, ['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel']),
             'Got 101 transitions, a call takes at most 100',
         ];
+        yield 'an unknown key' => [[['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel', 'state_field' => 'stateId']], 'transitions[0]: Unknown field "state_field", a transition has "entity", "id", "action", "stateField". Did you mean "stateField"?'];
         yield 'a record that is no object' => [['order'], 'transitions[0]: Expected an object'];
         yield 'no action' => [[['entity' => 'mcp_one_state', 'id' => $id]], '"entity", "id" and "action" are required strings'];
         yield 'an action that is no string' => [[['entity' => 'mcp_one_state', 'id' => $id, 'action' => 5]], 'required strings'];

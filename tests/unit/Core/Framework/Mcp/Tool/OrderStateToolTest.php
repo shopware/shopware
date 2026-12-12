@@ -225,7 +225,7 @@ class OrderStateToolTest extends TestCase
             transition: static function () use ($order): never {
                 $inProgress = new StateMachineStateEntity();
                 $inProgress->setId(Uuid::randomHex());
-                $inProgress->setTechnicalName('in_progress');
+                $inProgress->setTechnicalName('process_target');
                 $order->setStateMachineState($inProgress);
 
                 throw new \RuntimeException('subscriber failed');
@@ -241,8 +241,60 @@ class OrderStateToolTest extends TestCase
         static::assertSame('applied', $details['order']['status']);
         static::assertTrue($details['order']['executed']);
         static::assertSame('open', $details['order']['from']);
-        static::assertSame('in_progress', $details['order']['to']);
+        static::assertSame('process_target', $details['order']['to']);
         static::assertSame(McpToolError::INTERNAL_ERROR, $details['order']['error']['code']);
+        static::assertSame('notAttempted', $details['deliveries'][0]['status']);
+    }
+
+    public function testCommitDoesNotReportAConcurrentStateChangeAsApplied(): void
+    {
+        // The transition fails without writing anything while another request moves the order to a state that
+        // is not the target of the action: it is no transition of this call.
+        $order = $this->buildOrder('open', 'open', 'open');
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['process'],
+            transition: static function () use ($order): never {
+                $other = new StateMachineStateEntity();
+                $other->setId(Uuid::randomHex());
+                $other->setTechnicalName('cancelled');
+                $order->setStateMachineState($other);
+
+                throw StateMachineException::illegalStateTransition('open', 'process', []);
+            },
+        );
+
+        $output = ($tool)(orderNumber: '10001', orderAction: 'process', dryRun: false);
+
+        static::assertTrue($output->isError());
+        static::assertStringContainsString('Transition "process" of order', $output->error->message);
+        static::assertStringNotContainsString('was applied', $output->error->message);
+        static::assertSame('failed', $output->error->details['order']['status']);
+        static::assertFalse($output->error->details['order']['executed']);
+        static::assertArrayNotHasKey('to', $output->error->details['order']);
+    }
+
+    public function testCommitReportsATransitionAsIndeterminateWhenTheRecordCannotBeReadAgain(): void
+    {
+        $order = $this->buildOrder('open', 'open', 'open');
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['process', 'ship'],
+            transition: static fn (): never => throw new \RuntimeException('subscriber failed'),
+            throwOnSecondSearch: true,
+        );
+
+        $output = ($tool)(orderNumber: '10001', orderAction: 'process', deliveryAction: 'ship', dryRun: false);
+
+        static::assertTrue($output->isError());
+        static::assertStringContainsString('It could not be checked whether this transition was applied', $output->error->message);
+
+        $details = $output->error->details;
+        static::assertSame('indeterminate', $details['order']['status']);
+        static::assertFalse($details['order']['executed']);
+        static::assertArrayNotHasKey('to', $details['order']);
         static::assertSame('notAttempted', $details['deliveries'][0]['status']);
     }
 
@@ -316,6 +368,7 @@ class OrderStateToolTest extends TestCase
         bool $throwOnGetTransitions = false,
         ?\Closure $transition = null,
         ?\Closure $availableActionsFor = null,
+        bool $throwOnSecondSearch = false,
     ): OrderStateTool {
         $collection = new OrderCollection();
         if ($order !== null) {
@@ -325,7 +378,18 @@ class OrderStateToolTest extends TestCase
         $result = new EntitySearchResult('order', $collection->count(), $collection, null, new Criteria(), $context);
 
         $repository = static::createStub(EntityRepository::class);
-        $repository->method('search')->willReturn($result);
+        if ($throwOnSecondSearch) {
+            $searches = 0;
+            $repository->method('search')->willReturnCallback(static function () use (&$searches, $result): EntitySearchResult {
+                if (++$searches > 1) {
+                    throw new \RuntimeException('database gone');
+                }
+
+                return $result;
+            });
+        } else {
+            $repository->method('search')->willReturn($result);
+        }
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getRepository')->willReturn($repository);

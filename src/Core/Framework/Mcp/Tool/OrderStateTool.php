@@ -47,6 +47,11 @@ class OrderStateTool extends McpToolResponse
 
     private const STATUS_FAILED = 'failed';
 
+    /**
+     * The transition threw and a second read could not tell whether its state was written.
+     */
+    private const STATUS_INDETERMINATE = 'indeterminate';
+
     private const STATUS_NOT_ATTEMPTED = 'notAttempted';
 
     /**
@@ -115,7 +120,7 @@ class OrderStateTool extends McpToolResponse
      * call: a transition dispatches its events (flows, mails, webhooks) right away, and a rollback could not take
      * those back. A record that does not offer the action is skipped, the call stops at the first transition that
      * fails. A transition whose state was written before a later step failed is reported as applied with the error,
-     * see {@see self::stateWrittenBeforeFailure()}.
+     * see {@see self::outcomeAfterFailure()}.
      *
      * @param array{orderId: string, orderNumber: string|null} $base
      */
@@ -123,6 +128,7 @@ class OrderStateTool extends McpToolResponse
     {
         $result = [];
         $failure = null;
+        $outcomeAtFailure = self::STATUS_FAILED;
         foreach ($this->plan($order, $orderAction, $transactionAction, $deliveryAction) as [$section, $entityName, $id, $from, $action]) {
             $entry = ['id' => $id, 'from' => $from, 'action' => $action, 'executed' => false];
 
@@ -132,14 +138,20 @@ class OrderStateTool extends McpToolResponse
                 continue;
             }
 
+            $targetState = null;
+
             try {
-                $entry = $this->resolveTransition($entityName, $id, $action, $from, $context, false);
+                $available = $this->getAvailableTransitions($entityName, $id, $context);
+                $targetState = $this->targetState($available, $action);
+                $entry = $this->stateTransitions->resolve($entityName, $id, $action, $from, $available, $context, false);
             } catch (\Throwable $e) {
-                $to = $this->stateWrittenBeforeFailure($entityName, $id, $from, $context);
-                $failure = [$entityName, $id, $action, $this->errorMapper->map($e), $to !== null];
-                $this->addEntry($result, $section, $to !== null
-                    ? ['to' => $to, 'executed' => true] + $entry + ['status' => self::STATUS_APPLIED, 'error' => $this->errorOf($failure[3])]
-                    : $entry + ['status' => self::STATUS_FAILED, 'error' => $this->errorOf($failure[3])]);
+                $outcomeAtFailure = $targetState === null ? self::STATUS_FAILED : $this->outcomeAfterFailure($entityName, $id, $targetState, $context);
+                $failure = [$entityName, $id, $action, $this->errorMapper->map($e)];
+                $this->addEntry($result, $section, match ($outcomeAtFailure) {
+                    self::STATUS_APPLIED => ['to' => $targetState, 'executed' => true] + $entry + ['status' => self::STATUS_APPLIED, 'error' => $this->errorOf($failure[3])],
+                    self::STATUS_INDETERMINATE => $entry + ['status' => self::STATUS_INDETERMINATE, 'error' => $this->errorOf($failure[3])],
+                    default => $entry + ['status' => self::STATUS_FAILED, 'error' => $this->errorOf($failure[3])],
+                });
 
                 continue;
             }
@@ -151,13 +163,15 @@ class OrderStateTool extends McpToolResponse
             return $this->successResult(array_merge($base, $result), ['dryRun' => false]);
         }
 
-        [$entityName, $id, $action, $error, $applied] = $failure;
+        [$entityName, $id, $action, $error] = $failure;
 
         return $this->errorResult(
             \sprintf(
-                $applied
-                    ? 'Transition "%s" of %s "%s" was applied, but a step after it failed: %s It is kept like the transitions applied before it, the ones after it were not attempted. The status of each transition is in details.'
-                    : 'Transition "%s" of %s "%s" failed: %s The transitions applied before it are kept, the ones after it were not attempted. The status of each transition is in details.',
+                match ($outcomeAtFailure) {
+                    self::STATUS_APPLIED => 'Transition "%s" of %s "%s" was applied, but a step after it failed: %s It is kept like the transitions applied before it, the ones after it were not attempted. The status of each transition is in details.',
+                    self::STATUS_INDETERMINATE => 'Transition "%s" of %s "%s" failed: %s It could not be checked whether this transition was applied, read the record before you retry it. The transitions applied before it are kept, the ones after it were not attempted. The status of each transition is in details.',
+                    default => 'Transition "%s" of %s "%s" failed: %s The transitions applied before it are kept, the ones after it were not attempted. The status of each transition is in details.',
+                },
                 $action,
                 $entityName,
                 $id,
@@ -212,32 +226,39 @@ class OrderStateTool extends McpToolResponse
     }
 
     /**
-     * `StateMachineRegistry::transition()` commits the new state and its history before it dispatches the
-     * transition events, so an exception from an event subscriber (a flow, `CustomerMetaFieldSubscriber`, ...)
-     * leaves the transition applied. The registry dispatches those events only when the state changed, so a
-     * state other than the one before the transition means it was written.
-     *
-     * @return string|null the state the transition left the record in, null if it was not applied
+     * @param list<array{actionName: string, toStateName: string|null}> $available
      */
-    private function stateWrittenBeforeFailure(string $entityName, string $id, string $from, Context $context): ?string
+    private function targetState(array $available, string $action): ?string
     {
-        if ($from === 'unknown') {
-            return null;
+        foreach ($available as $transition) {
+            if ($transition['actionName'] === $action) {
+                return $transition['toStateName'];
+            }
         }
 
+        return null;
+    }
+
+    /**
+     * `StateMachineRegistry::transition()` commits the new state and its history before it dispatches the
+     * transition events, so an exception from an event subscriber (a flow, `CustomerMetaFieldSubscriber`, ...)
+     * leaves the transition applied. The transition counts as applied when the record is now in the state the
+     * action leads to. Any other state means this call did not write it, for example because a concurrent
+     * request changed the record. When the record cannot be read again, the outcome is indeterminate.
+     *
+     * @return self::STATUS_APPLIED|self::STATUS_FAILED|self::STATUS_INDETERMINATE
+     */
+    private function outcomeAfterFailure(string $entityName, string $id, string $targetState, Context $context): string
+    {
         try {
             $criteria = new Criteria([$id]);
             $criteria->addAssociation('stateMachineState');
             $state = $this->registry->getRepository($entityName)->search($criteria, $context)->getEntities()->first()?->get('stateMachineState');
         } catch (\Throwable) {
-            return null;
+            return self::STATUS_INDETERMINATE;
         }
 
-        if (!$state instanceof StateMachineStateEntity || $state->getTechnicalName() === $from) {
-            return null;
-        }
-
-        return $state->getTechnicalName();
+        return $state instanceof StateMachineStateEntity && $state->getTechnicalName() === $targetState ? self::STATUS_APPLIED : self::STATUS_FAILED;
     }
 
     /**

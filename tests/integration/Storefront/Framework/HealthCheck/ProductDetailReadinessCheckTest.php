@@ -265,7 +265,7 @@ class ProductDetailReadinessCheckTest extends TestCase
      */
     private function getProductIds(array $products): array
     {
-        return array_map(static fn (array $product) => (string) $product['id'], $products);
+        return array_map(static fn (array $product): string => (string) $product['id'], $products);
     }
 
     private function createCheck(): ProductDetailReadinessCheck

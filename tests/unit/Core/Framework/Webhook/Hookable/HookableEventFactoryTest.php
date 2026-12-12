@@ -97,7 +97,7 @@ class HookableEventFactoryTest extends TestCase
         $entityWrittenContainerEvent = static::createStub(EntityWrittenContainerEvent::class);
         $entityWrittenContainerEvent
             ->method('getEventByEntityName')
-            ->willReturnCallback(static function (string $entityName) use ($entityWrittenEvent) {
+            ->willReturnCallback(static function (string $entityName) use ($entityWrittenEvent): ?EntityWrittenEvent {
                 return match ($entityName) {
                     'product' => $entityWrittenEvent,
                     'product_translation' => null,

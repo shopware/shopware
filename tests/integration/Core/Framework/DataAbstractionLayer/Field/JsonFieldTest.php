@@ -17,9 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Version\Aggregate\VersionCommitData\VersionCommitDataDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\UnexpectedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\JsonDefinition;
@@ -28,7 +26,10 @@ use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\Neste
 use Shopware\Core\Framework\Test\TestCaseBase\CacheTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\Collection;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -137,21 +138,10 @@ EOF;
             ],
         ];
 
-        $ex = null;
-
-        try {
-            $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context);
-        } catch (WriteException $ex) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $ex);
-        static::assertCount(1, $ex->getExceptions());
-
-        $fieldException = $ex->getExceptions()[0];
-
-        static::assertSame(WriteConstraintViolationException::class, $fieldException::class);
-        static::assertSame('/0/price', $fieldException->getPath());
-        static::assertSame('/0/net', $fieldException->getViolations()->get(0)->getPropertyPath());
+        WriteViolations::assertRejectedAt(
+            ['/0/price/0/net' => Collection::MISSING_FIELD_ERROR],
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
+        );
     }
 
     public function testMultipleMissingProperties(): void
@@ -174,29 +164,14 @@ EOF;
             ],
         ];
 
-        $ex = null;
-
-        try {
-            $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context);
-        } catch (WriteException $ex) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $ex);
-        static::assertCount(1, $ex->getExceptions());
-
-        $fieldException = $ex->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $fieldException);
-
-        $violations = $fieldException->getViolations();
-
-        $violation = $violations->get(0);
-        static::assertSame('/0/currencyId', $violation->getPropertyPath());
-
-        $violation = $violations->get(1);
-        static::assertSame('/0/gross', $violation->getPropertyPath());
-
-        $violation = $violations->get(2);
-        static::assertSame('/0/net', $violation->getPropertyPath());
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/price/0/currencyId' => Collection::MISSING_FIELD_ERROR,
+                '/0/price/0/gross' => Collection::MISSING_FIELD_ERROR,
+                '/0/price/0/net' => Collection::MISSING_FIELD_ERROR,
+            ],
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
+        );
     }
 
     public function testPropertyTypes(): void
@@ -217,19 +192,10 @@ EOF;
             ],
         ];
 
-        $ex = null;
-
-        try {
-            $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context);
-        } catch (WriteException $ex) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $ex);
-        static::assertCount(1, $ex->getExceptions());
-
-        $fieldException = $ex->getExceptions()[0];
-        static::assertSame(WriteConstraintViolationException::class, $fieldException::class);
-        static::assertSame('/0/price', $fieldException->getPath());
+        WriteViolations::assertRejectedAt(
+            ['/0/price/0/net' => Type::INVALID_TYPE_ERROR],
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(ProductDefinition::class), [$data], $context)
+        );
     }
 
     public function testWithoutMappingShouldAcceptAnyKey(): void
@@ -279,30 +245,14 @@ EOF;
             ],
         ];
 
-        $ex = null;
-
-        try {
-            $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context);
-        } catch (WriteException $ex) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $ex);
-        static::assertCount(3, $ex->getExceptions());
-
-        $fieldExceptionOne = $ex->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $fieldExceptionOne);
-        static::assertSame('/0/data', $fieldExceptionOne->getPath());
-        static::assertSame('/gross', $fieldExceptionOne->getViolations()->get(0)->getPropertyPath());
-
-        $fieldExceptionTwo = $ex->getExceptions()[1];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $fieldExceptionTwo);
-        static::assertSame('/0/data/foo', $fieldExceptionTwo->getPath());
-        static::assertSame('/bar', $fieldExceptionTwo->getViolations()->get(0)->getPropertyPath());
-
-        $fieldExceptionThree = $ex->getExceptions()[2];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $fieldExceptionThree);
-        static::assertSame('/0/data/foo/baz', $fieldExceptionThree->getPath());
-        static::assertSame('/deep', $fieldExceptionThree->getViolations()->get(0)->getPropertyPath());
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/data/gross' => NotBlank::IS_BLANK_ERROR,
+                '/0/data/foo/bar' => [Type::INVALID_TYPE_ERROR, NotBlank::IS_BLANK_ERROR],
+                '/0/data/foo/baz/deep' => Type::INVALID_TYPE_ERROR,
+            ],
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context)
+        );
     }
 
     public function testUndefinedJsonPropertyIsRejected(): void
@@ -321,17 +271,10 @@ EOF;
             ],
         ];
 
-        $ex = null;
-
-        try {
-            $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context);
-        } catch (WriteException $ex) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $ex);
-        static::assertCount(1, $ex->getExceptions());
-        static::assertInstanceOf(UnexpectedFieldException::class, $ex->getExceptions()[0]);
-        static::assertSame('extended', $ex->getExceptions()[0]->getFieldName());
+        WriteViolations::assertRejectedAt(
+            ['/0/data/extended' => 'FRAMEWORK__WRITE_UNEXPECTED_FIELD_ERROR'],
+            fn (): array => $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context)
+        );
     }
 
     public function testModifyFieldsCanExtendJsonPropertyMapping(): void

@@ -112,7 +112,7 @@ class SalesChannelDomainGenerator implements DemodataGeneratorInterface
             [
                 'id' => $salesChannelId,
                 'languages' => array_map(
-                    static fn (string $languageId) => ['id' => $languageId],
+                    static fn (string $languageId): array => ['id' => $languageId],
                     $languageIds
                 ),
             ],

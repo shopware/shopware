@@ -1062,7 +1062,7 @@ class MailDataSimulatorTest extends TestCase
         }
 
         $definitionRegistry->method('getByClassOrEntityName')
-            ->willReturnCallback(function (string $definitionClassOrEntityName) use ($definitionMap) {
+            ->willReturnCallback(function (string $definitionClassOrEntityName) use ($definitionMap): EntityDefinition {
                 if (!isset($definitionMap[$definitionClassOrEntityName])) {
                     throw new \RuntimeException(\sprintf('Unknown definition %s', $definitionClassOrEntityName));
                 }

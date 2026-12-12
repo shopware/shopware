@@ -23,6 +23,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\CloneBehavior;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Profiling\Profiler;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -222,7 +223,7 @@ class EntityRepository
      */
     private function dispatchWritten(EntityWrittenContainerEvent $event, Context $context): void
     {
-        if ($context->hasState(Context::DRY_RUN)) {
+        if (DryRunScope::appliesTo($context)) {
             return;
         }
 

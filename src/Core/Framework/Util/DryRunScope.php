@@ -26,6 +26,15 @@ final class DryRunScope
     }
 
     /**
+     * Whether a write with this context is part of a dry-run. The context state alone is not enough: code that
+     * runs inside the scope can write with a fresh context, which carries no state, and is rolled back as well.
+     */
+    public static function appliesTo(Context $context): bool
+    {
+        return $context->hasState(Context::DRY_RUN) || self::isActive();
+    }
+
+    /**
      * Flows are skipped as well, because a flow reacts to a change that does not exist.
      *
      * @template TResult

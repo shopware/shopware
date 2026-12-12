@@ -137,6 +137,25 @@ abstract class McpToolResponse
     }
 
     /**
+     * Context for read tools: DAL inheritance enabled, so a variant is searched, filtered, aggregated and
+     * returned with the values it inherits from its parent, like in the Storefront and the Admin product module.
+     *
+     * Returns a copy, because the request's context object is shared with the rest of the request.
+     * Write tools keep the unchanged context.
+     */
+    protected function withInheritance(Context $context): Context
+    {
+        if ($context->considerInheritance()) {
+            return $context;
+        }
+
+        $inheriting = clone $context;
+        $inheriting->setConsiderInheritance(true);
+
+        return $inheriting;
+    }
+
+    /**
      * @return McpToolResult|null a failure if a privilege is missing, null if all are granted
      */
     protected function requirePrivilegeResult(Context $context, string ...$privileges): ?McpToolResult

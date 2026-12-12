@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidAggregationQueryException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\AvgResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\CountResult;
@@ -25,6 +26,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
+use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -320,7 +323,7 @@ class EntityAggregateToolTest extends TestCase
         $criteriaValidator = $this->createMock(AclCriteriaValidator::class);
         $criteriaValidator->expects($this->once())
             ->method('validate')
-            ->with('order', static::identicalTo($criteria), $context)
+            ->with('order', static::identicalTo($criteria), static::callback(static fn (Context $validated): bool => $validated->considerInheritance()))
             ->willReturn(['order_customer:read']);
 
         $contextProvider = static::createStub(McpContextProvider::class);
@@ -383,6 +386,27 @@ class EntityAggregateToolTest extends TestCase
         ($tool)('order', '[{"type":"count","name":"c","field":"id"}]');
     }
 
+    public function testSearchesWithInheritanceOnACopyOfTheRequestContext(): void
+    {
+        $requestContext = Context::createDefaultContext();
+        static::assertFalse($requestContext->considerInheritance());
+
+        $searchContext = $this->invokeCapturingSearchContext($requestContext);
+
+        static::assertInstanceOf(Context::class, $searchContext);
+        static::assertTrue($searchContext->considerInheritance());
+        static::assertNotSame($requestContext, $searchContext);
+        static::assertFalse($requestContext->considerInheritance(), 'The shared request context must not be mutated');
+    }
+
+    public function testKeepsAnInheritingRequestContext(): void
+    {
+        $requestContext = Context::createDefaultContext();
+        $requestContext->setConsiderInheritance(true);
+
+        static::assertSame($requestContext, $this->invokeCapturingSearchContext($requestContext));
+    }
+
     /**
      * @param EntitySearchResult<*> $result
      * @param \Throwable|null $criteriaError thrown by the stubbed RequestCriteriaBuilder when set
@@ -412,5 +436,42 @@ class EntityAggregateToolTest extends TestCase
         $contextProvider->method('getContext')->willReturn($context);
 
         return [new EntityAggregateTool($registry, $criteriaBuilder, $contextProvider, static::createStub(AclCriteriaValidator::class)), $repository];
+    }
+
+    private function invokeCapturingSearchContext(Context $requestContext): ?Context
+    {
+        $id = Uuid::randomHex();
+        $criteria = new Criteria([$id]);
+        $criteria->setIncludes([]);
+
+        $entity = new ArrayEntity(['id' => $id]);
+        $entity->internalSetEntityData('product', new FieldVisibility([]));
+
+        $seen = null;
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('search')->willReturnCallback(
+            static function (Criteria $criteria, Context $context) use (&$seen, $entity): EntitySearchResult {
+                $seen = $context;
+
+                return new EntitySearchResult('product', 1, new EntityCollection([$entity]), new AggregationResultCollection(), $criteria, $context);
+            }
+        );
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn(static::createStub(EntityDefinition::class));
+        $registry->method('getRepository')->willReturn($repository);
+
+        $criteriaBuilder = static::createStub(RequestCriteriaBuilder::class);
+        $criteriaBuilder->method('fromArray')->willReturn($criteria);
+
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn($requestContext);
+
+        $result = (new EntityAggregateTool($registry, $criteriaBuilder, $contextProvider, static::createStub(AclCriteriaValidator::class)))('product', '[{"name":"c","type":"count","field":"id"}]');
+
+        static::assertFalse($result->isError(), (string) $result->error?->message);
+
+        return $seen;
     }
 }

@@ -35,4 +35,9 @@ abstract class SingleFieldFilter extends Filter
     {
         $this->resolved = $resolved;
     }
+
+    public function resetResolved(): void
+    {
+        $this->resolved = null;
+    }
 }

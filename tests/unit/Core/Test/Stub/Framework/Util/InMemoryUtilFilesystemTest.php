@@ -127,15 +127,15 @@ class InMemoryUtilFilesystemTest extends TestCase
      */
     public static function unsupportedCalls(): \Generator
     {
-        yield 'copy()' => ['copy', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->copy('/app/a.txt', '/app/b.txt')];
-        yield 'mirror()' => ['mirror', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->mirror('/app', '/copy')];
-        yield 'rename()' => ['rename', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->rename('/app/a.txt', '/app/b.txt')];
-        yield 'tempnam()' => ['tempnam', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->tempnam('/app', 'tmp')];
-        yield 'chmod()' => ['chmod', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->chmod('/app/a.txt', 0o644)];
-        yield 'chown()' => ['chown', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->chown('/app/a.txt', 'www-data')];
-        yield 'chgrp()' => ['chgrp', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->chgrp('/app/a.txt', 'www-data')];
-        yield 'symlink()' => ['symlink', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->symlink('/app', '/link')];
-        yield 'hardlink()' => ['hardlink', static fn (InMemoryUtilFilesystem $filesystem) => $filesystem->hardlink('/app/a.txt', '/app/b.txt')];
+        yield 'copy()' => ['copy', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->copy('/app/a.txt', '/app/b.txt')];
+        yield 'mirror()' => ['mirror', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->mirror('/app', '/copy')];
+        yield 'rename()' => ['rename', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->rename('/app/a.txt', '/app/b.txt')];
+        yield 'tempnam()' => ['tempnam', static fn (InMemoryUtilFilesystem $filesystem): string => $filesystem->tempnam('/app', 'tmp')];
+        yield 'chmod()' => ['chmod', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->chmod('/app/a.txt', 0o644)];
+        yield 'chown()' => ['chown', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->chown('/app/a.txt', 'www-data')];
+        yield 'chgrp()' => ['chgrp', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->chgrp('/app/a.txt', 'www-data')];
+        yield 'symlink()' => ['symlink', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->symlink('/app', '/link')];
+        yield 'hardlink()' => ['hardlink', static fn (InMemoryUtilFilesystem $filesystem): never => $filesystem->hardlink('/app/a.txt', '/app/b.txt')];
     }
 
     #[TestDox('seeded paths are canonicalized')]

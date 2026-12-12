@@ -109,7 +109,7 @@ class PluginServiceTest extends TestCase
 
         static::assertTrue($errors->count() > 0);
 
-        $composerJsonException = $errors->filter(static fn (ShopwareHttpException $error) => $error instanceof PluginComposerJsonInvalidException);
+        $composerJsonException = $errors->filter(static fn (ShopwareHttpException $error): bool => $error instanceof PluginComposerJsonInvalidException);
 
         static::assertNotSame(0, $composerJsonException->count());
         static::assertContainsOnlyInstancesOf(PluginComposerJsonInvalidException::class, $composerJsonException);

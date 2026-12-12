@@ -18,12 +18,12 @@ class ProductManufacturerTranslationCollection extends EntityCollection
      */
     public function getProductManufacturerIds(): array
     {
-        return $this->fmap(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation) => $productManufacturerTranslation->getProductManufacturerId());
+        return $this->fmap(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation): string => $productManufacturerTranslation->getProductManufacturerId());
     }
 
     public function filterByProductManufacturerId(string $id): self
     {
-        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation) => $productManufacturerTranslation->getProductManufacturerId() === $id);
+        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation): bool => $productManufacturerTranslation->getProductManufacturerId() === $id);
     }
 
     /**
@@ -31,12 +31,12 @@ class ProductManufacturerTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation) => $productManufacturerTranslation->getLanguageId());
+        return $this->fmap(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation): string => $productManufacturerTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation) => $productManufacturerTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (ProductManufacturerTranslationEntity $productManufacturerTranslation): bool => $productManufacturerTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

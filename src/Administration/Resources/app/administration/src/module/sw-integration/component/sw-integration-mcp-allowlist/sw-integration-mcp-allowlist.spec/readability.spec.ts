@@ -99,7 +99,12 @@ function toolLabels(wrapper: Awaited<ReturnType<typeof createWrapper>>) {
 }
 
 function privilegeChip(wrapper: Awaited<ReturnType<typeof createWrapper>>, text: string) {
-    return wrapper.findAll('.mt-badge-stub').find((badge) => badge.text() === text);
+    const chip = wrapper.findAll('.mt-badge-stub').find((badge) => badge.text() === text);
+    if (!chip) {
+        throw new Error(`No privilege chip "${text}" is rendered.`);
+    }
+
+    return chip;
 }
 
 /**

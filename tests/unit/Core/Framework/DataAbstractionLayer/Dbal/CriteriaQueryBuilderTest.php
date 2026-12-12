@@ -12,22 +12,32 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\CriteriaQueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityReader;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldResolver\CriteriaPartResolver;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldResolver\OneToManyAssociationFieldResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\JoinGroupBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\EntityScoreQueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTermInterpreter;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -139,6 +149,81 @@ class CriteriaQueryBuilderTest extends TestCase
         static::assertSame(['LENGTH(`order`.`name`) ASC', '`order`.`name` ASC'], $query->getOrderByParts());
     }
 
+    public function testNotEqualsAnyOnToManyAssociationBindsParametersWhenBuiltTwice(): void
+    {
+        $salesChannelId = '0190a0a0a0a0a0a0a0a0a0a0a0a0a0a0';
+        $criteria = new Criteria();
+        $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [
+            new EqualsAnyFilter('visibilities.salesChannelId', [$salesChannelId]),
+        ]));
+
+        [$builder, $definition, $connection] = $this->createNotFilterAssociationBuilder();
+
+        $first = new QueryBuilder($connection);
+        $first->select('1');
+        $builder->build($first, $definition, $criteria, Context::createDefaultContext());
+        $this->assertNamedParametersAreBound($first, $salesChannelId);
+
+        $second = new QueryBuilder($connection);
+        $second->select('1');
+        $builder->build($second, $definition, $criteria, Context::createDefaultContext());
+        $this->assertNamedParametersAreBound($second, $salesChannelId);
+    }
+
+    private function assertNamedParametersAreBound(QueryBuilder $query, string $salesChannelId): void
+    {
+        $sql = $query->getSQL();
+
+        static::assertStringContainsString('NOT (', $sql, $sql);
+        static::assertSame(1, substr_count($sql, 'EXISTS'), $sql);
+
+        preg_match_all('/:([A-Za-z_][A-Za-z0-9_]*)/', $sql, $matches);
+        static::assertNotEmpty($matches[1], $sql);
+
+        foreach (array_unique($matches[1]) as $name) {
+            static::assertArrayHasKey($name, $query->getParameters(), $sql);
+        }
+
+        static::assertContains([Uuid::fromHexToBytes($salesChannelId)], array_values($query->getParameters()));
+    }
+
+    /**
+     * @return array{CriteriaQueryBuilder, NotFilterProductDefinition, Connection}
+     */
+    private function createNotFilterAssociationBuilder(): array
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+
+        $container = new ContainerBuilder();
+        $container->set(OneToManyAssociationFieldResolver::class, new OneToManyAssociationFieldResolver());
+
+        $product = new NotFilterProductDefinition();
+        new StaticDefinitionInstanceRegistry(
+            [
+                $product,
+                new NotFilterVisibilityDefinition(),
+                new NotFilterSalesChannelDefinition(),
+            ],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+            $container,
+        );
+
+        $helper = new EntityDefinitionQueryHelper();
+        $parser = new SqlQueryParser($helper, $connection);
+
+        $builder = new CriteriaQueryBuilder(
+            $parser,
+            $helper,
+            static::createStub(SearchTermInterpreter::class),
+            static::createStub(EntityScoreQueryBuilder::class),
+            new JoinGroupBuilder(),
+            new CriteriaPartResolver($connection, $parser),
+        );
+
+        return [$builder, $product, $connection];
+    }
+
     private function returnMockDefinition(): EntityDefinition
     {
         return new class extends EntityDefinition {
@@ -156,5 +241,62 @@ class CriteriaQueryBuilderTest extends TestCase
                 ]);
             }
         };
+    }
+}
+
+/**
+ * @internal
+ */
+class NotFilterProductDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'not_filter_product';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new Required(), new PrimaryKey()),
+            new OneToManyAssociationField('visibilities', NotFilterVisibilityDefinition::class, 'product_id'),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class NotFilterVisibilityDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'not_filter_visibility';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new Required(), new PrimaryKey()),
+            new FkField('product_id', 'productId', NotFilterProductDefinition::class),
+            new FkField('sales_channel_id', 'salesChannelId', NotFilterSalesChannelDefinition::class),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class NotFilterSalesChannelDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'not_filter_sales_channel';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new Required(), new PrimaryKey()),
+        ]);
     }
 }

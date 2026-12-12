@@ -81,7 +81,7 @@ class EmailSenderTest extends TestCase
             ->method('send')
             ->with(
                 static::callback(
-                    static fn (Email $email) => $email->getSubject() === $mail->getSubject() && $email->getHtmlBody() === $mail->getHtmlBody()
+                    static fn (Email $email): bool => $email->getSubject() === $mail->getSubject() && $email->getHtmlBody() === $mail->getHtmlBody()
                 )
             );
 

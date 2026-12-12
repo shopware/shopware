@@ -19,7 +19,7 @@ class CustomerRegisterEventTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerRegisterEvent($context, $customer)
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerRegisterEvent => new CustomerRegisterEvent($context, $customer)
         );
     }
 }

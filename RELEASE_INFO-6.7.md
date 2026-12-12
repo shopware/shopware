@@ -24,6 +24,22 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### New company address blocks in letter header document template
+
+The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:
+
+- `document_side_info_company_name`
+- `document_side_info_company_address`
+
+### Cheapest-price blob storage
+
+Product indexing now also writes serialized cheapest prices to `product.cheapest_price_blob`.
+The legacy `cheapest_price` column remains authoritative throughout 6.7 so old and new application instances can share the database during deployment.
+Reads use the blob only when the legacy value is NULL, using the same storage selection in 6.7 and 6.8.
+The migration adds the nullable blob column with `ALGORITHM=INSTANT` and fails rather than falling back to a table rebuild when instant DDL is unavailable.
+Operators with customized schemas must arrange the column addition before retrying that migration if their database cannot add it instantly.
+In 6.8, indexing writes the blob and clears the legacy value atomically; reads keep using a non-null legacy value until that product is indexed.
+The remaining data migration and removal of the legacy column are scheduled for 6.9.
 ### Guest customers get their own HTTP cache hash
 
 With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.
@@ -115,6 +131,27 @@ Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.
 `dal:migration:create` now explicitly sets the `utf8mb4_unicode_ci` collation when generating a new table.
 Extensions that use DBAL schema introspection to convert date or time columns to PHP values now receive `DateTimeImmutable` instances.
 See the [DBAL 4.6 upgrade notes](https://github.com/doctrine/dbal/blob/4.6.0/UPGRADE.md#upgrade-to-46) for the affected types and migration guidance.
+
+### Password recovery tokens are no longer stored in plaintext with `v6.8.0.0`
+
+With the `v6.8.0.0` feature flag active, and by default in 6.8, `customer_recovery.hash` and `user_recovery.hash` hold a keyed digest of the recovery token instead of the token itself.
+A copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
+
+Nothing changes for shops and extensions that reset passwords through the Store API, the Storefront form or the Administration login.
+You are affected if your code:
+
+- writes `customer_recovery` or `user_recovery` rows itself, or looks a row up by the token.
+  With the flag active such rows are not accepted and such lookups find nothing.
+  Use the new `CustomerRecoveryService`, or `UserRecoveryService` for admin users; both work with and without the flag, so you can migrate now.
+- reads `getHash()` of a recovery entity, for example in a custom mail template.
+  It returns the digest; build links from `resetUrl` as the core templates do.
+- passes the token to `CustomerException::customerNotFoundByHash()`, `customerRecoveryHashExpired()` or the constructors of these exceptions.
+  The `$hash` parameter is deprecated, and the token no longer appears in the message or the parameters.
+
+A reset requested before the flag was enabled, or before a rotation of `APP_SECRET`, has to be requested again.
+`UserRecoveryService::getUserByHash()` now returns `null` for an expired token, as `checkHash()` and `updatePassword()` already did.
+The 6.8 upgrade guide has the details and examples.
 
 ### Locale codes in translations resolve to the system language first
 
@@ -246,6 +283,87 @@ Check existing environment-specific configuration that was previously ignored, i
 While a stored file is kept, the document also keeps its order version and config.
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
+### Company tax exemption accepts VAT IDs from other EU member states
+
+The new *Shop owner's country* setting in Settings > Basic information (`core.basicInformation.sellerCountryId`, per sales channel) names the EU member state the goods are dispatched from.
+While it is empty or lies outside the EU, the exemption works as before.
+Administrators allowed to change the system settings see a one-time notification after the update that asks them to set it.
+New installations get no notification and have to set it themselves.
+
+For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
+
+- A VAT ID of any other EU member state is exempt.
+- A delivery within the shop owner's country is never exempt.
+- A customer with a VAT ID of the shop owner's country is not exempt and is taxed with the tax rules of the shop owner's country instead of the delivery country.
+- Invoices, cancellation invoices and credit notes print the intra-community delivery note for exactly the orders the cart exempted, together with the customer's VAT ID, also with *Display customer VAT ID* off.
+- Their ZUGFeRD and XRechnung XML uses VAT category `K` with the exemption reason code `VATEX-EU-IC` and the text "Intra-community supply", and contains the customer's VAT ID and the delivery address, also with the *"intra-Community delivery" label* setting off.
+  The XML keeps VAT category `Z` as before if the document settings have no *VAT-ID*, if none of the VAT IDs saved on the order is a VAT ID of an EU member state with its country code in front, or if the shipping address has no zip code.
+
+*Tax-free (B2C)* is unaffected, except that a private customer's cart whose products are all digital reads it from the billing country.
+
+Digital products are not physically shipped.
+For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address instead of the shipping address, if the shop owner's country is in the EU.
+A custom line item counts like a product: unless its `productType` payload is `digital`, it is shipped and the cart keeps the shipping address.
+Such a cart of a business customer is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country, also if that country is outside the EU or has *Tax-free (B2B)* disabled.
+Such a cart of a private customer is taxed with the tax rules and the *Tax-free (B2C)* setting of the billing country.
+A tax-free shipping address never exempts it, because the order has no shipping address a document could state.
+All other carts keep the shipping address.
+The order recalculation in the Administration decides such orders by the order's billing address.
+Invoices, cancellation invoices and credit notes of such an order of a business customer print the note "Reverse charge" (German "Steuerschuldnerschaft des Leistungsempfängers") and the customer's VAT ID instead of the intra-community delivery note, if the cart exempted the order for an EU billing country.
+The VAT ID is printed even with *Display customer VAT ID* off.
+The *"intra-Community delivery" label* document setting switches both notes.
+The ZUGFeRD and XRechnung XML of these documents uses VAT category `AE` with the exemption reason code `VATEX-EU-AE` and the text "Reverse charge", and contains the customer's VAT ID, also with the *"intra-Community delivery" label* setting off.
+It keeps VAT category `Z` as before if the document settings have no *VAT-ID* or if none of the VAT IDs saved on the order starts with the code of an EU member state.
+
+Limitations:
+
+- The goods are assumed to leave from one country per sales channel.
+  Warehouses in other countries are not covered.
+- A VAT ID of the shop owner's country wins over every other VAT ID of the customer, because an order does not record which VAT ID the customer used.
+- The ZUGFeRD and XRechnung XML of tax-free orders that are neither intra-community deliveries nor reverse-charge orders of digital products, for example orders to third countries or of tax-free customer groups, keeps VAT category `Z`.
+- Apart from the billing address, digital products follow the same rules as goods.
+- A cart with physical and digital products is decided by the shipping address.
+- Product prices outside the cart, for example in listings and on detail pages, use the shipping address for digital products as well.
+
+Plugins can lift the first two with the extension events below.
+
+Independently of the setting:
+
+- A customer counts as a business based on `accountType` instead of a non-empty `company`.
+- `store-api/account/register` and `store-api/account/change-profile` accept a VAT ID of any EU member state for an EU billing country with *Check VAT ID pattern* enabled.
+  The Storefront registration and profile forms check the same rule while the customer types.
+- The Administration blocks saving a business customer whose VAT ID is missing although required, or does not match with *Check VAT ID pattern* enabled.
+- The new `customer.vatIdCountryId` field (association `vatIdCountry`) holds the country of the first VAT ID and is updated on every write of `vatIds`.
+  It is not available via the Store API.
+  Existing customers keep `null` until their VAT IDs are written again.
+- The cart hash also covers the active billing and shipping address (id, country, country state, zip code, city) and the customer's account type, company and VAT IDs.
+
+For extension developers:
+
+- Two extension events decide the exemption, the tax country and how documents state the exemption:
+  - `ResolveDispatchCountryExtension` (`checkout.tax.resolve-dispatch-country`) returns the id of the country the goods are dispatched from.
+  - `ResolveVatIdsExtension` (`checkout.tax.resolve-vat-ids`) returns the VAT IDs that count, by default all VAT IDs of the customer, or the ones saved on the order for documents.
+
+  Both carry the sales channel id, the `taxCountry`, the customer and, for documents, the order.
+  The `taxCountry` is the delivery country.
+  When a customer's billing address is not the shipping address, `ResolveDispatchCountryExtension` is dispatched once more with the billing country as `taxCountry`, for a business customer `ResolveVatIdsExtension` as well.
+  Only a cart whose products are all digital uses that result.
+  Documents of a business customer's order whose products are all digital dispatch them with the order's billing country.
+  The tax rules are fixed when the sales channel context is built, before there is a cart, so the cart content cannot decide the dispatch country.
+- `AbstractDocumentRenderer::isAllowIntraCommunityDelivery()` and `isValidVat()` are deprecated and will be removed in 6.8.0.
+  Custom document renderers should inject the new public service `IntraCommunityTaxResolver` and call `isIntraCommunityDelivery($order)` instead; it only returns `true` for tax-free orders.
+  It returns `false` for orders of business customers whose products are all digital, which print the reverse-charge note instead if the shop owner's country is in the EU: call `isReverseCharge($order)` for those and pass the result to the templates as `reverseCharge`.
+- E-invoices take the intra-community decision from `isIntraCommunityDelivery()`, and for orders whose cart was decided by the billing address the reverse-charge decision from the same rules applied to the billing address.
+  Both write the first VAT ID returned by `ResolveVatIdsExtension` that starts with the code of an EU member state as the buyer's VAT ID.
+  Extensions that set VAT category `K` or `AE`, the buyer's VAT ID or the delivery address themselves, for example in a `ZugferdInvoiceGeneratedEvent` listener, should remove that workaround, otherwise the XML may contain them twice.
+- The new Twig block `document_reverse_charge` in `documents/includes/payment_shipping.html.twig` prints the reverse-charge note (snippet `document.reverseCharge`) when `config.reverseCharge` is `true`.
+- `TaxDetector` has a new constructor argument.
+  Decorate `AbstractTaxDetector` instead of replacing the service.
+- Templates overriding the `document_recipient` block should read `customer.vatIds` instead of `customer.customer.vatIds`.
+- The Storefront form validation reads `data-form-validation-<rule>-message` before `data-form-validation-error-message`.
+  Themes overriding `address-personal-vat-id.html.twig` should switch to `data-form-validation-pattern-message` and keep the new `data-eu-vat-id-patterns` attribute.
+- The new Twig function `sw_eu_vat_id_patterns()` returns the VAT ID patterns of all EU member states.
+- `CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` are deprecated and will be removed in 6.8.0.
 
 ### Price sorted listings can display the variant that determines the position
 
@@ -349,6 +467,19 @@ Messages dispatched on the message bus are dropped, and the `MailSender` sends n
 
 During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
 Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+### Duplicate input field names inside configuration tabs are deprecated
+
+A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.
+Such fields share one configuration value.
+From v6.8.0.0, `config.xsd` rejects these files, and installing, updating or uninstalling the plugin or app fails, as does loading its configuration page in the Administration.
+Give each input field a unique name across all cards and tabs.
+
+### OpenAPI builders become internal
+
+The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` become internal with 6.8.
+`DeactivateValidationAnalysis` in the same namespace is deprecated and removed with 6.8 without replacement.
+Extensions should contribute API schema through the bundle schema JSON files under `Resources/Schema/` instead of calling or overriding the builders.
+
 ### Admin search indexers can be switched off at runtime
 
 `AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
@@ -357,6 +488,12 @@ Return `false` to skip the indexer's index entirely: no index is created or upda
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
 ## API
+
+### App template priority requires a value when set explicitly
+
+Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.
+If you write app records directly through the DAL or SQL, pass an integer for the template priority or omit the field on create to use `0`.
+This should really be an edge-case, as services like the `AppManager` are meant to be used for handling apps.
 
 ### Store API cookie groups can omit the YouTube and Vimeo entries
 
@@ -409,6 +546,12 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 `MediaThumbnail` also allows `null` for `mediaThumbnailSizeId` and `path`.
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
+
+### Store API product schema drops a field the responses never send
+
+The `Product` schema of the Store API no longer lists `variantListingConfig`, which the Store API never returned.
+The responses are unchanged.
+If you generate types from the schema, regenerate them and drop reads of `variantListingConfig`, which was always `undefined`.
 
 ### Store API OpenAPI schema lists missing entity fields
 
@@ -598,6 +741,18 @@ Extensions have to be adjusted:
   Scope a rule with `.mt-floating-ui__content` to keep it on the picker.
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
+
+### Core components render the Meteor loaders
+
+The components of the Administration render `mt-loader` and `mt-skeleton-bar` instead of the deprecated `sw-loader` and `sw-skeleton-bar`.
+Their loaders carry the classes `.mt-loader`, `.mt-loader__container` and `.mt-loader__element` instead of `.sw-loader`, `.sw-loader__container` and `.sw-loader-element`, and the skeleton bar carries `.mt-skeleton-bar` instead of `.sw-skeleton-bar`.
+Extensions that style or select the old classes inside core components have to use the new ones.
+Acceptance tests that wait for `.sw-loader` inside core components return immediately and have to locate `.mt-loader` instead.
+Jest specs that mount core components and stub or look for `sw-loader` have to use `mt-loader` instead.
+
+`composer run admin:code-mods -- --fix -v 6.7 -p YourPlugin` replaces `sw-loader` and `sw-skeleton-bar` in the templates of your extension.
+It adds `:backdrop="false"` to each converted loader, because `mt-loader` shows a backdrop by default.
+`administration:upgrade-extensions --target=6.8` converts `sw-loader` the same way, with the codemod `mt-loader`.
 
 ### Admin OpenSearch insertion-order sorting in 6.8
 

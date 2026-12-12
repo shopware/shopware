@@ -12,9 +12,11 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Test\Stub\Framework\BundleFixture;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetterInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -27,6 +29,8 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(AdministrationReadinessCheck::class)]
 class AdministrationReadinessCheckTest extends TestCase
 {
+    use EnvTestBehaviour;
+
     private RouterInterface&Stub $router;
 
     private KernelInterface&Stub $kernel;
@@ -173,6 +177,38 @@ class AdministrationReadinessCheckTest extends TestCase
 
         static::assertSame(Status::FAILURE, $result->status);
         static::assertSame(0, $result->extra['indexPageJsBundlesFound']);
+    }
+
+    public function testRequestsTheAdministrationOnTheAppUrl(): void
+    {
+        $this->setEnvVars(['APP_URL' => 'https://shop.example/']);
+        $requests = [];
+        $this->kernel->method('handle')->willReturnCallback(static function (Request $request) use (&$requests): Response {
+            $requests[] = $request;
+
+            return new Response('<script type="module" src="/app.js"></script>');
+        });
+        $this->kernel->method('getBundles')->willReturn([]);
+
+        $this->check->run();
+
+        static::assertSame('https://shop.example/admin', $requests[0]->getUri());
+    }
+
+    public function testRequestsTheAdministrationOnLocalhostWithoutAnAppUrl(): void
+    {
+        $this->setEnvVars(['APP_URL' => null]);
+        $requests = [];
+        $this->kernel->method('handle')->willReturnCallback(static function (Request $request) use (&$requests): Response {
+            $requests[] = $request;
+
+            return new Response('<script type="module" src="/app.js"></script>');
+        });
+        $this->kernel->method('getBundles')->willReturn([]);
+
+        $this->check->run();
+
+        static::assertSame('http://localhost/admin', $requests[0]->getUri());
     }
 
     public function testAllowedSystemCheckExecutionContexts(): void

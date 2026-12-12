@@ -76,7 +76,7 @@ class PrimaryKeyResolver
             return $record;
         }
 
-        $idFields = $definition->getPrimaryKeys()->filter(static fn (Field $field) => $field instanceof IdField);
+        $idFields = $definition->getPrimaryKeys()->filter(static fn (Field $field): bool => $field instanceof IdField);
         $idField = $idFields->first();
 
         if ($idFields->count() !== 1 || !$idField) {
@@ -178,7 +178,7 @@ class PrimaryKeyResolver
 
             $referenceDefinition = $field->getReferenceDefinition();
             $referenceFkField = $referenceDefinition->getFields()->getByStorageName($field->getReferenceField());
-            $referenceIdFields = $referenceDefinition->getPrimaryKeys()->filter(static fn (Field $field) => $field instanceof IdField);
+            $referenceIdFields = $referenceDefinition->getPrimaryKeys()->filter(static fn (Field $field): bool => $field instanceof IdField);
             $referenceIdField = $referenceIdFields->first();
 
             if (!$referenceFkField instanceof FkField || $referenceIdFields->count() !== 1 || !$referenceIdField) {

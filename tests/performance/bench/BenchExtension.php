@@ -7,6 +7,7 @@ use PhpBench\DependencyInjection\ExtensionInterface;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\TestBootstrapper;
 use Symfony\Component\Console\Output\ConsoleOutput;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
@@ -48,7 +49,7 @@ class BenchExtension implements ExtensionInterface
         // TODO: Resolve autoloading to [Commercial]/tests/performance/bench so native phpbench `core.extensions` can be used
         $fixturePath = $bootstrapper->getPluginPath('SwagCommercial') . '/tests/performance/bench/Common';
         $symfonyContainer = KernelLifecycleManager::getKernel()->getContainer();
-        $container->register('symfony-container', static fn () => $symfonyContainer);
+        $container->register('symfony-container', static fn (): ContainerInterface => $symfonyContainer);
         $runGroup = $this->getRunGroup();
 
         foreach ($this->findFixtures($fixturePath) as $fixtureFile) {

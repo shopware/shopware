@@ -32,7 +32,7 @@ class ElasticsearchOutdatedIndexDetectorTest extends TestCase
         $indices
             ->expects($this->exactly(2))
             ->method('get')
-            ->willReturnCallback(static fn () => [
+            ->willReturnCallback(static fn (): array => [
                 Uuid::randomHex() => [
                     'aliases' => [
                         'test',
@@ -85,7 +85,7 @@ class ElasticsearchOutdatedIndexDetectorTest extends TestCase
         $indices
             ->expects($this->exactly(0))
             ->method('get')
-            ->willReturnCallback(static fn () => []);
+            ->willReturnCallback(static fn (): array => []);
 
         $client = static::createStub(Client::class);
         $client->method('indices')->willReturn($indices);

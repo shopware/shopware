@@ -15,6 +15,6 @@ class WrongVersionTwigExtension extends AbstractExtension
      */
     public function getFunctions(): array
     {
-        return [new TwigFunction('sw_breadcrumb_full', static fn () => null)];
+        return [new TwigFunction('sw_breadcrumb_full', static fn (): null => null)];
     }
 }

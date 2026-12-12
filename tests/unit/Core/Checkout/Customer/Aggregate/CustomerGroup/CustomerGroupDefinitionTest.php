@@ -17,8 +17,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -53,15 +53,7 @@ class CustomerGroupDefinitionTest extends TestCase
 
     public function testPriceBasisRejectsAnUnknownBasis(): void
     {
-        try {
-            $this->writePriceBasis('exact-net');
-            static::fail('A price basis outside the defined choices must be rejected.');
-        } catch (WriteConstraintViolationException $exception) {
-            $violation = $exception->getViolations()->get(0);
-
-            static::assertSame('/priceBasis', $violation->getPropertyPath());
-            static::assertSame(Choice::NO_SUCH_CHOICE_ERROR, $violation->getCode());
-        }
+        WriteViolations::assertRejectedAt(['/priceBasis' => Choice::NO_SUCH_CHOICE_ERROR], fn (): array => $this->writePriceBasis('exact-net'));
     }
 
     public function testTaxDisplayAndPriceBasisAreRequiredWithTheMajor(): void
@@ -81,15 +73,7 @@ class CustomerGroupDefinitionTest extends TestCase
 
     public function testPriceBasisRejectsAnExplicitNullWithTheMajor(): void
     {
-        try {
-            $this->writePriceBasis(null);
-            static::fail('An explicit null price basis must be rejected once the field is required.');
-        } catch (WriteConstraintViolationException $exception) {
-            $violation = $exception->getViolations()->get(0);
-
-            static::assertSame('/priceBasis', $violation->getPropertyPath());
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $violation->getCode());
-        }
+        WriteViolations::assertRejectedAt(['/priceBasis' => NotBlank::IS_BLANK_ERROR], fn (): array => $this->writePriceBasis(null));
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]

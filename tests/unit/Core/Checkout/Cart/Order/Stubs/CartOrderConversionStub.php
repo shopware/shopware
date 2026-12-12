@@ -157,6 +157,7 @@ final class CartOrderConversionStub
                             'customFields' => null,
                             'advancedPostalCodePattern' => null,
                             'defaultPostalCodePattern' => null,
+                            'vatIdCustomers' => null,
                             'customerTax' => null,
                             'companyTax' => null,
                             'postalCodeRequired' => false,

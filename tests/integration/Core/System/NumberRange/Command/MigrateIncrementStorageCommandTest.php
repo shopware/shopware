@@ -35,8 +35,8 @@ class MigrateIncrementStorageCommandTest extends TestCase
 
         $command = new MigrateIncrementStorageCommand(
             new IncrementStorageRegistry(new ServiceLocator([
-                'SQL' => fn () => $this->sqlStorage,
-                'Array' => fn () => $this->arrayStorage,
+                'SQL' => fn (): IncrementSqlStorage => $this->sqlStorage,
+                'Array' => fn (): IncrementArrayStorage => $this->arrayStorage,
             ]), 'SQL')
         );
 

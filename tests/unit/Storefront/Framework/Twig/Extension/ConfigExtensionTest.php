@@ -29,7 +29,7 @@ class ConfigExtensionTest extends TestCase
 
         static::assertCount(4, $functions);
 
-        $names = array_map(static fn (TwigFunction $f) => $f->getName(), $functions);
+        $names = array_map(static fn (TwigFunction $f): string => $f->getName(), $functions);
         static::assertContains('theme_config', $names);
         static::assertContains('theme_scripts', $names);
         static::assertContains('import_map', $names);

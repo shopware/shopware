@@ -66,7 +66,7 @@ class KernelPluginCollectionTest extends TestCase
 
         static::assertSame(
             [ExampleBundle::class => $plugin],
-            $collection->filter(static fn (ExampleBundle $candidate) => $candidate->isActive())->all()
+            $collection->filter(static fn (ExampleBundle $candidate): bool => $candidate->isActive())->all()
         );
     }
 }

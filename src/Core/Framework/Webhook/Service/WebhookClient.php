@@ -69,7 +69,7 @@ final readonly class WebhookClient
 
         $requestFactories = [];
         foreach ($requests as $key => $wr) {
-            $requestFactories[$key] = function () use ($wr, $key, &$startTimes) {
+            $requestFactories[$key] = function () use ($wr, $key, &$startTimes): PromiseInterface {
                 $startTimes[$key] = $this->clock->now()->getTimestamp();
 
                 return $this->sendAsync($wr->request, $wr->options);

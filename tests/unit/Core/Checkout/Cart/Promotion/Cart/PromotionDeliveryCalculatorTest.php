@@ -554,7 +554,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
 
         static::assertSame(
             ['warehouse', 'warehouse-first-fixed'],
-            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery) => $delivery->getIdentifier()))
+            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery): ?string => $delivery->getIdentifier()))
         );
         static::assertSame(20.0, $cart->getShippingCosts()->getTotalPrice());
     }
@@ -843,7 +843,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
 
         static::assertSame(
             ['warehouse-1', 'warehouse-2', 'warehouse-1-discount-a', 'warehouse-2-discount-a', 'warehouse-1-discount-b'],
-            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery) => $delivery->getIdentifier()))
+            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery): ?string => $delivery->getIdentifier()))
         );
     }
 

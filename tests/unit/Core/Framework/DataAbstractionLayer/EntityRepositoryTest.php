@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -38,6 +39,7 @@ use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Event\NestedEventDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -541,6 +543,107 @@ class EntityRepositoryTest extends TestCase
         static::assertInstanceOf(EntityWrittenContainerEvent::class, $event);
 
         static::assertSame(['test'], $event->getDeletedPrimaryKeys('product'));
+    }
+
+    /**
+     * @param \Closure(EntityRepository<ProductCollection>, Context): EntityWrittenContainerEvent $write
+     */
+    #[DataProvider('writeOperations')]
+    public function testDryRunDispatchesNoWrittenEventsButReturnsThem(string $versionManagerMethod, mixed $versionManagerResult, \Closure $write): void
+    {
+        $dispatcher = new EventDispatcher();
+        $eventDispatcher = new NestedEventDispatcher($dispatcher);
+
+        $calls = new class {
+            public int $container = 0;
+
+            public int $nested = 0;
+        };
+        $dispatcher->addListener(EntityWrittenContainerEvent::class, static function () use ($calls): void {
+            ++$calls->container;
+        });
+
+        $dispatcher->addListener('product.written', static function () use ($calls): void {
+            ++$calls->nested;
+        });
+        $dispatcher->addListener('product.deleted', static function () use ($calls): void {
+            ++$calls->nested;
+        });
+
+        $versionManager = static::createStub(VersionManager::class);
+        $versionManager->method($versionManagerMethod)->willReturn($versionManagerResult);
+
+        $repo = new EntityRepository(
+            new ProductDefinition(),
+            static::createStub(EntityReaderInterface::class),
+            $versionManager,
+            static::createStub(EntitySearcherInterface::class),
+            static::createStub(EntityAggregatorInterface::class),
+            $eventDispatcher,
+            static::createStub(EntityLoadedEventFactory::class),
+        );
+
+        $context = Context::createDefaultContext();
+
+        $normal = $write($repo, $context);
+        static::assertSame(1, $calls->container, 'The paired write outside of a dry-run announces itself');
+        static::assertSame(1, $calls->nested);
+
+        $context->addState(Context::DRY_RUN);
+        $dryRun = $write($repo, $context);
+
+        static::assertSame(1, $calls->container, 'A dry-run dispatches no container event');
+        static::assertSame(1, $calls->nested, 'A dry-run dispatches no nested event');
+        static::assertSame($normal->getEvents()?->count(), $dryRun->getEvents()?->count(), 'The caller still gets the events to report them');
+    }
+
+    public function testDryRunScopeDispatchesNoEventsForAFreshContext(): void
+    {
+        $versionManager = static::createStub(VersionManager::class);
+        $versionManager->method('insert')->willReturn([]);
+
+        $called = new class {
+            public int $count = 0;
+        };
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(EntityWrittenContainerEvent::class, static function () use ($called): void {
+            ++$called->count;
+        });
+
+        $repo = new EntityRepository(
+            static::createStub(EntityDefinition::class),
+            static::createStub(EntityReaderInterface::class),
+            $versionManager,
+            static::createStub(EntitySearcherInterface::class),
+            static::createStub(EntityAggregatorInterface::class),
+            $eventDispatcher,
+            static::createStub(EntityLoadedEventFactory::class),
+        );
+
+        DryRunScope::run(Context::createDefaultContext(), static function () use ($repo): void {
+            $repo->create([['name' => 'foo']], Context::createDefaultContext());
+        });
+        static::assertSame(0, $called->count, 'A write with a fresh context inside the scope is rolled back too');
+
+        $repo->create([['name' => 'foo']], Context::createDefaultContext());
+        static::assertSame(1, $called->count);
+    }
+
+    /**
+     * @return iterable<string, array{string, mixed, \Closure(EntityRepository<ProductCollection>, Context): EntityWrittenContainerEvent}>
+     */
+    public static function writeOperations(): iterable
+    {
+        $written = [[new EntityWriteResult('test', [], 'product', EntityWriteResult::OPERATION_UPDATE)]];
+
+        yield 'create' => ['insert', $written, static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->create([['name' => 'foo']], $context)];
+        yield 'update' => ['update', $written, static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->update([['name' => 'foo']], $context)];
+        yield 'upsert' => ['upsert', $written, static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->upsert([['name' => 'foo']], $context)];
+        yield 'delete' => [
+            'delete',
+            new WriteResult(['product' => [new EntityWriteResult('test', [], 'product', EntityWriteResult::OPERATION_DELETE)]], [], []),
+            static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->delete([['id' => 'test']], $context),
+        ];
     }
 
     public function testCreateVersionNotVersionAware(): void

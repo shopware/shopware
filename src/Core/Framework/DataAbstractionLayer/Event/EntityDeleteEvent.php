@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Event\ShopwareEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Symfony\Contracts\EventDispatcher\Event;
 
 /**
@@ -116,8 +117,16 @@ class EntityDeleteEvent extends Event implements ShopwareEvent
         $this->errorCallbacks[] = $callback;
     }
 
+    /**
+     * Runs the callbacks that wait for the write to be durable. A dry-run is rolled back and never becomes
+     * durable, so they are dropped there; the error callbacks still run.
+     */
     public function success(): void
     {
+        if (DryRunScope::appliesTo($this->writeContext->getContext())) {
+            return;
+        }
+
         foreach ($this->successCallbacks as $callback) {
             $callback();
         }

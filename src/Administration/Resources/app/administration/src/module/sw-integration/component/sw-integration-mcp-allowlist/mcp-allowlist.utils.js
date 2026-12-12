@@ -77,17 +77,50 @@ export function humanizeCommonPrefix(names) {
  */
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- internal helper of the allowlist component
 export function isResourceUriAvailable(entry, availableUris) {
-    const placeholder = /\{[^{}]+\}/;
+    return availableUris.some((uri) => uri === entry || (isResourceTemplate(uri) && matchesResourceTemplate(entry, uri)));
+}
 
-    return availableUris.some((uri) => {
-        if (uri === entry) return true;
-        if (!placeholder.test(uri)) return false;
+/**
+ * Whether a resource allowlist grants an advertised resource URI or resource template (mirrors the backend
+ * capability catalog). A concrete URI is granted by itself or by a template entry that matches it.
+ * A template is granted by itself, regardless of placeholder names, or by a concrete URI of it,
+ * because the backend then lists the template as readable.
+ *
+ * @param {string} advertisedUri
+ * @param {string[]} allowlist
+ * @returns {boolean}
+ */
+// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- internal helper of the allowlist component
+export function isResourceGranted(advertisedUri, allowlist) {
+    if (!isResourceTemplate(advertisedUri)) {
+        return allowlist.some(
+            (entry) =>
+                entry === advertisedUri || (isResourceTemplate(entry) && matchesResourceTemplate(advertisedUri, entry)),
+        );
+    }
 
-        const pattern = uri
-            .split(/\{[^{}]+\}/)
-            .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-            .join('[^/]+');
+    const normalized = normalizeResourceTemplate(advertisedUri);
 
-        return new RegExp(`^${pattern}$`).test(entry);
-    });
+    return allowlist.some((entry) =>
+        isResourceTemplate(entry)
+            ? normalizeResourceTemplate(entry) === normalized
+            : matchesResourceTemplate(entry, advertisedUri),
+    );
+}
+
+function isResourceTemplate(uri) {
+    return /\{[^{}]+\}/.test(uri);
+}
+
+function normalizeResourceTemplate(template) {
+    return template.replace(/\{[^{}]+\}/g, '{}');
+}
+
+function matchesResourceTemplate(uri, template) {
+    const pattern = template
+        .split(/\{[^{}]+\}/)
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('[^/]+');
+
+    return new RegExp(`^${pattern}$`).test(uri);
 }

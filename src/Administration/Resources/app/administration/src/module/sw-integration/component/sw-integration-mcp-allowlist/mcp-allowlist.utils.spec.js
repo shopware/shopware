@@ -1,7 +1,13 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { buildGroups, humanizeLabel, humanizeCommonPrefix, isResourceUriAvailable } from './mcp-allowlist.utils';
+import {
+    buildGroups,
+    humanizeLabel,
+    humanizeCommonPrefix,
+    isResourceGranted,
+    isResourceUriAvailable,
+} from './mcp-allowlist.utils';
 
 describe('mcp-allowlist.utils', () => {
     describe('buildGroups', () => {
@@ -109,6 +115,34 @@ describe('mcp-allowlist.utils', () => {
 
         it('rejects unknown entries', () => {
             expect(isResourceUriAvailable('shopware://old', ['shopware://currencies', template])).toBe(false);
+        });
+    });
+
+    describe('isResourceGranted', () => {
+        const template = 'shopware://openapi/admin/entity/{entity}';
+
+        it.each([
+            ['no entry', [], false],
+            ['the template itself', [template], true],
+            ['the template with another placeholder name', ['shopware://openapi/admin/entity/{name}'], true],
+            ['a concrete URI of the template', ['shopware://openapi/admin/entity/product'], true],
+            ['a nested path, which is no URI of the template', ['shopware://openapi/admin/entity/product/x'], false],
+            [
+                'another scope',
+                ['shopware://openapi/store/entity/{entity}', 'shopware://openapi/store/entity/product'],
+                false,
+            ],
+        ])('grants an advertised template for %s', (_, allowlist, expected) => {
+            expect(isResourceGranted(template, allowlist)).toBe(expected);
+        });
+
+        it.each([
+            ['no entry', [], false],
+            ['the URI itself', ['shopware://currencies'], true],
+            ['a matching template', ['shopware://{name}'], true],
+            ['another URI', ['shopware://entities'], false],
+        ])('grants an advertised concrete URI for %s', (_, allowlist, expected) => {
+            expect(isResourceGranted('shopware://currencies', allowlist)).toBe(expected);
         });
     });
 });

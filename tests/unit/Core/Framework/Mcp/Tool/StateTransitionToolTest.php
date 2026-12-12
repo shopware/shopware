@@ -160,6 +160,56 @@ class StateTransitionToolTest extends TestCase
         static::assertSame(['index' => 2, 'entity' => 'mcp_one_state', 'stateField' => 'stateId', 'id' => $ids[2], 'action' => 'cancel', 'status' => 'notAttempted'], $transitions[2]);
     }
 
+    public function testATransitionWhoseEventSubscriberFailsIsReportedAsApplied(): void
+    {
+        // StateMachineRegistry::transition() commits the new state before it dispatches the transition events,
+        // so a failing subscriber leaves the record in its new state.
+        $cancelledStateId = Uuid::randomHex();
+        $currentStateId = $this->stateId;
+
+        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
+        $stateMachineRegistry->method('transition')->willReturnCallback(static function () use (&$currentStateId, $cancelledStateId): never {
+            $currentStateId = $cancelledStateId;
+
+            throw new \RuntimeException('subscriber failed');
+        });
+
+        $context = Context::createDefaultContext();
+        $repository = static::createStub(EntityRepository::class);
+        $recordId = $this->recordId;
+        $repository->method('search')->willReturnCallback(static function () use (&$currentStateId, $recordId, $context): EntitySearchResult {
+            return new EntitySearchResult(
+                'array',
+                1,
+                new EntityCollection([new ArrayEntity(['id' => $recordId, 'stateId' => $currentStateId])]),
+                null,
+                new Criteria(),
+                $context,
+            );
+        });
+
+        $ids = [$this->recordId, Uuid::randomHex()];
+        $result = $this->tool(
+            $stateMachineRegistry,
+            repository: $repository,
+            stateRepository: $this->stateRepository($context, [$cancelledStateId => 'cancelled']),
+        )(
+            $this->json(array_map(static fn (string $id): array => ['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel'], $ids)),
+            dryRun: false,
+        );
+
+        static::assertSame(McpToolError::INTERNAL_ERROR, $result->error?->code);
+        static::assertStringContainsString('transitions[0]: The transition was applied, but a step after it failed:', $result->error->message);
+        static::assertStringContainsString('Applied and kept: 1. Not attempted: 1.', $result->error->message);
+
+        $transitions = $result->error->details['transitions'];
+        static::assertSame(['applied', 'notAttempted'], array_column($transitions, 'status'));
+        static::assertSame('open', $transitions[0]['from']);
+        static::assertSame('cancelled', $transitions[0]['to']);
+        static::assertSame(McpToolError::INTERNAL_ERROR, $transitions[0]['error']['code']);
+    }
+
     public function testAnActionTheRecordNoLongerOffersFailsThatTransition(): void
     {
         // The check up front only reads the record once and passes, as the second action depends on the state the first one leaves.
@@ -351,11 +401,13 @@ class StateTransitionToolTest extends TestCase
 
     /**
      * @param EntityRepository<EntityCollection<ArrayEntity>>|null $repository
+     * @param EntityRepository<StateMachineStateCollection>|null $stateRepository
      */
     private function tool(
         ?StateMachineRegistry $stateMachineRegistry = null,
         bool $record = true,
         ?EntityRepository $repository = null,
+        ?EntityRepository $stateRepository = null,
     ): StateTransitionTool {
         $context = Context::createDefaultContext();
 
@@ -374,7 +426,8 @@ class StateTransitionToolTest extends TestCase
         });
 
         $repository ??= $this->repository($record, $context);
-        $registry->method('getRepository')->willReturnCallback(fn (string $name): EntityRepository => $name === 'state_machine_state' ? $this->stateRepository($context) : $repository);
+        $stateRepository ??= $this->stateRepository($context);
+        $registry->method('getRepository')->willReturnCallback(static fn (string $name): EntityRepository => $name === 'state_machine_state' ? $stateRepository : $repository);
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
@@ -404,18 +457,26 @@ class StateTransitionToolTest extends TestCase
     }
 
     /**
+     * @param array<string, string> $moreStates technical names by state id, next to the open state of every record
+     *
      * @return EntityRepository<StateMachineStateCollection>
      */
-    private function stateRepository(Context $context): EntityRepository
+    private function stateRepository(Context $context, array $moreStates = []): EntityRepository
     {
-        $state = new StateMachineStateEntity();
-        $state->setUniqueIdentifier($this->stateId);
-        $state->setTechnicalName('open');
-
-        $states = new StateMachineStateCollection([$state]);
+        $states = new StateMachineStateCollection();
+        foreach ([$this->stateId => 'open'] + $moreStates as $id => $technicalName) {
+            $state = new StateMachineStateEntity();
+            $state->setUniqueIdentifier($id);
+            $state->setTechnicalName($technicalName);
+            $states->add($state);
+        }
 
         $repository = static::createStub(EntityRepository::class);
-        $repository->method('search')->willReturn(new EntitySearchResult('state_machine_state', 1, $states, null, new Criteria(), $context));
+        $repository->method('search')->willReturnCallback(static function (Criteria $criteria) use ($states, $context): EntitySearchResult {
+            $found = $states->filter(static fn (StateMachineStateEntity $state): bool => \in_array($state->getUniqueIdentifier(), $criteria->getIds(), true));
+
+            return new EntitySearchResult('state_machine_state', $found->count(), $found, null, $criteria, $context);
+        });
 
         return $repository;
     }

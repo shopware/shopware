@@ -377,6 +377,12 @@ An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error,
 Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
 `McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
 `McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+### Admin search indexers can be switched off at runtime
+
+`AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
+It returns `true` by default.
+Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
+Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
 ### MCP write tools reject unknown and read-only fields
 

@@ -32,8 +32,9 @@ A call that writes several operations, such as `shopware-entity-sync`, counts th
 The operation is named in `details.operation`, and in each entry of `details.violations`, with the key of the operation.
 
 The DAL reports field violations with the index of the record.
-A failure that the database reports, a missing reference or a duplicate value, names the field of the failing row but not the record, so `recordIndex` is not set.
-A duplicate value has a pointer only when its unique key is named `uniq.<table>.<column>` and the DAL knows the column.
+A failure that the database reports, a missing value, a missing reference or a duplicate value, names neither the record nor the path to the failing row, so it has no `pointer` and no `recordIndex`.
+The failing row can be a nested record, for example a custom field written with its set, so the name of its field would point at the wrong field of the written record.
+The message names the field instead: a missing reference with its entity, and a duplicate value with its entity when its unique key is named `uniq.<table>.<column>` and the DAL knows the column.
 
 ## Codes
 
@@ -44,11 +45,11 @@ A duplicate value has a pointer only when its unique key is named `uniq.<table>.
 | `not_found` | A record, such as an order to read or the rows to delete, does not exist. | no | no |
 | `missing_privilege` | The user lacks a privilege; the message lists it, and `details.privileges` when the privileges are known. | no | no |
 | `validation_failed` | A value violates a constraint of the field, for example a wrong type, or the DAL rejects the field. | yes | yes |
-| `required_field_missing` | A required field is missing or blank. | yes | yes |
+| `required_field_missing` | A required field is missing or blank. | when the DAL reports it | when the DAL reports it |
 | `unknown_field` | The payload has a key the entity does not have. `details.suggestion` names the closest writable field when there is one. | yes | yes |
 | `read_only_field` | The payload sets a field that cannot be written. `details.reason` is `write_protected`, `computed`, `runtime` or `timestamp`. | yes | yes |
-| `reference_not_found` | A field references a record that does not exist. | yes | no |
-| `duplicate_value` | A value that has to be unique exists already. | when known | no |
+| `reference_not_found` | A field references a record that does not exist. | no | no |
+| `duplicate_value` | A value that has to be unique exists already. | no | no |
 | `delete_restricted` | The record cannot be deleted because other records use it; `details.usages` lists them when the DAL knows them. | no | no |
 | `write_failed` | A write failed for several reasons at once, or for a database constraint of no known kind. | no | no |
 | `internal_error` | An unexpected exception. The message names no cause; the exception is in the server log. | no | no |

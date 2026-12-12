@@ -30,6 +30,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
@@ -227,6 +228,43 @@ class McpWritePayloadValidatorTest extends TestCase
             ['id' => Uuid::randomHex(), 'createdAt' => 'x'],
             ['id' => Uuid::randomHex(), 'productNumber' => 'no createdAt, no lookup'],
         ], $this->userContext()));
+    }
+
+    public function testACreatedAtOfAVersionedRecordIsDecidedByItsIdInTheVersionOfTheContext(): void
+    {
+        $existingId = Uuid::randomHex();
+        $newId = Uuid::randomHex();
+        $versionId = Uuid::randomHex();
+        $context = $this->userContext()->createWithVersionId($versionId);
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->once())->method('searchIds')->willReturnCallback(
+            static function (Criteria $criteria, Context $searchContext) use ($existingId, $versionId): IdSearchResult {
+                static::assertSame($versionId, $searchContext->getVersionId());
+
+                return new IdSearchResult(1, [$existingId => ['primaryKey' => $existingId, 'data' => []]], $criteria, $searchContext);
+            }
+        );
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getRepository')->willReturn($repository);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+
+        $id = static fn (): Field => (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required());
+        $definition = $this->compile([
+            'category' => [$id(), new VersionField(), new StringField('name', 'name'), new CreatedAtField()],
+        ])['category'];
+
+        // The `versionId` is part of the primary key of a versioned entity, yet the record is identified by its id.
+        $error = $validator->validate($definition, [
+            ['id' => $newId, 'name' => 'created', 'createdAt' => '2026-01-01T00:00:00+00:00'],
+            ['id' => $existingId, 'createdAt' => '2026-01-01T00:00:00+00:00'],
+        ], $context);
+
+        static::assertNotNull($error);
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
+        static::assertSame('/createdAt', $error->pointer);
+        static::assertSame(1, $error->recordIndex);
     }
 
     public function testACreatedAtIsRejectedOnARecordWithoutASingleIdAsItsPrimaryKey(): void

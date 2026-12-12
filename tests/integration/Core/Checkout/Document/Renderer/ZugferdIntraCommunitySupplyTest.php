@@ -112,6 +112,7 @@ class ZugferdIntraCommunitySupplyTest extends TestCase
         $this->assertCategory($xml, 'K', '0.00');
         static::assertSame([self::VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
 
+        $this->changeFrenchVatIdCheck(true);
         // Hooks stay registered for the rest of the test, so they come last
         EventHookDispatcher::fromContainer(static::getContainer())->on(
             ResolveVatIdsExtension::onPre(),

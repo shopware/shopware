@@ -94,8 +94,11 @@ class ZugferdReverseChargeTest extends TestCase
 
     public function testAnOrderWithoutReverseChargeKeepsTheRateBasedCategory(): void
     {
-        $taxedOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'CH', 'vatIds' => []]);
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $taxedOrderId), 'S', '20.00');
+        $billingRateOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'CH', 'vatIds' => []]);
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $billingRateOrderId), 'S', '20.00');
+
+        $sellerRateOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'CH', 'vatIds' => [self::SELLER_VAT_ID]]);
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $sellerRateOrderId), 'S');
 
         // The default French pattern requires the country code since 6.6, the one shipped before did not
         $taxFreeOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'DE', 'vatIds' => ['12345678901']], '(FR)?[0-9A-Z]{2}[0-9]{9}');

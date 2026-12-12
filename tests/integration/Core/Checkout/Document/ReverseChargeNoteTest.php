@@ -107,7 +107,9 @@ class ReverseChargeNoteTest extends TestCase
                 $extension->stopPropagation();
             }
         );
-        static::assertStringNotContainsString('Steuerschuldnerschaft des Leistungsempfängers', $this->renderInvoice($germanOrderId));
+        $invoice = $this->renderInvoice($germanOrderId);
+        static::assertStringNotContainsString('Steuerschuldnerschaft des Leistungsempfängers', $invoice);
+        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
     }
 
     public function testAnOrderThatIsNoReverseChargeGetsNoNote(): void

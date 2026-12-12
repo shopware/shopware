@@ -407,11 +407,12 @@ trait IntraCommunitySupplyTrait
     }
 
     /**
-     * The XML stays as it is without this story: no exemption reason, no buyer VAT ID and no deliver-to address.
+     * The XML of the tax-free order stays as it is without this story: category Z, no exemption reason, no buyer VAT ID
+     * and no deliver-to address.
      */
-    private function assertNoIntraCommunitySupply(string $xml, string $category, string $standardRate = '19.00'): void
+    private function assertNoIntraCommunitySupply(string $xml): void
     {
-        $this->assertCategory($xml, $category, $category === 'S' ? $standardRate : '0.00');
+        $this->assertCategory($xml, 'Z', '0.00');
         static::assertSame([], self::values($xml, '//ram:ExemptionReason'));
         static::assertSame([], self::values($xml, '//ram:ExemptionReasonCode'));
         static::assertSame([], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration'));

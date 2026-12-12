@@ -88,11 +88,11 @@ class ZugferdIntraCommunitySupplyTest extends TestCase
         $this->changeDocumentConfig('credit_note', ['vatId' => '']);
 
         $this->assertCategory($this->render(ZugferdRenderer::TYPE, $orderId), 'K', '0.00');
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $otherOrderId), 'Z');
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId), 'Z');
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $otherOrderId));
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId));
 
         $this->changeDocumentConfig('invoice', ['vatId' => '']);
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), 'Z');
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId));
     }
 
     private function assertAmounts(string $xml, string $total): void

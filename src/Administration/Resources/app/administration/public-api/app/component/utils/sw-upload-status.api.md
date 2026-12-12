@@ -17,6 +17,7 @@ inject
   mediaService  [private]
 
 data
+  hasStartedUploads: any  [private]
   snackbarItem: any  [private]
   uploads: any  [private]
 

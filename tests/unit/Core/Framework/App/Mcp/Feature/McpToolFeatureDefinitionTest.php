@@ -61,6 +61,8 @@ class McpToolFeatureDefinitionTest extends TestCase
                 ],
                 new TranslatedString(['en-GB' => 'Sync Orders', 'de-DE' => 'Bestellungen synchronisieren']),
                 new TranslatedString(['en-GB' => 'Imports new orders from the ERP', 'de-DE' => 'Importiert neue Bestellungen aus dem ERP']),
+                null,
+                true,
             ),
             new McpToolConfig(
                 'stock-check',
@@ -69,6 +71,7 @@ class McpToolFeatureDefinitionTest extends TestCase
                 null,
                 new TranslatedString(['en-GB' => 'Stock Check']),
                 new TranslatedString([]),
+                true,
             ),
         ], $configs);
     }
@@ -132,6 +135,8 @@ class McpToolFeatureDefinitionTest extends TestCase
             ['since' => ['type' => 'string', 'required' => true]],
             new TranslatedString(['en-GB' => 'Sync Orders']),
             new TranslatedString(['en-GB' => 'Imports new orders from the ERP']),
+            true,
+            false,
         );
 
         $stored = new McpToolConfig('sync-orders', 'https://stale.example.com', [], null, new TranslatedString(['en-GB' => 'Old']), new TranslatedString([]));
@@ -140,6 +145,136 @@ class McpToolFeatureDefinitionTest extends TestCase
         $hydrated = $this->definition->fromPayload($payload);
 
         static::assertEquals($declared, $hydrated);
+    }
+
+    public function testAnnotationFlagsAreOptionalAndStayUnsetWhenOmitted(): void
+    {
+        $configs = $this->fromXml('omitted');
+
+        static::assertNull($configs[0]->readOnly);
+        static::assertNull($configs[0]->destructive);
+    }
+
+    public function testAnnotationFlagsAcceptTheXmlBooleanLiterals(): void
+    {
+        $configs = $this->fromXml('xml-boolean-literals');
+
+        static::assertTrue($configs[0]->readOnly);
+        static::assertFalse($configs[0]->destructive);
+        static::assertFalse($configs[1]->readOnly);
+        static::assertTrue($configs[1]->destructive);
+    }
+
+    public function testAnnotationFlagsMustBeBooleans(): void
+    {
+        $this->expectException(AppException::class);
+        $this->expectExceptionMessageMatches('/read-only.*maybe/s');
+
+        $this->fromXml('not-a-boolean');
+    }
+
+    public function testStoredToolsWithoutAnnotationFlagsStayUnset(): void
+    {
+        $tool = $this->definition->fromPayload([
+            'name' => 'sync-orders',
+            'url' => 'https://app.example.com/mcp/sync-orders',
+            'requiredPrivileges' => ['order:read'],
+        ]);
+
+        static::assertNull($tool->readOnly);
+        static::assertNull($tool->destructive);
+    }
+
+    public function testAReadOnlyToolMayRequireReadPrivileges(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $manifest = AppFixture::createManifest();
+        $manifest->addPermissions(['order' => ['read'], 'product' => ['read']]);
+
+        $this->definition->validate(
+            [$this->tool(['order:read', 'product:read'], readOnly: true)],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), $manifest),
+        );
+    }
+
+    public function testAReadOnlyToolWithoutRequiredPrivilegesIsAccepted(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $this->definition->validate(
+            [$this->tool([], readOnly: true)],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), AppFixture::createManifest()),
+        );
+    }
+
+    public function testAToolThatIsNotReadOnlyMayRequireWritePrivileges(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $manifest = AppFixture::createManifest();
+        $manifest->addPermissions(['order' => ['read', 'update']]);
+
+        $this->definition->validate(
+            [$this->tool(['order:read', 'order:update'], readOnly: false, destructive: true), $this->tool(['order:update'])],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), $manifest),
+        );
+    }
+
+    public function testAReadOnlyToolMayNotRequireAWritePrivilege(): void
+    {
+        $this->expectException(AppException::class);
+        $this->expectExceptionMessageMatches('/Tool "annotated" is marked read-only="true" but requires the non-read privilege\(s\) "order:update"/');
+
+        $manifest = AppFixture::createManifest();
+        $manifest->addPermissions(['order' => ['read', 'update']]);
+
+        $this->definition->validate(
+            [$this->tool(['order:read', 'order:update'], readOnly: true)],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), $manifest),
+        );
+    }
+
+    public function testAReadOnlyToolMayNotBeDestructive(): void
+    {
+        $this->expectException(AppException::class);
+        $this->expectExceptionMessageMatches('/Tool "annotated" is marked read-only="true" and destructive="true"/');
+
+        $this->definition->validate(
+            [$this->tool([], readOnly: true, destructive: true)],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), AppFixture::createManifest()),
+        );
+    }
+
+    /**
+     * @param list<string> $requiredPrivileges
+     */
+    private function tool(array $requiredPrivileges, ?bool $readOnly = null, ?bool $destructive = null): McpToolConfig
+    {
+        return new McpToolConfig(
+            'annotated',
+            'https://app.example.com/mcp/annotated',
+            $requiredPrivileges,
+            null,
+            new TranslatedString(['en-GB' => 'Annotated']),
+            new TranslatedString([]),
+            $readOnly,
+            $destructive,
+        );
+    }
+
+    /**
+     * @param string $fixture a directory below _fixtures/annotation-flags that holds a Resources/mcp.xml
+     *
+     * @return list<McpToolConfig>
+     */
+    private function fromXml(string $fixture): array
+    {
+        return $this->definition->fromApp(
+            static::createStub(Manifest::class),
+            new Filesystem(__DIR__ . '/_fixtures/annotation-flags/' . $fixture),
+            'en-GB',
+        );
     }
 
     /**

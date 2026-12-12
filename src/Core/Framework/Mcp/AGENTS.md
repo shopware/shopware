@@ -308,6 +308,10 @@ Create the Twig script at `Resources/scripts/api-my-app-my-tool/script.twig`:
 
 `McpToolFeatureDefinition` validates at install/update time that every declared privilege appears in the app's manifest `<permissions>`. An app that declares `product:read` as a required privilege but does not have `<read>product</read>` in `<permissions>` will fail to install with a clear error message. An app without a `<permissions>` block has no privileges, so any required privilege fails the same way.
 
+### Annotations (`read-only`, `destructive`)
+
+A tool in `mcp.xml` may carry `read-only="true|false"` and `destructive="true|false"`, which become `readOnlyHint` and `destructiveHint`. A flag that is left out sends no hint. `McpToolFeatureDefinition` rejects a tool that is `read-only="true"` and either `destructive="true"` or requires a privilege that is not a `:read` privilege. The reasoning and the plugin-side PHPStan rule are in `Tool/AGENTS.md`, "Tool annotations".
+
 ## Future ideas / backlog
 
 ### ACL / visibility

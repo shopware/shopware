@@ -1,0 +1,31 @@
+{% block sw_settings_system_health_shop_id %}
+<div class="sw-settings-system-health-shop-id">
+    <sw-settings-system-health-check-details
+        :check="check"
+        :summary="summary"
+        :impact="impact"
+    >
+        <template #action>
+            <mt-button
+                variant="secondary"
+                size="small"
+                :is-loading="isOpening"
+                @click="openResolveDialog"
+            >
+                {{ $t('sw-settings-system-health.resolution.resolve') }}
+            </mt-button>
+        </template>
+
+        <sw-app-shop-id-fingerprints
+            v-if="fingerprints"
+            :fingerprints="fingerprints"
+        />
+    </sw-settings-system-health-check-details>
+
+    <sw-app-shop-id-change-modal
+        v-if="shopIdCheck"
+        :shop-id-check="shopIdCheck"
+        @modal-close="shopIdCheck = null"
+    />
+</div>
+{% endblock %}

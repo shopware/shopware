@@ -227,6 +227,12 @@
             "extends": null,
             "blocks": []
         },
+        "sw-app-shop-id-fingerprints": {
+            "file": "app/component/app/sw-app-shop-id-fingerprints",
+            "visibility": "private",
+            "extends": null,
+            "blocks": []
+        },
         "sw-app-topbar-button": {
             "file": "app/component/app/sw-app-topbar-button",
             "visibility": "private",
@@ -15481,6 +15487,14 @@
             "extends": null,
             "blocks": [
                 "sw_settings_system_health_section"
+            ]
+        },
+        "sw-settings-system-health-shop-id": {
+            "file": "module/sw-settings-system-health/component/sw-settings-system-health-shop-id",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_health_shop_id"
             ]
         },
         "sw-settings-system-health-storefront-pages": {
@@ -45083,6 +45097,9 @@
         "sw-settings-system-health.check.SalesChannelsReadiness": [
             "sw-settings-system-health"
         ],
+        "sw-settings-system-health.check.ShopId": [
+            "sw-settings-system-health"
+        ],
         "sw-settings-system-health.general.description": [
             "sw-settings-system-health"
         ],
@@ -45237,6 +45254,18 @@
             "sw-settings-system-health"
         ],
         "sw-settings-system-health.section.what-to-do": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.shop-id.apps-on-hold": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.shop-id.changed.app_url": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.shop-id.changed.installation_path": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.shop-id.changed.other": [
             "sw-settings-system-health"
         ],
         "sw-settings-system-health.status.FAILURE": [

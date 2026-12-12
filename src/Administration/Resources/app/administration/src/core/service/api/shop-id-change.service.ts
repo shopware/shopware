@@ -87,4 +87,4 @@ export default class ShopIdChangeService extends ApiService {
 /**
  * @private
  */
-export type { ShopIdCheck, Strategy };
+export type { FingerprintComparisonResult, ShopIdCheck, Strategy };

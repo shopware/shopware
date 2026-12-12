@@ -480,6 +480,10 @@ export default () => {
         'sw-app-shop-id-change-modal',
         () => import('src/app/component/app/sw-app-shop-id-change-modal/index'),
     );
+    Shopware.Component.register(
+        'sw-app-shop-id-fingerprints',
+        () => import('src/app/component/app/sw-app-shop-id-fingerprints/index'),
+    );
     Shopware.Component.register('sw-app-actions', () => import('src/app/component/app/sw-app-actions/index'));
     Shopware.Component.register('sw-app-action-button', () => import('src/app/component/app/sw-app-action-button/index'));
     Shopware.Component.register('sw-code-editor', () => import('src/app/component/form/sw-code-editor'));

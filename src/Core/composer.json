@@ -81,6 +81,7 @@
         "nikic/php-parser": "^5.8.0",
         "nyholm/psr7": "^1.5",
         "php-http/discovery": "^1.20",
+        "php-standard-library/collection": "^6.4",
         "psr/cache": "^3.0.0",
         "psr/clock": "^1.0.0",
         "psr/container": "^2.0.2",

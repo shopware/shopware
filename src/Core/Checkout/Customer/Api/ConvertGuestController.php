@@ -101,7 +101,7 @@ class ConvertGuestController
         $domains = $context->getSalesChannel()->getDomains();
 
         $filtered = $domains?->filter(
-            fn (SalesChannelDomainEntity $domain) => $domain->getLanguageId() === $context->getCustomer()?->getLanguageId()
+            fn (SalesChannelDomainEntity $domain): bool => $domain->getLanguageId() === $context->getCustomer()?->getLanguageId()
         );
 
         $domain = $filtered?->first() ?? $domains?->first();

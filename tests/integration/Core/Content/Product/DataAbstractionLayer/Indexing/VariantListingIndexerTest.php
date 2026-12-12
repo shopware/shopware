@@ -350,7 +350,7 @@ class VariantListingIndexerTest extends TestCase
             ['parentId' => Uuid::fromHexToBytes($this->productId)]
         );
 
-        $optionIds = array_map(static fn (array $item) => json_decode((string) $item['option_ids'], true, 512, \JSON_THROW_ON_ERROR), $listing);
+        $optionIds = array_map(static fn (array $item): mixed => json_decode((string) $item['option_ids'], true, 512, \JSON_THROW_ON_ERROR), $listing);
 
         if ($optionIds !== []) {
             $optionIds = array_merge(...$optionIds);

@@ -23,6 +23,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -102,18 +103,12 @@ class PasswordFieldSerializerTest extends TestCase
         $kv = new KeyValuePair($field->getPropertyName(), null, true);
         $params = new WriteParameterBag(new ProductDefinition(), WriteContext::createFromContext(Context::createDefaultContext()), '', new WriteCommandQueue());
 
-        try {
-            iterator_to_array($this->createSerializerWithRealValidator()->encode(
-                $field,
-                new EntityExistence(null, [], $exists, false, false, []),
-                $kv,
-                $params
-            ));
-
-            static::fail(WriteConstraintViolationException::class . ' not thrown.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertCount(1, $exception->getViolations()->findByCodes(NotBlank::IS_BLANK_ERROR));
-        }
+        WriteViolations::assertRejectedAt(['/password' => NotBlank::IS_BLANK_ERROR], fn (): array => iterator_to_array($this->createSerializerWithRealValidator()->encode(
+            $field,
+            new EntityExistence(null, [], $exists, false, false, []),
+            $kv,
+            $params
+        )));
     }
 
     /**

@@ -41,7 +41,7 @@ async function createWrapper(privileges = [], options = [{}]) {
                         template: '<div class="checkbox"></div>',
                     },
                     'router-link': true,
-                    'sw-loader': true,
+                    'mt-loader': true,
                 },
             },
         },

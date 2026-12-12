@@ -18,12 +18,12 @@ class PropertyGroupOptionTranslationCollection extends EntityCollection
      */
     public function getPropertyGroupOptionIds(): array
     {
-        return $this->fmap(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation) => $propertyGroupOptionTranslation->getPropertyGroupOptionId());
+        return $this->fmap(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation): string => $propertyGroupOptionTranslation->getPropertyGroupOptionId());
     }
 
     public function filterByPropertyGroupOptionId(string $id): self
     {
-        return $this->filter(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation) => $propertyGroupOptionTranslation->getPropertyGroupOptionId() === $id);
+        return $this->filter(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation): bool => $propertyGroupOptionTranslation->getPropertyGroupOptionId() === $id);
     }
 
     /**
@@ -31,12 +31,12 @@ class PropertyGroupOptionTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation) => $propertyGroupOptionTranslation->getLanguageId());
+        return $this->fmap(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation): string => $propertyGroupOptionTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation) => $propertyGroupOptionTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (PropertyGroupOptionTranslationEntity $propertyGroupOptionTranslation): bool => $propertyGroupOptionTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

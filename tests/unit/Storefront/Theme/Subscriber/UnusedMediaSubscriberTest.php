@@ -71,7 +71,7 @@ class UnusedMediaSubscriberTest extends TestCase
 
         $themeService = static::createStub(ThemeService::class);
         $themeService->method('getPlainThemeConfiguration')
-            ->willReturnCallback(static function (string $themeId, ...$params) use ($themeConfigMap) {
+            ->willReturnCallback(static function (string $themeId, ...$params) use ($themeConfigMap): array {
                 return $themeConfigMap[$themeId];
             });
 

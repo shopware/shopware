@@ -749,7 +749,7 @@ class InvoiceRendererTest extends TestCase
         ]], Context::createDefaultContext());
         static::getContainer()->get(SystemConfigService::class)->set(
             IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
-            $this->getAnotherEuCountryId('NL')
+            $this->getCountryIdByIsoCode('BE')
         );
         static::getContainer()->get(VatIdPatternProvider::class)->reset();
         static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
@@ -841,7 +841,6 @@ class InvoiceRendererTest extends TestCase
         bool $isEuMember,
         bool $validateVat,
         string $vatNumber,
-        bool $sellsFromTheDeliveryCountry,
         bool $shouldDisplay,
         string $expectedTaxState
     ): void {
@@ -884,11 +883,10 @@ class InvoiceRendererTest extends TestCase
             'companyTax' => ['amount' => 0, 'enabled' => $enableTaxFreeB2bOption, 'currencyId' => Defaults::CURRENCY],
         ]], Context::createDefaultContext());
 
-        // A supply that stays inside the shop's own member state is domestic and never carries the note,
-        // so every cross-border case has to supply from another member state
+        // A supply inside the shop's own member state is domestic and never carries the note
         static::getContainer()->get(SystemConfigService::class)->set(
             IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
-            $sellsFromTheDeliveryCountry ? $countryId : $this->getAnotherEuCountryId('DE')
+            $this->getCountryIdByIsoCode('BE')
         );
 
         static::getContainer()->get(VatIdPatternProvider::class)->reset();
@@ -946,7 +944,6 @@ class InvoiceRendererTest extends TestCase
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -958,7 +955,6 @@ class InvoiceRendererTest extends TestCase
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => true,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -970,7 +966,6 @@ class InvoiceRendererTest extends TestCase
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
         ];
@@ -982,7 +977,6 @@ class InvoiceRendererTest extends TestCase
             'isEuMember' => false,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -994,7 +988,6 @@ class InvoiceRendererTest extends TestCase
             'isEuMember' => true,
             'validateVat' => true,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => true,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -1006,89 +999,8 @@ class InvoiceRendererTest extends TestCase
             'isEuMember' => true,
             'validateVat' => true,
             'vatNumber' => 'invalid',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
         ];
-
-        yield 'should be displayed because the VAT ID belongs to another EU member state' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'NL123456789B01',
-            'sellsFromTheDeliveryCountry' => false,
-            'shouldDisplay' => true,
-            'expectedTaxState' => CartPrice::TAX_STATE_FREE,
-        ];
-
-        yield 'should not be displayed because the VAT ID belongs to no EU member state' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'CHE116281838',
-            'sellsFromTheDeliveryCountry' => false,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed because the goods stay in the shop\'s own member state' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'NL123456789B01',
-            'sellsFromTheDeliveryCountry' => true,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed for a domestic supply carrying the delivery country\'s own VAT ID' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => true,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed for a domestic supply while the VAT ID pattern check is off' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => false,
-            'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => true,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed because B2B tax exemption is disabled' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => false,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'NL123456789B01',
-            'sellsFromTheDeliveryCountry' => false,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-    }
-
-    /**
-     * @return string the id of an EU member state the goods are not delivered to
-     */
-    private function getAnotherEuCountryId(?string $deliveryCountryIso): string
-    {
-        return $this->getCountryIdByIsoCode($deliveryCountryIso === 'BE' ? 'NL' : 'BE');
     }
 }

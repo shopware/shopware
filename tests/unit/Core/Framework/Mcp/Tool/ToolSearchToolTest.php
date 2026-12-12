@@ -8,12 +8,19 @@ use Mcp\Schema\Tool;
 use Mcp\Server\Stateless\RequestMeta;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
+use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -44,6 +51,7 @@ class ToolSearchToolTest extends TestCase
 
         static::assertArrayHasKey('usage', $data->meta);
         static::assertStringContainsString('shopware-toolset-enable', $data->meta['usage']);
+        static::assertStringContainsString('Before you call it', $data->meta['usage'], 'clients that call only advertised tools refuse a call made before the toolset is enabled');
     }
 
     public function testHandshakeResultNamesNoToolset(): void
@@ -94,6 +102,91 @@ class ToolSearchToolTest extends TestCase
 
         static::assertSame([], $data->data);
         static::assertSame(2, $data->meta['totalCandidates']);
+    }
+
+    public function testResultNamesTheEntityOfTheQueryForAnEntityTool(): void
+    {
+        $data = $this->entityAwareTool(['tax:read'])('count taxes', 20);
+
+        static::assertIsArray($data->data);
+        $entities = [];
+        foreach ($data->data as $entry) {
+            static::assertInstanceOf(Tool::class, $entry['tool']);
+            $entities[$entry['tool']->name] = $entry['entity'] ?? null;
+        }
+
+        static::assertSame(['acme-tax-report' => null, 'shopware-entity-aggregate' => 'tax'], $entities);
+    }
+
+    public function testMatchesAFieldOfTheEntityOfTheQuery(): void
+    {
+        $data = $this->entityAwareTool(['tax:read'])('average position of taxes', 20);
+
+        static::assertIsArray($data->data);
+        $first = $data->data[0];
+        static::assertInstanceOf(Tool::class, $first['tool']);
+        static::assertSame('shopware-entity-aggregate', $first['tool']->name);
+        static::assertSame(['description:token', 'field', 'entity'], $first['matchedIn']);
+    }
+
+    public function testResultNamesNoEntityTheCallerMayNotRead(): void
+    {
+        $data = $this->entityAwareTool([])('count taxes', 20);
+
+        static::assertIsArray($data->data);
+        static::assertNotSame([], $data->data);
+        foreach ($data->data as $entry) {
+            static::assertArrayNotHasKey('entity', $entry);
+        }
+    }
+
+    public function testEntitySchemaToolMatchesTheEntityWithoutPrivilege(): void
+    {
+        $data = $this->entityAwareTool([])('tax schema', 20);
+
+        static::assertIsArray($data->data);
+        static::assertCount(1, $data->data);
+        $first = $data->data[0];
+        static::assertInstanceOf(Tool::class, $first['tool']);
+        static::assertSame('shopware-entity-schema', $first['tool']->name);
+        static::assertSame('tax', $first['entity'] ?? null);
+    }
+
+    public function testToolWithoutPrivilegeMatchesNoEntityWithoutAnEntityParameter(): void
+    {
+        $data = $this->entityAwareTool([], [])('tax schema', 20);
+
+        static::assertIsArray($data->data);
+        // Without the entity parameter from #[McpToolRequiresNoPrivilege], no tool matches the entity of the query.
+        static::assertSame([], array_filter(array_map(static fn (array $entry): ?string => $entry['entity'] ?? null, $data->data)));
+    }
+
+    /**
+     * @param list<string> $permissions
+     * @param array<string, string> $entityParamsWithoutPrivilege
+     */
+    private function entityAwareTool(array $permissions, array $entityParamsWithoutPrivilege = ['shopware-entity-schema' => 'entity']): ToolSearchTool
+    {
+        $registry = new Registry();
+        $registry->registerTool(self::tool('shopware-entity-aggregate', 'The correct tool for count, sum and average questions.'), 'Acme\\AggregateTool');
+        $registry->registerTool(self::tool('acme-tax-report', 'Reports the count of taxes applied.'), 'Acme\\ReportTool');
+        $registry->registerTool(self::tool('shopware-entity-schema', 'Get the field schema of an entity definition.'), 'Acme\\SchemaTool');
+
+        $definitions = new StaticDefinitionInstanceRegistry(
+            [TaxDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
+
+        $source = new AdminApiSource(null);
+        $source->setPermissions($permissions);
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn(new Context($source));
+
+        return new ToolSearchTool($registry, new ToolSearch(), null, null, null, $definitions, $contextProvider, [
+            'shopware-entity-aggregate' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read']],
+            'acme-tax-report' => ['static' => ['order:read'], 'entityParam' => null, 'operations' => []],
+        ], $entityParamsWithoutPrivilege);
     }
 
     private function toolsetRegistry(): McpToolsetRegistry

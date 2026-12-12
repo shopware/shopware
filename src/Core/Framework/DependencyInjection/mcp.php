@@ -421,6 +421,10 @@ return static function (ContainerConfigurator $container): void {
             service(McpAllowlistProvider::class),
             service(McpToolsetRegistry::class)->nullOnInvalid(),
             service('request_stack'),
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            param('shopware.mcp.tool_privileges'),
+            param('shopware.mcp.tool_entity_params_without_privilege'),
         ])
         ->tag('mcp.tool');
 

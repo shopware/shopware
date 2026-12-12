@@ -6,15 +6,17 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\DefaultPayment;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -221,15 +223,10 @@ class PaymentMethodRepositoryTest extends TestCase
 
         unset($paymentMethod[0]['name']);
 
-        try {
-            $this->paymentRepository->create($paymentMethod, $defaultContext);
-
-            static::fail('The name should always be required!');
-        } catch (WriteException $e) {
-            $constraintViolation = $e->getExceptions()[0];
-            static::assertInstanceOf(WriteConstraintViolationException::class, $constraintViolation);
-            static::assertSame('/name', $constraintViolation->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->paymentRepository->create($paymentMethod, $defaultContext)
+        );
     }
 
     /**

@@ -89,7 +89,7 @@ class TelemetryTest extends TestCase
         $this->expectException(\RuntimeException::class);
 
         $telemetry->instrument(
-            callback: static fn () => throw new \RuntimeException('instrumented callback error'),
+            callback: static fn (): never => throw new \RuntimeException('instrumented callback error'),
             metric: new DurationMetric('op.duration'),
         );
     }
@@ -106,7 +106,7 @@ class TelemetryTest extends TestCase
 
         $telemetry = new Telemetry($meter, 'prod');
         $result = $telemetry->instrument(
-            callback: static fn () => 'done',
+            callback: static fn (): string => 'done',
             span: new Span('cache-warmup', category: 'cache', tags: ['t' => 'v']),
         );
 
@@ -249,7 +249,7 @@ class TelemetryTest extends TestCase
 
         $this->expectException(TelemetryException::class);
 
-        $telemetry->instrument(callback: static fn () => 'unused');
+        $telemetry->instrument(callback: static fn (): string => 'unused');
     }
 
     public function testInstrumentWithoutMetricOrSpanRunsCallbackInProd(): void
@@ -258,7 +258,7 @@ class TelemetryTest extends TestCase
         $meter->expects($this->never())->method('emit');
 
         $telemetry = new Telemetry($meter, 'prod');
-        $result = $telemetry->instrument(callback: static fn () => 'ran');
+        $result = $telemetry->instrument(callback: static fn (): string => 'ran');
 
         static::assertSame('ran', $result);
     }

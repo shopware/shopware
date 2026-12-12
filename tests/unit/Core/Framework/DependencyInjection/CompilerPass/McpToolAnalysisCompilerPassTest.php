@@ -155,6 +155,42 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         static::assertSame([], $container->getParameter('shopware.mcp.tool_privileges'));
     }
 
+    public function testEntityParameterOfAToolThatAlwaysNeedsThePrivilegeIsNotStoredAsWithoutPrivilege(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestDynamicPrivilegeTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.dynamic', $def);
+
+        $pass = new McpToolAnalysisCompilerPass();
+        $pass->process($container);
+
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'));
+    }
+
+    public function testEntityParameterOfAToolWhoseEntityPrivilegeIsConditionalIsStoredOutsideThePrivilegeMapToo(): void
+    {
+        // `whenArgument` arrives with the enforcement of the declared privileges; remove this guard once it is on trunk.
+        if (!property_exists(McpToolRequires::class, 'whenArgument')) {
+            static::markTestSkipped('McpToolRequires has no whenArgument yet.');
+        }
+
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestConditionalEntityPrivilegeTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.conditional', $def);
+
+        $pass = new McpToolAnalysisCompilerPass();
+        $pass->process($container);
+
+        static::assertSame(
+            ['my-analysis-conditional-entity-tool' => 'entity'],
+            $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'),
+        );
+    }
+
     public function testToolWithNoMcpToolAttributeIsSkippedInPrivilegeMap(): void
     {
         $container = $this->createContainer();
@@ -648,5 +684,18 @@ class McpAnalysisTestNoPrivilegeTool extends McpToolResponse
     public function __invoke(): McpToolResult
     {
         return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument')]
+#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')]
+class McpAnalysisTestConditionalEntityPrivilegeTool extends McpToolResponse
+{
+    public function __invoke(string $entity, bool $includeStored = false): McpToolResult
+    {
+        return McpToolResult::success([$entity, $includeStored]);
     }
 }

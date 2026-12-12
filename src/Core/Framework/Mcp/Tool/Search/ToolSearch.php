@@ -138,6 +138,12 @@ class ToolSearch
      */
     private function scoreTool(Tool $tool, string $queryLower, array $words, array $queryEntities, array $queryFields, ?ToolSearchEntities $entities): array
     {
+        // A query of only filler words and numbers, such as "the", names nothing a tool could match. Without this, the
+        // whole-query checks below would match it as a raw substring, "the" in "shopware-theme-config".
+        if ($words === []) {
+            return [0.0, [], null];
+        }
+
         $nameLower = mb_strtolower($tool->name);
         $nameWords = $this->words($tool->name, splitCamelCase: true);
         $description = $tool->description ?? '';
@@ -276,7 +282,8 @@ class ToolSearch
     {
         $score = 0.0;
 
-        if (str_contains($nameLower, $queryLower)) {
+        // Whole words only, like the word matching above: "count" is not in "acme-account-read".
+        if ($this->containsWholeWords($nameLower, $queryLower)) {
             $score += self::QUERY_IN_NAME;
             $matches[] = 'name:substring';
         }
@@ -298,13 +305,28 @@ class ToolSearch
         }
 
         foreach ($propertyNames as $propertyName) {
-            if (str_contains(mb_strtolower($propertyName), $queryLower)) {
+            if ($this->containsWholeWords($propertyName, $queryLower, splitCamelCase: true)) {
                 $score += self::QUERY_IN_PARAMETER;
                 $matches[] = 'parameter';
             }
         }
 
         return $score;
+    }
+
+    /**
+     * Whether the words of the query appear, in that order and as whole words, in the words of the text.
+     */
+    private function containsWholeWords(string $text, string $queryLower, bool $splitCamelCase = false): bool
+    {
+        $queryWords = $this->words($queryLower, singular: false);
+        if ($queryWords === []) {
+            return false;
+        }
+
+        $textWords = $this->words($text, $splitCamelCase, singular: false);
+
+        return str_contains(' ' . implode(' ', $textWords) . ' ', ' ' . implode(' ', $queryWords) . ' ');
     }
 
     /**

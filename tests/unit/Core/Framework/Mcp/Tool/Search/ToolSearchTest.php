@@ -234,6 +234,46 @@ class ToolSearchTest extends TestCase
         static::assertSame(['order-list'], self::names($results));
     }
 
+    public function testAQueryOfFillerWordsOnlyMatchesNothing(): void
+    {
+        $tools = [
+            self::tool('shopware-theme-config', 'Reads the configuration of a theme.', ['theme' => ['type' => 'string']]),
+            self::tool('acme-this-or-that', 'Picks one of two options.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search($tools, 'the', 10));
+        static::assertSame([], $search->search($tools, 'is the', 10));
+        static::assertSame([], $search->search($tools, 'last month', 10));
+    }
+
+    public function testAOneWordQueryDoesNotMatchInsideAWordOfAToolOrParameterName(): void
+    {
+        $tools = [
+            self::tool('acme-account-read', 'Reads an account.'),
+            self::tool('acme-discount-list', 'Lists discounts.', ['discountCode' => ['type' => 'string']]),
+            self::tool('shopware-entity-aggregate', 'Counts records, or sums and averages a field.'),
+        ];
+
+        $results = (new ToolSearch())->search($tools, 'count', 10);
+
+        static::assertSame(['shopware-entity-aggregate'], self::names($results));
+    }
+
+    public function testAOneWordQueryStillMatchesAWholeWordOfAToolAndParameterName(): void
+    {
+        $tools = [
+            self::tool('acme-discount-list', 'Lists vouchers.'),
+            self::tool('acme-voucher-find', 'Finds vouchers.', ['discount_code' => ['type' => 'string']]),
+        ];
+
+        $results = (new ToolSearch())->search($tools, 'discount', 10);
+
+        static::assertSame(['acme-discount-list', 'acme-voucher-find'], self::names($results));
+        static::assertContains('name:substring', $results[0]->matchedIn);
+        static::assertContains('parameter', $results[1]->matchedIn);
+    }
+
     public function testIgnoresTheWordsOfADateRange(): void
     {
         $results = (new ToolSearch())->search([

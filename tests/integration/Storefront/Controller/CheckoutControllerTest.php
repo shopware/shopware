@@ -91,11 +91,8 @@ class CheckoutControllerTest extends TestCase
 
     private ?string $customerId = null;
 
-    /**
-     * @param string|float|int|bool|null $customerComment
-     */
     #[DataProvider('customerComments')]
-    public function testOrderCustomerComment($customerComment, ?string $savedCustomerComment): void
+    public function testOrderCustomerComment(string|float|int|bool|null $customerComment, ?string $savedCustomerComment): void
     {
         $order = $this->performOrder($customerComment);
         static::assertSame($savedCustomerComment, $order->getCustomerComment());
@@ -316,7 +313,7 @@ class CheckoutControllerTest extends TestCase
         $crawler = new Crawler();
         $crawler->addHtmlContent($contentReturn);
 
-        $errorContent = implode('', $crawler->filterXPath('//div[@class="alert-content-container"]')->each(static fn (Crawler $node) => $node->text()));
+        $errorContent = implode('', $crawler->filterXPath('//div[@class="alert-content-container"]')->each(static fn (Crawler $node): string => $node->text()));
         foreach ($errorKeys as $errorKey) {
             static::assertStringContainsString($errorKey, $errorContent);
         }
@@ -343,17 +340,17 @@ class CheckoutControllerTest extends TestCase
         /** @var EntityRepository<ShippingMethodCollection> */
         $shippingMethodRepository = static::getContainer()->get('shipping_method.repository');
         $shippingMethods = $shippingMethodRepository->search(new Criteria(), Context::createDefaultContext())->getEntities();
-        $standardShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm) => $sm->getTechnicalName() === 'shipping_standard')->first()?->getId();
-        $expressShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm) => $sm->getTechnicalName() === 'shipping_express')->first()?->getId();
+        $standardShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm): bool => $sm->getTechnicalName() === 'shipping_standard')->first()?->getId();
+        $expressShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm): bool => $sm->getTechnicalName() === 'shipping_express')->first()?->getId();
         static::assertNotNull($standardShippingMethodId, 'Standard shipping method not found');
         static::assertNotNull($expressShippingMethodId, 'Express shipping method not found');
 
         /** @var EntityRepository<PaymentMethodCollection> */
         $paymentMethodRepository = static::getContainer()->get('payment_method.repository');
         $paymentMethods = $paymentMethodRepository->search(new Criteria(), Context::createDefaultContext())->getEntities();
-        $cashOnDeliveryPaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm) => $pm->getTechnicalName() === 'payment_cashpayment')->first()?->getId();
-        $paidInAdvancePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm) => $pm->getTechnicalName() === 'payment_prepayment')->first()?->getId();
-        $invoicePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm) => $pm->getTechnicalName() === 'payment_invoicepayment')->first()?->getId();
+        $cashOnDeliveryPaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm): bool => $pm->getTechnicalName() === 'payment_cashpayment')->first()?->getId();
+        $paidInAdvancePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm): bool => $pm->getTechnicalName() === 'payment_prepayment')->first()?->getId();
+        $invoicePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm): bool => $pm->getTechnicalName() === 'payment_invoicepayment')->first()?->getId();
         static::assertNotNull($cashOnDeliveryPaymentMethodId, 'Cash on delivery payment method not found');
         static::assertNotNull($paidInAdvancePaymentMethodId, 'Paid in advance payment method not found');
         static::assertNotNull($invoicePaymentMethodId, 'Invoice payment method not found');

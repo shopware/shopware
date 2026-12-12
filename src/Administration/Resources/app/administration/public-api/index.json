@@ -4497,6 +4497,7 @@
                 "sw_customer_card_slot_actions",
                 "sw_customer_card_slot_default",
                 "sw_customer_card_slot_metadata_additional",
+                "sw_customer_card_vat_id_warning",
                 "sw_customer_card_vat_ids",
                 "sw_custsomer_card_metadata_customer_name_label"
             ]
@@ -16993,6 +16994,10 @@
             "file": "core/service/api/customer-validation.api.service",
             "visibility": "public"
         },
+        "customerVatIdService": {
+            "file": "app/service/customer-vat-id.service",
+            "visibility": "private"
+        },
         "documentService": {
             "file": "core/service/api/document.api.service",
             "visibility": "public"
@@ -23940,6 +23945,9 @@
         "global.entity-components.productStreamPreview.emptyMessageNoStream": [
             "app"
         ],
+        "global.error-codes.463d3548-1caf-11eb-adc1-0242ac120002": [
+            "app"
+        ],
         "global.error-codes.CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT": [
             "app"
         ],
@@ -29420,6 +29428,15 @@
             "sw-customer"
         ],
         "sw-customer.card.tooltipImitateCustomerNoStorefront": [
+            "sw-customer"
+        ],
+        "sw-customer.card.warningVatIdFormatNotCorrect": [
+            "sw-customer"
+        ],
+        "sw-customer.card.warningVatIdFormatUnusual": [
+            "sw-customer"
+        ],
+        "sw-customer.card.warningVatIdRequired": [
             "sw-customer"
         ],
         "sw-customer.convertGuest.mail.button": [
@@ -40613,6 +40630,9 @@
             "sw-settings-basic-information"
         ],
         "sw-settings-basic-information.general.textHeadline": [
+            "sw-settings-basic-information"
+        ],
+        "sw-settings-basic-information.sellerCountryNotification.message": [
             "sw-settings-basic-information"
         ],
         "sw-settings-cache.general.mainMenuItemGeneral": [

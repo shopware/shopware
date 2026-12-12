@@ -94,7 +94,7 @@ class SystemConfigServiceTest extends TestCase
      * @param array<mixed>|bool|int|float|string|null $writtenValue
      */
     #[DataProvider('getStringProvider')]
-    public function testGetString($writtenValue, string $expected): void
+    public function testGetString(bool|int|float|string|array|null $writtenValue, string $expected): void
     {
         $this->systemConfigService->set('foo.bar', $writtenValue);
         if (\is_array($writtenValue)) {
@@ -385,7 +385,7 @@ class SystemConfigServiceTest extends TestCase
 
     public function testDeleteDoesNotLockUnrelatedConfigurationCommittedAfterTheTransactionStarted(): void
     {
-        $values = array_fill_keys(array_map(static fn (int $index) => 'test.delete.key' . $index, range(1, 9)), null);
+        $values = array_fill_keys(array_map(static fn (int $index): string => 'test.delete.key' . $index, range(1, 9)), null);
         $this->systemConfigService->setMultiple(array_fill_keys(\array_slice(array_keys($values), 0, 6), 'delete me'));
 
         $migrationConnection = static::getContainer()->get('doctrine.dbal.migration_connection');

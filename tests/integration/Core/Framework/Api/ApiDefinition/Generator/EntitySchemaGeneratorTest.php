@@ -69,10 +69,10 @@ final class EntitySchemaGeneratorTest extends TestCase
 
             $descriptions = array_filter(
                 array_map(
-                    static fn ($property) => $property['description'] ?? null,
+                    static fn (array $property) => $property['description'] ?? null,
                     $definition['properties']
                 ),
-                static fn ($description) => $description !== null
+                static fn (?string $description): bool => $description !== null
             );
 
             static::assertEquals(

@@ -132,7 +132,18 @@ export default Component.wrapComponentConfig({
 
                     this.handleLoginError(response);
                     this.$emit('is-not-loading');
+                    void this.$nextTick(() => this.focusPasswordField());
                 });
+        },
+
+        focusPasswordField() {
+            if (this.showLoginAlert) {
+                return;
+            }
+
+            const passwordField = this.$refs.swLoginLoginPasswordField as { $el?: HTMLElement } | undefined;
+
+            passwordField?.$el?.querySelector('input')?.focus();
         },
 
         handleLoginSuccess() {

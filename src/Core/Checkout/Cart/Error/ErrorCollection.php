@@ -75,7 +75,7 @@ class ErrorCollection extends Collection
 
     public function getPersistent(): self
     {
-        return $this->filter(static fn (Error $error) => $error->isPersistent());
+        return $this->filter(static fn (Error $error): bool => $error->isPersistent());
     }
 
     /**

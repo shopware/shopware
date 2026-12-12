@@ -176,7 +176,7 @@ class DebugMcpCommand extends Command
     private function describeProtocolEra(string $scopeId): string
     {
         $server = $scopeId === ApiRouteScope::ID ? 'admin' : 'store_api';
-        $era = $this->protocolEras[$server] ?? McpServerBuilderCompilerPass::ERA_LEGACY;
+        $era = $this->protocolEras[$server] ?? McpServerBuilderCompilerPass::ERA_AUTO;
 
         return $era === McpServerBuilderCompilerPass::ERA_AUTO
             ? \sprintf('Protocol era: %s (handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision)', $era)

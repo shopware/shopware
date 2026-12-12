@@ -129,6 +129,7 @@ Before, the order followed the registration order, which depended on the plugin 
 A stable order lets clients and LLM prompt caches reuse the list.
 Clients must not rely on the position of a tool, for example `shopware-tool-search` being first; look tools up by name.
 `prompts/list` and `resources/list` are not changed.
+
 ### Numeric strings in rule conditions are deprecated
 
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.

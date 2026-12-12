@@ -110,7 +110,7 @@ class McpServerBuilderCompilerPass implements CompilerPassInterface
 
         $eras = [];
         foreach (array_keys(self::SERVERS) as $server) {
-            $eras[$server] = ($configured[$server] ?? null) === self::ERA_AUTO ? self::ERA_AUTO : self::ERA_LEGACY;
+            $eras[$server] = ($configured[$server] ?? null) === self::ERA_LEGACY ? self::ERA_LEGACY : self::ERA_AUTO;
         }
 
         return $eras;

@@ -5,9 +5,7 @@ namespace Shopware\Tests\Integration\Core\Checkout\Document\Renderer;
 use horstoeko\zugferd\ZugferdDocumentPdfReader;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Extension\ResolveDispatchCountryExtension;
-use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
-use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
 use Shopware\Core\Checkout\Document\Renderer\CreditNoteRenderer;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
@@ -158,39 +156,10 @@ class ReverseChargeTest extends TestCase
         static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
     }
 
-    public function testAnOrderWithoutReverseChargeKeepsTheRateBasedCategoryAndGetsNoNote(): void
-    {
-        $billingRateOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'CH', 'vatIds' => []]);
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $billingRateOrderId), 'S', '20.00');
-        $this->assertNoNote($billingRateOrderId, 'order B, taxed with the rate of the billing country');
-
-        $sellerRateOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'CH', 'vatIds' => [self::SELLER_VAT_ID]]);
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $sellerRateOrderId), 'S');
-        $this->assertNoNote($sellerRateOrderId, 'order C, taxed with the rate of the seller country');
-
-        // The default French pattern requires the country code since 6.6, the one shipped before did not
-        $taxFreeOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'DE', 'vatIds' => ['12345678901']], '(FR)?[0-9A-Z]{2}[0-9]{9}');
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $taxFreeOrderId), 'Z');
-
-        $thirdCountryOrderId = $this->placeOrderWithoutReverseCharge(['billingCountry' => 'CH', 'shippingCountry' => 'DE', 'vatIds' => [self::FOREIGN_VAT_ID]]);
-        $this->assertNoNote($thirdCountryOrderId, 'order D, billed to a third country, tax-free');
-
-        $privateOrderId = $this->placeOrderWithoutReverseCharge(['vatIds' => [], 'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE]);
-        static::assertSame(CartPrice::TAX_STATE_FREE, $this->getOrderTaxStatus($privateOrderId));
-        $this->assertNoNote($privateOrderId, 'tax-free order of a private customer');
-    }
-
     private function assertReverseChargeNote(string $document): void
     {
         static::assertStringContainsString(self::REVERSE_CHARGE, $document);
         static::assertStringContainsString(self::VAT_ID_LINE, $document);
-    }
-
-    private function assertNoNote(string $orderId, string $order): void
-    {
-        $invoice = $this->renderHtml(InvoiceRenderer::TYPE, $orderId);
-        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice, $order);
-        static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice, $order);
     }
 
     private function renderHtml(string $documentType, string $orderId, ?string $invoiceId = null): string

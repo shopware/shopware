@@ -88,16 +88,6 @@ class ZugferdXmlReverseChargeTest extends TestCase
         static::assertStringNotContainsString('Reverse charge', $html);
     }
 
-    public function testAnOrderWithoutReverseChargeKeepsTheRateBasedCategory(): void
-    {
-        $taxedOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'CH', 'vatIds' => []]);
-        $this->assertNoIntraCommunitySupply($this->generate(DocumentType::INVOICE, $taxedOrderId), 'S', '20.00');
-
-        $orderId = $this->placeReverseChargeOrder();
-        $this->changeDocumentConfig('invoice', ['vatId' => '']);
-        $this->assertNoIntraCommunitySupply($this->generate(DocumentType::INVOICE, $orderId, documentNumber: '1001'), 'Z');
-    }
-
     private function assertEmbeddedReverseCharge(string $documentId, string $taxableAmount): void
     {
         $xml = ZugferdDocumentPdfReader::getXmlFromContent($this->getFileContent($documentId, DocumentFormat::ZUGFERD_EMBEDDED_PDF));

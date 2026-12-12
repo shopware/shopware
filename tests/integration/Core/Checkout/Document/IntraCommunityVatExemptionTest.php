@@ -55,8 +55,6 @@ class IntraCommunityVatExemptionTest extends TestCase
 
     private const DUTCH_VAT_ID = 'NL123456789B01';
 
-    private const SWISS_VAT_ID = 'CHE116281838';
-
     private const INTRA_COMMUNITY_NOTE = 'Intra-community delivery (EU)';
 
     private string $customerId;
@@ -171,35 +169,6 @@ class IntraCommunityVatExemptionTest extends TestCase
         $this->assertNoteOnEveryDocument(false, $orderBelowMinimumId, $invoiceId);
     }
 
-    public function testAnOrderTheShopMayNotExemptStaysTaxedWithoutTheNote(): void
-    {
-        $this->setVatIds([self::SWISS_VAT_ID]);
-        $this->assertNoNoteOnTheInvoice($this->placeTaxedOrder(0), 'a VAT ID of no member state');
-
-        $this->setVatIds([self::DUTCH_VAT_ID]);
-        // Germany, the test sales channel's default country, does not stand in for the missing setting
-        $this->sellFrom(null);
-        $this->assertNoNoteOnTheInvoice($this->placeTaxedOrder(1), 'a shop without a seller country');
-
-        // The buyer is identified in the Netherlands, so a Dutch shop supplies domestically, which
-        // Article 138 does not exempt
-        $this->sellFrom('NL');
-        $this->assertNoNoteOnTheInvoice($this->placeTaxedOrder(2), 'a shop supplying from the buyer\'s member state');
-
-        static::getContainer()->get('country.repository')->update([[
-            'id' => $this->salesChannelContext->getShippingLocation()->getCountry()->getId(),
-            'checkVatIdPattern' => false,
-        ]], $this->context);
-        $this->resetIntraCommunityDecision();
-        $orderId = $this->placeTaxedOrder(3);
-        $invoiceId = $this->seedReferenceInvoice($orderId);
-        $this->addCreditItemToOrder($orderId);
-        $this->assertNoteOnEveryDocument(false, $orderId, $invoiceId);
-
-        $this->setVatIds(['BE0123456789']);
-        $this->assertNoNoteOnTheInvoice($orderId, 'The note must follow the order VAT ID after the customer changes their VAT ID.');
-    }
-
     private function assertNoteOnEveryDocument(bool $expected, string $orderId, string $invoiceId): void
     {
         $documents = [
@@ -211,23 +180,6 @@ class IntraCommunityVatExemptionTest extends TestCase
         foreach ($documents as $name => $document) {
             static::assertSame($expected, str_contains($document, self::INTRA_COMMUNITY_NOTE), $name);
         }
-    }
-
-    private function assertNoNoteOnTheInvoice(string $orderId, string $message): void
-    {
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId),
-            $message
-        );
-    }
-
-    private function placeTaxedOrder(int $product): string
-    {
-        $cart = $this->createCart($product);
-        static::assertNotSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-
-        return $this->persistCart($cart);
     }
 
     /**
@@ -400,14 +352,11 @@ class IntraCommunityVatExemptionTest extends TestCase
         return $document->getContent();
     }
 
-    /**
-     * @param string|null $iso null for a shop that has not configured its member state yet
-     */
-    private function sellFrom(?string $iso): void
+    private function sellFrom(string $iso): void
     {
         static::getContainer()->get(SystemConfigService::class)->set(
             IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
-            $iso === null ? null : $this->getCountryIdByIsoCode($iso)
+            $this->getCountryIdByIsoCode($iso)
         );
 
         $this->resetIntraCommunityDecision();

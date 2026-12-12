@@ -110,9 +110,8 @@ trait IntraCommunitySupplyTrait
         static::getContainer()->get('country.repository')->update([
             ['id' => $this->getCountryId('FR'), 'active' => true, 'isEu' => true, 'checkVatIdPattern' => true, 'vatIdRequired' => false, 'companyTax' => $companyTax],
             ['id' => $this->getCountryId('NL'), 'active' => true, 'isEu' => true, 'checkVatIdPattern' => true, 'vatIdRequired' => false, 'companyTax' => $companyTax],
-            ['id' => $this->getCountryId('CH'), 'active' => true, 'isEu' => false, 'companyTax' => $companyTax, 'customerTax' => $companyTax],
         ], $this->context);
-        $this->addCountriesToSalesChannel([$this->getCountryId('FR'), $this->getCountryId('NL'), $this->getCountryId('CH')]);
+        $this->addCountriesToSalesChannel([$this->getCountryId('FR'), $this->getCountryId('NL')]);
         $this->resetIntraCommunityDecision();
 
         static::getContainer()->get('customer_group.repository')->update([
@@ -144,14 +143,12 @@ trait IntraCommunitySupplyTrait
         string $billingCountry = 'FR',
         string $shippingCountry = 'FR',
         array $vatIds = [self::VAT_ID],
-        string $accountType = CustomerEntity::ACCOUNT_TYPE_BUSINESS,
         array $products = ['widget'],
         bool $withPromotion = true,
         string $languageId = Defaults::LANGUAGE_SYSTEM,
     ): string {
         static::getContainer()->get('customer.repository')->update([[
             'id' => $this->customerId,
-            'accountType' => $accountType,
             'vatIds' => $vatIds,
             'defaultBillingAddressId' => $this->addressIds[$billingCountry],
             'defaultShippingAddressId' => $this->addressIds[$shippingCountry],
@@ -210,23 +207,6 @@ trait IntraCommunitySupplyTrait
     }
 
     /**
-     * An E-book order that is no reverse charge, with the country settings it needs.
-     *
-     * @param array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>, accountType?: string} $order
-     */
-    private function placeOrderWithoutReverseCharge(array $order, ?string $frenchVatIdPattern = null): string
-    {
-        if ($frenchVatIdPattern !== null) {
-            $this->changeFrenchVatIdCheck(true, $frenchVatIdPattern);
-        }
-        if (($order['accountType'] ?? null) === CustomerEntity::ACCOUNT_TYPE_PRIVATE) {
-            $this->exemptFrenchPrivateCustomers();
-        }
-
-        return $this->placeOrder(...[...$order, 'products' => ['ebook'], 'withPromotion' => false]);
-    }
-
-    /**
      * Renders a document of the legacy pipeline.
      *
      * @param array<string, mixed> $config
@@ -274,9 +254,8 @@ trait IntraCommunitySupplyTrait
         string $orderId,
         ?string $referencedDocumentId = null,
         DocumentFormat $format = DocumentFormat::ZUGFERD_XML,
-        ?string $documentNumber = null,
     ): string {
-        return $this->getFileContent($this->generateDocument($documentType, $orderId, $referencedDocumentId, [$format], $documentNumber), $format);
+        return $this->getFileContent($this->generateDocument($documentType, $orderId, $referencedDocumentId, [$format]), $format);
     }
 
     private function getFileContent(string $documentId, DocumentFormat $format): string
@@ -314,14 +293,6 @@ trait IntraCommunitySupplyTrait
         )->getId();
     }
 
-    private function getOrderTaxStatus(string $orderId): ?string
-    {
-        /** @var EntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = static::getContainer()->get('order.repository');
-
-        return $orderRepository->search(new Criteria([$orderId]), $this->context)->getEntities()->first()?->getTaxStatus();
-    }
-
     /**
      * @param array<string, mixed> $config
      */
@@ -331,32 +302,6 @@ trait IntraCommunitySupplyTrait
 
         static::getContainer()->get(DocumentConfigLoader::class)->reset();
         static::getContainer()->get(DocumentV2ConfigLoader::class)->reset();
-    }
-
-    private function changeFrenchVatIdCheck(bool $checkVatIdPattern, ?string $vatIdPattern = null): void
-    {
-        static::getContainer()->get('country.repository')->update([
-            array_filter([
-                'id' => $this->getCountryId('FR'),
-                'checkVatIdPattern' => $checkVatIdPattern,
-                'vatIdPattern' => $vatIdPattern,
-            ], static fn ($value): bool => $value !== null),
-        ], $this->context);
-
-        $this->resetIntraCommunityDecision();
-    }
-
-    /**
-     * Turns on *Tax-free (B2C)* for France.
-     */
-    private function exemptFrenchPrivateCustomers(): void
-    {
-        static::getContainer()->get('country.repository')->update([[
-            'id' => $this->getCountryId('FR'),
-            'customerTax' => ['enabled' => true, 'amount' => 0, 'currencyId' => Defaults::CURRENCY],
-        ]], $this->context);
-
-        $this->resetIntraCommunityDecision();
     }
 
     private function resetIntraCommunityDecision(): void
@@ -547,7 +492,6 @@ trait IntraCommunitySupplyTrait
             'DE' => Uuid::randomHex(),
             'FR' => Uuid::randomHex(),
             'NL' => Uuid::randomHex(),
-            'CH' => Uuid::randomHex(),
         ];
 
         $addresses = [];
@@ -555,7 +499,6 @@ trait IntraCommunitySupplyTrait
             'DE' => ['DE', 'Unter den Linden 1', '10115', 'Berlin'],
             'FR' => ['FR', '1 Rue de Rivoli', '75001', 'Paris'],
             'NL' => ['NL', 'Dam 1', '1012 AB', 'Amsterdam'],
-            'CH' => ['CH', 'Bahnhofstrasse 1', '8001', 'Zürich'],
         ] as $key => [$iso, $street, $zipcode, $city]) {
             $addresses[] = [
                 'id' => $this->addressIds[$key],

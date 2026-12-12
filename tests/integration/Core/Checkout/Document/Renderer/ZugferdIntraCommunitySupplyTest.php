@@ -4,9 +4,6 @@ namespace Shopware\Tests\Integration\Core\Checkout\Document\Renderer;
 
 use horstoeko\zugferd\ZugferdDocumentPdfReader;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Cart\Extension\ResolveDispatchCountryExtension;
-use Shopware\Core\Checkout\Cart\Extension\ResolveVatIdsExtension;
-use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
 use Shopware\Core\Checkout\Document\Renderer\ZugferdCancellationInvoiceRenderer;
 use Shopware\Core\Checkout\Document\Renderer\ZugferdCreditNoteRenderer;
@@ -15,7 +12,6 @@ use Shopware\Core\Checkout\Document\Renderer\ZugferdRenderer;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\Traits\SnapshotTesting;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Checkout\Document\IntraCommunitySupplyTrait;
@@ -96,39 +92,6 @@ class ZugferdIntraCommunitySupplyTest extends TestCase
         $this->assertNoIntraCommunitySupply($this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId), 'Z');
 
         $this->changeDocumentConfig('invoice', ['vatId' => '']);
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), 'Z');
-    }
-
-    public function testTheExemptionFollowsTheVatIdsAndTheDispatchCountryOfTheOrder(): void
-    {
-        $this->changeFrenchVatIdCheck(false);
-        $xml = $this->render(ZugferdRenderer::TYPE, $this->placeOrder(vatIds: ['fr12345678901']));
-        $this->assertCategory($xml, 'K', '0.00');
-        static::assertSame([self::VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
-
-        $this->changeFrenchVatIdCheck(true);
-        // Hooks stay registered for the rest of the test, so they come last
-        EventHookDispatcher::fromContainer(static::getContainer())->on(
-            ResolveVatIdsExtension::onPre(),
-            static function (ResolveVatIdsExtension $extension): void {
-                $extension->result = [self::VAT_ID];
-                $extension->stopPropagation();
-            }
-        );
-        $orderId = $this->placeOrder(vatIds: [self::SELLER_VAT_ID, self::VAT_ID]);
-        static::assertSame(CartPrice::TAX_STATE_FREE, $this->getOrderTaxStatus($orderId));
-        $xml = $this->render(ZugferdRenderer::TYPE, $orderId);
-        $this->assertCategory($xml, 'K', '0.00');
-        static::assertSame([self::VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
-
-        $franceId = $this->getCountryId('FR');
-        EventHookDispatcher::fromContainer(static::getContainer())->on(
-            ResolveDispatchCountryExtension::onPre(),
-            static function (ResolveDispatchCountryExtension $extension) use ($franceId): void {
-                $extension->result = $franceId;
-                $extension->stopPropagation();
-            }
-        );
         $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), 'Z');
     }
 

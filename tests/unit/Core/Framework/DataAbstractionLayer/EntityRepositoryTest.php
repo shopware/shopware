@@ -603,13 +603,13 @@ class EntityRepositoryTest extends TestCase
     {
         $written = [[new EntityWriteResult('test', [], 'product', EntityWriteResult::OPERATION_UPDATE)]];
 
-        yield 'create' => ['insert', $written, static fn (EntityRepository $repo, Context $context) => $repo->create([['name' => 'foo']], $context)];
-        yield 'update' => ['update', $written, static fn (EntityRepository $repo, Context $context) => $repo->update([['name' => 'foo']], $context)];
-        yield 'upsert' => ['upsert', $written, static fn (EntityRepository $repo, Context $context) => $repo->upsert([['name' => 'foo']], $context)];
+        yield 'create' => ['insert', $written, static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->create([['name' => 'foo']], $context)];
+        yield 'update' => ['update', $written, static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->update([['name' => 'foo']], $context)];
+        yield 'upsert' => ['upsert', $written, static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->upsert([['name' => 'foo']], $context)];
         yield 'delete' => [
             'delete',
             new WriteResult(['product' => [new EntityWriteResult('test', [], 'product', EntityWriteResult::OPERATION_DELETE)]], [], []),
-            static fn (EntityRepository $repo, Context $context) => $repo->delete([['id' => 'test']], $context),
+            static fn (EntityRepository $repo, Context $context): EntityWrittenContainerEvent => $repo->delete([['id' => 'test']], $context),
         ];
     }
 

@@ -38,7 +38,7 @@ class DryRunMiddlewareTest extends TestCase
             new DryRunMiddleware(),
             new SendMessageMiddleware(new SendersLocator(
                 [DryRunMessage::class => ['async']],
-                new ServiceLocator(['async' => fn () => $this->transport])
+                new ServiceLocator(['async' => fn (): InMemoryTransport => $this->transport])
             )),
         ]);
     }

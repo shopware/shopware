@@ -18,12 +18,12 @@ class LocaleTranslationCollection extends EntityCollection
      */
     public function getLocaleIds(): array
     {
-        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation) => $localeTranslation->getLocaleId());
+        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation): string => $localeTranslation->getLocaleId());
     }
 
     public function filterByLocaleId(string $id): self
     {
-        return $this->filter(static fn (LocaleTranslationEntity $localeTranslation) => $localeTranslation->getLocaleId() === $id);
+        return $this->filter(static fn (LocaleTranslationEntity $localeTranslation): bool => $localeTranslation->getLocaleId() === $id);
     }
 
     /**
@@ -31,12 +31,12 @@ class LocaleTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation) => $localeTranslation->getLanguageId());
+        return $this->fmap(static fn (LocaleTranslationEntity $localeTranslation): string => $localeTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (LocaleTranslationEntity $localeTranslation) => $localeTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (LocaleTranslationEntity $localeTranslation): bool => $localeTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

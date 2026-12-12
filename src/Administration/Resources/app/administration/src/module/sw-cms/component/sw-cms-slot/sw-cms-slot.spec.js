@@ -44,7 +44,7 @@ async function createWrapper(props = {}, stubs = {}) {
                     `,
                     },
                     'sw-sidebar-collapse': true,
-                    'sw-skeleton-bar': true,
+                    'mt-skeleton-bar': true,
                     ...stubs,
                 },
                 provide: {
@@ -465,23 +465,16 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
     });
 
     it('should show an error state after 10s when element is not existing', async () => {
-        const wrapper = await createWrapper(
-            {
-                element: {
-                    type: 'not-existing',
-                },
+        const wrapper = await createWrapper({
+            element: {
+                type: 'not-existing',
             },
-            {
-                'sw-skeleton-bar': await wrapTestComponent('sw-skeleton-bar', { sync: true }),
-                'sw-skeleton-bar-deprecated': true,
-                'mt-skeleton-bar': true,
-            },
-        );
+        });
 
         // Element not found should not be visible
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(false);
         // Loading skeleton should be visible
-        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(true);
+        expect(wrapper.find('mt-skeleton-bar-stub').exists()).toBe(true);
 
         // Advance time by 10s
         jest.advanceTimersByTime(10000);
@@ -490,7 +483,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         // Element not found should be visible after 10 seconds
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(true);
         // Loading skeleton should not be visible after 10 seconds
-        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(false);
+        expect(wrapper.find('mt-skeleton-bar-stub').exists()).toBe(false);
     });
 
     const toggleElementSelectionModalDataProvider = [
@@ -673,7 +666,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
                         template: '<div class="sw-modal"><slot></slot></div>',
                     },
                     'sw-sidebar-collapse': true,
-                    'sw-skeleton-bar': true,
+                    'mt-skeleton-bar': true,
                 },
                 provide: {
                     cmsService: Shopware.Service('cmsService'),

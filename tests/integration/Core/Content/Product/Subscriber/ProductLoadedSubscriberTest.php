@@ -1130,7 +1130,7 @@ class ProductLoadedSubscriberTest extends TestCase
 
         static::assertInstanceOf(PropertyGroupOptionCollection::class, $options);
 
-        $names = $options->map(static fn (PropertyGroupOptionEntity $option) => [
+        $names = $options->map(static fn (PropertyGroupOptionEntity $option): array => [
             'name' => $option->getName(),
         ]);
 

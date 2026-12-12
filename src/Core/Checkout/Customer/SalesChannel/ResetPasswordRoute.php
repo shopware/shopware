@@ -2,17 +2,10 @@
 
 namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
-use Psr\Clock\ClockInterface;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
-use Shopware\Core\Checkout\Customer\CustomerCollection;
-use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Extension\ResetPasswordRouteExtension;
+use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -39,20 +32,15 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
 {
     /**
      * @internal
-     *
-     * @param EntityRepository<CustomerCollection> $customerRepository
-     * @param EntityRepository<CustomerRecoveryCollection> $customerRecoveryRepository
      */
     public function __construct(
-        private readonly EntityRepository $customerRepository,
-        private readonly EntityRepository $customerRecoveryRepository,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly DataValidator $validator,
         private readonly RequestStack $requestStack,
         private readonly RateLimiter $rateLimiter,
         private readonly DataValidationFactoryInterface $passwordValidationFactory,
-        private readonly ClockInterface $clock,
         private readonly ExtensionDispatcher $extensions,
+        private readonly CustomerRecoveryService $customerRecoveryService,
     ) {
     }
 
@@ -75,30 +63,11 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
     {
         $this->validateResetPassword($data, $context);
 
-        $hash = $data->get('hash');
-
-        if (!$this->checkHash($hash, $context->getContext())) {
-            throw CustomerException::customerRecoveryHashExpired($hash);
-        }
-
-        $customerHashCriteria = new Criteria();
-        $customerHashCriteria->addFilter(new EqualsFilter('hash', $hash));
-        $customerHashCriteria->addAssociation('customer');
-
-        $customerRecovery = $this->customerRecoveryRepository->search($customerHashCriteria, $context->getContext())->getEntities()->first();
-        if (!$customerRecovery) {
-            throw CustomerException::customerNotFoundByHash($hash);
-        }
-
-        $customer = $customerRecovery->getCustomer();
-
-        if (!$customer) {
-            throw CustomerException::customerNotFoundByHash($hash);
-        }
+        $customer = $this->customerRecoveryService->resetPassword($data->get('hash'), $data->get('newPassword'), $context->getContext());
 
         // reset login and pw-reset limit when password was changed
         if (($request = $this->requestStack->getMainRequest()) !== null) {
-            $emailKey = mb_strtolower(mb_trim((string) $customer->getEmail()));
+            $emailKey = mb_strtolower(mb_trim($customer->getEmail()));
             $cacheKey = $emailKey . '-' . $request->getClientIp();
 
             $this->rateLimiter->reset(RateLimiter::LOGIN_ROUTE, $cacheKey);
@@ -107,20 +76,6 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
             $this->rateLimiter->reset(RateLimiter::RESET_PASSWORD, $cacheKey);
             $this->rateLimiter->resetIfConfigured(RateLimiter::RESET_PASSWORD_USER, $emailKey);
         }
-
-        $customerData = [
-            'id' => $customer->getId(),
-            'password' => $data->get('newPassword'),
-            'legacyPassword' => null,
-            'legacyEncoder' => null,
-        ];
-
-        if ($customer->getDoubleOptInRegistration() && $customer->getDoubleOptInConfirmDate() === null) {
-            $customerData['doubleOptInConfirmDate'] = $this->clock->now();
-        }
-
-        $this->customerRepository->update([$customerData], $context->getContext());
-        $this->deleteRecoveryForCustomer($customerRecovery, $context->getContext());
 
         return new SuccessResponse();
     }
@@ -146,26 +101,5 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
     {
         $validationEvent = new BuildValidationEvent($definition, $data, $context);
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
-    }
-
-    private function deleteRecoveryForCustomer(CustomerRecoveryEntity $existingRecovery, Context $context): void
-    {
-        $recoveryData = [
-            'id' => $existingRecovery->getId(),
-        ];
-
-        $this->customerRecoveryRepository->delete([$recoveryData], $context);
-    }
-
-    private function checkHash(string $hash, Context $context): bool
-    {
-        $criteria = (new Criteria())
-            ->addFilter(new EqualsFilter('hash', $hash));
-
-        $recovery = $this->customerRecoveryRepository->search($criteria, $context)->getEntities()->first();
-
-        $validDateTime = $this->clock->now()->sub(new \DateInterval('PT2H'));
-
-        return $recovery && $validDateTime < $recovery->getCreatedAt();
     }
 }

@@ -42,7 +42,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\CloneBehavior;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -54,9 +53,11 @@ use Shopware\Core\System\Locale\LocaleCollection;
 use Shopware\Core\System\Locale\LocaleDefinition;
 use Shopware\Core\System\Snippet\SnippetCollection;
 use Shopware\Core\System\Snippet\SnippetDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotNull;
 
 /**
  * @internal
@@ -1045,8 +1046,8 @@ class EntityRepositoryTest extends TestCase
         static::assertCount(2, $oldAddresses);
         static::assertCount(2, $newAddresses);
 
-        $oldAddressIds = $oldAddresses->map(static fn (CustomerAddressEntity $address) => $address->getId());
-        $newAddressIds = $newAddresses->map(static fn (CustomerAddressEntity $address) => $address->getId());
+        $oldAddressIds = $oldAddresses->map(static fn (CustomerAddressEntity $address): string => $address->getId());
+        $newAddressIds = $newAddresses->map(static fn (CustomerAddressEntity $address): string => $address->getId());
 
         foreach ($oldAddressIds as $id) {
             static::assertNotContains($id, $newAddressIds);
@@ -1599,15 +1600,17 @@ class EntityRepositoryTest extends TestCase
         $snippetRepo = $this->createRepository(SnippetDefinition::class, SnippetCollection::class);
         $snippetSetId = $this->getSnippetSetIdForLocale('en-GB');
 
-        $this->expectException(WriteException::class);
-        $snippetRepo->create([
-            [
-                'id' => Uuid::randomHex(),
-                'translationKey' => 'test',
-                'setId' => $snippetSetId,
-                'author' => 'test',
-            ],
-        ], Context::createDefaultContext());
+        WriteViolations::assertRejectedAt(
+            ['/0/value' => NotNull::IS_NULL_ERROR],
+            static fn (): EntityWrittenContainerEvent => $snippetRepo->create([
+                [
+                    'id' => Uuid::randomHex(),
+                    'translationKey' => 'test',
+                    'setId' => $snippetSetId,
+                    'author' => 'test',
+                ],
+            ], Context::createDefaultContext())
+        );
     }
 
     /**

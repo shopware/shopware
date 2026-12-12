@@ -19,7 +19,7 @@ class CustomerDeletedEventTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerDeletedEvent($context, $customer)
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerDeletedEvent => new CustomerDeletedEvent($context, $customer)
         );
     }
 }

@@ -70,7 +70,7 @@ class OneByOneImportStrategyTest extends ImportStrategyTestCase
         $writeResult = new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection(), []);
 
         $this->repository->expects($this->once())->method('create')->willReturnCallback(
-            static function () use ($writeResult) {
+            static function () use ($writeResult): EntityWrittenContainerEvent {
                 static $counter = 0;
                 if ($counter++ === 0) {
                     throw new \Exception('Error');

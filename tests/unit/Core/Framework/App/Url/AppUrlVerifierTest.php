@@ -130,7 +130,7 @@ class AppUrlVerifierTest extends TestCase
         ];
 
         yield 'TransportException > SOFT_FAIL' => [
-            fn () => throw new TransportException('network down'),
+            fn (): never => throw new TransportException('network down'),
             'https://example.com',
             true,
             VerificationStatus::SOFT_FAIL,
@@ -139,7 +139,7 @@ class AppUrlVerifierTest extends TestCase
         ];
 
         yield 'Generic exception > HARD_FAIL' => [
-            fn () => throw new \RuntimeException('boom'),
+            fn (): never => throw new \RuntimeException('boom'),
             'https://example.com',
             false,
             VerificationStatus::HARD_FAIL,
@@ -571,7 +571,7 @@ class AppUrlVerifierTest extends TestCase
         ];
 
         $cache = new ArrayAdapter();
-        $cache->get('app_url_verify-randomid', fn () => bin2hex(random_bytes(14)));
+        $cache->get('app_url_verify-randomid', fn (): string => bin2hex(random_bytes(14)));
 
         yield 'invalid-stored-token' => [
             $cache,
@@ -581,7 +581,7 @@ class AppUrlVerifierTest extends TestCase
         ];
 
         $cache = new ArrayAdapter();
-        $cache->get('app_url_verify-randomid', fn () => bin2hex(random_bytes(16)));
+        $cache->get('app_url_verify-randomid', fn (): string => bin2hex(random_bytes(16)));
 
         yield 'invalid-user-token' => [
             $cache,
@@ -591,7 +591,7 @@ class AppUrlVerifierTest extends TestCase
         ];
 
         $cache = new ArrayAdapter();
-        $cache->get('app_url_verify-randomid', fn () => bin2hex(random_bytes(14)));
+        $cache->get('app_url_verify-randomid', fn (): string => bin2hex(random_bytes(14)));
 
         yield 'both-tokens-invalid' => [
             $cache,
@@ -602,7 +602,7 @@ class AppUrlVerifierTest extends TestCase
 
         $token = bin2hex(random_bytes(16));
         $cache = new ArrayAdapter();
-        $cache->get('app_url_verify-randomid', fn () => $token);
+        $cache->get('app_url_verify-randomid', fn (): string => $token);
 
         yield 'success-tokens-match' => [
             $cache,

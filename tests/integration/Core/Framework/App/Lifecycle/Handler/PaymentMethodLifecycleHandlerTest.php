@@ -271,7 +271,7 @@ class PaymentMethodLifecycleHandlerTest extends TestCase
      */
     private function getTranslatedNames(): array
     {
-        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation) => $translation->getName());
+        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation): ?string => $translation->getName());
     }
 
     /**
@@ -279,7 +279,7 @@ class PaymentMethodLifecycleHandlerTest extends TestCase
      */
     private function getTranslatedDescriptions(): array
     {
-        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation) => $translation->getDescription());
+        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation): ?string => $translation->getDescription());
     }
 
     /**

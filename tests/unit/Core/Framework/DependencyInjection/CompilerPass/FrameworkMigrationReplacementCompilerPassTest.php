@@ -26,6 +26,7 @@ class FrameworkMigrationReplacementCompilerPassTest extends TestCase
         $container->register(MigrationSource::class . '.core.V6_6', MigrationSource::class)->setPublic(true);
         $container->register(MigrationSource::class . '.core.V6_7', MigrationSource::class)->setPublic(true);
         $container->register(MigrationSource::class . '.core.V6_8', MigrationSource::class)->setPublic(true);
+        $container->register(MigrationSource::class . '.core.V6_9', MigrationSource::class)->setPublic(true);
 
         $container->addCompilerPass(new FrameworkMigrationReplacementCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
         $container->compile(false);
@@ -36,5 +37,11 @@ class FrameworkMigrationReplacementCompilerPassTest extends TestCase
         static::assertSame('addDirectory', $calls[0][0]);
         static::assertStringContainsString('Migration/V6_3', $calls[0][1][0]);
         static::assertSame('Shopware\Core\Migration\V6_3', $calls[0][1][1]);
+
+        $calls = $container->getDefinition(MigrationSource::class . '.core.V6_9')->getMethodCalls();
+        static::assertCount(1, $calls);
+        static::assertSame('addDirectory', $calls[0][0]);
+        static::assertStringContainsString('Migration/V6_9', $calls[0][1][0]);
+        static::assertSame('Shopware\Core\Migration\V6_9', $calls[0][1][1]);
     }
 }

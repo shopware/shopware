@@ -108,7 +108,7 @@ class InfoController extends AbstractController
         // Fetch unlimited message_queue_stats
         $entries = $gateway->list('message_queue_stats', -1);
 
-        return new JsonResponse(array_map(static fn (array $entry) => [
+        return new JsonResponse(array_map(static fn (array $entry): array => [
             'name' => $entry['key'],
             'size' => $entry['count'],
         ], array_values($entries)));
@@ -258,7 +258,7 @@ class InfoController extends AbstractController
     public function getRoutes(): JsonResponse
     {
         $endpoints = array_map(
-            static fn (RouteInfo $endpoint) => ['path' => $endpoint->path, 'methods' => $endpoint->methods],
+            static fn (RouteInfo $endpoint): array => ['path' => $endpoint->path, 'methods' => $endpoint->methods],
             $this->apiRouteInfoResolver->getApiRoutes(ApiRouteScope::ID)
         );
 

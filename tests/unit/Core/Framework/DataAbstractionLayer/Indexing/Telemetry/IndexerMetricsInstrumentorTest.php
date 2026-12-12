@@ -26,7 +26,7 @@ class IndexerMetricsInstrumentorTest extends TestCase
         $this->createInstrumentor()->measureRun(
             $this->createIndexer('product.indexer'),
             $this->createMessage(['a', 'b', 'c'], isFullIndexing: true),
-            fn () => null,
+            fn (): null => null,
         );
 
         $batchSize = $this->meter->getMetric('indexer.batch.size');
@@ -44,7 +44,7 @@ class IndexerMetricsInstrumentorTest extends TestCase
         $this->createInstrumentor()->measureRun(
             $this->createIndexer('product.indexer'),
             $this->createMessage(['a'], isFullIndexing: false),
-            fn () => null,
+            fn (): null => null,
         );
 
         $labels = $this->meter->getLabels('indexer.batch.size');
@@ -58,7 +58,7 @@ class IndexerMetricsInstrumentorTest extends TestCase
         $this->createInstrumentor()->measureRun(
             $this->createIndexer('product.indexer'),
             $this->createMessage('single-id', isFullIndexing: true),
-            fn () => null,
+            fn (): null => null,
         );
 
         static::assertSame(1, $this->meter->getMetric('indexer.batch.size')->value);
@@ -69,7 +69,7 @@ class IndexerMetricsInstrumentorTest extends TestCase
         $this->createInstrumentor()->measureRun(
             $this->createIndexer('acme.custom.indexer'),
             $this->createMessage(['a'], isFullIndexing: true),
-            fn () => null,
+            fn (): null => null,
         );
 
         $labels = $this->meter->getLabels('indexer.run.duration');

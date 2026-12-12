@@ -16,6 +16,7 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 - Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` or `$this->errorResult()`
 - Use `McpContextProvider` to get the authenticated `Context`
 - Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRun` helper adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions from firing during preview, and rolls back the transaction afterward
+- Entity tools that write a payload must check its keys with `McpWritePayloadValidator` before the dry run or the write, after the ACL check. The DAL drops an unknown key silently, so without it a typo ends in a reported success. It returns the coded error (`unknown_field`, `read_only_field`, see `docs/error-codes.md`) for every failure of the payload, to return as `new McpToolResult(error: $error)`
 - Entity tools must validate entity existence with `$this->registry->has($entity)` before ACL checks to provide clear "entity not found" messages
 - Entity tools that accept criteria JSON must validate the built `Criteria` with `AclCriteriaValidator` before DAL access — the top-level `requirePrivilegeResult()` check does not cover association reads (see `EntityReadTool`/`EntitySearchTool`/`EntityAggregateTool`)
 - Entity tools that return DAL data must inject `JsonEntityEncoder` and use it instead of `jsonSerialize()` to respect `includes`/`excludes`

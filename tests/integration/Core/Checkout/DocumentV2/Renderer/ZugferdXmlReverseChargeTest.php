@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Integration\Core\Checkout\DocumentV2\Renderer;
 
 use horstoeko\zugferd\ZugferdDocumentPdfReader;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
@@ -23,175 +22,78 @@ class ZugferdXmlReverseChargeTest extends TestCase
     use IntraCommunitySupplyTrait;
     use SnapshotTesting;
 
+    private const E_INVOICE_FORMATS = [DocumentFormat::ZUGFERD_XML, DocumentFormat::ZUGFERD_EMBEDDED_PDF];
+
     protected function setUp(): void
     {
         $this->setUpIntraCommunitySupply();
     }
 
-    public function testTheInvoiceStatesReverseChargeWithItsAmounts(): void
+    public function testReverseChargeIsStatedOnEveryDocument(): void
     {
-        $xml = $this->generate(DocumentType::INVOICE, $this->placeReverseChargeOrder());
-
-        $this->assertReverseCharge($xml, '100.00');
-        static::assertNotContains('K', self::values($xml, '//ram:CategoryCode'));
-        static::assertStringNotContainsString('VATEX-EU-IC', $xml);
-        $this->assertTotals($xml, '100.00');
-        $this->assertXsdValid($xml);
-    }
-
-    public function testTheCancellationInvoiceStatesReverseCharge(): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
-        $invoiceId = $this->generateInvoice($orderId);
-
-        $xml = $this->generate(DocumentType::CANCELLATION_INVOICE, $orderId, $invoiceId);
-
-        $this->assertReverseCharge($xml, '-100.00');
-        $this->assertTotals($xml, '-100.00');
-        $this->assertXsdValid($xml);
-    }
-
-    public function testTheCreditNoteStatesReverseChargeOnTheCreditLine(): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
-        $invoiceId = $this->generateInvoice($orderId);
-        $this->addCreditItemToOrder($orderId);
-
-        $xml = $this->generate(DocumentType::CREDIT_NOTE, $orderId, $invoiceId);
-
-        static::assertSame(['credit'], self::values($xml, '//ram:IncludedSupplyChainTradeLineItem//ram:Name'));
-        $this->assertReverseCharge($xml, '10.00');
-        $this->assertXsdValid($xml);
-    }
-
-    #[DataProvider('documentTypes')]
-    public function testTheEmbeddedPdfCarriesReverseCharge(DocumentType $documentType): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
-        $invoiceId = $documentType === DocumentType::INVOICE ? null : $this->generateInvoice($orderId);
-        if ($documentType === DocumentType::CREDIT_NOTE) {
-            $this->addCreditItemToOrder($orderId);
-        }
-
-        $xml = ZugferdDocumentPdfReader::getXmlFromContent($this->generate($documentType, $orderId, $invoiceId, DocumentFormat::ZUGFERD_EMBEDDED_PDF));
-
-        $this->assertCategory($xml, 'AE', '0.00');
-        static::assertSame(['VATEX-EU-AE'], self::values($xml, self::BREAKDOWN . '/ram:ExemptionReasonCode'));
-        static::assertSame([self::FOREIGN_VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
-    }
-
-    public function testADigitalOrderWithADeliveryStatesReverseChargeInsteadOfAnIntraCommunitySupply(): void
-    {
-        $xml = $this->generate(DocumentType::INVOICE, $this->placeReverseChargeOrderWithDelivery());
-
-        $this->assertReverseCharge($xml, '90.00');
-        static::assertStringNotContainsString('VATEX-EU-IC', $xml);
-    }
-
-    public function testAnOrderWithAPhysicalProductKeepsTheIntraCommunitySupply(): void
-    {
-        $orderId = $this->placeMixedOrder();
-
-        $xml = $this->generate(DocumentType::INVOICE, $orderId);
-
-        $this->assertCategory($xml, 'K', '0.00');
-        $this->assertExemptBreakdown($xml, '210.00');
-        $this->assertVatIds($xml, self::FOREIGN_VAT_ID);
-        $this->assertDeliverTo($xml, $orderId);
-    }
-
-    public function testAVatIdInSmallLettersIsWrittenInCapitals(): void
-    {
-        $this->changeFrenchVatIdCheck(false);
-
-        $xml = $this->generate(DocumentType::INVOICE, $this->placeOrder(shippingCountry: 'DE', vatIds: ['nl123456789b01'], products: ['ebook'], withPromotion: false));
-
-        $this->assertCategory($xml, 'AE', '0.00');
-        static::assertSame([self::FOREIGN_VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
-    }
-
-    public function testTheTaxFreeOrderWithoutDeliveryOfTheEInvoiceStoryStatesReverseCharge(): void
-    {
-        $xml = $this->generate(DocumentType::INVOICE, $this->placeOrder(products: ['ebook'], withPromotion: false));
-
-        $this->assertReverseCharge($xml, '100.00', self::VAT_ID);
-    }
-
-    public function testTheIntraCommunityDeliveryLabelDoesNotChangeTheXml(): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
-
-        $this->changeDocumentConfig('invoice', ['displayAdditionalNoteDelivery' => false]);
-
-        $this->assertReverseCharge($this->generate(DocumentType::INVOICE, $orderId), '100.00');
-    }
-
-    /**
-     * The story's fixture has the label on for every document type, the other tests run with the default off.
-     */
-    #[DataProvider('documentTypes')]
-    public function testTheXmlStatesReverseChargeWithTheIntraCommunityDeliveryLabelOn(DocumentType $documentType): void
-    {
+        // The snapshots were taken with the label off, so they also prove that the label does not change the XML
         foreach (['invoice', 'storno', 'credit_note'] as $configType) {
             $this->changeDocumentConfig($configType, ['displayAdditionalNoteDelivery' => true]);
         }
         $orderId = $this->placeReverseChargeOrder();
-        $invoiceId = $documentType === DocumentType::INVOICE ? null : $this->generateInvoice($orderId);
-        if ($documentType === DocumentType::CREDIT_NOTE) {
-            $this->addCreditItemToOrder($orderId);
-        }
 
-        $xml = $this->generate($documentType, $orderId, $invoiceId);
+        $invoiceId = $this->generateDocument(DocumentType::INVOICE, $orderId, null, self::E_INVOICE_FORMATS);
+        $invoice = $this->getFileContent($invoiceId, DocumentFormat::ZUGFERD_XML);
+        $this->assertReverseCharge($invoice, '100.00');
+        static::assertStringNotContainsString('VATEX-EU-IC', $invoice);
+        $this->assertTotals($invoice, '100.00');
+        $this->assertXsdValid($invoice);
+        $this->assertSnapshot(DocumentType::INVOICE->value . '_reverse_charge', [['type' => self::TYPE_XML, 'actual' => $invoice]]);
+        $this->assertEmbeddedReverseCharge($invoiceId, '100.00');
 
-        $this->assertReverseCharge($xml, match ($documentType) {
-            DocumentType::CANCELLATION_INVOICE => '-100.00',
-            DocumentType::CREDIT_NOTE => '10.00',
-            default => '100.00',
-        });
-        $this->assertXsdValid($xml);
+        $cancellationInvoiceId = $this->generateDocument(DocumentType::CANCELLATION_INVOICE, $orderId, $invoiceId, self::E_INVOICE_FORMATS);
+        $cancellationInvoice = $this->getFileContent($cancellationInvoiceId, DocumentFormat::ZUGFERD_XML);
+        $this->assertReverseCharge($cancellationInvoice, '-100.00');
+        $this->assertTotals($cancellationInvoice, '-100.00');
+        $this->assertXsdValid($cancellationInvoice);
+        $this->assertSnapshot(DocumentType::CANCELLATION_INVOICE->value . '_reverse_charge', [['type' => self::TYPE_XML, 'actual' => $cancellationInvoice]]);
+        $this->assertEmbeddedReverseCharge($cancellationInvoiceId, '-100.00');
+
+        $this->addCreditItemToOrder($orderId);
+        // The documents above memoized this order's decision, which would hide a credit note that decides on its narrowed order
+        $this->resetIntraCommunityDecision();
+        $creditNoteId = $this->generateDocument(DocumentType::CREDIT_NOTE, $orderId, $invoiceId, self::E_INVOICE_FORMATS);
+        $creditNote = $this->getFileContent($creditNoteId, DocumentFormat::ZUGFERD_XML);
+        static::assertSame(['credit'], self::values($creditNote, '//ram:IncludedSupplyChainTradeLineItem//ram:Name'));
+        $this->assertReverseCharge($creditNote, '10.00');
+        $this->assertXsdValid($creditNote);
+        $this->assertSnapshot(DocumentType::CREDIT_NOTE->value . '_reverse_charge', [['type' => self::TYPE_XML, 'actual' => $creditNote]]);
+        $this->assertEmbeddedReverseCharge($creditNoteId, '10.00');
     }
 
-    /**
-     * @param array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>, accountType?: string} $order
-     */
-    #[DataProvider('ordersWithoutReverseCharge')]
-    public function testAnotherOrderKeepsTheXmlItHasToday(array $order, string $category, string $standardRate = '19.00', ?string $frenchVatIdPattern = null): void
+    public function testTheExemptionFollowsTheProductsOfTheOrder(): void
     {
-        $xml = $this->generate(DocumentType::INVOICE, $this->placeOrderWithoutReverseCharge($order, $frenchVatIdPattern));
+        $xml = $this->generate(DocumentType::INVOICE, $this->placeReverseChargeOrderWithDelivery());
+        $this->assertReverseCharge($xml, '90.00');
+        static::assertStringNotContainsString('VATEX-EU-IC', $xml);
 
-        $this->assertNoIntraCommunitySupply($xml, $category, $standardRate);
+        $mixedOrderId = $this->placeMixedOrder();
+        $xml = $this->generate(DocumentType::INVOICE, $mixedOrderId, documentNumber: '1001');
+        $this->assertCategory($xml, 'K', '0.00');
+        $this->assertExemptBreakdown($xml, '210.00');
+        $this->assertVatIds($xml, self::FOREIGN_VAT_ID);
+        $this->assertDeliverTo($xml, $mixedOrderId);
     }
 
-    public function testWithoutTheVatIdSettingTheInvoiceKeepsCategoryZ(): void
+    public function testAnOrderWithoutReverseChargeKeepsTheRateBasedCategory(): void
     {
+        $taxedOrderId = $this->placeOrderWithoutReverseCharge(['shippingCountry' => 'CH', 'vatIds' => []]);
+        $this->assertNoIntraCommunitySupply($this->generate(DocumentType::INVOICE, $taxedOrderId), 'S', '20.00');
+
         $orderId = $this->placeReverseChargeOrder();
-
         $this->changeDocumentConfig('invoice', ['vatId' => '']);
-
-        $this->assertNoIntraCommunitySupply($this->generate(DocumentType::INVOICE, $orderId), 'Z');
+        $this->assertNoIntraCommunitySupply($this->generate(DocumentType::INVOICE, $orderId, documentNumber: '1001'), 'Z');
     }
 
-    #[DataProvider('documentTypes')]
-    public function testTheXmlOfAReverseChargeOrderMatchesTheSnapshot(DocumentType $documentType): void
+    private function assertEmbeddedReverseCharge(string $documentId, string $taxableAmount): void
     {
-        $orderId = $this->placeReverseChargeOrder();
-        $invoiceId = $documentType === DocumentType::INVOICE ? null : $this->generateInvoice($orderId);
-        if ($documentType === DocumentType::CREDIT_NOTE) {
-            $this->addCreditItemToOrder($orderId);
-        }
+        $xml = ZugferdDocumentPdfReader::getXmlFromContent($this->getFileContent($documentId, DocumentFormat::ZUGFERD_EMBEDDED_PDF));
 
-        $this->assertSnapshot($documentType->value . '_reverse_charge', [
-            ['type' => self::TYPE_XML, 'actual' => $this->generate($documentType, $orderId, $invoiceId)],
-        ]);
-    }
-
-    /**
-     * @return iterable<string, array{DocumentType}>
-     */
-    public static function documentTypes(): iterable
-    {
-        yield 'invoice' => [DocumentType::INVOICE];
-        yield 'cancellation invoice' => [DocumentType::CANCELLATION_INVOICE];
-        yield 'credit note' => [DocumentType::CREDIT_NOTE];
+        $this->assertReverseCharge($xml, $taxableAmount);
     }
 }

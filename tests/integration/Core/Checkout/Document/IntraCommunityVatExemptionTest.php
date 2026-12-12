@@ -4,18 +4,17 @@ namespace Shopware\Tests\Integration\Core\Checkout\Document;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Validation\VatIdPatternProvider;
-use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
 use Shopware\Core\Checkout\Document\Renderer\AbstractDocumentRenderer;
 use Shopware\Core\Checkout\Document\Renderer\CreditNoteRenderer;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
 use Shopware\Core\Checkout\Document\Renderer\StornoRenderer;
-use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Service\HtmlRenderer;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
@@ -40,6 +39,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\Tests\Integration\Core\Checkout\DocumentV2\DocumentV2Trait;
 
 /**
  * Regression coverage for a commercial customer established in the Netherlands, holding a Dutch VAT ID
@@ -52,17 +52,13 @@ use Shopware\Core\Test\TestDefaults;
 class IntraCommunityVatExemptionTest extends TestCase
 {
     use CountryAddToSalesChannelTestBehaviour;
-    use DocumentTrait;
+    use DocumentV2Trait;
 
     private const DUTCH_VAT_ID = 'NL123456789B01';
 
     private const SWISS_VAT_ID = 'CHE116281838';
 
     private const INTRA_COMMUNITY_NOTE = 'Intra-community delivery (EU)';
-
-    private Context $context;
-
-    private SalesChannelContext $salesChannelContext;
 
     private string $customerId;
 
@@ -110,173 +106,74 @@ class IntraCommunityVatExemptionTest extends TestCase
     {
         $cart = $this->generateDemoCartWithTaxes([19]);
         static::assertSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-
         $orderId = $this->persistCart($cart);
         static::assertSame(CartPrice::TAX_STATE_FREE, $this->getOrderTaxStatus($orderId));
-
-        $invoiceId = $this->generateInvoice($orderId);
-
-        static::assertStringContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-
-        static::assertStringContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(StornoRenderer::class), $orderId, $invoiceId),
-            'The cancellation invoice must reach the same verdict as the invoice it cancels.'
-        );
-
-        $this->addCreditItemToOrder($orderId);
-
-        static::assertStringContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(CreditNoteRenderer::class), $orderId, $invoiceId),
-            'The credit note must reach the same verdict as the invoice it refers to.'
-        );
-    }
-
-    public function testTheTaxFreeInvoiceShowsAZeroVatRateInsteadOfEmptyCells(): void
-    {
-        $orderId = $this->persistCart($this->generateDemoCartWithTaxes([19]));
 
         $invoice = $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId);
-
+        static::assertStringContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
         // The product row and the shipping costs row
         static::assertSame(2, substr_count($invoice, '<td class="align-right">0 %</td>'));
-    }
 
-    public function testDisablingCompanyTaxAfterPurchaseKeepsTheNoteOnEveryDocument(): void
-    {
-        $cart = $this->generateDemoCartWithTaxes([19]);
-        static::assertSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-
-        $orderId = $this->persistCart($cart);
-        $invoiceId = $this->generateInvoice($orderId);
+        $invoiceId = $this->seedReferenceInvoice($orderId);
         $this->addCreditItemToOrder($orderId);
+        $this->assertNoteOnEveryDocument(true, $orderId, $invoiceId);
+        static::assertTrue($this->getV2InvoiceNote($orderId));
 
-        static::getContainer()->get('country.repository')->update([[
-            'id' => $this->salesChannelContext->getShippingLocation()->getCountry()->getId(),
-            'companyTax' => [
-                'enabled' => false,
-                'amount' => 0,
-                'currencyId' => $this->context->getCurrencyId(),
-            ],
-        ]], $this->context);
-        static::getContainer()->get(VatIdPatternProvider::class)->reset();
-        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
+        $this->setVatIds(['', self::DUTCH_VAT_ID]);
+        $cart = $this->createCart(1);
+        static::assertSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
+        $orderWithEmptyVatIdId = $this->persistCart($cart);
+        static::assertStringContainsString(self::INTRA_COMMUNITY_NOTE, $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderWithEmptyVatIdId));
+        static::assertTrue($this->getV2InvoiceNote($orderWithEmptyVatIdId));
 
+        $this->setVatIds(['DE123456789']);
+        $invoice = $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId, config: ['displayCustomerVatId' => true]);
+        static::assertStringContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
+        static::assertStringContainsString(
+            self::DUTCH_VAT_ID,
+            $invoice,
+            'The invoice must print the VAT ID the exemption was granted on, which is the order\'s own.'
+        );
+        static::assertStringNotContainsString('DE123456789', $invoice);
+
+        $this->changeCompanyTax(false);
         static::assertSame(CartPrice::TAX_STATE_FREE, $this->getOrderTaxStatus($orderId));
         static::assertTrue($this->getV2InvoiceNote($orderId));
-        static::assertStringContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-        static::assertStringContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(StornoRenderer::class), $orderId, $invoiceId)
-        );
-        static::assertStringContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(CreditNoteRenderer::class), $orderId, $invoiceId)
-        );
+        $this->assertNoteOnEveryDocument(true, $orderId, $invoiceId);
     }
 
     #[DataProvider('taxedOrderStates')]
-    public function testEnablingCompanyTaxAfterPurchaseKeepsTheNoteOffEveryTaxedDocument(string $taxState): void
+    public function testATaxedOrderKeepsTheNoteOffEveryDocument(string $taxState): void
     {
         static::getContainer()->get('customer_group.repository')->update([[
             'id' => TestDefaults::FALLBACK_CUSTOMER_GROUP,
             'displayGross' => $taxState === CartPrice::TAX_STATE_GROSS,
         ]], $this->context);
-        $countryId = $this->salesChannelContext->getShippingLocation()->getCountry()->getId();
-        static::getContainer()->get('country.repository')->update([[
-            'id' => $countryId,
-            'companyTax' => [
-                'enabled' => false,
-                'amount' => 0,
-                'currencyId' => $this->context->getCurrencyId(),
-            ],
-        ]], $this->context);
-        $this->salesChannelContext = $this->createSalesChannelContext();
 
-        $cart = $this->generateDemoCartWithTaxes([19]);
+        $this->changeCompanyTax(false);
+        $cart = $this->createCart(0);
         static::assertSame($taxState, $cart->getPrice()->getTaxStatus());
         static::assertGreaterThan(0.0, $cart->getPrice()->getCalculatedTaxes()->getAmount());
-
         $orderId = $this->persistCart($cart);
-        $invoiceId = $this->generateInvoice($orderId);
+        $invoiceId = $this->seedReferenceInvoice($orderId);
         $this->addCreditItemToOrder($orderId);
 
-        static::getContainer()->get('country.repository')->update([[
-            'id' => $countryId,
-            'companyTax' => [
-                'enabled' => true,
-                'amount' => 0,
-                'currencyId' => $this->context->getCurrencyId(),
-            ],
-        ]], $this->context);
-        static::getContainer()->get(VatIdPatternProvider::class)->reset();
-        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
-
+        $this->changeCompanyTax(true);
         static::assertSame($taxState, $this->getOrderTaxStatus($orderId));
         static::assertFalse($this->getV2InvoiceNote($orderId));
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(StornoRenderer::class), $orderId, $invoiceId)
-        );
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(CreditNoteRenderer::class), $orderId, $invoiceId)
-        );
-    }
+        $this->assertNoteOnEveryDocument(false, $orderId, $invoiceId);
 
-    #[DataProvider('taxedOrderStates')]
-    public function testAnOrderBelowTheExemptionMinimumKeepsTheNoteOffEveryDocument(string $taxState): void
-    {
-        static::getContainer()->get('customer_group.repository')->update([[
-            'id' => TestDefaults::FALLBACK_CUSTOMER_GROUP,
-            'displayGross' => $taxState === CartPrice::TAX_STATE_GROSS,
-        ]], $this->context);
-        static::getContainer()->get('country.repository')->update([[
-            'id' => $this->salesChannelContext->getShippingLocation()->getCountry()->getId(),
-            'companyTax' => [
-                'enabled' => true,
-                'amount' => 1000,
-                'currencyId' => $this->context->getCurrencyId(),
-            ],
-        ]], $this->context);
-        $this->salesChannelContext = $this->createSalesChannelContext();
-
-        $cart = $this->generateDemoCartWithTaxes([19]);
+        $this->changeCompanyTax(true, 1000);
+        $cart = $this->createCart(1);
         static::assertSame($taxState, $cart->getPrice()->getTaxStatus());
         static::assertGreaterThan(0.0, $cart->getPrice()->getCalculatedTaxes()->getAmount());
         static::assertLessThan(1000.0, $cart->getPrice()->getTotalPrice());
-
-        $orderId = $this->persistCart($cart);
-        static::assertSame($taxState, $this->getOrderTaxStatus($orderId));
-        static::assertFalse($this->getV2InvoiceNote($orderId));
-        $invoiceId = $this->generateInvoice($orderId);
-
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(StornoRenderer::class), $orderId, $invoiceId)
-        );
-
-        $this->addCreditItemToOrder($orderId);
-
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(CreditNoteRenderer::class), $orderId, $invoiceId)
-        );
+        $orderBelowMinimumId = $this->persistCart($cart);
+        static::assertSame($taxState, $this->getOrderTaxStatus($orderBelowMinimumId));
+        static::assertFalse($this->getV2InvoiceNote($orderBelowMinimumId));
+        $invoiceId = $this->seedReferenceInvoice($orderBelowMinimumId, '1001');
+        $this->addCreditItemToOrder($orderBelowMinimumId);
+        $this->assertNoteOnEveryDocument(false, $orderBelowMinimumId, $invoiceId);
     }
 
     public static function taxedOrderStates(): iterable
@@ -285,142 +182,86 @@ class IntraCommunityVatExemptionTest extends TestCase
         yield 'gross order' => [CartPrice::TAX_STATE_GROSS];
     }
 
-    public function testAVatIdOfNoMemberStateKeepsTheOrderTaxedAndTheNoteOff(): void
+    public function testAnOrderTheShopMayNotExemptStaysTaxedWithoutTheNote(): void
     {
         $this->setVatIds([self::SWISS_VAT_ID]);
+        $this->assertNoNoteOnTheInvoice($this->placeTaxedOrder(0), 'a VAT ID of no member state');
 
-        $this->salesChannelContext = $this->createSalesChannelContext();
-
-        $cart = $this->generateDemoCartWithTaxes([19]);
-        static::assertNotSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-
-        $orderId = $this->persistCart($cart);
-        $this->generateInvoice($orderId);
-
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-    }
-
-    public function testAnEmptyVatIdEntryKeepsTheNoteOnATaxFreeOrder(): void
-    {
-        $this->setVatIds(['', self::DUTCH_VAT_ID]);
-
-        $this->salesChannelContext = $this->createSalesChannelContext();
-
-        $cart = $this->generateDemoCartWithTaxes([19]);
-        static::assertSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-
-        $orderId = $this->persistCart($cart);
-
-        static::assertStringContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-        static::assertTrue($this->getV2InvoiceNote($orderId));
-    }
-
-    public function testAShopWithoutASellerCountryKeepsTheOrderTaxedAndTheNoteOff(): void
-    {
+        $this->setVatIds([self::DUTCH_VAT_ID]);
         // Germany, the test sales channel's default country, does not stand in for the missing setting
         $this->sellFrom(null);
+        $this->assertNoNoteOnTheInvoice($this->placeTaxedOrder(1), 'a shop without a seller country');
 
-        $this->salesChannelContext = $this->createSalesChannelContext();
-
-        $cart = $this->generateDemoCartWithTaxes([19]);
-        static::assertNotSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-
-        $orderId = $this->persistCart($cart);
-        $this->generateInvoice($orderId);
-
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-    }
-
-    public function testAShopSupplyingFromTheBuyersMemberStateKeepsTheOrderTaxedAndTheNoteOff(): void
-    {
         // The buyer is identified in the Netherlands, so a Dutch shop supplies domestically, which
         // Article 138 does not exempt
         $this->sellFrom('NL');
+        $this->assertNoNoteOnTheInvoice($this->placeTaxedOrder(2), 'a shop supplying from the buyer\'s member state');
 
-        $this->salesChannelContext = $this->createSalesChannelContext();
-
-        $cart = $this->generateDemoCartWithTaxes([19]);
-        static::assertNotSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-
-        $orderId = $this->persistCart($cart);
-        $this->generateInvoice($orderId);
-
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-    }
-
-    public function testTheInvoicePrintsTheVatIdTheOrderWasPlacedWith(): void
-    {
-        $orderId = $this->persistCart($this->generateDemoCartWithTaxes([19]));
-
-        $this->setVatIds(['DE123456789']);
-
-        $invoice = $this->render(
-            static::getContainer()->get(InvoiceRenderer::class),
-            $orderId,
-            config: ['displayCustomerVatId' => true]
-        );
-
-        static::assertStringContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
-        static::assertStringContainsString(
-            self::DUTCH_VAT_ID,
-            $invoice,
-            'The invoice must print the VAT ID the exemption was granted on, which is the order\'s own.'
-        );
-        static::assertStringNotContainsString('DE123456789', $invoice);
-        static::assertTrue($this->getV2InvoiceNote($orderId));
-    }
-
-    public function testSellerVatIdWithoutPatternValidationKeepsTheNoteOffEveryDocument(): void
-    {
-        $this->sellFrom('NL');
         static::getContainer()->get('country.repository')->update([[
             'id' => $this->salesChannelContext->getShippingLocation()->getCountry()->getId(),
             'checkVatIdPattern' => false,
         ]], $this->context);
-        static::getContainer()->get(VatIdPatternProvider::class)->reset();
-        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
-        $this->salesChannelContext = $this->createSalesChannelContext();
-
-        $cart = $this->generateDemoCartWithTaxes([19]);
-        static::assertNotSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
-        $orderId = $this->persistCart($cart);
-        $invoiceId = $this->generateInvoice($orderId);
-
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId)
-        );
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(StornoRenderer::class), $orderId, $invoiceId)
-        );
-
+        $this->resetIntraCommunityDecision();
+        $orderId = $this->placeTaxedOrder(3);
+        $invoiceId = $this->seedReferenceInvoice($orderId);
         $this->addCreditItemToOrder($orderId);
-
-        static::assertStringNotContainsString(
-            self::INTRA_COMMUNITY_NOTE,
-            $this->render(static::getContainer()->get(CreditNoteRenderer::class), $orderId, $invoiceId)
-        );
+        $this->assertNoteOnEveryDocument(false, $orderId, $invoiceId);
 
         $this->setVatIds(['BE0123456789']);
+        $this->assertNoNoteOnTheInvoice($orderId, 'The note must follow the order VAT ID after the customer changes their VAT ID.');
+    }
 
+    private function assertNoteOnEveryDocument(bool $expected, string $orderId, string $invoiceId): void
+    {
+        $documents = [
+            'invoice' => $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId),
+            'cancellation invoice' => $this->render(static::getContainer()->get(StornoRenderer::class), $orderId, $invoiceId),
+            'credit note' => $this->render(static::getContainer()->get(CreditNoteRenderer::class), $orderId, $invoiceId),
+        ];
+
+        foreach ($documents as $name => $document) {
+            static::assertSame($expected, str_contains($document, self::INTRA_COMMUNITY_NOTE), $name);
+        }
+    }
+
+    private function assertNoNoteOnTheInvoice(string $orderId, string $message): void
+    {
         static::assertStringNotContainsString(
             self::INTRA_COMMUNITY_NOTE,
             $this->render(static::getContainer()->get(InvoiceRenderer::class), $orderId),
-            'The note must follow the order VAT ID after the customer changes their VAT ID.'
+            $message
         );
+    }
+
+    private function placeTaxedOrder(int $product): string
+    {
+        $cart = $this->createCart($product);
+        static::assertNotSame(CartPrice::TAX_STATE_FREE, $cart->getPrice()->getTaxStatus());
+
+        return $this->persistCart($cart);
+    }
+
+    /**
+     * @param int $product each cart of a test needs its own, because product numbers are unique
+     */
+    private function createCart(int $product): Cart
+    {
+        $this->salesChannelContext = $this->createSalesChannelContext();
+
+        return $this->generateDemoCartWithTaxes([$product => 19]);
+    }
+
+    private function changeCompanyTax(bool $enabled, float $minimumAmount = 0): void
+    {
+        static::getContainer()->get('country.repository')->update([[
+            'id' => $this->salesChannelContext->getShippingLocation()->getCountry()->getId(),
+            'companyTax' => [
+                'enabled' => $enabled,
+                'amount' => $minimumAmount,
+                'currencyId' => $this->context->getCurrencyId(),
+            ],
+        ]], $this->context);
+        $this->resetIntraCommunityDecision();
     }
 
     private function getV2InvoiceNote(string $orderId): bool
@@ -450,7 +291,7 @@ class IntraCommunityVatExemptionTest extends TestCase
             DocumentType::INVOICE,
             [DocumentFormat::PDF],
             Uuid::randomHex(),
-            documentDate: '2026-05-05T12:00:00+00:00',
+            documentDate: self::DOCUMENT_DATE,
         )), $this->context)->intraCommunityDelivery;
     }
 
@@ -534,32 +375,6 @@ class IntraCommunityVatExemptionTest extends TestCase
     }
 
     /**
-     * The cancellation invoice and the credit note both need an invoice to refer to.
-     */
-    private function generateInvoice(string $orderId): string
-    {
-        // A fixed number would collide with the media file another run of this test already stored
-        $operation = new DocumentGenerateOperation(
-            $orderId,
-            FileTypes::PDF,
-            ['documentNumber' => Uuid::randomHex()]
-        );
-
-        $result = static::getContainer()->get(DocumentGenerator::class)
-            ->generate(InvoiceRenderer::TYPE, [$orderId => $operation], $this->context);
-
-        static::assertSame(
-            [],
-            array_map(static fn (\Throwable $error): string => $error->getMessage(), $result->getErrors())
-        );
-
-        $document = $result->getSuccess()->first();
-        static::assertNotNull($document);
-
-        return $document->getId();
-    }
-
-    /**
      * @param array<string, mixed> $config
      */
     private function render(
@@ -598,6 +413,11 @@ class IntraCommunityVatExemptionTest extends TestCase
             $iso === null ? null : $this->getCountryIdByIsoCode($iso)
         );
 
+        $this->resetIntraCommunityDecision();
+    }
+
+    private function resetIntraCommunityDecision(): void
+    {
         static::getContainer()->get(VatIdPatternProvider::class)->reset();
         static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
     }

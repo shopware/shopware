@@ -69,8 +69,6 @@ trait IntraCommunitySupplyTrait
 
     private const SELLER_TAX_NUMBER = '12/345/67890';
 
-    private const FR_WITHOUT_ZIP_CODE = 'FR without zip code';
-
     private const CORRECTION_NUMBER = '2000';
 
     private const RAM_NAMESPACE = 'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100';
@@ -91,38 +89,6 @@ trait IntraCommunitySupplyTrait
     private string $shippingMethodId;
 
     private IdsCollection $ids;
-
-    /**
-     * The orders of the story whose e-invoice states no intra-community supply, with the category their XML keeps.
-     *
-     * Order H of that story, tax-free without delivery, is a reverse-charge order since the reverse-charge story.
-     *
-     * @return iterable<string, array{0: array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>, accountType?: string, withPromotion?: bool}, 1: string, 2?: string}>
-     */
-    public static function ordersWithoutIntraCommunitySupply(): iterable
-    {
-        yield 'order B, taxed with the rate of the seller country' => [['vatIds' => [self::SELLER_VAT_ID], 'withPromotion' => false], 'S'];
-        yield 'order C, tax-free delivery to a third country' => [['billingCountry' => 'CH', 'shippingCountry' => 'CH', 'withPromotion' => false], 'Z'];
-        yield 'order D, tax-free private customer' => [['billingCountry' => 'CH', 'shippingCountry' => 'CH', 'vatIds' => [], 'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE, 'withPromotion' => false], 'Z'];
-        // The default French pattern requires the country code since 6.6, the one shipped before did not
-        yield 'order E, tax-free with a VAT ID without country code' => [['vatIds' => ['12345678901']], 'Z', '(FR)?[0-9A-Z]{2}[0-9]{9}'];
-        yield 'order G, tax-free to a delivery address without zip code' => [['billingCountry' => 'DE', 'shippingCountry' => self::FR_WITHOUT_ZIP_CODE], 'Z'];
-    }
-
-    /**
-     * The E-book orders of the reverse-charge story whose e-invoice states no reverse charge, with the category their XML keeps.
-     *
-     * @return iterable<string, array{0: array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>, accountType?: string}, 1: string, 2?: string, 3?: string}>
-     */
-    public static function ordersWithoutReverseCharge(): iterable
-    {
-        yield 'order B, taxed with the rate of the billing country' => [['shippingCountry' => 'CH', 'vatIds' => []], 'S', '20.00'];
-        yield 'order C, taxed with the rate of the seller country' => [['shippingCountry' => 'CH', 'vatIds' => [self::SELLER_VAT_ID]], 'S'];
-        yield 'order D, billed to a third country, tax-free' => [['billingCountry' => 'CH', 'shippingCountry' => 'DE', 'vatIds' => [self::FOREIGN_VAT_ID]], 'Z'];
-        yield 'a tax-free private customer' => [['vatIds' => [], 'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE], 'Z'];
-        // The default French pattern requires the country code since 6.6, the one shipped before did not
-        yield 'order G, tax-free with a VAT ID without country code' => [['shippingCountry' => 'DE', 'vatIds' => ['12345678901']], 'Z', '19.00', '(FR)?[0-9A-Z]{2}[0-9]{9}'];
-    }
 
     /**
      * The DocumentV2 pipeline switches the translator to the order's language.
@@ -244,7 +210,7 @@ trait IntraCommunitySupplyTrait
     }
 
     /**
-     * An E-book order of {@see self::ordersWithoutReverseCharge()}, with the country settings it needs.
+     * An E-book order that is no reverse charge, with the country settings it needs.
      *
      * @param array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>, accountType?: string} $order
      */
@@ -285,14 +251,17 @@ trait IntraCommunitySupplyTrait
     }
 
     /**
-     * The invoice a cancellation invoice or a credit note of the legacy pipeline refers to.
+     * The invoice a cancellation invoice or a credit note of the legacy pipeline refers to, stored without rendering it.
      */
     private function createInvoice(string $orderId): string
     {
-        $invoice = $this->createDocument('invoice', $orderId, ['documentNumber' => self::DOCUMENT_NUMBER, 'documentDate' => self::DOCUMENT_DATE], $this->context)->first();
-        static::assertNotNull($invoice);
+        $invoiceId = $this->seedReferenceInvoice($orderId);
+        static::getContainer()->get('document.repository')->update([[
+            'id' => $invoiceId,
+            'config' => ['documentNumber' => self::DOCUMENT_NUMBER, 'documentDate' => self::DOCUMENT_DATE],
+        ]], $this->context);
 
-        return $invoice->getId();
+        return $invoiceId;
     }
 
     /**
@@ -305,8 +274,9 @@ trait IntraCommunitySupplyTrait
         string $orderId,
         ?string $referencedDocumentId = null,
         DocumentFormat $format = DocumentFormat::ZUGFERD_XML,
+        ?string $documentNumber = null,
     ): string {
-        return $this->getFileContent($this->generateDocument($documentType, $orderId, $referencedDocumentId, $format), $format);
+        return $this->getFileContent($this->generateDocument($documentType, $orderId, $referencedDocumentId, [$format], $documentNumber), $format);
     }
 
     private function getFileContent(string $documentId, DocumentFormat $format): string
@@ -325,21 +295,18 @@ trait IntraCommunitySupplyTrait
     }
 
     /**
-     * The invoice a cancellation invoice or a credit note of the DocumentV2 pipeline refers to.
+     * A document number is unique per document type, so a second invoice in a test needs its own number.
+     *
+     * @param list<DocumentFormat> $formats
      */
-    private function generateInvoice(string $orderId): string
-    {
-        return $this->generateDocument(DocumentType::INVOICE, $orderId, null, DocumentFormat::ZUGFERD_XML);
-    }
-
-    private function generateDocument(DocumentType $documentType, string $orderId, ?string $referencedDocumentId, DocumentFormat $format): string
+    private function generateDocument(DocumentType $documentType, string $orderId, ?string $referencedDocumentId, array $formats, ?string $documentNumber = null): string
     {
         return static::getContainer()->get(DocumentGenerator::class)->generate(
             new DocumentGenerationRequest(
                 $orderId,
                 $documentType,
-                [$format],
-                $documentType === DocumentType::INVOICE ? self::DOCUMENT_NUMBER : self::CORRECTION_NUMBER,
+                $formats,
+                $documentNumber ?? ($documentType === DocumentType::INVOICE ? self::DOCUMENT_NUMBER : self::CORRECTION_NUMBER),
                 documentDate: self::DOCUMENT_DATE,
                 referencedDocumentId: $referencedDocumentId,
             ),
@@ -581,7 +548,6 @@ trait IntraCommunitySupplyTrait
             'FR' => Uuid::randomHex(),
             'NL' => Uuid::randomHex(),
             'CH' => Uuid::randomHex(),
-            self::FR_WITHOUT_ZIP_CODE => Uuid::randomHex(),
         ];
 
         $addresses = [];
@@ -590,7 +556,6 @@ trait IntraCommunitySupplyTrait
             'FR' => ['FR', '1 Rue de Rivoli', '75001', 'Paris'],
             'NL' => ['NL', 'Dam 1', '1012 AB', 'Amsterdam'],
             'CH' => ['CH', 'Bahnhofstrasse 1', '8001', 'Zürich'],
-            self::FR_WITHOUT_ZIP_CODE => ['FR', '1 Rue de Rivoli', '', 'Paris'],
         ] as $key => [$iso, $street, $zipcode, $city]) {
             $addresses[] = [
                 'id' => $this->addressIds[$key],

@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Document;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Extension\ResolveDispatchCountryExtension;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -47,133 +46,59 @@ class ReverseChargeNoteTest extends TestCase
         $this->setUpIntraCommunitySupply();
     }
 
-    public function testTheInvoiceStatesReverseChargeAndTheVatIdInsteadOfTheIntraCommunityNote(): void
+    public function testReverseChargeIsStatedOnEveryDocument(): void
     {
-        $invoice = $this->renderInvoice($this->placeReverseChargeOrder());
+        $orderId = $this->placeReverseChargeOrder();
 
+        $invoice = $this->renderInvoice($orderId);
         static::assertSame(1, substr_count($invoice, self::REVERSE_CHARGE));
         static::assertStringContainsString(self::VAT_ID_LINE, $invoice);
         static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
-    }
 
-    public function testTheInvoiceOfAGermanOrderStatesReverseChargeInGerman(): void
-    {
-        $invoice = $this->renderInvoice($this->placeReverseChargeOrder($this->getDeDeLanguageId()));
+        $invoiceWithoutLabel = $this->render(InvoiceRenderer::TYPE, $orderId, config: self::LABEL_OFF, fileType: HtmlRenderer::FILE_EXTENSION);
+        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoiceWithoutLabel);
+        static::assertStringNotContainsString(self::FOREIGN_VAT_ID, $invoiceWithoutLabel);
 
-        static::assertStringContainsString('Steuerschuldnerschaft des Leistungsempfängers', $invoice);
-        static::assertStringContainsString('USt-IdNr.: ' . self::FOREIGN_VAT_ID, $invoice);
-        static::assertStringNotContainsString('Innergemeinschaftliche Lieferung (EU)', $invoice);
-    }
-
-    public function testTheCancellationInvoiceStatesReverseCharge(): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
-
-        $cancellationInvoice = $this->render(StornoRenderer::TYPE, $orderId, $this->createInvoice($orderId), self::LABEL_ON, HtmlRenderer::FILE_EXTENSION);
-
-        static::assertStringContainsString(self::REVERSE_CHARGE, $cancellationInvoice);
-        static::assertStringContainsString(self::VAT_ID_LINE, $cancellationInvoice);
-    }
-
-    public function testTheCreditNoteStatesReverseCharge(): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
         $invoiceId = $this->createInvoice($orderId);
+        $this->assertReverseChargeNote($this->render(StornoRenderer::TYPE, $orderId, $invoiceId, self::LABEL_ON, HtmlRenderer::FILE_EXTENSION));
+
         $this->addCreditItemToOrder($orderId);
-
-        $creditNote = $this->render(CreditNoteRenderer::TYPE, $orderId, $invoiceId, self::LABEL_ON, HtmlRenderer::FILE_EXTENSION);
-
-        static::assertStringContainsString(self::REVERSE_CHARGE, $creditNote);
-        static::assertStringContainsString(self::VAT_ID_LINE, $creditNote);
-    }
-
-    public function testWithoutTheLabelSettingTheInvoiceStatesNeitherReverseChargeNorTheVatId(): void
-    {
-        $invoice = $this->render(InvoiceRenderer::TYPE, $this->placeReverseChargeOrder(), config: self::LABEL_OFF, fileType: HtmlRenderer::FILE_EXTENSION);
-
-        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
-        static::assertStringNotContainsString(self::FOREIGN_VAT_ID, $invoice);
-    }
-
-    /**
-     * @param array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>, accountType?: string} $order
-     */
-    #[DataProvider('ordersWithoutNote')]
-    public function testAnOrderThatIsNoReverseChargeGetsNoNote(array $order): void
-    {
-        $invoice = $this->renderInvoice($this->placeOrderWithoutReverseCharge($order));
-
-        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
-        static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
-    }
-
-    /**
-     * @return iterable<string, array{array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>}}>
-     */
-    public static function ordersWithoutNote(): iterable
-    {
-        yield 'order B, taxed with the rate of the billing country' => [['shippingCountry' => 'CH', 'vatIds' => []]];
-        yield 'order C, taxed with the rate of the seller country' => [['shippingCountry' => 'CH', 'vatIds' => [self::SELLER_VAT_ID]]];
-        yield 'order D, billed to a third country, tax-free' => [['billingCountry' => 'CH', 'shippingCountry' => 'DE', 'vatIds' => [self::FOREIGN_VAT_ID]]];
-    }
-
-    public function testATaxFreePrivateCustomerGetsNoNote(): void
-    {
-        $this->exemptFrenchPrivateCustomers();
-
-        $orderId = $this->placeOrder(vatIds: [], accountType: CustomerEntity::ACCOUNT_TYPE_PRIVATE, products: ['ebook'], withPromotion: false);
-
-        static::assertSame(CartPrice::TAX_STATE_FREE, $this->getOrderTaxStatus($orderId));
-        $invoice = $this->renderInvoice($orderId);
-        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
-        static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
-    }
-
-    public function testAnOrderWithAPhysicalProductKeepsTheIntraCommunityNote(): void
-    {
-        $invoice = $this->renderInvoice($this->placeMixedOrder());
-
-        static::assertStringContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
-        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
-    }
-
-    public function testADigitalOrderWithADeliveryStatesReverseCharge(): void
-    {
-        $invoice = $this->renderInvoice($this->placeReverseChargeOrderWithDelivery());
-
-        static::assertStringContainsString(self::REVERSE_CHARGE, $invoice);
-        static::assertStringContainsString(self::VAT_ID_LINE, $invoice);
-        static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
-    }
-
-    public function testTheInvoiceReadsTheBillingAddressAndTheVatIdSavedOnTheOrder(): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
+        // The renders above memoized this order's decision, which would hide a credit note that decides on its narrowed order
+        $this->resetIntraCommunityDecision();
+        $this->assertReverseChargeNote($this->render(CreditNoteRenderer::TYPE, $orderId, $invoiceId, self::LABEL_ON, HtmlRenderer::FILE_EXTENSION));
 
         static::getContainer()->get('customer.repository')->update([[
             'id' => $this->customerId,
             'vatIds' => [self::SELLER_VAT_ID],
             'defaultBillingAddressId' => $this->addressIds['DE'],
         ]], $this->context);
-
-        $invoice = $this->renderInvoice($orderId);
-        static::assertStringContainsString(self::REVERSE_CHARGE, $invoice);
-        static::assertStringContainsString(self::VAT_ID_LINE, $invoice);
+        $this->assertReverseChargeNote($this->renderInvoice($orderId));
     }
 
-    public function testOnlyAnOrderWithAPhysicalProductIsAnIntraCommunityDelivery(): void
+    public function testTheNoteFollowsTheProductsTheLanguageAndTheDispatchCountry(): void
     {
+        $digitalOrderWithDeliveryId = $this->placeReverseChargeOrderWithDelivery();
+        $invoice = $this->renderInvoice($digitalOrderWithDeliveryId);
+        $this->assertReverseChargeNote($invoice);
+        static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
+
+        $mixedOrderId = $this->placeMixedOrder();
+        $invoice = $this->renderInvoice($mixedOrderId);
+        static::assertStringContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
+        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
+
+        $germanOrderId = $this->placeReverseChargeOrder($this->getDeDeLanguageId());
+        $invoice = $this->renderInvoice($germanOrderId);
+        static::assertStringContainsString('Steuerschuldnerschaft des Leistungsempfängers', $invoice);
+        static::assertStringContainsString('USt-IdNr.: ' . self::FOREIGN_VAT_ID, $invoice);
+        static::assertStringNotContainsString('Innergemeinschaftliche Lieferung (EU)', $invoice);
+
         $resolver = static::getContainer()->get(IntraCommunityTaxResolver::class);
+        static::assertFalse($resolver->isIntraCommunityDelivery($this->loadOrder($germanOrderId)));
+        static::assertFalse($resolver->isIntraCommunityDelivery($this->loadOrder($digitalOrderWithDeliveryId)));
+        static::assertTrue($resolver->isIntraCommunityDelivery($this->loadOrder($mixedOrderId)));
 
-        static::assertFalse($resolver->isIntraCommunityDelivery($this->loadOrder($this->placeReverseChargeOrder())));
-        static::assertFalse($resolver->isIntraCommunityDelivery($this->loadOrder($this->placeReverseChargeOrderWithDelivery())));
-        static::assertTrue($resolver->isIntraCommunityDelivery($this->loadOrder($this->placeMixedOrder())));
-    }
-
-    public function testADispatchCountryInTheBuyersMemberStateKeepsTheNoteOff(): void
-    {
-        $orderId = $this->placeReverseChargeOrder();
-
+        // Hooks stay registered for the rest of the test, so this one comes last
         $franceId = $this->getCountryId('FR');
         EventHookDispatcher::fromContainer(static::getContainer())->on(
             ResolveDispatchCountryExtension::onPre(),
@@ -182,8 +107,26 @@ class ReverseChargeNoteTest extends TestCase
                 $extension->stopPropagation();
             }
         );
+        static::assertStringNotContainsString('Steuerschuldnerschaft des Leistungsempfängers', $this->renderInvoice($germanOrderId));
+    }
 
-        static::assertStringNotContainsString(self::REVERSE_CHARGE, $this->renderInvoice($orderId));
+    public function testAnOrderThatIsNoReverseChargeGetsNoNote(): void
+    {
+        foreach ([
+            'order B, taxed with the rate of the billing country' => ['shippingCountry' => 'CH', 'vatIds' => []],
+            'order C, taxed with the rate of the seller country' => ['shippingCountry' => 'CH', 'vatIds' => [self::SELLER_VAT_ID]],
+            'order D, billed to a third country, tax-free' => ['billingCountry' => 'CH', 'shippingCountry' => 'DE', 'vatIds' => [self::FOREIGN_VAT_ID]],
+        ] as $name => $order) {
+            $invoice = $this->renderInvoice($this->placeOrderWithoutReverseCharge($order));
+            static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice, $name);
+            static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice, $name);
+        }
+
+        $privateOrderId = $this->placeOrderWithoutReverseCharge(['vatIds' => [], 'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE]);
+        static::assertSame(CartPrice::TAX_STATE_FREE, $this->getOrderTaxStatus($privateOrderId));
+        $invoice = $this->renderInvoice($privateOrderId);
+        static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
+        static::assertStringNotContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
     }
 
     public function testTheNewPipelineStatesReverseChargeOnEveryDocument(): void
@@ -192,29 +135,24 @@ class ReverseChargeNoteTest extends TestCase
             $this->changeDocumentConfig($documentType, self::LABEL_ON);
         }
         $orderId = $this->placeReverseChargeOrder();
-        $invoiceId = $this->generateDocument(DocumentType::INVOICE, $orderId, null, DocumentFormat::HTML);
+        $invoiceId = $this->generateDocument(DocumentType::INVOICE, $orderId, null, [DocumentFormat::HTML]);
 
-        $documents = [
-            'invoice' => $this->getFileContent($invoiceId, DocumentFormat::HTML),
-            'cancellation invoice' => $this->generate(DocumentType::CANCELLATION_INVOICE, $orderId, $invoiceId, DocumentFormat::HTML),
-        ];
+        $this->assertReverseChargeNote($this->getFileContent($invoiceId, DocumentFormat::HTML));
+        $this->assertReverseChargeNote($this->generate(DocumentType::CANCELLATION_INVOICE, $orderId, $invoiceId, DocumentFormat::HTML));
         $this->addCreditItemToOrder($orderId);
-        $documents['credit note'] = $this->generate(DocumentType::CREDIT_NOTE, $orderId, $invoiceId, DocumentFormat::HTML);
+        // The documents above memoized this order's decision, which would hide a credit note that decides on its narrowed order
+        $this->resetIntraCommunityDecision();
+        $this->assertReverseChargeNote($this->generate(DocumentType::CREDIT_NOTE, $orderId, $invoiceId, DocumentFormat::HTML));
 
-        foreach ($documents as $name => $document) {
-            static::assertStringContainsString(self::REVERSE_CHARGE, $document, $name);
-            static::assertStringContainsString(self::VAT_ID_LINE, $document, $name);
-        }
-    }
-
-    public function testTheNewPipelineKeepsTheIntraCommunityNoteOfAnOrderWithAPhysicalProduct(): void
-    {
-        $this->changeDocumentConfig('invoice', self::LABEL_ON);
-
-        $invoice = $this->generate(DocumentType::INVOICE, $this->placeMixedOrder(), format: DocumentFormat::HTML);
-
+        $invoice = $this->generate(DocumentType::INVOICE, $this->placeMixedOrder(), format: DocumentFormat::HTML, documentNumber: '1001');
         static::assertStringContainsString(self::INTRA_COMMUNITY_NOTE, $invoice);
         static::assertStringNotContainsString(self::REVERSE_CHARGE, $invoice);
+    }
+
+    private function assertReverseChargeNote(string $document): void
+    {
+        static::assertStringContainsString(self::REVERSE_CHARGE, $document);
+        static::assertStringContainsString(self::VAT_ID_LINE, $document);
     }
 
     private function renderInvoice(string $orderId): string

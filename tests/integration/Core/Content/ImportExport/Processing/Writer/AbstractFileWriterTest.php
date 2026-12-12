@@ -31,8 +31,8 @@ class AbstractFileWriterTest extends TestCase
         $writer->flush($config, 'export.csv.offset_0');
 
         $tempFiles = array_values(array_filter(
-            array_map(static fn (string $file) => $tempDir . '/' . $file, array_diff(scandir($tempDir) ?: [], $filesBefore)),
-            static fn (string $path) => is_file($path) && file_get_contents($path) === $expected,
+            array_map(static fn (string $file): string => $tempDir . '/' . $file, array_diff(scandir($tempDir) ?: [], $filesBefore)),
+            static fn (string $path): bool => is_file($path) && file_get_contents($path) === $expected,
         ));
         static::assertCount(1, $tempFiles);
 

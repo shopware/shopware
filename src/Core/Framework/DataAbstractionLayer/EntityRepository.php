@@ -226,7 +226,7 @@ class EntityRepository
             return;
         }
 
-        $context->scope(Context::SYSTEM_SCOPE, fn () => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
     }
 
     /**

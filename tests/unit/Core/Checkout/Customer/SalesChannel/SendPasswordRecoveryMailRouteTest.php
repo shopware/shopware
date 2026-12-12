@@ -5,17 +5,15 @@ namespace Shopware\Tests\Unit\Core\Checkout\Customer\SalesChannel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
-use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Extension\SendPasswordRecoveryMailRouteExtension;
 use Shopware\Core\Checkout\Customer\SalesChannel\SendPasswordRecoveryMailRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Framework\Api\Context\AdminSalesChannelApiSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
@@ -24,7 +22,6 @@ use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
-use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
@@ -41,37 +38,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[CoversClass(SendPasswordRecoveryMailRoute::class)]
 class SendPasswordRecoveryMailRouteTest extends TestCase
 {
-    /**
-     * @var EntityRepository<CustomerCollection>&Stub
-     */
-    protected EntityRepository&Stub $customerRepository;
-
-    /**
-     * @var EntityRepository<CustomerRecoveryCollection>&Stub
-     */
-    protected EntityRepository&Stub $customerRecoveryRepository;
-
-    protected EventDispatcherInterface&Stub $eventDispatcher;
-
-    protected DataValidator&Stub $validator;
-
-    protected SystemConfigService&Stub $systemConfigService;
-
-    protected RequestStack&Stub $requestStack;
-
-    protected RateLimiter&Stub $rateLimiter;
-
-    protected SalesChannelContext $context;
+    private SalesChannelContext $context;
 
     protected function setUp(): void
     {
-        $this->customerRepository = static::createStub(EntityRepository::class);
-        $this->customerRecoveryRepository = static::createStub(EntityRepository::class);
-        $this->eventDispatcher = static::createStub(EventDispatcherInterface::class);
-        $this->validator = static::createStub(DataValidator::class);
-        $this->systemConfigService = static::createStub(SystemConfigService::class);
-        $this->requestStack = static::createStub(RequestStack::class);
-        $this->rateLimiter = static::createStub(RateLimiter::class);
         $this->context = Generator::generateSalesChannelContext();
     }
 
@@ -85,14 +55,13 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         $field = 'email';
         $dispatcher = FieldEqualityValidationCases::createValidationDispatcher('framework.validation.customer.email.recover', $field, $constraints);
         $route = new SendPasswordRecoveryMailRoute(
-            $this->customerRepository,
-            $this->customerRecoveryRepository,
+            StaticEntityRepository::of(CustomerCollection::class, [[]]),
             $dispatcher,
-            $this->validator,
-            $this->systemConfigService,
-            $this->requestStack,
-            $this->rateLimiter,
+            static::createStub(DataValidator::class),
+            static::createStub(RequestStack::class),
+            static::createStub(RateLimiter::class),
             new ExtensionDispatcher(new EventDispatcher()),
+            static::createStub(CustomerRecoveryService::class),
         );
 
         $data = [
@@ -116,76 +85,46 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         static::assertSame(200, $response->getStatusCode());
     }
 
-    public function testSendRecoveryMail(): void
+    public function testStartsTheRecoveryForTheCustomerFoundByEmail(): void
     {
-        $customer = new CustomerEntity();
-        $customer->setId('foo');
+        $customerRepository = StaticEntityRepository::of(CustomerCollection::class, [['customer-id']]);
 
-        $customerRecovery = new CustomerRecoveryEntity();
-        $customerRecovery->setId('customer-recovery-id');
-        $customerRecovery->setUniqueIdentifier('customer-recovery-id');
-        $customerRecovery->setCustomerId($customer->getId());
-        $customerRecovery->setHash('super-secret-hash');
-        $customerRecovery->setCustomer($customer);
-
-        $customerRepository = StaticEntityRepository::of(CustomerCollection::class, [[$customer->getId()]]);
-        $customerRecoveryRepository = StaticEntityRepository::of(CustomerRecoveryCollection::class, [
-            [$customerRecovery->getId()],
-            new CustomerRecoveryCollection([$customerRecovery]),
-        ]);
-
-        $MailRoute = new SendPasswordRecoveryMailRoute(
-            $customerRepository,
-            $customerRecoveryRepository,
-            $this->eventDispatcher,
-            $this->validator,
-            $this->systemConfigService,
-            $this->requestStack,
-            $this->rateLimiter,
-            new ExtensionDispatcher(new EventDispatcher()),
-        );
-
-        $this->context->getSalesChannel()->setTranslated(['name' => 'FooBar']);
-
-        $this->eventDispatcher
-            ->method('dispatch')
-            ->willReturnArgument(0);
+        $recoveryService = $this->createMock(CustomerRecoveryService::class);
+        $recoveryService->expects($this->once())
+            ->method('generateRecovery')
+            ->with('customer-id', $this->context, 'https://test.example.dev');
 
         $data = new RequestDataBag();
-        $data->set('email', " \u{00A0}Test@Test.DEV\u{3000}  ");
+        $data->set('email', 'test@test.dev');
         $data->set('storefrontUrl', 'https://test.example.dev');
 
-        $MailRoute->sendRecoveryMail($data, $this->context);
+        $response = $this->createRoute($customerRepository, $recoveryService)->sendRecoveryMail($data, $this->context);
 
-        static::assertSame([[['id' => $customerRecovery->getId()]]], $customerRecoveryRepository->deletes);
-        static::assertCount(1, $customerRecoveryRepository->creates);
-        static::assertCount(1, $customerRecoveryRepository->creates[0]);
-
-        $recoveryData = $customerRecoveryRepository->creates[0][0];
-        static::assertSame('foo', $recoveryData['customerId']);
-        static::assertSame(32, \strlen($recoveryData['hash']));
+        static::assertTrue($response->getObject()->getVars()['success']);
+        static::assertEquals([
+            new EqualsFilter('customer.active', 1),
+            new EqualsFilter('customer.email', 'test@test.dev'),
+            new EqualsFilter('customer.guest', 0),
+            new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new EqualsFilter('customer.boundSalesChannelId', null),
+                new EqualsFilter('customer.boundSalesChannelId', $this->context->getSalesChannelId()),
+            ]),
+        ], $customerRepository->searchedCriteria[0]->getFilters());
     }
 
-    public function testNoCustomerFound(): void
+    public function testSucceedsSilentlyWhenNoCustomerMatchesTheEmail(): void
     {
-        $mailRoute = new SendPasswordRecoveryMailRoute(
-            $this->customerRepository,
-            $this->customerRecoveryRepository,
-            $this->eventDispatcher,
-            $this->validator,
-            $this->systemConfigService,
-            $this->requestStack,
-            $this->rateLimiter,
-            new ExtensionDispatcher(new EventDispatcher()),
-        );
+        $customerRepository = StaticEntityRepository::of(CustomerCollection::class, [[]]);
+
+        $recoveryService = $this->createMock(CustomerRecoveryService::class);
+        $recoveryService->expects($this->never())->method('generateRecovery');
 
         $data = new RequestDataBag();
         $data->set('email', 'foo@foo');
 
-        $response = $mailRoute->sendRecoveryMail($data, $this->context)->getObject()->getVars();
+        $response = $this->createRoute($customerRepository, $recoveryService)->sendRecoveryMail($data, $this->context);
 
-        static::assertArrayHasKey('success', $response);
-        static::assertTrue($response['success']);
+        static::assertTrue($response->getObject()->getVars()['success']);
     }
 
     #[DataProvider('clientIpProvider')]
@@ -207,15 +146,11 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
                 $calls[] = [$route, $key];
             });
 
-        $route = new SendPasswordRecoveryMailRoute(
+        $route = $this->createRoute(
             StaticEntityRepository::of(CustomerCollection::class, [[]]),
-            $this->customerRecoveryRepository,
-            $this->eventDispatcher,
-            $this->validator,
-            $this->systemConfigService,
-            $requestStack,
+            static::createStub(CustomerRecoveryService::class),
             $rateLimiter,
-            new ExtensionDispatcher(new EventDispatcher()),
+            $requestStack,
         );
 
         $route->sendRecoveryMail(new RequestDataBag(['email' => " \u{00A0}Test@Test.DEV\u{3000}  "]), $this->context, false);
@@ -253,15 +188,11 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
                 $calls[] = [$route, $key];
             });
 
-        $route = new SendPasswordRecoveryMailRoute(
+        $route = $this->createRoute(
             StaticEntityRepository::of(CustomerCollection::class, [[]]),
-            $this->customerRecoveryRepository,
-            $this->eventDispatcher,
-            $this->validator,
-            $this->systemConfigService,
-            $requestStack,
+            static::createStub(CustomerRecoveryService::class),
             $rateLimiter,
-            new ExtensionDispatcher(new EventDispatcher()),
+            $requestStack,
         );
 
         $adminContext = Generator::generateSalesChannelContext(
@@ -290,16 +221,35 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         });
 
         $route = new SendPasswordRecoveryMailRoute(
-            $this->customerRepository,
-            $this->customerRecoveryRepository,
-            $this->eventDispatcher,
-            $this->validator,
-            $this->systemConfigService,
-            $this->requestStack,
-            $this->rateLimiter,
+            StaticEntityRepository::of(CustomerCollection::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(DataValidator::class),
+            static::createStub(RequestStack::class),
+            static::createStub(RateLimiter::class),
             new ExtensionDispatcher($dispatcher),
+            static::createStub(CustomerRecoveryService::class),
         );
 
         static::assertSame($response, $route->sendRecoveryMail($data, $this->context, true));
+    }
+
+    /**
+     * @param StaticEntityRepository<CustomerCollection> $customerRepository
+     */
+    private function createRoute(
+        StaticEntityRepository $customerRepository,
+        CustomerRecoveryService $recoveryService,
+        ?RateLimiter $rateLimiter = null,
+        ?RequestStack $requestStack = null,
+    ): SendPasswordRecoveryMailRoute {
+        return new SendPasswordRecoveryMailRoute(
+            $customerRepository,
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(DataValidator::class),
+            $requestStack ?? static::createStub(RequestStack::class),
+            $rateLimiter ?? static::createStub(RateLimiter::class),
+            new ExtensionDispatcher(new EventDispatcher()),
+            $recoveryService,
+        );
     }
 }

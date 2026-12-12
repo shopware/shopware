@@ -90,7 +90,7 @@ class EntityUpsertTool extends McpToolResponse
         $repository = $this->registry->getRepository($entity);
 
         if ($dryRun) {
-            return $this->executeWithDryRunResult($this->connection, $context, fn () => $this->write($repository, $data, $context, $mode, true));
+            return $this->executeWithDryRunResult($this->connection, $context, fn (): McpToolResult => $this->write($repository, $data, $context, $mode, true));
         }
 
         if ($mode === self::MODE_UPSERT) {

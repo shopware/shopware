@@ -46,7 +46,7 @@ class DocumentTemplateRendererTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentTemplateRendererParameterEvent::class))
-            ->willReturnCallback(static function (DocumentTemplateRendererParameterEvent $event) {
+            ->willReturnCallback(static function (DocumentTemplateRendererParameterEvent $event): DocumentTemplateRendererParameterEvent {
                 static::assertFalse(self::$rendererParameterEventCalled);
                 self::$rendererParameterEventCalled = true;
 

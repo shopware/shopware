@@ -13,8 +13,8 @@ class MethodCalls extends TestCase
 
     public function testRealClosureViaInstanceCallIsReported(): void
     {
-        $a = static fn () => 1;
-        $b = static fn () => 1;
+        $a = static fn (): int => 1;
+        $b = static fn (): int => 1;
 
         // Instance-style call on a TestCase receiver (not normalized to static:: by cs-fixer
         // because the receiver is a property, not $this directly).
@@ -25,7 +25,7 @@ class MethodCalls extends TestCase
     {
         // The rule only fires when the receiver is a TestCase instance; an unrelated
         // object that happens to expose an assertEquals() method must be left alone.
-        $a = static fn () => 1;
+        $a = static fn (): int => 1;
 
         (new NotATestCase())->assertEquals($a, $a);
     }

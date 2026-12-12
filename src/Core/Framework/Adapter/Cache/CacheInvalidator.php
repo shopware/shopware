@@ -130,7 +130,7 @@ class CacheInvalidator
 
         if ($this->tagInvalidationLogEnabled) {
             $callerFrame = $this->backtraceCollector->getFirstFrame(
-                static fn (array $frame) => !isset($frame['class'], $frame['function'])
+                static fn (array $frame): bool => !isset($frame['class'], $frame['function'])
                     || $frame['class'] === self::class
             );
 

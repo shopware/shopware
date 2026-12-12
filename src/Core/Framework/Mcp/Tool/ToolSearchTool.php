@@ -31,7 +31,8 @@ class ToolSearchTool extends AbstractToolSearchTool
     /**
      * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $toolPrivileges tool name => privilege info
      * @param array<string, string> $entityParamsWithoutPrivilege tool name => entity parameter, for the tools whose
-     *                                                            #[McpToolRequiresNoPrivilege] names one. They match the
+     *                                                            #[McpToolRequiresNoPrivilege] names one, or whose entity
+     *                                                            privileges all apply only `whenArgument`. They match the
      *                                                            entity of a query for every caller.
      */
     public function __construct(

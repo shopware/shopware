@@ -31,6 +31,7 @@ The `description` argument on `#[McpTool]` is what the agent reads to pick a too
   A word that only a later sentence names, such as "count" in "for counts, use shopware-entity-aggregate instead", ranks the tool low.
   A tool with `#[McpToolRequires(entityParam: ...)]` matches an entity the query names, such as "products", when the caller holds one of its `operations` on that entity, and the result names the entity to pass.
   A tool with `#[McpToolRequiresNoPrivilege(entityParam: ...)]`, such as `shopware-entity-schema`, matches the entity for every caller.
+  So does a tool whose entity privileges all carry `whenArgument`: without that argument it needs no privilege, so the privilege does not gate the match.
   The entity does not add to its score, so its description must still name the operation, such as "count" or "delete".
   A field of that entity, such as "price" in "average price of a product", matches the same way, when no other part of the tool matches the word.
   A few everyday verbs also match as the verb the tools use: "find" and "show" as "search", "get" and "fetch" as "read", "add" and "new" as "create", "rename" and "deactivate" as "update", and "remove" as "delete".

@@ -24,7 +24,8 @@ final readonly class ToolSearchEntities
      * @param \Closure(string): list<string> $fields the field names of an existing entity, such as `price` or `productNumber`
      * @param list<string> $toolsWithoutPrivilege the tools that take any entity as a parameter but need no privilege on it,
      *                                            such as `shopware-entity-schema`, which reads only the entity definition.
-     *                                            They declare it with #[McpToolRequiresNoPrivilege(entityParam: ...)]
+     *                                            They declare it with #[McpToolRequiresNoPrivilege(entityParam: ...)], or declare
+     *                                            their entity privilege with `whenArgument` only
      */
     public function __construct(
         private \Closure $exists,

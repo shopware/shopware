@@ -1,0 +1,14 @@
+{
+    "components": {
+        "schemas": {
+            "Simple": {
+                "description": "Bundle description",
+                "properties": {
+                    "stringField": {
+                        "description": "Bundle field description"
+                    }
+                }
+            }
+        }
+    }
+}

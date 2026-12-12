@@ -278,6 +278,59 @@ class McpAllowlistProviderTest extends TestCase
         static::assertSame(['tool-b'], $result->tools);
     }
 
+    /**
+     * @param list<string>|null $integration
+     * @param list<string>|null $user
+     * @param list<string>|null $expected
+     */
+    #[DataProvider('resourceIntersections')]
+    public function testCopilotIntersectsTheResourceAllowlistsByTemplate(?array $integration, ?array $user, ?array $expected): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')
+            ->willReturn((string) json_encode(['tools' => null, 'resources' => $integration, 'prompts' => null]));
+        $connection->method('fetchAssociative')
+            ->willReturn([
+                'mcp_allowlist' => (string) json_encode(['tools' => null, 'resources' => $user, 'prompts' => null]),
+                'admin' => false,
+            ]);
+
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID, 'SWIAtestintegrationkey00');
+        $request->headers->set(PlatformRequest::HEADER_APP_USER_ID, Uuid::randomHex());
+
+        $stack = new RequestStack();
+        $stack->push($request);
+
+        $result = (new McpAllowlistProvider($connection, $stack))->forCurrentRequest();
+
+        static::assertSame($expected, $result->resources);
+    }
+
+    /**
+     * @return iterable<string, array{list<string>|null, list<string>|null, list<string>|null}>
+     */
+    public static function resourceIntersections(): iterable
+    {
+        $template = 'shopware://openapi/admin/entity/{entity}';
+        $product = 'shopware://openapi/admin/entity/product';
+        $category = 'shopware://openapi/admin/entity/category';
+
+        yield 'template of the integration covers a concrete URI of the user' => [[$template], [$product], [$product]];
+        yield 'template of the user covers a concrete URI of the integration' => [[$product], [$template], [$product]];
+        yield 'the same template on both sides stays the template' => [[$template], [$template], [$template]];
+        yield 'a template with another placeholder name is kept from both sides' => [[$template], ['shopware://openapi/admin/entity/{name}'], [$template, 'shopware://openapi/admin/entity/{name}']];
+        yield 'only the concrete URIs the template covers remain' => [[$template, 'shopware://currencies'], [$product, 'shopware://shops'], [$product]];
+        yield 'a template covers several concrete URIs' => [[$template], [$product, $category, 'shopware://currencies'], [$product, $category]];
+        yield 'the same concrete URI on both sides is listed once' => [[$product], [$product], [$product]];
+        yield 'different concrete URIs leave nothing' => [[$product], [$category], []];
+        yield 'a template does not cover a URI of another template' => [[$template], ['shopware://openapi/store/entity/product'], []];
+        yield 'a template does not cover a deeper path' => [[$template], [$product . '/extra'], []];
+        yield 'a missing list of the integration allows nothing' => [null, [$template, $product], []];
+        yield 'a missing list of the user allows nothing' => [[$product], null, []];
+        yield 'an empty list leaves nothing' => [[], [$template], []];
+    }
+
     public function testAppUserIdHeaderUuidIsPassedToUserLookup(): void
     {
         // The UUID from sw-app-user-id must be converted to bytes and passed to the user table

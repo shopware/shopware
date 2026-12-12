@@ -1,0 +1,14 @@
+{
+    "components": {
+        "schemas": {
+            "Simple": {
+                "description": "Hand-written description",
+                "properties": {
+                    "stringField": {
+                        "description": "Overlay field description"
+                    }
+                }
+            }
+        }
+    }
+}

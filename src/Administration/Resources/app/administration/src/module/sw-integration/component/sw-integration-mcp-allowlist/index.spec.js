@@ -292,6 +292,99 @@ describe('sw-integration-mcp-allowlist', () => {
         expect(wrapper.vm.staleResourceUris).not.toContain('shopware://entities');
     });
 
+    it('shows no stale warning for a concrete uri of an advertised resource template', async () => {
+        mcpToolService.getCapabilities.mockResolvedValueOnce({
+            ...defaultCapabilities,
+            resources: [
+                { uri: 'shopware://openapi/admin/entity/{entity}', name: 'Entity schema', mimeType: 'application/json' },
+            ],
+        });
+
+        const wrapper = await createWrapper({
+            allowlist: {
+                tools: ['shopware-entity-search'],
+                resources: ['shopware://openapi/admin/entity/{entity}', 'shopware://openapi/admin/entity/product'],
+                prompts: ['shopware-context'],
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__stale-banner').exists()).toBe(false);
+    });
+
+    it('shows the stale warning for a uri that matches no advertised resource or template', async () => {
+        mcpToolService.getCapabilities.mockResolvedValueOnce({
+            ...defaultCapabilities,
+            resources: [
+                { uri: 'shopware://openapi/admin/entity/{entity}', name: 'Entity schema', mimeType: 'application/json' },
+            ],
+        });
+
+        const wrapper = await createWrapper({
+            allowlist: {
+                tools: ['shopware-entity-search'],
+                resources: ['shopware://openapi/admin/entity/{entity}', 'shopware://openapi/store/entity/product'],
+                prompts: ['shopware-context'],
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__stale-banner').exists()).toBe(true);
+    });
+
+    describe('concrete uri of an advertised resource template', () => {
+        const entityTemplate = 'shopware://openapi/admin/entity/{entity}';
+
+        async function createResourceWrapper(resources) {
+            mcpToolService.getCapabilities.mockResolvedValueOnce({
+                ...defaultCapabilities,
+                resources: [
+                    { uri: 'shopware://entities', name: 'Entities', mimeType: 'application/json' },
+                    { uri: entityTemplate, name: 'Entity schema', mimeType: 'application/json' },
+                ],
+            });
+
+            const wrapper = await createWrapper({
+                allowlist: { tools: [], resources, prompts: [] },
+            });
+            await flushPromises();
+
+            const resourceSection = wrapper.findAll('.sw-integration-mcp-allowlist__type-section').at(1);
+            await resourceSection.find('.sw-integration-mcp-allowlist__type-header').trigger('click');
+
+            return { wrapper, resourceSection };
+        }
+
+        function findResourceCheckbox(resourceSection, label) {
+            return resourceSection
+                .findAllComponents({ name: 'mt-checkbox' })
+                .find((checkbox) => checkbox.attributes('label') === label);
+        }
+
+        it('shows the template as selected and counts it', async () => {
+            const { resourceSection } = await createResourceWrapper(['shopware://openapi/admin/entity/product']);
+
+            expect(findResourceCheckbox(resourceSection, 'Entity schema').attributes('checked')).toBe('true');
+            expect(findResourceCheckbox(resourceSection, 'Entities').attributes('checked')).toBe('false');
+            expect(resourceSection.find('.sw-integration-mcp-allowlist__type-count').text()).toBe('1/2');
+        });
+
+        it('removes the template and its concrete uris when the template is deselected', async () => {
+            const { wrapper, resourceSection } = await createResourceWrapper([
+                'shopware://entities',
+                entityTemplate,
+                'shopware://openapi/admin/entity/product',
+                'shopware://openapi/admin/entity/order',
+            ]);
+
+            findResourceCheckbox(resourceSection, 'Entity schema').vm.$emit('update:checked', false);
+
+            expect(wrapper.emitted('update:allowlist')).toStrictEqual([
+                [{ tools: [], resources: ['shopware://entities'], prompts: [] }],
+            ]);
+        });
+    });
+
     it('staleEntries includes stale prompt names', async () => {
         const wrapper = await createWrapper({
             allowlist: {

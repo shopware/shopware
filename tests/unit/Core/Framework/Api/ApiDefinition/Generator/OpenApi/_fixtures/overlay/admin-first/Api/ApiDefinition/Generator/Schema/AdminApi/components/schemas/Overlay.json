@@ -1,0 +1,9 @@
+{
+    "components": {
+        "schemas": {
+            "Simple": {
+                "description": "first"
+            }
+        }
+    }
+}

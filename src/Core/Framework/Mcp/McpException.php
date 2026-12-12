@@ -72,6 +72,11 @@ class McpException extends HttpException
         return new ResourceNotFoundException(\sprintf('Tool result "%s" not found. It may have expired or been stored by another caller.', $id));
     }
 
+    public static function openApiEntityNotFound(string $entity): ResourceNotFoundException
+    {
+        return new ResourceNotFoundException(\sprintf('No OpenAPI schema for entity "%s". It does not exist, the API does not expose it, or the caller may not read it.', $entity));
+    }
+
     public static function appPromptResponseNotJson(string $promptName): PromptGetException
     {
         return new PromptGetException(\sprintf('App prompt "%s" returned a response that is not valid JSON.', $promptName));

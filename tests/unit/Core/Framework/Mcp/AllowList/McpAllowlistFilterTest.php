@@ -54,6 +54,13 @@ class McpAllowlistFilterTest extends TestCase
         yield 'resource in allowlist is not denied' => ['shopware://entities', ['shopware://entities', 'shopware://currencies'], false];
         yield 'resource not in allowlist is denied' => ['shopware://state-machines', ['shopware://entities'], true];
         yield 'empty allowlist denies everything' => ['shopware://entities', [], true];
+        yield 'template entry allows a concrete URI of the template' => ['shopware://openapi/admin/entity/category', ['shopware://openapi/admin/entity/{entity}'], false];
+        yield 'template entry does not allow a URI of another template' => ['shopware://openapi/store/entity/category', ['shopware://openapi/admin/entity/{entity}'], true];
+        yield 'template placeholder does not cross a slash' => ['shopware://openapi/admin/entity/category/extra', ['shopware://openapi/admin/entity/{entity}'], true];
+        yield 'template placeholder needs a non-empty segment' => ['shopware://openapi/admin/entity/', ['shopware://openapi/admin/entity/{entity}'], true];
+        yield 'concrete entry still works next to a template' => ['shopware://currencies', ['shopware://openapi/admin/entity/{entity}', 'shopware://currencies'], false];
+        yield 'concrete entry for one entity allows only that entity' => ['shopware://openapi/admin/entity/product', ['shopware://openapi/admin/entity/category'], true];
+        yield 'prefix without a placeholder is no template' => ['shopware://openapi/admin/entity/category', ['shopware://openapi/admin/entity/'], true];
         yield 'tool-result URI is never denied even with empty allowlist' => ['shopware://tool-result/abc123', [], false];
         yield 'tool-result URI is never denied when not in allowlist' => ['shopware://tool-result/xyz', ['shopware://entities'], false];
     }

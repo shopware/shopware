@@ -7,10 +7,14 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * @experimental stableVersion:v6.8.0
  *
- * Declares the ACL privileges a tool requires to function.
- * Apply repeatedly to list multiple requirements.
+ * Declares the ACL privileges a tool requires. The tool executor enforces the declaration before it calls
+ * `__invoke()`, so a tool does not check these privileges itself. A call that lacks one fails with the code
+ * `missing_privilege` and the list of missing privileges. The DAL still checks the ACL of every repository
+ * operation on top. The same declaration is shown to operators in `debug:mcp`, the capabilities API and the
+ * integration allowlist, which list every privilege a tool can need.
+ * Apply repeatedly to list multiple requirements; a call needs all of the privileges that apply to it.
  *
- * Two mutually exclusive forms are supported — use only one per attribute instance:
+ * Two mutually exclusive forms say which privilege it is, use only one per attribute instance:
  *
  * Static (known at compile time):
  *   #[McpToolRequires('system_config:read')]
@@ -19,10 +23,26 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
  *   — renders as "<entity>:read" in the UI and CLI
  *
- * IMPORTANT: This attribute is purely informational for operators configuring
- * ACL roles. It does NOT enforce privileges at runtime. Actual enforcement
- * happens via McpToolResponse::requirePrivilegeResult() calls inside __invoke()
- * and the DAL's own ACL checks on every repository operation.
+ * A privilege that is not needed by every call is conditional. Add one of these to the instance, see
+ * adr/2026-12-03-mcp-conditional-privileges.md:
+ *
+ * - `whenArgument` (with `whenArgumentEquals`): needed only when the call sets that argument, or sets it to that value.
+ *   #[McpToolRequires('product:update', whenArgument: 'productId')]
+ *   #[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update')]
+ * - `exceptDryRun`: not needed while the call is a dry run, which is the default of the `dryRun` argument.
+ *   #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+ * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
+ *   or a list of records as JSON, `create` is needed when a record has no `id` or an `id` that does not exist yet (a client-generated id),
+ *   `update` when its `id` exists. An entity without an `id` primary key, such as a translation, is matched by its
+ *   primary key fields instead. The executor looks the records up, and only for a caller that holds exactly one of
+ *   the two privileges.
+ *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+ *
+ * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
+ * conditions may be added, so a positional call can break.
+ *
+ * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
+ * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.
  *
  * @codeCoverageIgnore
  */
@@ -32,11 +52,19 @@ final class McpToolRequires
 {
     /**
      * @param list<string> $operations
+     * @param string|null $whenArgument the privilege is needed only when the call sets this argument, that is, it is neither missing, null, false, an empty string nor an empty array
+     * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
+     * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument is true or missing; any other value needs it
+     * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
      */
     public function __construct(
         public readonly ?string $privilege = null,
         public readonly ?string $entityParam = null,
         public readonly array $operations = [],
+        public readonly ?string $whenArgument = null,
+        public readonly ?string $whenArgumentEquals = null,
+        public readonly bool $exceptDryRun = false,
+        public readonly ?string $recordsArgument = null,
     ) {
     }
 }

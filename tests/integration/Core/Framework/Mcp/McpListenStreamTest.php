@@ -45,6 +45,7 @@ class McpListenStreamTest extends TestCase
     use AdminApiTestBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     /**
      * Shorter than the production lifetime, so the test does not hold a stream for 25 seconds.
@@ -108,7 +109,7 @@ class McpListenStreamTest extends TestCase
         static::assertTrue($admin['tools']['listChanged'] ?? null);
         static::assertTrue($admin['prompts']['listChanged'] ?? null);
 
-        $browser = $this->createSalesChannelBrowser(self::$listenKernel);
+        $browser = $this->createStoreApiMcpBrowser(self::$listenKernel);
         $browser->request('POST', '/store-api/_mcp', [], [], $this->buildStatelessServerParameters('server/discover'), (string) json_encode($this->buildRequestBody('server/discover')));
         $store = $this->extractCapabilities($browser->getInternalResponse()->getContent());
         static::assertArrayHasKey('tools', $store);

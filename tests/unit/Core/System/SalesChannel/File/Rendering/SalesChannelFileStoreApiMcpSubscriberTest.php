@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
@@ -14,6 +15,7 @@ use Shopware\Core\System\SalesChannel\File\Rendering\Extension\SalesChannelFileR
 use Shopware\Core\System\SalesChannel\File\Rendering\SalesChannelFileStoreApiMcpSubscriber;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -24,6 +26,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 class SalesChannelFileStoreApiMcpSubscriberTest extends TestCase
 {
     private const APP_URL = 'https://shopware.example.com/';
+
+    private const SALES_CHANNEL_ID = '018f5d4e6a2b7c3d8e9f0a1b2c3d4e5f';
 
     public function testStoreApiMcpUrlIsAddedForTheAiCatalog(): void
     {
@@ -36,7 +40,7 @@ class SalesChannelFileStoreApiMcpSubscriberTest extends TestCase
             ->with('store-api.mcp.endpoint', [], UrlGeneratorInterface::ABSOLUTE_PATH)
             ->willReturn('/store-api/_mcp');
 
-        $subscriber = new SalesChannelFileStoreApiMcpSubscriber($urlGenerator, self::APP_URL);
+        $subscriber = new SalesChannelFileStoreApiMcpSubscriber($urlGenerator, self::APP_URL, self::switchedOn());
         $extension = new SalesChannelFileRenderParametersExtension(
             $this->createSalesChannelFile('.well-known/ai-catalog.json'),
             $this->createSalesChannelContext($currentDomain->getId()),
@@ -74,7 +78,7 @@ class SalesChannelFileStoreApiMcpSubscriberTest extends TestCase
         );
         $extension->result = [];
 
-        (new SalesChannelFileStoreApiMcpSubscriber($this->createUrlGeneratorStub(), self::APP_URL))->addStoreApiMcpContext($extension);
+        (new SalesChannelFileStoreApiMcpSubscriber($this->createUrlGeneratorStub(), self::APP_URL, self::switchedOn()))->addStoreApiMcpContext($extension);
 
         static::assertSame([
             'salesChannelFileContext' => [
@@ -101,7 +105,7 @@ class SalesChannelFileStoreApiMcpSubscriberTest extends TestCase
         );
         $extension->result = [];
 
-        (new SalesChannelFileStoreApiMcpSubscriber($this->createUrlGeneratorStub(), self::APP_URL))->addStoreApiMcpContext($extension);
+        (new SalesChannelFileStoreApiMcpSubscriber($this->createUrlGeneratorStub(), self::APP_URL, self::switchedOn()))->addStoreApiMcpContext($extension);
 
         static::assertSame([
             'salesChannelFileContext' => [
@@ -124,12 +128,40 @@ class SalesChannelFileStoreApiMcpSubscriberTest extends TestCase
         );
         $extension->result = [];
 
-        (new SalesChannelFileStoreApiMcpSubscriber($urlGenerator, self::APP_URL))->addStoreApiMcpContext($extension);
+        (new SalesChannelFileStoreApiMcpSubscriber($urlGenerator, self::APP_URL, self::switchedOn()))->addStoreApiMcpContext($extension);
 
         static::assertSame([
             'salesChannelFileContext' => [
                 'appUrl' => 'https://shopware.example.com',
                 'storeApiMcpServerUrl' => 'https://shopware.example.com/store-api/_mcp',
+            ],
+        ], $extension->result);
+    }
+
+    public function testStoreApiMcpUrlIsNotAddedWhenTheEndpointIsSwitchedOffForTheSalesChannel(): void
+    {
+        $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
+        $urlGenerator
+            ->expects($this->never())
+            ->method('generate');
+
+        $extension = new SalesChannelFileRenderParametersExtension(
+            $this->createSalesChannelFile('.well-known/ai-catalog.json'),
+            $this->createSalesChannelContext(null),
+            $this->createSalesChannel(Defaults::SALES_CHANNEL_TYPE_API, new SalesChannelDomainCollection())
+        );
+        $extension->result = [];
+
+        $systemConfigService = new StaticSystemConfigService([
+            StoreApiMcpServerController::CONFIG_KEY_ENABLED => true,
+            self::SALES_CHANNEL_ID => [StoreApiMcpServerController::CONFIG_KEY_ENABLED => false],
+        ]);
+
+        (new SalesChannelFileStoreApiMcpSubscriber($urlGenerator, self::APP_URL, $systemConfigService))->addStoreApiMcpContext($extension);
+
+        static::assertSame([
+            'salesChannelFileContext' => [
+                'appUrl' => 'https://shopware.example.com',
             ],
         ], $extension->result);
     }
@@ -151,9 +183,14 @@ class SalesChannelFileStoreApiMcpSubscriberTest extends TestCase
         );
         $extension->result = [];
 
-        (new SalesChannelFileStoreApiMcpSubscriber($urlGenerator, self::APP_URL))->addStoreApiMcpContext($extension);
+        (new SalesChannelFileStoreApiMcpSubscriber($urlGenerator, self::APP_URL, self::switchedOn()))->addStoreApiMcpContext($extension);
 
         static::assertSame([], $extension->result);
+    }
+
+    private static function switchedOn(): StaticSystemConfigService
+    {
+        return new StaticSystemConfigService([self::SALES_CHANNEL_ID => [StoreApiMcpServerController::CONFIG_KEY_ENABLED => true]]);
     }
 
     private function createUrlGeneratorStub(): UrlGeneratorInterface
@@ -176,6 +213,7 @@ class SalesChannelFileStoreApiMcpSubscriberTest extends TestCase
     private function createSalesChannel(string $typeId, SalesChannelDomainCollection $domains): SalesChannelEntity
     {
         $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(self::SALES_CHANNEL_ID);
         $salesChannel->setTypeId($typeId);
         $salesChannel->setDomains($domains);
 

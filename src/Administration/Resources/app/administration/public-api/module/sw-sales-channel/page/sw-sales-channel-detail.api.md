@@ -40,6 +40,8 @@ data
     templateOptions: any
     templates: any
   salesChannel: any
+  storeApiMcpEnabled: any
+  storeApiMcpEnabledOnLoad: any  [private]
 
 computed
   allowSaving: any
@@ -49,6 +51,7 @@ computed
   deprecatedHasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0] [private]
   deprecatedIsAgenticCommerce: any  [deprecated tag:v6.8.0] [private]
   deprecatedShowAgenticCommerceDeprecationBanner: any  [deprecated tag:v6.8.0] [private]
+  hasStoreApiAccess: any  [private]
   hasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0]
   identifier: any
   isAgenticCommerce: any  [deprecated tag:v6.8.0]
@@ -86,7 +89,9 @@ methods
   loadEntityData(): any
   loadProductExportTemplates(): any
   loadSalesChannel(): any
+  loadStoreApiMcpEnabled(): Promise<any>  [private]
   onChangeLanguage(): any
+  onChangeStoreApiMcpEnabled(enabled: any): any  [private]
   onClickInstallAgenticCommercePlugin(): any  [deprecated tag:v6.8.0]
   onSave(): Promise<any>
   onTemplateModalClose(): any
@@ -97,6 +102,7 @@ methods
   saveFinish(): any
   saveOnLanguageChange(): Promise<any>
   saveSalesChannel(): Promise<any>
+  saveStoreApiMcpEnabled(): Promise<any>  [private]
   setInvalidFileName(invalidFileName: any): any
   updateAnalytics(): any
   validateAgenticCommerceExportConfig(): any  [deprecated tag:v6.8.0]

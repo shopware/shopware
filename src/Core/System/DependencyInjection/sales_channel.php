@@ -100,6 +100,7 @@ use Shopware\Core\System\SalesChannel\Subscriber\SalesChannelMaintenanceIpAllowl
 use Shopware\Core\System\SalesChannel\Subscriber\SalesChannelTypeValidator;
 use Shopware\Core\System\SalesChannel\Telemetry\SalesChannelTypeResolver;
 use Shopware\Core\System\SalesChannel\Validation\SalesChannelValidator;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -197,6 +198,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('router'),
             env('APP_URL'),
+            service(SystemConfigService::class),
         ])
         ->tag('kernel.event_subscriber');
 

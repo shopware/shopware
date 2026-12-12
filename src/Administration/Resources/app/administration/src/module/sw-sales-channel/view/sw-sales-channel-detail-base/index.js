@@ -43,6 +43,7 @@ export default {
         'valid-file-name',
         'access-key-changed',
         'domain-changed',
+        'update:store-api-mcp-enabled',
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
@@ -97,6 +98,12 @@ export default {
             type: Array,
             required: false,
             default: () => [],
+        },
+
+        storeApiMcpEnabled: {
+            type: Boolean,
+            required: false,
+            default: false,
         },
     },
 
@@ -229,6 +236,15 @@ export default {
 
         isHeadlessSalesChannel() {
             return this.salesChannel?.typeId === Defaults.apiSalesChannelTypeId;
+        },
+
+        /**
+         * @private
+         *
+         * Only Storefront and headless Sales Channels are reached through the Store API.
+         */
+        showStoreApiMcpSwitch() {
+            return this.isStorefront || this.isHeadlessSalesChannel;
         },
 
         storefrontSalesChannelDomainCriteria() {

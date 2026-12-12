@@ -317,9 +317,12 @@ class McpToolPrivilegeEnforcer
         $conditions = [];
         $params = [];
 
+        $index = 0;
+
         foreach ($key as $column => $value) {
-            $conditions[] = EntityDefinitionQueryHelper::escape($column) . ' = :k' . \count($params);
-            $params['k' . \count($params)] = $value;
+            $name = 'k' . $index++;
+            $conditions[] = EntityDefinitionQueryHelper::escape($column) . ' = :' . $name;
+            $params[$name] = $value;
         }
 
         $query = 'SELECT 1 FROM ' . EntityDefinitionQueryHelper::escape($definition->getEntityName()) . ' WHERE ' . implode(' AND ', $conditions) . ' LIMIT 1';

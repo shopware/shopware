@@ -266,7 +266,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
 
     public function testAnUpdateOnlyPrincipalMayUpdateAnExistingRowOfAnEntityWithoutAnIdPrimaryKey(): void
     {
-        $enforcer = $this->translationEnforcer(true, static function (string $query, array $params): bool {
+        $enforcer = $this->translationEnforcer(static function (string $query, array $params): bool {
             return $params === [
                 'k0' => Uuid::fromHexToBytes(self::EXISTING_A),
                 'k1' => Uuid::fromHexToBytes(self::EXISTING_B),

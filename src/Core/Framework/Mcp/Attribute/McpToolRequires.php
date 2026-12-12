@@ -33,9 +33,13 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
  * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
  *   or a list of records as JSON, `create` is needed when a record has no `id` or an `id` that does not exist yet (a client-generated id),
- *   `update` when its `id` exists. The executor looks the ids up with one query per call, and only for a caller that
- *   holds exactly one of the two privileges.
+ *   `update` when its `id` exists. An entity without an `id` primary key, such as a translation, is matched by its
+ *   primary key fields instead. The executor looks the records up, and only for a caller that holds exactly one of
+ *   the two privileges.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+ *
+ * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
+ * conditions may be added, so a positional call can break.
  *
  * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
  * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.

@@ -70,7 +70,7 @@ class SystemConfigController extends AbstractController
             throw SystemConfigException::missingRequestParameter('domain');
         }
 
-        return Feature::silent('v6.8.0.0', fn () => new JsonResponse($this->configurationService->getConfiguration($domain, $context)));
+        return Feature::silent('v6.8.0.0', fn (): JsonResponse => new JsonResponse($this->configurationService->getConfiguration($domain, $context)));
     }
 
     #[Route(

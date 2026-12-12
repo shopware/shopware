@@ -9,7 +9,6 @@ use Shopware\Core\Framework\Api\Sync\SyncBehavior;
 use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -118,12 +117,10 @@ class PromotionValidatorTest extends TestCase
 
     public function testAViolationPointsAtTheFieldOfTheDiscount(): void
     {
-        try {
-            $this->createPromotion(['discounts' => [$this->discount(PromotionDiscountEntity::TYPE_PERCENTAGE, 120.0)]]);
-            static::fail('Expected the write to be rejected.');
-        } catch (WriteException $exception) {
-            static::assertSame(['/0/discounts/0/value'], array_column(array_column(iterator_to_array($exception->getErrors()), 'source'), 'pointer'));
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/discounts/0/value' => 'PROMOTION_DISCOUNT_MAX_VALUE_VIOLATION'],
+            fn () => $this->createPromotion(['discounts' => [$this->discount(PromotionDiscountEntity::TYPE_PERCENTAGE, 120.0)]])
+        );
     }
 
     /**

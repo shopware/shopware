@@ -284,7 +284,7 @@ class AttributeEntityCompilerTest extends TestCase
     {
         $filtered = array_filter(
             $compiledResult,
-            static fn (array $result) => $result['type'] === 'entity' && $result['entity_name'] === $entityName
+            static fn (array $result): bool => $result['type'] === 'entity' && $result['entity_name'] === $entityName
         );
 
         return array_values($filtered)[0] ?? static::fail('Entity definition "' . $entityName . '" not found');

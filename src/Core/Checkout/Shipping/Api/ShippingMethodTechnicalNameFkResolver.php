@@ -25,7 +25,7 @@ class ShippingMethodTechnicalNameFkResolver extends AbstractFkResolver
 
     public function resolve(array $map): array
     {
-        $names = \array_map(static fn (FkReference $id) => $id->value, $map);
+        $names = \array_map(static fn (FkReference $id): mixed => $id->value, $map);
 
         $names = \array_filter(\array_unique($names));
 

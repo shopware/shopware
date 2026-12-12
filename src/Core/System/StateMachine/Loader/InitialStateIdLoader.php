@@ -47,7 +47,7 @@ class InitialStateIdLoader implements ResetInterface
      */
     private function load(): array
     {
-        return $this->cache->get(self::CACHE_KEY, fn () => $this->connection->fetchAllKeyValue(
+        return $this->cache->get(self::CACHE_KEY, fn (): array => $this->connection->fetchAllKeyValue(
             'SELECT technical_name, LOWER(HEX(`initial_state_id`)) as initial_state_id FROM state_machine'
         ));
     }

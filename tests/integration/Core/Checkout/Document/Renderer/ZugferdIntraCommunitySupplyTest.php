@@ -83,12 +83,8 @@ class ZugferdIntraCommunitySupplyTest extends TestCase
         ]], $this->context);
 
         $this->assertIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), $orderId, '90.00');
-    }
 
-    public function testEachDocumentTypeAndSalesChannelReadsItsOwnVatIdSetting(): void
-    {
-        $orderId = $this->placeOrder();
-        $invoiceId = $this->createInvoice($orderId);
+        // Each document type and sales channel reads its own seller VAT ID
         $otherOrderId = $this->placeOrder();
         static::getContainer()->get('order.repository')->update([
             ['id' => $otherOrderId, 'salesChannelId' => $this->createSalesChannelWithoutVatId()],
@@ -97,8 +93,6 @@ class ZugferdIntraCommunitySupplyTest extends TestCase
 
         $this->assertCategory($this->render(ZugferdRenderer::TYPE, $orderId), 'K', '0.00');
         $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $otherOrderId), 'Z');
-
-        $this->addCreditItemToOrder($orderId);
         $this->assertNoIntraCommunitySupply($this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId), 'Z');
 
         $this->changeDocumentConfig('invoice', ['vatId' => '']);

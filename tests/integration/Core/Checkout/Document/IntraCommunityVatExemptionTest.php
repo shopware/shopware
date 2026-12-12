@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Document;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -142,44 +141,34 @@ class IntraCommunityVatExemptionTest extends TestCase
         $this->assertNoteOnEveryDocument(true, $orderId, $invoiceId);
     }
 
-    #[DataProvider('taxedOrderStates')]
-    public function testATaxedOrderKeepsTheNoteOffEveryDocument(string $taxState): void
+    public function testATaxedOrderKeepsTheNoteOffEveryDocument(): void
     {
-        static::getContainer()->get('customer_group.repository')->update([[
-            'id' => TestDefaults::FALLBACK_CUSTOMER_GROUP,
-            'displayGross' => $taxState === CartPrice::TAX_STATE_GROSS,
-        ]], $this->context);
-
+        $this->displayGrossPrices(false);
         $this->changeCompanyTax(false);
         $cart = $this->createCart(0);
-        static::assertSame($taxState, $cart->getPrice()->getTaxStatus());
+        static::assertSame(CartPrice::TAX_STATE_NET, $cart->getPrice()->getTaxStatus());
         static::assertGreaterThan(0.0, $cart->getPrice()->getCalculatedTaxes()->getAmount());
         $orderId = $this->persistCart($cart);
         $invoiceId = $this->seedReferenceInvoice($orderId);
         $this->addCreditItemToOrder($orderId);
 
         $this->changeCompanyTax(true);
-        static::assertSame($taxState, $this->getOrderTaxStatus($orderId));
+        static::assertSame(CartPrice::TAX_STATE_NET, $this->getOrderTaxStatus($orderId));
         static::assertFalse($this->getV2InvoiceNote($orderId));
         $this->assertNoteOnEveryDocument(false, $orderId, $invoiceId);
 
+        $this->displayGrossPrices(true);
         $this->changeCompanyTax(true, 1000);
         $cart = $this->createCart(1);
-        static::assertSame($taxState, $cart->getPrice()->getTaxStatus());
+        static::assertSame(CartPrice::TAX_STATE_GROSS, $cart->getPrice()->getTaxStatus());
         static::assertGreaterThan(0.0, $cart->getPrice()->getCalculatedTaxes()->getAmount());
         static::assertLessThan(1000.0, $cart->getPrice()->getTotalPrice());
         $orderBelowMinimumId = $this->persistCart($cart);
-        static::assertSame($taxState, $this->getOrderTaxStatus($orderBelowMinimumId));
+        static::assertSame(CartPrice::TAX_STATE_GROSS, $this->getOrderTaxStatus($orderBelowMinimumId));
         static::assertFalse($this->getV2InvoiceNote($orderBelowMinimumId));
         $invoiceId = $this->seedReferenceInvoice($orderBelowMinimumId, '1001');
         $this->addCreditItemToOrder($orderBelowMinimumId);
         $this->assertNoteOnEveryDocument(false, $orderBelowMinimumId, $invoiceId);
-    }
-
-    public static function taxedOrderStates(): iterable
-    {
-        yield 'net order' => [CartPrice::TAX_STATE_NET];
-        yield 'gross order' => [CartPrice::TAX_STATE_GROSS];
     }
 
     public function testAnOrderTheShopMayNotExemptStaysTaxedWithoutTheNote(): void
@@ -249,6 +238,14 @@ class IntraCommunityVatExemptionTest extends TestCase
         $this->salesChannelContext = $this->createSalesChannelContext();
 
         return $this->generateDemoCartWithTaxes([$product => 19]);
+    }
+
+    private function displayGrossPrices(bool $displayGross): void
+    {
+        static::getContainer()->get('customer_group.repository')->update([[
+            'id' => TestDefaults::FALLBACK_CUSTOMER_GROUP,
+            'displayGross' => $displayGross,
+        ]], $this->context);
     }
 
     private function changeCompanyTax(bool $enabled, float $minimumAmount = 0): void

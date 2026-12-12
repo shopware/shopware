@@ -46,7 +46,12 @@
       "missingPrivilegesTooltip": "Fehlende Berechtigungen: {privileges}",
       "expandAll": "Alle aufklappen",
       "collapseAll": "Alle einklappen",
-      "deniedTypeWarning": "Keine {types} sind fur diese Integration aktiviert.",
+      "deniedTypeWarning": "Es sind keine {types} aktiviert.",
+      "deprecatedLabel": "Veraltet",
+      "replacedByText": "Ersetzt durch {tool}",
+      "deprecatedTooltip": "Dieses Tool wird in einer zukünftigen Version entfernt.",
+      "deprecatedReplacedByTooltip": "Dieses Tool wird in einer zukünftigen Version entfernt. Verwende stattdessen {tool}.",
+      "entityPrivilegeHint": "Gilt für die Entität, mit der das Tool aufgerufen wird. Welche Berechtigung das ist, hängt vom Aufruf ab.",
       "missingCapabilitySuggestions": "{count} Ressource(n) oder Prompt(s) aus demselben Modul sind nicht in der Allowlist:"
     },
     "detail": {

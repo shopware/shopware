@@ -16,7 +16,7 @@ const operationToRole: Record<string, string> = {
  */
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export function colonToDot(chip: string): string | null {
-    if (typeof chip !== 'string' || chip.startsWith('<')) return null;
+    if (typeof chip !== 'string' || isEntityPrivilegeChip(chip)) return null;
     const [entity, operation] = chip.split(':');
     const role = operationToRole[operation];
     return entity && role ? `${entity}.${role}` : null;
@@ -28,6 +28,45 @@ export function isPrivilegeGranted(chip: string, grantedPrivileges: string[]): b
     if (grantedPrivileges.includes(chip)) return true;
     const [entity, operation] = chip.split(':');
     return !!operationToRole[operation] && grantedPrivileges.includes(`${entity}.${operationToRole[operation]}`);
+}
+
+/**
+ * Returns true when the privilege list grants the operation (e.g. "update") on at least one entity ("product:update").
+ *
+ * Dot-format roles such as "product.editor" are not read: the role editor stores the privileges they stand for
+ * next to them, and a name like "integration_mcp.editor" says nothing about an entity (it only grants an API action).
+ *
+ * @private
+ */
+export function isOperationGrantedForAnyEntity(operation: string, grantedPrivileges: string[]): boolean {
+    if (typeof operation !== 'string' || operation === '') return false;
+
+    return grantedPrivileges.some((granted) => typeof granted === 'string' && granted.endsWith(`:${operation}`));
+}
+
+/**
+ * Chips such as "<entity>:update" stand for an operation on the entity the tool is called with.
+ *
+ * @private
+ */
+export function entityPrivilegeChip(entityParam: string, operation: string): string {
+    return `<${entityParam}>:${operation}`;
+}
+
+/**
+ * @private
+ */
+export function isEntityPrivilegeChip(chip: unknown): boolean {
+    return typeof chip === 'string' && chip.startsWith('<');
+}
+
+/**
+ * Returns the operation of a chip, e.g. "update" for "<entity>:update".
+ *
+ * @private
+ */
+export function chipOperation(chip: string): string {
+    return chip.slice(chip.lastIndexOf(':') + 1);
 }
 
 interface RequiredPrivileges {
@@ -50,9 +89,29 @@ export function computePrivilegeChips(requiredPrivileges: RequiredPrivileges | n
 
     if (requiredPrivileges.entityParam) {
         (requiredPrivileges.operations ?? []).forEach((op) => {
-            chips.push(`<${requiredPrivileges.entityParam}>:${op}`);
+            chips.push(entityPrivilegeChip(requiredPrivileges.entityParam as string, op));
         });
     }
 
     return chips;
+}
+
+/**
+ * Returns an entity chip for every operation the privilege list grants on no entity at all:
+ * a tool with such a requirement cannot succeed whatever entity it is called with.
+ *
+ * @private
+ */
+export function missingEntityPrivilegeChips(
+    requiredPrivileges: RequiredPrivileges | null | undefined,
+    grantedPrivileges: string[],
+): string[] {
+    const entityParam = requiredPrivileges?.entityParam;
+    if (!entityParam) {
+        return [];
+    }
+
+    return (requiredPrivileges.operations ?? [])
+        .filter((operation) => !isOperationGrantedForAnyEntity(operation, grantedPrivileges))
+        .map((operation) => entityPrivilegeChip(entityParam, operation));
 }

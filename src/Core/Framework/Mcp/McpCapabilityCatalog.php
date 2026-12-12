@@ -19,6 +19,16 @@ use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 class McpCapabilityCatalog
 {
     /**
+     * `#[McpTool(meta: [...])]` key that marks a tool as deprecated. Only `true` counts.
+     */
+    final public const META_DEPRECATED = 'deprecated';
+
+    /**
+     * `#[McpTool(meta: [...])]` key naming the tool that replaces a deprecated one.
+     */
+    final public const META_REPLACED_BY = 'replacedBy';
+
+    /**
      * @internal
      *
      * @param array<string, list<string>> $toolDependencies tool-name => [dep-name, ...]
@@ -43,7 +53,7 @@ class McpCapabilityCatalog
      *
      * @param list<string>|null $allowlist null = all tools
      *
-     * @return list<array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null}>
+     * @return list<array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null, deprecated: bool, replacedBy: ?string}>
      */
     public function enrichedTools(?array $allowlist = null): array
     {
@@ -64,7 +74,7 @@ class McpCapabilityCatalog
                 continue;
             }
 
-            $tools[] = $this->buildToolEntry($tool->name, $tool->title, $tool->description, $appToolPrivileges, $toolGroups);
+            $tools[] = $this->buildToolEntry($tool, $appToolPrivileges, $toolGroups);
         }
 
         usort($tools, static fn (array $a, array $b): int => $a['name'] <=> $b['name']);
@@ -75,7 +85,7 @@ class McpCapabilityCatalog
     /**
      * Returns enriched data for a single tool, or null when not found.
      *
-     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null}|null
+     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null, deprecated: bool, replacedBy: ?string}|null
      */
     public function findTool(string $name): ?array
     {
@@ -92,7 +102,7 @@ class McpCapabilityCatalog
                 continue;
             }
 
-            return $this->buildToolEntry($tool->name, $tool->title, $tool->description, $appToolPrivileges, $toolGroups);
+            return $this->buildToolEntry($tool, $appToolPrivileges, $toolGroups);
         }
 
         return null;
@@ -176,28 +186,45 @@ class McpCapabilityCatalog
      * @param array<string, list<string>> $appToolPrivileges
      * @param array<string, string> $toolGroups
      *
-     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null}
+     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null, deprecated: bool, replacedBy: ?string}
      */
-    private function buildToolEntry(
-        string $name,
-        ?string $title,
-        ?string $description,
-        array $appToolPrivileges,
-        array $toolGroups,
-    ): array {
+    private function buildToolEntry(Tool $tool, array $appToolPrivileges, array $toolGroups): array
+    {
+        $name = $tool->name;
         $privileges = $this->toolPrivileges[$name]
             ?? (isset($appToolPrivileges[$name])
                 ? ['static' => $appToolPrivileges[$name], 'entityParam' => null, 'operations' => []]
                 : null);
+        $deprecated = $this->isDeprecated($tool->meta);
 
         return [
             'name' => $name,
-            'title' => $title,
-            'description' => $description,
+            'title' => $tool->title,
+            'description' => $tool->description,
             'group' => $toolGroups[$name],
             'dependencies' => $this->toolDependencies[$name] ?? [],
             'requiredPrivileges' => $privileges,
+            'deprecated' => $deprecated,
+            'replacedBy' => $deprecated ? $this->replacedBy($tool->meta) : null,
         ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $meta
+     */
+    private function isDeprecated(?array $meta): bool
+    {
+        return ($meta[self::META_DEPRECATED] ?? false) === true;
+    }
+
+    /**
+     * @param array<string, mixed>|null $meta
+     */
+    private function replacedBy(?array $meta): ?string
+    {
+        $replacedBy = $meta[self::META_REPLACED_BY] ?? null;
+
+        return \is_string($replacedBy) && $replacedBy !== '' ? $replacedBy : null;
     }
 
     /**

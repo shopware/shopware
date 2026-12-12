@@ -1,7 +1,14 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { computePrivilegeChips, isPrivilegeGranted } from 'src/core/helper/mcp-privilege.helper';
+import {
+    chipOperation,
+    computePrivilegeChips,
+    isEntityPrivilegeChip,
+    isOperationGrantedForAnyEntity,
+    isPrivilegeGranted,
+    missingEntityPrivilegeChips,
+} from 'src/core/helper/mcp-privilege.helper';
 import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
 import template from './sw-integration-mcp-allowlist.html.twig';
 import './sw-integration-mcp-allowlist.scss';
@@ -185,9 +192,9 @@ export default {
 
         deniedTypesLabel() {
             const labels = this.deniedTypes.map((t) => this.$t(`sw-integration.mcp.${t}Section`));
-            if (labels.length === 0) return '';
-            if (labels.length === 1) return labels[0];
-            return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+            const locale = Shopware.Store.get('session').currentLocale || 'en-GB';
+
+            return new Intl.ListFormat(locale, { type: 'conjunction' }).format(labels);
         },
 
         missingCapabilitySuggestions() {
@@ -240,6 +247,9 @@ export default {
 
     methods: {
         isPrivilegeGranted,
+
+        /** @private */
+        isEntityPrivilegeChip,
 
         loadCapabilities() {
             this.isLoading = true;
@@ -424,8 +434,13 @@ export default {
         },
 
         privilegeChipClass(chip) {
-            if (this.isAdmin || this.grantedPrivileges.length === 0 || typeof chip !== 'string' || chip.startsWith('<')) {
+            if (this.isAdmin || this.grantedPrivileges.length === 0 || typeof chip !== 'string') {
                 return 'neutral';
+            }
+
+            if (isEntityPrivilegeChip(chip)) {
+                // Which entity is needed is only known when the tool is called; flag it only when no entity would do.
+                return isOperationGrantedForAnyEntity(chipOperation(chip), this.grantedPrivileges) ? 'neutral' : 'critical';
             }
 
             return isPrivilegeGranted(chip, this.grantedPrivileges) ? 'positive' : 'critical';
@@ -435,11 +450,72 @@ export default {
             return computePrivilegeChips(tool.requiredPrivileges);
         },
 
+        /**
+         * Static privileges the role lacks, plus `<entity>:<operation>` for every operation the role
+         * grants on no entity at all: such a tool cannot succeed whatever entity it is called with.
+         */
         missingPrivilegesForTool(toolName) {
             const tool = this.availableTools.find((t) => t.name === toolName);
             const reqs = tool?.requiredPrivileges;
-            if (!reqs?.static?.length) return [];
-            return reqs.static.filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
+            if (!reqs) return [];
+
+            const missingStatic = (reqs.static ?? []).filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
+
+            return [
+                ...missingStatic,
+                ...missingEntityPrivilegeChips(reqs, this.grantedPrivileges),
+            ];
+        },
+
+        /** @private */
+        itemLabel(item) {
+            return item.title || item.name;
+        },
+
+        /**
+         * The technical name, shown next to the label only when the label is a different title.
+         *
+         * @private
+         */
+        itemTechnicalName(item) {
+            return item.title && item.title !== item.name ? item.name : null;
+        },
+
+        /**
+         * The replacement of a deprecated tool, by its title when it is available.
+         *
+         * @private
+         */
+        replacementLabel(tool) {
+            if (!tool.deprecated || !tool.replacedBy) return null;
+
+            const replacement = this.availableTools.find((t) => t.name === tool.replacedBy);
+
+            return replacement ? this.itemLabel(replacement) : tool.replacedBy;
+        },
+
+        /**
+         * Text next to the label: the technical name and, for a deprecated tool, its replacement.
+         *
+         * @private
+         */
+        itemSecondaryText(item) {
+            const replacement = this.replacementLabel(item);
+
+            return [
+                this.itemTechnicalName(item),
+                replacement ? this.$t('sw-integration.mcp.replacedByText', { tool: replacement }) : null,
+            ]
+                .filter(Boolean)
+                .join(' · ');
+        },
+
+        /** @private */
+        deprecationTooltip(tool) {
+            const replacement = this.replacementLabel(tool);
+            if (!replacement) return this.$t('sw-integration.mcp.deprecatedTooltip');
+
+            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', { tool: replacement });
         },
 
         itemKey(type, item) {
@@ -573,10 +649,8 @@ export default {
         isFlatType(type) {
             const config = this.typeConfigs.find((c) => c.key === type);
             if (!config) return false;
-            const groupKeys = Object.keys(config.groups);
-            if (groupKeys.length === 0) return false;
-            // Single group, or every group has exactly one item
-            return groupKeys.length === 1 || groupKeys.every((g) => (config.groups[g]?.length ?? 0) === 1);
+            // A type with more than one group shows a header per group, even for a group with a single item.
+            return Object.keys(config.groups).length === 1;
         },
 
         flatTypeFirstGroupKey(type) {

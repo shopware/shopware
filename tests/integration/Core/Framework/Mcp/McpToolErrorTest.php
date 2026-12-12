@@ -55,7 +55,8 @@ class McpToolErrorTest extends TestCase
         $error = $this->failedUpsert('country_state', $payload, $dryRun);
 
         static::assertSame('reference_not_found', $error['code']);
-        static::assertSame('/countryId', $error['pointer']);
+        static::assertNull($error['pointer'] ?? null);
+        static::assertStringContainsString('"countryId" on "country_state"', $error['message']);
         static::assertStringContainsString('"country"', $error['message']);
     }
 
@@ -68,7 +69,8 @@ class McpToolErrorTest extends TestCase
         $error = $this->failedUpsert('custom_field', $payload, $dryRun);
 
         static::assertSame('duplicate_value', $error['code']);
-        static::assertSame('/name', $error['pointer']);
+        static::assertNull($error['pointer'] ?? null);
+        static::assertStringContainsString('"name" on "custom_field"', $error['message']);
     }
 
     public function testSeveralFailuresAreListedWithTheirOwnPointer(): void
@@ -167,6 +169,58 @@ class McpToolErrorTest extends TestCase
 
         static::assertSame('read_only_field', $error['code']);
         static::assertSame('/createdAt', $error['pointer']);
+        static::assertSame('timestamp', $error['details']['reason']);
+    }
+
+    public function testCreatedAtIsWrittenWhenTheVersionedRecordIsCreated(): void
+    {
+        $id = Uuid::randomHex();
+        $result = $this->callTool('shopware-entity-upsert', [
+            'entity' => 'category',
+            'payload' => json_encode(['id' => $id, 'name' => 'mcp_category_created_at', 'createdAt' => '2020-01-02T03:04:05+00:00'], \JSON_THROW_ON_ERROR),
+            'dryRun' => false,
+        ]);
+
+        static::assertFalse($result['isError'] ?? false, json_encode($result, \JSON_THROW_ON_ERROR));
+        static::assertSame(
+            '2020-01-02 03:04:05',
+            substr((string) $this->getContainer()->get(Connection::class)->fetchOne('SELECT created_at FROM category WHERE id = :id', ['id' => Uuid::fromHexToBytes($id)]), 0, 19),
+        );
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testCreatedAtIsRejectedWhenTheVersionedRecordExists(bool $dryRun): void
+    {
+        $id = Uuid::randomHex();
+        $created = $this->callTool('shopware-entity-upsert', [
+            'entity' => 'category',
+            'payload' => json_encode(['id' => $id, 'name' => 'mcp_category_exists'], \JSON_THROW_ON_ERROR),
+            'dryRun' => false,
+        ]);
+        static::assertFalse($created['isError'] ?? false, json_encode($created, \JSON_THROW_ON_ERROR));
+
+        $error = $this->failedUpsert('category', json_encode(['id' => $id, 'createdAt' => '2020-01-02T03:04:05+00:00'], \JSON_THROW_ON_ERROR), $dryRun);
+
+        static::assertSame('read_only_field', $error['code']);
+        static::assertSame('/createdAt', $error['pointer']);
+        static::assertSame('timestamp', $error['details']['reason']);
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testCreatedAtInsideExtensionsIsRejectedWhenTheVersionedRecordExists(bool $dryRun): void
+    {
+        $id = Uuid::randomHex();
+        $created = $this->callTool('shopware-entity-upsert', [
+            'entity' => 'category',
+            'payload' => json_encode(['id' => $id, 'name' => 'mcp_category_extensions'], \JSON_THROW_ON_ERROR),
+            'dryRun' => false,
+        ]);
+        static::assertFalse($created['isError'] ?? false, json_encode($created, \JSON_THROW_ON_ERROR));
+
+        $error = $this->failedUpsert('category', json_encode(['id' => $id, 'extensions' => ['createdAt' => '2020-01-02T03:04:05+00:00']], \JSON_THROW_ON_ERROR), $dryRun);
+
+        static::assertSame('read_only_field', $error['code']);
+        static::assertSame('/extensions/createdAt', $error['pointer']);
         static::assertSame('timestamp', $error['details']['reason']);
     }
 

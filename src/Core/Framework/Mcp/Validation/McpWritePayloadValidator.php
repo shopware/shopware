@@ -92,7 +92,7 @@ final class McpWritePayloadValidator
     public function errors(EntityDefinition $definition, array $records, Context $context): array
     {
         $errors = [];
-        $existing = $this->existingIds($definition, $records, $context);
+        $existing = $this->existingKeys($definition, $records, $context);
         $seen = [];
 
         foreach ($records as $index => $record) {
@@ -101,13 +101,13 @@ final class McpWritePayloadValidator
                 continue;
             }
 
-            $creates = $this->creates($record, $existing);
-            $id = $this->normalizeId($record['id'] ?? null);
-            if ($id !== null) {
-                // The DAL looks a record up among the commands it already queued: a second record with the id of
+            $key = $this->recordKey($definition, $record, $context);
+            $creates = $this->creates($key, $existing);
+            if ($key !== null) {
+                // The DAL looks a record up among the commands it already queued: a second record with the key of
                 // the first one updates it, and the DAL drops its `createdAt`.
-                $creates = $creates && !isset($seen[$id]);
-                $seen[$id] = true;
+                $creates = $creates && !isset($seen[$key]);
+                $seen[$key] = true;
             }
 
             $this->validateRecord($definition, $record, $context, '', \is_int($index) ? $index : null, $errors, $creates);
@@ -117,30 +117,31 @@ final class McpWritePayloadValidator
     }
 
     /**
-     * The ids of the top-level records that exist, found with one query, and only when a record carries a
-     * `createdAt`, the one key whose verdict depends on it. A definition without a single `id` as its primary key,
-     * apart from the `versionId` of a versioned entity, has no id to look up: its records count as existing, so
-     * their `createdAt` is rejected. A versioned record is looked up by its id with the context of the write, which
-     * limits the search to the version of the context.
+     * The keys of the top-level records that exist, found with one query per version, and only when a record carries
+     * a `createdAt`, the one key whose verdict depends on it. The DAL merges `extensions` into the record, so a
+     * `createdAt` inside it counts. A definition without a single `id` as its primary key, apart from the
+     * `versionId` of a versioned entity, has no id to look up: its records count as existing, so their `createdAt`
+     * is rejected. A versioned record is looked up in the version it is written to: the `versionId` of the
+     * payload, else the version of the context.
      *
      * @param array<array-key, mixed> $records
      *
      * @return array<string, true>|null null when the existence of the records is not known
      */
-    private function existingIds(EntityDefinition $definition, array $records, Context $context): ?array
+    private function existingKeys(EntityDefinition $definition, array $records, Context $context): ?array
     {
-        $ids = [];
+        $idsByVersion = [];
         $needed = false;
 
         foreach ($records as $record) {
-            if (!\is_array($record) || !\array_key_exists('createdAt', $record)) {
+            if (!\is_array($record) || !$this->carriesKey($record, 'createdAt')) {
                 continue;
             }
 
             $needed = true;
-            $id = $this->normalizeId($record['id'] ?? null);
+            $id = $this->normalizeId($this->valueOf($record, 'id'));
             if ($id !== null) {
-                $ids[$id] = $id;
+                $idsByVersion[$this->versionOf($definition, $record, $context)][$id] = $id;
             }
         }
 
@@ -153,14 +154,14 @@ final class McpWritePayloadValidator
             return null;
         }
 
-        if ($ids === []) {
-            return [];
-        }
-
         $found = [];
-        foreach ($this->registry->getRepository($definition->getEntityName())->searchIds(new Criteria(array_values($ids)), $context)->getIds() as $id) {
-            if (\is_string($id)) {
-                $found[$id] = true;
+        foreach ($idsByVersion as $versionId => $ids) {
+            $versionContext = strtolower((string) $versionId) === strtolower($context->getVersionId()) ? $context : $context->createWithVersionId((string) $versionId);
+
+            foreach ($this->registry->getRepository($definition->getEntityName())->searchIds(new Criteria(array_values($ids)), $versionContext)->getIds() as $id) {
+                if (\is_string($id)) {
+                    $found[$this->composeKey($id, (string) $versionId)] = true;
+                }
             }
         }
 
@@ -169,17 +170,67 @@ final class McpWritePayloadValidator
 
     /**
      * @param array<array-key, mixed> $record
+     */
+    private function carriesKey(array $record, string $key): bool
+    {
+        if (\array_key_exists($key, $record)) {
+            return true;
+        }
+
+        return \is_array($record['extensions'] ?? null) && $this->carriesKey($record['extensions'], $key);
+    }
+
+    /**
+     * The value the DAL sees for the key: the one of the record, else the one it merges in from `extensions`.
+     *
+     * @param array<array-key, mixed> $record
+     */
+    private function valueOf(array $record, string $key): mixed
+    {
+        if (\array_key_exists($key, $record)) {
+            return $record[$key];
+        }
+
+        return \is_array($record['extensions'] ?? null) ? $this->valueOf($record['extensions'], $key) : null;
+    }
+
+    /**
+     * @param array<array-key, mixed> $record
+     */
+    private function versionOf(EntityDefinition $definition, array $record, Context $context): string
+    {
+        if (!$definition->isVersionAware()) {
+            return $context->getVersionId();
+        }
+
+        return $this->normalizeId($this->valueOf($record, 'versionId')) ?? $context->getVersionId();
+    }
+
+    /**
+     * @param array<array-key, mixed> $record
+     */
+    private function recordKey(EntityDefinition $definition, array $record, Context $context): ?string
+    {
+        $id = $this->normalizeId($this->valueOf($record, 'id'));
+
+        return $id === null ? null : $this->composeKey($id, $this->versionOf($definition, $record, $context));
+    }
+
+    private function composeKey(string $id, string $versionId): string
+    {
+        return $id . ':' . strtolower($versionId);
+    }
+
+    /**
      * @param array<string, true>|null $existing
      */
-    private function creates(array $record, ?array $existing): bool
+    private function creates(?string $key, ?array $existing): bool
     {
         if ($existing === null) {
             return false;
         }
 
-        $id = $this->normalizeId($record['id'] ?? null);
-
-        return $id === null || !isset($existing[$id]);
+        return $key === null || !isset($existing[$key]);
     }
 
     private function normalizeId(mixed $id): ?string

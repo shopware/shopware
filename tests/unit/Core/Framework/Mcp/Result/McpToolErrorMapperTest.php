@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp\Result;
 
 use Doctrine\DBAL\Driver\PDO\Exception as PdoException;
 use Doctrine\DBAL\Exception\ConnectionException;
+use Doctrine\DBAL\Exception\ConstraintViolationException;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -12,6 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Api\ApiException;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidForeignKeyReferenceException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\UnexpectedFieldException;
@@ -105,10 +107,21 @@ class McpToolErrorMapperTest extends TestCase
         $error = $this->mapper()->map($exception);
 
         static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
-        static::assertSame('/countryId', $error->pointer);
-        static::assertSame(0, $error->recordIndex);
-        static::assertSame('record 0, /countryId: The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
+        static::assertNull($error->pointer);
+        static::assertNull($error->recordIndex);
+        static::assertSame('The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
         static::assertStringNotContainsString('SQLSTATE', $error->message);
+    }
+
+    public function testAMissingReferenceWithoutItsParametersHasAGenericMessage(): void
+    {
+        $violation = new ConstraintViolation('Original error: SQLSTATE[23000]', null, [], null, '/countryId', null, null, InvalidForeignKeyReferenceException::ERROR_CODE);
+        $exception = (new WriteException())->add(new InvalidForeignKeyReferenceException(new ConstraintViolationList([$violation]), '/0'));
+
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
+        static::assertSame('A referenced entity or version does not exist.', $error->message);
     }
 
     #[DataProvider('databaseConstraints')]
@@ -129,33 +142,47 @@ class McpToolErrorMapperTest extends TestCase
         yield 'not null' => [
             new NotNullConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1048 Column \'product_number\' cannot be null', '23000', 1048), null),
             McpToolError::REQUIRED_FIELD_MISSING,
-            '/productNumber',
-            '/productNumber: A value is required.',
+            null,
+            'A value is required for the field "productNumber".',
         ];
 
         yield 'no default value' => [
             new NotNullConstraintViolationException(new PdoException('SQLSTATE[HY000]: General error: 1364 Field \'name\' doesn\'t have a default value', 'HY000', 1364), null),
             McpToolError::REQUIRED_FIELD_MISSING,
-            '/name',
-            '/name: A value is required.',
+            null,
+            'A value is required for the field "name".',
+        ];
+
+        yield 'not null without a column' => [
+            new NotNullConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1048 unknown', '23000', 1048), null),
+            McpToolError::REQUIRED_FIELD_MISSING,
+            null,
+            'A value is required.',
         ];
 
         yield 'unique key of MariaDB' => [
             new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'uniq.custom_field.name\'', '23000', 1062), null),
             McpToolError::DUPLICATE_VALUE,
-            '/name',
-            '/name: A record with the same value already exists.',
+            null,
+            'A record with the same value of the field "name" on "custom_field" already exists.',
         ];
 
         yield 'unique key of MySQL' => [
             new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'custom_field.uniq.custom_field.name\'', '23000', 1062), null),
             McpToolError::DUPLICATE_VALUE,
-            '/name',
-            '/name: A record with the same value already exists.',
+            null,
+            'A record with the same value of the field "name" on "custom_field" already exists.',
         ];
 
         yield 'unique key that names a column of no field' => [
             new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'uniq.custom_field.no_such_column\'', '23000', 1062), null),
+            McpToolError::DUPLICATE_VALUE,
+            null,
+            'A record with the same value already exists.',
+        ];
+
+        yield 'unique key of an unknown entity' => [
+            new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'uniq.no_such_entity.name\'', '23000', 1062), null),
             McpToolError::DUPLICATE_VALUE,
             null,
             'A record with the same value already exists.',
@@ -188,6 +215,64 @@ class McpToolErrorMapperTest extends TestCase
             null,
             'The record is still referenced by other records.',
         ];
+
+        yield 'other constraint' => [
+            new ConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 3819 Check constraint \'secret\' is violated', '23000', 3819), null),
+            McpToolError::WRITE_FAILED,
+            null,
+            'A database constraint was violated.',
+        ];
+    }
+
+    public function testADuplicateValueOfANestedRecordHasNoPointerIntoTheWrittenRecord(): void
+    {
+        // A custom field set written with a custom field whose name exists already: the pointer would be `/name`
+        // of the set, not `/customFields/0/name`, so the field is only named in the message.
+        $exception = new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'uniq.custom_field.name\'', '23000', 1062), null);
+
+        $error = $this->mapper()->map((new WriteException())->add($exception));
+
+        static::assertSame(McpToolError::DUPLICATE_VALUE, $error->code);
+        static::assertNull($error->pointer);
+        static::assertNull($error->recordIndex);
+        static::assertSame('A record with the same value of the field "name" on "custom_field" already exists.', $error->message);
+    }
+
+    #[DataProvider('databaseConstraintExceptions')]
+    public function testADatabaseConstraintIsLoggedWithItsSqlMessage(\Throwable $exception): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
+
+        $this->mapper($logger)->map((new WriteException())->add($exception));
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function databaseConstraintExceptions(): iterable
+    {
+        foreach (self::databaseConstraints() as $name => [$exception]) {
+            yield $name => [$exception];
+        }
+    }
+
+    public function testAMissingReferenceIsLoggedWithItsSqlMessage(): void
+    {
+        $violation = new ConstraintViolation('Original error: SQLSTATE[23000]', null, [], null, '/countryId', null, null, InvalidForeignKeyReferenceException::ERROR_CODE);
+        $exception = new InvalidForeignKeyReferenceException(new ConstraintViolationList([$violation, $violation]), '/0');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
+
+        $this->mapper($logger)->map((new WriteException())->add($exception));
+    }
+
+    public function testAValidationFailureIsNotLogged(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method(static::anything());
+
+        $this->mapper($logger)->map($this->writeException($this->violation('/0/name', 'This value should not be blank.', NotBlank::IS_BLANK_ERROR)));
     }
 
     public function testADeleteRestrictedByTheDalKeepsItsUsages(): void
@@ -216,6 +301,19 @@ class McpToolErrorMapperTest extends TestCase
             ['code' => McpToolError::REQUIRED_FIELD_MISSING, 'message' => 'record 0, /name: This value should not be blank.', 'pointer' => '/name', 'recordIndex' => 0],
             ['code' => McpToolError::VALIDATION_FAILED, 'message' => 'record 2, /taxRate: This value should be of type float.', 'pointer' => '/taxRate', 'recordIndex' => 2],
         ], $error->details['violations']);
+    }
+
+    public function testSeveralFailuresKeepTheDetailsOfEachOne(): void
+    {
+        $exception = (new WriteException())
+            ->add(new RestrictDeleteViolationException(new TaxDefinition(), [new RestrictDeleteViolation(['product' => [['id' => 'a']]])]))
+            ->add($this->violation('/1/name', 'Invalid.'));
+
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $error->code);
+        static::assertArrayHasKey('usages', $error->details['violations'][0]);
+        static::assertArrayNotHasKey('usages', $error->details['violations'][1]);
     }
 
     public function testABatchWithManyFailuresIsCapped(): void
@@ -259,6 +357,31 @@ class McpToolErrorMapperTest extends TestCase
         static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
         static::assertSame('Missing privilege: product:create, product:update', $error->message);
         static::assertSame(['privileges' => ['product:create', 'product:update']], $error->details);
+    }
+
+    #[DataProvider('missingPrivilegesWithoutNames')]
+    public function testAMissingPrivilegeWithoutNamedPrivilegesHasAGenericMessage(MissingPrivilegeException $exception): void
+    {
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
+        static::assertSame('Missing privilege.', $error->message);
+        static::assertSame([], $error->details);
+    }
+
+    /**
+     * @return iterable<string, array{MissingPrivilegeException}>
+     */
+    public static function missingPrivilegesWithoutNames(): iterable
+    {
+        yield 'empty list' => [new MissingPrivilegeException([])];
+
+        yield 'message that is no JSON' => [new class extends MissingPrivilegeException {
+            public function __construct()
+            {
+                ShopwareHttpException::__construct('Missing privilege');
+            }
+        }];
     }
 
     public function testAFailedDryRunRollbackKeepsItsMessageAndLogsTheCause(): void
@@ -351,7 +474,7 @@ class McpToolErrorMapperTest extends TestCase
         static::assertSame(
             [
                 ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2, 'suggestion' => 'b'],
-                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp'],
+                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp', 'nested' => ['a' => 1]],
             ],
             $combined->details['violations'],
         );

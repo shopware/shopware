@@ -267,6 +267,86 @@ class McpWritePayloadValidatorTest extends TestCase
         static::assertSame(1, $error->recordIndex);
     }
 
+    public function testACreatedAtInsideExtensionsIsRejectedOnARecordThatExists(): void
+    {
+        $existingId = Uuid::randomHex();
+
+        // The DAL merges `extensions` into the record, so the key is a `createdAt` of the record all the same.
+        $error = $this->validator([$existingId])->validate($this->product(), [
+            ['id' => $existingId, 'extensions' => ['createdAt' => '2026-01-01T00:00:00+00:00']],
+        ], $this->userContext());
+
+        static::assertNotNull($error);
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
+        static::assertSame('/extensions/createdAt', $error->pointer);
+        static::assertSame(0, $error->recordIndex);
+    }
+
+    public function testACreatedAtInsideExtensionsIsAcceptedOnARecordThatIsCreated(): void
+    {
+        static::assertNull($this->validator([])->validate($this->product(), [
+            ['id' => Uuid::randomHex(), 'extensions' => ['createdAt' => '2026-01-01T00:00:00+00:00']],
+        ], $this->userContext()));
+    }
+
+    public function testACreatedAtOfAVersionedRecordIsDecidedInTheVersionThePayloadNames(): void
+    {
+        $id = Uuid::randomHex();
+        $contextVersion = Uuid::randomHex();
+        $payloadVersion = Uuid::randomHex();
+        $searched = [];
+
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('searchIds')->willReturnCallback(
+            static function (Criteria $criteria, Context $searchContext) use (&$searched, $id, $payloadVersion): IdSearchResult {
+                $searched[] = $searchContext->getVersionId();
+                // The record exists in the version of the payload only.
+                $ids = $searchContext->getVersionId() === $payloadVersion ? [$id => ['primaryKey' => $id, 'data' => []]] : [];
+
+                return new IdSearchResult(\count($ids), $ids, $criteria, $searchContext);
+            }
+        );
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getRepository')->willReturn($repository);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+
+        $definition = $this->compile([
+            'category' => [(new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()), new VersionField(), new StringField('name', 'name'), new CreatedAtField()],
+        ])['category'];
+
+        $error = $validator->validate($definition, [
+            ['id' => $id, 'versionId' => strtoupper($payloadVersion), 'createdAt' => '2026-01-01T00:00:00+00:00'],
+            ['id' => $id, 'createdAt' => '2026-01-01T00:00:00+00:00'],
+        ], $this->userContext()->createWithVersionId($contextVersion));
+
+        // The first record updates the version of its payload, the second one creates the record in the version of the context.
+        static::assertNotNull($error);
+        static::assertSame('/createdAt', $error->pointer);
+        static::assertSame(0, $error->recordIndex);
+        static::assertEqualsCanonicalizing([$payloadVersion, $contextVersion], $searched);
+    }
+
+    public function testACreatedAtIsRejectedOnARecordWithoutASingleIdAsItsPrimaryKey(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('searchIds');
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getRepository')->willReturn($repository);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+
+        // Without an id to look up, the record counts as existing, so the DAL would drop its `createdAt`.
+        $error = $validator->validate($this->definitions()['product_translation'], [
+            ['productId' => Uuid::randomHex(), 'languageId' => Uuid::randomHex(), 'createdAt' => 'x'],
+        ], $this->userContext());
+
+        static::assertNotNull($error);
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
+        static::assertSame('/createdAt', $error->pointer);
+        static::assertSame(['reason' => McpWritePayloadValidator::REASON_TIMESTAMP], $error->details);
+    }
+
     public function testACreatedAtOfANestedRecordIsRejected(): void
     {
         $error = $this->validator([])->validate($this->product(), [['createdAt' => 'x', 'manufacturer' => ['createdAt' => 'x']]], $this->userContext());
@@ -313,6 +393,7 @@ class McpWritePayloadValidatorTest extends TestCase
         yield 'to-one' => [['manufacturer' => ['nmae' => 'x']], '/manufacturer/nmae', McpToolError::UNKNOWN_FIELD];
         yield 'to-many' => [['prices' => [['quantityStart' => 1], ['quantityStrat' => 1]]], '/prices/1/quantityStrat', McpToolError::UNKNOWN_FIELD];
         yield 'many-to-many with a new record' => [['categories' => [['id' => 'c', 'nmae' => 'x']]], '/categories/0/nmae', McpToolError::UNKNOWN_FIELD];
+        yield 'many-to-many without an association to the other side' => [['tags' => [['tagId' => 't', 'nmae' => 'x']]], '/tags/0/nmae', McpToolError::UNKNOWN_FIELD];
         yield 'many-to-many link with a flag of the mapping' => [['categories' => [['id' => 'c', 'productId' => 'p']]], '/categories/0/productId', McpToolError::UNKNOWN_FIELD];
         yield 'translations by locale' => [['translations' => ['en-GB' => ['nmae' => 'x']]], '/translations/en-GB/nmae', McpToolError::UNKNOWN_FIELD];
         yield 'translations as a list' => [['translations' => [['languageId' => 'l', 'nmae' => 'x']]], '/translations/0/nmae', McpToolError::UNKNOWN_FIELD];
@@ -379,9 +460,17 @@ class McpWritePayloadValidatorTest extends TestCase
 
     private function product(): EntityDefinition
     {
+        return $this->definitions()['product'];
+    }
+
+    /**
+     * @return array<string, EntityDefinition>
+     */
+    private function definitions(): array
+    {
         $id = static fn (string $storageName = 'id', string $propertyName = 'id'): Field => (new IdField($storageName, $propertyName))->addFlags(new PrimaryKey(), new Required());
 
-        $definitions = $this->compile([
+        return $this->compile([
             'product' => [
                 $id(),
                 new StringField('product_number', 'productNumber'),
@@ -391,6 +480,7 @@ class McpWritePayloadValidatorTest extends TestCase
                 new ManyToOneAssociationField('manufacturer', 'manufacturer_id', 'manufacturer'),
                 new OneToManyAssociationField('prices', 'product_price', 'product_id'),
                 new ManyToManyAssociationField('categories', 'category', 'product_category', 'product_id', 'category_id'),
+                new ManyToManyAssociationField('tags', 'tag', 'product_tag', 'product_id', 'tag_id'),
                 new TranslationsAssociationField('product_translation', 'product_id'),
                 (new IntField('child_count', 'childCount'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
                 (new IntField('available', 'available'))->addFlags(new Computed()),
@@ -414,6 +504,15 @@ class McpWritePayloadValidatorTest extends TestCase
                 $id(),
                 new StringField('name', 'name'),
             ],
+            'tag' => [
+                $id(),
+                new StringField('name', 'name'),
+            ],
+            // A mapping without the association to the other side: its elements are records of the mapping.
+            'product_tag' => [
+                (new FkField('product_id', 'productId', 'product'))->addFlags(new PrimaryKey(), new Required()),
+                (new FkField('tag_id', 'tagId', 'tag'))->addFlags(new PrimaryKey(), new Required()),
+            ],
             'product_category' => [
                 (new FkField('product_id', 'productId', 'product'))->addFlags(new PrimaryKey(), new Required()),
                 (new FkField('category_id', 'categoryId', 'category'))->addFlags(new PrimaryKey(), new Required()),
@@ -427,8 +526,6 @@ class McpWritePayloadValidatorTest extends TestCase
                 new CreatedAtField(),
             ],
         ]);
-
-        return $definitions['product'];
     }
 
     /**

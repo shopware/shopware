@@ -100,4 +100,6 @@ return (new Config())
         (new Finder())
             ->in([__DIR__ . '/src', __DIR__ . '/tests'])
             ->exclude(['node_modules', '*/vendor/*'])
+            // Fixture that keeps "#" comments, which the fixer would rewrite to "//"
+            ->notPath('devops/Core/DevOps/StaticAnalyse/PHPStan/Rules/data/CodeCoverageIgnoreEvaluation/InlineIgnoreClass.php')
     );

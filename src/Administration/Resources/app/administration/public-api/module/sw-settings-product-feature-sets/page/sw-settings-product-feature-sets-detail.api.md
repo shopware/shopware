@@ -57,4 +57,9 @@ blocks
       sw_settings_product_feature_set_detail_content_values_card
     sw_settings_product_feature_set_detail_header
     sw_settings_product_feature_set_detail_language_switch
+
+position-ids
+  sw-settings-product-feature-sets-detail  card  host=mt-card  block=sw_settings_product_feature_set_detail_content_card
+  sw-settings-product-feature-sets-detail__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_product_feature_set_detail_content_card
+  sw-settings-product-feature-sets-detail__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_product_feature_set_detail_content_card
 ```

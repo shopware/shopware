@@ -310,12 +310,12 @@ class AccountProfileControllerTest extends TestCase
         $browser = KernelLifecycleManager::createBrowser($this->getKernel());
         $browser->request('POST', $_SERVER['APP_URL'] . '/account/register', [
             'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'company' => 'shopware AG',
             'email' => $email,
             'salutationId' => $this->getValidSalutationId(),
             'firstName' => 'Max',
             'lastName' => 'Mustermann',
             'billingAddress' => [
+                'company' => 'shopware AG',
                 'firstName' => 'Max',
                 'lastName' => 'Mustermann',
                 'countryId' => $this->getValidCountryId(),

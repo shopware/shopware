@@ -17,8 +17,6 @@ const TOOLTIP = 'deliveryTooltip() of sw-order-list is removed in 6.8. The list 
     + 'format order.primaryOrderDelivery?.shippingOrderAddress yourself.';
 const FILTER_LOADING = 'filterLoading of sw-order-list is removed in 6.8 without replacement.';
 const FILTER_SELECT_CRITERIA = 'filterSelectCriteria of sw-order-list is removed in 6.8 without replacement.';
-const UPDATE_CRITERIA = "updateCriteria() of sw-order-list is removed in 6.8, so this.$super('updateCriteria') has nothing to call. "
-    + "Call Shopware.Mixin.getByName('listing').methods.updateCriteria.call(this, criteria) instead.";
 const SUPER_DELIVERY_STATE = "getDeliveryState of sw-order-list is removed in 6.8, so this.$super('getDeliveryState') has nothing to call. "
     + 'Use order.primaryOrderDelivery?.stateMachineState instead.';
 const association = (name, replacement) => `sw-order-list no longer loads order.${name} in 6.8. Use ${replacement}, `
@@ -204,7 +202,6 @@ describe('no-order-list-delivery-helpers', () => {
                     '                || this.filterSelectCriteria;',
                     '        },',
                     '        updateCriteria(criteria) {',
-                    `            ${scriptTodo(UPDATE_CRITERIA)}`,
                     "            return this.$super('updateCriteria', criteria);",
                     '        },',
                     '        getDeliveryState(order) {',
@@ -221,7 +218,6 @@ describe('no-order-list-delivery-helpers', () => {
                     { message: TOOLTIP },
                     { message: FILTER_LOADING },
                     { message: FILTER_SELECT_CRITERIA },
-                    { message: UPDATE_CRITERIA },
                     { message: SUPER_DELIVERY_STATE },
                 ],
             },

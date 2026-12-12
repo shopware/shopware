@@ -1,6 +1,7 @@
 import template from './sw-order-detail-details.html.twig';
 import './sw-order-detail-details.scss';
 import { getShipments } from '../../order-delivery.helper';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 /**
  * @sw-package checkout
@@ -133,6 +134,14 @@ export default {
         },
 
         transaction() {
+            const primaryTransaction = this.order.primaryOrderTransactionId
+                ? this.order.transactions.find((transaction) => transaction.id === this.order.primaryOrderTransactionId)
+                : null;
+
+            if (primaryTransaction) {
+                return primaryTransaction;
+            }
+
             for (let i = 0; i < this.order.transactions.length; i += 1) {
                 if (!['cancelled', 'failed'].includes(this.order.transactions[i].stateMachineState.technicalName)) {
                     return this.order.transactions[i];
@@ -235,6 +244,24 @@ export default {
                 this.onShippingChargeEdited(value);
             },
         },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `shippingCosts`
+         *
+         * Reads and writes `shippingCosts` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShippingCosts: {
+            get() {
+                return readDeprecatedComputed('V6_8_0_0', this, 'shippingCosts');
+            },
+            set(value) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.shippingCosts = value;
+                });
+            },
+        },
     },
 
     created() {
@@ -259,6 +286,19 @@ export default {
             );
 
             saveShippingCharge.call(this, amount);
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `onShippingChargeEdited`
+         *
+         * Calls `onShippingChargeEdited` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnShippingChargeEdited(amount) {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onShippingChargeEdited(amount);
+            });
         },
 
         loadingChange(loading) {

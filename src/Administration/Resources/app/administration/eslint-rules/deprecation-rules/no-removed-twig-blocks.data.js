@@ -295,6 +295,10 @@ module.exports = {
             sw_landing_page_view_tabs_general: { tab: 'landingPageViewTabs' },
             sw_landing_page_view_tabs_cms: { tab: 'landingPageViewTabs' },
         }),
+        deprecated('sw-list-price-field', {
+            sw_product_price_form_purchase_price_field: { hint: 'Render a separate sw-purchase-price-field instead.' },
+            sw_product_price_form_purchase_price_field_content: { hint: 'Render a separate sw-purchase-price-field instead.' },
+        }),
         deprecated('sw-mail-header-footer-list', {
             sw_mail_header_footer_list_grid_empty_state_icon: { extend: 'sw_mail_header_footer_list_grid_empty_state' },
         }),
@@ -464,6 +468,9 @@ module.exports = {
             sw_product_detail_content_tabs_cross_selling: { tab: 'productDetailTabs' },
             sw_product_detail_content_tabs_reviews: { tab: 'productDetailTabs' },
             sw_product_detail_content_tabs_additional: { tab: 'productDetailTabs' },
+        }),
+        deprecated('sw-product-detail-base', {
+            sw_product_detail_base_advanced_prices_link: 'sw_product_detail_base_price_card_advanced_prices_button',
         }),
         deprecated('sw-product-detail-context-prices', {
             sw_product_detail_prices_empty_state_image: { extend: 'sw_product_detail_prices_price_empty_state' },

@@ -232,7 +232,7 @@ class IncrementRedisStorageTest extends TestCase
 
         $numberRangeIds = ['abc' => '10', 'def' => '5'];
 
-        $keys = array_map(fn (string $id) => [$this->getKey($id)], $numberRangeIds);
+        $keys = array_map(fn (string $id): array => [$this->getKey($id)], $numberRangeIds);
 
         $this->lockFactoryMock->expects($this->never())
             ->method('createLock');

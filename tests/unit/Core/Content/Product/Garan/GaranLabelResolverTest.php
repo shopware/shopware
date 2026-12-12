@@ -184,7 +184,7 @@ class GaranLabelResolverTest extends TestCase
     {
         $twig = static::createStub(Environment::class);
         $twig->method('render')->willReturnCallback(
-            static fn (string $template, array $context) => str_contains($template, 'nested-label')
+            static fn (string $template, array $context): string => str_contains($template, 'nested-label')
                 ? \sprintf('<svg>nested %s</svg>', $context['guarantee'])
                 : \sprintf('<svg>%s %s %s</svg>', $context['manufacturer'], $context['productNumber'], $context['guarantee'])
         );

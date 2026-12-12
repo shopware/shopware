@@ -244,6 +244,39 @@ class PropertyFilterHandlerTest extends TestCase
         static::assertEquals($expected, $result);
     }
 
+    public function testReduceAggregationsBuildNoGroupBucketsThatNoProductCanFill(): void
+    {
+        $ids = new IdsCollection();
+
+        $request = new Request([], [
+            'properties' => $ids->get('red') . '|' . $ids->get('XL') . '|' . $ids->get('cotton'),
+            'reduce-aggregations' => '1',
+        ]);
+        $request->setMethod(Request::METHOD_POST);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['property_group_id' => $ids->get('color'), 'id' => $ids->get('red'), 'without_properties' => '0', 'without_options' => '0'],
+            ['property_group_id' => $ids->get('size'), 'id' => $ids->get('XL'), 'without_properties' => '1', 'without_options' => '0'],
+            ['property_group_id' => $ids->get('material'), 'id' => $ids->get('cotton'), 'without_properties' => '0', 'without_options' => '1'],
+        ]);
+
+        $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
+
+        static::assertNotNull($result);
+        static::assertSame(
+            [
+                'properties-base',
+                'options-base',
+                'properties-group-' . $ids->get('color'),
+                'options-group-' . $ids->get('color'),
+                'options-group-' . $ids->get('size'),
+                'properties-group-' . $ids->get('material'),
+            ],
+            array_map(static fn (Aggregation $aggregation): string => $aggregation->getName(), $result->getAggregations())
+        );
+    }
+
     public function testProcess(): void
     {
         $request = new Request();
@@ -253,7 +286,7 @@ class PropertyFilterHandlerTest extends TestCase
         $context = Generator::generateSalesChannelContext(languageInfo: $languageInfo);
 
         $groupRepository = new StaticEntityRepository([
-            static function (Criteria $criteria) {
+            static function (Criteria $criteria): PropertyGroupCollection {
                 static::assertContains('color', $criteria->getIds());
                 static::assertContains('size', $criteria->getIds());
 
@@ -274,7 +307,7 @@ class PropertyFilterHandlerTest extends TestCase
         ], new PropertyGroupDefinition());
 
         $repository = new StaticEntityRepository([
-            static function (Criteria $criteria) {
+            static function (Criteria $criteria): PropertyGroupOptionCollection {
                 static::assertContains('red', $criteria->getIds());
                 static::assertContains('green', $criteria->getIds());
                 static::assertContains('xl', $criteria->getIds());
@@ -377,7 +410,7 @@ class PropertyFilterHandlerTest extends TestCase
         $context = Generator::generateSalesChannelContext();
 
         $groupRepository = StaticEntityRepository::of(PropertyGroupCollection::class, [
-            static fn (Criteria $criteria) => new PropertyGroupCollection([
+            static fn (Criteria $criteria): PropertyGroupCollection => new PropertyGroupCollection([
                 (new PropertyGroupEntity())->assign([
                     'id' => 'material',
                     'sortingType' => PropertyGroupDefinition::SORTING_TYPE_POSITION,
@@ -387,7 +420,7 @@ class PropertyFilterHandlerTest extends TestCase
         ], new PropertyGroupDefinition());
 
         $repository = StaticEntityRepository::of(PropertyGroupOptionCollection::class, [
-            static function (Criteria $criteria) {
+            static function (Criteria $criteria): PropertyGroupOptionCollection {
                 static::assertContains('linen', $criteria->getIds());
                 static::assertContains('silk', $criteria->getIds());
 

@@ -224,7 +224,7 @@ class ToolSearch
             $score += self::ALL_WORDS;
         }
 
-        if ($words !== [] && \count(array_unique($matchedNameWords)) >= \count(array_unique($words))) {
+        if (\count(array_unique($matchedNameWords)) >= \count(array_unique($words))) {
             $score += self::ALL_WORDS_IN_NAME;
             if (\count($nameWords) === \count($words)) {
                 $score += self::NAME_IS_QUERY;

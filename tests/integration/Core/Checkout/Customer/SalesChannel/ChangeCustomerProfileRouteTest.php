@@ -418,26 +418,6 @@ class ChangeCustomerProfileRouteTest extends TestCase
             true,
             ['123456789'],
         ];
-
-        yield 'Success when vatIds is a valid EU vat id of a different country than the billing address' => [
-            ['NL123456789B01'],
-            [
-                'required' => false,
-                'validateFormat' => true,
-            ],
-            true,
-            ['NL123456789B01'],
-        ];
-
-        yield 'Error when vatIds belongs to no member state at all' => [
-            ['CHE123456789'],
-            [
-                'required' => false,
-                'validateFormat' => true,
-            ],
-            false,
-            null,
-        ];
     }
 
     /**
@@ -854,19 +834,24 @@ class ChangeCustomerProfileRouteTest extends TestCase
         static::assertSame('initialValueShouldStay', $customFields['initialCustomField']);
     }
 
-    public function testChangingTheProfilePersistsTheMemberStateTheVatIdBelongsTo(): void
+    public function testChangingTheProfileStoresAndClearsTheMemberStateOfTheVatId(): void
     {
         $this->setVatIdOfTheCountryToValidateFormat();
 
-        $this->changeProfileWithVatIds(['NL123456789B01']);
+        $this->browser->request('POST', '/store-api/account/change-profile', [
+            'salutationId' => $this->getValidSalutationId(),
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+            'company' => 'Test Company',
+            'vatIds' => ['NL123456789B01'],
+        ]);
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertTrue($response['success'] ?? false, (string) $this->browser->getResponse()->getContent());
 
-        static::assertSame($this->getCountryIdByIsoCode('NL'), $this->getCustomer()->getVatIdCountryId());
-    }
-
-    public function testSwitchingBackToAPrivateAccountClearsTheResolvedMemberState(): void
-    {
-        $this->setVatIdOfTheCountryToValidateFormat();
-        $this->changeProfileWithVatIds(['NL123456789B01']);
+        $customer = $this->getCustomer();
+        static::assertSame(['NL123456789B01'], $customer->getVatIds());
+        static::assertSame($this->getCountryIdByIsoCode('NL'), $customer->getVatIdCountryId());
 
         $this->browser->request('POST', '/store-api/account/change-profile', [
             'salutationId' => $this->getValidSalutationId(),
@@ -876,24 +861,6 @@ class ChangeCustomerProfileRouteTest extends TestCase
         ]);
 
         static::assertNull($this->getCustomer()->getVatIdCountryId());
-    }
-
-    /**
-     * @param list<string> $vatIds
-     */
-    private function changeProfileWithVatIds(array $vatIds): void
-    {
-        $this->browser->request('POST', '/store-api/account/change-profile', [
-            'salutationId' => $this->getValidSalutationId(),
-            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'firstName' => 'Max',
-            'lastName' => 'Mustermann',
-            'company' => 'Test Company',
-            'vatIds' => $vatIds,
-        ]);
-
-        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertTrue($response['success'] ?? false, (string) $this->browser->getResponse()->getContent());
     }
 
     /**

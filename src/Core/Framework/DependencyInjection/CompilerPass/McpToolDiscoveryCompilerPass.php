@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -86,6 +87,8 @@ class McpToolDiscoveryCompilerPass implements CompilerPassInterface
                 }
             }
         }
+
+        $this->removeFeedbackToolWhenDisabled($container);
 
         $this->enforceToolAllowlist($container, $this->adminToolIds($container));
 
@@ -354,6 +357,20 @@ class McpToolDiscoveryCompilerPass implements CompilerPassInterface
 
         // An authored toolset description promises the whole toolset, see McpToolAnalysisCompilerPass.
         $container->setParameter(self::TRIMMED_TOOL_GROUPS_PARAMETER, array_keys($trimmedGroups));
+    }
+
+    /**
+     * `shopware.mcp.feedback_tool_enabled` is on by default. Removing the definition, as the allowlist does,
+     * keeps the tool out of every list, search and toolset of the endpoint, not just uncallable.
+     */
+    private function removeFeedbackToolWhenDisabled(ContainerBuilder $container): void
+    {
+        if ($container->hasParameter('shopware.mcp.feedback_tool_enabled')
+            && $container->getParameter('shopware.mcp.feedback_tool_enabled') === false
+            && $container->hasDefinition(FeedbackTool::class)
+        ) {
+            $container->removeDefinition(FeedbackTool::class);
+        }
     }
 
     /**

@@ -117,19 +117,50 @@ class SalesChannelContextPersister
             ]
         );
 
+        $cartToken = $oldToken;
+
         if ($affected === 0) {
             $customer = $context->getCustomer();
+            $salesChannelId = Uuid::fromHexToBytes($context->getSalesChannelId());
+            $customerId = $customer ? Uuid::fromHexToBytes($customer->getId()) : null;
 
-            $this->connection->insert('sales_channel_api_context', [
-                'token' => $newToken,
-                'payload' => json_encode([]),
-                'sales_channel_id' => Uuid::fromHexToBytes($context->getSalesChannelId()),
-                'customer_id' => $customer ? Uuid::fromHexToBytes($customer->getId()) : null,
-                'updated_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-            ]);
+            // The reused row keeps its cart under its own token, so that cart has to move to the new token,
+            // not the one of the old token.
+            if ($customerId !== null) {
+                $reusedToken = $this->connection->fetchOne(
+                    'SELECT `token` FROM `sales_channel_api_context` WHERE `sales_channel_id` = :salesChannelId AND `customer_id` = :customerId',
+                    ['salesChannelId' => $salesChannelId, 'customerId' => $customerId]
+                );
+
+                if (\is_string($reusedToken)) {
+                    $cartToken = $reusedToken;
+                }
+            }
+
+            // The old token's row can be gone (expired, cleaned up, or never persisted) while the customer
+            // still has a context row for this sales channel. That row is this customer's context, so hand
+            // it the new token instead of inserting a second one and violating the unique key on
+            // (sales_channel_id, customer_id). The payload is left alone: replace() renames the token, and
+            // the caller writes the payload through save() afterwards.
+            $this->connection->executeStatement(
+                <<<'SQL'
+                INSERT INTO `sales_channel_api_context` (`token`, `payload`, `sales_channel_id`, `customer_id`, `updated_at`)
+                VALUES (:newToken, :payload, :salesChannelId, :customerId, :updatedAt)
+                ON DUPLICATE KEY UPDATE
+                    `token` = :newToken,
+                    `updated_at` = :updatedAt
+                SQL,
+                [
+                    'newToken' => $newToken,
+                    'payload' => json_encode([], \JSON_THROW_ON_ERROR),
+                    'salesChannelId' => $salesChannelId,
+                    'customerId' => $customerId,
+                    'updatedAt' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                ]
+            );
         }
 
-        $this->cartPersister->replace($oldToken, $newToken, $context);
+        $this->cartPersister->replace($cartToken, $newToken, $context);
 
         $context->assign(['token' => $newToken]);
         $this->eventDispatcher->dispatch(new SalesChannelContextTokenChangeEvent($context, $oldToken, $newToken));

@@ -149,7 +149,7 @@ class McpToolFeatureDefinitionTest extends TestCase
 
     public function testAnnotationFlagsAreOptionalAndStayUnsetWhenOmitted(): void
     {
-        $configs = $this->fromXml('<mcp-tool name="plain" url="https://app.example.com/plain"><label>Plain</label></mcp-tool>');
+        $configs = $this->fromXml('omitted');
 
         static::assertNull($configs[0]->readOnly);
         static::assertNull($configs[0]->destructive);
@@ -157,10 +157,7 @@ class McpToolFeatureDefinitionTest extends TestCase
 
     public function testAnnotationFlagsAcceptTheXmlBooleanLiterals(): void
     {
-        $configs = $this->fromXml(
-            '<mcp-tool name="a" url="https://app.example.com/a" read-only="1" destructive="0"><label>A</label></mcp-tool>'
-            . '<mcp-tool name="b" url="https://app.example.com/b" read-only="false" destructive="true"><label>B</label></mcp-tool>'
-        );
+        $configs = $this->fromXml('xml-boolean-literals');
 
         static::assertTrue($configs[0]->readOnly);
         static::assertFalse($configs[0]->destructive);
@@ -173,7 +170,7 @@ class McpToolFeatureDefinitionTest extends TestCase
         $this->expectException(AppException::class);
         $this->expectExceptionMessageMatches('/read-only.*maybe/s');
 
-        $this->fromXml('<mcp-tool name="a" url="https://app.example.com/a" read-only="maybe"><label>A</label></mcp-tool>');
+        $this->fromXml('not-a-boolean');
     }
 
     public function testStoredToolsWithoutAnnotationFlagsStayUnset(): void
@@ -267,21 +264,17 @@ class McpToolFeatureDefinitionTest extends TestCase
     }
 
     /**
+     * @param string $fixture a directory below _fixtures/annotation-flags that holds a Resources/mcp.xml
+     *
      * @return list<McpToolConfig>
      */
-    private function fromXml(string $tools): array
+    private function fromXml(string $fixture): array
     {
-        $dir = sys_get_temp_dir() . '/' . uniqid('mcp-xml-', true);
-        mkdir($dir . '/Resources', recursive: true);
-        file_put_contents($dir . '/Resources/mcp.xml', '<?xml version="1.0" encoding="UTF-8"?><mcp><mcp-tools>' . $tools . '</mcp-tools></mcp>');
-
-        try {
-            return $this->definition->fromApp(static::createStub(Manifest::class), new Filesystem($dir), 'en-GB');
-        } finally {
-            unlink($dir . '/Resources/mcp.xml');
-            rmdir($dir . '/Resources');
-            rmdir($dir);
-        }
+        return $this->definition->fromApp(
+            static::createStub(Manifest::class),
+            new Filesystem(__DIR__ . '/_fixtures/annotation-flags/' . $fixture),
+            'en-GB',
+        );
     }
 
     /**

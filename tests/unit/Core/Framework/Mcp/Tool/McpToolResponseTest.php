@@ -116,6 +116,7 @@ class McpToolResponseTest extends TestCase
         static::assertTrue($result->isError());
         static::assertSame('Missing privilege: order:read', $result->error->message);
         static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error->code);
+        static::assertSame(['privileges' => ['order:read']], $result->error->details);
     }
 
     public function testDecodeJsonOrErrorReturnsArrayOnValidInput(): void

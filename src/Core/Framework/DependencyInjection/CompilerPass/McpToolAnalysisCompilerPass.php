@@ -128,15 +128,23 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
     }
 
     /**
-     * Reads #[McpToolRequires] attributes from every registered tool and stores the resolved
-     * privilege map as a container parameter for the API endpoint and CLI command.
+     * Reads #[McpToolRequires] attributes from every registered tool and stores two container parameters.
      *
-     * The map is purely informational — it does NOT enforce privileges at runtime.
+     * `tool_privileges` lists every privilege a tool can need, conditional ones included, for the API
+     * endpoint, the CLI command and the Admin UI. `tool_privilege_rules` keeps each attribute with its
+     * conditions, and McpToolPrivilegeEnforcer enforces it before the tool runs. `tool_names` lists every class-based
+     * tool, so the enforcer tells them from app tools, which have no class and are read from the app storage.
      */
     private function buildToolPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
         /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $privilegeMap */
         $privilegeMap = [];
+
+        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, entityKey: ?string}>> $ruleMap */
+        $ruleMap = [];
+
+        /** @var list<string> $toolNames */
+        $toolNames = [];
 
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
             $definition = $container->getDefinition($serviceId);
@@ -147,18 +155,33 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                 continue;
             }
 
+            $toolNames[] = $toolInfo['name'];
+
             $static = [];
             $entityParam = null;
             $operations = [];
+            $rules = [];
 
             foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequires::class) as $attr) {
                 /** @var McpToolRequires $instance */
                 $instance = $attr->newInstance();
 
+                $rules[] = [
+                    'privilege' => $instance->privilege,
+                    'entityParam' => $instance->entityParam,
+                    'operations' => $instance->operations,
+                    'whenArgument' => $instance->whenArgument,
+                    'whenArgumentEquals' => $instance->whenArgumentEquals,
+                    'exceptDryRun' => $instance->exceptDryRun,
+                    'recordsArgument' => $instance->recordsArgument,
+                    'entityKey' => $instance->entityKey,
+                ];
+
                 if ($instance->privilege !== null) {
                     $static[] = $instance->privilege;
-                } elseif ($instance->entityParam !== null) {
-                    $entityParam = $instance->entityParam;
+                } elseif ($instance->entityParam !== null || $instance->entityKey !== null) {
+                    // Shown to operators as "<entity>:<operation>", whether one argument or each record names the entity.
+                    $entityParam = $instance->entityParam ?? $instance->entityKey;
                     $operations = array_merge($operations, $instance->operations);
                 }
             }
@@ -169,10 +192,13 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     'entityParam' => $entityParam,
                     'operations' => array_values(array_unique($operations)),
                 ];
+                $ruleMap[$toolInfo['name']] = $rules;
             }
         }
 
         $container->setParameter($paramPrefix . 'tool_privileges', $privilegeMap);
+        $container->setParameter($paramPrefix . 'tool_privilege_rules', $ruleMap);
+        $container->setParameter($paramPrefix . 'tool_names', $toolNames);
     }
 
     /**

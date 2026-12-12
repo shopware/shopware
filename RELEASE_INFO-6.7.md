@@ -501,6 +501,21 @@ The content of JSON fields such as `customFields` is not checked, and the Admin 
 An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
 The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 
+### MCP tool `shopware-state-transition` and the `state` toolset
+
+The new MCP tool `shopware-state-transition` moves any record with a state machine to another state, for example an order, an order transaction or an order delivery, and replaces `shopware-order-state`, which is deprecated.
+The tool takes a list of transitions with `entity`, `id`, `action` and, for an entity with several state fields, `stateField`; a call takes at most 100 transitions.
+It reads every record first and changes nothing when a record cannot take its first action.
+In a real run the transitions are applied one by one in their own database transactions, and the call stops at the first failure.
+There is no transaction around the whole call, because a transition dispatches its events, for example flows, mails and webhooks, right away and a rollback could not take those back.
+The result lists the status of every transition: `applied`, `failed`, `notAttempted`, or `indeterminate` when a transition failed and it could not be read afterwards whether its state was written.
+A transition counts as `applied` after an error when the record is in the state the action leads to.
+A transition with a key other than `entity`, `id`, `action` and `stateField` is rejected.
+The tool needs `<entity>:read` and `<entity>:update` for every entity named in `transitions`.
+
+The tool belongs to the new `state` toolset, which replaces the `order` toolset of the deprecated tool.
+Add `?toolsets=state` to the MCP endpoint URL to advertise it, or find it with `shopware-tool-search`.
+
 ## API
 
 ### App template priority requires a value when set explicitly

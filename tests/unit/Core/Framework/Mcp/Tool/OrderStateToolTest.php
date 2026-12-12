@@ -2,9 +2,9 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
@@ -24,12 +24,16 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineTransition\StateMachineTransitionEntity;
+use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\System\StateMachine\Transition;
 
 /**
  * @internal
@@ -103,45 +107,6 @@ class OrderStateToolTest extends TestCase
         static::assertCount(2, $output->data['order']['availableTransitions']);
     }
 
-    public function testDeniesWritePermissionOnCommit(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['order:read']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $order = $this->buildOrder('open', 'open', 'open');
-        $tool = $this->createToolWithContext($order, $context, availableActions: ['cancel']);
-
-        $output = ($tool)(orderNumber: '10001', orderAction: 'cancel', dryRun: false);
-
-        static::assertTrue($output->isError());
-        static::assertStringContainsString('Missing privilege', $output->error->message);
-    }
-
-    public function testDeniesAccessWithoutReadPermission(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions([]);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new OrderStateTool(
-            $registry,
-            $contextProvider,
-            static::createStub(StateMachineRegistry::class),
-            static::createStub(Connection::class),
-        );
-        $output = ($tool)(orderNumber: '10001', orderAction: 'cancel');
-
-        static::assertTrue($output->isError());
-        static::assertStringContainsString('order:read', $output->error->message);
-    }
-
     public function testOnlyTransactionWritePrivilegeCheckedWhenOnlyTransactionAction(): void
     {
         $source = new AdminApiSource(null, null);
@@ -211,33 +176,173 @@ class OrderStateToolTest extends TestCase
         static::assertSame([], $output->data['order']['availableTransitions']);
     }
 
-    public function testNonDryRunWrapsTransitionsInTransaction(): void
+    public function testCommitStopsAtTheFirstFailingTransitionAndReportsEachTransition(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
+        $applied = [];
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['process', 'paid', 'ship'],
+            transition: function (Transition $transition) use (&$applied): StateMachineStateCollection {
+                if ($transition->getEntityName() === 'order_transaction') {
+                    throw StateMachineException::illegalStateTransition('open', 'paid', ['process']);
+                }
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('transactional')
-            ->willReturnCallback(fn (callable $fn) => $fn());
+                $applied[] = $transition->getEntityName();
 
-        $tool = $this->createToolWithContext($order, Context::createDefaultContext(), ['process'], true, false, $connection);
+                return new StateMachineStateCollection();
+            },
+        );
+
+        $output = ($tool)(orderNumber: '10001', orderAction: 'process', transactionAction: 'paid', deliveryAction: 'ship', dryRun: false);
+
+        static::assertTrue($output->isError());
+        static::assertSame(['order'], $applied, 'The delivery after the failed transaction must not be attempted.');
+        static::assertStringContainsString('Transition "paid" of order_transaction', $output->error->message);
+        static::assertStringContainsString('applied before it are kept', $output->error->message);
+
+        $details = $output->error->details;
+        static::assertSame(['entity' => 'order_transaction', 'id' => $order->getTransactions()?->first()?->getId(), 'action' => 'paid'], $details['failed']);
+        static::assertSame('applied', $details['order']['status']);
+        static::assertTrue($details['order']['executed']);
+        static::assertSame('failed', $details['transactions'][0]['status']);
+        static::assertFalse($details['transactions'][0]['executed']);
+        static::assertArrayHasKey('code', $details['transactions'][0]['error']);
+        static::assertSame('notAttempted', $details['deliveries'][0]['status']);
+        static::assertFalse($details['deliveries'][0]['executed']);
+    }
+
+    public function testCommitReportsATransitionWhoseEventSubscriberFailsAsApplied(): void
+    {
+        // StateMachineRegistry::transition() commits the new state before it dispatches the transition events,
+        // so a failing subscriber leaves the order in its new state.
+        $order = $this->buildOrder('open', 'open', 'open');
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['process', 'ship'],
+            transition: static function () use ($order): never {
+                $inProgress = new StateMachineStateEntity();
+                $inProgress->setId(Uuid::randomHex());
+                $inProgress->setTechnicalName('process_target');
+                $order->setStateMachineState($inProgress);
+
+                throw new \RuntimeException('subscriber failed');
+            },
+        );
+
+        $output = ($tool)(orderNumber: '10001', orderAction: 'process', deliveryAction: 'ship', dryRun: false);
+
+        static::assertSame(McpToolError::INTERNAL_ERROR, $output->error?->code);
+        static::assertStringContainsString('Transition "process" of order "' . $order->getId() . '" was applied, but a step after it failed:', $output->error->message);
+
+        $details = $output->error->details;
+        static::assertSame('applied', $details['order']['status']);
+        static::assertTrue($details['order']['executed']);
+        static::assertSame('open', $details['order']['from']);
+        static::assertSame('process_target', $details['order']['to']);
+        static::assertSame(McpToolError::INTERNAL_ERROR, $details['order']['error']['code']);
+        static::assertSame('notAttempted', $details['deliveries'][0]['status']);
+    }
+
+    public function testCommitDoesNotReportAConcurrentStateChangeAsApplied(): void
+    {
+        // The transition fails without writing anything while another request moves the order to a state that
+        // is not the target of the action: it is no transition of this call.
+        $order = $this->buildOrder('open', 'open', 'open');
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['process'],
+            transition: static function () use ($order): never {
+                $other = new StateMachineStateEntity();
+                $other->setId(Uuid::randomHex());
+                $other->setTechnicalName('cancelled');
+                $order->setStateMachineState($other);
+
+                throw StateMachineException::illegalStateTransition('open', 'process', []);
+            },
+        );
 
         $output = ($tool)(orderNumber: '10001', orderAction: 'process', dryRun: false);
 
-        static::assertFalse($output->isError());
-        static::assertFalse($output->meta['dryRun']);
+        static::assertTrue($output->isError());
+        static::assertStringContainsString('Transition "process" of order', $output->error->message);
+        static::assertStringNotContainsString('was applied', $output->error->message);
+        static::assertSame('failed', $output->error->details['order']['status']);
+        static::assertFalse($output->error->details['order']['executed']);
+        static::assertArrayNotHasKey('to', $output->error->details['order']);
     }
 
-    public function testDryRunDoesNotUseTransaction(): void
+    public function testCommitReportsATransitionAsIndeterminateWhenTheRecordCannotBeReadAgain(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['process', 'ship'],
+            transition: static fn (): never => throw new \RuntimeException('subscriber failed'),
+            throwOnSecondSearch: true,
+        );
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('transactional');
+        $output = ($tool)(orderNumber: '10001', orderAction: 'process', deliveryAction: 'ship', dryRun: false);
 
-        $tool = $this->createToolWithContext($order, Context::createDefaultContext(), ['cancel'], false, false, $connection);
+        static::assertTrue($output->isError());
+        static::assertStringContainsString('It could not be checked whether this transition was applied', $output->error->message);
 
-        ($tool)(orderNumber: '10001', orderAction: 'cancel', dryRun: true);
+        $details = $output->error->details;
+        static::assertSame('indeterminate', $details['order']['status']);
+        static::assertFalse($details['order']['executed']);
+        static::assertArrayNotHasKey('to', $details['order']);
+        static::assertSame('notAttempted', $details['deliveries'][0]['status']);
+    }
+
+    public function testCommitSkipsARecordWithoutTheActionAndAppliesTheRest(): void
+    {
+        $order = $this->buildOrder('open', 'paid', 'open');
+        $openTransaction = $this->buildTransaction('open');
+        $order->getTransactions()?->add($openTransaction);
+        $paidTransactionId = $order->getTransactions()?->first()?->getId();
+
+        $applied = [];
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['paid'],
+            transition: function (Transition $transition) use (&$applied): StateMachineStateCollection {
+                $applied[] = $transition->getEntityId();
+
+                return new StateMachineStateCollection();
+            },
+            availableActionsFor: fn (string $entityId): array => $entityId === $paidTransactionId ? [] : ['paid'],
+        );
+
+        $output = ($tool)(orderNumber: '10001', transactionAction: 'paid', dryRun: false);
+
+        static::assertFalse($output->isError());
+        static::assertSame([$openTransaction->getId()], $applied);
+        static::assertSame('skipped', $output->data['transactions'][0]['status']);
+        static::assertFalse($output->data['transactions'][0]['executed']);
+        static::assertStringContainsString('not available', $output->data['transactions'][0]['note']);
+        static::assertSame('applied', $output->data['transactions'][1]['status']);
+        static::assertTrue($output->data['transactions'][1]['executed']);
+    }
+
+    public function testDryRunAppliesNothing(): void
+    {
+        $order = $this->buildOrder('open', 'open', 'open');
+        $tool = $this->createToolWithContext(
+            $order,
+            Context::createDefaultContext(),
+            ['cancel'],
+            transition: static fn (): never => throw new \LogicException('A dry run must not apply a transition.'),
+        );
+
+        $output = ($tool)(orderNumber: '10001', orderAction: 'cancel', transactionAction: 'cancel', deliveryAction: 'cancel', dryRun: true);
+
+        static::assertFalse($output->isError());
+        static::assertArrayNotHasKey('status', $output->data['order']);
     }
 
     /**
@@ -261,7 +366,9 @@ class OrderStateToolTest extends TestCase
         array $availableActions,
         bool $executeTransitions = false,
         bool $throwOnGetTransitions = false,
-        ?Connection $connection = null,
+        ?\Closure $transition = null,
+        ?\Closure $availableActionsFor = null,
+        bool $throwOnSecondSearch = false,
     ): OrderStateTool {
         $collection = new OrderCollection();
         if ($order !== null) {
@@ -271,7 +378,18 @@ class OrderStateToolTest extends TestCase
         $result = new EntitySearchResult('order', $collection->count(), $collection, null, new Criteria(), $context);
 
         $repository = static::createStub(EntityRepository::class);
-        $repository->method('search')->willReturn($result);
+        if ($throwOnSecondSearch) {
+            $searches = 0;
+            $repository->method('search')->willReturnCallback(static function () use (&$searches, $result): EntitySearchResult {
+                if (++$searches > 1) {
+                    throw new \RuntimeException('database gone');
+                }
+
+                return $result;
+            });
+        } else {
+            $repository->method('search')->willReturn($result);
+        }
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getRepository')->willReturn($repository);
@@ -285,37 +403,46 @@ class OrderStateToolTest extends TestCase
             $stateMachineRegistry->method('getAvailableTransitions')
                 ->willThrowException(new \RuntimeException('State machine not found'));
         } else {
-            $transitions = [];
-            foreach ($availableActions as $action) {
-                $transition = new StateMachineTransitionEntity();
-                $transition->setId(Uuid::randomHex());
-                $transition->setActionName($action);
-                $transition->setUniqueIdentifier(Uuid::randomHex());
-                $toState = new StateMachineStateEntity();
-                $toState->setTechnicalName($action . '_target');
-                $transition->setToStateMachineState($toState);
-                $transitions[] = $transition;
-            }
-
-            $stateMachineRegistry->method('getAvailableTransitions')->willReturn($transitions);
+            $availableActionsFor ??= static fn (): array => $availableActions;
+            $stateMachineRegistry->method('getAvailableTransitions')->willReturnCallback(
+                static fn (string $entityName, string $entityId): array => self::transitions($availableActionsFor($entityId)),
+            );
         }
 
-        if ($executeTransitions) {
-            $stateCollection = new StateMachineStateCollection();
-            $stateMachineRegistry->method('transition')->willReturn($stateCollection);
-        }
-
-        if ($connection === null) {
-            $connection = static::createStub(Connection::class);
-            $connection->method('transactional')->willReturnCallback(fn (callable $fn) => $fn());
+        if ($transition !== null) {
+            $stateMachineRegistry->method('transition')->willReturnCallback($transition);
+        } elseif ($executeTransitions) {
+            $stateMachineRegistry->method('transition')->willReturn(new StateMachineStateCollection());
         }
 
         return new OrderStateTool(
             $registry,
             $contextProvider,
-            $stateMachineRegistry,
-            $connection,
+            new McpStateTransitionService($stateMachineRegistry),
+            new McpToolErrorMapper(new NullLogger(), $registry),
         );
+    }
+
+    /**
+     * @param list<string> $actions
+     *
+     * @return list<StateMachineTransitionEntity>
+     */
+    private static function transitions(array $actions): array
+    {
+        $transitions = [];
+        foreach ($actions as $action) {
+            $transition = new StateMachineTransitionEntity();
+            $transition->setId(Uuid::randomHex());
+            $transition->setActionName($action);
+            $transition->setUniqueIdentifier(Uuid::randomHex());
+            $toState = new StateMachineStateEntity();
+            $toState->setTechnicalName($action . '_target');
+            $transition->setToStateMachineState($toState);
+            $transitions[] = $transition;
+        }
+
+        return $transitions;
     }
 
     private function buildOrder(string $orderState, string $transactionState, string $deliveryState): OrderEntity
@@ -327,16 +454,7 @@ class OrderStateToolTest extends TestCase
         $state->setTechnicalName($orderState);
         $state->setUniqueIdentifier(Uuid::randomHex());
 
-        $txState = new StateMachineStateEntity();
-        $txState->setId(Uuid::randomHex());
-        $txState->setTechnicalName($transactionState);
-        $txState->setUniqueIdentifier(Uuid::randomHex());
-
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId(Uuid::randomHex());
-        $transaction->setStateMachineState($txState);
-        $transaction->setAmount(new CalculatedPrice(99.99, 99.99, new CalculatedTaxCollection(), new TaxRuleCollection()));
-        $transaction->setUniqueIdentifier(Uuid::randomHex());
+        $transaction = $this->buildTransaction($transactionState);
 
         $delState = new StateMachineStateEntity();
         $delState->setId(Uuid::randomHex());
@@ -357,5 +475,21 @@ class OrderStateToolTest extends TestCase
         $order->setUniqueIdentifier($orderId);
 
         return $order;
+    }
+
+    private function buildTransaction(string $state): OrderTransactionEntity
+    {
+        $txState = new StateMachineStateEntity();
+        $txState->setId(Uuid::randomHex());
+        $txState->setTechnicalName($state);
+        $txState->setUniqueIdentifier(Uuid::randomHex());
+
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId(Uuid::randomHex());
+        $transaction->setStateMachineState($txState);
+        $transaction->setAmount(new CalculatedPrice(99.99, 99.99, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        $transaction->setUniqueIdentifier($transaction->getId());
+
+        return $transaction;
     }
 }

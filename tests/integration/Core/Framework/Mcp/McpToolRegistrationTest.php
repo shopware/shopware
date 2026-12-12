@@ -54,6 +54,7 @@ class McpToolRegistrationTest extends TestCase
         yield 'shopware-entity-read' => ['shopware-entity-read'];
         yield 'shopware-entity-search' => ['shopware-entity-search'];
         yield 'shopware-entity-upsert' => ['shopware-entity-upsert'];
+        yield 'shopware-state-transition' => ['shopware-state-transition'];
     }
 
     /**

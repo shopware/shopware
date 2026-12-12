@@ -12,13 +12,16 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
@@ -54,6 +57,8 @@ abstract class McpScenarioTestCase extends TestCase
 
     protected OrderStateTool $orderStateTool;
 
+    protected StateTransitionTool $stateTransitionTool;
+
     protected function setUp(): void
     {
         $container = static::getContainer();
@@ -84,12 +89,14 @@ abstract class McpScenarioTestCase extends TestCase
 
         $systemConfigService = $container->get(SystemConfigService::class);
         \assert($systemConfigService instanceof SystemConfigService);
-        $this->systemConfigReadTool = new SystemConfigReadTool($systemConfigService, $contextProvider);
-        $this->systemConfigWriteTool = new SystemConfigWriteTool($systemConfigService, $contextProvider);
+        $this->systemConfigReadTool = new SystemConfigReadTool($systemConfigService);
+        $this->systemConfigWriteTool = new SystemConfigWriteTool($systemConfigService);
 
         $stateMachineRegistry = $container->get(StateMachineRegistry::class);
         \assert($stateMachineRegistry instanceof StateMachineRegistry);
-        $this->orderStateTool = new OrderStateTool($registry, $contextProvider, $stateMachineRegistry, $container->get(Connection::class));
+        $stateTransitions = new McpStateTransitionService($stateMachineRegistry);
+        $this->orderStateTool = new OrderStateTool($registry, $contextProvider, $stateTransitions, $container->get(McpToolErrorMapper::class));
+        $this->stateTransitionTool = new StateTransitionTool($registry, $contextProvider, $stateTransitions, $container->get(McpToolErrorMapper::class));
     }
 
     protected function assertToolSucceeded(McpToolResult $output): McpToolResult

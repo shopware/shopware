@@ -395,9 +395,30 @@ class Criteria extends Struct implements \Stringable
         return $this;
     }
 
+    /**
+     * Checks whether the association exists without adding it. Also supports nested paths
+     *
+     * e.g `$criteria->hasAssociation('categories.media.thumbnails')`
+     */
     public function hasAssociation(string $field): bool
     {
-        return isset($this->associations[$field]);
+        $criteria = $this;
+        $found = false;
+
+        foreach (explode('.', $field) as $part) {
+            if (mb_strtolower($part) === 'extensions') {
+                continue;
+            }
+
+            if (!isset($criteria->associations[$part])) {
+                return false;
+            }
+
+            $criteria = $criteria->associations[$part];
+            $found = true;
+        }
+
+        return $found;
     }
 
     public function resetSorting(): self

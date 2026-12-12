@@ -190,7 +190,7 @@ class AppMcpCapabilityExecutor
             return $this->appFailure($appError === null ? $message : $message . ' ' . $appError);
         }
 
-        if ($body === '') {
+        if (trim($body) === '') {
             $this->logger->error('App MCP capability returned an empty response', [
                 'capability' => $capabilityName,
                 'url' => $url,

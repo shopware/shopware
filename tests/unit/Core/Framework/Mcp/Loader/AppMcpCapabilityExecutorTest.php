@@ -503,6 +503,23 @@ class AppMcpCapabilityExecutorTest extends TestCase
         );
     }
 
+    public function testSubrequestErrorStatusKeepsTheFailureEnvelopeOfTheScript(): void
+    {
+        $requestStack = static::createStub(RequestStack::class);
+        $requestStack->method('getCurrentRequest')->willReturn(new Request());
+
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
+
+        $body = '{"success":false,"error":"Order 10001 not found","code":"not_found"}';
+        $kernel = static::createStub(KernelInterface::class);
+        $kernel->method('handle')->willReturn(new SymfonyResponse($body, 404));
+
+        $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
+
+        static::assertSame($body, $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []));
+    }
+
     #[DataProvider('externalErrorResponseProvider')]
     public function testExternalErrorStatusReturnsAppError(Response $response, string $expectedMessage): void
     {
@@ -528,6 +545,11 @@ class AppMcpCapabilityExecutorTest extends TestCase
         yield 'a body that is not JSON is not passed on' => [
             new Response(502, [], '<html><body>Bad Gateway</body></html>'),
             'App capability "sync-orders" failed with HTTP status 502.',
+        ];
+
+        yield 'a whitespace-only success response is a failure, not a result' => [
+            new Response(200, [], " \n "),
+            'App capability "sync-orders" returned an empty response.',
         ];
 
         yield 'an empty success response is a failure, not an empty result' => [

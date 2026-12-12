@@ -49,7 +49,9 @@ A non-2xx status, on the subrequest and the HMAC path alike, makes the call fail
 - Any other body becomes `{"success": false, "error": "...", "code": "app_error"}` (`McpToolError::APP_ERROR`).
   The message names the HTTP status and the `detail` (or `title`) of the first entry of Shopware's `{"errors": [...]}` response, which a failing app script returns.
   The rest of the body is not passed on; the status and the extracted message are logged on the `mcp` channel.
-- An empty body with a 2xx status fails with `app_error` too.
+- An empty or whitespace-only body with a 2xx status fails with `app_error` too.
+- A connection error, timeout or exception from the subrequest fails with `app_error` as well.
+  The message is generic (`could not be reached` / `internal execution failed`); the exception message can carry hosts or SQL, so it is only logged.
 
 Tools render the failure envelope with `isError: true`; prompts and resources throw their `appPromptFailed` / `appResourceFailed` exception.
 

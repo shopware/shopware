@@ -45,7 +45,7 @@ class McpToolResultFormatTest extends TestCase
 
         static::assertFalse($result['isError'] ?? false, json_encode($result, \JSON_THROW_ON_ERROR));
         static::assertSame(['dryRun' => true], $result['structuredContent']['_meta'] ?? null);
-        static::assertSame('upsert', $result['structuredContent']['result'][0]['operation'] ?? null);
+        static::assertSame('insert', $result['structuredContent']['result'][0]['operation'] ?? null);
 
         $legacy = $this->callTool('shopware-entity-upsert', $arguments, '2025-03-26');
 

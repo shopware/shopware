@@ -8,7 +8,9 @@
             "loading-error": "The system checks could not be loaded.",
             "checks-title": "Checks",
             "checks-subtitle": "The last result of each check.",
-            "run-all": "Run all"
+            "run-all": "Run all",
+            "filter-tag": "Tag",
+            "filter-all": "All"
         },
         "status": {
             "OK": "OK",
@@ -41,7 +43,8 @@
             "not-run": "This check has not run yet.",
             "category-line": "{category} check",
             "checked-at": "Last run {date}",
-            "checked-at-outdated": "Last run {date}, outdated"
+            "checked-at-outdated": "Last run {date}, outdated",
+            "tags": "Tag: {tags}"
         },
         "summary": {
             "passed": "The check passed. | All {count} checks passed.",
@@ -148,6 +151,9 @@
         "locales": {
             "summary": "{count} locale code is not valid. | {count} locale codes are not valid.",
             "codes": "Invalid locale codes"
+        },
+        "tag": {
+            "apps": "Apps"
         }
     },
     "sw-privileges": {

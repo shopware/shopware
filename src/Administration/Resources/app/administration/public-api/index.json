@@ -15445,6 +15445,8 @@
                 "sw_settings_system_health_index",
                 "sw_settings_system_health_index_checks",
                 "sw_settings_system_health_index_content",
+                "sw_settings_system_health_index_sidebar",
+                "sw_settings_system_health_index_sidebar_filter",
                 "sw_settings_system_health_index_smart_bar_header",
                 "sw_settings_system_health_index_summary"
             ]
@@ -45060,6 +45062,9 @@
         "sw-settings-system-health.check-row.run": [
             "sw-settings-system-health"
         ],
+        "sw-settings-system-health.check-row.tags": [
+            "sw-settings-system-health"
+        ],
         "sw-settings-system-health.check.AdministrationReadiness": [
             "sw-settings-system-health"
         ],
@@ -45100,6 +45105,12 @@
             "sw-settings-system-health"
         ],
         "sw-settings-system-health.index.checks-title": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.index.filter-all": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.index.filter-tag": [
             "sw-settings-system-health"
         ],
         "sw-settings-system-health.index.loading-error": [
@@ -45259,6 +45270,9 @@
             "sw-settings-system-health"
         ],
         "sw-settings-system-health.summary.passed": [
+            "sw-settings-system-health"
+        ],
+        "sw-settings-system-health.tag.apps": [
             "sw-settings-system-health"
         ],
         "sw-settings-tag.detail.assignments.assignments": [

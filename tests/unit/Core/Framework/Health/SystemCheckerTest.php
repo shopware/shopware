@@ -31,7 +31,7 @@ class SystemCheckerTest extends TestCase
         $secondCheck = $this->createMock(BaseCheck::class);
         $checks = [$firstCheck, $secondCheck];
 
-        $checker = new SystemChecker($checks, static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock());
+        $checker = new SystemChecker($checks, static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock(), disabledChecks: []);
         $context = SystemCheckExecutionContext::WEB;
         $result = new Result('test', Status::OK, 'test', true, []);
 
@@ -56,12 +56,12 @@ class SystemCheckerTest extends TestCase
         $secondCheck = $this->createMock(BaseCheck::class);
         $checks = [$firstCheck, $secondCheck];
 
-        $checker = new SystemChecker($checks, static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock());
+        $checker = new SystemChecker($checks, static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock(), disabledChecks: []);
         $context = SystemCheckExecutionContext::WEB;
         $resultForRunningTest = new Result('test', Status::OK, 'test', true, []);
         $skippedResult = new Result('test', Status::SKIPPED, 'Check not allowed to run in this execution context: WEB', null, []);
         $firstCheck->expects($this->once())->method('allowedToRunIn')->with($context)->willReturn(false);
-        $firstCheck->expects($this->once())->method('name')->willReturn('test');
+        $firstCheck->method('name')->willReturn('test');
         $firstCheck->expects($this->never())->method('run');
         $firstCheck->expects($this->never())->method('category');
 
@@ -80,7 +80,7 @@ class SystemCheckerTest extends TestCase
         $highPriorityCheck = $this->createMock(BaseCheck::class);
         $lowPriorityCheck = $this->createMock(BaseCheck::class);
 
-        $checker = new SystemChecker([$highPriorityCheck, $lowPriorityCheck], static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock());
+        $checker = new SystemChecker([$highPriorityCheck, $lowPriorityCheck], static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock(), disabledChecks: []);
         $context = SystemCheckExecutionContext::WEB;
         $result = new Result('test', Status::ERROR, 'test', false, []);
         $skippedResult = new Result('test', Status::SKIPPED, 'Check is not run due to previous failed checks.', null, []);
@@ -91,7 +91,7 @@ class SystemCheckerTest extends TestCase
 
         $lowPriorityCheck->expects($this->once())->method('allowedToRunIn')->with($context)->willReturn(true);
         $lowPriorityCheck->expects($this->once())->method('category')->willReturn(Category::AUXILIARY);
-        $lowPriorityCheck->expects($this->once())->method('name')->willReturn('test');
+        $lowPriorityCheck->method('name')->willReturn('test');
         $lowPriorityCheck->expects($this->never())->method('run');
 
         $results = $checker->check($context);
@@ -106,7 +106,7 @@ class SystemCheckerTest extends TestCase
         $preRolloutCheck = $this->check('preRollout', SystemCheckExecutionContext::PRE_ROLLOUT);
         $webCheck = $this->check('web', SystemCheckExecutionContext::WEB);
 
-        $checker = new SystemChecker([$cliCheck, $preRolloutCheck, $webCheck], static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock());
+        $checker = new SystemChecker([$cliCheck, $preRolloutCheck, $webCheck], static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock(), disabledChecks: []);
         $results = $checker->check([SystemCheckExecutionContext::CLI, SystemCheckExecutionContext::PRE_ROLLOUT]);
 
         static::assertEquals([
@@ -123,6 +123,7 @@ class SystemCheckerTest extends TestCase
             static::createStub(SystemCheckResultStorage::class),
             new CollectingMessageBus(),
             new MockClock(),
+            disabledChecks: [],
         );
 
         static::assertEquals([new Result('second', Status::OK, 'fine', true)], $checker->check(SystemCheckExecutionContext::CLI, ['second']));
@@ -136,6 +137,7 @@ class SystemCheckerTest extends TestCase
             static::createStub(SystemCheckResultStorage::class),
             $messageBus,
             new MockClock(),
+            disabledChecks: [],
         );
 
         $checker->queueCheck(['AppUrlVerification', 'ShopId']);
@@ -147,7 +149,7 @@ class SystemCheckerTest extends TestCase
     public function testQueuesAllChecksWithoutNames(): void
     {
         $messageBus = new CollectingMessageBus();
-        $checker = new SystemChecker([$this->check('ShopId', SystemCheckExecutionContext::WEB)], static::createStub(SystemCheckResultStorage::class), $messageBus, new MockClock());
+        $checker = new SystemChecker([$this->check('ShopId', SystemCheckExecutionContext::WEB)], static::createStub(SystemCheckResultStorage::class), $messageBus, new MockClock(), disabledChecks: []);
 
         $checker->queueCheck();
 
@@ -157,7 +159,7 @@ class SystemCheckerTest extends TestCase
     public function testRejectsQueueingAnUnknownCheck(): void
     {
         $messageBus = new CollectingMessageBus();
-        $checker = new SystemChecker([], static::createStub(SystemCheckResultStorage::class), $messageBus, new MockClock());
+        $checker = new SystemChecker([], static::createStub(SystemCheckResultStorage::class), $messageBus, new MockClock(), disabledChecks: []);
 
         $this->expectExceptionObject(SystemCheckException::unknownCheck('Unknown'));
 
@@ -183,7 +185,7 @@ class SystemCheckerTest extends TestCase
         $storage = $this->createMock(SystemCheckResultStorage::class);
         $storage->expects($this->once())->method('save')->with([$ran]);
 
-        (new SystemChecker([$notAllowed, $allowed], $storage, new CollectingMessageBus(), new MockClock()))->check(SystemCheckExecutionContext::CLI);
+        (new SystemChecker([$notAllowed, $allowed], $storage, new CollectingMessageBus(), new MockClock(), disabledChecks: []))->check(SystemCheckExecutionContext::CLI);
     }
 
     public function testStoresChecksSkippedAfterAFailedSystemCheck(): void
@@ -203,7 +205,7 @@ class SystemCheckerTest extends TestCase
         $storage = $this->createMock(SystemCheckResultStorage::class);
         $storage->expects($this->once())->method('save')->with([$failed, new Result('feature', Status::SKIPPED, 'Check is not run due to previous failed checks.')]);
 
-        (new SystemChecker([$systemCheck, $featureCheck], $storage, new CollectingMessageBus(), new MockClock()))->check(SystemCheckExecutionContext::CLI);
+        (new SystemChecker([$systemCheck, $featureCheck], $storage, new CollectingMessageBus(), new MockClock(), disabledChecks: []))->check(SystemCheckExecutionContext::CLI);
     }
 
     public function testLatestResultsRunTheWebChecksAndReadTheOthersFromStorage(): void
@@ -219,6 +221,7 @@ class SystemCheckerTest extends TestCase
             $storage,
             new CollectingMessageBus(),
             $clock,
+            disabledChecks: [],
         );
 
         static::assertEquals(
@@ -242,6 +245,7 @@ class SystemCheckerTest extends TestCase
             $storage,
             new CollectingMessageBus(),
             new MockClock(),
+            disabledChecks: [],
         );
 
         static::assertSame([$stored], $checker->latestResults(['Readiness']));
@@ -251,7 +255,7 @@ class SystemCheckerTest extends TestCase
     {
         $check = $this->check('ShopId', SystemCheckExecutionContext::WEB);
 
-        $checker = new SystemChecker(new \ArrayIterator([$check]), static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock());
+        $checker = new SystemChecker(new \ArrayIterator([$check]), static::createStub(SystemCheckResultStorage::class), new CollectingMessageBus(), new MockClock(), disabledChecks: []);
 
         static::assertSame([$check], $checker->checks());
     }
@@ -265,9 +269,80 @@ class SystemCheckerTest extends TestCase
             static::createStub(SystemCheckResultStorage::class),
             new CollectingMessageBus(),
             new MockClock(),
+            disabledChecks: [],
         );
 
         static::assertSame([$shopId], $checker->checks(['ShopId']));
+    }
+
+    public function testDoesNotRunADisabledCheck(): void
+    {
+        $disabled = $this->createMock(BaseCheck::class);
+        $disabled->method('name')->willReturn('ShopId');
+        $disabled->expects($this->never())->method('run');
+
+        $checker = new SystemChecker(
+            [$disabled, $this->check('Readiness', SystemCheckExecutionContext::CLI)],
+            static::createStub(SystemCheckResultStorage::class),
+            new CollectingMessageBus(),
+            new MockClock(),
+            disabledChecks: ['ShopId'],
+        );
+
+        static::assertEquals([new Result('Readiness', Status::OK, 'fine', true)], $checker->check(SystemCheckExecutionContext::CLI));
+    }
+
+    public function testDoesNotListADisabledCheck(): void
+    {
+        $readiness = $this->check('Readiness', SystemCheckExecutionContext::CLI);
+
+        $checker = new SystemChecker(
+            [$this->check('ShopId', SystemCheckExecutionContext::WEB), $readiness],
+            static::createStub(SystemCheckResultStorage::class),
+            new CollectingMessageBus(),
+            new MockClock(),
+            disabledChecks: ['ShopId'],
+        );
+
+        static::assertSame([$readiness], $checker->checks());
+    }
+
+    public function testLatestResultsLeaveOutADisabledCheckThatRanBefore(): void
+    {
+        $storedShopId = new RecordedResult(new Result('ShopId', Status::ERROR, 'changed', false), new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC')));
+        $storedReadiness = new RecordedResult(new Result('Readiness', Status::OK, 'fine', true), new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC')));
+        $storage = static::createStub(SystemCheckResultStorage::class);
+        $storage->method('all')->willReturn(['ShopId' => $storedShopId, 'Readiness' => $storedReadiness]);
+
+        $checker = new SystemChecker(
+            [$this->check('ShopId', SystemCheckExecutionContext::WEB), $this->check('Readiness', SystemCheckExecutionContext::PRE_ROLLOUT)],
+            $storage,
+            new CollectingMessageBus(),
+            new MockClock(),
+            disabledChecks: ['ShopId'],
+        );
+
+        static::assertSame([$storedReadiness], $checker->latestResults());
+    }
+
+    public function testRejectsQueueingADisabledCheck(): void
+    {
+        $messageBus = new CollectingMessageBus();
+        $checker = new SystemChecker(
+            [$this->check('ShopId', SystemCheckExecutionContext::WEB)],
+            static::createStub(SystemCheckResultStorage::class),
+            $messageBus,
+            new MockClock(),
+            disabledChecks: ['ShopId'],
+        );
+
+        $this->expectExceptionObject(SystemCheckException::unknownCheck('ShopId'));
+
+        try {
+            $checker->queueCheck(['ShopId']);
+        } finally {
+            static::assertSame([], $messageBus->getMessages());
+        }
     }
 
     private function check(string $name, SystemCheckExecutionContext $allowedContext): BaseCheck

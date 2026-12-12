@@ -4,6 +4,7 @@ namespace Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules;
 
 use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\ClosureUse;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
@@ -474,7 +475,7 @@ class PregDollarWithoutDRule implements Rule
             }
 
             $captures = $owner instanceof ArrowFunction
-                || ($owner instanceof Closure && \in_array($name, array_map(static fn ($use) => $use->var->name, $owner->uses), true));
+                || ($owner instanceof Closure && \in_array($name, array_map(static fn (ClosureUse $use) => $use->var->name, $owner->uses), true));
             if (!$captures) {
                 return $none;
             }
@@ -646,7 +647,7 @@ class PregDollarWithoutDRule implements Rule
      */
     private static function withoutPureRuntime(array $templates): array
     {
-        return array_values(array_filter($templates, static fn (string $template) => trim($template, self::RUNTIME) !== ''));
+        return array_values(array_filter($templates, static fn (string $template): bool => trim($template, self::RUNTIME) !== ''));
     }
 
     /**

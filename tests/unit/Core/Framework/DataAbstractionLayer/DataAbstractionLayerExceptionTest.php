@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidFilterQueryException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidPriceFieldTypeException;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
@@ -291,7 +292,7 @@ class DataAbstractionLayerExceptionTest extends TestCase
     {
         // force the v6.8 path so the factory builds the new Exception\UnmappedFieldException
         // (with the flag off it returns the deprecated bridge, which is @codeCoverageIgnore'd)
-        $e = Feature::fake(['v6.8.0.0'], static fn () => DataAbstractionLayerException::unmappedField('product.categoriesRo.id', new ProductDefinition()));
+        $e = Feature::fake(['v6.8.0.0'], static fn (): DataAbstractionLayerException|UnmappedFieldException => DataAbstractionLayerException::unmappedField('product.categoriesRo.id', new ProductDefinition()));
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
         static::assertSame('FRAMEWORK__DBAL_UNMAPPED_FIELD', $e->getErrorCode());

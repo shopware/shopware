@@ -7,11 +7,11 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\ExpectedArrayException;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -48,20 +48,10 @@ class ParentChildTest extends TestCase
 
         $context = Context::createDefaultContext();
 
-        $e = null;
-
-        try {
-            $this->categoryRepository->upsert([$category], $context);
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-
-        static::assertCount(1, $e->getExceptions());
-        $first = $e->getExceptions()[0];
-
-        static::assertInstanceOf(ExpectedArrayException::class, $first);
-        static::assertSame('/0/children', $first->getPath());
+        WriteViolations::assertRejectedAt(
+            ['/0/children' => 'FRAMEWORK__WRITE_MALFORMED_INPUT'],
+            fn (): EntityWrittenContainerEvent => $this->categoryRepository->upsert([$category], $context)
+        );
     }
 
     public function testICanWriteChildren(): void
@@ -247,17 +237,9 @@ class ParentChildTest extends TestCase
 
         $context = Context::createDefaultContext();
 
-        $e = null;
-
-        try {
-            $this->categoryRepository->upsert([$category], $context);
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-
-        static::assertCount(1, $e->getExceptions());
-        $first = $e->getExceptions()[0];
-        static::assertInstanceOf(ExpectedArrayException::class, $first);
+        WriteViolations::assertRejectedAt(
+            ['/0/parent' => 'FRAMEWORK__WRITE_MALFORMED_INPUT'],
+            fn (): EntityWrittenContainerEvent => $this->categoryRepository->upsert([$category], $context)
+        );
     }
 }

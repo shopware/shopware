@@ -4,6 +4,7 @@ namespace Shopware\Core\System\DependencyInjection;
 
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\User\Aggregate\UserAccessKey\UserAccessKeyDefinition;
 use Shopware\Core\System\User\Aggregate\UserConfig\UserConfigDefinition;
@@ -42,6 +43,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(UserRecoveryDefinition::class)
         ->tag('shopware.entity.definition');
 
+    $services->set('shopware.recovery_token_hasher.user', RecoveryTokenHasher::class)
+        ->args([
+            param('kernel.secret'),
+            UserRecoveryDefinition::ENTITY_NAME,
+        ]);
+
     $services->set(UserRecoveryService::class)
         ->args([
             service('user_recovery.repository'),
@@ -51,6 +58,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SalesChannelContextService::class),
             service('sales_channel.repository'),
             service(ClockInterface::class),
+            service('shopware.recovery_token_hasher.user'),
         ]);
 
     $services->set(UserRecoveryController::class)

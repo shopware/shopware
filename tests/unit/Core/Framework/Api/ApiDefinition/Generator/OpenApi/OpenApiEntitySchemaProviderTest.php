@@ -3,12 +3,14 @@
 namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\BundleSchemaPathCollection;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
+use Shopware\Core\Framework\Bundle;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
@@ -105,6 +107,41 @@ class OpenApiEntitySchemaProviderTest extends TestCase
         static::assertSame('integer', $schema['properties']['intField']['type']);
     }
 
+    /**
+     * @param 'api'|'store-api' $api
+     */
+    #[DataProvider('apis')]
+    public function testASchemaFileOfABundleIsMergedOverTheGeneratedSchema(string $api): void
+    {
+        // Bundles keep their component schemas in `Resources/Schema/{AdminApi,StoreApi}/*.json`, not below a `components/schemas` directory.
+        $bundle = new class(self::OVERLAY_FIXTURES . '../overlay-bundle') extends Bundle {
+            public function __construct(private readonly string $bundlePath)
+            {
+            }
+
+            public function getPath(): string
+            {
+                return $this->bundlePath;
+            }
+        };
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)], bundles: [$bundle]);
+
+        $schema = $provider->getSchema($api, 'simple')['Simple'] ?? null;
+
+        static::assertIsArray($schema);
+        static::assertSame('Bundle description', $schema['description']);
+        static::assertSame('Bundle field description', $schema['properties']['stringField']['description']);
+    }
+
+    /**
+     * @return iterable<string, array{'api'|'store-api'}>
+     */
+    public static function apis(): iterable
+    {
+        yield 'admin api' => [DefinitionService::API];
+        yield 'store api' => [DefinitionService::STORE_API];
+    }
+
     public function testOverlaysAreParsedOncePerApiAndCached(): void
     {
         $cacheKey = OpenApiEntitySchemaProvider::OVERLAY_CACHE_KEY_PREFIX . DefinitionService::API;
@@ -158,18 +195,20 @@ class OpenApiEntitySchemaProviderTest extends TestCase
     /**
      * @param list<EntityDefinition> $definitions
      * @param string $overlay the fixture directory of the hand-written schemas, none if it does not exist
+     * @param list<Bundle> $bundles
      */
     private function createProvider(
         array $definitions,
         ?DefinitionInstanceRegistry $admin = null,
         ?SalesChannelDefinitionInstanceRegistry $store = null,
         string $overlay = 'none',
+        array $bundles = [],
     ): OpenApiEntitySchemaProvider {
         return new OpenApiEntitySchemaProvider(
             $admin ?? $this->registry($definitions),
             $store ?? $this->salesChannelRegistry($definitions),
             new OpenApiDefinitionSchemaBuilder(),
-            new BundleSchemaPathCollection([]),
+            new BundleSchemaPathCollection($bundles),
             ['Framework' => ['path' => self::OVERLAY_FIXTURES . $overlay]],
             $this->cache,
         );

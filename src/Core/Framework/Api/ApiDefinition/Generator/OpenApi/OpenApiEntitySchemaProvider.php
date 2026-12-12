@@ -158,17 +158,15 @@ class OpenApiEntitySchemaProvider
     private function loadOverlays(string $api): array
     {
         $folder = $api === DefinitionService::STORE_API ? 'StoreApi' : 'AdminApi';
-        $paths = array_merge(
-            [$this->bundles['Framework']['path'] . '/Api/ApiDefinition/Generator/Schema/' . $folder],
-            $this->bundleSchemaPathCollection->getSchemaPaths($api, null),
-        );
-
+        // The core keeps its component schemas below `components`; the schema directories of a bundle or plugin, like
+        // `Resources/Schema/AdminApi`, hold files of any shape, so they are read whole, as the generators read them.
         $schemaPaths = [];
-        foreach ($paths as $path) {
-            if (is_dir($path . '/components/schemas')) {
-                $schemaPaths[] = $path . '/components/schemas';
-            }
+        $corePath = $this->bundles['Framework']['path'] . '/Api/ApiDefinition/Generator/Schema/' . $folder . '/components/schemas';
+        if (is_dir($corePath)) {
+            $schemaPaths[] = $corePath;
         }
+
+        $schemaPaths = array_merge($schemaPaths, $this->bundleSchemaPathCollection->getSchemaPaths($api, null));
 
         $spec = (new OpenApiFileLoader($schemaPaths))->loadOpenapiSpecification();
         $schemas = $spec['components']['schemas'] ?? [];

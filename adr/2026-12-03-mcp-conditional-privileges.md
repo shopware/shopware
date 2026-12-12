@@ -47,7 +47,10 @@ An instance gets these optional conditions:
 - `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record that does not exist yet and `update` for one that does.
   A record without an `id`, with an `id` that is no UUID, or with an `id` that matches no row needs `create`, as the DAL writes it as a new record.
   A record whose `id` exists needs `update`.
-  The enforcer finds the existing ids with one primary key query per call on the table of the entity, limited to the version of the context for a versioned entity.
+  The enforcer finds the existing ids with one primary key query per version on the table of the entity.
+  For a versioned entity it looks in the `versionId` of the record if that is a valid id, else in the version of the context, as that is where the DAL writes the record.
+  An entity without an `id` primary key, such as a translation or a mapping, is identified by its primary key fields instead, for example `productId` and `languageId`.
+  A record that does not set all of them to valid ids needs `create`, and a complete key is looked up with one query per record.
   It only runs that query when the caller holds exactly one of `<entity>:create` and `<entity>:update`, as only then the answer decides the call.
   A caller that holds both needs no query.
   A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.

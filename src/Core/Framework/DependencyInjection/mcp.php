@@ -470,7 +470,6 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SystemConfigReadTool::class)
         ->args([
             service(SystemConfigService::class),
-            service(McpContextProvider::class),
         ])
         ->tag('mcp.tool');
 
@@ -493,7 +492,6 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SystemConfigWriteTool::class)
         ->args([
             service(SystemConfigService::class),
-            service(McpContextProvider::class),
         ])
         ->tag('mcp.tool');
 

@@ -390,11 +390,26 @@ class Kernel extends HttpKernel
         self::$connection = self::getConnection();
     }
 
+    protected function initializeBundles(): void
+    {
+        // Symfony 8.2 creates the bundles of the last boot on demand, without constructor arguments.
+        // `registerBundles()` reads the bundles through the kernel parameters, so the list must be empty here.
+        // @deprecated tag:v6.8.0 - remove the `property_exists` check, the property always exists with Symfony 8
+        if (property_exists($this, 'bundleClasses')) {
+            $this->bundleClasses = [];
+        }
+
+        parent::initializeBundles();
+    }
+
     protected function dumpContainer(ConfigCache $cache, ContainerBuilder $container, string $class, string $baseClass): void
     {
         parent::dumpContainer($cache, $container, $class, $baseClass);
 
         $filesystem = new Filesystem();
+        // Symfony 8.2 dumps a bundle list that creates the bundles without constructor arguments on the next boot.
+        // The plugin loader and the plugins need their arguments, so the bundles always come from `registerBundles()`.
+        $filesystem->remove(\dirname($cache->getPath()) . \DIRECTORY_SEPARATOR . $class . '.bundles.php');
         $filesystem->dumpFile($this->cacheRootDir . \DIRECTORY_SEPARATOR . 'CACHEDIR.TAG', 'Signature: 8a477f597d28d172789f06886806bc55');
 
         $cacheDir = $container->getParameter('kernel.cache_dir');

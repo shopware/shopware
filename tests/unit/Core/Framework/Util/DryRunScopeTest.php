@@ -82,4 +82,19 @@ class DryRunScopeTest extends TestCase
         static::assertFalse(DryRunScope::isActive());
         static::assertFalse($context->hasState(Context::DRY_RUN));
     }
+
+    public function testAppliesToAContextWithTheStateAndToAFreshContextInsideTheScope(): void
+    {
+        $withState = Context::createDefaultContext();
+        $withState->addState(Context::DRY_RUN);
+
+        static::assertTrue(DryRunScope::appliesTo($withState));
+        static::assertFalse(DryRunScope::appliesTo(Context::createDefaultContext()));
+
+        DryRunScope::run(Context::createDefaultContext(), static function (): void {
+            static::assertTrue(DryRunScope::appliesTo(Context::createDefaultContext()), 'A context created inside the scope has no state, but is rolled back as well');
+        });
+
+        static::assertFalse(DryRunScope::appliesTo(Context::createDefaultContext()));
+    }
 }

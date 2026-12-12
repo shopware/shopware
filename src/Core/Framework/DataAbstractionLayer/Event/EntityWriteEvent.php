@@ -7,6 +7,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Event\ShopwareEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Symfony\Contracts\EventDispatcher\Event;
 
 /**
@@ -130,7 +131,7 @@ class EntityWriteEvent extends Event implements ShopwareEvent
      */
     public function success(): void
     {
-        if ($this->writeContext->getContext()->hasState(Context::DRY_RUN)) {
+        if (DryRunScope::appliesTo($this->writeContext->getContext())) {
             return;
         }
 

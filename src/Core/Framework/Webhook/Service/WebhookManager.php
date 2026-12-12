@@ -84,7 +84,7 @@ class WebhookManager implements ResetInterface
         // transport, with and without WEBHOOKS_REWORK, for app and system webhooks. A dry-run is rolled back,
         // so the webhook would announce a change that does not exist. Events that do not carry the context of the
         // write are dispatched with a default context, the open scope catches them.
-        if ($context->hasState(Context::DRY_RUN) || DryRunScope::isActive()) {
+        if (DryRunScope::appliesTo($context)) {
             return;
         }
 

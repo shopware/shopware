@@ -39,6 +39,7 @@ use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Event\NestedEventDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -594,6 +595,38 @@ class EntityRepositoryTest extends TestCase
         static::assertSame(1, $calls->container, 'A dry-run dispatches no container event');
         static::assertSame(1, $calls->nested, 'A dry-run dispatches no nested event');
         static::assertSame($normal->getEvents()?->count(), $dryRun->getEvents()?->count(), 'The caller still gets the events to report them');
+    }
+
+    public function testDryRunScopeDispatchesNoEventsForAFreshContext(): void
+    {
+        $versionManager = static::createStub(VersionManager::class);
+        $versionManager->method('insert')->willReturn([]);
+
+        $called = new class {
+            public int $count = 0;
+        };
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(EntityWrittenContainerEvent::class, static function () use ($called): void {
+            ++$called->count;
+        });
+
+        $repo = new EntityRepository(
+            static::createStub(EntityDefinition::class),
+            static::createStub(EntityReaderInterface::class),
+            $versionManager,
+            static::createStub(EntitySearcherInterface::class),
+            static::createStub(EntityAggregatorInterface::class),
+            $eventDispatcher,
+            static::createStub(EntityLoadedEventFactory::class),
+        );
+
+        DryRunScope::run(Context::createDefaultContext(), static function () use ($repo): void {
+            $repo->create([['name' => 'foo']], Context::createDefaultContext());
+        });
+        static::assertSame(0, $called->count, 'A write with a fresh context inside the scope is rolled back too');
+
+        $repo->create([['name' => 'foo']], Context::createDefaultContext());
+        static::assertSame(1, $called->count);
     }
 
     /**

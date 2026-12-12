@@ -5,8 +5,11 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use GuzzleHttp\Psr7\Response;
+use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Shopware\Core\Content\Mail\Service\MailSender;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheEvent;
 use Shopware\Core\Framework\Context;
@@ -28,15 +31,20 @@ use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\Service\WebhookManager;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Integration\Builder\Webhook\WebhookBuilder;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Tests\Integration\Core\Framework\App\GuzzleTestClientBehaviour;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Component\Messenger\Transport\Sender\SendersLocator;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\RawMessage;
 
 /**
  * A dry-run runs the real write in a transaction and rolls it back, so no effect of the write may leave the
@@ -73,6 +81,10 @@ class McpDryRunSideEffectsTest extends TestCase
 
     private int $preWriteMessages = 0;
 
+    private int $sentMails = 0;
+
+    private MailSender $mailSender;
+
     private InMemoryTransport $nonTransactionalTransport;
 
     private MessageBusInterface $nonTransactionalBus;
@@ -106,6 +118,28 @@ class McpDryRunSideEffectsTest extends TestCase
             )),
         ]);
 
+        // the mailer sends synchronously and not through the message bus, so only MailSender can hold it back
+        $mailer = new class($this->sentMails) implements MailerInterface {
+            public function __construct(private int &$sentMails)
+            {
+            }
+
+            public function send(RawMessage $message, ?Envelope $envelope = null): void
+            {
+                ++$this->sentMails;
+            }
+        };
+        $this->mailSender = new MailSender(
+            $mailer,
+            static::createStub(FilesystemOperator::class),
+            $container->get(SystemConfigService::class),
+            0,
+            new NullLogger(),
+            0,
+            null,
+            false
+        );
+
         $this->listen(EntityWrittenContainerEvent::class, function (): void {
             ++$this->writtenEvents;
         });
@@ -120,6 +154,8 @@ class McpDryRunSideEffectsTest extends TestCase
             // a listener of a pre-write event queues work, like the media deletion does for the files
             $this->nonTransactionalBus->dispatch(new NonTransactionalMessage());
             ++$this->preWriteMessages;
+
+            $this->mailSender->send((new Email())->from('shop@example.com')->to('customer@example.com')->subject('Product written')->text('written'));
         });
 
         $this->createWebhooks();
@@ -146,6 +182,7 @@ class McpDryRunSideEffectsTest extends TestCase
             $result = ($this->upsertTool)('product', $this->encode([$this->product()]), true);
 
             static::assertFalse($result->isError(), (string) $result->error?->message);
+            static::assertGreaterThan(0, $this->preWriteMessages, 'the pre-write listener ran, so the middleware and the mail sender had work to drop');
             $this->drainDelayedWork();
             $this->assertNoEffect();
         });
@@ -165,6 +202,7 @@ class McpDryRunSideEffectsTest extends TestCase
             static::assertSame(1, $this->successCallbacks, 'the success callbacks of the write run');
             static::assertGreaterThanOrEqual(1, $this->cacheInvalidations, 'the cache is invalidated');
             static::assertCount(1, $this->nonTransactionalTransport->getSent(), 'the message reaches the transport');
+            static::assertSame(1, $this->sentMails, 'the mail reaches the mailer');
             static::assertSame(2, $this->getRequestCount(), 'the app webhook and the webhook of the user are delivered');
             static::assertSame(
                 2,
@@ -187,6 +225,7 @@ class McpDryRunSideEffectsTest extends TestCase
             $result = ($this->deleteTool)('product', $this->encode([$product['id']]), true);
 
             static::assertFalse($result->isError(), (string) $result->error?->message);
+            static::assertGreaterThan(0, $this->preWriteMessages, 'the pre-write listener ran');
             $this->drainDelayedWork();
             $this->assertNoEffect();
             static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($product['id'])]), 'the product is still there');
@@ -196,6 +235,7 @@ class McpDryRunSideEffectsTest extends TestCase
             static::assertFalse($result->isError(), (string) $result->error?->message);
             $this->drainDelayedWork();
             static::assertSame(1, $this->writtenEvents);
+            static::assertSame(1, $this->sentMails);
             static::assertSame(2, $this->getRequestCount());
             static::assertCount(1, $this->nonTransactionalTransport->getSent());
         });
@@ -217,6 +257,7 @@ class McpDryRunSideEffectsTest extends TestCase
             $result = $batch->dryRun([$first, $second, $invalid]);
 
             static::assertTrue($result->isError(), 'the invalid last record fails the batch');
+            static::assertGreaterThan(0, $this->preWriteMessages, 'the pre-write listener ran');
             $this->drainDelayedWork();
             $this->assertNoEffect();
             static::assertSame(0, (int) $this->connection->fetchOne(
@@ -245,6 +286,7 @@ class McpDryRunSideEffectsTest extends TestCase
             static::assertSame(2, $this->writtenEvents);
             static::assertSame(4, $this->getRequestCount(), 'two records, two webhooks each');
             static::assertCount(2, $this->nonTransactionalTransport->getSent());
+            static::assertSame(2, $this->sentMails);
         });
     }
 
@@ -289,6 +331,8 @@ class McpDryRunSideEffectsTest extends TestCase
         static::assertSame([], $this->nonTransactionalTransport->getSent(), 'no message stays on a transport outside of the database');
         static::assertSame(0, $this->getRequestCount(), 'no webhook is sent');
         static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM webhook_event_log'), 'no webhook is waiting in the outbox');
+        static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM webhook_delivery'), 'no webhook delivery is waiting');
+        static::assertSame(0, $this->sentMails, 'no mail is sent');
         static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM messenger_messages'), 'no message is waiting in the database queue');
     }
 
@@ -298,6 +342,7 @@ class McpDryRunSideEffectsTest extends TestCase
         $this->successCallbacks = 0;
         $this->cacheInvalidations = 0;
         $this->preWriteMessages = 0;
+        $this->sentMails = 0;
         $this->nonTransactionalTransport->reset();
         $this->resetHistory();
         $this->queueWebhookResponses();

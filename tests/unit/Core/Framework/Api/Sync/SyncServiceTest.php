@@ -36,6 +36,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteResult;
 use Shopware\Core\Framework\Event\NestedEventDispatcher;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -262,6 +263,49 @@ class SyncServiceTest extends TestCase
         static::assertTrue($nestedListenerWasCalled);
         static::assertSame(Context::USER_SCOPE, $context->getScope());
         static::assertFalse($context->hasState(Context::SYSTEM_SCOPE_DAL_WRITE_EVENT));
+    }
+
+    public function testDryRunDispatchesNoWrittenEvents(): void
+    {
+        $contextWithState = Context::createDefaultContext();
+        $contextWithState->addState(Context::DRY_RUN);
+
+        // a fresh context inside the scope carries no state, like the one a pre-write subscriber creates
+        foreach ([$contextWithState, Context::createDefaultContext()] as $context) {
+            $writer = static::createStub(EntityWriterInterface::class);
+            $writer->method('sync')->willReturn(new WriteResult([], [], [
+                'product' => [new EntityWriteResult('created-id', [], 'product', EntityWriteResult::OPERATION_INSERT)],
+            ]));
+
+            $dispatcher = new EventDispatcher();
+            $called = false;
+            $dispatcher->addListener(EntityWrittenContainerEvent::class, static function () use (&$called): void {
+                $called = true;
+            });
+
+            $service = new SyncService(
+                $writer,
+                new NestedEventDispatcher($dispatcher),
+                new StaticDefinitionInstanceRegistry(
+                    [ProductDefinition::class],
+                    static::createStub(ValidatorInterface::class),
+                    static::createStub(EntityWriteGatewayInterface::class),
+                ),
+                static::createStub(EntitySearcherInterface::class),
+                static::createStub(RequestCriteriaBuilder::class),
+                static::createStub(AclCriteriaValidator::class),
+                static::createStub(SyncFkResolver::class),
+                $this->createSyncMetricsStub(),
+            );
+
+            $operations = [new SyncOperation('write-product', 'product', SyncOperation::ACTION_UPSERT, [['id' => 'created-id']])];
+            $result = $context->hasState(Context::DRY_RUN)
+                ? $service->sync($operations, $context, new SyncBehavior())
+                : DryRunScope::run(Context::createDefaultContext(), static fn (): SyncResult => $service->sync($operations, $context, new SyncBehavior()));
+
+            static::assertFalse($called, 'A dry-run is rolled back, so no written event is dispatched');
+            static::assertSame(['product' => ['created-id']], $result->getData());
+        }
     }
 
     public function testWildcardDeleteForMappingEntities(): void

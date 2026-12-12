@@ -49,6 +49,14 @@ class McpFeedbackScrubber
     private const MIN_LITERAL_LENGTH = 3;
 
     /**
+     * Stands in for a literal while the pattern rules run, and becomes {@see self::PLACEHOLDER_REDACTED}
+     * afterwards. It is made of letters, so a literal inside a URL, an email address or a long token stays
+     * part of that match and the rule still takes the whole of it. It has letters that are not hex digits and
+     * no digit, so no rule matches it on its own.
+     */
+    private const LITERAL_MARKER = 'qqxredactedqqx';
+
+    /**
      * Input longer than this many times the cap is cut before the rules run, so a megabyte of text cannot
      * make them slow.
      */
@@ -73,22 +81,26 @@ class McpFeedbackScrubber
     /**
      * Returns the text with identifying parts replaced, whitespace collapsed and cut to $maxLength characters.
      *
-     * @param list<string> $literals exact strings that must not survive, such as the shop's own host name or
-     *                               the values of an error's parameters
+     * @param list<string> $literals strings that must not survive in any form the text takes while it is
+     *                               scrubbed, such as the shop's own host name or the values of an error's
+     *                               parameters
      */
     public function scrub(string $text, int $maxLength, array $literals = []): string
     {
         $text = $this->normalize($text);
+
+        // Literals are matched before anything else changes the text, so neither the cut nor a pattern can
+        // take part of a literal away and leave the rest behind.
+        $text = $this->markLiterals($text, $literals);
 
         $text = $this->cutBeforeScrubbing($text, $maxLength);
         if ($text === '') {
             return '';
         }
 
-        // Patterns first: a literal inside a URL would otherwise leave the rest of the URL behind.
         $text = $this->replacePatterns($text);
-        $text = $this->replaceLiterals($text, $literals);
-        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+        $text = str_replace(self::LITERAL_MARKER, self::PLACEHOLDER_REDACTED, $text);
+        $text = trim($text);
 
         if (mb_strlen($text) > $maxLength) {
             return rtrim(mb_substr($text, 0, max(0, $maxLength - 1))) . '…';
@@ -163,8 +175,9 @@ class McpFeedbackScrubber
         // Invisible format characters (zero-width space, bidi controls) could split a token so that no rule
         // matches it, and control characters have no place in a report.
         $text = (string) preg_replace('/\p{Cf}/u', '', $text);
+        $text = (string) preg_replace('/\p{Cc}/u', ' ', $text);
 
-        return (string) preg_replace('/\p{Cc}/u', ' ', $text);
+        return (string) preg_replace('/\s+/u', ' ', $text);
     }
 
     private function cutBeforeScrubbing(string $text, int $maxLength): string
@@ -185,15 +198,19 @@ class McpFeedbackScrubber
     }
 
     /**
+     * The literals are normalised like the text, so a value with a line break, other whitespace or
+     * compatibility characters still matches the form it has in the normalised text.
+     *
      * @param list<string> $literals
      */
-    private function replaceLiterals(string $text, array $literals): string
+    private function markLiterals(string $text, array $literals): string
     {
+        $literals = array_map(fn (string $literal): string => trim($this->normalize($literal)), $literals);
         $literals = array_filter($literals, static fn (string $literal): bool => mb_strlen($literal) >= self::MIN_LITERAL_LENGTH);
         usort($literals, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
 
         foreach ($literals as $literal) {
-            $text = str_ireplace($literal, self::PLACEHOLDER_REDACTED, $text);
+            $text = str_ireplace($literal, self::LITERAL_MARKER, $text);
         }
 
         return $text;

@@ -16,7 +16,7 @@ class McpFeedbackIssueLinkTest extends TestCase
 {
     public function testBuildsAPrefilledLinkToTheIssueFormOfTheFeedbackRepository(): void
     {
-        $result = (new McpFeedbackIssueLink())->build('MCP feedback (error): Update a product', 'error', [
+        $result = (new McpFeedbackIssueLink())->build('MCP feedback (error): Update a product', [
             'category' => 'error',
             'goal' => 'Update a product & its "price"',
         ]);
@@ -28,7 +28,6 @@ class McpFeedbackIssueLinkTest extends TestCase
         static::assertSame([
             'template' => 'mcp-feedback.yml',
             'title' => 'MCP feedback (error): Update a product',
-            'labels' => 'feedback:error',
             'category' => 'error',
             'goal' => 'Update a product & its "price"',
         ], $query);
@@ -36,19 +35,19 @@ class McpFeedbackIssueLinkTest extends TestCase
 
     public function testEncodesFieldsSoTheyCannotAddOrOverrideQueryParameters(): void
     {
-        $result = (new McpFeedbackIssueLink())->build('t', 'other', ['goal' => 'a&template=evil.yml&labels=x#frag']);
+        $result = (new McpFeedbackIssueLink())->build('t', ['goal' => 'a&template=evil.yml&labels=x#frag']);
 
         $query = self::query($result['url']);
 
         static::assertSame('mcp-feedback.yml', $query['template']);
-        static::assertSame('feedback:other', $query['labels']);
+        static::assertArrayNotHasKey('labels', $query);
         static::assertSame('a&template=evil.yml&labels=x#frag', $query['goal']);
         static::assertNull(parse_url($result['url'], \PHP_URL_FRAGMENT));
     }
 
     public function testShortensTheLongestFieldsUntilTheLinkFits(): void
     {
-        $result = (new McpFeedbackIssueLink())->build('t', 'loop', [
+        $result = (new McpFeedbackIssueLink())->build('t', [
             'goal' => 'Short goal',
             'steps' => str_repeat('1. `shopware-entity-search`: empty result ä' . "\n", 400),
             'errors' => str_repeat('- `invalid_arguments`: bad. ', 150),
@@ -66,7 +65,7 @@ class McpFeedbackIssueLinkTest extends TestCase
     public function testKeepsTheLinkWhenItFitsWithoutShortening(): void
     {
         $steps = str_repeat('1. a' . "\n", 20);
-        $result = (new McpFeedbackIssueLink())->build('t', 'loop', ['steps' => $steps]);
+        $result = (new McpFeedbackIssueLink())->build('t', ['steps' => $steps]);
 
         $query = self::query($result['url']);
         static::assertFalse($result['truncated']);
@@ -75,7 +74,7 @@ class McpFeedbackIssueLinkTest extends TestCase
 
     public function testFallsBackToALinkWithoutFieldsWhenTheTitleAloneIsTooLong(): void
     {
-        $result = (new McpFeedbackIssueLink())->build(str_repeat('t', 7000), 'other', ['goal' => 'x']);
+        $result = (new McpFeedbackIssueLink())->build(str_repeat('t', 7000), ['goal' => 'x']);
 
         static::assertTrue($result['truncated']);
         static::assertStringContainsString('/issues/new?', $result['url']);

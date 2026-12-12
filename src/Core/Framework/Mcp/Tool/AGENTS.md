@@ -442,16 +442,19 @@ Add a test case there for every rule you add or change.
   - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
   - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
   - `@name` mentions: `[mention]`
-  - the shop host, and the values of an error's parameters, also nested ones, inside that error's message: `[redacted]`
+  - the shop host, and the values of an error's parameters, also nested ones, inside that error's message: `[redacted]`.
+    These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
   - Error parameters keep their names and lose their values.
 - **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
   Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.
   A four-part version number is taken for an IPv4 address, which is why the report carries the Shopware version itself.
 - **Caps.** Goal, expected and actual 500 characters; at most 20 steps with 200 characters per outcome; at most 10 errors with code 64, message 300 and 20 parameter names of 64.
   Cutting happens after scrubbing, and input that is cut before scrubbing is cut back to a whole token, so half an id never stays behind.
-- **The link** (`McpFeedbackIssueLink`) carries the `template` of the issue form and one query parameter per field id.
+- **The link** (`McpFeedbackIssueLink`) carries the `template` of the issue form, the title and one query parameter per field id.
+  It sets no labels: GitHub applies the `labels` query parameter only for people who may label issues in the repository.
   It is built to at most `McpFeedbackIssueLink::MAX_URL_LENGTH` characters by shortening the longest fields; the tool result always holds the complete report.
-- **The issue form** `mcp-feedback.yml` in the feedback repository needs these field ids: `category` (dropdown), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (textareas), and one label per category named `feedback:<category>`.
+- **The issue form** `mcp-feedback.yml` in the feedback repository needs these field ids: `category` (an input, because GitHub does not prefill a dropdown from the link), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (textareas).
+  The form sets the label `feedback`; a workflow of that repository adds `feedback:<category>` from the category field.
 
 ## Read tools
 - `EntitySchemaTool` (`shopware-entity-schema`) -- entity field/association introspection

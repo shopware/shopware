@@ -70,7 +70,7 @@ class FeedbackToolTest extends TestCase
             ],
             'errors' => [[
                 'code' => 'invalid_arguments',
-                'message' => 'Field "name" of [id] is invalid for [host]',
+                'message' => 'Field "name" of [redacted] is invalid for [redacted]',
                 'parameters' => ['productId', 'name'],
                 'tool' => 'shopware-entity-upsert',
             ]],
@@ -122,7 +122,7 @@ class FeedbackToolTest extends TestCase
         $query = self::query($result->data['issueUrl']);
 
         static::assertSame('mcp-feedback.yml', $query['template']);
-        static::assertSame('feedback:loop', $query['labels']);
+        static::assertArrayNotHasKey('labels', $query);
         static::assertSame('MCP feedback (loop): Find a product', $query['title']);
         static::assertSame('loop', $query['category']);
         static::assertSame('Find a product', $query['goal']);

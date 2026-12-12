@@ -124,6 +124,46 @@ Remove the webhook from your manifest. The events remain available in Flow Build
 
 Events are opted out of webhook delivery with the `#[Shopware\Core\Framework\Webhook\NotHookable]` attribute.
 
+## Password recovery tokens are no longer stored in plaintext
+
+`customer_recovery.hash` and `user_recovery.hash` hold a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
+A reset requested before the update, or before a rotation of `APP_SECRET`, has to be requested again.
+
+Nothing changes for code that resets passwords through the Store API, the Storefront form or the Administration login.
+Code that works with the recovery rows directly has to change:
+
+- **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
+  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` for customers and `Shopware\Core\System\User\Recovery\UserRecoveryService` for admin users.
+  `CustomerRecoveryService` exists since 6.7.18.0; both services work with and without the digest, so you can migrate before updating.
+  To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
+- **`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest.**
+  A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+
+`CustomerRecoveryService::generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`;
+`$storefrontUrl` is the sales channel domain the link is built on.
+`resetPassword($token, $newPassword, $context)` redeems the token and returns the customer; `isTokenExpired($token, $context)` checks it.
+To mail a customer that passes the Store API checks (active, no guest, bound to the sales channel), `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail()` exists on all supported versions.
+For admin users, `UserRecoveryService::generateUserRecovery($email, $context)` issues the token and `updatePassword($token, $password, $context)` redeems it.
+
+<details>
+<summary>Example: replacing a self-written customer recovery row</summary>
+
+```php
+// Before:
+$this->customerRecoveryRepository->create([['customerId' => $customerId, 'hash' => Random::getAlphanumericString(32)]], $context->getContext());
+$recovery = $this->customerRecoveryRepository->search($criteria, $context->getContext())->getEntities()->first();
+$resetUrl = $storefrontUrl . '/account/recover/password?hash=' . $recovery->getHash();
+$this->eventDispatcher->dispatch(new CustomerAccountRecoverRequestEvent($context, $recovery, $resetUrl), CustomerAccountRecoverRequestEvent::EVENT_NAME);
+```
+
+```php
+// After:
+$this->customerRecoveryService->generateRecovery($customerId, $context, $storefrontUrl);
+```
+
+</details>
+
 ## `EventDataCollection` is final
 
 `\Shopware\Core\Framework\Event\EventData\EventDataCollection` is now `final` and `add()` takes `array $options = []` as third parameter.
@@ -412,6 +452,14 @@ Fix CMS text elements that still contain double-encoded entities, because they a
 
 After a customer logs out, the storefront session now holds the context token that `\Shopware\Core\Checkout\Customer\SalesChannel\LogoutRoute` created and returned in its response body, instead of a separately generated one. Both are fresh anonymous tokens, so no action is required unless an extension relied on the session token differing from the one the logout response returned.
 
+## Input field names in `config.xml` are unique across tabs
+
+`config.xsd` rejects a `config.xml` whose `<input-field>` names repeated across cards inside `<tab>` elements, or between a card inside a tab and one outside.
+Before, only cards directly under `<config>` were checked.
+Installing, updating or uninstalling a plugin or app with such a duplicate fails with an XML parsing error, and so does loading its configuration page in the Administration.
+
+Give each input field a unique name across all cards and tabs of your `config.xml`.
+
 # API
 
 ## Product export validation returns HTTP 422 for invalid exports
@@ -525,10 +573,31 @@ To check that a mail template renders, call `/api/_action/mail-template/preview`
 The Admin API detail routes `/api/customer/{customerId}/default-billing-address`, `/api/customer/{customerId}/default-shipping-address`, and `/api/order/{orderId}/billing-address` now resolve their configured reference only.
 Previously, these routes could return unrelated records or fail because the underlying DAL associations were not modeled as one-to-one associations.
 
+## Store API OpenAPI error for invalid `type`
+
+For an invalid `type` query parameter on `/store-api/_info/openapi3.json`, the exception changed from `RoutingException` to `SalesChannelException`.
+Update error handlers to use `SYSTEM__INVALID_REQUEST_PARAMETER` in place of `FRAMEWORK__INVALID_REQUEST_PARAMETER`.
+
 </details>
 
 # Core
 
+## Cheapest-price blob storage
+
+Serialized cheapest prices started migrating from `product.cheapest_price` to `product.cheapest_price_blob` during normal product indexing.
+Each indexing write stores the blob and clears the legacy value atomically.
+Reads prefer a non-null legacy value, which can be newer than the blob after an older application instance wrote it, and otherwise use the blob.
+This fallback remains available throughout 6.8, including for inherited product prices.
+There is no full-table cheapest-price backfill during the 6.8 upgrade.
+
+Update extensions that read these SQL columns directly to handle both storage states; prefer the product APIs instead.
+Writes should use the product APIs and indexing instead of modifying the serialized payload.
+The JSON data in `cheapest_price_accessor` is unchanged.
+
+Upgrade all remaining 6.7 instances and workers to a release with the blob read fallback before starting 6.8 indexing writes, or stop those instances.
+Older releases that only read `cheapest_price` cannot read products whose legacy values have been cleared.
+Clearing legacy payloads allows InnoDB to reuse storage after purge, but does not automatically shrink its tablespace files.
+The remaining legacy values are copied without recalculating prices during the 6.9 upgrade, before removal of the legacy column.
 ## Removed the denormalized media thumbnail column
 
 The destructive migration removed `media.thumbnails_ro`.
@@ -936,6 +1005,31 @@ $lineItem = $lineItemFactoryRegistry->create([
 ], $salesChannelContext);
 ```
 
+## Removal of the `$hash` parameter of the customer recovery hash exceptions
+
+The submitted recovery token is a secret and is no longer part of the exception message or parameters, so the `$hash` parameter of these methods is removed:
+
+```
+\Shopware\Core\Checkout\Customer\CustomerException::customerNotFoundByHash()
+\Shopware\Core\Checkout\Customer\CustomerException::customerRecoveryHashExpired()
+\Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException::__construct()
+\Shopware\Core\Checkout\Customer\Exception\CustomerRecoveryHashExpiredException::__construct()
+```
+
+```php
+// Before:
+throw CustomerException::customerNotFoundByHash($hash);
+throw new CustomerRecoveryHashExpiredException($hash);
+```
+
+```php
+// After:
+throw CustomerException::customerNotFoundByHash();
+throw new CustomerRecoveryHashExpiredException();
+```
+
+Catching the exceptions, their error codes and their HTTP status codes are unchanged.
+
 ## Removal of `$options` parameter in custom validator's constraints
 
 The `$options` of all Shopware's custom validator constraint are removed, if you use one of them, please use named argument instead
@@ -1174,9 +1268,23 @@ In 6.8, `RequestParamHelper::get()` no longer checks request attributes. Previou
 
 The method `\Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument::getPrice()` was removed, replace calls to `ZugferdDocument::getPrice()` with `ZugferdDocument::getPriceWithFallback()`.
 
+## Removal of the intra-community delivery helpers in `AbstractDocumentRenderer`
+
+`Shopware\Core\Checkout\Document\Renderer\AbstractDocumentRenderer::isAllowIntraCommunityDelivery()` and `isValidVat()` were removed.
+Inject `Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver` and call `isIntraCommunityDelivery($order)` instead.
+It replaces both checks and only returns `true` for tax-free orders (`order.price.taxStatus` is `tax-free`).
+The renderer still reads the `displayAdditionalNoteDelivery` document config itself and passes the result to the templates as `intraCommunityDelivery`.
+Orders whose products are all digital and whose cart was decided by the billing address are no intra-community delivery: call `isReverseCharge($order)` for those and pass the result to the templates as `reverseCharge`.
+
 ## Removed `TaskScheduler::getNextExecutionTime()`
 
 The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler::getNextExecutionTime()` method was not used anymore and was removed.
+
+## OpenAPI builders are internal
+
+The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` are internal, and `DeactivateValidationAnalysis` was removed without replacement.
+Do not call, extend or decorate the builders.
+Contribute API schema through the bundle schema JSON files under `Resources/Schema/`, which did not change.
 
 ## SnippetValidator becomes internal
 
@@ -4092,3 +4200,7 @@ If your extension relied on a restored `SalesChannelContext` (for example, custo
 `\Shopware\Core\Content\ProductStream\Service\ProductStreamBuilderInterface` and its `buildFilters()` method have been removed. Use `\Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder::enrichCriteria()` instead, which applies both the stream filters and the grouping state to the passed `Criteria`.
 
 If your extension decorates the `ProductStreamBuilder` service or applies variant grouping manually, `extends AbstractProductStreamBuilder` and respect `\Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader::STATE_SKIP_ADD_GROUPING` on the `Criteria` to keep matching variants ungrouped.
+
+## `CountryStateSelectPlugin` shipping address toggle methods removed
+
+`CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` were removed, as the VAT ID field follows the billing country in every case. Override `_updateVatIdField()` instead.

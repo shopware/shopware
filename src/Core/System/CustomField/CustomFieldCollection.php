@@ -15,7 +15,7 @@ class CustomFieldCollection extends EntityCollection
 {
     public function filterByType(string $type): self
     {
-        return $this->filter(static fn (CustomFieldEntity $attribute) => $attribute->getType() === $type);
+        return $this->filter(static fn (CustomFieldEntity $attribute): bool => $attribute->getType() === $type);
     }
 
     public function getApiAlias(): string

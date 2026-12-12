@@ -290,6 +290,18 @@ class EntityUpsertToolTest extends TestCase
         static::assertStringContainsString('record 2 does not exist', $result->error->message);
     }
 
+    public function testModeCheckRejectsAnIdInUppercaseBecauseTheDalStoresLowercaseHex(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('searchIds');
+        $repository->expects($this->never())->method('create');
+
+        $result = ($this->createTool($repository))('product', json_encode([['id' => strtoupper(Uuid::randomHex()), 'name' => 'A']], \JSON_THROW_ON_ERROR), false, 'create');
+
+        static::assertTrue($result->isError());
+        static::assertStringContainsString('record 0 has an id that is not a UUID', $result->error->message);
+    }
+
     public function testModeUpdateRejectsAnIdThatIsNotAUuid(): void
     {
         $repository = $this->createMock(EntityRepository::class);
@@ -302,12 +314,14 @@ class EntityUpsertToolTest extends TestCase
         static::assertStringContainsString('not a UUID', $result->error->message);
     }
 
-    public function testModeUpdateWritesInOneTransactionWhenAllRecordsExist(): void
+    public function testModeUpdateWritesWithoutAnOuterTransactionWhenAllRecordsExist(): void
     {
         $id = Uuid::randomHex();
 
+        // The DAL commits its own write before it dispatches the written events, an outer transaction would dispatch them too early.
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('transactional')->willReturnCallback(static fn (\Closure $callback): mixed => $callback());
+        $connection->expects($this->never())->method('transactional');
+        $connection->expects($this->never())->method('beginTransaction');
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));

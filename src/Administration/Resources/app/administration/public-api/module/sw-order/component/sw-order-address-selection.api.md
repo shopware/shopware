@@ -31,6 +31,7 @@ data
   currentAddress: any
   customerAddressCustomFieldSets: any
   orderAddressId: any
+  pendingDefaultAddressIds: any
   selectedAddressFormatting: any
 
 computed
@@ -59,6 +60,7 @@ methods
   getCustomer(): any
   isValidAddress(address: any): any
   onAddressChange(customerAddressId: any, edited?: any = false): any
+  onCancelAddress(): any
   onChangeDefaultAddress(data: any): any
   onCreateNewAddress(): any
   onEditAddress(id: any): any

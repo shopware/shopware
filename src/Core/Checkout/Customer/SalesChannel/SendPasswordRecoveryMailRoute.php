@@ -2,14 +2,12 @@
 
 namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerException;
-use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
-use Shopware\Core\Checkout\Customer\Event\PasswordRecoveryUrlEvent;
 use Shopware\Core\Checkout\Customer\Extension\SendPasswordRecoveryMailRouteExtension;
+use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
+use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Api\Context\AdminSalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -21,27 +19,21 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
-use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidator;
-use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
-use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\Email;
-use Symfony\Component\Validator\Constraints\EqualTo;
 use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('checkout')]
@@ -52,17 +44,15 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
      * @internal
      *
      * @param EntityRepository<CustomerCollection> $customerRepository
-     * @param EntityRepository<CustomerRecoveryCollection> $customerRecoveryRepository
      */
     public function __construct(
         private readonly EntityRepository $customerRepository,
-        private readonly EntityRepository $customerRecoveryRepository,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly DataValidator $validator,
-        private readonly SystemConfigService $systemConfigService,
         private readonly RequestStack $requestStack,
         private readonly RateLimiter $rateLimiter,
         private readonly ExtensionDispatcher $extensions,
+        private readonly CustomerRecoveryService $customerRecoveryService,
     ) {
     }
 
@@ -109,36 +99,7 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
             return new SuccessResponse();
         }
 
-        $customerIdCriteria = new Criteria();
-        $customerIdCriteria->addFilter(new EqualsFilter('customerId', $customerId));
-        $customerIdCriteria->addAssociation('customer.salutation');
-
-        $repoContext = $context->getContext();
-
-        $existingRecoveryId = $this->customerRecoveryRepository->searchIds($customerIdCriteria, $repoContext)->firstId();
-        if ($existingRecoveryId !== null) {
-            $this->customerRecoveryRepository->delete([['id' => $existingRecoveryId]], $repoContext);
-        }
-
-        $recoveryData = [
-            'customerId' => $customerId,
-            'hash' => Random::getAlphanumericString(32),
-        ];
-
-        $this->customerRecoveryRepository->create([$recoveryData], $repoContext);
-
-        $customerRecovery = $this->customerRecoveryRepository->search($customerIdCriteria, $repoContext)->getEntities()->first();
-        if (!$customerRecovery) {
-            throw CustomerException::customerNotFoundByIdException($customerId);
-        }
-
-        $hash = $customerRecovery->getHash();
-
-        $recoverUrl = $this->getRecoverUrl($context, $hash, $data->get('storefrontUrl'), $customerRecovery);
-
-        $event = new CustomerAccountRecoverRequestEvent($context, $customerRecovery, $recoverUrl);
-
-        $this->eventDispatcher->dispatch($event, CustomerAccountRecoverRequestEvent::EVENT_NAME);
+        $this->customerRecoveryService->generateRecovery($customerId, $context, $data->get('storefrontUrl'));
 
         return new SuccessResponse();
     }
@@ -163,7 +124,7 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
 
         $this->validator->validate($data->all(), $validation);
 
-        $this->tryValidateEqualtoConstraint($data->all(), 'email', $validation);
+        FieldEqualityValidator::validate($data->all(), 'email', $validation);
     }
 
     /**
@@ -176,55 +137,13 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
             return [];
         }
 
-        return array_map(static fn (SalesChannelDomainEntity $domainEntity) => rtrim($domainEntity->getUrl(), '/'), $domains->getElements());
+        return array_map(static fn (SalesChannelDomainEntity $domainEntity): string => rtrim($domainEntity->getUrl(), '/'), $domains->getElements());
     }
 
     private function dispatchValidationEvent(DataValidationDefinition $definition, DataBag $data, Context $context): void
     {
         $validationEvent = new BuildValidationEvent($definition, $data, $context);
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
-    }
-
-    /**
-     * @param array<string|int, string> $data
-     *
-     * @throws ConstraintViolationException
-     */
-    private function tryValidateEqualtoConstraint(array $data, string $field, DataValidationDefinition $validation): void
-    {
-        $validations = $validation->getProperties();
-
-        if (!\array_key_exists($field, $validations)) {
-            return;
-        }
-
-        $fieldValidations = $validations[$field];
-
-        $equalityValidation = null;
-
-        foreach ($fieldValidations as $emailValidation) {
-            if ($emailValidation instanceof EqualTo) {
-                $equalityValidation = $emailValidation;
-
-                break;
-            }
-        }
-
-        if (!$equalityValidation instanceof EqualTo) {
-            return;
-        }
-
-        $compareValue = $data[$equalityValidation->propertyPath ?? ''] ?? null;
-        if ($data[$field] === $compareValue) {
-            return;
-        }
-
-        $message = str_replace('{{ compared_value }}', $compareValue ?? '', $equalityValidation->message);
-
-        $violations = new ConstraintViolationList();
-        $violations->add(new ConstraintViolation($message, $equalityValidation->message, [], '', $field, $data[$field]));
-
-        throw new ConstraintViolationException($violations, $data);
     }
 
     private function getCustomerIdByEmail(string $email, SalesChannelContext $context): string
@@ -244,29 +163,5 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
         }
 
         return $customerId;
-    }
-
-    private function getRecoverUrl(
-        SalesChannelContext $context,
-        string $hash,
-        string $storefrontUrl,
-        CustomerRecoveryEntity $customerRecovery
-    ): string {
-        $urlTemplate = $this->systemConfigService->get(
-            'core.loginRegistration.pwdRecoverUrl',
-            $context->getSalesChannelId()
-        );
-        if (!\is_string($urlTemplate)) {
-            $urlTemplate = '/account/recover/password?hash=%%RECOVERHASH%%';
-        }
-
-        $urlEvent = new PasswordRecoveryUrlEvent($context, $urlTemplate, $hash, $storefrontUrl, $customerRecovery);
-        $this->eventDispatcher->dispatch($urlEvent);
-
-        return rtrim($storefrontUrl, '/') . str_replace(
-            '%%RECOVERHASH%%',
-            $hash,
-            $urlEvent->getRecoveryUrl()
-        );
     }
 }

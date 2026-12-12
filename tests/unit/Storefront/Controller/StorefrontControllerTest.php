@@ -326,7 +326,7 @@ class StorefrontControllerTest extends TestCase
         $controllerResolver = static::createStub(ControllerResolverInterface::class);
         $controllerResolver
             ->method('getController')
-            ->willReturn(static fn () => new Response('<html lang="en">test</html>', Response::HTTP_PERMANENTLY_REDIRECT, ['Content-Type' => 'text/html']));
+            ->willReturn(static fn (): Response => new Response('<html lang="en">test</html>', Response::HTTP_PERMANENTLY_REDIRECT, ['Content-Type' => 'text/html']));
 
         $kernel = new HttpKernel(
             static::createStub(EventDispatcherInterface::class),
@@ -372,7 +372,7 @@ class StorefrontControllerTest extends TestCase
         $controllerResolver = static::createStub(ControllerResolverInterface::class);
         $controllerResolver
             ->method('getController')
-            ->willReturn(static fn () => new Response('<html lang="en">test</html>', Response::HTTP_PERMANENTLY_REDIRECT, ['Content-Type' => 'text/html']));
+            ->willReturn(static fn (): Response => new Response('<html lang="en">test</html>', Response::HTTP_PERMANENTLY_REDIRECT, ['Content-Type' => 'text/html']));
 
         $kernel = new HttpKernel(
             static::createStub(EventDispatcherInterface::class),
@@ -419,7 +419,7 @@ class StorefrontControllerTest extends TestCase
         $controllerResolver = static::createStub(ControllerResolverInterface::class);
         $controllerResolver
             ->method('getController')
-            ->willReturn(static fn () => new Response('home'));
+            ->willReturn(static fn (): Response => new Response('home'));
 
         $container = new ContainerBuilder();
         $container->set('router', $router);

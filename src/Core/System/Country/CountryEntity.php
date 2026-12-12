@@ -3,11 +3,14 @@
 namespace Shopware\Core\System\Country;
 
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateCollection;
 use Shopware\Core\System\Country\Aggregate\CountryTranslation\CountryTranslationCollection;
@@ -28,27 +31,27 @@ class CountryEntity extends Entity
 
     protected ?string $iso = null;
 
-    protected int $position;
+    protected int $position = 1;
 
-    protected bool $active;
+    protected bool $active = true;
 
-    protected bool $shippingAvailable;
+    protected bool $shippingAvailable = true;
 
     protected ?string $iso3 = null;
 
-    protected bool $displayStateInRegistration;
+    protected bool $displayStateInRegistration = false;
 
-    protected bool $forceStateInRegistration;
+    protected bool $forceStateInRegistration = false;
 
-    protected bool $checkVatIdPattern;
+    protected bool $checkVatIdPattern = false;
 
     protected ?string $vatIdPattern = null;
 
-    protected ?bool $vatIdRequired = null;
+    protected ?bool $vatIdRequired = false;
 
-    protected TaxFreeConfig $customerTax;
+    protected ?TaxFreeConfig $customerTax = null;
 
-    protected TaxFreeConfig $companyTax;
+    protected ?TaxFreeConfig $companyTax = null;
 
     protected ?CountryStateCollection $states = null;
 
@@ -58,6 +61,8 @@ class CountryEntity extends Entity
 
     protected ?CustomerAddressCollection $customerAddresses = null;
 
+    protected ?CustomerCollection $vatIdCustomers = null;
+
     protected ?SalesChannelCollection $salesChannelDefaultAssignments = null;
 
     protected ?SalesChannelCollection $salesChannels = null;
@@ -66,22 +71,22 @@ class CountryEntity extends Entity
 
     protected ?CurrencyCountryRoundingCollection $currencyCountryRoundings = null;
 
-    protected bool $postalCodeRequired;
+    protected bool $postalCodeRequired = false;
 
-    protected bool $isEu;
+    protected bool $isEu = false;
 
-    protected bool $checkPostalCodePattern;
+    protected bool $checkPostalCodePattern = false;
 
-    protected bool $checkAdvancedPostalCodePattern;
+    protected bool $checkAdvancedPostalCodePattern = false;
 
     protected ?string $advancedPostalCodePattern = null;
 
     protected ?string $defaultPostalCodePattern = null;
 
     /**
-     * @var list<list<string>>
+     * @var list<list<string>>|null
      */
-    protected array $addressFormat;
+    protected ?array $addressFormat = null;
 
     public function getName(): ?string
     {
@@ -223,6 +228,16 @@ class CountryEntity extends Entity
         $this->customerAddresses = $customerAddresses;
     }
 
+    public function getVatIdCustomers(): ?CustomerCollection
+    {
+        return $this->vatIdCustomers;
+    }
+
+    public function setVatIdCustomers(CustomerCollection $vatIdCustomers): void
+    {
+        $this->vatIdCustomers = $vatIdCustomers;
+    }
+
     public function getSalesChannelDefaultAssignments(): ?SalesChannelCollection
     {
         return $this->salesChannelDefaultAssignments;
@@ -265,7 +280,7 @@ class CountryEntity extends Entity
 
     public function getVatIdRequired(): bool
     {
-        return (bool) $this->vatIdRequired;
+        return $this->vatIdRequired ?? false;
     }
 
     public function setVatIdRequired(bool $vatIdRequired): void
@@ -273,21 +288,27 @@ class CountryEntity extends Entity
         $this->vatIdRequired = $vatIdRequired;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?' . TaxFreeConfig::class)]
     public function getCustomerTax(): TaxFreeConfig
     {
-        return $this->customerTax;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->customerTax ?? new TaxFreeConfig();
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'customerTax', newType: '?' . TaxFreeConfig::class)]
     public function setCustomerTax(TaxFreeConfig $customerTax): void
     {
         $this->customerTax = $customerTax;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?' . TaxFreeConfig::class)]
     public function getCompanyTax(): TaxFreeConfig
     {
-        return $this->companyTax;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->companyTax ?? new TaxFreeConfig();
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'companyTax', newType: '?' . TaxFreeConfig::class)]
     public function setCompanyTax(TaxFreeConfig $companyTax): void
     {
         $this->companyTax = $companyTax;
@@ -336,14 +357,17 @@ class CountryEntity extends Entity
     /**
      * @return list<list<string>>
      */
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?array')]
     public function getAddressFormat(): array
     {
-        return $this->addressFormat;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->addressFormat ?? CountryDefinition::DEFAULT_ADDRESS_FORMAT;
     }
 
     /**
      * @param list<list<string>> $addressFormat
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'addressFormat', newType: '?array')]
     public function setAddressFormat(array $addressFormat): void
     {
         $this->addressFormat = $addressFormat;

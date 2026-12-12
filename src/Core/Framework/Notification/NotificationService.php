@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Notification;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -62,7 +63,7 @@ class NotificationService
         $criteria->addSorting(new FieldSorting('createdAt', FieldSorting::ASCENDING));
         $criteria->setLimit($limit);
 
-        $notifications = $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria) {
+        $notifications = $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria): EntityCollection {
             return $this->notificationRepository->search($criteria, $context)->getEntities();
         });
 

@@ -14,12 +14,15 @@ class VersionCommitDataCollection extends EntityCollection
 {
     public function filterByEntity(EntityDefinition $definition): self
     {
-        return $this->filter(static fn (VersionCommitDataEntity $change) => $change->getEntityName() === $definition->getEntityName());
+        return $this->filter(static fn (VersionCommitDataEntity $change): bool => $change->getEntityName() === $definition->getEntityName());
     }
 
+    /**
+     * @param array<string, string> $primary
+     */
     public function filterByEntityPrimary(EntityDefinition $definition, array $primary): self
     {
-        return $this->filter(static function (VersionCommitDataEntity $change) use ($definition, $primary) {
+        return $this->filter(static function (VersionCommitDataEntity $change) use ($definition, $primary): bool {
             if ($change->getEntityName() !== $definition->getEntityName()) {
                 return false;
             }

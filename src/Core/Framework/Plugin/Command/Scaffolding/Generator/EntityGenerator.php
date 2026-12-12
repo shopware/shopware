@@ -219,7 +219,7 @@ EOL;
 
         $entities = explode(',', $entities);
 
-        return array_filter(array_map(static function (string $entity) {
+        return array_filter(array_map(static function (string $entity): string {
             return ucfirst(trim($entity));
         }, $entities));
     }

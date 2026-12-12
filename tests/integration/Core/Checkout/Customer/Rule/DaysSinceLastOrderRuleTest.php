@@ -12,15 +12,18 @@ use Shopware\Core\Content\Rule\Aggregate\RuleCondition\RuleConditionCollection;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\Traits\OrderFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
 
@@ -56,29 +59,25 @@ class DaysSinceLastOrderRuleTest extends TestCase
 
     public function testValidateWithMissingValues(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/daysPassed' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new DaysSinceLastOrderRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/daysPassed', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithInvalidValue(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/daysPassed' => [NotBlank::IS_BLANK_ERROR, Feature::isActive('v6.8.0.0') ? AtLeastOneOf::AT_LEAST_ONE_OF_ERROR : Type::INVALID_TYPE_ERROR]],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new DaysSinceLastOrderRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -87,17 +86,8 @@ class DaysSinceLastOrderRuleTest extends TestCase
                         'operator' => DaysSinceLastOrderRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/daysPassed', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-
-            static::assertSame('/0/value/daysPassed', $exceptions[1]['source']['pointer']);
-            static::assertSame(Type::INVALID_TYPE_ERROR, $exceptions[1]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testIfRuleIsConsistent(): void

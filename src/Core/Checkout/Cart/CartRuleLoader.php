@@ -11,7 +11,9 @@ use Shopware\Core\Checkout\Cart\Extension\CheckoutCartRuleLoaderExtension;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\AbstractTaxDetector;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Defaults;
@@ -26,6 +28,7 @@ use Shopware\Core\Profiling\Profiler;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\Tax\TaxCollection;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -92,8 +95,8 @@ class CartRuleLoader implements ResetInterface
         return Profiler::trace('cart-rule-loader', function () use ($context, $cart, $behaviorContext, $new) {
             $deferredErrorIds = Feature::isActive('DEFERRED_CART_ERRORS') ? $cart->getErrors()->getKeys() : [];
 
-            $timestamps = $cart->getLineItems()->fmap(static fn (LineItem $lineItem) => $lineItem->getDataTimestamp()?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
-            $dataHashes = $cart->getLineItems()->fmap(static fn (LineItem $lineItem) => $lineItem->getDataContextHash());
+            $timestamps = $cart->getLineItems()->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getDataTimestamp()?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
+            $dataHashes = $cart->getLineItems()->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getDataContextHash());
 
             $result = $this->extensions->publish(
                 name: CheckoutCartRuleLoaderExtension::NAME,
@@ -137,7 +140,7 @@ class CartRuleLoader implements ResetInterface
         // For existing carts filter rules to only contain the rules from the current cart
         if ($new === false) {
             $rules = $rules->filter(
-                static fn (RuleEntity $rule) => \in_array($rule->getId(), $originalCart->getRuleIds(), true)
+                static fn (RuleEntity $rule): bool => \in_array($rule->getId(), $originalCart->getRuleIds(), true)
             );
         }
 
@@ -145,9 +148,70 @@ class CartRuleLoader implements ResetInterface
         $salesChannelContext->setRuleIds($rules->getIds());
         $salesChannelContext->setAreaRuleIds($rules->getIdsByArea());
 
-        // start first cart calculation to have all objects enriched
-        $cart = $this->processor->process($originalCart, $salesChannelContext, $cartBehavior);
+        $result = $this->calculateWithBillingTaxesIfDigitalOnly($salesChannelContext, $originalCart, $cartBehavior, $rules, $all);
+        $rules = $result->getMatchingRules();
 
+        $index = 0;
+        foreach ($rules as $rule) {
+            ++$index;
+            $this->logger->info(
+                \sprintf('#%d Rule detection: %s with priority %d (id: %s)', $index, $rule->getName(), $rule->getPriority(), $rule->getId())
+            );
+        }
+
+        $salesChannelContext->setRuleIds($rules->getIds());
+        $salesChannelContext->setAreaRuleIds($rules->getIdsByArea());
+
+        return $result;
+    }
+
+    /**
+     * A cart whose products and custom line items are all digital is taxed by the billing address, any other cart by the shipping address.
+     * Afterwards the context gets the shipping taxes back, also when the calculation fails, so product prices outside the cart keep them.
+     */
+    private function calculateWithBillingTaxesIfDigitalOnly(SalesChannelContext $salesChannelContext, Cart $originalCart, CartBehavior $cartBehavior, RuleCollection $rules, RuleCollection $all): RuleLoaderResult
+    {
+        $shippingTaxRules = $salesChannelContext->getTaxRules();
+        $shippingTaxState = $salesChannelContext->getTaxState();
+        $billingTaxRules = $salesChannelContext->getBillingTaxRules();
+        $usesBillingTaxes = false;
+
+        try {
+            // stored products already know their type, so their data context hash stays valid and they are not loaded again
+            if ($billingTaxRules !== null && $this->isDigitalOnly($originalCart)) {
+                $usesBillingTaxes = true;
+                $this->useBillingTaxes($salesChannelContext, $billingTaxRules);
+            }
+
+            // start first cart calculation to have all objects enriched
+            $cart = $this->processor->process($originalCart, $salesChannelContext, $cartBehavior);
+
+            // new products know their type only after the first calculation
+            if ($billingTaxRules !== null && $this->isDigitalOnly($cart) !== $usesBillingTaxes) {
+                $usesBillingTaxes = !$usesBillingTaxes;
+                if ($usesBillingTaxes) {
+                    $this->useBillingTaxes($salesChannelContext, $billingTaxRules);
+                } else {
+                    $this->useTaxes($salesChannelContext, $shippingTaxRules, $shippingTaxState);
+                }
+            }
+
+            $result = $this->calculateUntilRulesMatch($salesChannelContext, $cart, $cartBehavior, $rules, $all);
+            $taxCountry = $usesBillingTaxes ? $this->getBillingCountry($salesChannelContext) : $salesChannelContext->getShippingLocation()->getCountry();
+
+            return new RuleLoaderResult(
+                $this->validateTaxFree($salesChannelContext, $result->getCart(), $cartBehavior, $taxCountry),
+                $result->getMatchingRules(),
+            );
+        } finally {
+            if ($usesBillingTaxes) {
+                $this->useTaxes($salesChannelContext, $shippingTaxRules, $shippingTaxState);
+            }
+        }
+    }
+
+    private function calculateUntilRulesMatch(SalesChannelContext $salesChannelContext, Cart $cart, CartBehavior $cartBehavior, RuleCollection $rules, RuleCollection $all): RuleLoaderResult
+    {
         $iteration = 1;
         do {
             $compare = $cart;
@@ -180,19 +244,6 @@ class CartRuleLoader implements ResetInterface
             ++$iteration;
         } while ($recalculate);
 
-        $cart = $this->validateTaxFree($salesChannelContext, $cart, $cartBehavior);
-
-        $index = 0;
-        foreach ($rules as $rule) {
-            ++$index;
-            $this->logger->info(
-                \sprintf('#%d Rule detection: %s with priority %d (id: %s)', $index, $rule->getName(), $rule->getPriority(), $rule->getId())
-            );
-        }
-
-        $salesChannelContext->setRuleIds($rules->getIds());
-        $salesChannelContext->setAreaRuleIds($rules->getIdsByArea());
-
         return new RuleLoaderResult($cart, $rules);
     }
 
@@ -216,7 +267,55 @@ class CartRuleLoader implements ResetInterface
             || $previousLineItems->getTypes() !== $currentLineItems->getTypes();
     }
 
-    private function detectTaxType(SalesChannelContext $context, float $cartNetAmount = 0): string
+    private function isDigitalOnly(Cart $cart): bool
+    {
+        // a custom line item is shipped like a product unless it is digital
+        $goods = array_filter(
+            $cart->getLineItems()->getFlat(),
+            static fn (LineItem $item): bool => \in_array($item->getType(), IntraCommunityTaxResolver::GOODS_LINE_ITEM_TYPES, true)
+        );
+
+        return array_any($goods, static fn (LineItem $item): bool => $item->getType() === LineItem::PRODUCT_LINE_ITEM_TYPE)
+            && array_all($goods, static fn (LineItem $item): bool => $item->isProductType(ProductDefinition::TYPE_DIGITAL));
+    }
+
+    private function useTaxes(SalesChannelContext $context, TaxCollection $taxRules, string $taxState): void
+    {
+        $context->assign(['taxRules' => $taxRules]);
+        $context->setTaxState($taxState);
+    }
+
+    private function useBillingTaxes(SalesChannelContext $context, TaxCollection $billingTaxRules): void
+    {
+        $this->useTaxes($context, $billingTaxRules, $this->getBillingTaxState($context));
+    }
+
+    /**
+     * Billing tax rules are only set for a customer with a billing address
+     */
+    private function getBillingCountry(SalesChannelContext $context): CountryEntity
+    {
+        return $context->getCustomer()?->getActiveBillingAddress()?->getCountry() ?? $context->getShippingLocation()->getCountry();
+    }
+
+    /**
+     * Decided like TaxDetector::getTaxState() decides the one of the shipping country, so the rules match the billing tax state.
+     */
+    private function getBillingTaxState(SalesChannelContext $context): string
+    {
+        $billingCountry = $this->getBillingCountry($context);
+        $isTaxFree = $context->getCustomer()?->getAccountType() === CustomerEntity::ACCOUNT_TYPE_BUSINESS
+            ? $this->taxDetector->isCompanyTaxFree($context, $billingCountry)
+            : $billingCountry->getCustomerTax()->getEnabled();
+
+        if ($isTaxFree) {
+            return CartPrice::TAX_STATE_FREE;
+        }
+
+        return $this->taxDetector->useGross($context) ? CartPrice::TAX_STATE_GROSS : CartPrice::TAX_STATE_NET;
+    }
+
+    private function detectTaxType(SalesChannelContext $context, CountryEntity $country, float $cartNetAmount): string
     {
         $currency = $context->getCurrency();
         $currencyTaxFreeAmount = $currency->getTaxFreeFrom();
@@ -225,8 +324,6 @@ class CartRuleLoader implements ResetInterface
         if ($isReachedCurrencyTaxFreeAmount) {
             return CartPrice::TAX_STATE_FREE;
         }
-
-        $country = $context->getShippingLocation()->getCountry();
 
         if ($context->getCustomer()?->getAccountType() === CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
             $isReachedCompanyTaxFreeAmount = $this->taxDetector->isCompanyTaxFree($context, $country)
@@ -326,13 +423,13 @@ class CartRuleLoader implements ResetInterface
         return $this->currencyFactor[$currencyId] = (float) $currencyFactor;
     }
 
-    private function validateTaxFree(SalesChannelContext $context, Cart $cart, CartBehavior $behaviorContext): Cart
+    private function validateTaxFree(SalesChannelContext $context, Cart $cart, CartBehavior $behaviorContext, CountryEntity $taxCountry): Cart
     {
         $totalCartNetAmount = $cart->getPrice()->getPositionPrice();
         if ($context->getTaxState() === CartPrice::TAX_STATE_GROSS) {
             $totalCartNetAmount -= $cart->getLineItems()->getPrices()->getCalculatedTaxes()->getAmount();
         }
-        $taxState = $this->detectTaxType($context, $totalCartNetAmount);
+        $taxState = $this->detectTaxType($context, $taxCountry, $totalCartNetAmount);
         $previous = $context->getTaxState();
         if ($taxState === $previous) {
             return $cart;

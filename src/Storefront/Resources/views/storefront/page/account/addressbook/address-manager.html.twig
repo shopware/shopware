@@ -3,15 +3,20 @@
 {% set type = 'account' %}
 
 {% block address_base_default_address_item %}
-    {% sw_include '@Storefront/storefront/page/account/addressbook/address-item.html.twig' with {
-        address: defaultShippingAddress,
-        defaultShipping: true
-    }  %}
+    {% set isSharedDefaultAddress = defaultShippingAddress.id === defaultBillingAddress.id %}
 
     {% sw_include '@Storefront/storefront/page/account/addressbook/address-item.html.twig' with {
-        address: defaultBillingAddress,
-        defaultBilling: true
+        address: defaultShippingAddress,
+        defaultShipping: true,
+        defaultBilling: isSharedDefaultAddress
     }  %}
+
+    {% if not isSharedDefaultAddress %}
+        {% sw_include '@Storefront/storefront/page/account/addressbook/address-item.html.twig' with {
+            address: defaultBillingAddress,
+            defaultBilling: true
+        }  %}
+    {% endif %}
 {% endblock %}
 
 {% block address_base_list_create_address %}

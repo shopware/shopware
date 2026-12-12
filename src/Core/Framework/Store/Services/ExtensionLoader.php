@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Store\Services;
 
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\Aggregate\AppTranslation\AppTranslationCollection;
+use Shopware\Core\Framework\App\Aggregate\AppTranslation\AppTranslationEntity;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
@@ -16,15 +17,9 @@ use Shopware\Core\Framework\Plugin\PluginEntity;
 use Shopware\Core\Framework\Store\Authentication\LocaleProvider;
 use Shopware\Core\Framework\Store\Event\ExtensionLoadedEvent;
 use Shopware\Core\Framework\Store\InAppPurchase;
-use Shopware\Core\Framework\Store\Struct\BinaryCollection;
 use Shopware\Core\Framework\Store\Struct\ExtensionCollection;
 use Shopware\Core\Framework\Store\Struct\ExtensionStruct;
-use Shopware\Core\Framework\Store\Struct\FaqCollection;
-use Shopware\Core\Framework\Store\Struct\ImageCollection;
-use Shopware\Core\Framework\Store\Struct\PermissionCollection;
-use Shopware\Core\Framework\Store\Struct\StoreCategoryCollection;
 use Shopware\Core\Framework\Store\Struct\StoreCollection;
-use Shopware\Core\Framework\Store\Struct\VariantCollection;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SystemConfig\Service\ConfigurationService;
 use Symfony\Component\Intl\Languages;
@@ -104,7 +99,6 @@ class ExtensionLoader
 
         foreach ($localApps as $name => $app) {
             if ($registeredApps->has($name)) {
-                /** @var ExtensionStruct $registeredApp */
                 $registeredApp = $registeredApps->get($name);
 
                 $registeredApp->setIsTheme($app->isTheme());
@@ -196,7 +190,7 @@ class ExtensionLoader
             'inAppPurchases' => $this->inAppPurchase->getByExtension($plugin->getName()),
         ];
 
-        $extension = ExtensionStruct::fromArray($this->replaceCollections($data));
+        $extension = ExtensionStruct::fromArray($data);
 
         $this->eventDispatcher->dispatch(new ExtensionLoadedEvent($plugin, $extension, $context));
 
@@ -256,7 +250,7 @@ class ExtensionLoader
      */
     private function prepareArrayData(array $data, ?string $locale): array
     {
-        return $this->translateExtensionLanguages($this->replaceCollections($data), $locale);
+        return $this->translateExtensionLanguages($data, $locale);
     }
 
     /**
@@ -285,37 +279,13 @@ class ExtensionLoader
             'privacyPolicyExtension' => $app->getPrivacyPolicyExtensions(),
             'updatedAt' => $app->getUpdatedAt(),
             'allowDisable' => $app->getAllowDisable(),
-            'domains' => $app->getAllowedHosts(),
+            'domains' => $app->getAllowedHosts() ?? [],
         ];
 
         $appTranslations = $app->getTranslations();
 
         if ($appTranslations) {
             $data['languages'] = $this->makeLanguagesArray($appTranslations);
-        }
-
-        return $data;
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     *
-     * @return array<string, StoreCollection|mixed|null>
-     */
-    private function replaceCollections(array $data): array
-    {
-        $replacements = [
-            'variants' => VariantCollection::class,
-            'faq' => FaqCollection::class,
-            'binaries' => BinaryCollection::class,
-            'images' => ImageCollection::class,
-            'categories' => StoreCategoryCollection::class,
-            'permissions' => PermissionCollection::class,
-            'requestedPermissions' => PermissionCollection::class,
-        ];
-
-        foreach ($replacements as $key => $collectionClass) {
-            $data[$key] = new $collectionClass($data[$key] ?? []);
         }
 
         return $data;
@@ -347,14 +317,14 @@ class ExtensionLoader
     private function makeLanguagesArray(AppTranslationCollection $translations): array
     {
         $languageIds = array_map(
-            static fn ($translation) => $translation->getLanguageId(),
+            static fn (AppTranslationEntity $translation): string => $translation->getLanguageId(),
             $translations->getElements()
         );
 
         $translationLocales = $this->getLocalesCodesFromLanguageIds($languageIds);
 
         return array_map(
-            static fn ($translationLocale) => ['name' => $translationLocale],
+            static fn (string $translationLocale): array => ['name' => $translationLocale],
             $translationLocales
         );
     }

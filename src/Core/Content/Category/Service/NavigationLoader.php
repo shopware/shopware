@@ -80,7 +80,7 @@ class NavigationLoader implements NavigationLoaderInterface
 
             $sorted = AfterSort::sort($children);
 
-            $filtered = \array_filter($sorted, static fn (TreeItem $filter) => $filter->getCategory()->getActive() && $filter->getCategory()->getVisible());
+            $filtered = \array_filter($sorted, static fn (TreeItem $filter): bool => $filter->getCategory()->getActive() && $filter->getCategory()->getVisible());
 
             if (!isset($items[$parentId])) {
                 continue;

@@ -1,9 +1,21 @@
 {
   "global": {
+    "sw-verify-user-modal": {
+      "buttonVerifyWithSso": "Mit Single Sign-on bestätigen",
+      "titleVerifyWithSso": "Bestätige Deine Identität",
+      "textVerifyWithSso": "Melde Dich erneut bei Deinem Identity Provider an, um fortzufahren.",
+      "failure": {
+        "sso-not-configured": "Die Anmeldung bei Deinem Identity Provider konnte nicht gestartet werden. Bitte versuche es erneut.",
+        "sso-window-blocked": "Dein Browser hat das Anmeldefenster blockiert. Bitte erlaube Pop-ups für die Administration und versuche es erneut.",
+        "no-session": "Die Anmeldung bei Deinem Identity Provider hat keine neue Sitzung ergeben. Bitte versuche es erneut.",
+        "other-user": "Du hast Dich mit einem anderen Konto angemeldet. Zu Deiner Sicherheit wurdest Du abgemeldet."
+      }
+    },
     "error-codes": {
       "FRAMEWORK__MISSING_PRIVILEGE_ERROR": "Fehlende Berechtigungen.",
       "FRAMEWORK__DELETE_RESTRICTED": "Löschen fehlgeschlagen.",
       "c1051bb4-d103-4f74-8988-acbcafc7fdc3": "Dieses Feld darf nicht leer sein.",
+      "463d3548-1caf-11eb-adc1-0242ac120002": "Die eingegebene USt-IdNr. entspricht nicht der erwarteten Struktur.",
       "PARENT_MUST_NOT_BE_EMPTY": "Das vererbende Feld darf nicht leer sein.",
       "INVALID_MEDIA_URL": "Bitte gib eine gültige URL ein, um eine Datei hochzuladen.",
       "CONTENT__MISSING_RULE_TYPE_EXCEPTION": "Du musst einen Typ für diese Regel auswählen.",
@@ -185,6 +197,7 @@
       "textProjectName": "Administration",
       "textVersion": "Version:",
       "administrator": "Administrator",
+      "firstRoleAndMore": "{role} und weitere",
       "navigation": {
         "label": "Hauptnavigation",
         "mainMenuItemProducts": "Produkte",

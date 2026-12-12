@@ -168,7 +168,7 @@ class MediaUploadV2ControllerTest extends TestCase
         $mediaUploadService
             ->expects($this->once())
             ->method('addExternalThumbnailsToMedia')
-            ->with($mediaId, static::callback(static fn ($arg) => $arg instanceof ExternalThumbnailCollection && $arg->count() === 2), $context);
+            ->with($mediaId, static::callback(static fn ($arg): bool => $arg instanceof ExternalThumbnailCollection && $arg->count() === 2), $context);
 
         $response = $this->createController($mediaUploadService)->addExternalThumbnails($mediaId, $params, $context);
 

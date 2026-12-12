@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\Util\AfterSort;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Tests\Unit\Core\Framework\Util\Stub\AfterSortCollection;
 use Shopware\Tests\Unit\Core\Framework\Util\Stub\TestEntity;
@@ -17,6 +18,53 @@ use Shopware\Tests\Unit\Core\Framework\Util\Stub\TestEntity;
 #[CoversClass(AfterSort::class)]
 class AfterSortTest extends TestCase
 {
+    public function testFallbackSortsIntegerPredecessorsWithRootsFirst(): void
+    {
+        $root = new FallbackSortStruct(id: 1);
+        $child = new FallbackSortStruct(id: 2, afterId: 1);
+        $grandchild = new FallbackSortStruct(id: 3, afterId: 2);
+        $otherRoot = new FallbackSortStruct(id: 4);
+
+        static::assertSame(
+            [1 => $root, 2 => $child, 3 => $grandchild, 4 => $otherRoot],
+            AfterSort::sort([$grandchild, $root, $otherRoot, $child]),
+        );
+    }
+
+    public function testFallbackRestartsBrokenChainsWithStrictPredecessorMatching(): void
+    {
+        $root = new FallbackSortStruct(id: 'root');
+        $orphan = new FallbackSortStruct(id: '1', afterId: 99);
+        $strictMismatch = new FallbackSortStruct(id: 'mismatch', afterId: 1);
+        $child = new FallbackSortStruct(id: 'child', afterId: '1');
+
+        static::assertSame(
+            ['root' => $root, 1 => $orphan, 'child' => $child, 'mismatch' => $strictMismatch],
+            AfterSort::sort([$orphan, $strictMismatch, $root, $child]),
+        );
+    }
+
+    public function testFallbackWithoutAnIdentifierPreservesTheRemainingElements(): void
+    {
+        $withoutId = new class extends Struct {
+            public ?string $afterId = null;
+        };
+        $child = new FallbackSortStruct(id: 'child', afterId: 'missing');
+
+        static::assertSame([$child], AfterSort::sort([$withoutId, $child]));
+    }
+
+    public function testFallbackSkipsElementsWithoutAnIdentifierInTheChain(): void
+    {
+        $root = new FallbackSortStruct(id: 1);
+        $withoutId = new class extends Struct {
+            public int $afterId = 1;
+        };
+        $child = new FallbackSortStruct(id: 2, afterId: 1);
+
+        static::assertSame([1 => $root, 2 => $child], AfterSort::sort([$root, $withoutId, $child]));
+    }
+
     public function testSortingAfterIdWithoutData(): void
     {
         $collection = new AfterSortCollection();
@@ -69,7 +117,7 @@ class AfterSortTest extends TestCase
             $entity4->getName(),
         ];
 
-        $actualNames = array_map(static fn (TestEntity $entity) => $entity->getName(), $afterSortCollection->getElements());
+        $actualNames = array_map(static fn (TestEntity $entity): string => $entity->getName(), $afterSortCollection->getElements());
 
         static::assertSame($expectedNames, \array_values($actualNames));
     }
@@ -105,7 +153,7 @@ class AfterSortTest extends TestCase
             $entity4->getName(),
         ];
 
-        $actualNames = array_map(static fn (TestEntity $entity) => $entity->getName(), $entities->getElements());
+        $actualNames = array_map(static fn (TestEntity $entity): string => $entity->getName(), $entities->getElements());
 
         static::assertSame($expectedNames, \array_values($actualNames));
     }
@@ -141,7 +189,7 @@ class AfterSortTest extends TestCase
             $entity3->getName(),
         ];
 
-        $actualNames = array_map(static fn (TestEntity $entity) => $entity->getName(), $entities->getElements());
+        $actualNames = array_map(static fn (TestEntity $entity): string => $entity->getName(), $entities->getElements());
 
         static::assertSame($expectedNames, \array_values($actualNames));
     }
@@ -180,11 +228,28 @@ class AfterSortTest extends TestCase
 
         $afterSortCollection->sortByAfter();
 
-        $expectedNames = array_values($afterSortCollection->map(static fn (TestEntity $entity) => $entity->getName()));
+        $expectedNames = array_values($afterSortCollection->map(static fn (TestEntity $entity): string => $entity->getName()));
         sort($expectedNames);
 
-        $actualNames = array_values(array_map(static fn (TestEntity $entity) => $entity->getName(), $afterSortCollection->getElements()));
+        $actualNames = array_values(array_map(static fn (TestEntity $entity): string => $entity->getName(), $afterSortCollection->getElements()));
 
         static::assertSame($expectedNames, $actualNames);
+    }
+}
+
+/**
+ * @internal
+ */
+class FallbackSortStruct extends Struct
+{
+    public function __construct(
+        private readonly string|int $id,
+        public readonly string|int|null $afterId = null,
+    ) {
+    }
+
+    public function getId(): string|int
+    {
+        return $this->id;
     }
 }

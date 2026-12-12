@@ -12,6 +12,6 @@ class CasesOutOfScope extends TestCase
     public function testReflection(object $subject): void
     {
         new \ReflectionClass($subject);
-        \Closure::bind(static fn () => null, null, $subject::class);
+        \Closure::bind(static fn (): null => null, null, $subject::class);
     }
 }

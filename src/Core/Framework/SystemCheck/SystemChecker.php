@@ -2,11 +2,15 @@
 
 namespace Shopware\Core\Framework\SystemCheck;
 
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
+use Shopware\Core\Framework\SystemCheck\Check\RecordedResult;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\SystemCheck\Message\RunSystemChecks;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * @internal
@@ -19,19 +23,89 @@ class SystemChecker
      *
      * @internal
      */
-    public function __construct(private readonly iterable $checks)
-    {
+    public function __construct(
+        private readonly iterable $checks,
+        private readonly SystemCheckResultStorage $resultStorage,
+        private readonly MessageBusInterface $messageBus,
+        private readonly ClockInterface $clock,
+    ) {
     }
 
     /**
+     * The checks with the given names, or all checks without names.
+     *
+     * @param list<string>|null $names
+     *
+     * @return list<BaseCheck>
+     */
+    public function checks(?array $names = null): array
+    {
+        return array_values(array_filter(
+            [...$this->checks],
+            static fn (BaseCheck $check) => $names === null || \in_array($check->name(), $names, true),
+        ));
+    }
+
+    /**
+     * The latest result of the checks with the given names, or of all checks without names. Web checks are cheap, so
+     * they run now. The others come from storage.
+     *
+     * @param list<string>|null $names
+     *
+     * @return list<RecordedResult>
+     */
+    public function latestResults(?array $names = null): array
+    {
+        $results = $this->resultStorage->all();
+        if ($names !== null) {
+            $results = array_intersect_key($results, array_flip($names));
+        }
+
+        [$webChecks] = $this->groupByPermissionToRun([SystemCheckExecutionContext::WEB], $names);
+        foreach ($this->runChecksByCategory($this->groupByCategory($webChecks)) as $result) {
+            $results[$result->name] = new RecordedResult($result, $this->clock->now());
+        }
+
+        return array_values($results);
+    }
+
+    /**
+     * Runs the checks with the given names in the background, or all checks without names.
+     *
+     * @param list<string>|null $names
+     */
+    public function queueCheck(?array $names = null): void
+    {
+        $known = array_map(static fn (BaseCheck $check) => $check->name(), $this->checks());
+        foreach ($names ?? [] as $name) {
+            if (!\in_array($name, $known, true)) {
+                throw SystemCheckException::unknownCheck($name);
+            }
+        }
+
+        $this->messageBus->dispatch(new RunSystemChecks($names));
+    }
+
+    /**
+     * Runs every check that is allowed in at least one of the given contexts, or only the checks with the given names.
+     *
+     * @param SystemCheckExecutionContext|list<SystemCheckExecutionContext> $contexts
+     * @param list<string>|null $names
+     *
      * @return array<Result>
      */
-    public function check(SystemCheckExecutionContext $context): array
+    public function check(SystemCheckExecutionContext|array $contexts, ?array $names = null): array
     {
-        [$allowedChecks, $disallowedChecks] = $this->groupByPermissionToRun($context);
+        $contexts = \is_array($contexts) ? $contexts : [$contexts];
+        [$allowedChecks, $disallowedChecks] = $this->groupByPermissionToRun($contexts, $names);
 
         $results = $this->runChecksByCategory($this->groupByCategory($allowedChecks));
-        $skippedChecksResults = $this->skipChecks($disallowedChecks, \sprintf('Check not allowed to run in this execution context: %s', $context->name));
+        $skippedChecksResults = $this->skipChecks($disallowedChecks, \sprintf(
+            'Check not allowed to run in this execution context: %s',
+            implode(', ', array_map(static fn (SystemCheckExecutionContext $context) => $context->name, $contexts))
+        ));
+
+        $this->resultStorage->save($results);
 
         return array_merge($results, $skippedChecksResults);
     }
@@ -128,14 +202,21 @@ class SystemChecker
     }
 
     /**
+     * @param list<SystemCheckExecutionContext> $contexts
+     * @param list<string>|null $names
+     *
      * @return array{array<BaseCheck>, array<BaseCheck>} segregated checks by permission to run
      */
-    private function groupByPermissionToRun(SystemCheckExecutionContext $context): array
+    private function groupByPermissionToRun(array $contexts, ?array $names): array
     {
         $allowedChecks = [];
         $disallowedChecks = [];
         foreach ($this->checks as $check) {
-            if ($check->allowedToRunIn($context)) {
+            if ($names !== null && !\in_array($check->name(), $names, true)) {
+                continue;
+            }
+
+            if ($this->allowedToRunInAny($check, $contexts)) {
                 $allowedChecks[] = $check;
             } else {
                 $disallowedChecks[] = $check;
@@ -143,5 +224,19 @@ class SystemChecker
         }
 
         return [$allowedChecks, $disallowedChecks];
+    }
+
+    /**
+     * @param list<SystemCheckExecutionContext> $contexts
+     */
+    private function allowedToRunInAny(BaseCheck $check, array $contexts): bool
+    {
+        foreach ($contexts as $context) {
+            if ($check->allowedToRunIn($context)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -15,6 +15,7 @@ use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -65,6 +66,47 @@ class HealthCheckController
         $result = $this->systemChecker->check($executionContext);
 
         return (new JsonResponse(['checks' => $result]))->setPrivate();
+    }
+
+    /**
+     * @param list<string>|null $checks
+     *
+     * @internal
+     */
+    #[Route(
+        path: '/api/_info/system-check/latest-results',
+        name: 'api.info.system-check.latest-results',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']],
+        methods: ['GET'],
+    )]
+    public function latestSystemCheckResults(
+        #[MapQueryParameter]
+        ?array $checks = null,
+    ): JsonResponse {
+        return new JsonResponse([
+            'checks' => $this->systemChecker->checks($checks),
+            'results' => $this->systemChecker->latestResults($checks),
+        ]);
+    }
+
+    /**
+     * Queues the checks named in the body, all checks without names. Their results show up in latestSystemCheckResults()
+     * once a worker ran them.
+     *
+     * @internal
+     */
+    #[Route(
+        path: '/api/_action/system-check/run',
+        name: 'api.action.system-check.run',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']],
+        methods: ['POST'],
+    )]
+    public function runSystemChecks(Request $request): Response
+    {
+        $names = $request->request->has('checks') ? array_values(array_map(strval(...), $request->request->all('checks'))) : null;
+        $this->systemChecker->queueCheck($names);
+
+        return new Response(null, Response::HTTP_ACCEPTED);
     }
 
     /**

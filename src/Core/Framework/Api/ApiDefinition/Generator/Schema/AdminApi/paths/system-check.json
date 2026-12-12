@@ -1,0 +1,170 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": {
+        "\/_info\/system-check\/latest-results": {
+            "get": {
+                "tags": [
+                    "System Info & Health Check"
+                ],
+                "summary": "The system checks with their latest results",
+                "description": "Every registered system check and the latest result of each check that ran. Checks allowed in the web context are cheap and run on every request, the others return their last stored result. A stored result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
+                "operationId": "latestSystemCheckResults",
+                "parameters": [
+                    {
+                        "name": "checks[]",
+                        "in": "query",
+                        "description": "Names of the checks to return. Without it, all checks are returned.",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Every registered system check and the latest results",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "$ref": "#\/components\/schemas\/SystemCheckLatestResults"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "\/_action\/system-check\/run": {
+            "post": {
+                "tags": [
+                    "System Info & Health Check"
+                ],
+                "summary": "Run system checks in the background",
+                "description": "Queues the checks named in `checks`, all checks without it. Their results show up in `\/_info\/system-check\/latest-results` once a worker ran them.",
+                "operationId": "runSystemChecks",
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "checks": {
+                                        "type": "array",
+                                        "description": "Names of the checks to run. Without it, all checks run.",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "The checks are queued"
+                    },
+                    "400": {
+                        "description": "No check has this name"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "SystemCheckLatestResults": {
+                "type": "object",
+                "required": [
+                    "checks",
+                    "results"
+                ],
+                "properties": {
+                    "checks": {
+                        "type": "array",
+                        "description": "Every registered system check",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "category",
+                                "ttl"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "category": {
+                                    "type": "string",
+                                    "enum": [
+                                        "SYSTEM",
+                                        "FEATURE",
+                                        "EXTERNAL",
+                                        "AUXILIARY"
+                                    ]
+                                },
+                                "ttl": {
+                                    "type": "integer",
+                                    "description": "Seconds a result of this check stays current. Older results are outdated."
+                                }
+                            }
+                        }
+                    },
+                    "results": {
+                        "type": "array",
+                        "description": "The latest result of each check that ran, matched to its check by name",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "status",
+                                "healthy",
+                                "message",
+                                "extra",
+                                "checkedAt"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "OK",
+                                        "UNKNOWN",
+                                        "SKIPPED",
+                                        "WARNING",
+                                        "ERROR",
+                                        "FAILURE"
+                                    ]
+                                },
+                                "healthy": {
+                                    "type": [
+                                        "boolean",
+                                        "null"
+                                    ]
+                                },
+                                "message": {
+                                    "type": "string"
+                                },
+                                "extra": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                },
+                                "checkedAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

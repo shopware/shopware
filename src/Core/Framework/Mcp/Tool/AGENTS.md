@@ -303,6 +303,7 @@ $this->applyDefaultIncludes($definition, $criteriaObj);
 
 `translated` is a plain array on the entity, so `includes` cannot narrow it inside the encoder. Tools therefore keep the return value of `applyDefaultIncludes()` (the entities whose `translated` was injected) and pass each encoded row through `narrowTranslated()`:
 - `translated` keeps only the keys the caller listed in `includes` for that entity, for the root entity and for every encoded association that has its own `includes` entry
+- Associations with the DAL `Extension` flag are narrowed too; the encoder puts them under `extensions`, so `narrowTranslated()` looks them up there
 - A `translated` block that would be empty is dropped
 - Entities where the caller listed `translated` themselves, associations without an `includes` entry, and calls without caller `includes` are left as they are
 

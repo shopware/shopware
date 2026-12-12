@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
@@ -52,6 +53,7 @@ trait McpEntityIncludes
     /**
      * Cuts the injected `translated` block of an encoded entity (and of its encoded associations) down to the
      * fields the caller listed in `includes`. A `translated` block that ends up empty is dropped.
+     * Associations with the `Extension` flag are looked up under `extensions`, where the encoder puts them.
      *
      * @param array<string, mixed> $encoded one encoded entity
      * @param list<string> $narrowedEntities the result of `applyDefaultIncludes()`
@@ -92,25 +94,49 @@ trait McpEntityIncludes
 
         foreach ($criteria->getAssociations() as $name => $assocCriteria) {
             $field = $definition->getField($name);
-            if (!$field instanceof AssociationField || !isset($encoded[$name]) || !\is_array($encoded[$name])) {
+            if (!$field instanceof AssociationField) {
                 continue;
             }
 
-            $refDef = $field instanceof ManyToManyAssociationField
-                ? $field->getToManyReferenceDefinition()
-                : $field->getReferenceDefinition();
-
-            if ($field instanceof OneToManyAssociationField || $field instanceof ManyToManyAssociationField) {
-                foreach ($encoded[$name] as $index => $row) {
-                    if (\is_array($row)) {
-                        $encoded[$name][$index] = $this->narrowTranslatedRecursive($row, $refDef, $assocCriteria, $includes, $narrowedEntities);
-                    }
+            // the encoder nests associations with the `Extension` flag under `extensions`
+            if ($field->is(Extension::class)) {
+                if (isset($encoded['extensions']) && \is_array($encoded['extensions']) && isset($encoded['extensions'][$name]) && \is_array($encoded['extensions'][$name])) {
+                    $encoded['extensions'][$name] = $this->narrowTranslatedAssociation($encoded['extensions'][$name], $field, $assocCriteria, $includes, $narrowedEntities);
                 }
 
                 continue;
             }
 
-            $encoded[$name] = $this->narrowTranslatedRecursive($encoded[$name], $refDef, $assocCriteria, $includes, $narrowedEntities);
+            if (isset($encoded[$name]) && \is_array($encoded[$name])) {
+                $encoded[$name] = $this->narrowTranslatedAssociation($encoded[$name], $field, $assocCriteria, $includes, $narrowedEntities);
+            }
+        }
+
+        return $encoded;
+    }
+
+    /**
+     * @param array<mixed> $encoded one encoded entity for a to-one association, a list of them for a to-many one
+     * @param array<string, list<string>> $includes
+     * @param list<string> $narrowedEntities
+     *
+     * @return array<mixed>
+     */
+    private function narrowTranslatedAssociation(array $encoded, AssociationField $field, Criteria $criteria, array $includes, array $narrowedEntities): array
+    {
+        $refDef = $field instanceof ManyToManyAssociationField
+            ? $field->getToManyReferenceDefinition()
+            : $field->getReferenceDefinition();
+
+        if (!$field instanceof OneToManyAssociationField && !$field instanceof ManyToManyAssociationField) {
+            /** @var array<string, mixed> $encoded */
+            return $this->narrowTranslatedRecursive($encoded, $refDef, $criteria, $includes, $narrowedEntities);
+        }
+
+        foreach ($encoded as $index => $row) {
+            if (\is_array($row)) {
+                $encoded[$index] = $this->narrowTranslatedRecursive($row, $refDef, $criteria, $includes, $narrowedEntities);
+            }
         }
 
         return $encoded;

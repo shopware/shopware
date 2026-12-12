@@ -37,6 +37,10 @@ function nameFieldsRequired(wrapper) {
     });
 }
 
+function findVatIdField(wrapper) {
+    return wrapper.findAllComponents({ name: 'MtTextField' }).find((field) => field.props('name') === 'vatId');
+}
+
 describe('module/sw-customer/page/sw-customer-base-form', () => {
     it('should exclude the default salutation from selectable salutations', async () => {
         const wrapper = await createWrapper();
@@ -114,5 +118,35 @@ describe('module/sw-customer/page/sw-customer-base-form', () => {
         const wrapper = await createWrapper({ customer: { ...customer, accountType: 'business' } });
 
         expect(nameFieldsRequired(wrapper)).toEqual([true, true]);
+    });
+
+    it.each([
+        { isVatIdRequired: true, expected: true },
+        { isVatIdRequired: false, expected: false },
+    ])('should mark the VAT ID as required: $isVatIdRequired', async ({ isVatIdRequired, expected }) => {
+        const wrapper = await createWrapper({
+            customer: { ...customer, accountType: 'business' },
+            isVatIdRequired,
+        });
+
+        expect(findVatIdField(wrapper).props('required')).toBe(expected);
+    });
+
+    it('should remove the VAT ID error once the VAT ID changes', async () => {
+        const wrapper = await createWrapper({
+            customer: { ...customer, accountType: 'business', vatIds: [], getEntityName: () => 'customer' },
+        });
+
+        Shopware.Store.get('error').addApiError({
+            expression: `customer.${customer.id}.vatIds`,
+            error: new Shopware.Classes.ShopwareError({ code: '463d3548-1caf-11eb-adc1-0242ac120002' }),
+        });
+        await flushPromises();
+        expect(findVatIdField(wrapper).props('error')).not.toBeNull();
+
+        await findVatIdField(wrapper).vm.$emit('update:modelValue', 'ATU12345678');
+        await flushPromises();
+
+        expect(findVatIdField(wrapper).props('error')).toBeNull();
     });
 });

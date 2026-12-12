@@ -530,9 +530,9 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static fn (Criteria $criteria, Context $context) => [$id1],
+                static fn (Criteria $criteria, Context $context): array => [$id1],
                 // the whole batch is referenced, so the remaining associations are not queried at all
-                static fn (Criteria $criteria, Context $context) => [],
+                static fn (Criteria $criteria, Context $context): array => [],
                 [],
             ],
             $mediaDefinition
@@ -780,7 +780,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition
@@ -813,7 +813,7 @@ class UnusedMediaPurgerTest extends TestCase
             [
                 [$id1, $id2],
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -975,7 +975,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2, $id3, $id4];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1032,7 +1032,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1086,7 +1086,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1147,7 +1147,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1188,7 +1188,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1263,7 +1263,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1320,7 +1320,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1360,7 +1360,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1398,7 +1398,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1440,7 +1440,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1741,7 +1741,7 @@ class UnusedMediaPurgerTest extends TestCase
     private function repositoryWithCounts(array $searches, EntityDefinition $definition, array $counts): StaticEntityRepository
     {
         $aggregations = array_map(
-            static fn (?int $count) => static fn (Criteria $criteria): AggregationResultCollection => new AggregationResultCollection(
+            static fn (?int $count): \Closure => static fn (Criteria $criteria): AggregationResultCollection => new AggregationResultCollection(
                 $count === null || $criteria->getAggregation('media-count') === null ? [] : [new CountResult('media-count', $count)]
             ),
             $counts,

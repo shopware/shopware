@@ -4,10 +4,13 @@ namespace Shopware\Core\Checkout\Order;
 
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyCollection;
+use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 
 /**
  * @extends EntityCollection<OrderEntity>
@@ -22,12 +25,12 @@ class OrderCollection extends EntityCollection
      */
     public function getCurrencyIds(): array
     {
-        return $this->fmap(static fn (OrderEntity $order) => $order->getCurrencyId());
+        return $this->fmap(static fn (OrderEntity $order): string => $order->getCurrencyId());
     }
 
     public function filterByCurrencyId(string $id): self
     {
-        return $this->filter(static fn (OrderEntity $order) => $order->getCurrencyId() === $id);
+        return $this->filter(static fn (OrderEntity $order): bool => $order->getCurrencyId() === $id);
     }
 
     /**
@@ -35,39 +38,39 @@ class OrderCollection extends EntityCollection
      */
     public function getSalesChannelIs(): array
     {
-        return $this->fmap(static fn (OrderEntity $order) => $order->getSalesChannelId());
+        return $this->fmap(static fn (OrderEntity $order): string => $order->getSalesChannelId());
     }
 
     public function filterBySalesChannelId(string $id): self
     {
-        return $this->filter(static fn (OrderEntity $order) => $order->getSalesChannelId() === $id);
+        return $this->filter(static fn (OrderEntity $order): bool => $order->getSalesChannelId() === $id);
     }
 
     public function getOrderCustomers(): OrderCustomerCollection
     {
         return new OrderCustomerCollection(
-            $this->fmap(static fn (OrderEntity $order) => $order->getOrderCustomer())
+            $this->fmap(static fn (OrderEntity $order): ?OrderCustomerEntity => $order->getOrderCustomer())
         );
     }
 
     public function getCurrencies(): CurrencyCollection
     {
         return new CurrencyCollection(
-            $this->fmap(static fn (OrderEntity $order) => $order->getCurrency())
+            $this->fmap(static fn (OrderEntity $order): ?CurrencyEntity => $order->getCurrency())
         );
     }
 
     public function getSalesChannels(): SalesChannelCollection
     {
         return new SalesChannelCollection(
-            $this->fmap(static fn (OrderEntity $order) => $order->getSalesChannel())
+            $this->fmap(static fn (OrderEntity $order): ?SalesChannelEntity => $order->getSalesChannel())
         );
     }
 
     public function getBillingAddress(): OrderAddressCollection
     {
         return new OrderAddressCollection(
-            $this->flatMap(static fn (OrderEntity $order) => $order->getAddresses())
+            $this->flatMap(static fn (OrderEntity $order): ?OrderAddressCollection => $order->getAddresses())
         );
     }
 

@@ -19,7 +19,6 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistr
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\SimpleDefinition;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi\_fixtures\SimpleExtendedDefinition;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -29,19 +28,16 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(OpenApiEntitySchemaProvider::class)]
 class OpenApiEntitySchemaProviderTest extends TestCase
 {
-    private string $frameworkPath;
+    /**
+     * Each directory below holds the hand-written schemas of one case, laid out like the Framework bundle.
+     */
+    private const OVERLAY_FIXTURES = __DIR__ . '/_fixtures/overlay/';
 
     private ArrayAdapter $cache;
 
     protected function setUp(): void
     {
-        $this->frameworkPath = sys_get_temp_dir() . '/sw-openapi-entity-schema-' . bin2hex(random_bytes(6));
         $this->cache = new ArrayAdapter();
-    }
-
-    protected function tearDown(): void
-    {
-        (new Filesystem())->remove($this->frameworkPath);
     }
 
     public function testEntityNamesAreSortedAndSkipTranslationsVersionsAndEntitiesWithoutApiFields(): void
@@ -98,13 +94,7 @@ class OpenApiEntitySchemaProviderTest extends TestCase
 
     public function testAdminOverlayIsMergedOverTheGeneratedSchema(): void
     {
-        $this->writeOverlay('AdminApi', [
-            'Simple' => [
-                'description' => 'Hand-written description',
-                'properties' => ['stringField' => ['description' => 'Overlay field description']],
-            ],
-        ]);
-        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)]);
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)], overlay: 'admin-description');
 
         $schema = $provider->getSchema(DefinitionService::API, 'simple')['Simple'] ?? null;
 
@@ -117,20 +107,21 @@ class OpenApiEntitySchemaProviderTest extends TestCase
 
     public function testOverlaysAreParsedOncePerApiAndCached(): void
     {
-        $this->writeOverlay('AdminApi', ['Simple' => ['description' => 'first']]);
-        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)]);
+        $cacheKey = OpenApiEntitySchemaProvider::OVERLAY_CACHE_KEY_PREFIX . DefinitionService::API;
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)], overlay: 'admin-first');
 
         static::assertSame('first', $provider->getSchema(DefinitionService::API, 'simple')['Simple']['description'] ?? null);
-        static::assertTrue($this->cache->hasItem(OpenApiEntitySchemaProvider::OVERLAY_CACHE_KEY_PREFIX . DefinitionService::API));
+        static::assertTrue($this->cache->hasItem($cacheKey));
         static::assertFalse($this->cache->hasItem(OpenApiEntitySchemaProvider::OVERLAY_CACHE_KEY_PREFIX . DefinitionService::STORE_API));
 
-        // Neither the in-memory copy nor the cache is refreshed by a changed file.
-        $this->writeOverlay('AdminApi', ['Simple' => ['description' => 'second']]);
-        $again = $provider->getSchema(DefinitionService::API, 'simple');
-        static::assertSame('first', $again['Simple']['description']);
-
-        $other = $this->createProvider([$this->definition(SimpleDefinition::class)]);
+        // Another provider takes the cached overlays and does not read its own files.
+        $other = $this->createProvider([$this->definition(SimpleDefinition::class)], overlay: 'admin-second');
         static::assertSame('first', $other->getSchema(DefinitionService::API, 'simple')['Simple']['description'] ?? null);
+
+        // The provider keeps its parsed copy, so it neither reads the files nor fills the cache again.
+        $this->cache->clear();
+        static::assertSame('first', $provider->getSchema(DefinitionService::API, 'simple')['Simple']['description']);
+        static::assertFalse($this->cache->hasItem($cacheKey));
     }
 
     public function testStoreApiSchemaWithoutOverlayIsGenerated(): void
@@ -145,29 +136,14 @@ class OpenApiEntitySchemaProviderTest extends TestCase
 
     public function testAnEmptyStoreApiOverlayWithoutExtensionsLeavesNoSchema(): void
     {
-        $this->writeOverlay('StoreApi', ['Simple' => []]);
-        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)]);
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)], overlay: 'store-empty');
 
         static::assertNull($provider->getSchema(DefinitionService::STORE_API, 'simple'));
     }
 
     public function testStoreApiOverlayOwnsTheEntityAndRequiredListsOnlyNameExistingProperties(): void
     {
-        $this->writeOverlay('StoreApi', [
-            'Simple' => [
-                'type' => 'object',
-                'properties' => [
-                    'handWritten' => ['type' => 'string'],
-                    'nested' => [
-                        'type' => 'object',
-                        'required' => ['missing'],
-                        'properties' => ['inner' => ['type' => 'string']],
-                    ],
-                ],
-                'required' => ['handWritten', 'missing'],
-            ],
-        ]);
-        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)]);
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)], overlay: 'store-owned');
 
         $schema = $provider->getSchema(DefinitionService::STORE_API, 'simple')['Simple'] ?? null;
 
@@ -181,18 +157,20 @@ class OpenApiEntitySchemaProviderTest extends TestCase
 
     /**
      * @param list<EntityDefinition> $definitions
+     * @param string $overlay the fixture directory of the hand-written schemas, none if it does not exist
      */
     private function createProvider(
         array $definitions,
         ?DefinitionInstanceRegistry $admin = null,
         ?SalesChannelDefinitionInstanceRegistry $store = null,
+        string $overlay = 'none',
     ): OpenApiEntitySchemaProvider {
         return new OpenApiEntitySchemaProvider(
             $admin ?? $this->registry($definitions),
             $store ?? $this->salesChannelRegistry($definitions),
             new OpenApiDefinitionSchemaBuilder(),
             new BundleSchemaPathCollection([]),
-            ['Framework' => ['path' => $this->frameworkPath]],
+            ['Framework' => ['path' => self::OVERLAY_FIXTURES . $overlay]],
             $this->cache,
         );
     }
@@ -280,15 +258,5 @@ class OpenApiEntitySchemaProviderTest extends TestCase
         $registry->method('getDefinitions')->willReturn($definitions);
         $registry->method('has')->willReturnCallback(static fn (string $name): bool => isset($byName[$name]));
         $registry->method('getByEntityName')->willReturnCallback(static fn (string $name): EntityDefinition => $byName[$name]);
-    }
-
-    /**
-     * @param array<string, array<string, mixed>> $schemas
-     */
-    private function writeOverlay(string $folder, array $schemas): void
-    {
-        $directory = $this->frameworkPath . '/Api/ApiDefinition/Generator/Schema/' . $folder . '/components/schemas';
-        (new Filesystem())->mkdir($directory);
-        file_put_contents($directory . '/Overlay.json', json_encode(['components' => ['schemas' => $schemas]], \JSON_THROW_ON_ERROR));
     }
 }

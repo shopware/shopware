@@ -102,7 +102,7 @@ class EntityDeleteTool extends McpToolResponse
             $meta['notFound'] = $notFound;
         }
 
-        return $this->successResult($this->formatWriteEvents($events), $meta);
+        return $this->successResult($this->formatWriteResults($events), $meta);
     }
 
     /**

@@ -9,7 +9,12 @@ use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
@@ -93,12 +98,9 @@ class EntityUpsertTool extends McpToolResponse
             return $this->executeWithDryRunResult($this->connection, $context, fn (): McpToolResult => $this->write($repository, $data, $context, $mode, true));
         }
 
-        if ($mode === self::MODE_UPSERT) {
-            return $this->write($repository, $data, $context, $mode, false);
-        }
-
-        // The existence check and the write share one transaction, so nothing is written on a mismatch.
-        return $this->connection->transactional(fn (): McpToolResult => $this->write($repository, $data, $context, $mode, false));
+        // No outer transaction: the DAL commits its own write before it dispatches the written events.
+        // An outer one would send webhooks, messages and cache invalidations before the data is committed.
+        return $this->write($repository, $data, $context, $mode, false);
     }
 
     /**
@@ -111,7 +113,15 @@ class EntityUpsertTool extends McpToolResponse
             return $mismatch;
         }
 
-        return $this->successResult($this->formatWriteEvents($repository->upsert($data, $context)), ['dryRun' => $dryRun]);
+        // The DAL checks the write type of every record again while it writes, and a create runs a plain INSERT.
+        // So a record another call creates after the check above fails the create instead of being overwritten.
+        $events = match ($mode) {
+            self::MODE_CREATE => $repository->create($data, $context),
+            self::MODE_UPDATE => $repository->update($data, $context),
+            default => $repository->upsert($data, $context),
+        };
+
+        return $this->successResult($this->formatWriteResults($events), ['dryRun' => $dryRun]);
     }
 
     /**
@@ -168,6 +178,10 @@ class EntityUpsertTool extends McpToolResponse
             }
         }
 
+        if ($mode === self::MODE_CREATE) {
+            array_push($problems, ...$this->existingLinks($repository, $data, $context));
+        }
+
         if ($problems === []) {
             return null;
         }
@@ -183,5 +197,79 @@ class EntityUpsertTool extends McpToolResponse
             McpToolError::INVALID_ARGUMENTS,
             ['records' => $problems],
         );
+    }
+
+    /**
+     * A mapping entity such as `product_category` has no `id`, its primary key is the pair of foreign keys.
+     * The DAL writes such a link with ON DUPLICATE KEY UPDATE even on create, so `create` looks the keys up itself.
+     *
+     * @param EntityRepository<*> $repository
+     * @param list<mixed> $data
+     *
+     * @return list<array{recordIndex: int, primaryKey: array<string, string>, problem: string}>
+     */
+    private function existingLinks(EntityRepository $repository, array $data, Context $context): array
+    {
+        $keyFields = [];
+        foreach ($repository->getDefinition()->getPrimaryKeys() as $field) {
+            if (!$field instanceof VersionField && !$field instanceof ReferenceVersionField) {
+                $keyFields[] = $field->getPropertyName();
+            }
+        }
+
+        if (\count($keyFields) < 2) {
+            return [];
+        }
+
+        $records = [];
+        $problems = [];
+        $filters = [];
+        foreach ($data as $index => $record) {
+            $primaryKey = [];
+            foreach ($keyFields as $keyField) {
+                $value = \is_array($record) ? ($record[$keyField] ?? null) : null;
+                // The DAL reports a missing or invalid key when it writes.
+                if (!\is_string($value) || !Uuid::isValid($value)) {
+                    continue 2;
+                }
+                $primaryKey[$keyField] = $value;
+            }
+
+            $key = implode('-', $primaryKey);
+            if (isset($records[$key])) {
+                $problems[] = ['recordIndex' => $index, 'primaryKey' => $primaryKey, 'problem' => \sprintf('repeats the primary key of record %d, mode "create" would overwrite it', $records[$key])];
+
+                continue;
+            }
+
+            $records[$key] = $index;
+            $filters[] = new AndFilter(array_map(
+                static fn (string $field, string $value): EqualsFilter => new EqualsFilter($field, $value),
+                array_keys($primaryKey),
+                $primaryKey,
+            ));
+        }
+
+        if ($filters === []) {
+            return $problems;
+        }
+
+        foreach ($repository->searchIds((new Criteria())->addFilter(new OrFilter($filters)), $context)->getIds() as $found) {
+            if (!\is_array($found)) {
+                continue;
+            }
+
+            $primaryKey = [];
+            foreach ($keyFields as $keyField) {
+                $primaryKey[$keyField] = $found[$keyField];
+            }
+
+            $index = $records[implode('-', $primaryKey)] ?? null;
+            if ($index !== null) {
+                $problems[] = ['recordIndex' => $index, 'primaryKey' => $primaryKey, 'problem' => 'already exists, mode "create" would overwrite it'];
+            }
+        }
+
+        return $problems;
     }
 }

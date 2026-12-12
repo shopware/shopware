@@ -11,6 +11,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Category\Aggregate\CategoryTag\CategoryTagDefinition;
+use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -39,6 +41,8 @@ use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Tag\TagDefinition;
+use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -286,7 +290,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));
-        $repository->expects($this->never())->method('upsert');
+        $repository->expects($this->never())->method('create');
 
         $result = ($this->createTool($repository))('product', json_encode([['id' => $id, 'name' => 'Test']], \JSON_THROW_ON_ERROR), false, 'create');
 
@@ -302,7 +306,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([]));
-        $repository->expects($this->never())->method('upsert');
+        $repository->expects($this->never())->method('create');
 
         $payload = json_encode([['id' => $id, 'name' => 'A'], ['id' => $id, 'name' => 'B']], \JSON_THROW_ON_ERROR);
         $result = ($this->createTool($repository))('product', $payload, false, 'create');
@@ -315,7 +319,8 @@ class EntityUpsertToolTest extends TestCase
     {
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([]));
-        $repository->expects($this->once())->method('upsert');
+        $repository->expects($this->never())->method('upsert');
+        $repository->expects($this->once())->method('create')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
         $payload = json_encode([['name' => 'A'], ['id' => Uuid::randomHex(), 'name' => 'B']], \JSON_THROW_ON_ERROR);
         $result = ($this->createTool($repository))('product', $payload, false, 'create');
@@ -330,7 +335,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$existing]));
-        $repository->expects($this->never())->method('upsert');
+        $repository->expects($this->never())->method('update');
 
         $payload = json_encode([['id' => $existing, 'name' => 'A'], ['name' => 'B'], ['id' => $missing, 'name' => 'C']], \JSON_THROW_ON_ERROR);
         $result = ($this->createTool($repository))('product', $payload, false, 'update');
@@ -342,11 +347,23 @@ class EntityUpsertToolTest extends TestCase
         static::assertStringContainsString('record 2 does not exist', $result->error->message);
     }
 
+    public function testModeCheckRejectsAnIdInUppercaseBecauseTheDalStoresLowercaseHex(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('searchIds');
+        $repository->expects($this->never())->method('create');
+
+        $result = ($this->createTool($repository))('product', json_encode([['id' => strtoupper(Uuid::randomHex()), 'name' => 'A']], \JSON_THROW_ON_ERROR), false, 'create');
+
+        static::assertTrue($result->isError());
+        static::assertStringContainsString('record 0 has an id that is not a UUID', $result->error->message);
+    }
+
     public function testModeUpdateRejectsAnIdThatIsNotAUuid(): void
     {
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->never())->method('searchIds');
-        $repository->expects($this->never())->method('upsert');
+        $repository->expects($this->never())->method('update');
 
         $result = ($this->createTool($repository))('product', '{"id": "nope"}', false, 'update');
 
@@ -354,16 +371,19 @@ class EntityUpsertToolTest extends TestCase
         static::assertStringContainsString('not a UUID', $result->error->message);
     }
 
-    public function testModeUpdateWritesInOneTransactionWhenAllRecordsExist(): void
+    public function testModeUpdateWritesWithoutAnOuterTransactionWhenAllRecordsExist(): void
     {
         $id = Uuid::randomHex();
 
+        // The DAL commits its own write before it dispatches the written events, an outer transaction would dispatch them too early.
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('transactional')->willReturnCallback(static fn (\Closure $callback): mixed => $callback());
+        $connection->expects($this->never())->method('transactional');
+        $connection->expects($this->never())->method('beginTransaction');
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));
-        $repository->expects($this->once())->method('upsert')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
+        $repository->expects($this->never())->method('upsert');
+        $repository->expects($this->once())->method('update')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
         $result = ($this->createTool($repository, $connection))('product', json_encode(['id' => $id, 'name' => 'A'], \JSON_THROW_ON_ERROR), false, 'update');
 
@@ -381,7 +401,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));
-        $repository->expects($this->never())->method('upsert');
+        $repository->expects($this->never())->method('create');
 
         $result = ($this->createTool($repository, $connection))('product', json_encode(['id' => $id, 'name' => 'A'], \JSON_THROW_ON_ERROR), true, 'create');
 
@@ -409,6 +429,45 @@ class EntityUpsertToolTest extends TestCase
         static::assertSame(['suggestion' => 'product_manufacturer'], $result->error->details);
     }
 
+    public function testModeCreateFailsForAnExistingOrRepeatedLinkOfAMappingEntity(): void
+    {
+        $category = Uuid::randomHex();
+        $existingTag = Uuid::randomHex();
+        $newTag = Uuid::randomHex();
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->method('searchIds')->willReturn(new IdSearchResult(1, [
+            $category . '-' . $existingTag => ['primaryKey' => ['categoryId' => $category, 'tagId' => $existingTag], 'data' => []],
+        ], new Criteria(), Context::createDefaultContext()));
+        $repository->expects($this->never())->method('create');
+
+        $payload = json_encode([
+            ['categoryId' => $category, 'tagId' => $newTag],
+            ['categoryId' => $category, 'tagId' => $existingTag],
+            ['categoryId' => $category, 'tagId' => $newTag],
+        ], \JSON_THROW_ON_ERROR);
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertSame([
+            ['recordIndex' => 1, 'primaryKey' => ['categoryId' => $category, 'tagId' => $existingTag], 'problem' => 'already exists, mode "create" would overwrite it'],
+            ['recordIndex' => 2, 'primaryKey' => ['categoryId' => $category, 'tagId' => $newTag], 'problem' => 'repeats the primary key of record 0, mode "create" would overwrite it'],
+        ], $result->error->details['records']);
+    }
+
+    public function testModeCreateLeavesAnIncompleteLinkOfAMappingEntityToTheDal(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('searchIds');
+        $repository->expects($this->once())->method('create')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
+
+        $payload = json_encode([['categoryId' => Uuid::randomHex()], ['categoryId' => Uuid::randomHex(), 'tagId' => 'abc'], 'no record'], \JSON_THROW_ON_ERROR);
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+
+        static::assertFalse($result->isError());
+    }
+
     /**
      * @param list<string> $ids
      */
@@ -425,7 +484,7 @@ class EntityUpsertToolTest extends TestCase
     /**
      * @param (MockObject&EntityRepository<EntityCollection<Entity>>)|(Stub&EntityRepository<EntityCollection<Entity>>)|null $repository
      */
-    private function createTool(?EntityRepository $repository = null, ?Connection $connection = null): EntityUpsertTool
+    private function createTool(?EntityRepository $repository = null, ?Connection $connection = null, ?EntityDefinition $definition = null): EntityUpsertTool
     {
         if ($repository === null) {
             $repository = static::createStub(EntityRepository::class);
@@ -437,6 +496,10 @@ class EntityUpsertToolTest extends TestCase
         if ($connection === null) {
             $connection = static::createStub(Connection::class);
             $connection->method('transactional')->willReturnCallback(static fn (\Closure $callback): mixed => $callback());
+        }
+
+        if ($repository instanceof Stub) {
+            $repository->method('getDefinition')->willReturn($definition ?? $this->taxDefinition());
         }
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
@@ -474,6 +537,28 @@ class EntityUpsertToolTest extends TestCase
             }
         };
         $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        return $definition;
+    }
+
+    private function taxDefinition(): TaxDefinition
+    {
+        new StaticDefinitionInstanceRegistry(
+            [$definition = new TaxDefinition()],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
+
+        return $definition;
+    }
+
+    private function categoryTagDefinition(): CategoryTagDefinition
+    {
+        new StaticDefinitionInstanceRegistry(
+            [$definition = new CategoryTagDefinition(), new CategoryDefinition(), new TagDefinition()],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
 
         return $definition;
     }

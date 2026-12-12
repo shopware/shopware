@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -270,6 +271,27 @@ abstract class McpToolResponse
     }
 
     /**
+     * @deprecated tag:v6.8.0 - Will be removed, use formatWriteResults() instead, which reports the operation of every record.
+     *
+     * @return list<array{entity: string, ids: list<string>, operation: string}>
+     */
+    protected function formatWriteEvents(EntityWrittenContainerEvent $events, string $operation): array
+    {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'formatWriteResults()'));
+
+        $result = [];
+        foreach ($events->getEvents()?->getElements() ?? [] as $event) {
+            $result[] = [
+                'entity' => $event->getEntityName(),
+                'ids' => $event->getIds(),
+                'operation' => $operation,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
      * Lists what a write did, per entity and operation, with the operation the DAL reports for each record.
      * A write also reports the entities it touched on the side: an upsert of a product reports its
      * translation, and removing a `product_category` row reports the product and the category next to the
@@ -278,10 +300,14 @@ abstract class McpToolResponse
      *
      * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
      */
-    protected function formatWriteEvents(EntityWrittenContainerEvent $events): array
+    protected function formatWriteResults(EntityWrittenContainerEvent $events): array
     {
         $result = [];
         foreach ($events->getEvents()?->getElements() ?? [] as $event) {
+            if (!$event instanceof EntityWrittenEvent) {
+                continue;
+            }
+
             $grouped = [];
             foreach ($event->getWriteResults() as $writeResult) {
                 $grouped[$writeResult->getOperation()][] = $writeResult->getPrimaryKey();

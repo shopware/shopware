@@ -119,12 +119,9 @@ class EntityUpsertTool extends McpToolResponse
             return $this->executeWithDryRunResult($this->connection, $context, fn (): McpToolResult => $this->write($repository, $data, $context, $mode, true));
         }
 
-        if ($mode === self::MODE_UPSERT) {
-            return $this->write($repository, $data, $context, $mode, false);
-        }
-
-        // The existence check and the write share one transaction, so nothing is written on a mismatch.
-        return $this->connection->transactional(fn (): McpToolResult => $this->write($repository, $data, $context, $mode, false));
+        // No outer transaction: the DAL commits its own write before it dispatches the written events.
+        // An outer one would send webhooks, messages and cache invalidations before the data is committed.
+        return $this->write($repository, $data, $context, $mode, false);
     }
 
     /**
@@ -145,7 +142,7 @@ class EntityUpsertTool extends McpToolResponse
             default => $repository->upsert($data, $context),
         };
 
-        return $this->successResult($this->formatWriteEvents($events), ['dryRun' => $dryRun]);
+        return $this->successResult($this->formatWriteResults($events), ['dryRun' => $dryRun]);
     }
 
     /**

@@ -16,6 +16,7 @@ mixins
 inject
   companyAccountNameFieldsService
   customerValidationService
+  customerVatIdService
   feature
   numberRangeService
   repositoryFactory
@@ -27,6 +28,7 @@ emits
 
 data
   activeTab: any
+  billingCountry: any
   companyNamesRequired: any
   customer: any
   customerNumberPreview: any
@@ -39,6 +41,7 @@ computed
   contactPersonRequired: any
   customerRepository: any
   isSameBilling: any
+  isVatIdRequired: any
   languageCriteria: any
   languageId: any
   languageRepository: any
@@ -62,6 +65,7 @@ methods
   onClose(): any
   onSave(): Promise<any>
   saveCustomer(): Promise<any>
+  validVatIdField(): Promise<any>
   validateEmail(): Promise<any>
 
 blocks

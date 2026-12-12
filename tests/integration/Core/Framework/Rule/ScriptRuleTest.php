@@ -21,8 +21,8 @@ use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\Framework\Rule\Rule;
@@ -35,6 +35,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DependencyInjection\Container;
@@ -179,15 +180,19 @@ class ScriptRuleTest extends TestCase
     {
         $this->installApp();
 
-        try {
-            $ruleId = Uuid::randomHex();
-            $this->ruleRepository->create(
-                [['id' => $ruleId, 'name' => 'Demo rule', 'priority' => 1]],
-                Context::createDefaultContext()
-            );
+        $ruleId = Uuid::randomHex();
+        $this->ruleRepository->create(
+            [['id' => $ruleId, 'name' => 'Demo rule', 'priority' => 1]],
+            Context::createDefaultContext()
+        );
 
-            $id = Uuid::randomHex();
-            $this->conditionRepository->create([
+        $id = Uuid::randomHex();
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/operator' => Choice::NO_SUCH_CHOICE_ERROR,
+                '/0/value/customerGroupIds' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'id' => $id,
                     'type' => (new ScriptRule())->getName(),
@@ -197,17 +202,8 @@ class ScriptRuleTest extends TestCase
                         'operator' => 'foo',
                     ],
                 ],
-            ], $this->context);
-
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors(), false);
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(Choice::NO_SUCH_CHOICE_ERROR, $exceptions[0]['code']);
-            static::assertSame('/0/value/customerGroupIds', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public static function manifestPathProvider(): \Generator

@@ -23,7 +23,7 @@ class FlowMetricsInstrumentorTest extends TestCase
 
     public function testSuccessfulExecutionEmitsDurationWithResolvedGroup(): void
     {
-        $this->createInstrumentor()->measureExecution($this->createFlow('checkout.order.placed'), fn () => null);
+        $this->createInstrumentor()->measureExecution($this->createFlow('checkout.order.placed'), fn (): null => null);
 
         $duration = $this->meter->getMetric('flow.execution.duration');
         static::assertIsFloat($duration->value);

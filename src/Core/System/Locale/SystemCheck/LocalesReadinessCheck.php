@@ -33,11 +33,11 @@ class LocalesReadinessCheck extends BaseCheck
         $locales = $this->localeRepository
             ->search(new Criteria(), Context::createDefaultContext())
             ->getEntities()
-            ->map(static fn (LocaleEntity $locale) => $locale->getCode());
+            ->map(static fn (LocaleEntity $locale): string => $locale->getCode());
 
         $invalidLocales = array_filter(
             $locales,
-            static fn (string $locale) => !LocaleHelper::isLocale($locale)
+            static fn (string $locale): bool => !LocaleHelper::isLocale($locale)
         );
 
         $status = $invalidLocales === [] ? Status::OK : Status::WARNING;

@@ -73,7 +73,7 @@ class EntityUpsertTool extends McpToolResponse
         $repository = $this->registry->getRepository($entity);
 
         if ($dryRun) {
-            return $this->executeWithDryRunResult($this->connection, $context, function () use ($repository, $data, $context) {
+            return $this->executeWithDryRunResult($this->connection, $context, function () use ($repository, $data, $context): McpToolResult {
                 $events = $repository->upsert($data, $context);
 
                 return $this->successResult($this->formatWriteEvents($events, 'upsert'), ['dryRun' => true]);

@@ -259,7 +259,7 @@ final class DocumentMerger
                 continue;
             }
 
-            $fileContent = $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($documentMediaId) {
+            $fileContent = $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($documentMediaId): string {
                 return $this->mediaService->loadFile($documentMediaId, $context);
             });
 

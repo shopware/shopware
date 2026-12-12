@@ -30,7 +30,7 @@ class ShopIdProviderTest extends TestCase
         $systemConfigService = $this->createMock(SystemConfigService::class);
         $systemConfigService->expects($matcher = $this->exactly(6))
             ->method('get')
-            ->willReturnCallback(static function (...$parameters) use ($matcher) {
+            ->willReturnCallback(static function (...$parameters) use ($matcher): null {
                 if ($matcher->numberOfInvocations() === 1 || $matcher->numberOfInvocations() === 3 || $matcher->numberOfInvocations() === 5) {
                     static::assertSame(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2, $parameters[0]);
 
@@ -87,7 +87,7 @@ class ShopIdProviderTest extends TestCase
         $systemConfigService = $this->createMock(SystemConfigService::class);
         $systemConfigService->expects($matcher = $this->exactly(6))
             ->method('get')
-            ->willReturnCallback(static function (...$parameters) use ($matcher, $shopIdV1Config) {
+            ->willReturnCallback(static function (...$parameters) use ($matcher, $shopIdV1Config): ?array {
                 if ($matcher->numberOfInvocations() === 1 || $matcher->numberOfInvocations() === 3 || $matcher->numberOfInvocations() === 5) {
                     static::assertSame(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2, $parameters[0]);
 

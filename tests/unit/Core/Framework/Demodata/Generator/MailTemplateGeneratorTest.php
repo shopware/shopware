@@ -40,7 +40,7 @@ class MailTemplateGeneratorTest extends TestCase
 
     public function testGenerateCreatesOneTemplatePerTypeWithoutTemplate(): void
     {
-        $typeIds = array_map(static fn () => Uuid::randomHex(), range(1, 11));
+        $typeIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 11));
 
         $mailTemplateTypeRepository = StaticEntityRepository::of(MailTemplateTypeCollection::class, [$typeIds]);
 

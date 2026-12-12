@@ -277,7 +277,10 @@ Entity tools (`EntitySearchTool`, `EntityReadTool`, and the plugin's `Storefront
 use McpEntityIncludes;
 
 // After building the criteria, before searching -- single call handles everything
-$this->applyDefaultIncludes($definition, $criteriaObj);
+$narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
+
+// After encoding each row -- narrow the injected `translated` block (see below)
+$encoded = $this->narrowTranslated($encoded, $definition, $criteriaObj, $narrowedEntities);
 ```
 
 `applyDefaultIncludes()` handles two cases:

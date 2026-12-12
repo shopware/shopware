@@ -495,6 +495,7 @@ Both carry the `pointer` to the field and the `recordIndex`, and every failure o
 The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
 An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
 The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
+
 ### MCP dry-runs have no side effects outside the database
 
 A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
@@ -520,6 +521,7 @@ A field an entity does not have, or one that cannot be written, fails the call i
 `SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
 Only the MCP tool sets that state.
 Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

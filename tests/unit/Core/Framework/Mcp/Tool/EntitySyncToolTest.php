@@ -329,6 +329,22 @@ class EntitySyncToolTest extends TestCase
         static::assertStringStartsWith('operation "second", record 3, /nmae', $result->error->message);
     }
 
+    public function testARecordAnEarlierOperationQueuedIsAnUpdateForTheCreatedAtCheckOfALaterOperation(): void
+    {
+        $id = Uuid::randomHex();
+        $operations = json_encode([
+            ['key' => 'first', 'entity' => 'product', 'action' => 'upsert', 'payload' => [['id' => $id, 'name' => 'a']]],
+            ['key' => 'second', 'entity' => 'product', 'action' => 'upsert', 'payload' => [['id' => $id, 'name' => 'b', 'createdAt' => '2020-01-01T00:00:00+00:00']]],
+        ], \JSON_THROW_ON_ERROR);
+
+        $result = $this->createTool($this->neverSyncs())($operations);
+
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $result->error?->code);
+        static::assertSame('/createdAt', $result->error->pointer);
+        static::assertSame(1, $result->error->recordIndex);
+        static::assertSame('second', $result->error->details['operation']);
+    }
+
     public function testTheFailuresOfSeveralOperationsAreReportedTogether(): void
     {
         $operations = json_encode([

@@ -166,7 +166,7 @@ class EntitySyncTool extends McpToolResponse
         );
 
         $data = [
-            'results' => $written instanceof EntityWrittenContainerEvent ? $this->formatWriteEvents($written) : [],
+            'results' => $written instanceof EntityWrittenContainerEvent ? $this->formatWriteResults($written) : [],
             'notFound' => $result->getNotFound(),
         ];
 
@@ -289,6 +289,9 @@ class EntitySyncTool extends McpToolResponse
     private function validatePayloads(array $operations, array $offsets, Context $context): ?McpToolError
     {
         $errors = [];
+        // The DAL sees the records an earlier operation queued, so a later operation that carries the id of one updates it.
+        /** @var array<string, array<string, true>> $seen */
+        $seen = [];
         foreach ($operations as $operation) {
             $key = $operation->getKey();
             $definition = $this->registry->getByEntityName($operation->getEntity());
@@ -300,7 +303,8 @@ class EntitySyncTool extends McpToolResponse
                 foreach (array_values($operation->getPayload()) as $row => $record) {
                     $records[$offsets[$key] + $row] = $record;
                 }
-                $found = $this->payloadValidator->errors($definition, $records, $context);
+                $seen[$operation->getEntity()] ??= [];
+                $found = $this->payloadValidator->errors($definition, $records, $context, $seen[$operation->getEntity()]);
             }
 
             foreach ($found as $error) {

@@ -1682,6 +1682,19 @@ use `Shopware\Storefront\Framework\Script\Api\StorefrontScriptResponseFactoryFac
 {# @var services.response \Shopware\Storefront\Framework\Script\Api\StorefrontScriptResponseFactoryFacade #}
 ```
 
+## OpenAPI generators no longer use `zircote/swagger-php`
+
+The OpenAPI specifications of the Admin API and the Store API are assembled as plain PHP arrays.
+The generated specifications did not change.
+
+The `zircote/swagger-php` package was removed from the Shopware dependencies, and the following methods that returned its annotation objects were removed without replacement:
+
+- `OpenApiSchemaBuilder::enrich()`
+- `OpenApiPathBuilder::getPathActions()` and `getTag()`
+- `OpenApiDefinitionSchemaBuilder::getSchemaByDefinition()` and `getExtensionSchemaByDefinition()`
+
+Extensions that used `zircote/swagger-php` through the Shopware installation must require the package in their own `composer.json`.
+
 </details>
 
 ## Moved `UnmappedFieldException`

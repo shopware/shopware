@@ -87,10 +87,7 @@ final class McpToolErrorMapper
                 'message' => $error->message,
                 'pointer' => $error->pointer,
                 'recordIndex' => $error->recordIndex,
-            ], static fn (mixed $value): bool => $value !== null) + array_filter(
-                $error->details,
-                static fn (mixed $value): bool => \is_scalar($value),
-            );
+            ], static fn (mixed $value): bool => $value !== null) + $error->details;
         }
 
         $details = ['violations' => $violations];
@@ -198,8 +195,9 @@ final class McpToolErrorMapper
 
             if ($exception instanceof InvalidForeignKeyReferenceException) {
                 // The database names the field of the failing row, which can be a nested record, so its property is
-                // no pointer into the written record. The message names the field and its entity instead.
-                $errors[] = $this->located($this->referenceMessage($violation->getParameters()), McpToolError::REFERENCE_NOT_FOUND, null, $recordIndex);
+                // no pointer into the written record, and the record is unknown for the same reason. The message names
+                // the field and its entity instead.
+                $errors[] = $this->located($this->referenceMessage($violation->getParameters()), McpToolError::REFERENCE_NOT_FOUND, null);
 
                 continue;
             }

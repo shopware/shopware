@@ -108,8 +108,8 @@ class McpToolErrorMapperTest extends TestCase
 
         static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
         static::assertNull($error->pointer);
-        static::assertSame(0, $error->recordIndex);
-        static::assertSame('record 0: The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
+        static::assertNull($error->recordIndex);
+        static::assertSame('The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
         static::assertStringNotContainsString('SQLSTATE', $error->message);
     }
 
@@ -121,7 +121,7 @@ class McpToolErrorMapperTest extends TestCase
         $error = $this->mapper()->map($exception);
 
         static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
-        static::assertSame('record 0: A referenced entity or version does not exist.', $error->message);
+        static::assertSame('A referenced entity or version does not exist.', $error->message);
     }
 
     #[DataProvider('databaseConstraints')]
@@ -303,6 +303,19 @@ class McpToolErrorMapperTest extends TestCase
         ], $error->details['violations']);
     }
 
+    public function testSeveralFailuresKeepTheDetailsOfEachOne(): void
+    {
+        $exception = (new WriteException())
+            ->add(new RestrictDeleteViolationException(new TaxDefinition(), [new RestrictDeleteViolation(['product' => [['id' => 'a']]])]))
+            ->add($this->violation('/1/name', 'Invalid.'));
+
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $error->code);
+        static::assertArrayHasKey('usages', $error->details['violations'][0]);
+        static::assertArrayNotHasKey('usages', $error->details['violations'][1]);
+    }
+
     public function testABatchWithManyFailuresIsCapped(): void
     {
         $exception = new WriteException();
@@ -461,7 +474,7 @@ class McpToolErrorMapperTest extends TestCase
         static::assertSame(
             [
                 ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2, 'suggestion' => 'b'],
-                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp'],
+                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp', 'nested' => ['a' => 1]],
             ],
             $combined->details['violations'],
         );

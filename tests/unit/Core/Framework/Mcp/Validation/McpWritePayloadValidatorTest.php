@@ -267,6 +267,66 @@ class McpWritePayloadValidatorTest extends TestCase
         static::assertSame(1, $error->recordIndex);
     }
 
+    public function testACreatedAtInsideExtensionsIsRejectedOnARecordThatExists(): void
+    {
+        $existingId = Uuid::randomHex();
+
+        // The DAL merges `extensions` into the record, so the key is a `createdAt` of the record all the same.
+        $error = $this->validator([$existingId])->validate($this->product(), [
+            ['id' => $existingId, 'extensions' => ['createdAt' => '2026-01-01T00:00:00+00:00']],
+        ], $this->userContext());
+
+        static::assertNotNull($error);
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
+        static::assertSame('/extensions/createdAt', $error->pointer);
+        static::assertSame(0, $error->recordIndex);
+    }
+
+    public function testACreatedAtInsideExtensionsIsAcceptedOnARecordThatIsCreated(): void
+    {
+        static::assertNull($this->validator([])->validate($this->product(), [
+            ['id' => Uuid::randomHex(), 'extensions' => ['createdAt' => '2026-01-01T00:00:00+00:00']],
+        ], $this->userContext()));
+    }
+
+    public function testACreatedAtOfAVersionedRecordIsDecidedInTheVersionThePayloadNames(): void
+    {
+        $id = Uuid::randomHex();
+        $contextVersion = Uuid::randomHex();
+        $payloadVersion = Uuid::randomHex();
+        $searched = [];
+
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('searchIds')->willReturnCallback(
+            static function (Criteria $criteria, Context $searchContext) use (&$searched, $id, $payloadVersion): IdSearchResult {
+                $searched[] = $searchContext->getVersionId();
+                // The record exists in the version of the payload only.
+                $ids = $searchContext->getVersionId() === $payloadVersion ? [$id => ['primaryKey' => $id, 'data' => []]] : [];
+
+                return new IdSearchResult(\count($ids), $ids, $criteria, $searchContext);
+            }
+        );
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getRepository')->willReturn($repository);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+
+        $definition = $this->compile([
+            'category' => [(new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()), new VersionField(), new StringField('name', 'name'), new CreatedAtField()],
+        ])['category'];
+
+        $error = $validator->validate($definition, [
+            ['id' => $id, 'versionId' => strtoupper($payloadVersion), 'createdAt' => '2026-01-01T00:00:00+00:00'],
+            ['id' => $id, 'createdAt' => '2026-01-01T00:00:00+00:00'],
+        ], $this->userContext()->createWithVersionId($contextVersion));
+
+        // The first record updates the version of its payload, the second one creates the record in the version of the context.
+        static::assertNotNull($error);
+        static::assertSame('/createdAt', $error->pointer);
+        static::assertSame(0, $error->recordIndex);
+        static::assertEqualsCanonicalizing([$payloadVersion, $contextVersion], $searched);
+    }
+
     public function testACreatedAtIsRejectedOnARecordWithoutASingleIdAsItsPrimaryKey(): void
     {
         $repository = $this->createMock(EntityRepository::class);

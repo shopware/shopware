@@ -62,7 +62,7 @@ class DryRunScopeTest extends TestCase
         $context = Context::createDefaultContext();
         $context->addState(Context::SKIP_TRIGGER_FLOW);
 
-        DryRunScope::run($context, static fn () => null);
+        DryRunScope::run($context, static fn (): null => null);
 
         static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW), 'The state of the caller, for example from the sw-skip-trigger-flow header, is not ours to remove');
         static::assertFalse($context->hasState(Context::DRY_RUN));
@@ -73,7 +73,7 @@ class DryRunScopeTest extends TestCase
         $context = Context::createDefaultContext();
 
         DryRunScope::run($context, static function () use ($context): void {
-            DryRunScope::run($context, static fn () => null);
+            DryRunScope::run($context, static fn (): null => null);
 
             static::assertTrue(DryRunScope::isActive());
             static::assertTrue($context->hasState(Context::DRY_RUN));

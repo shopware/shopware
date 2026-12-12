@@ -102,7 +102,7 @@ class McpDryRunSideEffectsTest extends TestCase
             new DryRunMiddleware(),
             new SendMessageMiddleware(new SendersLocator(
                 [NonTransactionalMessage::class => ['redis']],
-                new ServiceLocator(['redis' => fn () => $this->nonTransactionalTransport])
+                new ServiceLocator(['redis' => fn (): InMemoryTransport => $this->nonTransactionalTransport])
             )),
         ]);
 

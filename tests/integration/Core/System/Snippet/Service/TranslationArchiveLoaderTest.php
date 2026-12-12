@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Unit\Core\System\Snippet\Service;
+namespace Shopware\Tests\Integration\Core\System\Snippet\Service;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -11,7 +11,6 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Uri;
 use League\Flysystem\Filesystem as FlySystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
@@ -32,7 +31,6 @@ use Symfony\Component\Filesystem\Path;
  * @internal
  */
 #[Package('discovery')]
-#[CoversClass(TranslationArchiveLoader::class)]
 class TranslationArchiveLoaderTest extends TestCase
 {
     private const MANIFEST_URL = 'https://example.com/releases/latest/download/manifest.json';

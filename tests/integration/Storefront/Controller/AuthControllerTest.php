@@ -935,11 +935,13 @@ class AuthControllerTest extends TestCase
         $hash = Random::getAlphanumericString(32);
         $hashId = Uuid::randomHex();
 
+        $hasher = static::getContainer()->get('shopware.recovery_token_hasher.customer');
+
         static::getContainer()->get('customer_recovery.repository')->create([
             [
                 'id' => $hashId,
                 'customerId' => $customer->getId(),
-                'hash' => $hash,
+                'hash' => $hasher->fingerprint($hash),
             ],
         ], Context::createDefaultContext());
 

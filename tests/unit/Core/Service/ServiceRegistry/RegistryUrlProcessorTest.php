@@ -78,6 +78,6 @@ class RegistryUrlProcessorTest extends TestCase
     {
         $processor = new RegistryUrlProcessor(self::DEFAULT_URL, $trustedDomains);
 
-        return $processor->getEnv('service-registry-url', 'SERVICE_REGISTRY_URL', static fn () => $url);
+        return $processor->getEnv('service-registry-url', 'SERVICE_REGISTRY_URL', static fn (): string => $url);
     }
 }

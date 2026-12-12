@@ -107,7 +107,7 @@ class SnippetFileLoader implements SnippetFileLoaderInterface
             . '.*$#D';
 
         $excludedPathsRegexp = array_map(
-            static fn (string $path) => \sprintf($translationPathRegexpTemplate, self::SCOPE_PLUGINS, $path),
+            static fn (string $path): string => \sprintf($translationPathRegexpTemplate, self::SCOPE_PLUGINS, $path),
             $exclude
         );
 
@@ -118,9 +118,9 @@ class SnippetFileLoader implements SnippetFileLoaderInterface
 
         $translationFiles = $this->translationReader
             ->listContents($localesBasePath, true)
-            ->filter(static fn (StorageAttributes $node) => $node->isFile())
-            ->filter(static fn (StorageAttributes $node) => \str_ends_with($node->path(), '.json'))
-            ->filter(static fn (StorageAttributes $node) => \preg_filter($excludedPathsRegexp, 'EXCLUDED', $node->path()) !== 'EXCLUDED');
+            ->filter(static fn (StorageAttributes $node): bool => $node->isFile())
+            ->filter(static fn (StorageAttributes $node): bool => \str_ends_with($node->path(), '.json'))
+            ->filter(static fn (StorageAttributes $node): bool => \preg_filter($excludedPathsRegexp, 'EXCLUDED', $node->path()) !== 'EXCLUDED');
 
         $isPluginPathCheckRegexp = \sprintf($translationPathRegexpTemplate, self::SCOPE_PLATFORM . '|' . self::SCOPE_PLUGINS, '');
         foreach ($translationFiles as $translationFile) {

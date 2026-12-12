@@ -104,7 +104,7 @@ class VersionHistoryTest extends TestCase
     public function testKeepsTheLast24Entries(): void
     {
         $entries = array_map(
-            static fn (int $minor) => ['version' => '6.6.' . $minor . '.0', 'recordedAt' => '2024-01-01T10:00:00+00:00', 'type' => 'update'],
+            static fn (int $minor): array => ['version' => '6.6.' . $minor . '.0', 'recordedAt' => '2024-01-01T10:00:00+00:00', 'type' => 'update'],
             range(0, 23),
         );
         $storage = new ArrayKeyValueStorage([VersionHistory::STORAGE_KEY => $entries]);

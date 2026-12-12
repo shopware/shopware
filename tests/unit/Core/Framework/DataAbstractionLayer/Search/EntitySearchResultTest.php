@@ -109,7 +109,7 @@ class EntitySearchResultTest extends TestCase
 
         $result->sortBy(static fn (ArrayEntity $entity): string => $entity->get('name'), \SORT_NATURAL | \SORT_FLAG_CASE);
 
-        static::assertSame(['two' => $two, 'ten' => $ten], Feature::silent('v6.8.0.0', static fn () => $result->getElements()));
+        static::assertSame(['two' => $two, 'ten' => $ten], Feature::silent('v6.8.0.0', static fn (): array => $result->getElements()));
     }
 
     public static function resultPageCriteriaDataProvider(): \Generator

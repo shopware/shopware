@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Document\DocumentException;
@@ -38,7 +39,6 @@ use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Symfony\Component\Clock\NativeClock;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -524,12 +524,12 @@ class CreditNoteRendererTest extends TestCase
             getPreviouslyCreditedIdsForInvoice > credit items already part of other credit notes
         */
         $connection->method('fetchFirstColumn')
-            ->willReturnCallback(static function ($sql, $params) use ($invoiceCreditIds, $creditNoteCreditIds) {
+            ->willReturnCallback(static function ($sql, $params) use ($invoiceCreditIds, $creditNoteCreditIds): array {
                 if (\array_key_exists('creditTechnicalName', $params)) {
-                    return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
+                    return array_map(static fn (string $hexIds): string => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
                 }
 
-                return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
+                return array_map(static fn (string $hexIds): string => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
             });
 
         $numberRangeValueGenerator = static::createStub(NumberRangeValueGeneratorInterface::class);
@@ -548,8 +548,8 @@ class CreditNoteRendererTest extends TestCase
             $referenceInvoiceLoader,
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),
-            static::createStub(ValidatorInterface::class),
-            new NativeClock()
+            new NativeClock(),
+            static::createStub(IntraCommunityTaxResolver::class)
         );
     }
 }

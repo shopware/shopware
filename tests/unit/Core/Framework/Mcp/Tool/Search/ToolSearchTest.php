@@ -290,7 +290,7 @@ class ToolSearchTest extends TestCase
     {
         $results = (new ToolSearch())->search(self::catalogue(), 'products sold', 10, self::entities());
 
-        $bestseller = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'acme-bestseller-report'));
+        $bestseller = array_values(array_filter($results, static fn (ToolSearchResult $result): bool => $result->tool->name === 'acme-bestseller-report'));
         static::assertCount(1, $bestseller);
         static::assertNull($bestseller[0]->entity);
     }
@@ -299,7 +299,7 @@ class ToolSearchTest extends TestCase
     {
         $results = (new ToolSearch())->search(self::catalogue(), 'delete shipping methods', 10, self::entities());
 
-        $delete = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'shopware-entity-delete'));
+        $delete = array_values(array_filter($results, static fn (ToolSearchResult $result): bool => $result->tool->name === 'shopware-entity-delete'));
         static::assertCount(1, $delete);
         static::assertSame('shipping_method', $delete[0]->entity);
     }
@@ -308,7 +308,7 @@ class ToolSearchTest extends TestCase
     {
         $results = (new ToolSearch())->search(self::catalogue(), 'delete sales channels', 10, self::entities());
 
-        $delete = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'shopware-entity-delete'));
+        $delete = array_values(array_filter($results, static fn (ToolSearchResult $result): bool => $result->tool->name === 'shopware-entity-delete'));
         static::assertCount(1, $delete);
         static::assertSame('sales_channel', $delete[0]->entity);
     }
@@ -446,7 +446,7 @@ class ToolSearchTest extends TestCase
      */
     private static function names(array $results): array
     {
-        return array_map(static fn ($result): string => $result->tool->name, $results);
+        return array_map(static fn (ToolSearchResult $result): string => $result->tool->name, $results);
     }
 
     /**

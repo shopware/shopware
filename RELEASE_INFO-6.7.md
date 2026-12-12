@@ -95,6 +95,21 @@ Dynamic product group rebuilds use batches of up to 50,000 matching products per
 With OpenSearch enabled, batches are limited by the configured `elasticsearch.index_settings.max_result_window`, which defaults to 10,000.
 Larger batches reduce query round trips and increase peak memory per batch.
 
+### Scheduled product exports write each part of the feed only once
+
+Scheduled product exports no longer read and rewrite the whole `<fileName>.partial` file for every batch, which wrote a multiple of the feed size per run.
+Each message now stores its batch as one chunk in the `<fileName>.chunks` directory next to the feed, and the last message assembles the chunks into the feed.
+Exports that finish within the first message are written directly, without chunks.
+
+To reduce the number of messages and chunks per run, set `shopware.product_export.work_unit_seconds` to a time budget in seconds, for example `20`.
+A message then keeps rendering batches until the budget is used up.
+Keep the budget below the redelivery or visibility timeout of your message transport.
+The default `0` renders one batch per message as before.
+
+The scheduled export no longer calls `ProductExportFileHandlerInterface::writeProductExportContent()` with `$append = true` and `ProductExportFileHandlerInterface::finalizePartialProductExport()`.
+Both methods keep working, but decorators of them are no longer invoked for scheduled exports.
+`getFilePath()` is still used to resolve the location of the feed and its chunks.
+
 ### Rule Builder: new "Item with longest and shortest side" condition
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.

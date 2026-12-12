@@ -1,0 +1,144 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Content\ProductExport\Service;
+
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\StorageAttributes;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
+use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
+use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Clock\MockClock;
+
+/**
+ * @internal
+ */
+#[Package('inventory')]
+#[CoversClass(PartialProductExportStorage::class)]
+class PartialProductExportStorageTest extends TestCase
+{
+    private Filesystem $fileSystem;
+
+    private PartialProductExportStorage $storage;
+
+    private ProductExportEntity $productExport;
+
+    protected function setUp(): void
+    {
+        $this->fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $this->storage = new PartialProductExportStorage(
+            $this->fileSystem,
+            new ProductExportFileHandler($this->fileSystem, 'export', new MockClock())
+        );
+
+        $this->productExport = new ProductExportEntity();
+        $this->productExport->setFileName('feed.xml');
+    }
+
+    public function testChunksAreNamedByTheirZeroPaddedStartCursor(): void
+    {
+        $this->storage->writeChunk($this->productExport, 950, $this->createBuffer('b'));
+
+        static::assertSame('b', $this->fileSystem->read('export/feed.xml.chunks/00000000000000000950'));
+    }
+
+    public function testFinalizeAssemblesChunksInCursorOrder(): void
+    {
+        // Written out of order and with cursors of different length, which sort wrongly without padding
+        $this->storage->writeChunk($this->productExport, 10000, $this->createBuffer('<c/>'));
+        $this->storage->writeChunk($this->productExport, 0, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, 950, $this->createBuffer('<b/>'));
+
+        $this->storage->finalize($this->productExport, '<feed>', $this->createBuffer('<d/>'), '</feed>');
+
+        static::assertSame('<feed><a/><b/><c/><d/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
+    public function testRedeliveredWorkUnitOverwritesItsOwnChunk(): void
+    {
+        $this->storage->writeChunk($this->productExport, 0, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, 0, $this->createBuffer('<a/>'));
+
+        $this->storage->finalize($this->productExport, '<feed>', $this->createBuffer(''), '</feed>');
+
+        static::assertSame('<feed><a/></feed>', $this->fileSystem->read('export/feed.xml'));
+    }
+
+    public function testFinalizeReplacesThePublishedFeed(): void
+    {
+        $this->fileSystem->write('export/feed.xml', '<feed><old/></feed>');
+
+        $this->storage->finalize($this->productExport, '<feed>', $this->createBuffer('<new/>'), '</feed>');
+
+        static::assertSame('<feed><new/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
+    public function testResetRemovesChunksAndLegacyPartialFile(): void
+    {
+        $this->fileSystem->write('export/feed.xml', '<feed/>');
+        $this->fileSystem->write('export/feed.xml.partial', '<a/>');
+        $this->storage->writeChunk($this->productExport, 0, $this->createBuffer('<b/>'));
+
+        $this->storage->reset($this->productExport);
+
+        static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
+    public function testResetWithoutStoredStateDoesNothing(): void
+    {
+        $this->storage->reset($this->productExport);
+
+        static::assertSame([], $this->listFiles());
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Remove together with the cleanup of cumulative `.partial` files
+     */
+    public function testFinalizePrependsLegacyPartialFileOfARunStartedBeforeTheUpdate(): void
+    {
+        $this->fileSystem->write('export/feed.xml.partial', '<a/>');
+        $this->storage->writeChunk($this->productExport, 950, $this->createBuffer('<b/>'));
+
+        $this->storage->finalize($this->productExport, '<feed>', $this->createBuffer('<c/>'), '</feed>');
+
+        static::assertSame('<feed><a/><b/><c/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
+    public function testCreatedBufferIsWritableAndReadable(): void
+    {
+        $buffer = $this->storage->createBuffer();
+        fwrite($buffer, 'content');
+        rewind($buffer);
+
+        static::assertSame('content', stream_get_contents($buffer));
+    }
+
+    /**
+     * @return resource
+     */
+    private function createBuffer(string $content)
+    {
+        $buffer = $this->storage->createBuffer();
+        fwrite($buffer, $content);
+
+        return $buffer;
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function listFiles(): array
+    {
+        return $this->fileSystem
+            ->listContents('export', true)
+            ->filter(static fn (StorageAttributes $attributes): bool => $attributes->isFile())
+            ->map(static fn (StorageAttributes $attributes): string => $attributes->path())
+            ->toArray();
+    }
+}

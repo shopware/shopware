@@ -7,11 +7,10 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
-use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
+use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRendererInterface;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
-use Shopware\Core\Content\ProductExport\Struct\ProductExportResult;
 use Shopware\Core\Framework\Adapter\Translation\AbstractTranslator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -43,7 +42,7 @@ final readonly class ProductExportPartialGenerationHandler
         private ProductExportGeneratorInterface $productExportGenerator,
         private AbstractSalesChannelContextFactory $salesChannelContextFactory,
         private EntityRepository $productExportRepository,
-        private ProductExportFileHandlerInterface $productExportFileHandler,
+        private PartialProductExportStorage $partialStorage,
         private MessageBusInterface $messageBus,
         private ProductExportRendererInterface $productExportRender,
         private AbstractTranslator $translator,
@@ -52,6 +51,7 @@ final readonly class ProductExportPartialGenerationHandler
         private Connection $connection,
         private LanguageLocaleCodeProvider $languageLocaleProvider,
         private ClockInterface $clock,
+        private int $workUnitSeconds,
     ) {
     }
 
@@ -64,36 +64,37 @@ final readonly class ProductExportPartialGenerationHandler
             return;
         }
 
-        $offset = $productExportPartialGeneration->getOffset();
-        $exportResult = $this->runExport($productExport, $offset, $context);
+        $startOffset = $productExportPartialGeneration->getOffset();
 
-        $filePath = $this->productExportFileHandler->getFilePath($productExport, true);
-
-        if ($exportResult === null) {
-            $this->finalizeExport($productExport, $filePath);
-
-            return;
+        if ($startOffset === 0) {
+            $this->partialStorage->reset($productExport);
         }
 
-        $this->productExportFileHandler->writeProductExportContent(
-            $exportResult->getContent(),
-            $filePath,
-            $offset > 0
+        $this->markRunning($productExport, $startOffset, $context);
+
+        $buffer = $this->partialStorage->createBuffer();
+
+        try {
+            $nextOffset = $this->runWorkUnit($productExport, $startOffset, $buffer);
+
+            if ($nextOffset === null) {
+                $this->finalizeExport($productExport, $buffer);
+
+                return;
+            }
+
+            $this->partialStorage->writeChunk($productExport, $startOffset, $buffer);
+        } finally {
+            fclose($buffer);
+        }
+
+        $this->messageBus->dispatch(
+            new ProductExportPartialGeneration(
+                productExportId: $productExportPartialGeneration->getProductExportId(),
+                salesChannelId: $productExportPartialGeneration->getSalesChannelId(),
+                offset: $nextOffset
+            )
         );
-
-        if ($exportResult->hasNextBatch()) {
-            $this->messageBus->dispatch(
-                new ProductExportPartialGeneration(
-                    productExportId: $productExportPartialGeneration->getProductExportId(),
-                    salesChannelId: $productExportPartialGeneration->getSalesChannelId(),
-                    offset: $exportResult->getOffset()
-                )
-            );
-
-            return;
-        }
-
-        $this->finalizeExport($productExport, $filePath);
     }
 
     private function getContext(ProductExportPartialGeneration $productExportPartialGeneration): Context
@@ -125,14 +126,11 @@ final readonly class ProductExportPartialGenerationHandler
         return $this->productExportRepository->search($criteria, $context)->getEntities()->first();
     }
 
-    private function runExport(
-        ProductExportEntity $productExport,
-        int $offset,
-        Context $context
-    ): ?ProductExportResult {
-        // Mark running on every batch: this refreshes product_export.updated_at, which
+    private function markRunning(ProductExportEntity $productExport, int $offset, Context $context): void
+    {
+        // Mark running on every work unit: this refreshes product_export.updated_at, which
         // ProductExportGenerateTaskHandler::isStale() relies on as a heartbeat to detect a
-        // stuck export. Skipping it for later batches would make long exports look stale and
+        // stuck export. Skipping it for later work units would make long exports look stale and
         // get re-dispatched while still running.
         $update = [
             'id' => $productExport->getId(),
@@ -144,19 +142,50 @@ final readonly class ProductExportPartialGenerationHandler
         }
 
         $this->productExportRepository->update([$update], $context);
-
-        return $this->productExportGenerator->generate(
-            $productExport,
-            new ExportBehavior(
-                batchMode: true,
-                generateHeader: false,
-                generateFooter: false,
-                offset: $offset
-            )
-        );
     }
 
-    private function finalizeExport(ProductExportEntity $productExport, string $filePath): void
+    /**
+     * Renders batches into the buffer until the export is complete or the time budget of the work unit is used up.
+     * The budget is only checked between batches, so a work unit always renders at least one batch.
+     *
+     * @param resource $buffer
+     *
+     * @return int|null the offset to continue from, or null when the export is complete
+     */
+    private function runWorkUnit(ProductExportEntity $productExport, int $offset, $buffer): ?int
+    {
+        $deadline = $this->clock->now()->getTimestamp() + $this->workUnitSeconds;
+
+        do {
+            $exportResult = $this->productExportGenerator->generate(
+                $productExport,
+                new ExportBehavior(
+                    batchMode: true,
+                    generateHeader: false,
+                    generateFooter: false,
+                    offset: $offset
+                )
+            );
+
+            if ($exportResult === null) {
+                return null;
+            }
+
+            fwrite($buffer, $exportResult->getContent());
+            $offset = $exportResult->getOffset();
+
+            if (!$exportResult->hasNextBatch()) {
+                return null;
+            }
+        } while ($this->clock->now()->getTimestamp() < $deadline);
+
+        return $offset;
+    }
+
+    /**
+     * @param resource $lastContent
+     */
+    private function finalizeExport(ProductExportEntity $productExport, $lastContent): void
     {
         $domain = $productExport->getSalesChannelDomain();
 
@@ -189,24 +218,15 @@ final readonly class ProductExportPartialGenerationHandler
             $context->getContext()
         );
 
-        $headerContent = $this->productExportRender->renderHeader($productExport, $context);
-        $footerContent = $this->productExportRender->renderFooter($productExport, $context);
-        $finalFilePath = $this->productExportFileHandler->getFilePath($productExport);
-
-        $this->translator->resetInjection();
-
-        $writeProductExportSuccessful = $this->productExportFileHandler->finalizePartialProductExport(
-            $filePath,
-            $finalFilePath,
-            $headerContent,
-            $footerContent
-        );
-
-        $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
-
-        if (!$writeProductExportSuccessful) {
-            return;
+        try {
+            $headerContent = $this->productExportRender->renderHeader($productExport, $context);
+            $footerContent = $this->productExportRender->renderFooter($productExport, $context);
+        } finally {
+            $this->translator->resetInjection();
+            $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
         }
+
+        $this->partialStorage->finalize($productExport, $headerContent, $lastContent, $footerContent);
 
         $this->productExportRepository->update(
             [

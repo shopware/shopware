@@ -7,6 +7,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Api\OAuth\OAuthResource;
@@ -16,6 +17,8 @@ use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpCapabilityExecutor;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -103,8 +106,8 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $decoded = json_decode($result, true);
         static::assertIsArray($decoded);
         static::assertFalse($decoded['success']);
-        static::assertStringContainsString('sync-orders', $decoded['error']);
-        static::assertStringContainsString('Connection refused', $decoded['error']);
+        static::assertSame('App capability "sync-orders" could not be reached.', $decoded['error']);
+        static::assertSame(McpToolError::APP_ERROR, $decoded['code']);
     }
 
     public function testResponseWithoutSuccessKeyLogsWarning(): void
@@ -433,8 +436,8 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $result = $executor->execute('my-tool', 'my-app', '/api/script/missing', []);
         $data = json_decode($result, true, 512, \JSON_THROW_ON_ERROR);
         static::assertFalse($data['success']);
-        static::assertStringContainsString('internal execution failed', $data['error']);
-        static::assertStringContainsString('Route not found', $data['error']);
+        static::assertSame('App capability "my-tool" internal execution failed.', $data['error']);
+        static::assertSame(McpToolError::APP_ERROR, $data['code']);
     }
 
     public function testSubrequestEmptyResponseReturnsErrorJson(): void
@@ -451,9 +454,132 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
 
         $result = $executor->execute('my-tool', 'my-app', '/api/script/empty', []);
-        $data = json_decode($result, true, 512, \JSON_THROW_ON_ERROR);
-        static::assertFalse($data['success']);
-        static::assertStringContainsString('Empty response', $data['error']);
+
+        self::assertAppError('App capability "my-tool" returned an empty response.', $result);
+    }
+
+    public function testSubrequestErrorStatusReturnsAppError(): void
+    {
+        $requestStack = static::createStub(RequestStack::class);
+        $requestStack->method('getCurrentRequest')->willReturn(new Request());
+
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
+
+        $kernel = static::createStub(KernelInterface::class);
+        $kernel->method('handle')->willReturn(new SymfonyResponse(
+            '{"errors":[{"status":"500","code":"FRAMEWORK__SERVICE_NOT_AVAILABLE_IN_HOOK","title":"Internal Server Error","detail":"The service `repository` is not available in `api-my-tool`."}]}',
+            500,
+        ));
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(
+            'App MCP capability returned an error response',
+            [
+                'capability' => 'my-tool',
+                'url' => '/api/script/my-tool',
+                'statusCode' => 500,
+                'error' => 'The service `repository` is not available in `api-my-tool`.',
+            ],
+        );
+
+        $executor = new AppMcpCapabilityExecutor(
+            new Client(['handler' => HandlerStack::create($this->mockHandler)]),
+            'https://shop.example.com',
+            $this->createShopIdProvider(),
+            30,
+            $logger,
+            $kernel,
+            $requestStack,
+            $router,
+            $this->secretResolver,
+        );
+
+        $result = $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []);
+
+        self::assertAppError(
+            'App capability "my-tool" failed with HTTP status 500. The service `repository` is not available in `api-my-tool`.',
+            $result,
+        );
+    }
+
+    public function testSubrequestErrorStatusKeepsTheFailureEnvelopeOfTheScript(): void
+    {
+        $requestStack = static::createStub(RequestStack::class);
+        $requestStack->method('getCurrentRequest')->willReturn(new Request());
+
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
+
+        $body = '{"success":false,"error":"Order 10001 not found","code":"not_found"}';
+        $kernel = static::createStub(KernelInterface::class);
+        $kernel->method('handle')->willReturn(new SymfonyResponse($body, 404));
+
+        $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
+
+        static::assertSame($body, $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []));
+    }
+
+    #[DataProvider('externalErrorResponseProvider')]
+    public function testExternalErrorStatusReturnsAppError(Response $response, string $expectedMessage): void
+    {
+        $this->mockHandler->append($response);
+
+        $result = $this->executor->execute('sync-orders', 'my-app', 'https://app.example.com/mcp/sync', []);
+
+        self::assertAppError($expectedMessage, $result);
+    }
+
+    public static function externalErrorResponseProvider(): \Generator
+    {
+        yield 'a Shopware error response names its first error' => [
+            new Response(422, [], '{"errors":[{"status":"422","title":"Unprocessable Entity"}]}'),
+            'App capability "sync-orders" failed with HTTP status 422. Unprocessable Entity',
+        ];
+
+        yield 'an error without a detail or title adds no message' => [
+            new Response(500, [], '{"errors":[{"status":"500","detail":""}]}'),
+            'App capability "sync-orders" failed with HTTP status 500.',
+        ];
+
+        yield 'a body that is not JSON is not passed on' => [
+            new Response(502, [], '<html><body>Bad Gateway</body></html>'),
+            'App capability "sync-orders" failed with HTTP status 502.',
+        ];
+
+        yield 'a whitespace-only success response is a failure, not a result' => [
+            new Response(200, [], " \n "),
+            'App capability "sync-orders" returned an empty response.',
+        ];
+
+        yield 'an empty success response is a failure, not an empty result' => [
+            new Response(200, [], ''),
+            'App capability "sync-orders" returned an empty response.',
+        ];
+    }
+
+    public function testExternalErrorStatusKeepsTheFailureEnvelopeOfTheApp(): void
+    {
+        $body = '{"success":false,"error":"Order 10001 not found","code":"not_found"}';
+        $this->mockHandler->append(new Response(404, [], $body));
+
+        $result = $this->executor->execute('sync-orders', 'my-app', 'https://app.example.com/mcp/sync', []);
+
+        static::assertSame($body, $result);
+    }
+
+    private static function assertAppError(string $expectedMessage, string $result): void
+    {
+        static::assertSame(
+            ['success' => false, 'error' => $expectedMessage, 'code' => McpToolError::APP_ERROR],
+            json_decode($result, true, 512, \JSON_THROW_ON_ERROR),
+        );
+
+        // what the MCP client gets: a result with `isError` and the stable code
+        $parsed = (new McpToolResultParser())->parse($result);
+        static::assertNotNull($parsed);
+        static::assertTrue($parsed->isError());
+        static::assertSame(McpToolError::APP_ERROR, $parsed->error->code);
     }
 
     private function makeExecutorWithSubrequest(

@@ -44,6 +44,17 @@ App tool responses should follow the same envelope convention as core tools:
 ```
 `AppMcpCapabilityExecutor` logs a warning when an app response is missing the `success` key.
 
+A non-2xx status, on the subrequest and the HMAC path alike, makes the call fail:
+- A body that is already the failure envelope (`"success": false`) is passed on unchanged, so the app's message and code reach the client.
+- Any other body becomes `{"success": false, "error": "...", "code": "app_error"}` (`McpToolError::APP_ERROR`).
+  The message names the HTTP status and the `detail` (or `title`) of the first entry of Shopware's `{"errors": [...]}` response, which a failing app script returns.
+  The rest of the body is not passed on; the status and the extracted message are logged on the `mcp` channel.
+- An empty or whitespace-only body with a 2xx status fails with `app_error` too.
+- A connection error, timeout or exception from the subrequest fails with `app_error` as well.
+  The message is generic (`could not be reached` / `internal execution failed`); the exception message can carry hosts or SQL, so it is only logged.
+
+Tools render the failure envelope with `isError: true`; prompts and resources throw their `appPromptFailed` / `appResourceFailed` exception.
+
 ### Webhook payload
 The `AppMcpCapabilityExecutor` sends a JSON POST body with this structure:
 ```json
@@ -67,7 +78,7 @@ The `AppMcpCapabilityExecutor` sends a JSON POST body with this structure:
 App tools whose `url` starts with `/` are dispatched as Symfony subrequests instead of outbound Guzzle calls. This enables apps to serve tool logic via `/api/script/{path}` without an external server.
 
 **How `AppMcpCapabilityExecutor` routes calls:**
-- URL starts with `/` → `executeSubRequest()`: matches the route, creates a POST subrequest, passes `arguments` as a form parameter, inherits auth headers from the parent MCP request, returns the response body.
+- URL starts with `/` → `executeSubRequest()`: matches the route, creates a POST subrequest, passes `arguments` as a form parameter, inherits auth headers from the parent MCP request, returns the response body (or a failure envelope for an error response, see "Response format").
 - URL starts with `http`/`https` → existing HMAC-signed Guzzle POST to external webhook. HMAC signing is skipped when `appSecret` is null (apps without `<setup>` that use internal URLs).
 
 **Why POST form params, not JSON body:** Shopware's `JsonRequestTransformer` middleware only runs on the main request. In a subrequest, a raw JSON body is not parsed into the `request` ParameterBag. Passing `['arguments' => $arguments]` as form data ensures `hook.request.request.all('arguments')` returns the array in Twig scripts.
@@ -79,4 +90,4 @@ App tools whose `url` starts with `/` are dispatched as Symfony subrequests inst
 - `AppMcpToolLoader` -- reads `mcp_tool` features from app feature storage, registers tools, enforces reserved `shopware-` prefix, honors the `shopware.mcp.allowed_tools` compile-time allowlist
 - `AppMcpPromptLoader` -- reads `mcp_prompt` features, registers prompts
 - `AppMcpResourceLoader` -- reads `mcp_resource` features, registers resources
-- `AppMcpCapabilityExecutor` -- branches on URL prefix: `/` → subrequest (no HMAC); `http(s)://` → HMAC-signed Guzzle POST. Used by all three loaders to invoke app capabilities. Returns response body as JSON string.
+- `AppMcpCapabilityExecutor` -- branches on URL prefix: `/` → subrequest (no HMAC); `http(s)://` → HMAC-signed Guzzle POST. Used by all three loaders to invoke app capabilities. Returns the response body, or a failure envelope for an error response (see "Response format").

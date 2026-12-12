@@ -19,8 +19,11 @@
         }
     },
     "require": {
-        "roave/backward-compatibility-check": ">=8.20 <8.26",
+        "roave/backward-compatibility-check": "^8.20",
         "cweagans/composer-patches": "^1.7"
+    },
+    "conflict": {
+        "roave/backward-compatibility-check": ">=8.26"
     },
     "extra": {
         "patches": {

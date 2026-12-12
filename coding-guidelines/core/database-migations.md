@@ -98,12 +98,18 @@ A failure can happen for various reasons, such as a timeout, a connection error,
 A migration should check whether structures have already been created to avoid creating duplicates.
 
 You can easily achieve this by adding the `IF [NOT] EXISTS` condition to commands like `CREATE TABLE` or `DROP TABLE`.
-There are also helper methods available to check for the existence of a table or column. E.g.:
-- `\Shopware\Core\Framework\Migration\MigrationStep::dropTableIfExists`
-- `\Shopware\Core\Framework\Migration\MigrationStep::dropColumnIfExists`
-- `\Shopware\Core\Framework\Migration\AddColumnTrait::columnExists`
+For everything else, use the existing helpers instead of writing your own existence checks:
+- `\Shopware\Core\Framework\Util\Database\TableHelper` checks for tables, columns, indexes and foreign keys: `tableExists()`, `columnExists()`, `indexExists()`, `foreignKeyExists()` and `foreignKeyExistsByColumns()`.
+  Prefer it over `MigrationStep::indexExists()` and `ColumnExistsTrait::columnExists()`, which throw on a missing table until 6.8.
+  `TableHelper` is `@internal`: plugin migrations use `MigrationStep::indexExists()` and `ColumnExistsTrait::columnExists()` instead.
+- `\Shopware\Core\Framework\Migration\AddColumnTrait::addColumn()` adds a column only if it does not exist yet.
+- `\Shopware\Core\Framework\Migration\MigrationStep::dropTableIfExists()`, `dropColumnIfExists()`, `dropIndexIfExists()` and `dropForeignKeyIfExists()` drop a structure only if it exists.
+- `\Shopware\Core\Framework\Migration\MigrationStep::executeDdlStatement()` runs any other DDL statement, e.g. `ADD INDEX` after a `TableHelper::indexExists()` check.
+  It retries once when MySQL 8.4 rejects the statement because of MySQL bug #118151.
+- `\Shopware\Core\Framework\Migration\MigrationStep::addAdditionalPrivileges()` adds new ACL privileges to every existing role that has the given privilege.
+- `\Shopware\Core\Migration\Traits\CreateMailTemplateTrait::createMail()` creates a new mail template type and its template, and skips the rows that already exist.
 
-> **NOTE:** Commands like `ALTER TABLE` however do not have a conditional `IF EXISTS` check. You **must** query the table for its columns manually.
+> **NOTE:** `ALTER TABLE` has no `IF [NOT] EXISTS` condition for columns, indexes or foreign keys. Use the helpers above instead of querying the table manually.
 
 ### 3. Do not trust any identifier
 

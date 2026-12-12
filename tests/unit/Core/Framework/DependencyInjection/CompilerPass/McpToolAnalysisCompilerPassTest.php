@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
@@ -130,6 +131,28 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         static::assertSame([], $privileges['my-analysis-dynamic-priv-tool']['static']);
         static::assertSame('entity', $privileges['my-analysis-dynamic-priv-tool']['entityParam']);
         static::assertSame(['read', 'update'], $privileges['my-analysis-dynamic-priv-tool']['operations']);
+    }
+
+    public function testEntityParameterOfAToolWithoutPrivilegeIsStoredOutsideThePrivilegeMap(): void
+    {
+        $container = $this->createContainer();
+
+        $schema = new Definition(McpAnalysisTestNoPrivilegeEntityTool::class);
+        $schema->addTag('mcp.tool');
+        $container->setDefinition('tool.no-priv-entity', $schema);
+
+        $meta = new Definition(McpAnalysisTestNoPrivilegeTool::class);
+        $meta->addTag('mcp.tool');
+        $container->setDefinition('tool.no-priv', $meta);
+
+        $pass = new McpToolAnalysisCompilerPass();
+        $pass->process($container);
+
+        static::assertSame(
+            ['my-analysis-no-priv-entity-tool' => 'entity'],
+            $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'),
+        );
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_privileges'));
     }
 
     public function testToolWithNoMcpToolAttributeIsSkippedInPrivilegeMap(): void
@@ -595,6 +618,32 @@ class McpAnalysisTestDescribingFallbackGroupTool extends McpToolResponse
 #[McpTool(name: 'swag-analysis-describing-all-tool', description: 'tool that describes the all selector')]
 #[McpToolGroup(McpToolsetRegistry::ALL_TOOLSETS, description: 'All of it.')]
 class McpAnalysisTestDescribingAllGroupTool extends McpToolResponse
+{
+    public function __invoke(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-no-priv-entity-tool', description: 'tool without privilege that takes an entity')]
+#[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only.', entityParam: 'entity')]
+class McpAnalysisTestNoPrivilegeEntityTool extends McpToolResponse
+{
+    public function __invoke(string $entity): McpToolResult
+    {
+        return McpToolResult::success([$entity]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-no-priv-tool', description: 'tool without privilege')]
+#[McpToolRequiresNoPrivilege(reason: 'Reads no shop data.')]
+class McpAnalysisTestNoPrivilegeTool extends McpToolResponse
 {
     public function __invoke(): McpToolResult
     {

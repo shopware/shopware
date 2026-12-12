@@ -16,6 +16,13 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only, never a repository.')]
  *   class MyEntitySchemaTool extends McpToolResponse { ... }
  *
+ * A tool that works on one entity passed at runtime names that parameter with `entityParam`, like the dynamic form
+ * of #[McpToolRequires]. The tool search then matches an entity the query names, such as "tax" in "tax schema",
+ * for every caller:
+ *   #[McpToolRequiresNoPrivilege(reason: '...', entityParam: 'entity')]
+ * It affects the ranking of the tool search only. It is not part of the privilege map that the Admin API and
+ * `debug:mcp` expose, because the tool needs no privilege on that entity.
+ *
  * IMPORTANT: Like #[McpToolRequires], this attribute is purely informational. It grants nothing at runtime:
  * the DAL keeps checking the ACL of every repository operation the tool performs.
  *
@@ -27,8 +34,11 @@ final readonly class McpToolRequiresNoPrivilege
 {
     /**
      * @param string|null $reason Why the tool needs no privilege, for reviewers and operators
+     * @param string|null $entityParam The parameter of the tool that takes the entity name, such as `entity`
      */
-    public function __construct(public ?string $reason = null)
-    {
+    public function __construct(
+        public ?string $reason = null,
+        public ?string $entityParam = null,
+    ) {
     }
 }

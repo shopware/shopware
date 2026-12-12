@@ -29,13 +29,10 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class ToolSearchTool extends AbstractToolSearchTool
 {
     /**
-     * Tools that take any entity as a parameter but declare #[McpToolRequiresNoPrivilege], so the privilege map
-     * holds no entity parameter for them. They match the entity of a query for every caller.
-     */
-    private const ENTITY_TOOLS_WITHOUT_PRIVILEGE = ['shopware-entity-schema'];
-
-    /**
      * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $toolPrivileges tool name => privilege info
+     * @param array<string, string> $entityParamsWithoutPrivilege tool name => entity parameter, for the tools whose
+     *                                                            #[McpToolRequiresNoPrivilege] names one. They match the
+     *                                                            entity of a query for every caller.
      */
     public function __construct(
         ?RegistryInterface $registry,
@@ -46,6 +43,7 @@ class ToolSearchTool extends AbstractToolSearchTool
         private readonly ?DefinitionInstanceRegistry $definitions = null,
         private readonly ?McpContextProvider $contextProvider = null,
         private readonly array $toolPrivileges = [],
+        private readonly array $entityParamsWithoutPrivilege = [],
     ) {
         parent::__construct($registry, $search, $allowlistProvider, $toolsetRegistry, $requestStack);
     }
@@ -83,7 +81,7 @@ class ToolSearchTool extends AbstractToolSearchTool
             $toolOperations,
             $context->isAllowed(...),
             static fn (string $entity): array => array_map(\strval(...), $definitions->getByEntityName($entity)->getFields()->getKeys()),
-            self::ENTITY_TOOLS_WITHOUT_PRIVILEGE,
+            array_keys($this->entityParamsWithoutPrivilege),
         );
     }
 

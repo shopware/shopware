@@ -152,10 +152,20 @@ class ToolSearchToolTest extends TestCase
         static::assertSame('tax', $first['entity'] ?? null);
     }
 
+    public function testToolWithoutPrivilegeMatchesNoEntityWithoutAnEntityParameter(): void
+    {
+        $data = $this->entityAwareTool([], [])('tax schema', 20);
+
+        static::assertIsArray($data->data);
+        // Without the entity parameter from #[McpToolRequiresNoPrivilege], no tool matches the entity of the query.
+        static::assertSame([], array_filter(array_map(static fn (array $entry): ?string => $entry['entity'] ?? null, $data->data)));
+    }
+
     /**
      * @param list<string> $permissions
+     * @param array<string, string> $entityParamsWithoutPrivilege
      */
-    private function entityAwareTool(array $permissions): ToolSearchTool
+    private function entityAwareTool(array $permissions, array $entityParamsWithoutPrivilege = ['shopware-entity-schema' => 'entity']): ToolSearchTool
     {
         $registry = new Registry();
         $registry->registerTool(self::tool('shopware-entity-aggregate', 'The correct tool for count, sum and average questions.'), 'Acme\\AggregateTool');
@@ -176,7 +186,7 @@ class ToolSearchToolTest extends TestCase
         return new ToolSearchTool($registry, new ToolSearch(), null, null, null, $definitions, $contextProvider, [
             'shopware-entity-aggregate' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read']],
             'acme-tax-report' => ['static' => ['order:read'], 'entityParam' => null, 'operations' => []],
-        ]);
+        ], $entityParamsWithoutPrivilege);
     }
 
     private function toolsetRegistry(): McpToolsetRegistry

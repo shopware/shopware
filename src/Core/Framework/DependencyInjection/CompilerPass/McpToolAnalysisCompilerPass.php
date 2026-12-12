@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -17,8 +18,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * @experimental stableVersion:v6.8.0
  *
  * Second MCP compiler pass: builds the tool dependency graph and privilege map from
- * #[McpToolDependsOn] and #[McpToolRequires] attributes, storing both as container
- * parameters for runtime use.
+ * #[McpToolDependsOn] and #[McpToolRequires] attributes, and the entity parameters of
+ * #[McpToolRequiresNoPrivilege], storing them as container parameters for runtime use.
  *
  * Must run after McpToolDiscoveryCompilerPass.
  */
@@ -48,6 +49,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         foreach ([['mcp.tool', 'shopware.mcp.'], ['shopware.store_api_mcp.tool', 'shopware.store_api_mcp.']] as [$tag, $paramPrefix]) {
             $this->buildAndValidateToolDependencies($container, $tag, $paramPrefix);
             $this->buildToolPrivilegeMap($container, $tag, $paramPrefix);
+            $this->buildEntityParamsWithoutPrivilegeMap($container, $tag, $paramPrefix);
             $this->buildToolGroupMap($container, $tag, $paramPrefix);
         }
     }
@@ -173,6 +175,37 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         }
 
         $container->setParameter($paramPrefix . 'tool_privileges', $privilegeMap);
+    }
+
+    /**
+     * Stores tool-name => entity parameter for the tools whose #[McpToolRequiresNoPrivilege] names one.
+     * The tool search uses it to match the entity of a query; it grants nothing. It stays out of the
+     * privilege map, because those tools need no privilege on the entity.
+     */
+    private function buildEntityParamsWithoutPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
+    {
+        /** @var array<string, string> $entityParams */
+        $entityParams = [];
+
+        foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
+            $definition = $container->getDefinition($serviceId);
+            $class = $definition->getClass() ?? $serviceId;
+            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description']);
+
+            if ($toolInfo === null || $toolInfo['name'] === null || !class_exists($class)) {
+                continue;
+            }
+
+            foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequiresNoPrivilege::class) as $attr) {
+                $entityParam = $attr->newInstance()->entityParam;
+
+                if ($entityParam !== null) {
+                    $entityParams[$toolInfo['name']] = $entityParam;
+                }
+            }
+        }
+
+        $container->setParameter($paramPrefix . 'tool_entity_params_without_privilege', $entityParams);
     }
 
     /**

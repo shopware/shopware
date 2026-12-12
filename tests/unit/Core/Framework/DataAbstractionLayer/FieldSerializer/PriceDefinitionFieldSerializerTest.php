@@ -40,8 +40,9 @@ use Shopware\Core\System\Currency\CurrencyDefinition;
 use Shopware\Core\System\Currency\Rule\CurrencyRule;
 use Shopware\Core\System\CustomField\CustomFieldTypes;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -124,20 +125,18 @@ class PriceDefinitionFieldSerializerTest extends TestCase
 
     public function testEncodeConstraintViolation(): void
     {
-        static::expectException(WriteConstraintViolationException::class);
-
         $rule = new LineItemListPriceRule();
         $rule->assign(['operator' => Rule::OPERATOR_EQ]);
 
         $definition = new PercentagePriceDefinition(10, $rule);
         $writeContext = WriteContext::createFromContext(Context::createDefaultContext());
 
-        iterator_to_array($this->fieldSerializer->encode(
+        WriteViolations::assertRejectedAt(['/filter/amount' => NotBlank::IS_BLANK_ERROR], fn (): array => iterator_to_array($this->fieldSerializer->encode(
             new PriceDefinitionField('test', 'test'),
             new EntityExistence('', [], false, false, false, []),
             new KeyValuePair('test', $definition, true),
             new WriteParameterBag(static::createStub(CurrencyDefinition::class), $writeContext, '', new WriteCommandQueue())
-        ));
+        )));
     }
 
     /**
@@ -147,13 +146,7 @@ class PriceDefinitionFieldSerializerTest extends TestCase
     #[DataProvider('nonArrayValueProvider')]
     public function testEncodeRejectsNonArrayValue(mixed $value): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should be of type array.', 'This value should be of type {{ type }}.', [], null, '/test', $value),
-            ])
-        ));
-
-        iterator_to_array($this->fieldSerializer->encode(
+        WriteViolations::assertRejectedAt(['/test' => Type::INVALID_TYPE_ERROR], fn (): array => iterator_to_array($this->fieldSerializer->encode(
             new PriceDefinitionField('test', 'test'),
             new EntityExistence('', [], false, false, false, []),
             new KeyValuePair('test', $value, false),
@@ -163,7 +156,7 @@ class PriceDefinitionFieldSerializerTest extends TestCase
                 '',
                 new WriteCommandQueue()
             )
-        ));
+        )));
     }
 
     /**

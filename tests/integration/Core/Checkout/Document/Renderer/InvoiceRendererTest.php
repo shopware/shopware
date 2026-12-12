@@ -837,7 +837,6 @@ class InvoiceRendererTest extends TestCase
     public function testRenderDocumentDisplayOfIntraCommunityDeliveryLabel(
         string $customerType,
         bool $enableIntraCommunityDeliveryLabel,
-        bool $enableTaxFreeB2bOption,
         bool $isEuMember,
         bool $validateVat,
         string $vatNumber,
@@ -880,7 +879,7 @@ class InvoiceRendererTest extends TestCase
             'checkVatIdPattern' => $validateVat,
             'vatIdPattern' => 'DE\d{9}',
             'customerTax' => ['amount' => 0, 'enabled' => false, 'currencyId' => Defaults::CURRENCY],
-            'companyTax' => ['amount' => 0, 'enabled' => $enableTaxFreeB2bOption, 'currencyId' => Defaults::CURRENCY],
+            'companyTax' => ['amount' => 0, 'enabled' => true, 'currencyId' => Defaults::CURRENCY],
         ]], Context::createDefaultContext());
 
         // A supply inside the shop's own member state is domestic and never carries the note
@@ -940,7 +939,6 @@ class InvoiceRendererTest extends TestCase
         yield 'should not be displayed because the option is disabled' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => false,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
@@ -951,7 +949,6 @@ class InvoiceRendererTest extends TestCase
         yield 'should be displayed because all necessary options are set' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
@@ -962,7 +959,6 @@ class InvoiceRendererTest extends TestCase
         yield 'should not be displayed because customer account is no B2B account' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
@@ -973,7 +969,6 @@ class InvoiceRendererTest extends TestCase
         yield 'shall not be displayed cause customer shipping country is not in "member country" list' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => false,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
@@ -984,7 +979,6 @@ class InvoiceRendererTest extends TestCase
         yield 'should be displayed because VAT number is valid' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => true,
             'vatNumber' => 'DE123456789',
@@ -995,7 +989,6 @@ class InvoiceRendererTest extends TestCase
         yield 'should not be displayed because VAT number is invalid' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => true,
             'vatNumber' => 'invalid',

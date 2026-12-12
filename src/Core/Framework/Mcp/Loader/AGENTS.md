@@ -17,7 +17,7 @@ Apps declare tools in `Resources/mcp.xml`:
 ```xml
 <mcp xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <mcp-tools>
-        <mcp-tool name="sync-orders" url="https://app.example.com/mcp/sync-orders" read-only="true">
+        <mcp-tool name="sync-orders" url="https://app.example.com/mcp/sync-orders" read-only="false">
             <label>Sync Orders</label>
             <label lang="de-DE">Bestellungen synchronisieren</label>
             <input-schema>

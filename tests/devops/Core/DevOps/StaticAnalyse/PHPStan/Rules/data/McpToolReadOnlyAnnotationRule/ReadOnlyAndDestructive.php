@@ -6,9 +6,9 @@ use Mcp\Capability\Attribute\McpTool;
 use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 
-#[McpTool(name: 'swag-tool', description: 'A tool', annotations: new ToolAnnotations(readOnlyHint: true))]
-#[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
-class ReadOnlyWithRecordEntityWritePrivilege
+#[McpTool(name: 'swag-tool', description: 'A tool', annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: true))]
+#[McpToolRequires('product:read')]
+class ReadOnlyAndDestructive
 {
     public function __invoke(): string
     {

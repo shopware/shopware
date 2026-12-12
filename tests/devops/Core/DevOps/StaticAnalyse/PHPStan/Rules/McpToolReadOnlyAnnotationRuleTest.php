@@ -46,6 +46,8 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
         yield 'annotations without readOnlyHint' => ['ReadPrivilegeWithoutReadOnlyHint', 9];
         yield 'entity privilege with read operation' => ['DynamicReadPrivilegeWithoutAnnotation', 8];
         yield 'tool attribute on __invoke' => ['ReadPrivilegeOnInvokeWithoutAnnotation', 11];
+        yield 'annotations null' => ['ReadPrivilegeWithAnnotationsNull', 9];
+        yield 'positional annotations without readOnlyHint' => ['ReadPrivilegeWithPositionalToolArgumentsWithoutReadOnlyHint', 9];
     }
 
     #[DataProvider('readOnlyToolsWithWritePrivilege')]
@@ -72,8 +74,23 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
         yield 'read and update' => ['ReadOnlyWithWritePrivilege', 'product:update'];
         yield 'conditional update' => ['ReadOnlyWithConditionalWritePrivilege', 'theme:update'];
         yield 'entity privilege with write operations' => ['ReadOnlyWithDynamicWritePrivilege', '<entity>:create", "<entity>:update'];
-        yield 'entity named by each record' => ['ReadOnlyWithRecordEntityWritePrivilege', '<entity>:update'];
+        yield 'positional McpTool arguments' => ['ReadOnlyWithPositionalToolArgumentsAndWritePrivilege', 'product:update'];
+        yield 'privilege null with entityParam' => ['ReadOnlyWithNullPrivilegeAndEntityParam', '<entity>:update'];
+        yield 'positional privilege null with entityParam' => ['ReadOnlyWithPositionalNullPrivilegeAndEntityParam', '<entity>:update'];
         yield 'privilege that is not an entity privilege' => ['ReadOnlyWithAdditionalPrivilege', 'system:clear:cache'];
+    }
+
+    public function testReadOnlyToolMustNotBeDestructive(): void
+    {
+        $this->analyse([__DIR__ . '/data/McpToolReadOnlyAnnotationRule/ReadOnlyAndDestructive.php'], [
+            [
+                \sprintf(
+                    'MCP tool %sReadOnlyAndDestructive is annotated readOnlyHint: true and destructiveHint: true. A tool that changes nothing cannot be destructive, remove one of the hints.',
+                    self::FIXTURE_NAMESPACE,
+                ),
+                9,
+            ],
+        ]);
     }
 
     #[DataProvider('consistentTools')]
@@ -89,6 +106,8 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
     {
         yield 'read privileges, read-only' => ['ReadPrivilegesAnnotatedReadOnly'];
         yield 'read privileges, explicitly not read-only' => ['ReadPrivilegeWithReadOnlyFalse'];
+        yield 'positional McpTool arguments, read-only' => ['ReadPrivilegeWithPositionalToolArgumentsReadOnly'];
+        yield 'read-only and explicitly not destructive' => ['ReadOnlyAndNotDestructive'];
         yield 'positional annotations, read-only' => ['ReadOnlyWithPositionalAnnotations'];
         yield 'read and write privileges, not read-only' => ['WriteToolNotReadOnly'];
         yield 'write privilege without annotations' => ['WriteToolWithoutAnnotation'];
@@ -102,6 +121,6 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
 
     protected function getRule(): Rule
     {
-        return new McpToolReadOnlyAnnotationRule();
+        return new McpToolReadOnlyAnnotationRule(self::createReflectionProvider());
     }
 }

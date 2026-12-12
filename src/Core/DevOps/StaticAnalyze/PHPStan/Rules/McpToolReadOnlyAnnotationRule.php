@@ -8,12 +8,14 @@ use PhpParser\Node\Attribute;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\New_;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\InClassNode;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use Shopware\Core\Framework\Log\Package;
@@ -56,15 +58,9 @@ class McpToolReadOnlyAnnotationRule implements Rule
 
     private const IDENTIFIER = 'shopware.mcpToolReadOnlyAnnotation';
 
-    /**
-     * Position of `readOnlyHint` in the constructor of `ToolAnnotations`.
-     */
-    private const READ_ONLY_HINT_POSITION = 1;
-
-    /**
-     * Position of `entityKey` in the constructor of `McpToolRequires`.
-     */
-    private const ENTITY_KEY_POSITION = 7;
+    public function __construct(private readonly ReflectionProvider $reflectionProvider)
+    {
+    }
 
     public function getNodeType(): string
     {
@@ -78,18 +74,31 @@ class McpToolReadOnlyAnnotationRule implements Rule
             return [];
         }
 
-        $privileges = $this->declaredPrivileges($class);
         $tool = $this->toolAttribute($class);
-        if ($privileges === null || $privileges === [] || $tool === null) {
-            return [];
-        }
-
-        $readOnly = $this->readOnlyHint($tool);
-        if ($readOnly === self::UNREADABLE) {
+        if ($tool === null) {
             return [];
         }
 
         $className = $node->getClassReflection()->getName();
+        $annotations = $this->toolAnnotations($tool);
+        $readOnly = $this->hint($annotations, 'readOnlyHint');
+        if ($readOnly === self::READ_ONLY && $this->hint($annotations, 'destructiveHint') === self::READ_ONLY) {
+            return [
+                RuleErrorBuilder::message(\sprintf(
+                    'MCP tool %s is annotated readOnlyHint: true and destructiveHint: true. A tool that changes nothing cannot be destructive, remove one of the hints.',
+                    $className,
+                ))
+                    ->identifier(self::IDENTIFIER)
+                    ->line($tool->getStartLine())
+                    ->build(),
+            ];
+        }
+
+        $privileges = $this->declaredPrivileges($class);
+        if ($privileges === null || $privileges === [] || $readOnly === self::UNREADABLE) {
+            return [];
+        }
+
         $writePrivileges = array_values(array_filter($privileges, static fn (string $privilege): bool => !str_ends_with($privilege, ':read')));
 
         if ($readOnly === self::READ_ONLY && $writePrivileges !== []) {
@@ -149,23 +158,40 @@ class McpToolReadOnlyAnnotationRule implements Rule
     }
 
     /**
-     * `readOnlyHint: null` sends no hint, so it counts as missing, like a tool without the argument or the annotations.
+     * The `ToolAnnotations` arguments of `#[McpTool]` by parameter name, an empty array when the tool has none
+     * (also for `annotations: null`), or null when the annotations are not a literal `new ToolAnnotations(...)`.
      *
-     * @return self::READ_ONLY|self::NOT_READ_ONLY|self::MISSING|self::UNREADABLE
+     * @return array<string, Arg>|null
      */
-    private function readOnlyHint(Attribute $tool): string
+    private function toolAnnotations(Attribute $tool): ?array
     {
-        $annotations = $this->argument($tool->args, 'annotations', null);
-        if ($annotations === null) {
-            return self::MISSING;
+        $annotations = $this->argumentsByName($tool->args, self::MCP_TOOL_ATTRIBUTE)['annotations'] ?? null;
+        if ($annotations === null || $this->isNull($annotations)) {
+            return [];
         }
 
         $new = $annotations->value;
         if (!$new instanceof New_ || !$new->class instanceof Name || $new->class->toString() !== self::TOOL_ANNOTATIONS_CLASS) {
+            return null;
+        }
+
+        return $this->argumentsByName($new->args, self::TOOL_ANNOTATIONS_CLASS);
+    }
+
+    /**
+     * `null` sends no hint, so it counts as missing, like a tool without the argument or the annotations.
+     *
+     * @param array<string, Arg>|null $annotations
+     *
+     * @return self::READ_ONLY|self::NOT_READ_ONLY|self::MISSING|self::UNREADABLE
+     */
+    private function hint(?array $annotations, string $name): string
+    {
+        if ($annotations === null) {
             return self::UNREADABLE;
         }
 
-        $hint = $this->argument($new->args, 'readOnlyHint', self::READ_ONLY_HINT_POSITION);
+        $hint = $annotations[$name] ?? null;
         if ($hint === null) {
             return self::MISSING;
         }
@@ -192,8 +218,11 @@ class McpToolReadOnlyAnnotationRule implements Rule
         $privileges = [];
 
         foreach (McpToolScopeResolver::attributesOf($class->attrGroups, self::MCP_TOOL_REQUIRES_ATTRIBUTE) as $requires) {
-            $privilege = $this->argument($requires->args, 'privilege', 0);
-            if ($privilege !== null) {
+            $arguments = $this->argumentsByName($requires->args, self::MCP_TOOL_REQUIRES_ATTRIBUTE);
+
+            // `privilege: null` is the same as no privilege, the entity then comes from `entityParam`.
+            $privilege = $arguments['privilege'] ?? null;
+            if ($privilege !== null && !$this->isNull($privilege)) {
                 if (!$privilege->value instanceof String_) {
                     return null;
                 }
@@ -203,11 +232,9 @@ class McpToolReadOnlyAnnotationRule implements Rule
                 continue;
             }
 
-            // The entity comes from one argument (`entityParam`) or from a key of each record (`entityKey`).
-            $entity = $this->argument($requires->args, 'entityParam', 1)
-                ?? $this->argument($requires->args, 'entityKey', self::ENTITY_KEY_POSITION);
-            $operations = $this->argument($requires->args, 'operations', 2);
-            if ($entity === null || $operations === null || !$operations->value instanceof Array_) {
+            $entity = $arguments['entityParam'] ?? null;
+            $operations = $arguments['operations'] ?? null;
+            if ($entity === null || $this->isNull($entity) || $operations === null || !$operations->value instanceof Array_) {
                 return null;
             }
 
@@ -223,21 +250,42 @@ class McpToolReadOnlyAnnotationRule implements Rule
         return $privileges;
     }
 
-    /**
-     * @param array<Node> $args
-     */
-    private function argument(array $args, string $name, ?int $position): ?Arg
+    private function isNull(Arg $arg): bool
     {
-        foreach ($args as $index => $arg) {
-            if (!$arg instanceof Arg) {
-                continue;
-            }
+        return $arg->value instanceof ConstFetch && $arg->value->name->toLowerString() === 'null';
+    }
 
-            if ($arg->name !== null ? $arg->name->toString() === $name : $index === $position) {
-                return $arg;
+    /**
+     * The arguments of an attribute or `new` expression by the name of the constructor parameter they are passed to.
+     * A positional argument is mapped to the parameter at its position, so the rule does not depend on the order
+     * of the parameters, which other changes extend. An argument that maps to no parameter is dropped.
+     *
+     * @param array<Node> $args
+     *
+     * @return array<string, Arg>
+     */
+    private function argumentsByName(array $args, string $className): array
+    {
+        $parameterNames = [];
+        if ($this->reflectionProvider->hasClass($className)) {
+            $constructor = $this->reflectionProvider->getClass($className)->getConstructor();
+            foreach ($constructor->getOnlyVariant()->getParameters() as $parameter) {
+                $parameterNames[] = $parameter->getName();
             }
         }
 
-        return null;
+        $byName = [];
+        foreach ($args as $index => $arg) {
+            if (!$arg instanceof Arg || $arg->unpack) {
+                continue;
+            }
+
+            $name = $arg->name instanceof Identifier ? $arg->name->toString() : ($parameterNames[$index] ?? null);
+            if ($name !== null) {
+                $byName[$name] = $arg;
+            }
+        }
+
+        return $byName;
     }
 }

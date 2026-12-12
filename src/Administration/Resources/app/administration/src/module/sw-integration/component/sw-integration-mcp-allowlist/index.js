@@ -248,6 +248,7 @@ export default {
     methods: {
         isPrivilegeGranted,
 
+        /** @private */
         isEntityPrivilegeChip,
 
         loadCapabilities() {
@@ -466,16 +467,25 @@ export default {
             ];
         },
 
+        /** @private */
         itemLabel(item) {
             return item.title || item.name;
         },
 
-        /** The technical name, shown next to the label only when the label is a different title. */
+        /**
+         * The technical name, shown next to the label only when the label is a different title.
+         *
+         * @private
+         */
         itemTechnicalName(item) {
             return item.title && item.title !== item.name ? item.name : null;
         },
 
-        /** The replacement of a deprecated tool, by its title when it is available. */
+        /**
+         * The replacement of a deprecated tool, by its title when it is available.
+         *
+         * @private
+         */
         replacementLabel(tool) {
             if (!tool.deprecated || !tool.replacedBy) return null;
 
@@ -484,7 +494,11 @@ export default {
             return replacement ? this.itemLabel(replacement) : tool.replacedBy;
         },
 
-        /** Text next to the label: the technical name and, for a deprecated tool, its replacement. */
+        /**
+         * Text next to the label: the technical name and, for a deprecated tool, its replacement.
+         *
+         * @private
+         */
         itemSecondaryText(item) {
             const replacement = this.replacementLabel(item);
 
@@ -496,6 +510,7 @@ export default {
                 .join(' · ');
         },
 
+        /** @private */
         deprecationTooltip(tool) {
             const replacement = this.replacementLabel(tool);
             if (!replacement) return this.$t('sw-integration.mcp.deprecatedTooltip');

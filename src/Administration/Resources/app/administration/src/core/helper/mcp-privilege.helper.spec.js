@@ -85,11 +85,6 @@ describe('isOperationGrantedForAnyEntity', () => {
         expect(isOperationGrantedForAnyEntity('update', ['product:read', 'order:update'])).toBe(true);
     });
 
-    it('returns true when any entity grants the operation through a dot-format role', () => {
-        expect(isOperationGrantedForAnyEntity('update', ['product.editor'])).toBe(true);
-        expect(isOperationGrantedForAnyEntity('delete', ['customer.deleter'])).toBe(true);
-    });
-
     it('returns false when no entity grants the operation', () => {
         expect(isOperationGrantedForAnyEntity('update', ['product:read', 'product.viewer', 'order:create'])).toBe(false);
         expect(isOperationGrantedForAnyEntity('update', [])).toBe(false);
@@ -99,6 +94,17 @@ describe('isOperationGrantedForAnyEntity', () => {
         expect(isOperationGrantedForAnyEntity('', ['product:update'])).toBe(false);
         expect(isOperationGrantedForAnyEntity(undefined, ['product:update'])).toBe(false);
         expect(isOperationGrantedForAnyEntity('update', [null, undefined])).toBe(false);
+    });
+
+    /**
+     * `integration_mcp.editor` ends in `.editor` like an entity role, but only grants an API action.
+     * It suppressed the `<entity>:update` warning of the MCP allowlist.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('does not read a dot-format role as an entity privilege', () => {
+        expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor', 'integration:update'])).toBe(true);
     });
 });
 
@@ -171,7 +177,7 @@ describe('missingEntityPrivilegeChips', () => {
     });
 
     it('returns nothing when some entity grants every operation', () => {
-        expect(missingEntityPrivilegeChips(requiredPrivileges, ['category:create', 'product.editor'])).toStrictEqual([]);
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['category:create', 'product:update'])).toStrictEqual([]);
     });
 
     it('ignores static privileges and tools without an entity parameter', () => {

@@ -31,7 +31,19 @@ const mcpToolService = {
     getCapabilities: jest.fn(),
 };
 
-async function createWrapper({ tools = [], resources = [], prompts = [], props = {} } = {}) {
+type Capability = Record<string, unknown>;
+
+async function createWrapper({
+    tools = [],
+    resources = [],
+    prompts = [],
+    props = {},
+}: {
+    tools?: Capability[];
+    resources?: Capability[];
+    prompts?: Capability[];
+    props?: Record<string, unknown>;
+} = {}) {
     mcpToolService.getCapabilities.mockResolvedValue({ tools, resources, prompts });
 
     const wrapper = mount(await wrapTestComponent('sw-integration-mcp-allowlist', { sync: true }), {
@@ -41,11 +53,11 @@ async function createWrapper({ tools = [], resources = [], prompts = [], props =
                 acl: { can: () => true },
             },
             mocks: {
-                $t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key),
+                $t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
             },
             directives: {
                 tooltip: {
-                    beforeMount(el, binding) {
+                    beforeMount(el: HTMLElement, binding: { value?: { message?: string; disabled?: boolean } }) {
                         el.dataset.tooltip = binding.value?.message ?? '';
                         el.dataset.tooltipDisabled = String(!!binding.value?.disabled);
                     },
@@ -78,23 +90,29 @@ async function createWrapper({ tools = [], resources = [], prompts = [], props =
     return wrapper;
 }
 
-async function expandTools(wrapper) {
+async function expandTools(wrapper: Awaited<ReturnType<typeof createWrapper>>) {
     await wrapper.find('.sw-integration-mcp-allowlist__type-header').trigger('click');
 }
 
-function toolLabels(wrapper) {
+function toolLabels(wrapper: Awaited<ReturnType<typeof createWrapper>>) {
     return wrapper.findAll('mt-checkbox-stub[label]').map((checkbox) => checkbox.attributes('label'));
 }
 
-function privilegeChip(wrapper, text) {
+function privilegeChip(wrapper: Awaited<ReturnType<typeof createWrapper>>, text: string) {
     return wrapper.findAll('.mt-badge-stub').find((badge) => badge.text() === text);
 }
 
+/**
+ * The allowlist shows tool titles, group headers, a deprecation badge and per-entity privilege hints.
+ * @behavior
+ * @see https://github.com/shopware/shopware/issues/23879#issuecomment-7586293853
+ */
 describe('sw-integration-mcp-allowlist readability', () => {
     beforeEach(() => {
         Shopware.Store.get('session').currentLocale = 'en-GB';
     });
 
+    /** @behavior */
     it('labels a tool with its title and shows the technical name next to it', async () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete] });
         await expandTools(wrapper);
@@ -109,6 +127,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(secondaryTexts[0].text()).toBe('shopware-entity-upsert');
     });
 
+    /** @behavior */
     it('renders a header for every group when a type has several groups, also for a single-tool group', async () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete, mediaUpload] });
         await expandTools(wrapper);
@@ -126,6 +145,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(toolLabels(wrapper)).toStrictEqual(['Media Upload']);
     });
 
+    /** @behavior */
     it('renders no group header when a type has a single group', async () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete] });
         await expandTools(wrapper);
@@ -134,6 +154,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(toolLabels(wrapper)).toHaveLength(2);
     });
 
+    /** @behavior */
     it('shows a deprecated badge that names the replacement by its title', async () => {
         const wrapper = await createWrapper({
             tools: [
@@ -179,6 +200,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         ]);
     });
 
+    /** @behavior */
     it('expands and collapses a group with the keyboard', async () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete, mediaUpload] });
         await expandTools(wrapper);
@@ -199,6 +221,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(toolLabels(wrapper)).toStrictEqual([]);
     });
 
+    /** @behavior */
     it('warns about a per-entity tool when the role grants an operation on no entity at all', async () => {
         const wrapper = await createWrapper({
             // the unselected second tool keeps the selection partial, so the tool list is shown
@@ -223,16 +246,16 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(privilegeChip(wrapper, '<entity>:create').attributes('data-variant')).toBe('neutral');
     });
 
+    /** @behavior */
     it('says that the privilege depends on the entity when some entity grants the operation', async () => {
         const wrapper = await createWrapper({
             // the unselected second tool keeps the selection partial, so the tool list is shown
             tools: [entityUpsert, entityDelete],
             props: {
                 allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                // a dot-format role from the General tab counts like the colon format
                 grantedPrivileges: [
                     'category:create',
-                    'product.editor',
+                    'product:update',
                 ],
             },
         });
@@ -246,6 +269,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(chip.attributes('data-tooltip-disabled')).toBe('false');
     });
 
+    /** @behavior */
     it('keeps checking static privileges next to the per-entity ones', async () => {
         const wrapper = await createWrapper({
             tools: [
@@ -268,6 +292,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(privilegeChip(wrapper, 'system_config:read').attributes('data-tooltip-disabled')).toBe('true');
     });
 
+    /** @behavior */
     it('joins denied capability types in the admin locale', async () => {
         Shopware.Store.get('session').currentLocale = 'de-DE';
 

@@ -31,20 +31,17 @@ export function isPrivilegeGranted(chip: string, grantedPrivileges: string[]): b
 }
 
 /**
- * Returns true when the privilege list grants the operation (e.g. "update") on at least one entity,
- * in colon format ("product:update") or as a dot-format role ("product.editor").
+ * Returns true when the privilege list grants the operation (e.g. "update") on at least one entity ("product:update").
+ *
+ * Dot-format roles such as "product.editor" are not read: the role editor stores the privileges they stand for
+ * next to them, and a name like "integration_mcp.editor" says nothing about an entity (it only grants an API action).
  *
  * @private
  */
 export function isOperationGrantedForAnyEntity(operation: string, grantedPrivileges: string[]): boolean {
     if (typeof operation !== 'string' || operation === '') return false;
-    const role = operationToRole[operation];
 
-    return grantedPrivileges.some((granted) => {
-        if (typeof granted !== 'string') return false;
-        if (granted.endsWith(`:${operation}`)) return true;
-        return !!role && granted.endsWith(`.${role}`);
-    });
+    return grantedPrivileges.some((granted) => typeof granted === 'string' && granted.endsWith(`:${operation}`));
 }
 
 /**

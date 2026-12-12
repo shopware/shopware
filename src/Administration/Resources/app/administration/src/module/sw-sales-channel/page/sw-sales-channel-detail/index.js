@@ -74,6 +74,7 @@ export default {
             /** @deprecated tag:v6.8.0 - Will be removed */
             agenticCommerceExportConfig: [],
             storeApiMcpEnabled: false,
+            /** @private */
             storeApiMcpEnabledOnLoad: false,
         };
     },

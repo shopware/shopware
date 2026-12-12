@@ -41,7 +41,7 @@ data
     templates: any
   salesChannel: any
   storeApiMcpEnabled: any
-  storeApiMcpEnabledOnLoad: any
+  storeApiMcpEnabledOnLoad: any  [private]
 
 computed
   allowSaving: any

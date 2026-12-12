@@ -241,6 +241,7 @@ class Translator extends AbstractTranslator
         if ($this->translator instanceof SymfonyTranslator) {
             // Reset FallbackLocale in memory cache of symfony implementation
             // set fallback values from Framework/Resources/config/translation.yaml
+            $this->translator->setFallbackLocales([]);
             $this->translator->setFallbackLocales($this->defaultFallbackLocales);
         }
     }

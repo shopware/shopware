@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\System\NumberRange\ValueGenerator;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -31,8 +32,8 @@ class IncrementStorageRegistryTest extends TestCase
 
         $this->registry = new IncrementStorageRegistry(
             new ServiceLocator([
-                'main' => fn () => $this->mainStorage,
-                'secondary' => fn () => $this->secondaryStorage,
+                'main' => fn (): AbstractIncrementStorage&Stub => $this->mainStorage,
+                'secondary' => fn (): AbstractIncrementStorage&Stub => $this->secondaryStorage,
             ]),
             'main'
         );
@@ -71,8 +72,8 @@ class IncrementStorageRegistryTest extends TestCase
 
         $registry = new IncrementStorageRegistry(
             new ServiceLocator([
-                'main' => fn () => $mainStorage,
-                'secondary' => fn () => $this->secondaryStorage,
+                'main' => fn (): MockObject => $mainStorage,
+                'secondary' => fn (): AbstractIncrementStorage&Stub => $this->secondaryStorage,
             ]),
             'main'
         );

@@ -32,11 +32,11 @@ class CartScopeDiscountPackager extends DiscountPackager
      */
     public function getMatchingItems(DiscountLineItem $discount, Cart $cart, SalesChannelContext $context): DiscountPackageCollection
     {
-        $allItems = $cart->getLineItems()->filter(static fn (LineItem $lineItem) => $lineItem->getType() === LineItem::PRODUCT_LINE_ITEM_TYPE && $lineItem->isStackable());
+        $allItems = $cart->getLineItems()->filter(static fn (LineItem $lineItem): bool => $lineItem->getType() === LineItem::PRODUCT_LINE_ITEM_TYPE && $lineItem->isStackable());
 
         $priceDefinition = $discount->getPriceDefinition();
         if ($priceDefinition instanceof FilterableInterface && $priceDefinition->getFilter()) {
-            $allItems = $allItems->filter(static fn (LineItem $lineItem) => $priceDefinition->getFilter()->match(new LineItemScope($lineItem, $context)));
+            $allItems = $allItems->filter(static fn (LineItem $lineItem): bool => $priceDefinition->getFilter()->match(new LineItemScope($lineItem, $context)));
         }
 
         $discountPackage = $this->getDiscountPackage($allItems, $discount->isProductRestricted());

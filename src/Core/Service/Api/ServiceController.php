@@ -188,7 +188,7 @@ class ServiceController
      */
     private function loadAllServices(Context $context): array
     {
-        return array_map(fn (Service $service) => [
+        return array_map(fn (Service $service): array => [
             'id' => $service->id,
             'name' => $service->name,
             'label' => $service->label,

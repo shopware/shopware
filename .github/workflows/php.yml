@@ -47,7 +47,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: 8.2
+          php-version: "8.5"
           extensions: ""
           tools: symfony-cli
 
@@ -58,7 +58,7 @@ jobs:
 
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # v4.0.0
         with:
-          custom-cache-key: ${{ runner.os }}-setup-shopware-composer-8.2-${{ hashFiles('composer.json', 'custom/plugins/**/composer.json') }}
+          custom-cache-key: ${{ runner.os }}-setup-shopware-composer-8.5-${{ hashFiles('composer.json', 'custom/plugins/**/composer.json') }}
           working-directory: ""
 
       - name: Setup Shopware
@@ -66,6 +66,7 @@ jobs:
         with:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       # per-run key + prefix restore, like the PHPStan and Rector result caches: a static
       # key is never re-saved once it exists, so the stored cache goes stale against
@@ -428,7 +429,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.5"
 
       - name: Install Dependencies
         run: composer install

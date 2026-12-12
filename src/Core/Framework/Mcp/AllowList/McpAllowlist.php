@@ -93,7 +93,7 @@ final class McpAllowlist
             if (\is_array($value) && !array_is_list($value)) {
                 return false;
             }
-            if (\is_array($value) && array_filter($value, static fn ($item) => !\is_string($item)) !== []) {
+            if (\is_array($value) && array_filter($value, static fn ($item): bool => !\is_string($item)) !== []) {
                 return false;
             }
         }

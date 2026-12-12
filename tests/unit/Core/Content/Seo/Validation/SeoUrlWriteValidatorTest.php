@@ -15,11 +15,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Storefront\Framework\Seo\SeoUrlRoute\ProductPageSeoUrlRoute;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -130,22 +129,10 @@ class SeoUrlWriteValidatorTest extends TestCase
     {
         $event = $this->dispatch($path);
 
-        $thrown = null;
-
-        try {
-            $event->getExceptions()->tryToThrow();
-        } catch (WriteException $e) {
-            $thrown = $e;
-        }
-
-        static::assertNotNull($thrown, \sprintf('Expected WriteException for path "%s"', $path));
-
-        $violationException = $thrown->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $violationException);
-
-        $violation = $violationException->getViolations()->get(0);
-        static::assertSame(ValidSeoPathInfo::INVALID_CHARACTERS, $violation->getCode());
-        static::assertSame('/seoPathInfo', $violation->getPropertyPath());
+        WriteViolations::assertRejectedAt(
+            ['/0//seoPathInfo' => ValidSeoPathInfo::INVALID_CHARACTERS],
+            static fn () => $event->getExceptions()->tryToThrow()
+        );
     }
 
     private function dispatch(string $seoPathInfo): PreWriteValidationEvent

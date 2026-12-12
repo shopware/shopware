@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Plugin\Command\Lifecycle;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -83,7 +84,7 @@ class PluginUpdateAllCommandTest extends TestCase
             ->expects($this->once())
             ->method('updatePlugin')
             ->with($updateAblePlugin)
-            ->willReturnCallback(static function (PluginEntity $plugin, Context $context) use ($updateMock) {
+            ->willReturnCallback(static function (PluginEntity $plugin, Context $context) use ($updateMock): Stub {
                 $plugin->setVersion((string) $plugin->getUpgradeVersion());
                 $plugin->setUpgradeVersion(null);
                 static::assertFalse($context->hasState(PluginLifecycleService::STATE_SKIP_ASSET_BUILDING));
@@ -118,7 +119,7 @@ class PluginUpdateAllCommandTest extends TestCase
             ->expects($this->once())
             ->method('updatePlugin')
             ->with($updateAblePlugin)
-            ->willReturnCallback(static function (PluginEntity $plugin, Context $context) use ($updateMock) {
+            ->willReturnCallback(static function (PluginEntity $plugin, Context $context) use ($updateMock): Stub {
                 $plugin->setVersion((string) $plugin->getUpgradeVersion());
                 $plugin->setUpgradeVersion(null);
                 static::assertTrue($context->hasState(PluginLifecycleService::STATE_SKIP_ASSET_BUILDING));

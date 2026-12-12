@@ -12,8 +12,8 @@ use Shopware\Core\Content\Rule\Aggregate\RuleCondition\RuleConditionCollection;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Exception\UnsupportedValueException;
@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
@@ -57,29 +58,25 @@ class CustomerNumberRuleTest extends TestCase
 
     public function testValidateWithMissingNumbers(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/numbers' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new CustomerNumberRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/numbers', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-
-            static::assertSame('/0/value/operator', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithEmptyCustomerGroupIds(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/numbers' => NotBlank::IS_BLANK_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new CustomerNumberRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -88,20 +85,15 @@ class CustomerNumberRuleTest extends TestCase
                         'operator' => CustomerNumberRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/numbers', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithInvalidCustomerGroupIdsType(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/numbers' => null],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new CustomerNumberRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -110,14 +102,8 @@ class CustomerNumberRuleTest extends TestCase
                         'operator' => CustomerNumberRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/numbers', $exceptions[0]['source']['pointer']);
-            static::assertSame('FRAMEWORK__WRITE_CONSTRAINT_VIOLATION', $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testIfRuleIsConsistent(): void

@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpException;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\SalesChannel\Exception\NoContextDataException;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,6 +54,7 @@ class SalesChannelException extends HttpException
     final public const SALES_CHANNEL_UNEXPECTED_COMBINED_PRIMARY_KEY = 'FRAMEWORK__SALES_CHANNEL_UNEXPECTED_COMBINED_PRIMARY_KEY';
     final public const PROSPECTIVE_ADDRESS_WITH_CUSTOMER = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_CUSTOMER';
     final public const PROSPECTIVE_ADDRESS_WITH_COUNTRY = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_COUNTRY';
+    final public const INVALID_REQUEST_PARAMETER_CODE = 'SYSTEM__INVALID_REQUEST_PARAMETER';
     private const INVALID_UUID_MESSAGE_TEMPLATE = 'Provided %s is not a valid UUID';
 
     public static function tooManyNestedCriteria(int $limit): self
@@ -228,6 +230,21 @@ class SalesChannelException extends HttpException
             Response::HTTP_PRECONDITION_FAILED,
             self::COUNTRY_STATE_INVALID_EXCEPTION,
             \sprintf(self::INVALID_UUID_MESSAGE_TEMPLATE, 'country state ID'),
+        );
+    }
+
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function invalidRequestParameter(string $name): RoutingException|self
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return RoutingException::invalidRequestParameter($name);
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_REQUEST_PARAMETER_CODE,
+            'The parameter "{{ parameter }}" is invalid.',
+            ['parameter' => $name]
         );
     }
 

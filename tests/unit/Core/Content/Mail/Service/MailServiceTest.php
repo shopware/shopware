@@ -188,14 +188,14 @@ class MailServiceTest extends TestCase
 
         $templateRenderer = $this->createMock(StringTemplateRenderer::class);
         $templateRenderer->expects($this->exactly(4))->method('render')->willReturnCallback(
-            static fn (string $template) => $template === 'Your order {{ order.orderNumber }}' ? 'Your order 10001' : $template
+            static fn (string $template): string => $template === 'Your order {{ order.orderNumber }}' ? 'Your order 10001' : $template
         );
 
         $mailSentEvent = null;
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher->expects($this->exactly(4))
             ->method('dispatch')
-            ->willReturnCallback(static function (ShopwareEvent $event) use (&$mailSentEvent) {
+            ->willReturnCallback(static function (ShopwareEvent $event) use (&$mailSentEvent): ShopwareEvent {
                 if ($event instanceof MailSentEvent) {
                     $mailSentEvent = $event;
                 }
@@ -270,7 +270,7 @@ class MailServiceTest extends TestCase
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher->expects($this->exactly(3))
             ->method('dispatch')
-            ->willReturnCallback(static function (ShopwareEvent $event) use (&$beforeValidateEvent, &$mailErrorEvent) {
+            ->willReturnCallback(static function (ShopwareEvent $event) use (&$beforeValidateEvent, &$mailErrorEvent): MailBeforeValidateEvent|MailTemplateRenderContextEvent|ShopwareEvent {
                 if ($event instanceof MailBeforeValidateEvent) {
                     $beforeValidateEvent = $event;
 
@@ -468,7 +468,7 @@ class MailServiceTest extends TestCase
 
         $this->eventDispatcher
             ->method('dispatch')
-            ->willReturnCallback(static function (ShopwareEvent $event) use (&$beforeValidateEvent, &$mailErrorEvent) {
+            ->willReturnCallback(static function (ShopwareEvent $event) use (&$beforeValidateEvent, &$mailErrorEvent): MailBeforeValidateEvent|ShopwareEvent {
                 if ($event instanceof MailBeforeValidateEvent) {
                     $beforeValidateEvent = $event;
 

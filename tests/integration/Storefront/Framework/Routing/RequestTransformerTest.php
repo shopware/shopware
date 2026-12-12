@@ -538,7 +538,7 @@ class RequestTransformerTest extends TestCase
         $snippetSetEN = $this->getSnippetSetIdForLocale(self::LOCALE_EN_GB_ISO);
         $snippetSetDE = $this->getSnippetSetIdForLocale(self::LOCALE_DE_DE_ISO);
 
-        $salesChannels = array_map(function (array $salesChannelData) use ($snippetSetDE, $snippetSetEN) {
+        $salesChannels = array_map(function (array $salesChannelData) use ($snippetSetDE, $snippetSetEN): array {
             $defaults = [
                 'typeId' => Defaults::SALES_CHANNEL_TYPE_STOREFRONT,
                 'accessKey' => AccessKeyHelper::generateAccessKey('sales-channel'),

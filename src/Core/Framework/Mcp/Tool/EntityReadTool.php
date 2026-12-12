@@ -59,11 +59,7 @@ class EntityReadTool extends McpToolResponse
         $context = $this->contextProvider->getContext();
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':read')) {
-            return $error;
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $payload = $this->decodeJsonOrErrorResult($criteria, 'criteria');

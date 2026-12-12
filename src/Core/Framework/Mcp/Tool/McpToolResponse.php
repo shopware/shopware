@@ -4,13 +4,18 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Json;
 
 /**
@@ -30,8 +35,9 @@ use Shopware\Core\Framework\Util\Json;
  * invalidCriteriaResult(), decodeJsonOrErrorResult() and executeWithDryRunResult().
  *
  * Error handling for extension developers:
- * - Unhandled exceptions propagate to the MCP SDK's generic handler and produce
- *   a generic "Error while executing tool" message to the AI client.
+ * - Unhandled exceptions are turned into a coded failure by McpToolResultReferenceHandler: DAL write
+ *   errors keep their code, pointer and record index, everything unexpected becomes `internal_error`
+ *   without its message and is logged on the `mcp` channel. See McpToolErrorMapper.
  * - To expose error details, either throw a ToolCallException or return $this->errorResult().
  * - Use $this->errorResult() for expected/business errors (missing privilege, not found, etc.).
  * - Let unexpected exceptions propagate so they appear in logs without leaking internals.
@@ -77,6 +83,21 @@ abstract class McpToolResponse
     protected function errorResult(string $message, string $code = McpToolError::TOOL_ERROR, array $details = []): McpToolResult
     {
         return McpToolResult::failure($message, $code, $details);
+    }
+
+    /**
+     * The answer to an entity name the registry does not know, with the entity the caller most likely meant
+     * in the message and in `details.suggestion`.
+     */
+    protected function unknownEntityResult(DefinitionInstanceRegistry $registry, string $entity): McpToolResult
+    {
+        $suggestion = McpUnknownEntity::suggest($registry, $entity);
+
+        return $this->errorResult(
+            McpUnknownEntity::message($entity, $suggestion),
+            McpToolError::INVALID_ARGUMENTS,
+            $suggestion === null ? [] : ['suggestion' => $suggestion],
+        );
     }
 
     /**
@@ -137,6 +158,10 @@ abstract class McpToolResponse
     }
 
     /**
+     * For a privilege that depends on the call in a way {@see McpToolRequires} cannot declare. A privilege a
+     * tool declares with the attribute is enforced by the tool executor before `__invoke()`, so the tool must
+     * not check it again here.
+     *
      * @return McpToolResult|null a failure if a privilege is missing, null if all are granted
      */
     protected function requirePrivilegeResult(Context $context, string ...$privileges): ?McpToolResult
@@ -158,23 +183,28 @@ abstract class McpToolResponse
      */
     protected function missingPrivilegesResult(array $privileges): McpToolResult
     {
-        return $this->errorResult(\sprintf('Missing privilege: %s', implode(', ', $privileges)), McpToolError::MISSING_PRIVILEGE);
+        return McpToolResult::missingPrivileges($privileges);
     }
 
     /**
      * Executes an operation within a transaction that is always rolled back (dry-run preview).
      *
-     * The context receives SKIP_TRIGGER_FLOW to prevent flows from firing during the
-     * dry-run. Note that with Redis-based delayed cache invalidation, DAL writes may
-     * still enqueue invalidations that are not reverted by the DB rollback.
+     * Nothing that happens because the write succeeded may leave the transaction, see {@see DryRunScope}.
+     * The context gets {@see Context::DRY_RUN} and SKIP_TRIGGER_FLOW while the operation runs:
+     * the DAL dispatches no written events and runs no success callbacks, no webhook is delivered, no flow
+     * runs, the `MailSender` sends nothing, and the message bus drops every message dispatched in the meantime.
+     * Remaining limits: a listener of a pre-write event that reaches an external system directly, code that
+     * sends mail without the `MailSender` and anything the operation reads into a cache while the data is uncommitted.
      *
-     * A throwable of the operation and a failed rollback become a failure.
+     * A failed rollback throws {@see McpException::dryRunRollbackFailed()} with the rollback exception as its
+     * previous one. A throwable of the operation is rethrown after the rollback. McpToolResultReferenceHandler turns
+     * both into the same coded failure as a write without a dry run, and McpToolErrorMapper logs the cause.
      *
      * @param callable(): McpToolResult $operation
      */
     protected function executeWithDryRunResult(Connection $connection, Context $context, callable $operation): McpToolResult
     {
-        return $this->rolledBack($connection, $context, $operation, $this->errorResult(...));
+        return $this->rolledBack($connection, $context, $operation);
     }
 
     /**
@@ -266,14 +296,18 @@ abstract class McpToolResponse
     {
         Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'executeWithDryRunResult()'));
 
-        return $this->rolledBack($connection, $context, $operation, fn (string $message): string => $this->legacyEnvelope($this->errorResult($message)));
+        return $this->rolledBack($connection, $context, $operation);
     }
 
     /**
+     * @deprecated tag:v6.8.0 - Will be removed, use formatWriteResults() instead, which reports the operation of every record.
+     *
      * @return list<array{entity: string, ids: list<string>, operation: string}>
      */
     protected function formatWriteEvents(EntityWrittenContainerEvent $events, string $operation): array
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'formatWriteResults()'));
+
         $result = [];
         foreach ($events->getEvents()?->getElements() ?? [] as $event) {
             $result[] = [
@@ -287,34 +321,78 @@ abstract class McpToolResponse
     }
 
     /**
-     * @template T of McpToolResult|string
+     * Lists what a write did, per entity and operation, with the operation the DAL reports for each record.
+     * A write also reports the entities it touched on the side: an upsert of a product reports its
+     * translation, and removing a `product_category` row reports the product and the category next to the
+     * deleted row. Each of those carries its own operation, so a client reading a dry run does not take
+     * them for inserts or deletes.
      *
-     * @param callable(): T $operation
-     * @param callable(string): T $error
-     *
-     * @return T
+     * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
      */
-    private function rolledBack(Connection $connection, Context $context, callable $operation, callable $error): McpToolResult|string
+    protected function formatWriteResults(EntityWrittenContainerEvent $events): array
     {
-        $context->addState(Context::SKIP_TRIGGER_FLOW);
+        $result = [];
+        foreach ($events->getEvents()?->getElements() ?? [] as $event) {
+            if (!$event instanceof EntityWrittenEvent) {
+                continue;
+            }
 
-        $connection->beginTransaction();
+            $grouped = [];
+            foreach ($event->getWriteResults() as $writeResult) {
+                $grouped[$writeResult->getOperation()][] = $writeResult->getPrimaryKey();
+            }
 
-        try {
-            $result = $operation();
-        } catch (\Throwable $e) {
-            $result = $error($e->getMessage());
-        }
-
-        $context->removeState(Context::SKIP_TRIGGER_FLOW);
-
-        try {
-            $connection->rollBack();
-        } catch (\Throwable $rollbackException) {
-            return $error(\sprintf('Dry-run rollback failed: data may have been persisted. %s', $rollbackException->getMessage()));
+            foreach ($grouped as $operation => $ids) {
+                $result[] = [
+                    'entity' => $event->getEntityName(),
+                    'ids' => $ids,
+                    'operation' => $operation,
+                ];
+            }
         }
 
         return $result;
+    }
+
+    /**
+     * @template T of McpToolResult|string
+     *
+     * @param callable(): T $operation
+     *
+     * @return T
+     */
+    private function rolledBack(Connection $connection, Context $context, callable $operation): McpToolResult|string
+    {
+        return DryRunScope::run($context, static function () use ($connection, $operation): McpToolResult|string {
+            $connection->beginTransaction();
+
+            $failure = null;
+            $result = null;
+
+            try {
+                $result = $operation();
+            } catch (\Throwable $e) {
+                $failure = $e;
+            }
+
+            try {
+                $connection->rollBack();
+            } catch (\Throwable $rollbackException) {
+                // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
+                // the previous exception, which McpToolErrorMapper logs.
+                throw McpException::dryRunRollbackFailed($rollbackException);
+            }
+
+            // After the rollback, so the failure of the operation reaches the client the same way as without a
+            // dry run: as the coded error McpToolResultReferenceHandler makes of it.
+            if ($failure !== null) {
+                throw $failure;
+            }
+
+            \assert($result !== null);
+
+            return $result;
+        });
     }
 
     /**

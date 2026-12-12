@@ -13,13 +13,18 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\ApiProtectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidAggregationQueryException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\RuntimeFieldInCriteriaException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
+use Shopware\Core\Framework\Event\NestedEvent;
+use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
@@ -27,7 +32,9 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Json;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -115,6 +122,7 @@ class McpToolResponseTest extends TestCase
         static::assertTrue($result->isError());
         static::assertSame('Missing privilege: order:read', $result->error->message);
         static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error->code);
+        static::assertSame(['privileges' => ['order:read']], $result->error->details);
     }
 
     public function testDecodeJsonOrErrorReturnsArrayOnValidInput(): void
@@ -153,6 +161,8 @@ class McpToolResponseTest extends TestCase
 
         $result = (new TestTool())->callDryRun($connection, $context, function () use ($context): McpToolResult {
             static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW));
+            static::assertTrue($context->hasState(Context::DRY_RUN));
+            static::assertTrue(DryRunScope::isActive());
 
             return McpToolResult::success(['id' => 'a'], ['dryRun' => true]);
         });
@@ -160,32 +170,69 @@ class McpToolResponseTest extends TestCase
         static::assertSame(['id' => 'a'], $result->data);
         static::assertSame(['dryRun' => true], $result->meta);
         static::assertFalse($context->hasState(Context::SKIP_TRIGGER_FLOW));
+        static::assertFalse($context->hasState(Context::DRY_RUN));
+        static::assertFalse(DryRunScope::isActive());
     }
 
-    public function testDryRunReturnsAFailureOnRollbackFailure(): void
+    public function testDryRunStaysOpenUntilTheRollbackIsDone(): void
     {
+        $context = $this->createContext();
+        $openDuringRollback = null;
+
         $connection = static::createStub(Connection::class);
-        $connection->method('rollBack')->willThrowException(new \RuntimeException('rollback failed'));
+        $connection->method('rollBack')->willReturnCallback(static function () use ($context, &$openDuringRollback): bool {
+            $openDuringRollback = DryRunScope::isActive() && $context->hasState(Context::DRY_RUN);
 
-        $result = (new TestTool())->callDryRun($connection, $this->createContext(), static fn (): McpToolResult => McpToolResult::success([]));
+            return true;
+        });
 
-        static::assertTrue($result->isError());
-        static::assertStringContainsString('Dry-run rollback failed', $result->error->message);
-        static::assertStringContainsString('rollback failed', $result->error->message);
+        (new TestTool())->callDryRun($connection, $context, static fn (): McpToolResult => McpToolResult::success([]));
+
+        static::assertTrue($openDuringRollback, 'Delayed work of the write must still be suppressed while the rollback runs');
     }
 
-    public function testDryRunReturnsAFailureWhenOperationThrows(): void
+    public function testDryRunKeepsASkipTriggerFlowStateOfTheCaller(): void
     {
+        $context = $this->createContext();
+        $context->addState(Context::SKIP_TRIGGER_FLOW);
+
+        (new TestTool())->callDryRun(static::createStub(Connection::class), $context, static fn (): McpToolResult => McpToolResult::success([]));
+
+        static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW));
+    }
+
+    public function testDryRunThrowsOnRollbackFailureWithoutItsMessageAndKeepsTheCause(): void
+    {
+        $cause = new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table');
         $connection = static::createStub(Connection::class);
+        $connection->method('rollBack')->willThrowException($cause);
 
-        $result = (new TestTool())->callDryRun(
-            $connection,
-            $this->createContext(),
-            static fn (): McpToolResult => throw new \RuntimeException('boom inside operation'),
-        );
+        try {
+            (new TestTool())->callDryRun($connection, $this->createContext(), static fn (): McpToolResult => McpToolResult::success([]));
+            static::fail('A failed rollback must reach McpToolResultReferenceHandler.');
+        } catch (McpException $thrown) {
+            static::assertSame(McpException::DRY_RUN_ROLLBACK_FAILED, $thrown->getErrorCode());
+            static::assertSame('Dry-run rollback failed: data may have been persisted.', $thrown->getMessage());
+            static::assertSame($cause, $thrown->getPrevious());
+        }
+    }
 
-        static::assertTrue($result->isError());
-        static::assertSame('boom inside operation', $result->error->message);
+    public function testDryRunRollsBackAndRethrowsWhenTheOperationThrows(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('beginTransaction');
+        $connection->expects($this->once())->method('rollBack');
+        $context = $this->createContext();
+        $exception = new \RuntimeException('boom inside operation');
+
+        try {
+            (new TestTool())->callDryRun($connection, $context, static fn (): McpToolResult => throw $exception);
+            static::fail('The failure of the operation must reach McpToolResultReferenceHandler.');
+        } catch (\RuntimeException $thrown) {
+            static::assertSame($exception, $thrown);
+        }
+
+        static::assertFalse($context->hasState(Context::SKIP_TRIGGER_FLOW));
     }
 
     /**
@@ -267,12 +314,21 @@ class McpToolResponseTest extends TestCase
         static::assertSame('{"success":false,"error":"Missing privilege: product:read, order:read","code":"missing_privilege"}', $tool->callLegacyMissingPrivileges(['product:read', 'order:read']));
         static::assertSame(['a' => 1], $tool->callLegacyDecodeJsonOrError('{"a":1}'));
         static::assertSame('{"success":false,"error":"\"payload\" must be a JSON object or array","code":"invalid_arguments"}', $tool->callLegacyDecodeJsonOrError('1', 'payload'));
-        static::assertSame('{"success":false,"error":"boom","code":"tool_error"}', $tool->callLegacyDryRun(static::createStub(Connection::class), $context, static fn (): string => throw new \RuntimeException('boom')));
         static::assertSame('{"success":true}', $tool->callLegacyDryRun(static::createStub(Connection::class), $context, static fn (): string => '{"success":true}'));
         static::assertSame(
             '{"success":false,"error":"Invalid criteria: \\/filter\\/0: bad","code":"invalid_arguments"}',
             $tool->callLegacyInvalidCriteriaError($this->searchRequestException('bad', '/filter/0')),
         );
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLegacyDryRunRethrowsTheFailureOfTheOperation(): void
+    {
+        $tool = new TestTool();
+
+        $this->expectExceptionObject(new \RuntimeException('boom'));
+
+        $tool->callLegacyDryRun(static::createStub(Connection::class), $this->createContext(), static fn (): string => throw new \RuntimeException('boom'));
     }
 
     /**
@@ -289,6 +345,7 @@ class McpToolResponseTest extends TestCase
         yield 'requirePrivilege()' => ['requirePrivilege', 'requirePrivilegeResult()', static fn (TestTool $tool): ?string => $tool->callLegacyRequirePrivilege($context, 'product:read')];
         yield 'missingPrivilegesError()' => ['missingPrivilegesError', 'missingPrivilegesResult()', static fn (TestTool $tool): string => $tool->callLegacyMissingPrivileges(['product:read'])];
         yield 'executeWithDryRun()' => ['executeWithDryRun', 'executeWithDryRunResult()', static fn (TestTool $tool): string => $tool->callLegacyDryRun(static::createStub(Connection::class), $context, static fn (): string => '{"success":true}')];
+        yield 'formatWriteEvents()' => ['formatWriteEvents', 'formatWriteResults()', static fn (TestTool $tool): array => $tool->callLegacyFormatWriteEvents(static::createStub(EntityWrittenContainerEvent::class), 'upsert')];
     }
 
     /**
@@ -306,6 +363,53 @@ class McpToolResponseTest extends TestCase
         )));
 
         $call(new TestTool());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLegacyFormatWriteEventsStillLabelsEveryEventWithTheGivenOperation(): void
+    {
+        $id = Uuid::randomHex();
+        $events = EntityWrittenContainerEvent::createWithWrittenEvents([
+            'product' => [new EntityWriteResult($id, [], 'product', EntityWriteResult::OPERATION_INSERT)],
+        ], Context::createDefaultContext(), []);
+
+        static::assertSame(
+            [['entity' => 'product', 'ids' => [$id], 'operation' => 'upsert']],
+            (new TestTool())->callLegacyFormatWriteEvents($events, 'upsert'),
+        );
+    }
+
+    public function testFormatWriteResultsGroupsTheRecordsOfAnEntityByTheirOwnOperation(): void
+    {
+        $inserted = Uuid::randomHex();
+        $updated = Uuid::randomHex();
+        $events = EntityWrittenContainerEvent::createWithWrittenEvents([
+            'product' => [
+                new EntityWriteResult($inserted, [], 'product', EntityWriteResult::OPERATION_INSERT),
+                new EntityWriteResult($updated, [], 'product', EntityWriteResult::OPERATION_UPDATE),
+            ],
+        ], Context::createDefaultContext(), []);
+
+        static::assertSame(
+            [
+                ['entity' => 'product', 'ids' => [$inserted], 'operation' => 'insert'],
+                ['entity' => 'product', 'ids' => [$updated], 'operation' => 'update'],
+            ],
+            (new TestTool())->callFormatWriteResults($events),
+        );
+    }
+
+    public function testFormatWriteResultsSkipsEventsThatAreNoWrittenEvents(): void
+    {
+        $events = static::createStub(EntityWrittenContainerEvent::class);
+        $events->method('getEvents')->willReturn(new NestedEventCollection([new class extends NestedEvent {
+            public function getContext(): Context
+            {
+                return Context::createDefaultContext();
+            }
+        }]));
+
+        static::assertSame([], (new TestTool())->callFormatWriteResults($events));
     }
 
     #[TestDox('The pointer of each rejected element is named, because the caller cannot infer which one was wrong')]
@@ -485,6 +589,22 @@ class TestTool extends McpToolResponse
     public function callLegacyMissingPrivileges(array $privileges): string
     {
         return $this->missingPrivilegesError($privileges);
+    }
+
+    /**
+     * @return list<array{entity: string, ids: list<string>, operation: string}>
+     */
+    public function callLegacyFormatWriteEvents(EntityWrittenContainerEvent $events, string $operation): array
+    {
+        return $this->formatWriteEvents($events, $operation);
+    }
+
+    /**
+     * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
+     */
+    public function callFormatWriteResults(EntityWrittenContainerEvent $events): array
+    {
+        return $this->formatWriteResults($events);
     }
 
     /**

@@ -7,6 +7,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Adapter\Doctrine\Messenger\DoctrineTransportFactory;
 use Shopware\Core\Framework\Adapter\Messenger\Middleware\QueuedTimeMiddleware;
 use Shopware\Core\Framework\MessageQueue\Api\ConsumeMessagesController;
+use Shopware\Core\Framework\MessageQueue\Middleware\DryRunMiddleware;
 use Shopware\Core\Framework\MessageQueue\Middleware\RoutingOverwriteMiddleware;
 use Shopware\Core\Framework\MessageQueue\SendEmailMessageJsonSerializer;
 use Shopware\Core\Framework\MessageQueue\Service\MessageSizeCalculator;
@@ -103,6 +104,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('messenger.default_serializer'),
         ]);
+
+    $services->set(DryRunMiddleware::class);
 
     $services->set(RoutingOverwriteMiddleware::class)
         ->args([

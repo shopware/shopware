@@ -53,7 +53,8 @@ class McpToolErrorTest extends TestCase
         $error = $this->failedUpsert('country_state', $payload, $dryRun);
 
         static::assertSame('reference_not_found', $error['code']);
-        static::assertSame('/countryId', $error['pointer']);
+        static::assertNull($error['pointer'] ?? null);
+        static::assertStringContainsString('"countryId" on "country_state"', $error['message']);
         static::assertStringContainsString('"country"', $error['message']);
     }
 
@@ -66,7 +67,8 @@ class McpToolErrorTest extends TestCase
         $error = $this->failedUpsert('custom_field', $payload, $dryRun);
 
         static::assertSame('duplicate_value', $error['code']);
-        static::assertSame('/name', $error['pointer']);
+        static::assertNull($error['pointer'] ?? null);
+        static::assertStringContainsString('"name" on "custom_field"', $error['message']);
     }
 
     public function testSeveralFailuresAreListedWithTheirOwnPointer(): void

@@ -1758,6 +1758,27 @@ App tools are not affected and keep their response format.
 The PHPStan rule `McpToolLegacyStringResultRule` (identifier `shopware.mcpToolLegacyStringResult`) moves from `core-rules.neon` to `rules.neon`.
 It reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing.
 
+## MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+Before, `#[McpToolRequires]` and the `<required-privileges>` of an app tool were only shown to operators.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+
+Check that the declaration of your tool lists every privilege it needs, as a privilege that is declared but not needed now blocks the call.
+A tool no longer needs to call `requirePrivilegeResult()` for a privilege it declares.
+
+A privilege that not every call needs is declared on the attribute:
+
+```php
+#[McpToolRequires('media:create')]
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+```
+
+App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
+An integration whose role lacks one of them can no longer call the tool.
+
 ## `MediaUploadService::validateExternalUrl()` deprecated
 
 Use the new `assertValidExternalUrl()` instance method instead:

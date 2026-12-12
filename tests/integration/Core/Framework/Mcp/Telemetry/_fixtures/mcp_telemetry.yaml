@@ -1,0 +1,10 @@
+shopware:
+    telemetry:
+        metrics:
+            enabled: true
+            definitions:
+                mcp.server.operation.duration:
+                    labels:
+                        entrypoint:
+                            # what an extension that proxies to an MCP server lists in its own telemetry.yaml
+                            add_allowed_values: [swag-proxy]

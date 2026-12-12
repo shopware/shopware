@@ -79,6 +79,7 @@ class AdministrationReadinessCheckTest extends TestCase
         static::assertSame(1, $result->extra['indexPageJsBundlesFound']);
         static::assertSame(['/bundles/administration/app.js'], $result->extra['indexPageJsBundles']);
         static::assertSame([], $result->extra['missingArtifactsForJsBundles']);
+        static::assertSame(Response::HTTP_OK, $result->extra['indexResponseStatusCode']);
     }
 
     public function testRunReturnsFailureWhenResponseStatusIsError(): void
@@ -92,6 +93,7 @@ class AdministrationReadinessCheckTest extends TestCase
         static::assertSame(Status::FAILURE, $result->status);
         static::assertSame('Administration is unhealthy', $result->message);
         static::assertFalse($result->healthy);
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $result->extra['indexResponseStatusCode']);
     }
 
     public function testRunReturnsFailureWhenNoJsBundlesFound(): void

@@ -10,6 +10,11 @@ snippets sw-settings-system-health
 
 keys
   sw-privileges.additional_permissions.system.system_health
+  sw-settings-system-health.administration.missing  {bundles}
+  sw-settings-system-health.administration.no-scripts
+  sw-settings-system-health.administration.not-loading
+  sw-settings-system-health.app-url.ERROR  {appUrl}
+  sw-settings-system-health.app-url.WARNING  {appUrl}
   sw-settings-system-health.category.AUXILIARY.description
   sw-settings-system-health.category.AUXILIARY.name
   sw-settings-system-health.category.EXTERNAL.description
@@ -23,6 +28,12 @@ keys
   sw-settings-system-health.check-row.checked-at-outdated  {date}
   sw-settings-system-health.check-row.not-run
   sw-settings-system-health.check-row.run
+  sw-settings-system-health.check.AdministrationReadiness
+  sw-settings-system-health.check.AppUrlVerification
+  sw-settings-system-health.check.LocalesReadiness
+  sw-settings-system-health.check.ProductDetailReadiness
+  sw-settings-system-health.check.ProductListingReadiness
+  sw-settings-system-health.check.SalesChannelsReadiness
   sw-settings-system-health.general.description
   sw-settings-system-health.general.title
   sw-settings-system-health.group.attention
@@ -33,6 +44,42 @@ keys
   sw-settings-system-health.index.checks-title
   sw-settings-system-health.index.loading-error
   sw-settings-system-health.index.run-all
+  sw-settings-system-health.locales.codes
+  sw-settings-system-health.locales.summary  {count}  plural/2
+  sw-settings-system-health.message.AdministrationReadiness.FAILURE
+  sw-settings-system-health.message.AdministrationReadiness.OK
+  sw-settings-system-health.message.AppUrlVerification.ERROR
+  sw-settings-system-health.message.AppUrlVerification.OK
+  sw-settings-system-health.message.AppUrlVerification.WARNING
+  sw-settings-system-health.message.LocalesReadiness.OK
+  sw-settings-system-health.message.LocalesReadiness.WARNING
+  sw-settings-system-health.message.ProductDetailReadiness.ERROR
+  sw-settings-system-health.message.ProductDetailReadiness.FAILURE
+  sw-settings-system-health.message.ProductDetailReadiness.OK
+  sw-settings-system-health.message.ProductDetailReadiness.SKIPPED
+  sw-settings-system-health.message.ProductListingReadiness.ERROR
+  sw-settings-system-health.message.ProductListingReadiness.FAILURE
+  sw-settings-system-health.message.ProductListingReadiness.OK
+  sw-settings-system-health.message.ProductListingReadiness.SKIPPED
+  sw-settings-system-health.message.SalesChannelsReadiness.ERROR
+  sw-settings-system-health.message.SalesChannelsReadiness.FAILURE
+  sw-settings-system-health.message.SalesChannelsReadiness.OK
+  sw-settings-system-health.message.SalesChannelsReadiness.SKIPPED
+  sw-settings-system-health.request.duration  {ms}
+  sw-settings-system-health.request.failed
+  sw-settings-system-health.request.no-response
+  sw-settings-system-health.request.ok
+  sw-settings-system-health.resolution.AdministrationReadiness.action
+  sw-settings-system-health.resolution.AdministrationReadiness.impact
+  sw-settings-system-health.resolution.AppUrlVerification.impact
+  sw-settings-system-health.resolution.LocalesReadiness.action
+  sw-settings-system-health.resolution.LocalesReadiness.impact
+  sw-settings-system-health.resolution.ProductDetailReadiness.action
+  sw-settings-system-health.resolution.ProductDetailReadiness.impact
+  sw-settings-system-health.resolution.ProductListingReadiness.action
+  sw-settings-system-health.resolution.ProductListingReadiness.impact
+  sw-settings-system-health.resolution.SalesChannelsReadiness.action
+  sw-settings-system-health.resolution.SalesChannelsReadiness.impact
   sw-settings-system-health.resolution.resolve
   sw-settings-system-health.section.details
   sw-settings-system-health.section.what-happened
@@ -43,6 +90,7 @@ keys
   sw-settings-system-health.status.RUNNING
   sw-settings-system-health.status.SKIPPED
   sw-settings-system-health.status.UNKNOWN
+  sw-settings-system-health.storefront-pages.summary  {failed, total}
   sw-settings-system-health.summary.attention  {count}  plural/2
   sw-settings-system-health.summary.not-run  {count}  plural/2
   sw-settings-system-health.summary.outdated  {count}  plural/2

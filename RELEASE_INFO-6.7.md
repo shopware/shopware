@@ -464,6 +464,7 @@ A variant that stores `null` for a field, such as `active`, is returned, filtere
 Before, a search for active products skipped such variants and the variant showed `null`.
 There is no parameter to turn it off, and writes are unchanged.
 `shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

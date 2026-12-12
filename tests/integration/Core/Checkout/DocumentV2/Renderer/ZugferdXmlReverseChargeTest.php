@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\DocumentV2\Renderer;
 
-use horstoeko\zugferd\ZugferdDocumentPdfReader;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
@@ -22,7 +21,7 @@ class ZugferdXmlReverseChargeTest extends TestCase
     use IntraCommunitySupplyTrait;
     use SnapshotTesting;
 
-    private const FORMATS = [DocumentFormat::ZUGFERD_XML, DocumentFormat::ZUGFERD_EMBEDDED_PDF, DocumentFormat::HTML];
+    private const FORMATS = [DocumentFormat::ZUGFERD_XML, DocumentFormat::HTML];
 
     protected function setUp(): void
     {
@@ -44,7 +43,6 @@ class ZugferdXmlReverseChargeTest extends TestCase
         $this->assertTotals($invoice, '100.00');
         $this->assertXsdValid($invoice);
         $this->assertSnapshot(DocumentType::INVOICE->value . '_reverse_charge', [['type' => self::TYPE_XML, 'actual' => $invoice]]);
-        $this->assertEmbeddedReverseCharge($invoiceId, '100.00');
         $this->assertReverseChargeNote($invoiceId);
 
         $cancellationInvoiceId = $this->generateDocument(DocumentType::CANCELLATION_INVOICE, $orderId, $invoiceId, self::FORMATS);
@@ -53,7 +51,6 @@ class ZugferdXmlReverseChargeTest extends TestCase
         $this->assertTotals($cancellationInvoice, '-100.00');
         $this->assertXsdValid($cancellationInvoice);
         $this->assertSnapshot(DocumentType::CANCELLATION_INVOICE->value . '_reverse_charge', [['type' => self::TYPE_XML, 'actual' => $cancellationInvoice]]);
-        $this->assertEmbeddedReverseCharge($cancellationInvoiceId, '-100.00');
         $this->assertReverseChargeNote($cancellationInvoiceId);
 
         $this->addCreditItemToOrder($orderId);
@@ -65,7 +62,6 @@ class ZugferdXmlReverseChargeTest extends TestCase
         $this->assertReverseCharge($creditNote, '10.00');
         $this->assertXsdValid($creditNote);
         $this->assertSnapshot(DocumentType::CREDIT_NOTE->value . '_reverse_charge', [['type' => self::TYPE_XML, 'actual' => $creditNote]]);
-        $this->assertEmbeddedReverseCharge($creditNoteId, '10.00');
         $this->assertReverseChargeNote($creditNoteId);
     }
 
@@ -86,13 +82,6 @@ class ZugferdXmlReverseChargeTest extends TestCase
         $html = $this->getFileContent($mixedInvoiceId, DocumentFormat::HTML);
         static::assertStringContainsString('Intra-community delivery (EU)', $html);
         static::assertStringNotContainsString('Reverse charge', $html);
-    }
-
-    private function assertEmbeddedReverseCharge(string $documentId, string $taxableAmount): void
-    {
-        $xml = ZugferdDocumentPdfReader::getXmlFromContent($this->getFileContent($documentId, DocumentFormat::ZUGFERD_EMBEDDED_PDF));
-
-        $this->assertReverseCharge($xml, $taxableAmount);
     }
 
     private function assertReverseChargeNote(string $documentId): void

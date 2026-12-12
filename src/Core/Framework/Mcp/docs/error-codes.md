@@ -85,7 +85,7 @@ Every failure of the payload is reported, so the agent can fix all of them in on
 ## Several failures in one write
 
 A write that fails for several fields or records returns one error with the code `write_failed`.
-Every failure is listed under `details.violations`, each with its own `code`, `message`, `pointer` and `recordIndex`, and the scalar entries of the details of that failure, such as `suggestion` of an `unknown_field` or `reason` of a `read_only_field`:
+Every failure is listed under `details.violations`, each with its own `code`, `message`, `pointer` and `recordIndex`, and the entries of the details of that failure, such as `suggestion` of an `unknown_field`, `reason` of a `read_only_field` or `usages` of a `delete_restricted`:
 
 ```json
 {

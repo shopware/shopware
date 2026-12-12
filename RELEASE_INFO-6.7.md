@@ -469,6 +469,7 @@ An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error,
 Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
 `McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
 `McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

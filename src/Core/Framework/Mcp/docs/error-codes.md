@@ -52,7 +52,7 @@ The message names the field instead: a missing reference with its entity, and a 
 ## Several failures in one write
 
 A write that fails for several fields or records returns one error with the code `write_failed`.
-Every failure is listed under `details.violations`, each with its own `code`, `message`, `pointer` and `recordIndex`:
+Every failure is listed under `details.violations`, each with its own `code`, `message`, `pointer` and `recordIndex`, and its `details` when it has some, for example the `usages` of a restricted delete:
 
 ```json
 {

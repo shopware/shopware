@@ -108,8 +108,8 @@ class McpToolErrorMapperTest extends TestCase
 
         static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
         static::assertNull($error->pointer);
-        static::assertSame(0, $error->recordIndex);
-        static::assertSame('record 0: The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
+        static::assertNull($error->recordIndex);
+        static::assertSame('The field "countryId" on "country_state" references a missing "country" entity or version.', $error->message);
         static::assertStringNotContainsString('SQLSTATE', $error->message);
     }
 
@@ -121,7 +121,7 @@ class McpToolErrorMapperTest extends TestCase
         $error = $this->mapper()->map($exception);
 
         static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $error->code);
-        static::assertSame('record 0: A referenced entity or version does not exist.', $error->message);
+        static::assertSame('A referenced entity or version does not exist.', $error->message);
     }
 
     #[DataProvider('databaseConstraints')]
@@ -301,6 +301,20 @@ class McpToolErrorMapperTest extends TestCase
             ['code' => McpToolError::REQUIRED_FIELD_MISSING, 'message' => 'record 0, /name: This value should not be blank.', 'pointer' => '/name', 'recordIndex' => 0],
             ['code' => McpToolError::VALIDATION_FAILED, 'message' => 'record 2, /taxRate: This value should be of type float.', 'pointer' => '/taxRate', 'recordIndex' => 2],
         ], $error->details['violations']);
+    }
+
+    public function testSeveralFailuresKeepTheDetailsOfEachOne(): void
+    {
+        $exception = (new WriteException())
+            ->add(new RestrictDeleteViolationException(new TaxDefinition(), [new RestrictDeleteViolation(['product' => [['id' => 'a']]])]))
+            ->add($this->violation('/1/name', 'Invalid.'));
+
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $error->code);
+        static::assertArrayHasKey('details', $error->details['violations'][0]);
+        static::assertArrayHasKey('usages', $error->details['violations'][0]['details']);
+        static::assertArrayNotHasKey('details', $error->details['violations'][1]);
     }
 
     public function testABatchWithManyFailuresIsCapped(): void

@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Validation;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -221,7 +222,7 @@ class McpWritePayloadValidatorTest extends TestCase
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getRepository')->willReturn($repository);
-        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry, static::createStub(Connection::class));
 
         static::assertNull($validator->validate($this->product(), [
             ['id' => Uuid::randomHex(), 'createdAt' => 'x'],
@@ -238,17 +239,21 @@ class McpWritePayloadValidatorTest extends TestCase
         $context = $this->userContext()->createWithVersionId($versionId);
 
         $repository = $this->createMock(EntityRepository::class);
-        $repository->expects($this->once())->method('searchIds')->willReturnCallback(
-            static function (Criteria $criteria, Context $searchContext) use ($existingId, $versionId): IdSearchResult {
-                static::assertSame($versionId, $searchContext->getVersionId());
+        $repository->expects($this->never())->method('searchIds');
 
-                return new IdSearchResult(1, [$existingId => ['primaryKey' => $existingId, 'data' => []]], $criteria, $searchContext);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('fetchFirstColumn')->willReturnCallback(
+            static function (string $sql, array $params) use ($existingId, $versionId): array {
+                static::assertStringContainsString('`version_id` = :versionId', $sql);
+                static::assertSame(Uuid::fromHexToBytes($versionId), $params['versionId']);
+
+                return [$existingId];
             }
         );
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getRepository')->willReturn($repository);
-        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry, $connection);
 
         $id = static fn (): Field => (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required());
         $definition = $this->compile([
@@ -296,20 +301,19 @@ class McpWritePayloadValidatorTest extends TestCase
         $payloadVersion = Uuid::randomHex();
         $searched = [];
 
-        $repository = static::createStub(EntityRepository::class);
-        $repository->method('searchIds')->willReturnCallback(
-            static function (Criteria $criteria, Context $searchContext) use (&$searched, $id, $payloadVersion): IdSearchResult {
-                $searched[] = $searchContext->getVersionId();
-                // The record exists in the version of the payload only.
-                $ids = $searchContext->getVersionId() === $payloadVersion ? [$id => ['primaryKey' => $id, 'data' => []]] : [];
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturnCallback(
+            static function (string $sql, array $params) use (&$searched, $id, $payloadVersion): array {
+                static::assertIsString($params['versionId']);
+                $searched[] = Uuid::fromBytesToHex($params['versionId']);
 
-                return new IdSearchResult(\count($ids), $ids, $criteria, $searchContext);
+                // The record exists in the version of the payload only.
+                return $params['versionId'] === Uuid::fromHexToBytes($payloadVersion) ? [$id] : [];
             }
         );
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('getRepository')->willReturn($repository);
-        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry, $connection);
 
         $definition = $this->compile([
             'category' => [(new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()), new VersionField(), new StringField('name', 'name'), new CreatedAtField()],
@@ -334,7 +338,7 @@ class McpWritePayloadValidatorTest extends TestCase
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getRepository')->willReturn($repository);
-        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry, static::createStub(Connection::class));
 
         // Without an id to look up, the record counts as existing, so the DAL would drop its `createdAt`.
         $error = $validator->validate($this->definitions()['product_translation'], [
@@ -455,7 +459,7 @@ class McpWritePayloadValidatorTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getRepository')->willReturn($repository);
 
-        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry, static::createStub(Connection::class));
     }
 
     private function product(): EntityDefinition

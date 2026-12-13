@@ -869,6 +869,12 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
+### Product sets of a promotion use every item only once
+
+Since 6.6.10.0, an item in the cart could count for several product sets of the same promotion.
+A promotion with a set of 3 items and a set of 1 item was already granted for 3 items instead of 4.
+Every item counts for one product set again, so these carts can get a smaller discount than before.
+
 ## API
 
 ### App template priority requires a value when set explicitly

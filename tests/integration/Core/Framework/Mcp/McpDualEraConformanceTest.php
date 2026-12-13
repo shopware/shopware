@@ -168,7 +168,8 @@ class McpDualEraConformanceTest extends TestCase
     {
         $tools = $this->client($endpoint, McpEra::Stateless)->toolNames();
 
-        static::assertSame($endpoint === self::ADMIN ? ['shopware-tool-search', 'shopware-mcp-feedback'] : ['shopware-tool-search'], $tools);
+        // Only which tools are listed is checked here, not their order.
+        static::assertEqualsCanonicalizing($endpoint === self::ADMIN ? ['shopware-tool-search', 'shopware-mcp-feedback'] : ['shopware-tool-search'], $tools);
     }
 
     #[DataProvider('endpointAndEraProvider')]

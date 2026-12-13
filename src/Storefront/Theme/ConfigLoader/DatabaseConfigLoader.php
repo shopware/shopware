@@ -94,7 +94,7 @@ class DatabaseConfigLoader extends AbstractConfigLoader
         $baseThemeConfig = [];
 
         if ($withBase) {
-            $baseTheme = $themes->filter(fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === $this->baseTheme)->first();
+            $baseTheme = $themes->filter(fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === $this->baseTheme)->first();
             \assert($baseTheme !== null);
 
             $baseThemeConfig = $this->mergeStaticConfig($baseTheme);
@@ -128,7 +128,7 @@ class DatabaseConfigLoader extends AbstractConfigLoader
                 continue;
             }
 
-            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === str_replace('@', '', $parentThemeName))->first();
+            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === str_replace('@', '', $parentThemeName))->first();
 
             if (!$parentTheme instanceof ThemeEntity) {
                 continue;
@@ -146,7 +146,7 @@ class DatabaseConfigLoader extends AbstractConfigLoader
         }
 
         // add database defined parent theme
-        $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $theme->getParentThemeId())->first();
+        $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getId() === $theme->getParentThemeId())->first();
 
         if (!$parentTheme instanceof ThemeEntity) {
             return $parentThemes;

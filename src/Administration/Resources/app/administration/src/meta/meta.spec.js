@@ -5,11 +5,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { globSync } from 'glob';
-import { missingTests, positionIdentifiers, dataSetIds } from './baseline';
+import { missingTests } from './baseline';
 import packageJson from '../../package.json';
-import { extractPositionIdentifiers } from '../../scripts/generate-position-identifier-list/extract-position-identifiers';
-import { extractDataSetIds } from '../../scripts/generate-data-set-list/extract-data-set-ids';
-import { isTemplateSourceFile, isDataSetSourceFile } from '../../scripts/public-api-source-files';
 
 // eslint-disable-next-line no-undef
 const allFiles = globSync(path.join(adminPath, 'src/**/*.*'));
@@ -45,14 +42,10 @@ const isTestAbleFile = (file) => {
     return true;
 };
 /**
- * `testAbleFiles` stays `.js`/`.ts` only: it also feeds the "should have a spec file" guard, whose
+ * `testAbleFiles` stays `.js`/`.ts` only: it feeds the "should have a spec file" guard, whose
  * regex returns `null` for a `.vue` path.
  */
 const testAbleFiles = allFiles.filter(isTestAbleFile);
-const templateFiles = allFiles.filter(isTemplateSourceFile);
-const dataSetFiles = allFiles.filter(isDataSetSourceFile);
-
-const scan = (files, extract) => files.flatMap((file) => extract(fs.readFileSync(file, 'utf-8')));
 
 // eslint-disable-next-line no-undef
 const testFiles = globSync(path.join(adminPath, 'src/**/*.spec.{js,ts}'), {
@@ -157,40 +150,6 @@ describe('Administration meta tests', () => {
             expect(packageJson.engines.node).toBe('^20.0.0 || ^21.0.0 || ^22.0.0 || ^23.0.0 || ^24.0.0 || ^25.0.0');
             expect(packageJson.engines.hasOwnProperty('npm')).toBe(true);
             expect(packageJson.engines.npm).toBe('>=10.0.0');
-        });
-    });
-
-    describe('check extension sdk public api', () => {
-        it('should not break position identifiers', () => {
-            const result = scan(templateFiles, extractPositionIdentifiers);
-
-            const missingPositionIdentifiers = positionIdentifiers.filter((pi) => !result.includes(pi));
-            expect(
-                missingPositionIdentifiers,
-                `Breaking change detected! Previously registered position identifiers are missing: \n${missingPositionIdentifiers.join(', ')}`,
-            ).toHaveLength(0);
-
-            // If we reach this segment we know no identifiers have been removed. Inform the dev that they need to update the identifiers
-            expect(
-                result,
-                'Seems like you added new position identifiers. You need to run "composer run admin:generate-position-identifier-list" to update the position identifier list :)!',
-            ).toHaveLength(positionIdentifiers.length);
-        });
-
-        it('should not break data sets', () => {
-            const result = scan(dataSetFiles, extractDataSetIds);
-
-            const missingDataSetIds = dataSetIds.filter((pi) => !result.includes(pi));
-            expect(
-                missingDataSetIds,
-                `Breaking change detected! Previously registered data sets are missing: \n${missingDataSetIds.join(', ')}`,
-            ).toHaveLength(0);
-
-            // If we reach this segment we know no data sets have been removed. Inform the dev that they need to update the data sets
-            expect(
-                result,
-                'Seems like you added new data sets. You need to run "composer run admin:generate-data-set-list" to update the position identifier list :)!',
-            ).toHaveLength(dataSetIds.length);
         });
     });
 

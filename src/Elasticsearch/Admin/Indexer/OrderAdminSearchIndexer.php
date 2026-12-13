@@ -498,7 +498,7 @@ SQL;
      */
     private function parseLineItems(array $row): array
     {
-        return array_values(array_map(static function (array $item) {
+        return array_values(array_map(static function (array $item): array {
             return [
                 'id' => (string) ($item['id'] ?? ''),
                 '_count' => 1,

@@ -81,7 +81,7 @@ class ShopSecretInvalidMiddlewareTest extends TestCase
 
     private function invoke(ShopSecretInvalidMiddleware $middleware, Response $response, Request $request): mixed
     {
-        $handler = fn (RequestInterface $req, array $options) => new FulfilledPromise($response);
+        $handler = fn (RequestInterface $req, array $options): FulfilledPromise => new FulfilledPromise($response);
 
         /** @var PromiseInterface $promise */
         $promise = ($middleware($handler))($request, []);

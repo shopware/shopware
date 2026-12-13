@@ -313,6 +313,7 @@ return static function (ContainerConfigurator $container): void {
             service(AppMcpPrivilegeProvider::class),
             service(DefinitionInstanceRegistry::class),
             service(Connection::class),
+            param('shopware.mcp.tool_argument_defaults'),
         ]);
 
     $services->set(McpCapabilityCatalog::class)

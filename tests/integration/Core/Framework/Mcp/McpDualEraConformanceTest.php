@@ -37,6 +37,7 @@ class McpDualEraConformanceTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     private const ADMIN = '/api/_mcp';
     private const STORE = '/store-api/_mcp';
@@ -562,7 +563,7 @@ class McpDualEraConformanceTest extends TestCase
     {
         \assert(self::$dualEraKernel !== null);
 
-        return $this->createSalesChannelBrowser(self::$dualEraKernel);
+        return $this->createStoreApiMcpBrowser(self::$dualEraKernel);
     }
 
     /**

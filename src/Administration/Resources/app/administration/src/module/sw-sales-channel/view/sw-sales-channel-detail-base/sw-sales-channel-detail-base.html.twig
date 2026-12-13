@@ -747,6 +747,19 @@
         />
         {% endblock %}
 
+        {% block sw_sales_channel_detail_base_status_input_store_api_mcp %}
+        <mt-switch
+            v-if="showStoreApiMcpSwitch"
+            class="sw-sales-channel-detail-base__store-api-mcp-switch"
+            name="sw-field--storeApiMcpEnabled"
+            :model-value="storeApiMcpEnabled"
+            :label="$t('sw-sales-channel.detail.labelInputStoreApiMcpEnabled')"
+            :help-text="$t('sw-sales-channel.detail.helpTextStoreApiMcpEnabled')"
+            :disabled="!acl.can('sales_channel.editor') || undefined"
+            @update:model-value="$emit('update:store-api-mcp-enabled', $event)"
+        />
+        {% endblock %}
+
         {% block sw_sales_channel_detail_base_options_maintenance_header %}
         <h4 class="sw-sales-channel-detail-base__headline">
             <span class="sw-sales-channel-detail-base__headline-text">

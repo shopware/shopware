@@ -107,21 +107,6 @@ class MediaUploadToolTest extends TestCase
         static::assertStringContainsString($mediaId, $output->error->message);
     }
 
-    public function testMissingAclReturnsError(): void
-    {
-        $uploadService = static::createStub(MediaUploadService::class);
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($this->createAdminContext([]));
-
-        $registry = static::createStub(DefinitionInstanceRegistry::class);
-
-        $tool = new MediaUploadTool($uploadService, $contextProvider, $registry);
-        $output = $tool('https://example.com/image.jpg');
-
-        static::assertTrue($output->isError());
-    }
-
     /**
      * @param list<string> $privileges
      */

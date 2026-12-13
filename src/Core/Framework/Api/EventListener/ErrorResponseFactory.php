@@ -122,7 +122,7 @@ class ErrorResponseFactory
 
             if (\is_string($value)) {
                 $encodings = mb_detect_order();
-                if (!ctype_print($value) && mb_strlen($value) === 16) {
+                if (!ctype_print($value) && \strlen($value) === 16) {
                     $array[$key] = \sprintf('ATTENTION: Converted binary string by the "%s": %s', self::class, bin2hex($value));
                 } elseif (!\is_bool($encodings) && !mb_detect_encoding($value, $encodings, true)) {
                     $array[$key] = mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1');

@@ -527,7 +527,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $enforcer = $this->enforcer(['tool' => [
             $this->rule(operations: ['read'], recordsArgument: 'transitions', entityKey: 'entity'),
             $this->rule(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true),
-        ]]);
+        ]], defaults: ['tool' => ['dryRun' => true]]);
 
         static::assertSame($expected, $enforcer->requiredPrivileges('tool', $arguments));
     }

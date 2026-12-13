@@ -47,8 +47,10 @@ App tool responses should follow the same envelope convention as core tools:
 A non-2xx status, on the subrequest and the HMAC path alike, makes the call fail:
 - A body that is already the failure envelope (`"success": false`) is passed on unchanged, so the app's message and code reach the client.
 - Any other body becomes `{"success": false, "error": "...", "code": "app_error"}` (`McpToolError::APP_ERROR`).
-  The message names the HTTP status and the `detail` (or `title`) of the first entry of Shopware's `{"errors": [...]}` response, which a failing app script returns.
-  The rest of the body is not passed on; the status and the extracted message are logged on the `mcp` channel.
+  The message names only the HTTP status, for a 4xx and a 5xx alike.
+  The body is not passed on: Shopware's `{"errors": [...]}` response puts the exception message into `detail`, which can carry SQL or other internals.
+  The status and the `detail` (or `title`) of the first error are logged on the `mcp` channel.
+  An app that wants the client to see its message answers with the failure envelope above.
 - An empty or whitespace-only body with a 2xx status fails with `app_error` too.
 - A connection error, timeout or exception from the subrequest fails with `app_error` as well.
   The message is generic (`could not be reached` / `internal execution failed`); the exception message can carry hosts or SQL, so it is only logged.

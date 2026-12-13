@@ -498,7 +498,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $result = $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []);
 
         self::assertAppError(
-            'App capability "my-tool" failed with HTTP status 500. The service `repository` is not available in `api-my-tool`.',
+            'App capability "my-tool" failed with HTTP status 500.',
             $result,
         );
     }
@@ -532,9 +532,14 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
     public static function externalErrorResponseProvider(): \Generator
     {
-        yield 'a Shopware error response names its first error' => [
+        yield 'the title of a Shopware client error response is not passed on' => [
             new Response(422, [], '{"errors":[{"status":"422","title":"Unprocessable Entity"}]}'),
-            'App capability "sync-orders" failed with HTTP status 422. Unprocessable Entity',
+            'App capability "sync-orders" failed with HTTP status 422.',
+        ];
+
+        yield 'the detail of a Shopware server error response is not passed on' => [
+            new Response(500, [], '{"errors":[{"status":"500","title":"Internal Server Error","detail":"An exception occurred while executing a query: SQLSTATE[42S02]: Base table or view not found: 1146 Table \'shopware.secret_table\' doesn\'t exist"}]}'),
+            'App capability "sync-orders" failed with HTTP status 500.',
         ];
 
         yield 'an error without a detail or title adds no message' => [

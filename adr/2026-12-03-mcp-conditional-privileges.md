@@ -55,6 +55,9 @@ An instance gets one of these optional conditions:
   A caller that holds both needs no query.
   A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.
   Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
+- `recordsArgument` with `entityKey` and any operations reads the records from a JSON argument as well, but every record names its own entity under that key, and the call needs each operation for every distinct entity named.
+  `shopware-state-transition` uses it to need `<entity>:read`, and `<entity>:update` outside a dry run, for the entities of its transitions.
+  A record that names no entity, or records that are no valid JSON, name nothing to check, so the tool has to reject such a call before it reads or writes anything.
 
 The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to `null`.
 The enforcer decides on the same values, as a tool with `bool $dryRun = false` would otherwise write while the enforcer assumed a dry run.

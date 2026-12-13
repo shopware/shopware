@@ -37,6 +37,9 @@ use Shopware\Core\Framework\Log\Package;
  *   primary key fields instead. The executor looks the records up, and only for a caller that holds exactly one of
  *   the two privileges.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+ * - `entityKey` (with `recordsArgument` and `operations`): each record of the argument names its own entity under
+ *   this key, and the call needs `<entity>:<operation>` for every distinct entity it names.
+ *   #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
  *
  * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
  * conditions may be added, so a positional call can break.
@@ -58,6 +61,7 @@ final class McpToolRequires
      * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument, or its default when the call leaves it out, is true; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
+     * @param string|null $entityKey together with $recordsArgument and $operations: the key of a record that holds the name of its entity
      */
     public function __construct(
         public readonly ?string $privilege = null,
@@ -67,6 +71,7 @@ final class McpToolRequires
         public readonly ?string $whenArgumentEquals = null,
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
+        public readonly ?string $entityKey = null,
     ) {
     }
 }

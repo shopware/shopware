@@ -31,6 +31,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -63,6 +64,7 @@ class McpServiceRegistrationTest extends TestCase
         yield SystemConfigReadTool::class => [SystemConfigReadTool::class];
         yield SystemConfigWriteTool::class => [SystemConfigWriteTool::class];
         yield OrderStateTool::class => [OrderStateTool::class];
+        yield StateTransitionTool::class => [StateTransitionTool::class];
         yield MediaUploadTool::class => [MediaUploadTool::class];
         yield ShopwareContextPrompt::class => [ShopwareContextPrompt::class];
         yield EntityListResource::class => [EntityListResource::class];

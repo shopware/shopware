@@ -80,6 +80,21 @@ describe('OffCanvas tests', () => {
         expect(pushState).toHaveBeenCalledTimes(1);
     });
 
+    it('adds its own history entry when the state is left over from before a reload', () => {
+        jest.useFakeTimers();
+        document.body.innerHTML = '';
+        window.history.replaceState('offcanvas-open', '');
+        const pushState = jest.spyOn(window.history, 'pushState');
+        const back = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+
+        OffCanvas.open('Content');
+        OffCanvas.close();
+        jest.runAllTimers();
+
+        expect(pushState).toHaveBeenCalledTimes(1);
+        expect(back).toHaveBeenCalledTimes(1);
+    });
+
     it('should close', () => {
         jest.useFakeTimers();
 

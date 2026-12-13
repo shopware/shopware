@@ -46,12 +46,15 @@ class OffCanvasSingleton {
      * @param {array|string} cssClass
      */
     open(content, callback, position, closable, delay, fullwidth, cssClass) {
+        // A replaced OffCanvas hands over its history entry. The state alone is not enough, it survives a page reload.
+        const reusesHistoryEntry = this.exists() && window.history.state === 'offcanvas-open';
+
         // avoid multiple backdrops
         this._removeExistingOffCanvas();
 
         const offCanvas = this._createOffCanvas(position, fullwidth, cssClass, closable);
         this.setContent(content, delay);
-        this._openOffcanvas(offCanvas, callback);
+        this._openOffcanvas(offCanvas, callback, reusesHistoryEntry);
     }
 
     /**
@@ -138,10 +141,11 @@ class OffCanvasSingleton {
      *
      * @param {HTMLElement} _offCanvas
      * @param {function} callback
+     * @param {boolean} reusesHistoryEntry
      *
      * @private
      */
-    _openOffcanvas(_offCanvas, callback) {
+    _openOffcanvas(_offCanvas, callback, reusesHistoryEntry) {
         window.focusHandler.saveFocusState('offcanvas');
 
         this._disableBackgroundAccessibility(_offCanvas);
@@ -160,7 +164,7 @@ class OffCanvasSingleton {
         if (historyBackTimeout) {
             window.clearTimeout(historyBackTimeout);
             historyBackTimeout = null;
-        } else if (window.history.state !== 'offcanvas-open') {
+        } else if (!reusesHistoryEntry) {
             window.history.pushState('offcanvas-open', '');
         }
 

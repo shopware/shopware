@@ -23,9 +23,10 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
-use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @experimental stableVersion:v6.8.0

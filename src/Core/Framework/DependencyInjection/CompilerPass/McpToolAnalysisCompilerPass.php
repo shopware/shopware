@@ -145,7 +145,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $privilegeMap */
         $privilegeMap = [];
 
-        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, entityKey: ?string, modeArgument: ?string}>> $ruleMap */
+        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string, modeArgument: ?string}>> $ruleMap */
         $ruleMap = [];
 
         /** @var list<string> $toolNames */
@@ -184,6 +184,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     'whenArgumentEquals' => $instance->whenArgumentEquals,
                     'exceptDryRun' => $instance->exceptDryRun,
                     'recordsArgument' => $instance->recordsArgument,
+                    'operationsArgument' => $instance->operationsArgument,
                     'entityKey' => $instance->entityKey,
                     'modeArgument' => $instance->modeArgument,
                 ];
@@ -245,6 +246,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
             $arguments[] = $instance->entityParam;
             $arguments[] = $instance->recordsArgument;
             $arguments[] = $instance->modeArgument;
+            $arguments[] = $instance->operationsArgument;
         }
         $arguments = array_flip(array_filter($arguments, static fn (?string $argument): bool => $argument !== null));
 

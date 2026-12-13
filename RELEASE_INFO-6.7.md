@@ -547,6 +547,43 @@ The words of a date range, such as "last month" or "today", are ignored like fil
 A tool must match more than half of the words of a query, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
 If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 
+### MCP write tools reject unknown and read-only fields
+
+`shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, including association payloads and `translations`.
+A typo such as `manusfacturerId` used to be dropped by the DAL while the tool reported a success; it now fails the whole call, in a dry run and in a real write alike.
+An unknown field has the code `unknown_field` and names the closest writable field in `details.suggestion`.
+A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
+Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
+The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
+An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
+The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
+
+### MCP dry-runs have no side effects outside the database
+
+A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
+The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+So there is no cache invalidation, no indexing and no search cluster update either.
+Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
+Messages dispatched on the message bus are dropped, the `MailSender` sends no mail, and a sync with `Context::DRY_RUN` dispatches no written events.
+
+During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
+Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+
+### MCP tool for bulk writes through the Sync API
+
+The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
+It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
+`dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
+The result lists, for every record, whether it was inserted, updated or deleted, and an error names the operation, the record and the field.
+`indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
+`skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
+
+The tool needs the `create`, `update` or `delete` privilege of every entity its operations write, also for a dry run.
+A field an entity does not have, or one that cannot be written, fails the call instead of being dropped.
+`SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
+Only the MCP tool sets that state.
+Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

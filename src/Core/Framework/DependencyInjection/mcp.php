@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
 use Shopware\Core\Framework\Api\OAuth\ClientRepository;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
+use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\App\AppSecretResolver;
 use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\App\Mcp\Feature\McpPromptFeatureDefinition;
@@ -87,6 +88,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
@@ -519,6 +521,17 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
             service(Connection::class),
+        ])
+        ->tag('mcp.tool');
+
+    $services->set(EntitySyncTool::class)
+        ->args([
+            service(SyncService::class),
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            service(Connection::class),
+            service(McpWritePayloadValidator::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 

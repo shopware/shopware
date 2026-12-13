@@ -397,6 +397,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         yield 'shopware-mcp-feedback' => ['shopware-mcp-feedback'];
         yield 'shopware-entity-schema' => ['shopware-entity-schema'];
         yield 'shopware-entity-search' => ['shopware-entity-search'];
+        yield 'shopware-entity-sync' => ['shopware-entity-sync'];
         yield 'shopware-tool-search' => ['shopware-tool-search'];
     }
 

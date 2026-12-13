@@ -154,9 +154,9 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         static::assertSame(
             [
                 'my-analysis-conditional-priv-tool' => [
-                    ['privilege' => 'order:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
-                    ['privilege' => 'product:update', 'entityParam' => null, 'operations' => [], 'whenArgument' => 'action', 'whenArgumentEquals' => 'update', 'exceptDryRun' => true, 'recordsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
-                    ['privilege' => null, 'entityParam' => 'entity', 'operations' => ['create', 'update'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => 'payload', 'entityKey' => null, 'modeArgument' => 'mode'],
+                    ['privilege' => 'order:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
+                    ['privilege' => 'product:update', 'entityParam' => null, 'operations' => [], 'whenArgument' => 'action', 'whenArgumentEquals' => 'update', 'exceptDryRun' => true, 'recordsArgument' => null, 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
+                    ['privilege' => null, 'entityParam' => 'entity', 'operations' => ['create', 'update'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => 'payload', 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => 'mode'],
                 ],
             ],
             $container->getParameter('shopware.mcp.tool_privilege_rules'),
@@ -181,8 +181,8 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         static::assertSame(
             [
                 'my-analysis-entity-key-priv-tool' => [
-                    ['privilege' => null, 'entityParam' => null, 'operations' => ['read'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => 'transitions', 'entityKey' => 'entity', 'modeArgument' => null],
-                    ['privilege' => null, 'entityParam' => null, 'operations' => ['update'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => true, 'recordsArgument' => 'transitions', 'entityKey' => 'entity', 'modeArgument' => null],
+                    ['privilege' => null, 'entityParam' => null, 'operations' => ['read'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => 'transitions', 'operationsArgument' => null, 'entityKey' => 'entity', 'modeArgument' => null],
+                    ['privilege' => null, 'entityParam' => null, 'operations' => ['update'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => true, 'recordsArgument' => 'transitions', 'operationsArgument' => null, 'entityKey' => 'entity', 'modeArgument' => null],
                 ],
             ],
             $container->getParameter('shopware.mcp.tool_privilege_rules'),
@@ -210,6 +210,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
                     'entity' => 'product',
                     'payload' => '{}',
                     'mode' => 'create',
+                    'operations' => '[]',
                     'backed' => 'backed-value',
                     'unit' => 'Case',
                     'object' => ['object' => \ArrayObject::class],
@@ -661,6 +662,7 @@ enum McpAnalysisTestUnitEnum
 #[McpToolRequires('media:create', whenArgument: 'productId')]
 #[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update', exceptDryRun: true)]
 #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
 #[McpToolRequires('order:read', whenArgument: 'required')]
 #[McpToolRequires('order:read', whenArgument: 'nullable')]
 #[McpToolRequires('order:read', whenArgument: 'backed')]
@@ -681,6 +683,7 @@ class McpAnalysisTestDefaultedPrivilegeTool extends McpToolResponse
         string $entity = 'product',
         string $payload = '{}',
         string $mode = 'create',
+        string $operations = '[]',
         ?string $nullable = null,
         string $unread = 'not read by any rule',
         McpAnalysisTestBackedEnum $backed = McpAnalysisTestBackedEnum::Case,

@@ -29,7 +29,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * read from the app storage. See McpToolPrivilegeReferenceHandler for where this runs, and
  * adr/2026-12-03-mcp-conditional-privileges.md for the conditional forms.
  *
- * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, entityKey: ?string, modeArgument: ?string}
+ * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string, modeArgument: ?string}
  */
 #[Package('framework')]
 class McpToolPrivilegeEnforcer
@@ -169,6 +169,10 @@ class McpToolPrivilegeEnforcer
     {
         if ($rule['privilege'] !== null) {
             return [$rule['privilege']];
+        }
+
+        if ($rule['operationsArgument'] !== null) {
+            return $this->privilegesOfOperations($rule['entityParam'], $rule['operations'], $arguments[$rule['operationsArgument']] ?? null, $context);
         }
 
         if ($rule['entityKey'] !== null && $rule['recordsArgument'] !== null) {
@@ -365,6 +369,73 @@ class McpToolPrivilegeEnforcer
         }
 
         return [$needsCreate, $needsUpdate];
+    }
+
+    /**
+     * The privileges of a batch: `delete` for a delete operation, and for an upsert record `create` when its id does
+     * not exist yet and `update` when it does, on the entity of each operation, like `recordsArgument`. An operation
+     * without an entity or with an unknown one, or a batch that is no valid JSON, names no privilege: the tool rejects
+     * it as invalid before it writes anything.
+     *
+     * @param list<string> $operations the operations the instance allows
+     *
+     * @return list<string>
+     */
+    private function privilegesOfOperations(?string $entityKey, array $operations, mixed $batch, ?Context $context): array
+    {
+        $decoded = \is_string($batch) ? json_decode($batch, true) : null;
+        if (!\is_array($decoded)) {
+            return [];
+        }
+
+        // Grouped by action and entity, in the order of the batch. The prefix keeps a numeric entity name a string key.
+        $groups = [];
+        $records = [];
+        foreach ($decoded as $operation) {
+            $entity = \is_array($operation) ? ($operation[$entityKey ?? 'entity'] ?? null) : null;
+            if (!\is_string($entity) || $entity === '' || !$this->registry->has($entity)) {
+                continue;
+            }
+
+            $delete = ($operation['action'] ?? null) === 'delete';
+            $group = ($delete ? 'delete:' : 'upsert:') . $entity;
+            $groups[$group] ??= [$entity, $delete];
+
+            if (!$delete) {
+                foreach (\is_array($operation['payload'] ?? null) ? $operation['payload'] : [] as $record) {
+                    $records[$group][] = $record;
+                }
+            }
+        }
+
+        $needed = [];
+        foreach ($groups as $group => [$entity, $delete]) {
+            if ($delete) {
+                $needed[] = [$entity, 'delete'];
+
+                continue;
+            }
+
+            // One existence lookup per entity, not per operation, so a batch stays one query per table.
+            [$needsCreate, $needsUpdate] = $this->recordOperations($entity, $records[$group] ?? [], $context);
+
+            if ($needsCreate) {
+                $needed[] = [$entity, 'create'];
+            }
+
+            if ($needsUpdate) {
+                $needed[] = [$entity, 'update'];
+            }
+        }
+
+        $privileges = [];
+        foreach ($needed as [$entity, $needs]) {
+            if (\in_array($needs, $operations, true)) {
+                $privileges[] = $entity . ':' . $needs;
+            }
+        }
+
+        return $privileges;
     }
 
     /**

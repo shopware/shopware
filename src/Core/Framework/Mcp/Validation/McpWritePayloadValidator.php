@@ -76,9 +76,26 @@ final class McpWritePayloadValidator
      */
     public function validate(EntityDefinition $definition, array $records, Context $context): ?McpToolError
     {
+        $errors = $this->errors($definition, $records, $context);
+
+        return $errors === [] ? null : $this->errorMapper->combine($errors);
+    }
+
+    /**
+     * The failures of {@see self::validate()} one by one, for a caller that collects those of several writes
+     * before it combines them, such as a batch of sync operations.
+     *
+     * @param array<array-key, mixed> $records the records of the write; the position in the array is the record index
+     * @param array<string, true> $seen the keys of the records an earlier write of the same call already carries, which the
+     *                                  DAL sees as queued inserts; the keys of these records are added to it, so a caller
+     *                                  with several writes in one transaction passes the same array to each of them
+     *
+     * @return list<McpToolError>
+     */
+    public function errors(EntityDefinition $definition, array $records, Context $context, array &$seen = []): array
+    {
         $errors = [];
         $existing = $this->existingKeys($definition, $records, $context);
-        $seen = [];
 
         foreach ($records as $index => $record) {
             if (!\is_array($record)) {
@@ -98,7 +115,7 @@ final class McpWritePayloadValidator
             $this->validateRecord($definition, $record, $context, '', \is_int($index) ? $index : null, $errors, $creates);
         }
 
-        return $errors === [] ? null : $this->errorMapper->combine($errors);
+        return $errors;
     }
 
     /**

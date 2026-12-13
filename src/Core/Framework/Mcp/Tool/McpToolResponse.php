@@ -385,10 +385,13 @@ abstract class McpToolResponse
         return DryRunScope::run($context, static function () use ($connection, $operation): McpToolResult|string {
             $connection->beginTransaction();
 
+            $failure = null;
+            $result = null;
+
             try {
-                $outcome = $operation();
+                $result = $operation();
             } catch (\Throwable $e) {
-                $outcome = $e;
+                $failure = $e;
             }
 
             try {
@@ -401,11 +404,13 @@ abstract class McpToolResponse
 
             // After the rollback, so the failure of the operation reaches the client the same way as without a
             // dry run: as the coded error McpToolResultReferenceHandler makes of it.
-            if ($outcome instanceof \Throwable) {
-                throw $outcome;
+            if ($failure !== null) {
+                throw $failure;
             }
 
-            return $outcome;
+            \assert($result !== null);
+
+            return $result;
         });
     }
 

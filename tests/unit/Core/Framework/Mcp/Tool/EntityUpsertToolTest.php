@@ -533,7 +533,7 @@ class EntityUpsertToolTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
         $registry->method('getRepository')->willReturn($repository);
-        $registry->method('getByEntityName')->willReturn($this->definition());
+        $registry->method('getByEntityName')->willReturn($definition ?? $this->definition());
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());

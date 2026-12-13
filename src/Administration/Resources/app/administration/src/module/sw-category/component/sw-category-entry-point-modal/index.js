@@ -59,13 +59,23 @@ export default {
                     translated: salesChannel.translated ? { ...salesChannel.translated } : null,
                 });
 
+                // Export channels have no home page
+                const unsupportedTypeIds = [
+                    Shopware.Defaults.productComparisonTypeId,
+                    Shopware.Defaults.agenticCommerceTypeId,
+                ];
+
+                if (unsupportedTypeIds.includes(salesChannel.typeId)) {
+                    return;
+                }
+
                 this.salesChannelOptions.push({
                     value: salesChannel.id,
                     label: salesChannel.translated ? salesChannel.translated.name : salesChannel.name,
                 });
             });
 
-            if (this.salesChannelCollection.length > 0) {
+            if (this.salesChannelOptions.length > 0) {
                 this.selectedSalesChannelId = this.salesChannelOptions[0].value;
             }
         },
